@@ -32,7 +32,9 @@ let b: Bundle;
 let trader: string;
 
 beforeAll(() => {
-  b = loadBundle();
+  // no herb asks for a tool in the world: here the wild herbs ask for a trowel, so three trowels (a shop's, a made one, a lasting one) wear
+  b = structuredClone(loadBundle());
+  b.resources['core/wild-herbs'] = { ...b.resources['core/wild-herbs']!, tool: 'trowel' };
   trader = Object.keys(b.npcs)
     .sort()
     .find((id) => {
@@ -91,27 +93,27 @@ function gatherHerbs(start: State, times: number): { state: State; events: GameE
 }
 
 describe('a lasting tool', () => {
-  test('a basket with uses breaks at its last use, and its uses leave with it', () => {
-    const uses = b.items['core/basket']!.tool!.uses!;
-    const worn = gatherHerbs(started({ 'core/basket': 1 }), uses - 1);
+  test('a tool with uses breaks at its last use, and its uses leave with it', () => {
+    const uses = b.items['core/trowel']!.tool!.uses!;
+    const worn = gatherHerbs(started({ 'core/trowel': 1 }), uses - 1);
     expect(worn.events.filter((e) => e.e === 'tool_broke')).toEqual([]);
-    expect(worn.state.player.wear['core/basket']).toBe(uses - 1);
+    expect(worn.state.player.wear['core/trowel']).toBe(uses - 1);
     const last = gatherHerbs(worn.state, 1);
-    expect(last.events).toContainEqual({ e: 'tool_broke', item: 'core/basket' });
-    expect(last.state.player.bag['core/basket']).toBeUndefined();
-    expect(last.state.player.wear['core/basket']).toBeUndefined();
+    expect(last.events).toContainEqual({ e: 'tool_broke', item: 'core/trowel' });
+    expect(last.state.player.bag['core/trowel']).toBeUndefined();
+    expect(last.state.player.wear['core/trowel']).toBeUndefined();
   });
 
-  test('one with no uses never breaks: a fine basket outlasts every basket that wears', () => {
-    expect(b.items['core/fine-basket']!.tool).toEqual({ kind: 'basket', tier: 3 });
-    const uses = Object.values(b.items).flatMap((it) => (it.tool?.kind === 'basket' && it.tool.uses !== undefined ? [it.tool.uses] : []));
+  test('one with no uses never breaks: a stone trowel outlasts every trowel that wears', () => {
+    expect(b.items['core/stone-trowel']!.tool).toEqual({ kind: 'trowel', tier: 3 });
+    const uses = Object.values(b.items).flatMap((it) => (it.tool?.kind === 'trowel' && it.tool.uses !== undefined ? [it.tool.uses] : []));
     const most = Math.max(...uses);
     const herb = b.resources['core/wild-herbs']!.output;
-    const { state, events } = gatherHerbs(started({ 'core/fine-basket': 1 }), most + 1);
+    const { state, events } = gatherHerbs(started({ 'core/stone-trowel': 1 }), most + 1);
     expect(events.filter((e) => e.e === 'tool_broke')).toEqual([]);
     expect(events.filter((e) => e.e === 'gain' && e.item === herb)).toHaveLength((most + 1) * b.resources['core/wild-herbs']!.yield);
-    expect(state.player.bag['core/fine-basket']).toBe(1);
-    expect(state.player.wear['core/fine-basket']).toBeUndefined();
+    expect(state.player.bag['core/stone-trowel']).toBe(1);
+    expect(state.player.wear['core/stone-trowel']).toBeUndefined();
   });
 });
 
@@ -128,50 +130,50 @@ describe('selling tools', () => {
     return { state: r.state, pay };
   }
 
-  const basket = 'core/reed-basket';
+  const made = 'core/flint-trowel';
   // a made tool: the trader pays the made share for it (CR-18)
-  const each = () => payFor(b.params, b.values[basket]!, true);
-  const uses = () => b.items[basket]!.tool!.uses!;
+  const each = () => payFor(b.params, b.values[made]!, true);
+  const uses = () => b.items[made]!.tool!.uses!;
 
   test('fresh units pay their value each', () => {
-    expect(b.made).toContain(basket);
+    expect(b.made).toContain(made);
     expect(each()).toBeGreaterThan(0);
-    const { state, pay } = sold(started({ [basket]: 3 }), basket, 3);
+    const { state, pay } = sold(started({ [made]: 3 }), made, 3);
     expect(pay).toBe(3 * each());
-    expect(state.player.bag[basket]).toBeUndefined();
+    expect(state.player.bag[made]).toBeUndefined();
   });
 
   test('the unit in hand goes last: fewer than all pay in full and keep the wear', () => {
-    const used = gatherHerbs(started({ [basket]: 3 }), 7).state;
-    expect(used.player.wear[basket]).toBe(7);
-    const two = sold(used, basket, 2);
+    const used = gatherHerbs(started({ [made]: 3 }), 7).state;
+    expect(used.player.wear[made]).toBe(7);
+    const two = sold(used, made, 2);
     expect(two.pay).toBe(2 * each());
-    expect(two.state.player.bag[basket]).toBe(1);
-    expect(two.state.player.wear[basket]).toBe(7);
+    expect(two.state.player.bag[made]).toBe(1);
+    expect(two.state.player.wear[made]).toBe(7);
     // the last unit sells for the share of its uses left
-    const last = sold(two.state, basket, 1);
+    const last = sold(two.state, made, 1);
     expect(last.pay).toBe(mulDiv(each(), uses() - 7, uses()));
-    expect(last.state.player.bag[basket]).toBeUndefined();
-    expect(last.state.player.wear[basket]).toBeUndefined();
+    expect(last.state.player.bag[made]).toBeUndefined();
+    expect(last.state.player.wear[made]).toBeUndefined();
   });
 
   test('every unit at once pays the worn one short, and leaves no wear behind', () => {
-    const used = gatherHerbs(started({ [basket]: 3 }), 7).state;
-    const all = sold(used, basket, 3);
+    const used = gatherHerbs(started({ [made]: 3 }), 7).state;
+    const all = sold(used, made, 3);
     expect(all.pay).toBe(each() * 2 + Math.floor((each() * (uses() - 7)) / uses()));
     expect(all.pay).toBeLessThan(3 * each());
-    expect(all.state.player.bag[basket]).toBeUndefined();
-    expect(all.state.player.wear[basket]).toBeUndefined();
+    expect(all.state.player.bag[made]).toBeUndefined();
+    expect(all.state.player.wear[made]).toBeUndefined();
   });
 
   test('a lasting tool pays in full after any use', () => {
-    const used = gatherHerbs(started({ 'core/fine-basket': 2 }), 5).state;
-    const { pay } = sold(used, 'core/fine-basket', 2);
-    expect(pay).toBe(2 * payFor(b.params, b.values['core/fine-basket']!, true));
+    const used = gatherHerbs(started({ 'core/stone-trowel': 2 }), 5).state;
+    const { pay } = sold(used, 'core/stone-trowel', 2);
+    expect(pay).toBe(2 * payFor(b.params, b.values['core/stone-trowel']!, true));
   });
 
   test('a shop tool has no value and is never bought back', () => {
-    for (const tool of ['core/basket', 'core/trowel']) {
+    for (const tool of ['core/trowel', 'core/axe']) {
       expect(b.values[tool]).toBeUndefined();
       const s = started({ [tool]: 1 });
       expect(salePrice(b, s, tool, 1)).toBeUndefined();

@@ -242,12 +242,22 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 /** The run is twice the walk's pace (`gait.run_div` 2): a run with no sheet of its own lays the jog's poses by half the distance walked, so they come at the jog's rate. */
 const JOG_RATE_IN_RUN = 0.5;
 
-const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
-const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+/**
+ * The sheet each gait is drawn from. The slow walk is on the jog's for now (2026-12-26): the human's own slow walk sheet takes 9.6 short steps a second at that pace. A figure with a new
+ * slow walk of its own: set this row's `slow_walk` back to 'slow_walk', and nothing else.
+ */
+export const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'jog', run: 'run', sneak: 'sneak' };
+const SHOWN_GAITS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+const GAIT_VERBS: ReadonlySet<string> = new Set([...SHOWN_GAITS, 'slow_walk']);
 
-/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too, also while no gait shows it (`GAIT_VERB`). */
 export function isGaitSheet(info: ClipSprite | undefined): boolean {
   return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
+
+/** Whether a gait is drawn from this sheet now: the ones worth reading and fetching ahead. */
+export function isShownGait(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && SHOWN_GAITS.has(info.clip.verb);
 }
 
 /**
@@ -284,25 +294,34 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
+ * `cycle`: the art px walked while the sheet goes round once, two steps of the drawn legs, the first foot down at its start.
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number }) | undefined {
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number; cycle: number }) | undefined {
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
   const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!base) return undefined;
-  // the walk's own poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`); no other gait is touched
-  const found = gait === 'walk' && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
+  // the jog sheet's poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`), at the normal pace and the slow walk alike: one cycle, so Shift never jumps the legs. A run and a sneak on it are not touched
+  const walks = gait === 'walk' || (gait === 'slow_walk' && sprites[base.key]?.clip?.verb === GAIT_VERB.walk);
+  const found = walks && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
-  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
+  if (found.poseTravel !== undefined) {
+    const cycle = (found.poseTravel * found.frames) / (own || gait !== 'run' ? 1 : JOG_RATE_IN_RUN);
+    return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
+  }
   if (gait !== 'run' && gait !== 'sneak') return undefined;
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
-  return { ...found, frame: runFrame(walked, cycle, found.frames) };
+  return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
+}
+
+/** Whether a race goes the calm way: it has a slow walk drawn from every side, also while that sheet is not the one shown (`GAIT_VERB`). */
+export function hasCalmWalk(sprites: ClipSprites, race: string): boolean {
+  return (['left', 'down', 'up'] as const).every((dir) => clipFor(sprites, 'slow_walk', race, dir) !== undefined);
 }
 
 /** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
 export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
-  const verbs = new Set<string>(Object.values(GAIT_VERB));
-  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
+  return raceClips(sprites, race).filter(([, info]) => isShownGait(info) && info.clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
 }
 
 export function runFrame(walked: number, cycle: number, frames: number): number {

@@ -87,7 +87,7 @@ describe('storage', () => {
   it('round-trips', () => {
     const m = mem();
     const s: Settings = {
-      quality: 'high', frameCap: 120, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'large',
+      quality: 'high', frameCap: 120, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'large', walkPace: 'brisk',
     };
     writeSettings(m, s);
     expect(readSettings(m)).toEqual(s);
@@ -108,13 +108,13 @@ describe('storage', () => {
       quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'up', buttonSize: 'large',
     });
     expect(readSettings(m)).toEqual({
-      quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'left', buttonSize: 'large',
+      quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'left', buttonSize: 'large', walkPace: 'calm',
     });
     m.store[SETTINGS_KEY] = JSON.stringify({
-      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 2,
+      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 2, walkPace: 'fast',
     });
     expect(readSettings(m)).toEqual({
-      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'medium',
+      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'medium', walkPace: 'calm',
     });
   });
   it('survives a storage that throws', () => {

@@ -13,17 +13,18 @@ import { describe, expect, test } from 'vitest';
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
 import { walkableCell } from '../src/painted-link';
 import { ART_PX } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cells: string[]; feet: [number, number, number][] };
 const map = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: { slots: { kind: string; x: number; y: number }[] } };
 const camp = map.map.slots.find((s) => s.kind === 'camp')!;
-const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
+const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1), and lower by the rows on top that wait for their paint
 
 /** What stands on a tile of the plate: a wall cell, or a trunk disc touching the tile's square. */
 function solidOn(tx: number, ty: number): string[] {
   const cx = tx - ORIGIN;
-  const cy = ty - ORIGIN;
+  const cy = ty - ORIGIN - PAINTED_TOP_ROWS;
   const out: string[] = [];
   if (!walkableCell(scene.cells[cy]?.[cx])) out.push('a wall cell');
   const x0 = cx * ART_PX;

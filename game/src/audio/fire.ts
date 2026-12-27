@@ -15,6 +15,14 @@ export const FIRE_POPS: readonly (readonly [from: number, seconds: number])[] = 
 
 /** The level beside a fire: the ambience bus (0.5) and the master (0.8) taken back, so a fire is as loud as in the file the owner heard. */
 export const FIRE_TOP = 2.5;
+/**
+ * Inside a room the recording loses its rumble under this, Hz: nineteen twentieths of what it is between two crackles, and in a quiet room the ear takes it for noise (the owner, 26.12).
+ * Two filters in a row, 4 dB quieter between the crackles than one. OPEN, for the owner's ear. In the open the fire keeps its rumble, approved as it is.
+ */
+export const ROOM_RUMBLE = 180;
+const RUMBLE_CUTS = 2;
+/** Each filter's edge, dB: flat, for the browser's own (1) lifts what lies just over the cut, and the small crackles came out up to 3 dB louder. */
+const RUMBLE_EDGE = -3;
 /** The snaps against the bed's own (they lie in the file at its level); OPEN, for the owner's ear. */
 export const POP_GAIN = 2;
 /** The silence between two snaps, s, and how far a snap's level (a share) and side wander. */
@@ -72,7 +80,7 @@ interface Voice {
   bed: AudioBufferSourceNode;
   gain: GainNode;
   pan: StereoPannerNode;
-  tone: BiquadFilterNode | undefined;
+  tone: BiquadFilterNode;
   timer: ReturnType<typeof setTimeout> | undefined;
   /** until then it still rises, s of the audio clock */
   rising: number;
@@ -87,9 +95,11 @@ export class FireSound {
     private readonly destination: AudioNode,
     private readonly file: FireFile,
     private readonly draw: () => number = Math.random,
+    /** What lies under this is cut, Hz: left out, the recording as it is. */
+    private readonly rumble?: number,
   ) {}
 
-  /** The fire at a level 0..1 and a pan -1..1; 0 lets it fade and go. `cutoff` (Hz) is a fire behind iron, without its highs: the voice keeps the one it starts with. */
+  /** The fire at a level 0..1 and a pan -1..1; 0 lets it fade and go. `cutoff` (Hz) is where its highs end: behind iron, or far off. */
   set(level: number, pan = 0, cutoff?: number): void {
     const clamped = Math.max(0, Math.min(1, level));
     if (clamped === 0) {
@@ -103,6 +113,7 @@ export class FireSound {
     }
     const now = this.context.currentTime;
     const voice = this.voice ?? this.start(buffer, now, cutoff);
+    voice.tone.frequency.setTargetAtTime(cutoff ?? this.context.sampleRate / 2, now, GLIDE);
     voice.gain.gain.setTargetAtTime(clamped * FIRE_TOP, now, now < voice.rising ? RISE : GLIDE);
     voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, GLIDE);
   }
@@ -112,12 +123,21 @@ export class FireSound {
     const pan = this.context.createStereoPanner();
     const bed = this.context.createBufferSource();
     gain.gain.value = 0;
-    const tone = cutoff === undefined ? undefined : this.context.createBiquadFilter();
-    if (tone && cutoff !== undefined) {
-      tone.type = 'lowpass';
-      tone.frequency.value = cutoff;
-      gain.connect(tone).connect(pan).connect(this.destination);
-    } else gain.connect(pan).connect(this.destination);
+    const filters: BiquadFilterNode[] = [];
+    if (this.rumble !== undefined) for (let i = 0; i < RUMBLE_CUTS; i += 1) {
+      const cut = this.context.createBiquadFilter();
+      cut.type = 'highpass';
+      cut.frequency.value = this.rumble;
+      cut.Q.value = RUMBLE_EDGE;
+      filters.push(cut);
+    }
+    const tone = this.context.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = cutoff ?? this.context.sampleRate / 2;
+    filters.push(tone);
+    let end: AudioNode = gain;
+    for (const node of filters) end = end.connect(node);
+    end.connect(pan).connect(this.destination);
     bed.buffer = buffer;
     bed.loop = true;
     bed.loopStart = FIRE_BED.from;
@@ -126,7 +146,7 @@ export class FireSound {
     bed.onended = () => {
       bed.disconnect();
       gain.disconnect();
-      tone?.disconnect();
+      for (const node of filters) node.disconnect();
       pan.disconnect();
     };
     bed.start(now, FIRE_BED.from + this.draw() * (FIRE_BED.to - FIRE_BED.from));
