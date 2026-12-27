@@ -21,6 +21,11 @@ export const HALO = { wide: HALO_ART, alpha: 0.85, full: 1.5, gone: 3, seen: 0.2
 
 /** where the mark needs another ink than the rarity's text colour: lighter than grass, and a yellow her torch's orange is not (a mark in the world, not the UI's palette) */
 const HALO_INK: Readonly<Record<string, string>> = { uncommon: '#86ff9e', rare: '#55aaff', legendary: '#ffe83a' };
+/** the kit's plants one gathers: a thing behind one shows its halo through the leaves, as behind a painted bush */
+const GATHERED_PLANT = /props\/(bush|herb_plant|reeds)/;
+/** Whether a node's picture lets a halo through its leaves: what an axe fells, and a bush, a herb or a reed. A stone, and whatever is no plant, hides it whole. */
+export const letsHaloThrough = (node: { tool?: string; sprite: string } | undefined): boolean => node !== undefined && (node.tool === 'axe' || GATHERED_PLANT.test(node.sprite));
+
 /** frames before the first halo is asked for or laid: the waking's own frames are full */
 const WAKING = 30;
 
