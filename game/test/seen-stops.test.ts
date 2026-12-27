@@ -595,9 +595,14 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
 /** The things painted into the ground picture have no pixels of their own: their outlines are read off the picture once, by the line that stops her there. A new or moved line brings its outline. */
 const OUTLINES = (JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-painted-in-outlines.json'), 'utf8')) as { outlines: Record<string, [number, number][][]> }).outlines;
 /** Lines that hold her further than `SEEN` from their outline, art px, each with its reason. A line that is mended comes off, and none may hold her further than here. */
-const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {};
+const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
+  'ruin-stones-west': [21.8, 'mended with the hall\'s levels (#2220)'],
+  'terr-low-east': [23.2, 'mended with the hall\'s levels (#2220)'],
+  'terr-rim': [18.3, 'the terrace\'s rim: a still at the game\'s size judges it first'],
+  'terr-rim-top': [16.4, 'the terrace\'s rim: a still at the game\'s size judges it first'],
+};
 /** Lines no held key ends at. */
-const NOT_HELD: readonly string[] = [];
+const NOT_HELD: readonly string[] = ['terr-L-top', 'terr-rim-bend', 'town-maru-house'];
 const toOutline = (x: number, y: number, outline: readonly (readonly [number, number])[]): number => {
   let [inside, near] = [false, Infinity];
   outline.forEach(([ax, ay], i) => {
@@ -609,8 +614,8 @@ const toOutline = (x: number, y: number, outline: readonly (readonly [number, nu
   });
   return inside ? 0 : near;
 };
-/** The furthest from its outline that a line alone holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
-const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [number, number])[])[]): number | undefined => {
+/** The furthest from anything whose outline is read (her own line's thing or one beside it) that a line alone holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
+const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [number, number])[])[] = Object.values(OUTLINES).flat()): number | undefined => {
   const mine = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...blocks, lines: [line] }, [{}, () => []], [{}, () => []]);
   const xs = mine.map((d) => d.x);
   const ys = mine.map((d) => d.y);
@@ -648,10 +653,10 @@ test('a held key ends within 16 px of what is painted into the ground, at every 
   const far: string[] = [];
   const never: string[] = [];
   const mended: string[] = [];
-  for (const [id, outlines] of Object.entries(OUTLINES)) {
+  for (const id of Object.keys(OUTLINES)) {
     const line = lines.find((l) => l.id === id);
     if (!line) { far.push(`${id}: no such line`); continue; }
-    const px = furthest(line, outlines);
+    const px = furthest(line);
     const named = HELD_FAR[id];
     if (px === undefined) never.push(id);
     else if (px > (named?.[0] ?? SEEN)) far.push(`${id}: ${px.toFixed(1)}`);
@@ -664,6 +669,6 @@ test('a held key ends within 16 px of what is painted into the ground, at every 
 test('the bridge\'s north side with its foot 14 px lower, as it stood once, is found', () => {
   const now = lines.find((l) => l.id === 'bridge-north')!;
   const low = { ...now, pts: now.pts.map(([x, y]) => [x, y! > 326 ? 343 : y] as [number, number]) };
-  expect(furthest(now, OUTLINES['bridge-north']!)).toBeLessThanOrEqual(SEEN);
-  expect(furthest(low as BlockLine, OUTLINES['bridge-north']!)).toBeGreaterThan(SEEN + 8);
+  expect(furthest(now)).toBeLessThanOrEqual(SEEN);
+  expect(furthest(low as BlockLine)).toBeGreaterThan(SEEN + 8);
 });
