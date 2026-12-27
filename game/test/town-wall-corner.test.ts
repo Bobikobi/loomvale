@@ -29,12 +29,15 @@ const ground = bodyGroundOf(b, walkable);
 const walk: Open = (x, y, from) => ground.open(land, x, y, from);
 const blocks = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, state.player.restored));
-/** the wall's line, in world art px where a body's own point stands on it, without its last leg: the post at the stair's top, walked round inside the town */
-const wall = blocks.lines.find((l) => l.id === 'town-wall-west')!.pts.slice(0, -1).map(([x, y]): [number, number] => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
+/** the wall's three lines, in world art px where a body's own point stands on them, without the short legs up the end posts at the stairs: those are walked round inside the town */
+const walls = [['town-wall-west', 0, 1], ['town-wall-mid', 1, 1], ['town-wall-east', 1, 0]].map(([id, first, last]) => {
+  const { pts } = blocks.lines.find((l) => l.id === id)!;
+  return pts.slice(first as number, pts.length - (last as number)).map(([x, y]): [number, number] => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
+});
 const turn = (p: readonly number[], q: readonly number[], r: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
 /** whether the way from p to q goes over the wall */
 const over = (p: readonly number[], q: readonly number[]): boolean =>
-  wall.slice(1).some((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q));
+  walls.some((wall) => wall.slice(1).some((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q)));
 
 const OUT: readonly Tile[] = [[11, 6], [12, 6], [11, 7], [11, 8], [12, 8], [11, 9], [12, 9], [11, 10]];
 const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [15, 9], [16, 9]];
