@@ -75,7 +75,7 @@ test('the in-memory sign-in store retains the opening books without the name at 
   const memory = new MemoryAuthStore();
   const name = 'Memory Juniper';
   const email = 'memory@example.com';
-  const ticket = { tokenHash: 'ticket', provider: 'google' as const, subject: 'memory', email, createdAt: NOW, expiresAt: NOW + MINUTE };
+  const ticket = { ticketHash: 'ticket', provider: 'google' as const, subject: 'memory', email, createdAt: NOW, expiresAt: NOW + MINUTE };
   const record = createPlayerRecord(bundle, started(name), NOW);
   const action = { t: 'start', starter: 'core/forager', name };
   const opening = { kind: 'opening', seed: 17, log: [{ a: action, tick: 0 }] };
