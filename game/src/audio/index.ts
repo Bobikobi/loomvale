@@ -18,6 +18,7 @@ import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } f
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { StepsAhead, stepFilesOf } from './steps-ahead';
 import type { DistanceId } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
 import type { Heard } from './heard';
@@ -84,6 +85,7 @@ interface AudioGraph {
   fire: FireSound;
   plops: PlopSound;
   recordings: Recordings;
+  stepsAhead: StepsAhead;
   hiss: RainHiss;
   rain: RainSound;
   /** the rain's level under a growl (threat.ts) */
@@ -114,6 +116,8 @@ export interface SoundApi {
   plopsNear(): void;
   /** These are about to be heard: their recordings are asked for, so they are here in time. */
   near(...ids: RecordedId[]): void;
+  /** Four times a second in play: once `settled` says the entry is over, the step recordings of every ground of the map are asked for, one after the other. */
+  stepsAhead(ground: StepGround, settled: () => boolean): void;
   /** One call of an animal or a cat's purr from where it stands, by a row of distance.ts; silent while that voice has no recording. With `from`, its place in tiles, a long call follows her walk. */
   voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void;
   /** Asks for the files of voices that may soon be heard, those that have one; once each. */
@@ -248,11 +252,11 @@ function ensureGraph(): AudioGraph {
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
   compressor.connect(analyser);
-  // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
+  // while the player is in a house, the row of each sound made outside says whether it comes through the walls (distance.ts `inside`)
   const walls = new Walls(audio, ambience);
   const fireFile = new FireFile(audio);
   const recordings = new Recordings(audio);
-  const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
+  const nature = new NaturePlayer(audio, ambience, (id) => walls.way(id), recordings);
   // the rain's way passes two levels: this one gives way to a growl, the next (nature-player.ts) to a near thunder
   const rainUnder = audio.createGain();
   rainUnder.connect(nature.rainWay);
@@ -263,13 +267,14 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls, recordings),
-    beds: new BedPlayer(audio, ambience, walls.steady, () => (isMuted ? undefined : recordings.of('twig'))),
-    fire: new FireSound(audio, walls.steady, fireFile),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.way('crickets'), walls.way('bell'), recordings),
+    beds: new BedPlayer(audio, ambience, (id) => walls.way(id), () => (isMuted ? undefined : recordings.of('twig'))),
+    fire: new FireSound(audio, walls.way('bigFire'), fireFile),
     plops: new PlopSound(audio, effects),
     recordings,
-    hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
-    hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
+    stepsAhead: new StepsAhead((id) => recordings.of(id).fetched(), () => !isMuted && audio.state === 'running'),
+    hiss: new RainHiss(audio, walls.way('smallFire'), hissBuffers, 0.5),
+    hearth: new FireSound(audio, walls.way('hearth'), fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a growl and under a near blow of thunder
     rain: new RainSound(audio, rainUnder),
     rainUnder,
@@ -457,6 +462,10 @@ function near(...ids: RecordedId[]): void {
   for (const id of ids) graph?.recordings.of(id).near();
 }
 
+function stepsAhead(ground: StepGround, settled: () => boolean): void {
+  if (!isMuted && context?.state === 'running') graph?.stepsAhead.look(context.currentTime, settled, () => stepFilesOf(ground));
+}
+
 function stepRecording(voice: StepVoice) {
   const id = STEP_RECORDING[voice];
   return id && graph?.recordings.of(id);
@@ -466,7 +475,7 @@ function prepareSignCreaks(count: number): void {
   signCreakCount = count;
   if (!context || !graph) return;
   while (signCreaks.length > count) signCreaks.pop()!.destroy();
-  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.steady));
+  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.way('sign')));
 }
 
 function signCreak(board: number, gain: number, pan: number, cents: number): void {
@@ -710,6 +719,7 @@ export const sound: SoundApi = {
   voicesNear,
   plopsNear,
   near,
+  stepsAhead,
   prepareSignCreaks,
   signCreak,
   footsteps,
