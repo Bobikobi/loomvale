@@ -6671,6 +6671,7 @@ export class WorldScene extends Phaser.Scene {
     for (const o of this.kitCasters()) n.of(o.texture.key);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
     for (const p of this.people) n.of(p.texture.key);
+    this.askWolves(n);
     const hers = n.of(this.player.texture.key);
     n.pump(MAPS_PUMP_MS);
     return hers;
@@ -6721,6 +6722,41 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
+  /** the drawn creatures of the hazards whose light maps were asked for, each with its sheets (`askWolves`) */
+  private readonly wolfSheets = new Map<string, readonly string[]>();
+
+  /**
+   * Wants the light maps of every sheet of a drawn wolf, once, when one first comes into view or begins to hunt: all of them then, a few steps a frame (normal-maps.ts `pump`), so none is
+   * read for the first time in the leap.
+   */
+  private askWolves(n: NormalMaps): void {
+    if (!app.painted?.baseMode || this.noKitNormals) return;
+    for (const h of this.hazards) {
+      if (!h.creature || !h.art || !h.spr.visible || this.wolfSheets.has(h.creature)) continue;
+      const view = this.cameras.main.worldView;
+      const seen = h.spr.x > view.x - T && h.spr.x < view.right + T && h.spr.y > view.y - T && h.spr.y < view.bottom + 2 * T;
+      if (!seen && this.session?.state.player.chase?.hazard !== h.rule?.id) continue;
+      const sheets = creatureSheets(this.b.sprites as CreatureSprites, h.creature);
+      this.wolfSheets.set(h.creature, sheets);
+      n.also(sheets);
+    }
+  }
+
+  /**
+   * The drawn wolves the night's pool lights as a body, with a shade under them, like the wild animals: every one that shows, hunting or not, so its light does not change as a hunt begins
+   * or ends. All of its sheets' maps are here first, or it would be lit in one pose and not in the next.
+   */
+  private wolfCasters(): Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]> {
+    const out = new Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]>();
+    const n = this.normals;
+    if (!n || !app.painted?.baseMode || this.noKitNormals) return out;
+    for (const h of this.hazards) {
+      const sheets = h.creature && h.art && h.spr.visible ? this.wolfSheets.get(h.creature) : undefined;
+      if (sheets && !sheets.some((k) => n.awaited(k))) out.set(h.spr, h);
+    }
+    return out;
+  }
+
   /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. A deck and a fire's ring lie on the ground and take the light as it does. */
   private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
     const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...this.kitCasters().filter((g) => !LYING_PIECES.test(g.texture.key)), ...(app.painted?.woodsCasters()?.sprites ?? [])]
@@ -6738,7 +6774,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals, the drawn wolves and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
@@ -6759,8 +6795,10 @@ export class WorldScene extends Phaser.Scene {
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
     // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
     const people = this.townCasters();
-    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people]);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    const wolves = this.wolfCasters();
+    const wolfBodies = [...wolves.values()].map((h) => h.spr);
+    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people, ...wolfBodies]);
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...wolfBodies, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
@@ -6773,7 +6811,9 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      const ground = this.wild?.flightGround(p);
+      // a bird in flight, or a wolf in its leap: the shade lies on the ground under it, not under the lifted body
+      const wolfFoot = offTheGround.has(p) ? wolves.get(p)?.art?.foot : undefined;
+      const ground = wolfFoot ? ([b.x + b.width / 2, wolfFoot.y] as const) : this.wild?.flightGround(p);
       // the player's gait stands on its own ground row; every other sheet on its standing frame's
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
