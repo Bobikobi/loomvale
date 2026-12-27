@@ -2,7 +2,7 @@
  * Puts the settings (settings.ts) to work on the running game: the quality preset sets the RICH groups before
  * the first scene draws, and the frame cap goes to Phaser's loop through the public TimeStep.setFPSLimit.
  * Auto learns while the game runs: the refresh is measured at launch and the frame time is watched through
- * the first seconds of play, and the cap is settled once from both. `?stats=1` shows a small overlay with
+ * the first seconds of play, and the cap is settled from both; a phone's screen may be tried at its own rate after (screen-rate.ts). `?stats=1` shows a small overlay with
  * the numbers; without the flag nothing is drawn. `?rich=` in the URL still wins over the preset.
  */
 import type * as Phaser from 'phaser';
@@ -11,6 +11,7 @@ import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './coun
 import { FrameHistogram, FrameTimer, canvasClassOf, measureRefresh, readDevice, type Device } from './device';
 import { watchFrameTime } from './frame-time';
 import { s1 } from './net/s1';
+import { ScreenRate } from './screen-rate';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
 /** How often the overlay redraws, in ms. */
@@ -59,8 +60,27 @@ export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean 
   let frames = 0;
   const seen = new FrameHistogram();
   document.addEventListener('visibilitychange', () => seen.skip());
+  // a phone's screen rate: the frame's own work, step start to render end, is clocked only until the trial is decided
+  const rate = perf.device.phone && !perf.device.headless ? new ScreenRate() : undefined;
+  let began = 0;
+  let work = 0;
+  const begin = () => void (began = performance.now());
+  const end = () => void (work = began > 0 ? performance.now() - began : 0);
+  if (rate) {
+    game.events.on('prestep', begin);
+    game.events.on('postrender', end);
+  }
   game.events.on('poststep', (_time: number, delta: number) => {
     perf.timer.push(delta);
+    if (rate && perf.settings.frameCap === 'auto' && playing() && document.visibilityState === 'visible') {
+      const watching = rate.state === 'watch';
+      // after the step: a cap changed inside it restarts the loop, and the step under way then asks for its next frame too, so two chains of frames call the game
+      if (rate.frame(perf.device, game.loop.rawDelta || delta, work)) queueMicrotask(() => applyCap(game, perf));
+      if (watching && rate.state !== 'watch') {
+        game.events.off('prestep', begin);
+        game.events.off('postrender', end);
+      }
+    }
     // the raw frame time, not Phaser's smoothed delta (its rolling average would hide the long frames this counts); the first SETTLE_FRAMES are warm-up
     if (seen.total < FRAMES_SENT_AT && frames >= SETTLE_FRAMES && playing() && document.visibilityState === 'visible') {
       seen.push(game.loop.rawDelta || delta);
