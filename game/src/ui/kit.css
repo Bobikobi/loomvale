@@ -664,9 +664,9 @@
     background-color: var(--ui-gold-2);
   }
 
-  /* the stall's places run to the right edge: they start under the cross's foot */
-  .panel.split-window.stall .window-top .window-band {
-    min-height: 48px;
+  /* the stall's places and the shop's purse run to the right edge: they start under the cross's foot */
+  .panel.split-window:is(.shop, .stall) .window-top .window-band {
+    min-height: 68px;
   }
 
   /* what the band took comes back between the rows, so the line under them stays whole */
@@ -682,11 +682,11 @@
   }
 
   .panel.shop .shop-jump {
-    top: 40px;
+    top: 68px;
   }
 
   .panel.shop .shop-group {
-    scroll-margin-top: 88px;
+    scroll-margin-top: 116px;
   }
 }
 
@@ -1003,6 +1003,34 @@
 .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
   top: calc(100% + 38px);
   right: max(40px, env(safe-area-inset-right));
+}
+
+/* the cross stands beside the gear's right slots, over none of them: both rows of slots come in by the same step */
+@media (min-width: 1280px) {
+  .worn-stage {
+    padding-inline: 62px;
+  }
+}
+
+/* a narrow desk's gear has no room beside its slots: the cross keeps to the corner there */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .window-menu:has(+ .panel.split-window.bag) .btn.close {
+    top: calc(100% + 4px);
+    right: 8px;
+  }
+}
+
+@media (min-width: 1280px) and (max-height: 960px) {
+  .worn-stage {
+    padding-inline: 52px;
+  }
+}
+
+@media (min-width: 900px) and (max-height: 960px) {
+  /* the stall's note starts under the cross */
+  .panel.split-window.stall .window-top .cell-title {
+    margin-bottom: 18px;
+  }
 }
 
 /* the title's plate hangs in front of the crest's threads */
@@ -1382,6 +1410,11 @@ body:has(.panel.dock-window) #game canvas {
 
   .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
     top: calc(100% + 24px);
+  }
+
+  /* the bag's last column ends where the tree's cross begins: beside the bag it stands a step further out */
+  .window-menu:has(+ .panel.split-window) .btn.close {
+    right: max(22px, env(safe-area-inset-right));
   }
 
   .panel.skills .tree-build {
