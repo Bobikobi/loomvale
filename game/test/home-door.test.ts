@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, makeWalkable, newState, npcTile, step } from '@game/kernel';
-import { doorOpensFor, doorTileOf, doorsOf } from '../src/room-doors';
+import { doorOpensFor, doorTileOf, doorsOf, DOOR_NEAR, nearDoor } from '../src/room-doors';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -38,6 +38,14 @@ describe("Maru's door", () => {
     expect([...doors.entries()].sort()).toEqual([['13,1', 'core/elder'], ['18,1', 'core/trader']]);
     expect(doorTileOf(b, 'core/elder', (id) => npcTile(b, id))).toEqual([13, 1]);
     expect(doorTileOf(b, 'core/trader', (id) => npcTile(b, id))).toEqual([18, 1]);
+  });
+
+  test('is near within some tiles of either door, so the boards behind it are asked for on the way', () => {
+    const doors = doorsOf(b, (id) => npcTile(b, id));
+    expect(nearDoor(doors.keys(), 13, 1 + DOOR_NEAR)).toBe(true);
+    expect(nearDoor(doors.keys(), 18 + DOOR_NEAR, 2)).toBe(true);
+    expect(nearDoor(doors.keys(), 13, 2 + DOOR_NEAR)).toBe(false);
+    expect(nearDoor(doors.keys(), 19 + DOOR_NEAR, 2)).toBe(false);
   });
 
   test("opens with the key and not without, while Pell's door is always open", () => {
