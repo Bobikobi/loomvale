@@ -253,7 +253,7 @@ export class PaintedRain {
     return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
   }
 
-  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
+  /** What answers the rain and is not its drawing (the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
   get heard(): number {
     return rainAnswer(this.wet);
   }
