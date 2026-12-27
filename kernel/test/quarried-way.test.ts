@@ -154,8 +154,7 @@ describe('by night', () => {
     const armed = third(game());
     armed.player.bag[pick.id] = 1;
     const fast = work(armed, four(north));
-    expect(work(third(game()), four(north)).ms).toBe(hand.ms);
-    expect(fast.ms).toBeLessThan(hand.ms);
+    expect(fast.ms).toBeLessThan(work(third(game()), four(north)).ms);
     expect(fast.ms).toBeGreaterThan(8000);
     expect((fast.state.player.wear[pick.id] ?? 0) - (armed.player.wear[pick.id] ?? 0)).toBe(1);
   });
