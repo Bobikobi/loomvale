@@ -1055,6 +1055,13 @@
       "pts": [[168, 984], [187, 982]]
     },
     {
+      "id": "west-hut-yard-front",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The south edge of the same yard, between the table and the lamp post: north of it the hut's piece covers 60 to 90% of her. She stops on the path with her whole body seen, up to about 20 px from the table and the post. It goes with west-hut-yard-edge.",
+      "pts": [[138, 1009], [176, 1009]]
+    },
+    {
       "id": "rock-235",
       "kind": "rock",
       "height": 30,

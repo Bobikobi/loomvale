@@ -131,7 +131,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(told).toBeGreaterThan(500);
   });
 
-  test('the yard of the hut by the lake is told on the shore path alone; from it the lamp post and the fence stop her, and from the meadow she stops where the yard\'s grass hides none of her', () => {
+  test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow she stops where the hut\'s piece hides none of her', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);
     const land = landOf(down);
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
@@ -145,19 +145,22 @@ describe('the ground her body walks on that the map calls shut', () => {
       for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, near);
       return [w.x - ox, w.y - oy + 12];
     };
-    // what is drawn round the gap, read off the painting: the post's shaft and foot, the fence's two posts and its end, the tree's foot
-    const DRAWN = [[179, 985, 186, 1022], [176, 1023, 189, 1030], [165, 969, 178, 995], [178, 978, 187, 984], [175, 965, 190, 983]] as const;
+    // the hut's piece covers whoever has their soles over y1031 between the table and the post; what is drawn there: the table, the door's step, the post's foot
+    const DRAWN = [[118, 1003, 138, 1022], [134, 1000, 155, 1006], [176, 1023, 189, 1030]] as const;
     const far: string[] = [];
     let yard = 0;
-    for (const slant of [-1, 0, 1]) for (let y = 980; y <= 1020; y += 4) {
-      const at = stopped(150, y, [1, slant]);
-      // past the post's foot she is on the shore path, which ends at the water
-      if (!at || at[1] > 1030) continue;
+    let most = 0;
+    for (const [dx, dy] of [[0, -1], [1, -1], [-1, -1], [1, 0]] as const) for (let x = 124; x <= 192; x += 4) for (let y = 1022; y <= 1038; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[0] < 118 || at[0] > 205) continue;
       yard++;
-      const gap = Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))));
-      if (at[0] > 181 || gap > 16) far.push(`150,${y} held 1,${slant}: sole at ${at.map((v) => v.toFixed())}, ${gap.toFixed(1)} px`);
+      if (at[1] < 1031) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+      if (dx === 0 && at[0] < 189) most = Math.max(most, ...[Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))))]);
     }
-    expect(yard).toBeGreaterThan(4);
+    expect(yard).toBeGreaterThan(20);
+    console.log(`the lake hut's yard from the path: ${yard} stops, the furthest ${most.toFixed(1)} px from the table, the step and the post`);
+    // over the 16 px of the rule until the piece is parted: decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md
+    expect(most).toBeLessThan(23);
     // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
     let meadow = 0;
     for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {
