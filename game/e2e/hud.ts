@@ -411,8 +411,10 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
       throw new Error(`to ${tab} by ${way}: ${share(seen.most)} of the world's light comes through ${seen.at} ms into the change, ${share(seen.before)} before it and ${share(seen.after)} after`);
     }
     if (seen.least < 1) throw new Error(`to ${tab} by ${way}: the new window stands at ${share(seen.least)} ${seen.leastAt} ms into the change, and the old one is gone`);
+    // taken off by a timer, which a slow machine runs late
+    await page.waitFor(`document.querySelectorAll('.wm-shade').length === 0`, `the shade of the change to ${tab} to go`, 10_000);
     await sleep(400);
-    const rest = await page.eval<{ canvas: string; shade: number; left: number }>(`(() => {
+    const rest = await page.eval<{ canvas: string; shade: number}>(`(() => {
       const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
       const cast = / ([\\d.]+)\\) 0px 0px 0px \\d{3,}/.exec(getComputedStyle(box).boxShadow);
       return { canvas: getComputedStyle(document.querySelector('#game canvas')).filter, shade: cast ? Number(cast[1]) : 0, left: document.querySelectorAll('.wm-shade').length };
