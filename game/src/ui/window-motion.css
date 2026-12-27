@@ -93,9 +93,23 @@
   }
 }
 
-/* a window on its way out no longer holds the world back (kit.css dims the game's canvas while a window of the strip stands) */
-:root body:has(.wm-leaving .window-menu):not(:has(#ui .window-menu)) #game canvas {
+/* a window on its way out no longer holds the world back (kit.css dims the game's canvas while a docked window stands) */
+:root body:has(.wm-leaving .panel.dock-window):not(:has(#ui .panel.dock-window)) #game canvas {
   filter: brightness(1) saturate(1);
+}
+
+/* From tab to tab the world stays back. A centred window shades the world with a shadow of its own, and that shadow would fade in with the
+   window over full daylight. For the length of the change one shade under the window stands for it (kept from tab to tab, or moving to or from the
+   docked windows' dimming); then it goes and the window's own shadow is back, of the same strength */
+:root .panel-layer > .wm-shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ui-well) 82%, transparent);
+}
+
+:root .panel-layer > .ui-window.wm-shaded {
+  box-shadow: none;
 }
 
 /* reduced motion switched on over an open window: its light goes at once */
@@ -124,6 +138,20 @@
   /* the world behind fades down and back instead of stepping */
   :root:not([data-motion='reduced']) #game canvas {
     transition: filter 160ms ease-out;
+  }
+
+  /* it is there before the canvas's own dimming has gone, and goes after that has come: on the way the world is never lighter than at either end */
+  :root:not([data-motion='reduced']) .wm-shade-in {
+    animation: wm-fade-in 100ms ease-out;
+  }
+
+  :root:not([data-motion='reduced']) .wm-shade-out {
+    animation: wm-fade-out 160ms ease-in forwards;
+  }
+
+  /* where the window itself comes in, the shade waits until the window covers the place */
+  :root:not([data-motion='reduced']) .wm-shade-under {
+    animation: wm-fade-out 70ms linear 90ms forwards;
   }
 
   :root:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,

@@ -12,7 +12,7 @@ import { phoneAsksReducedMotion } from '../settings';
 import type { Layer } from './ui';
 
 /** The times of a window's motion, ms. `light` is counted from the opening: the light's pass starts when the frame has arrived and is over by then. */
-export const TIMING = { open: 300, close: 170, light: 1600, card: 180, rim: 240 } as const;
+export const TIMING = { open: 300, close: 170, light: 1600, card: 180, rim: 240, shade: 160 } as const;
 
 const still = (): boolean => document.documentElement.dataset.motion === 'reduced' || phoneAsksReducedMotion();
 
@@ -227,13 +227,48 @@ function dropLeaving(): void {
   leaving.clear();
 }
 
+/** Whether a window shades the world round itself (theme.css); a docked one dims the game's canvas instead (kit.css). */
+const shades = (box: HTMLElement): boolean => (box.parentNode as HTMLElement).classList.contains('panel-layer') && !box.classList.contains('dock-window');
+
+/** The window that just gave way to another tab: whether it shaded the world. Undefined when the next window opens over the bare valley. */
+let gaveWay: boolean | undefined;
+
+/** Takes the shade of a change of tab off a window; true when there was one. */
+function unshade(box: HTMLElement): boolean {
+  const parts = (box.parentNode as HTMLElement).querySelectorAll('.wm-shade');
+  for (const part of parts) part.remove();
+  box.classList.remove('wm-shaded');
+  return parts.length > 0;
+}
+
+/** One tab for another: the world behind goes from what the old window let through to what the new one does, and is never lighter on the way. */
+function carryShade(box: HTMLElement, was: boolean): void {
+  const now = shades(box);
+  if (!was && !now) return;
+  const layer = box.parentNode as HTMLElement;
+  const round = (): string => holes([{ box: box.getBoundingClientRect() }], { left: 0, top: 0 });
+  if (now) {
+    box.classList.add('wm-shaded');
+    const shade = el(`wm-shade ${was ? 'wm-shade-held' : 'wm-shade-in'}`, round());
+    layer.prepend(shade);
+    if (was) {
+      const r = box.getBoundingClientRect();
+      layer.prepend(el('wm-shade wm-shade-under', `inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`));
+    }
+  } else layer.prepend(el('wm-shade wm-shade-out'));
+  window.setTimeout(() => unshade(box), TIMING.shade);
+}
+
 /** A layer went onto the page. The window is dressed once its content is in, before the first paint; no input waits. */
 export function windowOpened(layer: Layer): void {
   dropLeaving();
+  const was = gaveWay;
+  gaveWay = undefined;
   queueMicrotask(() => {
     const box = boxOf(layer);
     // closed before it was dressed: the leftover keeps the frame it has
     if (!box?.isConnected || box.closest('.wm-leaving') || still()) return;
+    if (was !== undefined) carryShade(box, was);
     const pieces = piecesOf(getComputedStyle(box, '::after'));
     if (!pieces.length) return;
     framed.set(box, pieces);
@@ -265,7 +300,13 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const box = boxOf(layer);
   if (!box) return false;
   passing.get(box)?.();
+  const shaded = unshade(box) || shades(box);
   // one tab for another is a change of content, not a closing
+  if (!playClose) {
+    gaveWay = shaded;
+    // the new tab opens in the same turn, or none does
+    window.setTimeout(() => { gaveWay = undefined; }, 0);
+  }
   if (!playClose || still()) return false;
   const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
   const pieces = box.classList.contains('wm-building') ? (framed.get(box) ?? []) : piecesOf(getComputedStyle(box, '::after'));

@@ -158,6 +158,29 @@ describe('a window', () => {
     expect(all('.panel.ui-window, .wm-leaving, .wm-light')).toEqual([]);
   });
 
+  it('from tab to tab carries one shade behind the windows, and rests with each window\'s own', async () => {
+    const ui = start();
+    const go = (tab: string) => (all('.window-menu .window-entry') as unknown as PageElement[]).find((e) => e.textContent === tab)!.click();
+    openBag(ui);
+    // the first window opens over the bare valley: nothing to carry
+    expect(all('.wm-shade')).toEqual([]);
+    await settle();
+    for (const [tab, shades] of [['Skills', ['wm-shade wm-shade-in']], ['Journal', ['wm-shade wm-shade-out']], ['Gear', []]] as const) {
+      go(tab);
+      await vi.advanceTimersByTimeAsync(20);
+      expect([tab, (all('.wm-shade') as unknown as PageElement[]).map((e) => e.className)]).toEqual([tab, [...shades]]);
+      await settle();
+      expect(all('.wm-shade, .wm-shaded')).toEqual([]);
+    }
+    // closed in the middle of a change: the window leaves with its own shadow
+    go('Skills');
+    await vi.advanceTimersByTimeAsync(20);
+    ui.closeAll();
+    expect(all('.wm-shade, .wm-shaded')).toEqual([]);
+    await settle();
+    expect(motionNodes()).toEqual([]);
+  });
+
   it('lets a closed window leave as no layer of the page, and drops it when another opens', async () => {
     const ui = start();
     openBag(ui);

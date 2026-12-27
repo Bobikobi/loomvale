@@ -1276,17 +1276,11 @@
   }
 }
 
-/* while a window of the strip stands open the world steps back. One dimming for all of them, so it stands still from tab to tab and goes with
-   the last window; the shade a window casts by itself is for one with no strip */
-body:has(.window-menu) #game canvas {
+/* while a window stands open the world steps back, and the window casts its shadow on it */
+body:has(.panel.dock-window) #game canvas {
   filter: brightness(0.45) saturate(0.4);
 }
 
-.panel-layer > .window-menu ~ .ui-window:not(.dock-window) {
-  box-shadow: none;
-}
-
-/* a docked window casts its shadow on the world */
 .panel.dock-window.ui-window {
   box-shadow: -80px 0 160px color-mix(in srgb, black 60%, transparent);
 }
