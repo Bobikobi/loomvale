@@ -12,6 +12,24 @@ const ANCHOR = [20, 20] as const;
 const BIRD: WildKind = { ...ROE, id: 'core/sparrow', ear: 0, flight: 'fly', group: 'flock', looksBack: false, small: true };
 const BIRD_PACE = { ...PACE, run: THINK_MS };
 
+/** Three birds side by side; bird 1 alone senses a scare in the north, and `gap` thinks later bird 3 alone one in the east. How often each flew, and how many were in flight in the last 100 of 300 thinks. */
+function threeBirds(brain: typeof think, gap: number): { flights: number[]; late: number } {
+  const flock = ([[19, 20], [21, 20], [20, 22]] as [number, number][]).map((at, i) => creature({ id: i + 1, at, anchor: 'core/sparrow@20,20' }));
+  const flights = [0, 0, 0];
+  let late = 0;
+  for (let step = 1; step <= 300; step++) {
+    flock.forEach((bird, i) => {
+      const noises = [];
+      if (step === 5 && i === 0) noises.push({ at: [bird.at[0], bird.at[1] - 3] as [number, number], r: WILD.loud });
+      if (step === 5 + gap && i === 2) noises.push({ at: [bird.at[0] + 3, bird.at[1]] as [number, number], r: WILD.loud });
+      const out = brain(BIRD, bird, view(OPEN, { anchorAt: ANCHOR, kin: flock, noises, tick: step * THINK_MS, pace: BIRD_PACE }));
+      flights[i]! += out.events.filter((e) => e.e === 'flee').length;
+      if (step > 200 && bird.state === 'FLEE') late++;
+    });
+  }
+  return { flights, late };
+}
+
 function roe(id: number, at: [number, number], over: Partial<Creature> = {}): Creature {
   return creature({ id, at, anchor: 'core/roe@20,20', ...over });
 }
@@ -125,6 +143,15 @@ describe('a group on the move', () => {
       // never scared before, and a kin with no tick of its own: the tick it took flight stands in
       expect(rises(undefined, t, src)?.scareTick).toBe(t);
       expect(rises(undefined, undefined, src)?.scareTick).toBe(50 * THINK_MS);
+    }
+  });
+
+  test('two scares at two places, each sensed by one of three birds, lift no bird more than twice', () => {
+    for (let gap = 0; gap <= 40; gap++) {
+      const { flights, late } = threeBirds(think, gap);
+      expect(Math.min(...flights), `gap ${gap}: ${flights}`).toBeGreaterThanOrEqual(1);
+      expect(Math.max(...flights), `gap ${gap}: ${flights}`).toBeLessThanOrEqual(2);
+      expect(late, `gap ${gap}: in flight long after`).toBe(0);
     }
   });
 
