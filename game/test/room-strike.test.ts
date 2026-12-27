@@ -9,7 +9,7 @@ import { HouseRoom, type RoomSheet, houseLights, windowAt } from '../src/house-r
 import { LightningClock, flashAt, lightningStrokes } from '../src/lightning';
 import { HOUSES } from '../src/room-house';
 import { shadeUnder } from '../src/room-shade';
-import { STRIKE_FULL, laidOver, strikeGain, strikeOf } from '../src/room-strike';
+import { NEAR_STROKE, STRIKE_FULL, laidOver, strikeGain, strikeOf } from '../src/room-strike';
 import type { WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
@@ -92,6 +92,17 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
       expect(f).toBeGreaterThan(w * 1.5);
       expect(w).toBeGreaterThan(0);
     }
+  });
+
+  test('a near stroke is one from 700 metres and less, and one from 1000 is not', () => {
+    const at = (distanceMetres: number) => {
+      const strike = { atMs: 0, soundAtMs: 60_000, distanceMetres, leadMs: 0, seed: 5 } as unknown as Parameters<typeof flashAt>[0];
+      let most = 0;
+      for (let t = 0; t < 400; t += 16) most = Math.max(most, flashAt(strike, t, true));
+      return most;
+    };
+    expect(at(700)).toBeGreaterThanOrEqual(NEAR_STROKE);
+    expect(at(1000)).toBeLessThan(NEAR_STROKE);
   });
 
   test('by day no flame shapes the answer: two places as far from the window rise alike', () => {

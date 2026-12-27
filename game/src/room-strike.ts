@@ -10,6 +10,10 @@ import { type RoomLight, type Share, shadeUnder } from './room-shade';
 /** The brightest stroke there is, as the valley hands it to a room. */
 export const STRIKE_FULL = look.nearLift * SHELTERED_STORM_LEVEL;
 
+/** A stroke this bright in a room is a near strike's (some 700 metres and less), and its thunder is there within this long: whoever is in the room turns to the window (townsfolk.ts). */
+export const NEAR_STROKE = STRIKE_FULL / 2;
+export const NEAR_THUNDER_MS = 2300;
+
 export const STRIKE = {
   /** the light on the wall by the window at the brightest stroke, as a share of the day's, by channel: colder than any flame */
   near: [0.36, 0.43, 0.52],

@@ -125,6 +125,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
+import { NEAR_STROKE, NEAR_THUNDER_MS } from '../room-strike';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
@@ -794,6 +795,8 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
+  /** when a stroke of a near strike last lit the valley, on the same clock */
+  private nearStrokeAt = -Infinity;
   private talkingTo: string | undefined;
   /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
   private talkOver = false;
@@ -4557,9 +4560,11 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
+    if (flash >= NEAR_STROKE) this.nearStrokeAt = this.clockMs;
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
       this.thunderAt = this.clockMs;
+      if (this.clockMs - this.nearStrokeAt <= NEAR_THUNDER_MS) this.room?.nearThunder();
     }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
@@ -6054,9 +6059,11 @@ export class WorldScene extends Phaser.Scene {
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
+    // the cloud over the doorstep, in hundredths: its rim takes seconds to pass, so the sun on the floor goes and comes slowly
+    const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */

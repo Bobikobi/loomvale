@@ -179,7 +179,7 @@ export class RoomScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   /** the character in their own home at night (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
   private host: Phaser.GameObjects.Sprite | undefined;
-  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
+  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined; thunderAt?: number; window?: { dx: number; dy: number } } | undefined;
   private readonly rings = new TargetRings(this);
   private window: Phaser.GameObjects.Sprite | undefined;
   private light: Phaser.GameObjects.Graphics | undefined;
@@ -460,6 +460,11 @@ export class RoomScene extends Phaser.Scene {
     if (own) this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
     // one with no sheets of their own breathes, no more
     else if (RICH.motion) this.tweens.add({ targets: host, scaleY: scale * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // from their eyes, not their feet: the window is a thing on the wall
+    if (this.hostLife && this.house) {
+      const pane = windowAt(this.house.room.data);
+      this.hostLife.window = { dx: (pane.x - cx) / T, dy: (pane.y - (bottom - BODY * 0.9)) / T };
+    }
     for (const c of cellsOf([x, y, w, h])) {
       this.solid.add(c);
       this.faces.set(c, this.talkFace);
@@ -481,6 +486,9 @@ export class RoomScene extends Phaser.Scene {
       dx: (this.player.x - spr.x) / T,
       dy: (this.player.y - spr.y) / T,
       spokenAt: h.spokenAt,
+      thunderAt: h.thunderAt,
+      window: h.window,
+      talking: !!app.ui?.boxed,
       motion: RICH.motion,
       sheets: this.world.sheetsOf(h.spec, h.prefix),
     });
@@ -600,6 +608,11 @@ export class RoomScene extends Phaser.Scene {
     const key = this.strikeKeys?.[dark > 0.5 ? 'night' : 'day'];
     if (key && s.room > 0 && this.strike.texture.key !== key) this.strike.setTexture(key);
     this.strike.setAlpha(this.strikeMost * s.room).setVisible(s.room > 0);
+  }
+
+  /** The thunder of a near strike: whoever lives here turns to the window. */
+  nearThunder(): void {
+    if (this.hostLife?.window) this.hostLife.thunderAt = this.time.now;
   }
 
   /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
