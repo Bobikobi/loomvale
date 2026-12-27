@@ -19,7 +19,7 @@ import { PNG } from '../node_modules/pngjs/lib/png.js';
 
 const words = process.argv.slice(2);
 const cut = words.indexOf('--scenes');
-const wanted = cut < 0 ? ['rise'] : words.splice(cut, 2)[1]!.split(',');
+const wanted = cut < 0 ? process.env.LIGHTING ? ['rise', 'late'] : ['rise'] : words.splice(cut, 2)[1]!.split(',');
 const [dist, beside, outdir] = words;
 if (!dist || !beside || !outdir) { console.log('usage: tools/rigs/sound-film.ts <dist> <beside dist or -> <outdir> [--scenes axe,night,strike,bag,sneak]'); process.exit(2); }
 const OUT = resolve(outdir);
@@ -121,7 +121,21 @@ const SCENES: Record<string, Scene> = {
       return (process.env.LIGHTING ? ['low'] : ['low', 'steady', 'full']).filter((q) => !seen.includes(q)).map((q) => `never ${q}`);
     },
   },
+  // the fire stands in the state a moment after the quarter-second look at the fires, with no event: her lantern is out before the fire is noticed
+  late: {
+    what: 'her own fire by night, noticed only at the next look at the fires', both: true,
+    before: '',
+    act: async (t) => {
+      await t.step(sec(1));
+      for (let k = 0; k < 40 && (await t.page.eval<number>('__game.world.refreshIn')) < 220; k++) await t.step(1);
+      console.log(`late: own set at picture ${t.i}, next look in ${await t.page.eval<number>('__game.world.refreshIn')} ms`);
+      await js(t.page, `const log = window.__game.world.b.params.fire.log_ms; s.state.player.own = { at: [${AT[0]}, ${AT[1]}], lit: s.tick, until: s.tick + Math.round(0.46 * log), log }`);
+      await t.step(sec(3));
+    },
+    judge: (_n, build, rows) => { const i = rows.findIndex((r) => r.fire?.stage && r.fire.stage !== 'out'); console.log(`late/${build}: noticed at picture ${i}`); return i < 0 ? ['no fire'] : []; },
+  },
 };
+SCENES.late!.before = SCENES.rise!.before;
 
 async function bytes(page: Page, n: number): Promise<Buffer> {
   const got: Buffer[] = [];
