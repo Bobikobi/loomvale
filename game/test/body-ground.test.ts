@@ -99,7 +99,8 @@ describe('the ground her body walks on that the map calls shut', () => {
     const from = taken.flatMap(([tx, ty]): { at: readonly [number, number]; pos: readonly [number, number]; held: readonly Disc[] | undefined }[] => {
       const ring = ground.beside(tx, ty)!;
       if (!drawnIn(tx, ty)) return [{ at: [tx, ty], pos: ring[0]!, held: undefined }];
-      return ring.filter(([x, y]) => !isCut(tx, ty) || x === tx || y === ty).map((t) => ({ at: t, pos: t, held: lines }));
+      // not from a cut tile whose middle lies below its wall: she is never told there
+      return ring.filter(([x, y]) => (!isCut(tx, ty) || x === tx || y === ty) && ground.lands(x * 64 + 32, y * 64 + 32, lines)).map((t) => ({ at: t, pos: t, held: lines }));
     });
     for (const { at: [tx, ty], pos: first, held } of from) {
       const way: Open = held ? open : (x, y, at) => !drawnIn(x, y) && open(x, y, at);
@@ -265,7 +266,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    expect(rimmed.length).toBe(8);
+    expect(rimmed.length).toBe(9);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {

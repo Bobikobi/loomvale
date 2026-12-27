@@ -150,6 +150,10 @@
    "line": "terr-back"
   },
   {
+   "at": [2400, 630],
+   "line": "terr-front"
+  },
+  {
    "at": [2428, 750],
    "line": "terr-encl"
   },
