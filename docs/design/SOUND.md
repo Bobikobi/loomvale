@@ -113,6 +113,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | axe, pick, hammer | 4 | 24 | iron on wood or stone |
 | a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
 | the camp's fire, the town's | 2 | 14 | logs, a camp around it |
+| a large stone into water | 2 | 14 | a heavy stone into water |
 | frogs | 2 | 13 | small but shrill, many |
 | a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
 | birds lifting | 2 | 12 | three birds at once |
@@ -122,9 +123,10 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a trowel | 1.5 | 8 | a trowel in earth |
 | a house door | 1.5 | 8 | a latch, one click |
 | the ruin's whisper | 1.5 | 8 | a secret, found close |
-| a fish rising | 1.5 | 7 | one plop in water |
+| a fish rising, a small stone into water | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
+| the float of a line | 1 | 5 | a cork on the water |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
 
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
@@ -163,6 +165,8 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
+**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight, a fish that rises three and a fish drawn out two; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |
@@ -171,7 +175,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | One of those windows closes | `back` | gain 0.3 |
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
-| The float goes under | `tug`, then the catch's `plop` | whole |
+| The float goes under | `tug`, then the catch's `fishout` | whole |
 | The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |

@@ -767,7 +767,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | bed:prowl | sound | - | n/a | a bed that follows the player's distance | game/src/audio/beds.ts |
 | bed:stream | sound | - | n/a | a bed that follows the player's distance | game/src/audio/beds.ts |
 | cue:birds_lift | sound | - | n/a | shape and sound: wings | game/src/cues.ts |
-| cue:fish_rise | sound | - | n/a | shape and sound: plop | game/src/cues.ts |
+| cue:fish_rise | sound | - | n/a | shape and sound: fishrise | game/src/cues.ts |
 | jingle:found | sound | - | n/a | a short tune written as notes | game/src/audio/songs.ts |
 | jingle:level | sound | - | n/a | a short tune written as notes | game/src/audio/songs.ts |
 | jingle:quest | sound | - | n/a | a short tune written as notes | game/src/audio/songs.ts |

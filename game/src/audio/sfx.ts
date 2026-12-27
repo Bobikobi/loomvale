@@ -6,6 +6,7 @@ export const SFX_IDS = [
   'hammer', 'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
   'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'wings', 'plop',
   'journal', 'howl', 'snarl', 'latch', 'bag',
+  'stoneplop', 'boulderplop', 'fishrise', 'fishout', 'floatplop',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
@@ -29,6 +30,7 @@ const BASE_GAIN: Partial<Record<SfxId, number>> = {
   snap: 0.55,
   douse: 0.55,
   sizzle: 0.55,
+  floatplop: 0.5,
 };
 
 /** Build and start one effect, returning its audible duration in seconds. */
@@ -83,6 +85,12 @@ export function playSfx(
     case 'howl': return howl(context, output, when, detune);
     case 'safe': return safe(context, output, when, detune);
     case 'wings': return wings(context, output, when);
+    // the recorded ones (plops.ts) sound like this until their file has come
+    case 'stoneplop':
+    case 'boulderplop':
+    case 'fishrise':
+    case 'fishout':
+    case 'floatplop':
     case 'plop': return plop(context, output, when, detune);
     case 'latch': return latch(context, output, when, detune);
     case 'bag': return bagRustle(context, output, when);
@@ -141,7 +149,7 @@ function wings(context: BaseAudioContext, out: AudioNode, at: number): number {
   return t - at;
 }
 
-/** A fish rises: a small drop into still water, a falling note and a breath of splash. */
+/** A boat's way, and what falls into water while its recording is still on its way: a small drop into still water, a falling note and a breath of splash. */
 function plop(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
   const oscillator = context.createOscillator();
   oscillator.type = 'sine';
