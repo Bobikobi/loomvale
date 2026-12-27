@@ -54,10 +54,17 @@ describe('the strength', () => {
     expect(haloStrength(at(0, -1.9), her, sky())).toBeGreaterThan(0.7);
   });
 
-  test('in the dark outside her light there is none, and in it there is', () => {
-    expect(haloStrength(at(1), her, sky(1, 0))).toBe(0);
+  test('by night a thing within her reach is marked in every direction, weaker where no light falls, whole under a fire', () => {
+    for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) expect(haloStrength(at(dx, dy), her, sky(1, 0))).toBeCloseTo(HALO.dark, 5);
     expect(haloStrength(at(1), her, sky(1, HALO.seen))).toBe(1);
-    expect(haloStrength(at(1), her, sky(0.5, 0))).toBeCloseTo(0.5, 5);
+    expect(haloStrength(at(1), her, { ...sky(1, 0), anyAt: () => HALO.seen })).toBe(1);
+    expect(haloStrength(at(1), her, sky(0.5, 0))).toBeCloseTo(0.5 + 0.5 * HALO.dark, 5);
+  });
+
+  test('farther than her reach the light decides: her own, and no fire', () => {
+    expect(haloStrength(at(2), her, sky(1, 0))).toBe(0);
+    expect(haloStrength(at(2), her, { ...sky(1, 0), anyAt: () => 1 })).toBe(0);
+    expect(haloStrength(at(2), her, sky(1, HALO.seen))).toBeGreaterThan(0.5);
   });
 
   test('a dropped thing is as near as its picture or its pack, whichever is nearer', () => {

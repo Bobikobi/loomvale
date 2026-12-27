@@ -17,7 +17,7 @@ import { ART_PX } from './walking';
  * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
  * whole up to `full` and gone `leaves` tiles past it.
  */
-export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5 } as const;
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, dark: 0.45, past: 0.25 } as const;
 
 /** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
@@ -63,6 +63,8 @@ export interface HaloSky {
   mist: boolean;
   /** how much the light she holds lights a point (world px), 0 to 1 */
   levelAt(x: number, y: number): number;
+  /** how much any light the game holds lights it, hers, a fire's or a lamp's: asked for a thing within her reach alone */
+  anyAt?(x: number, y: number): number;
   /** the clock, ms */
   now: number;
   /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it */
@@ -110,16 +112,27 @@ export function liftShare(thing: Spot, her: Spot, night: number): number {
   return smooth(0.25, 0.75, night) * (1 - covered);
 }
 
-/** How much of the halo shows, 0 to 1: nearness, times what she can see of the thing through the mist and in the dark. */
+/**
+ * How much of the halo shows, 0 to 1: nearness, times what she can see of the thing through the mist and in the dark. By night her own light decides, except close to her: a thing
+ * within `HALO.full` tiles is marked in every direction, weaker (`HALO.dark`) where no light falls on it, so it does not shine in the dark.
+ */
 export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot): number {
   const dx = thing.x - her.x;
   const dy = thing.y - her.y;
-  const near = nearness(howFar(thing, her, reach));
+  const far = howFar(thing, her, reach);
+  const near = nearness(far);
   if (near === 0) return 0;
   const clear = sky.mist ? mistSeen(dx, dy) : 1;
   if (clear === 0) return 0;
-  const lit = sky.night > 0 ? 1 - sky.night + sky.night * smooth(0, HALO.seen, sky.levelAt(thing.x * T, thing.y * T)) : 1;
-  return near * clear * lit;
+  return near * clear * (sky.night > 0 ? 1 - sky.night + sky.night * nightSeen(thing, far, sky) : 1);
+}
+
+function nightSeen(thing: Spot, far: number, sky: HaloSky): number {
+  const own = smooth(0, HALO.seen, sky.levelAt(thing.x * T, thing.y * T));
+  const close = 1 - smooth(HALO.full, HALO.full + HALO.past, far);
+  if (close === 0 || own === 1) return own;
+  const any = Math.max(own, sky.anyAt ? smooth(0, HALO.seen, sky.anyAt(thing.x * T, thing.y * T)) : 0);
+  return Math.max(own, close * (HALO.dark + (1 - HALO.dark) * any));
 }
 
 /**

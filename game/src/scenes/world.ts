@@ -5775,8 +5775,9 @@ export class WorldScene extends Phaser.Scene {
       const image = this.digs.get(tool.id);
       if (image?.getData('lain')) things.push({ image, rarity: this.b.items[tool.item]?.rarity });
     }
-    // the light she holds alone, listed once a frame and by night only
-    const held = this.night > 0 ? (this.pool?.lastLights.filter((l) => l.held) ?? []) : [];
+    // by night: the light she holds, listed once a frame, and every light for what lies within her reach
+    const lights = this.night > 0 ? (this.pool?.lastLights ?? []) : [];
+    const held = lights.filter((l) => l.held);
     // the trial's stills alone: the moved axe stands far from where she woke, so it is shown here
     const moved = new URLSearchParams(window.location.search).has('haloat') ? this.digs.get('core/bank-axe#0') : undefined;
     moved?.setAlpha(1);
@@ -5784,6 +5785,7 @@ export class WorldScene extends Phaser.Scene {
       night: this.night,
       mist: painted.mistOn,
       levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
+      anyAt: (x, y) => poolLevelAt(x, y, lights, this.night, POOL_ART),
       now: this.time.now,
       cover: (image) => {
         // the kit's trees are what an axe fells; a felled one is the same sprite showing its stump, so the list holds until a node is added
