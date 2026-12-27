@@ -105,6 +105,10 @@ body[data-section='home'] .sign-mark.gh {
   border: var(--frame);
   color: var(--fg);
 }
+/* at night the ink frame is the ground's own colour */
+:root[data-theme='night'] .dev-window {
+  border-color: var(--fg2);
+}
 .dev-window::backdrop {
   background: color-mix(in srgb, var(--ink) 78%, transparent);
 }
