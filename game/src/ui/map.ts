@@ -295,11 +295,14 @@ function miniSvg(b: Bundle, o: MapDraw): string {
     if (!at) continue;
     const [cx, cy] = at;
     const top = frame.row(cy * MAP_CHUNK + firstRow(b.map));
-    if (cx < 0 || top < 0 || cx * MAP_CHUNK >= W || top >= H) continue;
-    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, top + topRows + 4);
+    // a square that begins above the chart shows the part of it that lies on it
+    const from = Math.max(0, top);
+    const tall = Math.min(top + MAP_CHUNK, H) - from;
+    if (cx < 0 || cx * MAP_CHUNK >= W || tall <= 0) continue;
+    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, topRows + (top < 0 ? Math.floor(tall / 2) : top + 4));
     const fill = tag ? (TERRAIN[tag] ?? '#c99a5e') : '#c99a5e';
     parts.push(
-      `<rect x="${cx * MAP_CHUNK * S}" y="${top * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${Math.min(MAP_CHUNK, H - top) * S}" fill="${fill}" opacity=".5"/>`,
+      `<rect x="${cx * MAP_CHUNK * S}" y="${from * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${tall * S}" fill="${fill}" opacity=".5"/>`,
     );
   }
   parts.push('</g>');

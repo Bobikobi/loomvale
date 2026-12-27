@@ -377,7 +377,8 @@ export class Session implements GameSession {
     }
     for (const id of state.player.visited) session.seen.add(id);
     for (const key of Array.isArray(file.seenChunks) ? file.seenChunks : []) {
-      if (/^\d+,\d+$/.test(key)) session.seenChunks.add(key);
+      // a square above the row the ground began at has a row below 0
+      if (/^\d+,-?\d+$/.test(key)) session.seenChunks.add(key);
     }
     session.stall =
       typeof file.stall === 'string' && bundle.map.slots.some((slot) => slot.id === file.stall) && slotContent(bundle, file.stall) === undefined

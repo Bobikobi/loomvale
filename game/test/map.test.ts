@@ -152,4 +152,15 @@ describe('the chart of the valley with shut rows on top', () => {
       expect(mapSvg(b, { seen, chunks, at: [18, 3 + rows], compact })).toBe(mapSvg(old, { seen, chunks, at: [18, 3], compact }));
     }
   });
+
+  test('once the rows are open, a square walked on them is drawn on the small chart, cut at its edge', () => {
+    const b = { ...bundle, map: { ...bundle.map, moved: { dx: 0, dy: 5 }, remap: undefined, earlier: undefined } } as Bundle;
+    expect([paintedTopRows(b.map), firstRow(b.map)]).toEqual([0, 5]);
+    expect(chunkKey(10, 2, 5)).toBe('1,-1');
+    const mini = (key: string) => mapSvg(b, { seen: new Set(), chunks: new Set([key]), at: [28, 9], compact: true });
+    // 64 tiles across 640 units: rows 0 to 4 of the square are on the chart
+    expect(mini('1,-1')).toContain('<rect x="80" y="0" width="80" height="50"');
+    expect(mini('1,0')).toContain('<rect x="80" y="50" width="80" height="80"');
+    expect(mini('1,-2')).not.toContain('opacity=".5"');
+  });
 });
