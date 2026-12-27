@@ -57,6 +57,7 @@ const PAINTED_IN: readonly string[] = [
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
   'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
   'knoll-cliff', 'knoll-lip', 'terr-slab-north', 'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
+  'west-bank-low', 'west-bank-high',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -75,7 +76,7 @@ const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.wid
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159). The furthest stop from anything drawn, by tile: 23,13 16.8 px, 24,13 16.8, 23,14 26.2, 24,14 35.9 (27.12)': ['23,13', '24,13', '23,14', '24,14'],
-  'bare since a disc is counted over its drawn foot, not under it: the cut beside it comes with #2215': ['8,8'],
+  'the sand past the end of the west bank: the map\'s height step is met there, up to 19 px from the water and further from the bank\'s tip (27.12)': ['8,6'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;

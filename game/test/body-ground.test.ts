@@ -58,10 +58,15 @@ describe('the ground her body walks on that the map calls shut', () => {
     }
   });
 
-  test('a row of told is a tile named or water, not one a wall cuts, and the tile she comes from is open and at most two away', () => {
+  test('a row of told is a tile named or water, not one a wall cuts, or an open cut tile no step leads to; the tile she comes from is open and at most two away', () => {
+    const rule = stepRuleFor(b);
     for (const [x, y, tx, ty] of toldBy as [number, number, number, number][]) {
-      expect(named.tiles.some(([nx, ny]) => nx === x && ny === y) || isGap(b, x, y), `${x},${y} is on no list`).toBe(true);
-      expect(isCut(x, y), `${x},${y} is cut and has both its sides`).toBe(false);
+      if (isCut(x, y) && walkable(x, y, down.player)) {
+        expect([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => walkable(x + dx!, y + dy!, down.player) && rule(x + dx!, y + dy!, x, y)), `${x},${y}: a step leads to it`).toEqual([]);
+      } else {
+        expect(named.tiles.some(([nx, ny]) => nx === x && ny === y) || isGap(b, x, y), `${x},${y} is on no list`).toBe(true);
+        expect(isCut(x, y), `${x},${y} is cut and has both its sides`).toBe(false);
+      }
       expect(walkable(tx, ty, down.player), `${x},${y}: ${tx},${ty} is open`).toBe(true);
       expect(Math.max(Math.abs(tx - x), Math.abs(ty - y)), `${x},${y} from ${tx},${ty}`).toBeLessThanOrEqual(2);
     }
@@ -199,6 +204,13 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(round.filter(([x, y]) => !stood(x, y, lines)).map((t) => t.join(','))).toEqual([]);
   });
 
+  test('the yard of the hut by the lake is told on the shore path alone: the meadow past the lamp post lies eight steps round the hut, and no swap of a few px is paid for that', () => {
+    expect(ground.beside(3, 21)).toEqual([[2, 22]]);
+    const land = landOf(down);
+    for (const at of [[4, 20], [4, 21], [3, 20]] as const) expect([ground.open(land, 3, 21, at), ground.open(land, at[0], at[1], [3, 21])], `${at}`).toEqual([false, false]);
+    for (const at of [[2, 21], [2, 22]] as const) expect(ground.open(land, 3, 21, at), `${at}`).toBe(true);
+  });
+
   test('is not entered from the bridge, nor the bridge from it, but for her box leaning at the north parapet, and the water at its sides is ground of the bank', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
@@ -258,7 +270,7 @@ describe('the ground her body walks on that the map calls shut', () => {
   });
 
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {
-    const rims = (blocks as unknown as BlocksFile).lines.filter((l) => l.id.startsWith('terr-rim')).flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i]!, q].map(([x, y]) => [x! + 64, y! - 32 + 64 * (1 + PAINTED_TOP_ROWS)] as const)));
+    const rims = (blocks as unknown as BlocksFile).lines.filter((l) => l.id.startsWith('terr-rim') || l.id.startsWith('west-bank')).flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i]!, q].map(([x, y]) => [x! + 64, y! - 32 + 64 * (1 + PAINTED_TOP_ROWS)] as const)));
     const turn = (p: readonly number[], q: readonly number[], o: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (o[1]! - p[1]!) - (q[1]! - p[1]!) * (o[0]! - p[0]!));
     const over = (p: readonly number[], q: readonly number[]): boolean => rims.some(([c, d]) => turn(p, q, c!) !== turn(p, q, d!) && turn(c!, d!, p) !== turn(c!, d!, q));
     const rule = stepRuleFor(b);
@@ -266,7 +278,8 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    expect(rimmed.length).toBe(9);
+    // the terraces' six, the south hall's two, the ten of the west meadow's bank and 37,14 of the terraces' front wall
+    expect(rimmed.length).toBe(19);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {
