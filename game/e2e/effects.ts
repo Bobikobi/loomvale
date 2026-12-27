@@ -44,14 +44,14 @@ const TYPES: Record<string, string> = {
  * A ledge on dry ground (the dust is dry ground's): the south ruins' floor, with three open tiles west of LOW for the walk to it. The painted
  * valley is all level 0, so HIGH is raised in the page to level 1.
  */
-const LOW: [number, number] = [20, 25];
-const HIGH: [number, number] = [21, 25];
+const LOW: [number, number] = [20, 30];
+const HIGH: [number, number] = [21, 30];
 /** The player's own fire (no campfire stands in the town), set in the page on open meadow north-west of FIELD and lit by a burn long enough to stand full, and a tile beside it where the camera sees it. */
 const HEARTH = 'own';
-const OWN_AT: [number, number] = [32, 11];
-const BY_HEARTH: [number, number] = [31, 11];
+const OWN_AT: [number, number] = [32, 16];
+const BY_HEARTH: [number, number] = [31, 16];
 /** A tile of open meadow for the hits and the bite, with open meadow east of it for the foe. */
-const FIELD: [number, number] = [33, 12];
+const FIELD: [number, number] = [33, 17];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {

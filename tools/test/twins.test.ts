@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Bundle } from '@game/kernel';
+import { gridOrigin, type Bundle } from '@game/kernel';
 import { runCheck } from '../src/check';
 import { RATCHETS, checkRatchets } from '../src/decisions/ratchets';
 import { REPO_ROOT } from '../src/load';
@@ -91,6 +91,27 @@ describe('the valley', () => {
     expect(errorsOf(valley)).toEqual([]);
   });
 
+  it('finds the same pairs on the map as it lay before the rows on top came, by the same names', () => {
+    const [ox, oy] = gridOrigin(valley.map);
+    expect([ox, oy]).toEqual([0, 5]);
+    const before = structuredClone(valley);
+    delete before.map.moved;
+    for (const p of before.map.props) p.y -= oy;
+    for (const i of Object.values(before.instances)) i.y -= oy;
+    const keys = (b: Bundle) => twinsOf(placedLandmarks(b, paintedProps(REPO_ROOT))).map((t) => t.key);
+    expect(keys(valley).length).toBeGreaterThan(0);
+    expect(keys(valley)).toEqual(keys(before));
+  });
+
+  it('catches a new twin with one of the two on the new rows, and names the tiles of the map', () => {
+    const cart = 'core/base-kit:props/cart';
+    const b = withProp(cart, 16, 2);
+    b.map.props.push({ sprite: cart, x: 18, y: 7, w: 1, h: 1, solid: true });
+    const issues = twinIssues(b, {}, REPO_ROOT).filter((i) => i.level === 'error');
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.message).toContain('stands at 16,2 and at 18,7');
+  });
+
   it('refuses one more oak, and two carts side by side', () => {
     expect(errorsOf(withProp(OAK, 18, 14)).length).toBeGreaterThan(0);
     const b = withProp('core/base-kit:props/cart', 16, 4);
@@ -100,7 +121,7 @@ describe('the valley', () => {
 
   it('names the extension\'s own file when its node is one of the two', () => {
     const b = structuredClone(valley);
-    b.instances['ceosisrael/glade-figs#9'] = { source: 'ceosisrael/glade-figs', kind: 'resource', x: 6, y: 12 };
+    b.instances['ceosisrael/glade-figs#9'] = { source: 'ceosisrael/glade-figs', kind: 'resource', x: 6, y: 17 };
     const file = 'content/extensions/ceosisrael/resources/glade-figs.json';
     const issues = twinIssues(b, { 'ceosisrael/glade-figs': file }, REPO_ROOT);
     // four places and two drawings: one new pair beside the pair that waits

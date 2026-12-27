@@ -22,6 +22,7 @@
 import { type Bundle, anchorId, appearSlots, boltCandidates, distanceTo, idiv, isSafeGround, regionOf, tagAt } from '@game/kernel';
 import { GROUP_BAND_SIZES, GROUP_BANDS } from '@game/schema';
 import type { Chunk } from '@game/schema';
+import { paintedTopRows } from '../../game/src/map-shift';
 import type { Issue } from './load';
 
 type Bands = readonly [number, number, number, number];
@@ -51,10 +52,10 @@ export function checkWild(b: Bundle, origin: Record<string, string>, chunks: Chu
   const kinds = map.creatures?.kinds ?? {};
   const spots = map.creatures?.spots ?? [];
 
-  // the tags of the whole map, and of each region (kernel regionOf: a map region, else the map's own), in scan order
+  // the tags of the whole map, and of each region (kernel regionOf: a map region, else the map's own), in scan order; rows that wait for their paint are nobody's ground
   const tagCount = new Map<string, number>();
   const regionTags = new Map<string, Map<string, number>>();
-  for (let y = 0; y < map.height; y++) {
+  for (let y = paintedTopRows(map); y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const tag = tagAt(map, x, y);
       if (tag === undefined) continue;

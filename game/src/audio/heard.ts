@@ -3,6 +3,8 @@
  * cues of one step, the gap that keeps a repeated cause from stacking, and the level by the cause's distance
  * from the player's own character. Pure: no audio graph, so the rules are tested on their own.
  */
+import { INDOOR_CUTOFF, INDOOR_SHARE } from './beds';
+import { DISTANCES, ROW_OF, carried, sideOf, type DistanceId } from './distance';
 import type { SfxId } from './sfx';
 
 export type JingleId = 'level' | 'quest' | 'found';
@@ -17,10 +19,12 @@ export type Owner = 'self' | 'world' | 'other';
 export interface Heard {
   /** whose cause it is; left out, the player's own */
   owner?: Owner;
-  /** tiles from the player's character to the cause (the larger of the two axes); left out, beside the player */
+  /** tiles from the player's character to the cause, as the crow flies; left out, beside the player */
   tiles?: number;
-  /** the cause is outside the camera's view */
-  offscreen?: boolean;
+  /** how many of them are to the right (left is under 0): the side it is heard from */
+  dx?: number;
+  /** its row in distance.ts, when it is not its effect's own: a thud is a blow, a wolf's paws or a tree coming down */
+  as?: DistanceId;
 }
 
 /** A jingle carries its batch alone: the level first, then a rare find, then a task done or a place restored. */
@@ -73,28 +77,22 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  */
 export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag']);
 
-/** Inside this many tiles a cause is heard whole. */
-export const NEAR_TILES = 4;
-/** From this many tiles on a cause is not heard at all. */
-export const FAR_TILES = 24;
-/** A cause outside the view is heard through this low-pass, in Hz, and at this share of its level. */
-export const OFFSCREEN_LOWPASS = 1_200;
-export const OFFSCREEN_GAIN = 0.7;
-
 /**
- * The level of a cause by its distance, 0 to 1: whole inside NEAR_TILES, then NEAR_TILES / tiles (the inverse
- * distance of a point source: half as loud, 6 dB down, for each doubling), silent from FAR_TILES on.
+ * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world
+ * or another player does outside comes through its walls.
  */
-export function distanceGain(tiles: number): number {
-  if (!(tiles > NEAR_TILES)) return 1;
-  if (tiles >= FAR_TILES) return 0;
-  return NEAR_TILES / tiles;
-}
-
-/** How an effect is heard: null when it is silent by rule, else the share of its level and a low-pass if any. */
-export function hearing(id: SfxId, heard: Heard = {}): { gain: number; lowpass?: number } | null {
+export function hearing(id: SfxId, heard: Heard = {}, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
-  const gain = distanceGain(heard.tiles ?? 0) * (heard.offscreen ? OFFSCREEN_GAIN : 1);
-  if (gain <= 0) return null;
-  return heard.offscreen ? { gain, lowpass: OFFSCREEN_LOWPASS } : { gain };
+  const name = heard.as ?? ROW_OF[id];
+  const row = name === null ? undefined : DISTANCES[name];
+  const tiles = heard.tiles ?? 0;
+  const { level, highs } = row ? carried(row, tiles) : { level: 1, highs: undefined };
+  if (level <= 0) return null;
+  const walled = indoors && heard.owner !== undefined && heard.owner !== 'self';
+  const lowpass = walled ? Math.min(INDOOR_CUTOFF, highs ?? INDOOR_CUTOFF) : highs;
+  return {
+    gain: walled ? level * INDOOR_SHARE : level,
+    ...(lowpass === undefined ? {} : { lowpass }),
+    ...(row && heard.dx !== undefined ? { pan: sideOf(heard.dx, tiles, row.whole) } : {}),
+  };
 }

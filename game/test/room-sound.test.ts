@@ -61,10 +61,9 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   });
 });
 
-test("Maru's hearth is the open voice, and a fire in something with no voice is silent", () => {
+test("Maru's hearth is heard, and a stove's is dull, and a fire in something with no voice is silent", () => {
   expect(hearthHeard(maru.d, 60, 80)!.cutoff).toBeUndefined();
-  expect(FIRE_VOICE.iron_stove!.near).toBeLessThan(FIRE_VOICE.stone_hearth!.near);
-  expect(FIRE_VOICE.iron_stove!.cutoff).toBeLessThan(1300);
+  expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'iron_stove' } }, 60, 80)!.cutoff).toBeLessThan(1_000);
   expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'nothing' } }, 60, 80)).toBeUndefined();
 });
 

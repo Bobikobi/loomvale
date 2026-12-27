@@ -8,7 +8,7 @@
  * 4x4 dither on game pixels (the world's own grid, not the screen's), and the lighter patches and the
  * shade are a second, coarser pattern in the same three colours.
  */
-import { type Bundle, type PublicState, findSlot, hintReach, spotOpen } from '@game/kernel';
+import { type Bundle, type PublicState, findSlot, spotOpen } from '@game/kernel';
 
 /** A place the mist leaves clear: a centre in tiles and a radius in tiles. */
 export interface Clear {
@@ -87,11 +87,11 @@ export function mistStep(r: number): number {
   return Math.round(r / MIST_STEP) * MIST_STEP;
 }
 
-/** The mote of a painted land (world.ts `placeMote`), art pixels across: a small star beside a find a tile wide. */
+/** The star over a start's own tool on a painted land (world.ts `placeToolStars`), art pixels across: a small star beside a find a tile wide. */
 export const MOTE_ART_PX = 15;
 
 /**
- * What the painted mote shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
+ * What that star shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
  * fade to their tips. The gold is what tells it from a white petal by day.
  */
 export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number } {
@@ -106,29 +106,13 @@ export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number 
 export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
 
 /**
- * The painted mote's place from the middle of the find it leads to, tiles: at the top right edge of its picture as it lies. Most finds lie low in their tile; one that
+ * That star's place from the middle of the tool it marks, tiles: at the top right edge of its picture as it lies. Most finds lie low in their tile; one that
  * rises high has the star higher, where it would touch it otherwise. mist.test.ts holds every find's star clear of it and within about 4 art px of it.
  */
 const BESIDE_LOW: readonly [number, number] = [0.31, -0.08];
 const BESIDE_HIGH: readonly [number, number] = [0.28, -0.27];
 const LIES_HIGH: ReadonlySet<string> = new Set(['core/base-kit:items/axe']);
 export const moteBeside = (sprite: string | undefined): readonly [number, number] => (sprite !== undefined && LIES_HIGH.has(sprite) ? BESIDE_HIGH : BESIDE_LOW);
-const BESIDE_OVER = 1.5;
-
-/**
- * Where the explorer's mote of light stands (NEXT 16 c, the picked frame hook-1-explorer-cue): on the line from the
- * character to the find, `reach` tiles out (the pocket's edge when they stand at the wake), or at the find itself
- * once it is nearer than that. Tiles, a tile's centre at +0.5. `beside` is where it stands from the find's middle, so
- * it does not cover the find: it glides there over the last `BESIDE_OVER` tiles before the find is within reach.
- */
-export function moteAt(from: readonly [number, number], find: readonly [number, number], reach: number, beside: readonly [number, number] = [0, 0]): { x: number; y: number } {
-  const dx = find[0] - from[0];
-  const dy = find[1] - from[1];
-  const d = Math.hypot(dx, dy);
-  const along = d <= reach ? 1 : reach / d;
-  const near = Math.max(0, Math.min(1, 1 - (d - reach) / BESIDE_OVER));
-  return { x: from[0] + dx * along + 0.5 + beside[0] * near, y: from[1] + dy * along + 0.5 + beside[1] * near };
-}
 
 /** A find a hand picks up from the ground: no tool digs it. */
 const byHand = (b: Bundle, id: string): boolean => {
@@ -136,22 +120,6 @@ const byHand = (b: Bundle, id: string): boolean => {
   const t = inst?.kind === 'treasure' ? b.treasures[inst.source] : undefined;
   return t !== undefined && !t.tool;
 };
-
-/** Whether a wake pocket is one the mote belongs to: a find of its own lies outside the clear circle it wakes in. Read from the content once a bundle, not per frame. */
-const MOTE_POCKETS = new WeakMap<Bundle, ReadonlySet<string>>();
-export function motePocket(b: Bundle, id: string): boolean {
-  let set = MOTE_POCKETS.get(b);
-  if (!set) {
-    const found = new Set<string>();
-    for (const [spot, inst] of Object.entries(b.instances)) {
-      const home = byHand(b, spot) ? b.treasures[inst.source]!.pocket : undefined;
-      const pocket = home === undefined ? undefined : b.pockets[home];
-      if (home !== undefined && pocket && Math.hypot(inst.x - pocket.wake.x, inst.y - pocket.wake.y) > (pocket.pocket ?? POCKET)) found.add(home);
-    }
-    MOTE_POCKETS.set(b, (set = found));
-  }
-  return set.has(id);
-}
 
 /** The spots of a wake pocket's `ground`, the tools its file lays on the ground: read from the content once a bundle, not per frame. */
 const GROUND_SPOTS = new WeakMap<Bundle, Map<string, readonly { id: string; item: string }[]>>();
@@ -173,30 +141,6 @@ function groundSpots(b: Bundle, pocket: string): readonly { id: string; item: st
 /** A start's own tools that still lie on the ground, not yet picked up. Each carries a star of its own by day and by dark, and the tracker names them. */
 export function toolsLying(b: Bundle, s: PublicState): readonly { id: string; item: string }[] {
   return groundSpots(b, s.player.pocket).filter((t) => spotOpen(b, s, t.id));
-}
-
-/**
- * The find the mote leads to, or none. By day: the first find picked up by hand that lies in the mist. By dark, for a start the mote belongs to (`motePocket`),
- * also the nearest one she can see that lies clear of the mist, and of the two the nearer: without a light a find at her feet can hardly be made out.
- * `clear` says which of the two it is.
- */
-export function moteFind(b: Bundle, s: PublicState, clears: readonly Clear[], from: readonly [number, number], dark: boolean, spots: Iterable<string>, ready: (id: string) => boolean): { id: string; clear: boolean } | undefined {
-  const lit = dark && motePocket(b, s.player.pocket);
-  const reach = lit ? hintReach(b, s) : 0;
-  let hidden: string | undefined;
-  let open: string | undefined;
-  let hiddenAt = Infinity;
-  let openAt = Infinity;
-  for (const id of spots) {
-    if ((hidden !== undefined && !lit) || !byHand(b, id) || !spotOpen(b, s, id) || !ready(id)) continue;
-    const { x, y } = b.instances[id]!;
-    const d = Math.hypot(x - from[0], y - from[1]);
-    if (mistDensity(clears, b.map.width, b.map.height, x + 0.5, y + 0.5) > 0) {
-      if (hidden === undefined || d < hiddenAt) [hidden, hiddenAt] = [id, d];          // by day the loop stops at the first, by dark the nearest counts
-    } else if (lit && d < openAt && Math.max(Math.abs(x - from[0]), Math.abs(y - from[1])) <= reach) [open, openAt] = [id, d];
-  }
-  if (open !== undefined && openAt <= hiddenAt) return { id: open, clear: true };
-  return hidden === undefined ? undefined : { id: hidden, clear: false };
 }
 
 /** The mist's density at a point (tiles, a tile's own corner at its whole number): 0 clear to 1 solid. */

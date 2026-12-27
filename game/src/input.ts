@@ -6,7 +6,7 @@
  */
 import type { Gait } from '@game/kernel';
 
-import { type Ask, type WalkMode, stickGait, walkMode } from './walkfeel';
+import { type Ask, type WalkMode, type WalkPace, stickGait, walkMode } from './walkfeel';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type Button = 'a' | 'b' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
@@ -86,16 +86,23 @@ export class Controls {
   private stick: readonly [number, number] | null = null;
   /** when the thumb began pushing the stick, in ms of the page clock; null while it rests */
   private pushedAt: number | null = null;
-  /** Shift held: the keyboard's run, since a key held down is also how a walk is made */
+  /** Shift held: the keyboard's faster gait, since a key held down is also how a walk is made */
   private shift = false;
   /** the sneak button, a toggle */
   private sneaking = false;
-  private slowWalking = false;
-  private slowWalkHandlers = new Set<(on: boolean) => void>();
+  /** the walk key's toggle: the other of the two walks, until it is pressed again */
+  private walkSwapped = false;
+  /** the player's pace; undefined on a page that offers none (the 3D door), which keeps the brisk one */
+  private pace: WalkPace | undefined;
+  /** whether the figure as it shows has a calm walk drawn: one that has none goes the brisk way */
+  private calmDrawn: () => boolean = () => true;
+  /** whether a wolf hunts her: then the fast gait of the calm way is the run */
+  private isHunted: () => boolean = () => false;
+  private walkCueHandlers = new Set<(cue: string) => void>();
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
 
-  /** whether the stick's last frame ran: the run's hysteresis (walkfeel.ts `stickGait`) */
+  /** whether the stick's last frame went at the fast gait: the run's hysteresis (walkfeel.ts `stickGait`) */
   private running = false;
   /** `old` keeps the walk as it was before #641 (the 400 ms hold); the standard follows the push (walkfeel.ts) */
   readonly mode: WalkMode;
@@ -144,7 +151,7 @@ export class Controls {
 
   /**
    * What the hands ask of this frame in the standard walk (walkfeel.ts): the unit direction, the gait, and the share of the
-   * gait's pace. The stick picks by tilt, and the slow walk toggle applies to held direction keys.
+   * gait's pace. The stick picks by tilt. In the calm way (`WalkPace`) a direction alone is the slow walk on both.
    */
   ask(): Ask {
     const none: Ask = { dir: [0, 0], share: 0, gait: 'walk' };
@@ -155,8 +162,10 @@ export class Controls {
         this.running = false;
         return none;
       }
-      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift);
-      this.running = gait === 'run';
+      const calm = this.calm;
+      const fast = this.fast(calm);
+      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift, fast, calm);
+      this.running = gait === fast;
       return { dir: [this.stick[0] / length, this.stick[1] / length], share, gait };
     }
     this.running = false;
@@ -195,15 +204,97 @@ export class Controls {
     return this.sneaking;
   }
 
-  onSlowWalkChange(fn: (on: boolean) => void): void {
-    this.slowWalkHandlers.add(fn);
-    fn(this.slowWalking);
+  /** The words of the HUD's cue while the walk key has swapped the walk, '' while it has not. */
+  onWalkCue(fn: (cue: string) => void): void {
+    this.walkCueHandlers.add(fn);
+    fn(this.walkCue());
+  }
+
+  private walkCue(): string {
+    return this.walkSwapped ? (this.offersCalm ? 'Brisk walk' : 'Slow walk') : '';
+  }
+
+  private tellWalk(): void {
+    for (const fn of this.walkCueHandlers) fn(this.walkCue());
+  }
+
+  get walkPace(): WalkPace | undefined {
+    return this.pace;
+  }
+
+  /** The player's pace (settings.ts). A new choice ends the walk key's swap. */
+  setWalkPace(pace: WalkPace): void {
+    if (pace === this.pace) return;
+    this.pace = pace;
+    this.walkSwapped = false;
+    this.tellWalk();
+  }
+
+  /** Who answers whether the figure as it shows has a calm walk of its own (figure-base.ts `calmWalkDrawn`). */
+  setCalmDrawn(fn: () => boolean): void {
+    this.calmDrawn = fn;
+  }
+
+  /** Who answers whether she is hunted (the running session, main.ts). */
+  setHunted(fn: () => boolean): void {
+    this.isHunted = fn;
+  }
+
+  /** Whether the calm way can be had here: `?walk=old` keeps the walk as it was, and the figure needs its own sheets. */
+  get canCalm(): boolean {
+    return this.mode !== 'old' && this.calmDrawn();
+  }
+
+  /** The calm way is this player's own. */
+  get offersCalm(): boolean {
+    return this.pace === 'calm' && this.canCalm;
+  }
+
+  /** The calm way is on now. */
+  private get calm(): boolean {
+    return !this.walkSwapped && this.offersCalm;
+  }
+
+  /** What Shift and the stick pushed fully give. */
+  private fast(calm = this.calm): Gait {
+    return calm && !this.isHunted() ? 'walk' : 'run';
   }
 
   private keyGait(): Gait {
     if (this.sneaking) return 'sneak';
-    if (this.shift) return 'run';
-    return this.slowWalking ? 'slow_walk' : 'walk';
+    if (this.shift) return this.fast();
+    return this.easyGait();
+  }
+
+  /** The keys' walk with nothing asked but a direction. */
+  private easyGait(): Gait {
+    if (this.calm) return 'slow_walk';
+    return this.walkSwapped && !this.offersCalm ? 'slow_walk' : 'walk';
+  }
+
+  /** What she walks through a door in: the pace she goes at in the room behind it (`roomWalk`), hurried when she came hurrying. */
+  doorGait(): 'walk' | 'slow_walk' {
+    return this.calm && !this.shift && !this.running ? 'slow_walk' : 'walk';
+  }
+
+  /**
+   * The walk indoors, where nobody runs or sneaks: the input (its length the share of the pace) and the gait. In the calm way she walks calmly until Shift or a full push asks
+   * her to hurry, and the stick fills the walk as it does outside; else the normal pace at the push's own length.
+   */
+  roomWalk(): { input: [number, number]; gait: 'walk' | 'slow_walk' } {
+    const input = this.vector();
+    const length = Math.hypot(input[0], input[1]);
+    if (length === 0 || !this.calm) {
+      this.running = false;
+      return { input, gait: 'walk' };
+    }
+    if (!this.stick) {
+      this.running = false;
+      return { input, gait: this.shift ? 'walk' : 'slow_walk' };
+    }
+    const { gait, share } = stickGait(length, this.running, false, this.shift, 'walk', true);
+    this.running = gait === 'walk';
+    return { input: [(input[0] / length) * share, (input[1] / length) * share], gait: this.running ? 'walk' : 'slow_walk' };
   }
 
   /**
@@ -252,8 +343,8 @@ export class Controls {
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === `Key${WALK_TOGGLE_KEY}`) {
       if (!e.repeat) {
-        this.slowWalking = !this.slowWalking;
-        for (const fn of this.slowWalkHandlers) fn(this.slowWalking);
+        this.walkSwapped = !this.walkSwapped;
+        this.tellWalk();
       }
       e.preventDefault();
       return;

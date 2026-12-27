@@ -13,7 +13,7 @@ Each sentence ends with the inventory row it rests on, in `[brackets]`. The brac
 **What we keep.**
 - Your email address (or your Google or Discord identity number), the character name, the country we worked out from your address when you signed up, a yes for "age check passed", and the dates the account was made, closed and erased. [SV-1, SV-2]
 - Your game: where you are, what you carry, the movement credit, and a private number the server uses for your world. [SV-6]
-- A record of every action and movement your character reports, and of every gold change, each with its time. It lets the server prove that a score is honest. [SV-7]
+- A record of every action and movement your character reports, and of every gold change, each with its time. It lets the server prove that a score is honest. When an update changes the rules or the map, the record also keeps a copy of your game as it stood that day, without your name. [SV-7]
 - Your name and your score on the weekly boards. [SV-8]
 
 **What we do not keep.** Your date of birth is read once to check your age and is then thrown away. [SV-1, SV-5] The address your computer has on the internet is used to pick the right age limit for your country and to stop floods of sign-in tries; it is not stored with your account. [SV-10]
@@ -28,7 +28,7 @@ Each sentence ends with the inventory row it rests on, in `[brackets]`. The brac
 - The email link and the sign-in steps last minutes. [SV-4]
 - A signed-in session lasts 30 days. [SV-3]
 - When you close your account you have 30 days to change your mind. After that, your email address, your sign-in identities, your game state, your session and your board entries are removed. A bare record of the account stays, with its number, the country and the dates. [SV-1, SV-2, SV-6, SV-8]
-- **The action record and the gold record are not deleted** when you leave. They carry your account number, and the first action of a character carries the character name. [SV-7] *(This is gap F3. Do not publish this sentence until the manager has ruled on it: it is the sentence the law will test.)*
+- **The action record and the gold record are not deleted** when you leave. They carry your account number, and the first action of a character carries the character name. The copies of your game kept in the action record stay with it. [SV-7] *(This is gap F3. Do not publish this sentence until the manager has ruled on it: it is the sentence the law will test.)*
 - A nightly copy of the database is kept for 14 days; a copy made before you left still holds you until it ages out. [SV-11]
 - The web server's log of sign-in requests (your address, the time, the page, your browser) is kept as long as the host's own rotation keeps it. [SV-12] *(Gap F5: the figure is `OPEN, the manager supplies`; do not publish until it is set.)*
 
