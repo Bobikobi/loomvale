@@ -7465,7 +7465,7 @@ export class WorldScene extends Phaser.Scene {
     const spot = this.clearingSpot(s, id);
     if (!spot) return;
     const action: Action = { t: 'restore', restore: id, at: s.pos };
-    const unit = work.stages.length - this.standing(s, id);
+    const unit = work.stages.length - this.stonesLeft(s, id);
     const res = await s.act(action);
     if (!res.ok) return res.error === work.when?.shut ? this.tryInVain(s, spot, res.error) : app.ui.toast(res.error, 'bad');
     const busy = res.events.find((e) => e.e === 'busy');
@@ -7476,7 +7476,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** How many things still stand in the way of a place opened by work. */
-  private standing(s: GameSession, id: string): number {
+  private stonesLeft(s: GameSession, id: string): number {
     const { restored, quarried } = s.state.player;
     if (restored.includes(id)) return 0;
     const [first, last] = quarried?.[id] ?? [0, 0];
@@ -7525,7 +7525,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether the work under way has more of its thing left to take. */
   private workLeft(s: GameSession, w: Auto): boolean {
-    return w.place ? this.standing(s, w.place.id) > 0 : this.ready(s, w.node);
+    return w.place ? this.stonesLeft(s, w.place.id) > 0 : this.ready(s, w.node);
   }
 
   /** Where the work lands: the thing being broken in a place, else the node or spot itself. */

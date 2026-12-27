@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type GameEvent, type State, type Tile, adaptState, clearedKeys, isNight, makeWalkable, newState, questSatisfied, riddleSlots, serialize, step } from '../src';
+import { type Bundle, type GameEvent, type State, type Tile, adaptState, characterLevel, clearedKeys, isNight, makeWalkable, newState, questSatisfied, riddleSlots, serialize, step } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
 const WAY = 'core/arch-way';
@@ -117,18 +117,20 @@ describe('by night', () => {
   test('the ground opens behind the work: a row with its own stones, the last row and the whole way at the end', () => {
     const way = b.map.slots.find((s) => s.id === WAY)!;
     const rows = (s: State): boolean[] => [1, 2, 3].map((dy) => open(s, way.x, way.y + dy) && open(s, way.x + 1, way.y + dy));
+    // one unit after another, each as the one before it ends
+    const next = (s: State): number => Math.max(night, s.player.busyUntil);
     let s = game();
     expect(rows(s)).toEqual([false, false, false]);
     const seen: boolean[][] = [];
     for (const at of four(north)) {
-      s = work(s, [at]).state;
+      s = work(s, [at], next(s)).state;
       seen.push(rows(s));
     }
     expect(seen).toEqual([[true, false, false], [true, true, false], [true, true, false], [true, true, true]]);
     let t = game();
     const back: boolean[][] = [];
     for (const at of four(south)) {
-      t = work(t, [at]).state;
+      t = work(t, [at], next(t)).state;
       back.push(rows(t));
     }
     expect(back).toEqual([[false, false, false], [false, false, false], [false, true, false], [true, true, true]]);
@@ -142,10 +144,19 @@ describe('by night', () => {
     expect((hand.state.player.xp[dig] ?? 0) - before).toBe(b.restores[WAY]!.active_ms);
     const pick = Object.values(b.items).find((it) => it.tool?.kind === 'pick' && it.tool.tier === 1 && it.tool.uses !== undefined)
       ?? Object.values(b.items).find((it) => it.tool?.kind === 'hammer' && it.tool.uses !== undefined)!;
-    const armed = game();
+    // R9: what speeds work is held back by the character's level, and a first pick's whole help is let through at the third
+    const third = (s: State): State => {
+      const foraging = b.professions['core/foraging']!;
+      s.player.xp['core/foraging'] = foraging.xp_levels[1]! * 1000;
+      expect(characterLevel(b, s)).toBe(3);
+      return s;
+    };
+    const armed = third(game());
     armed.player.bag[pick.id] = 1;
     const fast = work(armed, four(north));
+    expect(work(third(game()), four(north)).ms).toBe(hand.ms);
     expect(fast.ms).toBeLessThan(hand.ms);
+    expect(fast.ms).toBeGreaterThan(8000);
     expect((fast.state.player.wear[pick.id] ?? 0) - (armed.player.wear[pick.id] ?? 0)).toBe(1);
   });
 

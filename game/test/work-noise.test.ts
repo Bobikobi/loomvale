@@ -72,8 +72,8 @@ test.each(['left', 'up'])('a trunk felled facing %s is heard when it lands, not 
 });
 
 test('a rock is heard as it splits', () => {
-  const { id, tile } = worked('mine');
+  const { tile } = worked('mine');
   const { w, heard } = scene();
-  w.breakStone(id);
+  w.breakStone({ x: tile[0], y: tile[1] });
   expect(heard).toEqual([['crash', tile, 4_000]]);
 });
