@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 
 import { app } from '../src/app';
+import { ClipPlayer } from '../src/clips';
 import { planFlight } from '../src/flight';
 import { KeptPress } from '../src/kept-press';
 import { WorldScene } from '../src/scenes/world';
@@ -81,7 +82,7 @@ function rig(b: Bundle, at: readonly [number, number], facing: 'up' | 'down' | '
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: 0 },
     room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, auto: null, kept: new KeptPress(), fellAfterHop: null, lift: 0, lockedTold: '', look: facing,
-    puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, playClip: () => false, fallDown: nothing,
+    puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, playClip: () => false, fallDown: nothing, figureIsClipFigure: () => true, figure: new ClipPlayer(),
   }) as unknown as Rig & { time: { now: number }; hopFrame(s: unknown, ms: number): number | undefined; walk(s: unknown, ms: number): void; kept: KeptPress; playKept(s: unknown, ms: number): void };
   world.frame = () => {
     world.time.now += FRAME;
@@ -95,7 +96,7 @@ function rig(b: Bundle, at: readonly [number, number], facing: 'up' | 'down' | '
 
 const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const;
 /** The keys held: a way and its gait, or none. */
-function hold(way: readonly [number, number], gait: 'run' | 'walk'): void {
+function hold(way: readonly [number, number], gait: 'run' | 'walk' | 'slow_walk'): void {
   const length = Math.hypot(way[0], way[1]) || 1;
   const dir: [number, number] = [way[0] / length, way[1] / length];
   app.controls = { mode: 'standard', vector: () => dir, ask: () => ({ dir, share: way[0] || way[1] ? 1 : 0, gait }) } as unknown as typeof app.controls;
@@ -160,6 +161,59 @@ describe('a jump on the move', () => {
       for (let i = 0; i < 60; i++) world.frame();
       expect(world.body.x, gait).toBeCloseTo(end, 6);
       expect(clips, gait).toEqual(['jump', 'land']);
+    }
+  });
+
+  test.each([['run', 'right'], ['walk', 'right'], ['run', 'down'], ['walk', 'down'], ['run', 'up'], ['walk', 'up'], ['stand', 'right']] as const)('from a %s facing %s the jump\'s own clip is drawn in every frame she is in the air', async (gait, facing) => {
+    const world = rig(land(OPEN), [12 * ART_PX + 32, 12 * ART_PX + 32], facing);
+    const drawn: string[] = [];
+    const figure = new ClipPlayer();
+    const scene = Object.assign(world as unknown as object, {
+      figure, textures: { exists: () => true }, showPlayer: (key: string) => { drawn.push(key); }, faceFrame: () => { drawn.push('standing'); }, walkFrame: () => { drawn.push('walking'); },
+      playClip: (WorldScene.prototype as unknown as { playClip: unknown }).playClip,
+    }) as unknown as { drawClip(now: number): void; time: { now: number } };
+    const frame = (): string | undefined => {
+      drawn.length = 0;
+      world.frame();
+      scene.drawClip(scene.time.now);
+      return drawn.at(-1);
+    };
+    const way = { right: [1, 0], down: [0, 1], up: [0, -1] } as const;
+    hold(gait === 'stand' ? [0, 0] : way[facing], gait === 'run' ? 'run' : 'walk');
+    for (let i = 0; i < 30; i++) frame();
+    expect(world.body.moving, 'on the move before it').toBe(gait !== 'stand');
+    drawn.length = 0;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(drawn.at(-1), 'the frame she leaves the ground').toMatch(/_jump_/);
+    let airborne = 0;
+    for (let i = 0; i < 40; i++) {
+      const last = frame();
+      if (!world.hop) break;
+      airborne++;
+      expect(figure.active, `frame ${i + 1} in the air`).toBe(true);
+      expect(last, `frame ${i + 1} in the air`).toMatch(/_jump_/);
+    }
+    expect(airborne).toBeGreaterThan(15);
+    // down again with the way still held, the walk draws her at once
+    if (gait !== 'stand') expect(frame()).toBe('walking');
+  });
+
+  test.each([['a large stone over her head', true, true], ['another look or a whole set of clothes', false, false]] as const)('with %s she keeps her own frame in the air, from a run and from standing', async (_what, stone, own) => {
+    for (const way of [[1, 0], [0, 0]] as const) {
+      const world = rig(land(OPEN), [12 * ART_PX + 32, 12 * ART_PX + 32], 'right');
+      const clips: string[] = [];
+      let stands = 0;
+      Object.assign(world, { holdsLarge: () => stone, figureIsClipFigure: () => own, playClip: (verb: string) => { clips.push(verb); return true; }, faceFrame: () => { stands++; } });
+      hold(way, 'run');
+      for (let i = 0; i < 30; i++) world.frame();
+      stands = 0;
+      world.jump();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(world.hop, 'she is in the air').toBeTruthy();
+      expect({ clips, stands }).toEqual({ clips: [], stands: 1 });
     }
   });
 
@@ -262,6 +316,66 @@ describe('a jump on the move', () => {
     for (let i = 0; i < 40 && world.hop; i++) world.frame();
     expect(world.session.state.player.at).toEqual([12, 8]);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('a jump out of the calm walk', () => {
+  /** Her tile once down, from a jump `into` art px into tile 11 at the full pace of a gait, on `b`. */
+  async function lands(b: Bundle, into: number, gait: 'walk' | 'slow_walk'): Promise<{ tile: readonly number[]; x: number }> {
+    const world = rig(b, [11 * ART_PX + into, 8 * ART_PX + 32], 'right');
+    hold([1, 0], gait);
+    Object.assign(world, { paceX: ART_PX / gaitStepMs(b, world.session.state, gait), paceY: 0, paceSlow: gait === 'slow_walk' });
+    world.body.moving = true;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    hold([0, 0], gait);
+    for (let i = 0; i < 60; i++) world.frame();
+    expect(world.session.state.player.at).toEqual(world.body.tile());
+    return { tile: world.body.tile(), x: world.body.x };
+  }
+
+  const LEDGE = (): Bundle => land(OPEN, OPEN.map((r) => `${'0'.repeat(12)}${'1'.repeat(r.length - 12)}`));
+  const GAP = (): Bundle => land(OPEN.map((r) => `${r.slice(0, 12)}~${r.slice(13)}`));
+  test.each([['open ground', () => land(OPEN)], ['a ledge of one level ahead', LEDGE], ['a gap one tile wide ahead', GAP]] as const)('%s: from anywhere on the tile she lands where the normal pace lands her', async (_what, make) => {
+    const b = make();
+    for (const into of [0, 4, 8, 15, 20, 32, 40, 48, 56, 63]) expect(await lands(b, into, 'slow_walk'), `${into} px into the tile`).toEqual(await lands(b, into, 'walk'));
+  });
+
+  test('pressed 0, 15 and 48 px into the tile she is up the ledge and over the gap wherever the normal pace is', async () => {
+    const [ledge, gap] = [LEDGE(), GAP()];
+    for (const into of [0, 15, 48]) {
+      // at the tile's very edge the arc ends six px past the ledge's face, where her feet have no room: neither pace climbs there
+      expect((await lands(ledge, into, 'slow_walk')).tile, `the ledge, ${into} px in`).toEqual(into === 0 ? (await lands(ledge, into, 'walk')).tile : [12, 8]);
+      if ((await lands(gap, into, 'walk')).tile[0] === 13) expect((await lands(gap, into, 'slow_walk')).tile, `the gap, ${into} px in`).toEqual([13, 8]);
+    }
+    expect((await lands(gap, 48, 'slow_walk')).tile).toEqual([13, 8]);
+  });
+
+  test.each([['over open ground', () => land(OPEN), 0.35], ['over water', GAP, 1.5]] as const)('%s her speed has no step in it, from ten pictures before the jump to ten after', async (_what, make, most) => {
+    const b = make();
+    const world = rig(b, [9 * ART_PX + 40, 8 * ART_PX + 32], 'right');
+    hold([1, 0], 'slow_walk');
+    const steps: number[] = [];
+    const frame = (): void => {
+      const x = world.body.x;
+      world.frame();
+      steps.push(world.body.x - x);
+    };
+    while (world.body.x < 11 * ART_PX + 40) frame();
+    const before = steps.length;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(world.hop).toBeTruthy();
+    while (world.hop) frame();
+    const after = steps.length;
+    for (let i = 0; i < 10; i++) frame();
+    const seen = steps.slice(before - 10, after + 10);
+    console.log(_what, 'px a picture:', seen.slice(0, 10).map((v) => v.toFixed(2)).join(' '), '|', seen.slice(10, -10).map((v) => v.toFixed(2)).join(' '), '|', seen.slice(-10).map((v) => v.toFixed(2)).join(' '));
+    const own = (ART_PX / gaitStepMs(b, world.session.state, 'slow_walk')) * FRAME;
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(own * 0.98);
+    expect(Math.max(...seen.slice(1).map((v, i) => Math.abs(v - seen[i]!)))).toBeLessThanOrEqual(most);
   });
 });
 

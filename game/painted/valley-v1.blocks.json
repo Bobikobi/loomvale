@@ -113,7 +113,7 @@
       "until": "core/arch-way",
       "pieces": ["e7115ae5842c"],
       "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
-      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
     },
     {
       "id": "ruin-heap-slab",
@@ -244,8 +244,8 @@
       "height": 18,
       "closed": true,
       "r": 3,
-      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867).",
-      "pts": [[1337, 850], [1355, 835], [1385, 828], [1410, 835], [1423, 855], [1395, 866], [1360, 862]]
+      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867). Its near edge lies above the column's end, so whoever comes from the road stops with the soles right before it.",
+      "pts": [[1337, 846], [1355, 835], [1385, 828], [1410, 835], [1423, 848], [1395, 851], [1360, 851]]
     },
     {
       "id": "hall-s-wall",
@@ -334,7 +334,7 @@
       "closed": true,
       "r": 3,
       "why": "The dense heap with the column stub (x1250-1297, y587-642); the scattered stones to its east stay open. Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]]
+      "pts": [[1252, 606], [1263, 592], [1293, 591], [1294, 612], [1277, 620], [1265, 630], [1256, 637]]
     },
     {
       "id": "ruin-hole-heap",
@@ -343,7 +343,7 @@
       "closed": true,
       "r": 3,
       "why": "The stone heap with the dark hollow (x1203-1270, y697-763). Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]]
+      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1217, 750]]
     },
     {
       "id": "ruin-alcove",
@@ -606,6 +606,13 @@
       "closed": true,
       "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
       "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
+    },
+    {
+      "id": "ruin-post-nook",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The strip of grass behind the west stone post of the ruins' arch, between the road's edge, the post and the ring's stones: it leads nowhere, and whoever held east along the road slid into it and stood. Its edge runs slantwise from the road to the post, so a held key goes on round the ring to the court.",
+      "pts": [[1256, 668], [1300, 684], [1322, 682]]
     },
     {
       "id": "ruin-ring-pocket",

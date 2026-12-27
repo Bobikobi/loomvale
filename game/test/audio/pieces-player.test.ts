@@ -10,6 +10,10 @@ import { MUSIC_PREF_NAME } from '../../src/audio/source';
 import type { MusicState } from '../../src/audio/state';
 import { stepSeconds, type StepGround } from '../../src/audio/steps';
 
+// the music's machinery is tested whole, with its switch on; the switch off is tested at the end of the file
+const switched = vi.hoisted(() => ({ on: true }));
+vi.mock('../../src/audio/music-on', () => ({ get MUSIC_ON() { return switched.on; } }));
+
 /** Every value an AudioParam was sent to, with the time it gets there. */
 class FakeParam {
   value = 0;
@@ -440,6 +444,25 @@ describe('a change of music', () => {
     await settle(3_000);
     expect(sound.state().playing).toEqual({ state: 'routine', source: 'synth' });
     expect(sound.state().fetched).toEqual([]);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+});
+
+describe('the music switched off', () => {
+  afterEach(() => { switched.on = true; });
+
+  test('no piece plays, on the title or in play, and no file is fetched', async () => {
+    switched.on = false;
+    const { sound, fetched } = await page();
+    sound.music('valley', 1500);
+    sound.unlock();
+    await settle(5_000);
+    sound.playBegan();
+    sound.music('night', 2000);
+    await settle(5_000);
+    expect(sound.state().playing).toBeNull();
+    expect(sound.state().fetched).toEqual([]);
+    expect(FakeAudio.made).toHaveLength(0);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

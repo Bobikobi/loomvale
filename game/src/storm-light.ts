@@ -7,6 +7,8 @@
 import type { GradeRow } from './grade-shader';
 import { gloomShare } from './air';
 
+type Rgb = [number, number, number];
+
 const left = (whole: number, k: number): number => 1 + (whole - 1) * k;
 
 export const STORM_LIGHT = {
@@ -45,6 +47,13 @@ export function stormLit<L extends { amb: readonly number[]; sun: readonly numbe
   if (k <= 0) return l;
   const by = (v: readonly number[]): number[] => v.map((x, c) => x * left(STORM_LIGHT.light[c]!, k));
   return { ...l, amb: by(l.amb), sun: by(l.sun) };
+}
+
+/** The valley's mist in a storm of `k`: its lit side and its shade lose the share the land under them does, before the hour's grade as the land's light is. The same tones at 0. */
+export function stormMist(tones: { light: Rgb; shade: Rgb }, k: number): { light: Rgb; shade: Rgb } {
+  if (k <= 0) return tones;
+  const by = (v: Rgb): Rgb => [0, 1, 2].map((c) => v[c]! * left(STORM_LIGHT.light[c]!, k)) as Rgb;
+  return { light: by(tones.light), shade: by(tones.shade) };
 }
 
 /**

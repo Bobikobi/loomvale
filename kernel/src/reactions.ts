@@ -15,11 +15,11 @@ import { drawBasisPoints, type Seed } from './rng';
 import { type State, attrAt, hourOf, isNight, senseReach, techniqueValue , type PublicState } from './state';
 import { weatherOn } from './sky';
 import { spotOpen } from './step';
-import { regionAt, tagAt } from './world';
+import { gridOrigin, regionAt, tagAt } from './world';
 
 type At = readonly [number, number];
 
-/** What a reaction hangs on: a placed node or dig spot by its instance id, or a ground tile by "x,y". */
+/** What a reaction hangs on: a placed node or dig spot by its instance id, or a ground tile by "x,y" counted from `gridOrigin`: a name, never read back as a place. */
 export interface Anchor {
   id: string;
   x: number;
@@ -120,9 +120,11 @@ function index(b: Bundle): Index {
 export function anchorsOf(b: Bundle, r: ReactionDef): Anchor[] {
   const on = r.on;
   if ('tag' in on) {
+    // named by the tile as the ground counts it (`gridOrigin`): the name keys the draws, so the same water has the same luck after the map moved
+    const [ox, oy] = gridOrigin(b.map);
     const out: Anchor[] = [];
     for (let y = 0; y < b.map.height; y++) {
-      for (let x = 0; x < b.map.width; x++) if (tagAt(b.map, x, y) === on.tag) out.push({ id: `${x},${y}`, x, y });
+      for (let x = 0; x < b.map.width; x++) if (tagAt(b.map, x, y) === on.tag) out.push({ id: `${x - ox},${y - oy}`, x, y });
     }
     return out;
   }

@@ -1,16 +1,13 @@
-/** The procedural night bed with cancellable cricket and bell timers. */
+/** The night's own calls, the crickets and the ruins' bell, on cancellable timers. Nothing sounds between them: the night has no tone under it (the owner, 26.12). */
 import { HUSH_FADE, RETURN_FADE } from './nature-schedule';
 import { playSfx } from './sfx';
-import { wavePeriodic } from './synth';
 
 export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
-  /** the crickets alone: they fall silent for a wolf while the drone and the bell go on */
+  /** the crickets alone: they fall silent for a wolf while the bell goes on */
   crickets: GainNode;
-  /** what sounds until the bed is replaced; a cricket ends by itself and is not held */
-  sources: AudioScheduledSourceNode[];
   timers: Array<ReturnType<typeof setTimeout>>;
   stopped: boolean;
 }
@@ -22,6 +19,8 @@ export class AmbiencePlayer {
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
+    /** where the bell goes, which is heard in a house too (beds.ts `Walls`) */
+    private readonly calls: AudioNode = destination,
   ) {}
 
   play(kind: AmbienceKind | null): void {
@@ -40,7 +39,6 @@ export class AmbiencePlayer {
     const bed: Bed = {
       gain: this.context.createGain(),
       crickets: this.context.createGain(),
-      sources: [],
       timers: [],
       stopped: false,
     };
@@ -61,19 +59,6 @@ export class AmbiencePlayer {
   }
 
   private startNight(bed: Bed): void {
-    const now = this.context.currentTime;
-    const droneGain = this.context.createGain();
-    droneGain.gain.value = 0.25;
-    droneGain.connect(bed.gain);
-    for (const frequency of [55, 55.4]) {
-      const oscillator = this.context.createOscillator();
-      oscillator.setPeriodicWave(wavePeriodic(this.context));
-      oscillator.frequency.value = frequency;
-      oscillator.connect(droneGain);
-      oscillator.start(now);
-      bed.sources.push(oscillator);
-    }
-
     const crickets = (): void => {
       if (bed.stopped) return;
       const at = this.context.currentTime + 0.02;
@@ -101,7 +86,7 @@ export class AmbiencePlayer {
 
     const ruinsBell = (): void => {
       if (bed.stopped) return;
-      playSfx(this.context, bed.gain, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
+      playSfx(this.context, this.calls, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
       this.later(bed, ruinsBell, randomBetween(60, 120));
     };
     this.later(bed, ruinsBell, randomBetween(60, 120));
@@ -119,8 +104,6 @@ export class AmbiencePlayer {
   }
 
   private dispose(bed: Bed): void {
-    for (const source of bed.sources) source.stop();
-    bed.sources.length = 0;
     bed.crickets.disconnect();
     bed.gain.disconnect();
   }

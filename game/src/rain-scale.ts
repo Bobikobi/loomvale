@@ -8,8 +8,10 @@
  *
  * Below LIGHT the drops thin out to none. Pure: numbers only, nothing allocated.
  */
+import { FULL_RAIN as FULL } from './air';
+
+export { FULL };
 export const LIGHT = 0.35;
-export const FULL = 0.65;
 
 /** a value at no rain, LIGHT, FULL and the downpour */
 type Line = readonly [none: number, light: number, full: number, pour: number];

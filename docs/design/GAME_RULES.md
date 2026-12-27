@@ -347,11 +347,13 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   follows the area's danger, the number never shown; the fire is seen to dim
   and warns before it goes out (G31; DECISIONS.md, 2026-10-19, the entry on a
   fire anywhere; [SETTLEMENT.md](SETTLEMENT.md) S2). Outside these the hazards that hunt (the
-  wolf, the hidden pit, the trap, deep water) act after dark (the clock the
+  wolf, the pit, the trap, deep water) act after dark (the clock the
   world already keeps: dark from 20:00 to 05:00, with the dusk ramp drawn
   around it) and inside the mist; by day they show and can be walked around: the
   trap is visible, the pit is lit, and the wolf is away until dusk while its
   den and its tracks along its round mark where it hunts (the owner, 18.10).
+  After dark the pit is drawn too, under the night's own shade; the trap is
+  lost in the dark (DECISIONS.md, 2026-12-26, the pit is seen at night).
   The thin mist at the valley's edge by day carries no hazard window: the
   mist that hunts is the one that comes down at dusk (the manager's ruling,
   2026-12-05; DECISIONS 2026-12-05). What the player picks or
@@ -361,8 +363,9 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   coming, whichever is first, sits at the screen's edge while the player is
   outside a safe area (in the first levels, with a banner too). Entering the
   mist, the mist arriving, leaving a safe area after dark, or dark arriving
-  outside one lights the player's torch and opens one warning box (G14),
-  once per night. A burning camp warns before its fire goes out.
+  outside one lights the player's torch, once per night, and opens no box:
+  the countdown before dark, the clock and the torch are the warning (the
+  owner, 2026-12-25). A burning camp warns before its fire goes out.
   The torch is the sign that the night has begun, not a shield: its light
   keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
   its light, which tells a real wolf from one the mist shows. The player
@@ -417,13 +420,13 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   snow, the dark) is answered by gear: a garment, a torch (the owner, 25.10,
   "hard places, and gear answers them"; his pick of 12.11 on the torch card;
   amended 2026-11-12, DECISIONS.md the entry on the torch). A hunting hazard
-  (the wolf, the hidden pit, the trap, deep water at night) is escaped by
+  (the wolf, the pit, the trap, deep water at night) is escaped by
   running back to a safe place (G30: the town, all ground at danger level 0,
   or a camp whose fire burns), and the run is hard and possible; once combat
   opens a predator can also be fought, which is very hard without a weapon
   (the owner's yes of 12.11 in chat to this wording); the rest
-  are avoided by knowing the rule: the trap shows by day, the pit is where the
-  floor is broken, the herb is bad raw and safe cooked, deep water is the
+  are avoided by knowing the rule: the trap shows by day, the pit shows at
+  every hour where the floor is broken, the herb is bad raw and safe cooked, deep water is the
   river without its bridge at night. No thing bought or made is the answer to
   a hunting hazard (DECISIONS.md, 9.10 and 10.10). Food, a first-aid kit and
   a bandage give health back (G32); they heal, they do not answer a hazard.
@@ -658,7 +661,7 @@ Named so a review can point at one in two words.
 | Fake choice | One side greyed out, or both sides the same. | G12 |
 | Typed answer | A riddle solved in a text box. | G6 |
 | Same again | Two quests in a row of one type, or three items in a row got by the same motion. | G17, G18 |
-| Silent night | A fall with no countdown and no warning box before it. | G31 |
+| Silent night | A fall with no countdown and no torch lit before it. | G31 |
 | Breadcrumb | A death that leaves more than its pack: a stash, a pin on the map, or a line beyond the death card's. | G33 |
 | Hunger clock | A bar that empties by the clock, awake or asleep. | G32, G28 |
 | Gear answer | A thing bought or made as the answer to a hunting hazard (a predator, a pit, a trap, deep water at night): oil, a rope, an antidote. A torch or a garment against a place's condition (cold, snow, the dark) is allowed (amended 2026-11-12). | G34 |

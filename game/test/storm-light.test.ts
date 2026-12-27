@@ -5,7 +5,7 @@ import lightTables from '../src/painted-light.json';
 import { washVeil } from '../src/rain';
 import { PANE_GLOW, glassMask, lampGlow, paneCells } from '../src/window-glow';
 import { GATES, cloudAt, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
-import { STORM_LAMP, STORM_LIGHT, STORM_PANE, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
+import { STORM_LAMP, STORM_LIGHT, STORM_PANE, dayGloom, stormGrade, stormLit, stormMist, stormShare, stormTop } from '../src/storm-light';
 
 const VIEW = { x: 0, y: 0, width: 400, height: 300 };
 const LAMP = [{ x: 100, y: 100, head: 20 }];
@@ -25,6 +25,22 @@ describe('the storm by day', () => {
     expect(dark.elev).toBe(0.7);
     expect(stormGrade(IDENTITY_GRADE, 0)).toBe(IDENTITY_GRADE);
     expect(stormGrade(IDENTITY_GRADE, 1).sat).toBeCloseTo(STORM_LIGHT.sat, 9);
+  });
+
+  test('darkens the mist by the share the land under it loses, a step at a time, and leaves it alone without a storm', () => {
+    const tones: Parameters<typeof stormMist>[0] = { light: [0.9, 0.92, 0.94], shade: [0.6, 0.64, 0.7] };
+    expect(stormMist(tones, 0)).toBe(tones);
+    for (let i = 1, was = tones; i <= 20; i++) {
+      const now = stormMist(tones, i / 20);
+      const land = stormLit({ amb: tones.shade, sun: tones.light }, i / 20);
+      expect(now.light).toEqual(land.sun);
+      expect(now.shade).toEqual(land.amb);
+      for (const c of [0, 1, 2]) {
+        expect(now.light[c]).toBeLessThan(was.light[c]!);
+        expect(now.shade[c]).toBeLessThan(was.shade[c]!);
+      }
+      was = now;
+    }
   });
 
   test('lets a lamp light the afternoon ground up to its own dry hour, never past it', () => {

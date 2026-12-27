@@ -244,7 +244,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   if (noItem) throw new Error(`${s.name}: no item is called ${noItem}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
-  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
+  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts lightAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk'); s.facing = ${JSON.stringify(s.facing)};

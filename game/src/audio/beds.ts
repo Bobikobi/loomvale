@@ -1,13 +1,16 @@
 /**
- * Place and weather beds share the ambience bus. Their loops start once.
+ * Place and weather beds share the ambience bus. Their loops start once, and only those whose switch is on (steady-on.ts).
  */
-import { noiseBuffer, wavePeriodic } from './synth';
+import { steadyOn } from './steady-on';
+import { noiseBuffer } from './synth';
 
-export type BedId = 'fire' | 'stream' | 'dread' | 'prowl';
-export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
+export type BedId = 'fire' | 'stream' | 'prowl';
+/** The beds made here; the fire's is a recording, played by the valley's one fire voice (fire.ts). */
+export type MadeBed = Exclude<BedId, 'fire'>;
+export const BED_IDS: readonly MadeBed[] = ['stream', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
-const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, dread: 0.8, prowl: 0.9 };
+const TOP: Record<MadeBed, number> = { stream: 0.45, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
 /** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */
@@ -20,36 +23,54 @@ export const INDOOR_CUTOFF = 1_300;
 /** The share of the thunder heard inside a house. */
 export const INDOOR_THUNDER = 0.4;
 
-/** The share of a place's own sound (the night, the stream, a fire outside) heard inside a house: what the roof leaves of the rain and the wind. */
+/** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
 export const INDOOR_SHARE = 0.5;
 
-/** The way a sound made outside takes to the player: open to the top outside, and through a house's walls inside it, quieter and without its highs. */
+/**
+ * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
+ * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ */
 export class Walls {
-  readonly input: GainNode;
+  readonly steady: GainNode;
+  readonly calls: GainNode;
   private readonly tone: BiquadFilterNode;
   private sheltered = false;
 
   constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
-    this.input = context.createGain();
+    this.steady = context.createGain();
+    this.calls = context.createGain();
     this.tone = context.createBiquadFilter();
-    this.input.gain.value = 1;
+    this.steady.gain.value = 1;
+    this.calls.gain.value = 1;
     this.tone.type = 'lowpass';
     this.tone.frequency.value = context.sampleRate / 2;
-    this.input.connect(this.tone).connect(destination);
+    this.steady.connect(destination);
+    this.calls.connect(this.tone).connect(destination);
   }
 
   set(sheltered: boolean): void {
     if (sheltered === this.sheltered) return;
     this.sheltered = sheltered;
     const now = this.context.currentTime;
-    this.input.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
+    this.steady.gain.setTargetAtTime(sheltered ? 0 : 1, now, WEATHER_GLIDE);
+    this.calls.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
     this.tone.frequency.setTargetAtTime(sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2, now, WEATHER_GLIDE);
   }
 }
 
-/** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
-export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {
-  return sheltered ? { gain: wind * 0.16, band: 260 + wind * 420 } : { gain: wind * 0.32, band: 260 + wind * 940 };
+/** The wind is heard only when it is strong (the owner, 25.12): the gust under which the bed is silent, and the day's wind strength (air.ts: 1 is the valley's gust as drawn) from which it starts to be heard and is whole. */
+export const WIND_GUST_FLOOR = 0.7;
+export const WIND_DAY = { silent: 0.9, whole: 1.2 } as const;
+
+const share = (v: number): number => Math.max(0, Math.min(1, v));
+
+/**
+ * The wind bed at a gust 0..1 on a day of this wind strength: its gain and the pitch of its band (Hz). A calm or ordinary day is silent under any
+ * gust, and on a strong one only the top of a gust is heard, rising from nothing. Inside a house half the gain, and the band stays low: a gust swells there and never whistles.
+ */
+export function windBedOf(wind: number, sheltered: boolean, strength: number = WIND_DAY.whole): { gain: number; band: number } {
+  const heard = share((wind - WIND_GUST_FLOOR) / (1 - WIND_GUST_FLOOR)) * share((strength - WIND_DAY.silent) / (WIND_DAY.whole - WIND_DAY.silent));
+  return sheltered ? { gain: heard * 0.16, band: 260 + heard * 420 } : { gain: heard * 0.32, band: 260 + heard * 940 };
 }
 
 /** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, half of it sheltered. */
@@ -63,8 +84,8 @@ export interface BedLevel {
 }
 
 export class BedPlayer {
-  private readonly gains = new Map<BedId, GainNode>();
-  private readonly pans = new Map<BedId, StereoPannerNode>();
+  private readonly gains = new Map<MadeBed, GainNode>();
+  private readonly pans = new Map<MadeBed, StereoPannerNode>();
   private readonly rainGain: AudioParam;
   private readonly rainCutoff: AudioParam;
   private readonly dripGain: AudioParam;
@@ -72,15 +93,13 @@ export class BedPlayer {
   private readonly windBand: AudioParam;
   private rainLevel = 0;
   private fedAt = -1;
-  private windLevel = 0;
-  private windSheltered = false;
+  private windBed = { gain: 0, band: 260 };
   private sheltered = false;
   private nextDrip = 0;
-  private pops: ReturnType<typeof setTimeout> | null = null;
   private prowls: ReturnType<typeof setTimeout> | null = null;
-  private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
+  private level: Record<MadeBed, number> = { stream: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (through a house's walls); the rain and the wind know their own way through a roof. */
+  /** `place`: where the beds of the place itself go (shut out of a house); the rain and the wind know their own way through a roof. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
@@ -94,10 +113,8 @@ export class BedPlayer {
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
-    this.buildFire(this.gains.get('fire')!);
-    this.buildStream(this.gains.get('stream')!);
-    this.buildDread(this.gains.get('dread')!);
-    this.buildProwl(this.gains.get('prowl')!);
+    if (steadyOn('river')) this.buildStream(this.gains.get('stream')!);
+    if (steadyOn('wolfBreath')) this.buildProwl(this.gains.get('prowl')!);
 
     const rain = context.createGain();
     const rainCutoff = context.createBiquadFilter();
@@ -113,10 +130,14 @@ export class BedPlayer {
     dripBand.type = 'bandpass';
     dripBand.frequency.value = 2_000;
     dripBand.Q.value = 3;
-    const drops = this.noise();
-    drops.connect(rainBody).connect(rainCutoff);
-    drops.connect(dripBand).connect(drip).connect(rainCutoff);
+    rainBody.connect(rainCutoff);
+    dripBand.connect(drip).connect(rainCutoff);
     rainCutoff.connect(rain).connect(destination);
+    if (steadyOn('rain')) {
+      const drops = this.noise();
+      drops.connect(rainBody);
+      drops.connect(dripBand);
+    }
     this.rainGain = rain.gain;
     this.rainCutoff = rainCutoff.frequency;
     this.dripGain = drip.gain;
@@ -127,15 +148,15 @@ export class BedPlayer {
     windBand.type = 'bandpass';
     windBand.frequency.value = 260;
     windBand.Q.value = 0.7;
-    this.noise().connect(windBand).connect(wind).connect(destination);
+    windBand.connect(wind).connect(destination);
+    if (steadyOn('wind')) this.noise().connect(windBand);
     this.windGain = wind.gain;
     this.windBand = windBand.frequency;
 
-    this.schedulePop();
     this.scheduleProwl();
   }
 
-  set(id: BedId, level: number, pan = 0): void {
+  set(id: MadeBed, level: number, pan = 0): void {
     const clamped = Math.max(0, Math.min(1, level));
     this.level[id] = clamped;
     const now = this.context.currentTime;
@@ -143,7 +164,7 @@ export class BedPlayer {
     this.pans.get(id)!.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.25);
   }
 
-  levels(): Record<BedId, number> {
+  levels(): Record<MadeBed, number> {
     return { ...this.level };
   }
 
@@ -169,18 +190,18 @@ export class BedPlayer {
     }
   }
 
-  setWeather(rain: number, wind: number, sheltered: boolean): void {
+  setWeather(rain: number, wind: number, sheltered: boolean, strength?: number): void {
     const now = this.context.currentTime;
     // a rain level fed this half second is the live one: the 250 ms call passes the day's level, which must not pull the gain back
     const fed = this.fedAt >= 0 && now - this.fedAt < FEED_FRESH;
     if (!fed) this.applyRain(rain, sheltered, WEATHER_GLIDE, now);
     else if (sheltered !== this.sheltered) this.applyRain(this.rainLevel, sheltered, RAIN_FEED_GLIDE, now);
-    if (wind !== this.windLevel || sheltered !== this.windSheltered) {
-      const bed = windBedOf(wind, sheltered);
+    const bed = windBedOf(wind, sheltered, strength);
+    // under the floor every gust makes the same silent bed: the glide is asked for only when the bed itself changes
+    if (bed.gain !== this.windBed.gain || bed.band !== this.windBed.band) {
       this.windGain.setTargetAtTime(bed.gain, now, WEATHER_GLIDE);
       this.windBand.setTargetAtTime(bed.band, now, WEATHER_GLIDE);
-      this.windLevel = wind;
-      this.windSheltered = sheltered;
+      this.windBed = bed;
     }
     // Briefly open the drip band on the rain loop.
     if (rain === 0) this.nextDrip = 0;
@@ -202,38 +223,6 @@ export class BedPlayer {
     source.loop = true;
     source.start(this.context.currentTime);
     return source;
-  }
-
-  /** A low hush under the pops, which `schedulePop` throws in at random. */
-  private buildFire(out: AudioNode): void {
-    const filter = this.context.createBiquadFilter();
-    const hush = this.context.createGain();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    hush.gain.value = 0.22;
-    this.noise().connect(filter).connect(hush).connect(out);
-  }
-
-  private schedulePop(): void {
-    const next = (): void => {
-      this.pops = setTimeout(next, 40 + Math.random() * 220);
-      if (this.context.state !== 'running' || this.level.fire < 0.02) return;
-      const at = this.context.currentTime + 0.01;
-      const length = 0.012 + Math.random() * 0.03;
-      const filter = this.context.createBiquadFilter();
-      const envelope = this.context.createGain();
-      const source = this.context.createBufferSource();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1_400 + Math.random() * 3_200;
-      filter.Q.value = 1.2;
-      envelope.gain.setValueAtTime(0.25 + Math.random() * 0.55, at);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
-      source.buffer = noiseBuffer(this.context);
-      source.connect(filter).connect(envelope).connect(this.gains.get('fire')!);
-      source.start(at, Math.random() * 0.8);
-      source.stop(at + length);
-    };
-    next();
   }
 
   private buildStream(out: AudioNode): void {
@@ -260,36 +249,6 @@ export class BedPlayer {
     const source = this.noise();
     source.connect(low).connect(body).connect(out);
     source.connect(bubbles).connect(sparkle).connect(out);
-  }
-
-  /** Two sub-bass pitches a hair apart beat slowly, with a breath of dark noise over them. */
-  private buildDread(out: AudioNode): void {
-    const low = this.context.createBiquadFilter();
-    const drone = this.context.createGain();
-    low.type = 'lowpass';
-    low.frequency.value = 180;
-    drone.gain.value = 0.5;
-    for (const frequency of [41.2, 43.4]) {
-      const oscillator = this.context.createOscillator();
-      oscillator.setPeriodicWave(wavePeriodic(this.context));
-      oscillator.frequency.value = frequency;
-      oscillator.connect(low);
-      oscillator.start(this.context.currentTime);
-    }
-    low.connect(drone).connect(out);
-    const breath = this.context.createBiquadFilter();
-    const air = this.context.createGain();
-    const lfo = this.context.createOscillator();
-    const amount = this.context.createGain();
-    breath.type = 'bandpass';
-    breath.frequency.value = 260;
-    breath.Q.value = 1.4;
-    air.gain.value = 0.12;
-    lfo.frequency.value = 0.13;
-    amount.gain.value = 0.1;
-    lfo.connect(amount).connect(air.gain);
-    lfo.start(this.context.currentTime);
-    this.noise().connect(breath).connect(air).connect(out);
   }
 
   /** A slow breath: dark noise through a low band, swelling and easing about every three seconds. */
@@ -333,8 +292,6 @@ export class BedPlayer {
   }
 
   dispose(): void {
-    if (this.pops) clearTimeout(this.pops);
-    this.pops = null;
     if (this.prowls) clearTimeout(this.prowls);
     this.prowls = null;
   }

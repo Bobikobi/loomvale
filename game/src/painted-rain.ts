@@ -10,7 +10,8 @@ import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
 import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, rippleRadius, type MarkShape } from './painted-rain-marks';
 import { LANDINGS, RAIN_HEAD, RAIN_TAIL } from './rain';
-import { FULL, scaleAt } from './rain-scale';
+import { rainAnswer } from './air';
+import { scaleAt } from './rain-scale';
 import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
 import { AIR_PREFIX } from './idle-air';
@@ -262,9 +263,9 @@ export class PaintedRain {
     return out;
   }
 
-  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): 1 from the rain of FULL on, as they answered it before the scale. */
+  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
   get heard(): number {
-    return Math.min(1, this.wet / FULL);
+    return rainAnswer(this.wet);
   }
 
   step({ time, view, rain, windX, gust, darkness, lights }: RainNow): void {

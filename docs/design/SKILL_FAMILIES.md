@@ -91,7 +91,7 @@ Work is the sum of `active_ms` down a recipe's inputs, per unit made, the gather
 | School | What it is for | Recipes (tier) | Work per piece | Steps |
 |---|---|---|---|---|
 | Handcraft | to wear | traveller's cap (1, a look); reed sandals, reed hat, satchel, lucky charm (2) | 10 s; 14 to 27 s | 2; 2 to 3 |
-| Handcraft | tools | hammerstone, fishing rod, knapped pick (1); flint trowel, reed basket (2); stone trowel, fine basket (3) | 2 to 10.5 s; 10.5 to 11.5 s; 27.5 to 33 s | 1 to 2; 2; 3 |
+| Handcraft | tools | hammerstone, fishing rod, knapped pick (1); flint trowel (2); stone trowel (3) | 2 to 10.5 s; 10.5 to 11.5 s; 27.5 to 33 s | 1 to 2; 2; 3 |
 | Handcraft | goods for other recipes | reed cord, stone flakes (1); dyed cord, woven mat, stone blade (2) | 3 s; 7 to 15 s | 1; 2 |
 | Handcraft | remedies | bandage (1) | 6 s | 2 |
 | Cooking | food | berry mash, herb tea, grilled fish, mushroom skewer, sunleaf mushrooms, herb stew (1) | 3 to 6 s | 1 to 2 |
@@ -116,7 +116,7 @@ A family lives inside a craft school as the recipe `family` key (#776). It is na
 | School | Family | What it makes now | Its materials now | What plugs in later |
 |---|---|---|---|---|
 | Handcraft | `wear` | the reed pair, the satchel, the lucky charm, the traveller's cap; the hide chain and the woven reed coat (CLOTHING) | reed, leather, fur; cloth when the land gives a fibre | mail and plate with the metal wave, made by the same family. Jewelry moves to its own family with precious metal |
-| Handcraft | `tools` | the hammerstone, picks, trowels, baskets, the fishing rod | stone, reed; wood | metal tools with the metal wave |
+| Handcraft | `tools` | the hammerstone, picks, trowels, the fishing rod | stone, reed; wood | metal tools with the metal wave |
 | Handcraft | `arms` | nothing yet. It opens with the weapon wave: spear, sling, club, shield (WEAPONS) | wood, stone, sinew | metal blades and shields with the metal wave |
 | Cooking | `food` | the six dishes | plants, fish; meat with the hunt | metal pots with the metal wave |
 | Cooking | `remedies` | nothing yet. Herb tea and the bandage move here when it opens | herbs | stills and vials |
@@ -166,7 +166,7 @@ Six rows for `pnpm check` (proposed). Each row reads the content and the bundle'
 | F2 | One curve | every craft profession has the same `xp_levels` (a coded row); `tier_min_level` is one param, one table by construction, with no coded row | professions/*.json; params.json |
 | F3 | Work per tier | a family's median work per piece at a tier is at most 2 times the median of the pooled pieces of the school's other families at that tier; equality passes (built: only when another family holds a piece at that tier) | recipes: `active_ms` down the inputs, per unit |
 | F4 | Steps | a family's pieces at a tier have at most 3 recipe steps from gathered goods (a comparison study (kept private) measured a band of 2 to 4) | recipes |
-| F5 | Pieces per tier | an open tier a family holds has at least 2 recipes (below that it is a visible `!` warning, `families.pieces`, until the tier holds two), and no family holds more than 3 times the smallest family that holds a recipe at that tier (a family with none at a tier is skipped) | recipes, `open_tiers` |
+| F5 | Pieces per tier | an open tier a family holds has at least 2 recipes (below that it is a visible `!` warning, `families.pieces`, until the tier holds two), and no family holds more than 3 times the smallest family that holds a recipe at that tier (a family with none at a tier is skipped). A tier waiting for named work is listed in `F5_WAITING`: its ratio prints `!`, and the row is an error once the tier holds two | recipes, `open_tiers` |
 | F6 | The edge stays home | a family node's effect reaches only recipes of its own family (built as a kernel test, #776), and its effect is one of the allowed kinds | tools/src/schools.ts; kernel/test/recipe-gate.test.ts |
 
 **Today, and with the clothing wave as designed.**
@@ -188,7 +188,7 @@ The wear family's fix is two edits to designed content that is not built yet (CL
 | Family | F3 work, tier 1 / 2 / 3 (median) | F4 steps (longest) | F5 pieces, tier 1 / 2 / 3 | Verdict |
 |---|---|---|---|---|
 | wear | 16 s / 17 s / 29 s | 3 | 4 / 4 / 1 | passes; one note: tier 3 holds 1 recipe, fewer than 2 (the hardened pieces wait) |
-| tools | 8 s / 11 s / 30.25 s | 3 | 3 / 2 / 2 | passes |
+| tools | 8 s / 11 s / 30.25 s | 3 | 4 / 1 / 1 | tier 2 waits for the flint axe (the basket left, 26.12); two notes: tiers 2 and 3 hold 1 recipe |
 
 - **F1 while the majors wait.** The row asks of a group two smalls at 5 (speed, then chance), the first hanging from the school's first major, and then none or two majors that are techniques. The majors `even-cut` and `close-stitch` are not built, so a group of two smalls passes, and a lone major is an error. When they land the row holds them to two.
 - **F3 at the edge.** Wear at tier 1 is exactly 2.0 times the tools' median (16 s against 8 s), the largest the row allows. The row's ceiling is part of the design: a heavier hide piece fails it.

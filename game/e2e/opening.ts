@@ -349,7 +349,7 @@ class Player {
   }
 
   /** Waits (the beds follow the player every quarter second) until a bed's level meets a test, and returns all levels. */
-  async bedWhen(bed: 'fire' | 'stream' | 'dread', test: (level: number) => boolean, what: string): Promise<Record<string, number>> {
+  async bedWhen(bed: 'fire' | 'stream', test: (level: number) => boolean, what: string): Promise<Record<string, number>> {
     const end = Date.now() + 8000;
     for (;;) {
       const { beds } = await this.sound();
@@ -448,17 +448,12 @@ class Player {
       await this.walk.turnTo(dir, before.pos, `the ${dir} way out of ${before.pos.join(',')}`);
       return false;
     }
-    // a box can open by itself under a walk (the night's warning): it holds the body where it stands, so it
-    // is tapped away and the step taken again, twice at most; a box that is the test's own stops the step
+    // a box can open by itself under a walk (a task done): it holds the body where it stands, so it is tapped
+    // away and the step taken again, twice at most; a box that is the test's own stops the step
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.walk.holdTo(want, `the ${dir} tile from ${(await this.state()).pos.join(',')}`);
       const after = (await this.state()).pos;
       if (after[0] !== before.pos[0] || after[1] !== before.pos[1]) return true;
-      // the lantern warning is read where dark finds the player (pastDusk), not tapped away unread
-      if (await this.lanternOpen()) {
-        await this.readLantern(`the ${dir} tile from ${before.pos.join(',')}`);
-        continue;
-      }
       if (!(await this.walk.closeBox())) return false;
     }
     return false;
@@ -553,68 +548,13 @@ class Player {
     if (at.facing !== plan.face) await this.walk.turnTo(plan.face, plan.goal, what);
   }
 
-  /** the lantern warning's lines, once dark has found the player on the way (pastDusk) */
-  lantern: string[] = [];
-
-  /**
-   * Runs a step of the run that can meet 20:00. The game clock runs while the run plays, so a slow
-   * machine can meet dark on the road: the lantern warning (G31) then opens and holds every step
-   * (CI, 22.10). It is read where dark finds the player, as a player would, and the step runs again;
-   * once only, and only that box at a dark hour: any other dialog, or a failure for another reason,
-   * throws as it was.
-   */
-  async pastDusk(what: string, act: () => Promise<void>): Promise<void> {
-    for (let readOnRoad = false; ; readOnRoad = true) {
-      try {
-        await act();
-        return;
-      } catch (err) {
-        if (readOnRoad || !(await this.lanternOpen())) throw err;
-        await this.readLantern(what);
-      }
-    }
-  }
-
-  /**
-   * Whether the box open now is the lantern warning, at a dark hour (G31). The box types its line out, and a
-   * held walk (NEXT 22 d) gives up on the tile the moment the box stops the feet, so the line is first let finish:
-   * read half typed ("Dark. Your lan"), the warning was taken for another box (CI, 23.10).
-   */
-  private async lanternOpen(): Promise<boolean> {
-    let text = '';
-    for (let i = 0; i < 30; i++) {
-      const now = await this.page.eval<string | null>('__e2e.dialog()?.text ?? null');
-      if (now === null) return false;
-      if (now === text && now !== '') break;
-      text = now;
-      await sleep(150);
-    }
-    return text.includes('lantern is lit') && (await this.page.eval<boolean>('__e2e.hour() >= 20 || __e2e.hour() < 5'));
-  }
-
-  /**
-   * Reads the lantern warning where dark found the player, as a player would, and keeps its lines for the
-   * arch's check. A held walk (NEXT 22 d) meets it inside a step, where any other box that opened by itself
-   * is tapped away; this one is read, so the night's one warning is never lost on the road.
-   */
-  private async readLantern(what: string): Promise<void> {
-    this.lantern = await this.talkThrough();
-    await this.idle('the lantern warning');
-    console.log(`[${this.name}] dark came on the way to ${what}, at ${(await this.state()).pos.join(',')}: the lantern warning was read there`);
-  }
-
-  /** walkTo for a walk that can meet 20:00 on the road (pastDusk). */
-  walkPastDusk(rect: Rect, what: string): Promise<void> {
-    return this.pastDusk(what, () => this.walkTo(rect, what));
-  }
-
   /**
    * Into a shop through its door, from the step in front of it: pushing up into the door, or the A button on the
    * "Enter" prompt. Then up the runner to the counter, where the keeper can be talked to across it.
    */
   async enterShop(door: readonly [number, number], how: 'walk' | 'a'): Promise<void> {
     const step: [number, number] = [door[0], door[1] + 1];
-    // already inside (a dusk warning read on the way ran this step again): only the counter is left
+    // already inside: only the counter is left
     if (!(await this.state()).inside) {
       if (how === 'a') {
         // the A button's way: onto the step, then a tap toward the door, so that she stands facing it with no input held. The step in a town
@@ -654,7 +594,7 @@ class Player {
 
   /** Back down the runner and out through the door, which puts the valley back on the doorstep. */
   async leaveShop(): Promise<void> {
-    // already out (a dusk warning read on the way out ran this step again): nothing is left to walk
+    // already out: nothing is left to walk
     if ((await this.state()).inside) {
       // the tile above the door is the last one inside the room that is not the door itself
       await this.walkTo({ x: DOOR_TILE[0], y: DOOR_TILE[1], w: 1, h: 1 }, 'the door');
@@ -859,14 +799,7 @@ class Player {
       }
       for (const n of ready) {
         if ((await this.bag(item)) >= want) return;
-        try {
-          await this.gatherOne(source, n);
-        } catch (err) {
-          // dark can strike over the work as on a walk (pastDusk): the lantern warning is read, and the nodes are asked again
-          if (!(await this.lanternOpen())) throw err;
-          await this.readLantern(n.id);
-          break;
-        }
+        await this.gatherOne(source, n);
       }
     }
     const have = await this.bag(item);
@@ -1092,7 +1025,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const clicks = ((await me.sound()).asked.click ?? 0) - clicks0;
     if (clicks !== me.talkPresses) throw new Error(`${me.talkPresses} presses of A on the intro made ${clicks} clicks, not one each`);
     log(`dialogue click: ${clicks} clicks for ${me.talkPresses} advances`);
-    const atBridge = await me.bedWhen('stream', (l) => l > 0.3, 'the stream heard from the riverbank where the player wakes');
+    // the river is wide and calm: it has no sound (DECISIONS 2026-12-26, one distance table)
+    await me.bedWhen('stream', (l) => l === 0, 'the wide river silent on the riverbank where the player wakes');
     await me.snap('wake');
     log('woke up by the river');
 
@@ -1330,12 +1264,10 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if ((await me.quest('core/into-town')) !== 'done') throw new Error('into-town is not done');
     if (!town.some((l) => l.includes('Whom you help first'))) throw new Error(`no word of whom to help first: ${town.join(' / ')}`);
     log('reached the town: Maru and Pell could use a hand');
-    // 4b criterion: each source is quieter the farther you stand from it. The feet walk freely (NEXT 22) and
-    // rest anywhere inside the square's tile, so the fire's edge (12 tiles) can fall a hair inside it (a level of
-    // 0.0000015 on CI, 23.10): out of earshot is under a thousandth, 60 dB down, not an exact zero
-    const inTown = await me.bedWhen('fire', (l) => l < 0.001, 'the fire out of earshot in town');
+    // 4b criterion: each source is quieter the farther you stand from it. The square is 12 to 14 tiles from the
+    // camp and a big fire is gone at 14 (audio/distance.ts), so in town a last trace of it may be left: 0.066 of it at 12 tiles, 23 dB down or more
+    const inTown = await me.bedWhen('fire', (l) => l < 0.07, 'the fire all but gone in town');
     if (!(atFire.fire! > inTown.fire!)) throw new Error('the fire is not quieter in town');
-    await me.bedWhen('stream', (l) => l < atBridge.stream!, 'the stream quieter than at the bridge');
     log(`beds in town: ${JSON.stringify(inTown)}; fire ${atFire.fire} -> ${inTown.fire}`);
 
     // 7. whom to help first: the phone helps Maru (his bells, for his old trowel), the desktop helps Pell (her herbs, for a recipe and coin)
@@ -1362,7 +1294,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (!viewport.mobile && !tracker.includes('south of the old bridge')) throw new Error(`the tracker does not show the clue: "${tracker}"`);
     log(`helps ${viewport.mobile ? 'Maru' : 'Pell'} first: ${first}`);
 
-    // 8. the desktop spends the bridge's purse on a basket, and the shop says what it opens (G12)
+    // 8. the desktop spends the bridge's purse on a trowel, and the shop says what it does (G12)
     let paid = 0;
     if (!viewport.mobile) {
       if (!(await me.state()).inside) throw new Error('the task was taken outside the shop');
@@ -1370,23 +1302,21 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.a();
       await me.talkThrough('Trade');
       await page.waitFor(`!!document.querySelector('.panel .row')`, 'the shop');
-      const opens = await page.eval<string>(
-        `(() => { for (const r of document.querySelectorAll('.panel .row')) if (r.querySelector('b')?.textContent === 'Basket') return r.querySelector('[data-opens]')?.textContent ?? ''; return ''; })()`,
+      const row = await page.eval<string>(
+        `(() => { for (const r of document.querySelectorAll('.panel .row')) if (r.querySelector('b')?.textContent === 'Trowel') return r.textContent ?? ''; return ''; })()`,
       );
-      // both neighbours' roads, since whom to help first is the player's
-      for (const road of ['Herbs for Pell', 'Where the bells rang']) {
-        if (!opens.includes(road)) throw new Error(`the shop does not say the basket opens "${road}": "${opens}"`);
-      }
+      // the trowel opens ground to dig; neither neighbour's herbs or bells ask for a tool
+      if (!row.includes('digs ')) throw new Error(`the shop does not say what the trowel does: "${row}"`);
       await me.snap('shop');
-      await me.tapInRow('Basket', 'Buy');
-      await page.waitFor(`(__e2e.player().bag['core/basket'] ?? 0) > 0`, 'a basket in the bag', 3000);
+      await me.tapInRow('Trowel', 'Buy');
+      await page.waitFor(`(__e2e.player().bag['core/trowel'] ?? 0) > 0`, 'a trowel in the bag', 3000);
       await page.tapAt(16, Math.floor(viewport.height / 2));
       await me.idle('closing the shop');
       paid = await page.eval<number>('__e2e.player().gold');
       await me.leaveShop();
       const out = await me.state();
       if (out.pos.join(',') !== `${trader[0]},${trader[1] + 1}` || out.facing !== 'down') throw new Error(`out of the shop at ${out.pos.join(',')} facing ${out.facing}, not on its step facing out`);
-      log(`bought a basket inside Pell's shop and walked out: ${opens}`);
+      log(`bought a trowel inside Pell's shop and walked out: ${row}`);
     }
 
     // 9. a ruin in the mist at the edge of town, waiting for a creator (no way into the developers' pages from the game: DECISIONS 2026-10-11)
@@ -1445,14 +1375,13 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
           await me.idle('closing the next day summary');
         }
         dawnSeen = true;
-        me.lantern = []; // the next night has its own warning
       };
       // the wait for dusk is filled by Pell's herbs, open from noon (OPENING_REVIEW Q2): take them, pick one, hand it in.
       // They close at 20:00: a run that comes to them too late in the day waits in town for the next noon
       let herbsFrom = await page.eval<number>(DAY_MINUTE);
       if (herbsFrom >= LATEST_HERB_MINUTE || herbsFrom < 5 * 60) {
         log(`WARN Pell's herbs come up at ${clock(herbsFrom)}, too late to pick them before they close: the player waits in town for the next noon`);
-        await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+        await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
         await passDawn();
         await page.eval('__e2e.setHour(12)');
         herbsFrom = await page.eval<number>(DAY_MINUTE);
@@ -1466,13 +1395,13 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if ((await me.quest('core/herbs-for-pell')) !== 'active') throw new Error('herbs-for-pell was not accepted');
       await me.gather('core/sun-herbs', 'core/sunleaf', 1);
       log(`Pell's sprig was in hand ${(((await page.eval<number>(DAY_MINUTE)) - herbsFrom + 1440) % 1440)} game minutes after the errand began at ${clock(herbsFrom)}`);
-      // in again, by the A button on the door this time; a sprig picked late meets dark on this way
-      await me.pastDusk('the way back with the sprig', () => me.enterShop(trader, 'a'));
+      // in again, by the A button on the door this time
+      await me.enterShop(trader, 'a');
       await me.a();
       await me.talkThrough('Herbs for Pell');
       await me.talkThrough();
       await me.idle('handing in the herbs');
-      await me.pastDusk('the way out of the shop', () => me.leaveShop());
+      await me.leaveShop();
       if ((await me.quest('core/herbs-for-pell')) !== 'done') throw new Error('herbs-for-pell is not done');
       log('helped Pell as well: the herbs and the stew while the day runs out');
       // the afternoon is played, not skipped (criterion 8): Pell's whole bowl, a gamble in the collapsed hall, then Maru's stew,
@@ -1498,8 +1427,6 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         }
         const n = ready[0]!;
         const dig = async () => {
-          // a warning read in the middle runs this again: a spot already dug is not dug twice
-          if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/ruins-hall")')).find((x) => x.id === n.id)?.ready) return;
           await me.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
           await me.expectPrompt(/^Dig here/, n.id);
           if (digs === 0) log(`first dig in the collapsed hall at ${await gameClock()}`);
@@ -1507,24 +1434,22 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
           await me.expectWorking(`digging ${n.id}`);
           await me.idle(`digging ${n.id}`);
         };
-        // the hall is a gamble, and a long run of bad luck can meet 20:00: after the first dig the warning is read where it opens (G31)
-        if (digs === 0) await dig();
-        else await me.pastDusk(n.id, dig);
+        await dig();
         digs += 1;
       }
       if (run.lucky && digs !== 1) throw new Error(`the lucky seed took ${digs} digs for the bowl, not one`);
-      await me.pastDusk('Pell with the bowl', () => me.enterShop(trader, 'walk'));
+      await me.enterShop(trader, 'walk');
       await me.a();
       await me.talkThrough('A whole one');
       const bowl = await me.talkThrough();
       await me.idle('handing in the bowl');
       const bowlAt = await gameClock();
-      await me.pastDusk('the way out of the shop', () => me.leaveShop());
+      await me.leaveShop();
       if ((await me.quest('core/a-whole-one')) !== 'done') throw new Error('a-whole-one is not done');
-      if ((await me.bag('core/reed-basket')) < 1) throw new Error('no reed basket from Pell');
-      if (!bowl.some((l) => l.includes('A reed basket'))) throw new Error(`Pell's done line does not name the basket: ${bowl.join(' / ')}`);
-      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a reed basket, the bowl handed in at ${bowlAt}`);
-      await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+      if ((await me.bag('core/satchel')) < 1) throw new Error('no satchel from Pell');
+      if (!bowl.some((l) => l.includes('A satchel'))) throw new Error(`Pell's done line does not name the satchel: ${bowl.join(' / ')}`);
+      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a satchel, the bowl handed in at ${bowlAt}`);
+      await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
       await me.a();
       // after a dawn passed for the herbs, Maru's day-2 remark opens this talk
@@ -1544,20 +1469,19 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const errandFrom = await page.eval<number>(DAY_MINUTE);
       let groveWait = 0;
       const fireAt = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
-      const basketWorn = await page.eval<number>(`__e2e.player().wear['core/reed-basket'] ?? 0`);
       for (let tries = 0; tries < 3 && !(await page.eval<boolean>(`(__e2e.player().made['core/herb-stew'] ?? 0) > 0`)); tries++) {
         await me.gather('core/berry-bushes', 'core/berry', 1);
         await me.gather('core/wild-herbs', 'core/herb', 2);
         if ((await me.bag('core/mushroom')) < 2) {
           // the grove opens its mushrooms at 17:00: the player waits beside it, and the wait counts
           await me.makeRoom(await me.cellsOf('core/mushroom'), 'the grove\'s mushrooms');
-          await me.walkPastDusk(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
+          await me.walkTo(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
           const atGrove = await page.eval<number>(DAY_MINUTE);
           await page.waitFor('__e2e.hour() >= 17 || __e2e.hour() < 5', 'the grove to cool at 17:00', 300_000);
           groveWait += ((await page.eval<number>(DAY_MINUTE)) - atGrove + 1440) % 1440;
           await me.gather('core/forest-mushrooms', 'core/mushroom', 2);
         }
-        await me.walkPastDusk({ x: fireAt[0], y: fireAt[1], w: 1, h: 1 }, 'the fire');
+        await me.walkTo({ x: fireAt[0], y: fireAt[1], w: 1, h: 1 }, 'the fire');
         await me.expectPrompt(/^Cook at the/, 'the fire');
         await me.a();
         await page.waitFor(`!!document.querySelector('.panel .row')`, 'the cooking panel');
@@ -1565,9 +1489,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await me.idle('cooking the stew');
       }
       if (!(await page.eval<boolean>(`(__e2e.player().made['core/herb-stew'] ?? 0) > 0`))) throw new Error('no herb stew after three tries');
-      if ((await page.eval<number>(`__e2e.player().wear['core/reed-basket'] ?? 0`)) <= basketWorn) throw new Error("Pell's reed basket was not used for the stew");
       const branches = await me.bag('core/branch');
-      await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+      await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.a();
       // after a late errand Maru's day-2 remark can open this talk: heard once, counted at step 13
       const stewOpening = await me.talkThrough('Something warm for the night');
@@ -1596,28 +1519,25 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await page.eval('__e2e.setHour(19)');
       }
       // at dusk the hill lantern lights the tile to dig: the player waits beside it, and the wait counts.
-      // From the stew on, every step that can meet 20:00 on a slow machine reads the lantern warning where it opens (pastDusk)
-      await me.walkPastDusk({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
+      await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
       await page.waitFor('__e2e.hour() >= 19 || __e2e.hour() < 5', 'dusk at 19:00', 300_000);
       await page.waitFor(`__e2e.glint(${spot.x}, ${spot.y})`, 'the lantern to light the spot at dusk', 5000);
       for (let tries = 0; tries < 3 && (await me.bag('core/maru-coin')) < 1; tries++) {
         await page.waitFor('__e2e.nodes("core/lantern-foot")[0].ready', 'the spot under the lantern to be ready', 90_000);
         // the kernel refuses a dig with "Your bag is full." when no find fits (step.ts dig): by dusk the stew's branches and the day's finds have filled the bag again
         await me.makeRoom(await me.cellsOf('core/maru-coin'), 'the coin under the lantern', ['core/pottery-shard', 'core/branch']);
-        await me.pastDusk('the spot under the hill lantern', async () => {
-          await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
-          await me.expectPrompt(/^Dig here/, 'the spot under the hill lantern');
-        });
+        await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
+        await me.expectPrompt(/^Dig here/, 'the spot under the hill lantern');
         if (tries === 0) await me.snap('dusk');
         await me.a();
         await me.expectWorking('digging under the lantern');
-        await me.pastDusk('the end of the dig', () => me.idle('digging under the lantern'));
+        await me.idle('digging under the lantern');
       }
       if ((await me.bag('core/maru-coin')) < 1) throw new Error('no coin after three digs under the hill lantern');
       const solved = await page.eval<string[]>('__e2e.player().solved');
       if (!solved.includes('core/a-coin-for-maru#0')) throw new Error(`the riddle is not solved: [${solved.join(', ')}]`);
       await me.snap('riddle');
-      await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+      await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       const unpaid = await page.eval<number>('__e2e.player().gold');
       await me.a();
       // Maru's day-2 remark opens whichever talk with him comes first after the first dawn, once: on a run that waited through
@@ -1626,11 +1546,10 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const coin = await me.talkThrough();
       await me.idle('handing in the coin');
       if ((await me.quest('core/a-coin-for-maru')) !== 'done') throw new Error('a-coin-for-maru is not done');
-      // the coin pays the herb tea and the key to Maru's house, no gold and no basket: every start holds one by now
+      // the coin pays the herb tea and the key to Maru's house, and no gold
       const coinPaid = (await page.eval<number>('__e2e.player().gold')) - unpaid;
       if (coinPaid !== 0) throw new Error(`the coin paid ${coinPaid} mg, not the key alone`);
       if ((await me.bag('core/maru-house-key')) !== 1) throw new Error('no key to Maru\'s house after the coin');
-      if ((await me.bag('core/basket')) !== 1) throw new Error('a second basket after the coin');
       if (!(await page.eval<string[]>('__e2e.player().recipes')).includes('core/herb-tea')) throw new Error('the herb-tea recipe was not learned');
       if (!coin.some((l) => l.includes('arch'))) throw new Error(`the elder never mentions the arch: ${coin.join(' / ')}`);
       if ((await me.quest('core/the-night-arch')) !== 'active') throw new Error('the-night-arch did not start');
@@ -1639,21 +1558,15 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // 11. the first night: the broken arch shows a way, and it leads to the threshold of the night ruins
       const mouth = await page.eval<Rect>(`__e2e.slot('core/arch-mouth')`);
       const threshold = await page.eval<Rect>(`__e2e.slot('core/night-threshold')`);
-      // a walk to a place stops beside it, never through it, so the arch is entered only by the step below.
-      // A slow machine can meet 20:00 before the arch: the lantern warning was then read on the road (pastDusk)
-      await me.walkPastDusk(mouth, 'the broken arch');
-      let lantern = me.lantern;
+      // a walk to a place stops beside it, never through it, so the arch is entered only by the step below
+      await me.walkTo(mouth, 'the broken arch');
       // no foot stands on the threshold before the arch opens (on the painted valley open ground runs up beside it, so a walk can face it)
       if (await page.eval<boolean>(`__e2e.reaches(${JSON.stringify(threshold)})`)) throw new Error('the night ruins are open before the arch');
       // dark comes at 20:00; the player waits for it at the arch, and the wait counts (criterion 8)
       await page.waitFor('__e2e.hour() >= 20 || __e2e.hour() < 5', 'dark at 20:00', 300_000);
-      // dark finds the player outside a safe place: the lantern is lit, with its one box a night (G31)
-      if (lantern.length === 0) {
-        await page.waitFor('!!__e2e.dialog()', 'the lantern warning', 5000);
-        lantern = await me.talkThrough();
-        await me.idle('the lantern warning');
-      }
-      if (!lantern.some((l) => l.includes('lantern is lit'))) throw new Error(`no lantern warning at dark: ${lantern.join(' / ')}`);
+      // dark finds the player outside a safe place: the torch is lit and no box opens (G31)
+      await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
+      if (await page.eval<boolean>('!!__e2e.dialog()')) throw new Error('a box opened when dark came');
       const lit = { x: mouth.x + Math.floor(mouth.w / 2), y: mouth.y + mouth.h - 1 };
       await page.waitFor(`__e2e.glint(${lit.x}, ${lit.y})`, 'the arch to show its way at night', 5000);
       await me.snap('arch');
@@ -1712,7 +1625,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const cobble = await page.eval<boolean>(`__game.bundle.map.ground[${woke[1]}][${woke[0]}] === '='`);
       if (!cobble) throw new Error(`woke at (${woke[0]}, ${woke[1]}), not in town`);
       if ((await page.eval<string>('JSON.stringify({ bag: __e2e.player().bag, quests: __e2e.player().quests })')) !== kept) throw new Error('the fall changed the bag or the quests');
-      if ((await me.bag('core/basket')) !== 1) throw new Error('the basket went with the fall');
+      if ((await me.bag('core/trowel')) < 1) throw new Error('the trowel went with the fall');
       await me.snap('fall');
       log(`stepped past the threshold at night, fell, and woke in town at (${woke[0]}, ${woke[1]}) with the bag whole`);
 
@@ -1731,15 +1644,14 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if (!saidDayTwo(day2Heard)) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);
-      for (const tool of ['Basket', 'Trowel', 'Axe', 'Staff']) if (!tools.some((l) => l.startsWith(tool))) throw new Error(`Pell's tool line has no ${tool}`);
+      for (const tool of ['Trowel', 'Axe', 'Staff']) if (!tools.some((l) => l.startsWith(tool))) throw new Error(`Pell's tool line has no ${tool}`);
       log('Maru said the day-2 line; Pell holds the line of what each tool opens');
     } else {
       const hour = await page.eval<number>('__e2e.hour()');
       log(`game hour ${hour}:00 before the sun bank; sunleaf opens 12:00 to 20:00`);
       if (hour < 12 || hour >= 20) throw new Error(`the sunleaf is closed at ${hour}:00: the run took too long to reach the bank`);
       await me.gather('core/sun-herbs', 'core/sunleaf', 1);
-      // the walk back to town can meet 20:00 on a slow machine (pastDusk)
-      await me.pastDusk('Pell', () => me.enterShop(trader, 'walk'));
+      await me.enterShop(trader, 'walk');
       await me.a();
       await me.talkThrough('Herbs for Pell');
       await me.talkThrough();

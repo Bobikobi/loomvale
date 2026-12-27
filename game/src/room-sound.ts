@@ -1,14 +1,15 @@
 /**
- * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What sounds outside comes
- * through the walls (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
+ * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What happens outside comes
+ * through the walls, what lies there steadily does not (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
  */
-import type { SpriteInfo } from '@game/kernel';
+import type { Gait, SpriteInfo } from '@game/kernel';
 import { sound } from './audio';
-import { falloff, panFor } from './audio/spatial';
+import { sideOf } from './audio/distance';
+import { falloff } from './audio/spatial';
 import { footfallsBetween } from './audio/steps';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
-import { type RoomSheet, houseLights } from './house-room';
+import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
 
@@ -38,10 +39,11 @@ const CLOTHS: ReadonlySet<string> = new Set(['woven_floor_mat', 'runner']);
 /** The room's fire as heard from (x, y); undefined where the room has none with a voice. */
 export function hearthHeard(d: RoomSheet, x: number, y: number): { level: number; pan: number; cutoff?: number } | undefined {
   const voice = FIRE_VOICE[d.fire.on];
-  const fire = houseLights(d)[0];
+  const fire = flameLights(d)[0];
   if (!voice || !fire) return undefined;
-  const near = falloff(Math.hypot(fire.x - x, fire.y - y), ...HEARTH_RANGE);
-  return { level: voice.far + (voice.near - voice.far) * near, pan: panFor(fire.x - x, HEARTH_RANGE[1]), cutoff: voice.cutoff };
+  const far = Math.hypot(fire.x - x, fire.y - y);
+  const near = falloff(far, ...HEARTH_RANGE);
+  return { level: voice.far + (voice.near - voice.far) * near, pan: sideOf(fire.x - x, far, HEARTH_RANGE[0]), cutoff: voice.cutoff };
 }
 
 /** Where the cloths of a painted room lie on its floor. */
@@ -64,8 +66,8 @@ export function stepLevel(cloths: readonly Rect[], x: number, y: number): number
  * The art px the body walks in one cycle of the walk it shows, two contacts: the shown clip's own (`step`: what a distance counts for on it, room-native.ts), else the stride sheet's
  * (`stride`), else a tile a leg, as an older sheet is drawn.
  */
-export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: string, facing: Dir, shown: string, step: number, stride?: number): number {
-  const clip = gaitPose(sprites as ClipSprites, 'walk', race, facing, 0);
+export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: string, facing: Dir, shown: string, step: number, stride?: number, gait: Gait = 'walk'): number {
+  const clip = gaitPose(sprites as ClipSprites, gait, race, facing, 0);
   if (clip?.key === shown && clip.poseTravel && step > 0) return (clip.poseTravel * clip.frames) / step;
   return stride ?? 2 * ART_PX;
 }

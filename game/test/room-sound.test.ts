@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import { sound } from '../src/audio';
 import { type ClipSprites, gaitPose } from '../src/clips';
-import { type RoomSheet, houseLights, pictureBox } from '../src/house-room';
+import { type RoomSheet, flameLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseReach } from '../src/room-house';
 import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
 import { RoomScene } from '../src/scenes/room';
@@ -29,7 +29,7 @@ const maru = sheets.find(({ house }) => house.sheet === 'maru-house')!;
 const soles = (cell: string): [number, number] => { const [x, y] = cell.split(',').map(Number) as [number, number]; return [(x + 0.5) * CELL, (y + 1) * CELL]; };
 
 describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
-  const fire = houseLights(d)[0]!;
+  const fire = flameLights(d)[0]!;
   const spots = [...houseReach(house)].map(soles).sort((a, b) => Math.hypot(a[0] - fire.x, a[1] - fire.y) - Math.hypot(b[0] - fire.x, b[1] - fire.y));
 
   test('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
@@ -61,10 +61,9 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   });
 });
 
-test("Maru's hearth is the open voice, and a fire in something with no voice is silent", () => {
+test("Maru's hearth is heard, and a stove's is dull, and a fire in something with no voice is silent", () => {
   expect(hearthHeard(maru.d, 60, 80)!.cutoff).toBeUndefined();
-  expect(FIRE_VOICE.iron_stove!.near).toBeLessThan(FIRE_VOICE.stone_hearth!.near);
-  expect(FIRE_VOICE.iron_stove!.cutoff).toBeLessThan(1300);
+  expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'iron_stove' } }, 60, 80)!.cutoff).toBeLessThan(1_000);
   expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'nothing' } }, 60, 80)).toBeUndefined();
 });
 
