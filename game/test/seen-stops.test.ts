@@ -65,14 +65,15 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
     '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
-  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
+  'the painting ends there': ['39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
-  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
-  'stones of the ruins, painted into the ground (25,18: the hall\'s heap, closed all round); 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '22,14', '25,14', '21,15', '24,15', '25,18', '29,18', '27,27', '18,32'],
+  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
+  'stones of the ruins, painted into the ground (25,18: the hall\'s heap, closed all round); 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '22,14', '25,14', '21,15', '24,15', '25,18', '29,18', '27,27'],
   'walls of the moor and the terraces, painted into the ground: open, 35,24, 36,30 and 37,30 lead to ground behind them that nothing else reaches': ['37,21', '36,22', '35,23', '35,24', '38,25', '36,29', '36,30', '37,30', '38,31', '38,32'],
   'a hut, its yard or a fence, painted into the ground (31,17: the scarecrow\'s, closed all round); 31,23 is ruled shut (DECISIONS 2026-12-27)': ['32,14', '3,20', '2,21', '31,17', '32,21', '31,22', '32,22', '31,23'],
   'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
   'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
+  'bare since a disc is counted over its drawn foot, not under it': ['8,8', '8,10', '31,14', '36,28', '39,16'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;

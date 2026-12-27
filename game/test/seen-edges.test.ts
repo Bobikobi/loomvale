@@ -37,10 +37,11 @@ const BARE: Readonly<Record<string, readonly string[]>> = {
   ],
   'grass by the reeds': ['7,16>8,16', '7,17>8,17', '8,17>7,17', '8,17>8,18', '8,18>8,17'],
   'grass short of the town\'s low stone wall': ['12,8>13,8'],
-  'the south paving: the painted kerb is farther than the bar': ['14,29>14,28', '15,29>15,28', '16,28>16,29', '16,29>16,28', '17,28>17,29', '17,29>17,28', '18,28>18,29', '18,29>18,28'],
+  'the south paving: the painted kerb is farther than the bar': ['14,29>14,28', '15,29>15,28', '16,29>16,28', '17,28>17,29', '17,29>17,28', '18,28>18,29', '18,29>18,28'],
   'heather and path left of the east terrace wall': ['35,11>36,11', '36,11>35,11', '36,10>36,11', '36,11>36,10', '35,12>36,12', '35,13>36,13', '35,14>36,14', '36,15>36,14'],
-  'the terrace: paving and grass short of its walls': ['36,8>37,8', '37,7>37,8', '37,8>37,7', '38,7>38,8', '37,15>37,14', '37,15>38,15', '38,15>37,15', '38,15>38,16', '38,16>38,15'],
+  'the terrace: paving and grass short of its walls': ['36,8>37,8', '37,7>37,8', '37,8>37,7', '38,7>38,8', '37,15>38,15', '38,15>37,15', '38,15>38,16', '38,16>38,15'],
   'the terrace wall is painted close by, and no foot line of it reaches the bar': ['36,9>37,9'],
+  'bare since a disc is counted over its drawn foot, not under it': ['10,12>9,12', '36,10>37,10'],
 };
 
 type Tile = readonly [number, number];
@@ -210,7 +211,7 @@ test('no edge between two open tiles holds her with nothing drawn at the soles b
 });
 
 test('an edge of the valley with the terrace wall drawn at her soles passes', () => {
-  expect(found.seen.get('36,10>37,10')?.gap).toBeLessThanOrEqual(SEEN);
+  expect(found.seen.get('37,8>36,8')?.gap).toBeLessThanOrEqual(SEEN);
 });
 
 test('a level edge on a bare floor is found from both sides, and one with its bank drawn at the soles passes', () => {
