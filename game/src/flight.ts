@@ -69,7 +69,7 @@ function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): 
 /**
  * The flight from `from` at `speed` (art px a ms, along the unit `way`), `air` ms long when nothing stands in it. Where the whole flight has no ground to land
  * on, water one tile wide ahead lengthens it to the far bank, and anything else shortens it: she lands sooner at the same speed, never slower. A line of drawn
- * feet is flown over only when no landing before it is left. Undefined when there is nothing to land on.
+ * feet is flown over only when no landing before it is left, and a wall's (`high`) never. Undefined when there is nothing to land on.
  *
  * `reach` (art px) is how far the whole flight goes where that is further than her pace carries her: the calm walk jumps as far as the normal one. She lands where a
  * flight at the faster pace would; what her own speed does not cover is laid on in the middle of the air (`flightAt`).
@@ -84,7 +84,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   const open = lineFrom(from, way, sky, stops);
   // over water the water's drawn edge is flown over as the water is
   const overWater = lineFrom(from, way, sky, stops.filter((d) => !d.flat));
-  const overIt = lineFrom(from, way, sky, []);
+  const overIt = lineFrom(from, way, sky, stops.filter((d) => d.high));
   // the line crosses a handful of tiles: each is asked once
   const hops = new Map<string, ReturnType<FlightGround['rule']> | undefined>();
   const hopTo = (tile: Tile): ReturnType<FlightGround['rule']> | undefined => {
@@ -121,7 +121,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
  * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
  * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
- * itself, whatever stands on the way there; undefined when that lies on something drawn.
+ * itself, whatever stands on the way there but a wall (`high`); undefined when that lies on something drawn.
  */
 export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
@@ -132,7 +132,14 @@ export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'disc
   const most = tiles > 1 ? OVER_WATER : OVER_LINE;
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
   const middle: Point = [(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX];
-  const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
+  const walls = near.filter((d) => d.high);
+  /** whether the straight way to a place goes over a wall no jump goes over */
+  const walled = ([x, y]: Point): boolean => {
+    const [dx, dy] = [x - from[0], y - from[1]];
+    const far = Math.hypot(dx, dy);
+    return walls.length > 0 && far > 0 && !lineFrom(from, [dx / far, dy / far], () => true, walls)(far);
+  };
+  const clear = walled(middle) || g.shut(middle[0], middle[1]) ? undefined : middle;
   // a small plant's foot is leaned past, as on a walk
   const stops = near.filter((d) => d.lean === undefined);
   // two tiles are a hop over water: the row she crosses (her body's width may touch two of its tiles) and the water's drawn edge are flown over
@@ -149,7 +156,7 @@ export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'disc
     for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
       const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
       const [x, y] = tileOf(to);
-      if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || on(to))) return to;
+      if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || (!walled(to) && on(to)))) return to;
     }
   }
   return clear;
