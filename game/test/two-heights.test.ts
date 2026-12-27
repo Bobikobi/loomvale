@@ -17,12 +17,14 @@ const stairs = valley.map.props.filter((p) => p.crossing === true);
 const isStair = ([x, y]: Tile): boolean => stairs.some((p) => p.x === x && p.y === y);
 const level = (t: Tile): number => Number(levelAt(valley.map, t[0], t[1]));
 
-/** every place of a grid round a tile she can come from, with every jump that comes down on the tile */
-function landingsOn(tile: Tile): Place[] {
+/** the ground round a tile she can come from, in three parts so that each stays far from the time limit: from and to, in tiles from the tile's own side */
+const PARTS = [[-2.5, -0.5], [-0.5, 1.5], [1.5, 3.5]] as const;
+/** every place of a grid in one part, with every jump that comes down on the tile */
+function landingsOn(tile: Tile, [from, to]: readonly [number, number]): Place[] {
   const found = new Map<string, Place>();
-  for (let x = (tile[0] - 2.5) * ART_PX; x < (tile[0] + 3.5) * ART_PX; x += 8) for (let y = (tile[1] - 2.5) * ART_PX; y < (tile[1] + 3.5) * ART_PX; y += 8) {
+  for (let x = (tile[0] + from) * ART_PX; x < (tile[0] + to) * ART_PX; x += 8) for (let y = (tile[1] - 2.5) * ART_PX; y < (tile[1] + 3.5) * ART_PX; y += 8) {
     if (!land.free(x, y)) continue;
-    for (const told of land.toldAt(x, y)) for (const { to } of land.jumps(x, y, told)) if (tileAt(...to).join() === tile.join()) found.set(to.map(Math.round).join(), to);
+    for (const told of land.toldAt(x, y)) for (const { to: at } of land.jumps(x, y, told)) if (tileAt(...at).join() === tile.join()) found.set(at.map(Math.round).join(), at);
   }
   return [...found.values()];
 }
@@ -93,8 +95,8 @@ describe.each(cut)('the open tile %i,%i', (x, y) => {
     expect(down).toEqual([]);
   });
 
-  test('whoever comes down on it by a jump comes away again', () => {
-    const all = landingsOn([x, y]);
+  test.each(PARTS)('whoever comes down on it by a jump from %f to %f tiles off comes away again', (from, to) => {
+    const all = landingsOn([x, y], [from, to]);
     const caught = all.filter((at) => !comesAway(at, [x, y]));
     console.log(`${x},${y}: ${all.length} landings, ${caught.length} caught`);
     expect(caught).toEqual([]);
