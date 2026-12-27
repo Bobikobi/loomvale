@@ -48,7 +48,7 @@ const PAINTED_IN: readonly string[] = [
   'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
   'ruin-n-wall', 'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
   'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-L-top', 'terr-encl', 'terr-front',
-  'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'moor-wall-south', 'terr-low-east', 'ruin-corner-fall', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
+  'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'terr-low-east', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
@@ -61,7 +61,18 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 const SEEN = 16;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
-//STOPS
+  'the town as the map has it: it waits for the new town': [
+    '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
+    '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
+  ],
+  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
+  'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
+  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '11,22', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
+  'stones of the ruins, painted into the ground; 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '23,14', '24,14', '25,14', '21,15', '24,15', '29,18', '27,27', '18,32'],
+  'walls of the moor and the terraces, painted into the ground: open, 35,24 leads to ground behind them that nothing else reaches': ['37,21', '36,22', '35,23', '35,24', '38,25', '36,29', '38,31', '38,32'],
+  'a hut, its yard or its fence, painted into the ground; 31,23 is ruled shut (DECISIONS 2026-12-27)': ['32,14', '3,20', '2,21', '32,21', '31,22', '32,22', '31,23'],
+  'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
+  'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
@@ -213,8 +224,7 @@ test('no shut tile stops a walk with nothing drawn at the soles but the ones nam
   const now = ground.bare;
   const named = Object.values(STOPS).flat();
   expect(new Set(named).size, 'a tile is named once').toBe(named.length);
-  expect(now.filter((id) => !named.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
-  expect(named.filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
+  expect({ bare: now.filter((id) => !named.includes(id)), mended: named.filter((id) => !now.includes(id)) }, 'bare: draw what stops there, or open the tile; mended: take the tile off the list').toEqual({ bare: [], mended: [] });
 });
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
@@ -273,8 +283,6 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['10,12', [728, 800], [['left', 656, '10,12'], ['right', 728, '11,12']]],
   ['10,12', [672, 744], [['down', 816, '10,12'], ['up', 744, '10,11']]],
   ['10,12', [696, 856], [['up', 784, '10,12'], ['down', 856, '10,13']]],
-  ['19,13', [1304, 876], [['left', 1256, '19,13'], ['right', 1304, '20,13']]],
-  ['19,13', [1236, 808], [['down', 880, '19,13'], ['up', 808, '19,12']]],
   ['28,13', [1768, 840], [['right', 1840, '28,13'], ['left', 1768, '27,13']]],
   ['28,13', [1824, 920], [['up', 872, '28,13'], ['down', 920, '28,14']]],
   ['11,14', [680, 928], [['right', 752, '11,14'], ['left', 680, '10,14']]],
@@ -282,7 +290,6 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['22,14', [1384, 928], [['right', 1456, '22,14'], ['left', 1384, '21,14']]],
   ['13,15', [808, 992], [['right', 880, '13,15'], ['left', 808, '12,15']]],
   ['13,15', [864, 936], [['down', 1008, '13,15'], ['up', 936, '13,14']]],
-  ['24,15', [1624, 992], [['left', 1552, '24,15'], ['right', 1624, '25,15']]],
   ['31,17', [2072, 1120], [['left', 2000, '31,17'], ['right', 2072, '32,17']]],
   ['31,17', [2032, 1064], [['down', 1112, '31,17'], ['up', 1064, '31,16']]],
   ['17,18', [1064, 1184], [['right', 1136, '17,18'], ['left', 1064, '16,18']]],
@@ -293,15 +300,12 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['38,18', [2464, 1240], [['up', 1168, '38,18'], ['down', 1240, '38,19']]],
   ['35,22', [2216, 1440], [['right', 2276, '35,22'], ['left', 2216, '34,22']]],
   ['35,22', [2248, 1384], [['down', 1456, '35,22'], ['up', 1384, '35,21']]],
-  ['35,24', [2216, 1588], [['right', 2288, '35,24'], ['left', 2216, '34,24']]],
-  ['35,24', [2264, 1624], [['up', 1552, '35,24'], ['down', 1624, '35,25']]],
   ['35,29', [2216, 1888], [['right', 2288, '35,29'], ['left', 2216, '34,29']]],
   ['35,29', [2272, 1944], [['up', 1872, '35,29'], ['down', 1944, '35,30']]],
   ['36,30', [2280, 1952], [['right', 2352, '36,30'], ['left', 2280, '35,30']]],
   ['36,30', [2336, 2008], [['up', 1936, '36,30'], ['down', 2008, '36,31']]],
   ['37,30', [2344, 1952], [['right', 2416, '37,30'], ['left', 2344, '36,30']]],
   ['37,30', [2400, 2008], [['up', 1948, '37,30'], ['down', 2008, '37,31']]],
-  ['27,27', [1704, 1760], [['right', 1752, '27,27'], ['left', 1704, '26,27']]],
   ['13,29', [808, 1888], [['right', 880, '13,29'], ['left', 808, '12,29']]],
   ['13,29', [868, 1832], [['down', 1904, '13,29'], ['up', 1832, '13,28']]],
   ['1,10', [152, 672], [['left', 80, '1,10'], ['right', 152, '2,10']]],

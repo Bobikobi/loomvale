@@ -1,7 +1,7 @@
 /**
  * Ground her body walks on that the map's tiles call shut, on a painted land. The drawing and the map rarely end on the same line: a water tile stopped her on dry sand up to a tile before
  * the water, a meadow tile stopped her on grass. The drawn line along the water (`pnpm painted:shore`) and the drawn feet already hold her soles, so here they alone do: in the water tiles
- * up to two from the bank, and in the tiles `body-ground.json` names.
+ * beside the bank, and in the tiles `body-ground.json` names.
  *
  * Only her body goes there. The tile the kernel, a save and a server have her on stays an open one near it (`told`), so the map is the same for animals, plants, throws and jumps, and a
  * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
@@ -66,7 +66,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
 
   const rings = new Map<number, readonly Tile[]>();
   const ground: Tile[] = tiles.map(([x, y]): Tile => [x!, y!]);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1)) ground.push([x, y]);
+  const wet = named.wet.map((t) => t.join(','));
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
     if (land(x, y)) continue;
     // the open tiles round it, in groups she walks between: the two banks of a stream are two, and the larger one is hers
@@ -79,13 +80,6 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       groups.push([...joined.flat(), at]);
     }
     const [ring] = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length);
-    if (ring) rings.set(key(x, y), ring);
-  }
-  // the water one tile further out is told as the tile at its side is: dry sand runs further than one tile here and there
-  const first = new Map(rings);
-  for (const [x, y] of ground) {
-    if (first.has(key(x, y)) || !isGap(b, x, y) || land(x, y)) continue;
-    const [ring] = FOUR.flatMap(([dx, dy]) => (isGap(b, x + dx, y + dy) ? [first.get(key(x + dx, y + dy)) ?? []] : [])).filter((r) => r.length > 0).sort((p, q) => q.length - p.length);
     if (ring) rings.set(key(x, y), ring);
   }
   // the ways in and out of each, by the tile on the other side

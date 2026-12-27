@@ -30,11 +30,10 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
     expect(taken.length).toBeGreaterThan(names.length + 25);
     for (const [x, y] of taken) {
-      const water = isGap(b, x, y);
-      expect(water || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
+      expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
       expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
-        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(water ? 2 : 1);
+        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBe(1);
         expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is open`).toBe(true);
       }
     }
