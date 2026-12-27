@@ -46,7 +46,7 @@ describe("the leap's streak behind what stands before the wolf", () => {
   test('a faster screen lays more points and asks hardly more: they go by the length of the streak', () => {
     const fast = streak(undefined, 144);
     expect(fast.lines.length).toBeGreaterThan(streak().lines.length);
-    expect(fast.asks.length).toBeLessThanOrEqual(20);
+    expect(fast.asks.length).toBeLessThanOrEqual(10);
     expect(fast.asks.length).toBeGreaterThan(4);
   });
 

@@ -6495,7 +6495,7 @@ export class WorldScene extends Phaser.Scene {
    * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
    * almost straight, and a streak there stands up over it. The layer lies over the trees, as the eye's point does, so a stretch of it behind a crown, a wall or a body is left out
    * by the question the eye asks (`standsOver`), from the wolf's own row (`row`), at the places it is drawn at. Points under an art px apart share an answer, so the asks go by the
-   * streak's length and not by the screen's rate: about a dozen a frame, while the leap lasts.
+   * streak's length and not by the screen's rate: under ten a frame, while the leap lasts.
    */
   private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number, row: number): void {
     const art = h.art;
@@ -6514,7 +6514,7 @@ export class WorldScene extends Phaser.Scene {
     let asked: { x: number; y: number } | undefined;
     let answer = false;
     const covered = (p: { x: number; y: number }): boolean => {
-      if (!painted || (asked && Math.hypot(p.x - asked.x, p.y - asked.y) < 1 / ART_PX)) return answer;
+      if (!painted || (asked && Math.hypot(p.x - asked.x, p.y - asked.y) < T / ART_PX)) return answer;
       asked = p;
       return (answer = painted.standsOver(p.x, p.y, row, true));
     };
