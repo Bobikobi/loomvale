@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, figureDepth, propDepth, resourceRow } from '../prop-depth';
+import { airRow, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -1106,7 +1106,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildNodes();
     this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => {
       const foot = this.readKitFoot(ref, lying);
-      if (foot && !lying) this.kitBelow.set(ref, foot.below * (T / ART_PX));
+      if (foot && !lying) this.kitBelow.set(ref, foot.below);
       return foot;
     }, app.painted.hearth(), app.painted.propFeet()) : undefined;
     yield;
@@ -1713,7 +1713,7 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** how far over its tile's lower edge each kit picture's drawn foot stands, world units, as read for the feet's circles; empty off a painted land */
+  /** how far over its tile's lower edge each kit picture's drawn foot stands, art px, as read for the feet's circles; empty off a painted land */
   private readonly kitBelow = new Map<string, number>();
 
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
@@ -4432,7 +4432,7 @@ export class WorldScene extends Phaser.Scene {
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
       if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
-      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, this.kitBelow.get(look.sprite) ?? 0), DEPTH.flat));
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rowRise(id, this.kitBelow.get(look.sprite) ?? 0) * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }

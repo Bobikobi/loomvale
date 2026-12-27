@@ -18,7 +18,7 @@ import { beforePiece, behindTrunk } from '../src/contact';
 import { drawingAt } from '../src/nodedrawing';
 import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
-import { airRow, resourceRow } from '../src/prop-depth';
+import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
@@ -163,7 +163,7 @@ function treesToFell(b: Bundle): Thing[] {
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
     const bottom = (inst.y + 1) * ART_PX - TOP;
     const flip = mirroredAt(r.sprite.split('/').pop()!, inst.x, inst.y - firstRow(b.map));
-    const row = resourceRow(true, bottom, foot.below);
+    const row = resourceRow(true, bottom, rowRise(id, foot.below));
     return [{
       id, x0: Math.round((inst.x - 0.5) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true, footAt: () => undefined, row: () => row,
       solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor((flip ? w - 1 - px : px) / f.scale)) * 4 + 3]! >= 128,
@@ -267,7 +267,29 @@ test('a tree to fell is not drawn over whoever has their soles past its drawn fo
   for (const f of finds) at.set(f.id, [...(at.get(f.id) ?? []), `${f.at}+${f.under.toFixed(0)}`]);
   console.log(`trees to fell drawn over her with her soles past their foot: ${finds.length} places at ${at.size} of ${trees.length}; ${[...at].map(([id, l]) => `${id} ${l.length} ${l.slice(0, 4).join(' ')}`).join('; ')}`);
   // the one left: a painted trunk beside core/oak-trees#12 holds her row up there, as with the things in KNOWN
-  expect(finds.length).toBeLessThanOrEqual(1);
+  expect(finds.filter((f) => ROW_HELD[f.id] === undefined).length).toBeLessThanOrEqual(1);
+  // beside the trees whose row is held (ROW_HELD) she is covered as before the rule, at fewer places
+  expect(finds.length).toBeLessThanOrEqual(20);
+}, 120_000);
+
+test('a tree to fell keeps its place before what stands in front of its drawn foot: ROW_HELD is what the land says', () => {
+  const trees = treesToFell(bundle);
+  const others = [...painted, ...kitThings(bundle), ...trees];
+  const held: Record<string, number> = {};
+  for (const t of trees) {
+    const [foot, edge] = [t.foot, t.y0 + t.h];
+    let high = foot;
+    for (const p of others) {
+      if (p === t) continue;
+      for (let y = Math.max(t.y0, p.y0); y < Math.min(edge, p.y0 + p.h); y++) for (let x = Math.max(t.x0, p.x0); x < Math.min(t.x0 + t.w, p.x0 + p.w); x++) {
+        const r = p.row(x - p.x0, y - p.y0);
+        if (r > high && r <= edge && t.solid(x - t.x0, y - t.y0) && p.solid(x - p.x0, y - p.y0)) high = r;
+      }
+    }
+    // the tree's row lies at least one px past the other's, or on its own edge as before
+    if (high > foot) held[t.id] = Math.max(0, edge - Math.floor(high) - 1);
+  }
+  expect(held).toEqual(ROW_HELD);
 }, 120_000);
 
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
