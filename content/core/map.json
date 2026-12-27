@@ -1551,15 +1551,6 @@
         "y": 8
       },
       {
-        "sprite": "core/base-kit:props/campfire_unlit",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "id": "core/ember-camp",
-        "x": 18,
-        "y": 20
-      },
-      {
         "sprite": "core/base-kit:props/standing_stone",
         "w": 1,
         "h": 1,

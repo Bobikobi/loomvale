@@ -13,13 +13,14 @@ describe('the angle ruler warning of pnpm check', () => {
   // no picture of the valley reads outside since the pit's redraw of 22.12: the warning is tested on its row as it read before, 67 degrees
   const before = { range: x.range, rows: x.rows.map((p) => (p.sprite === KEYS[2] ? { ...p, pitch: 67, verdict: 'outside' as const } : p)) };
 
-  it("pins today's pictures: the redrawn pit reads inside the range, the two fire rings (#1553) near its edge, and nothing outside", () => {
+  it("pins today's pictures: the redrawn pit reads inside the range, the burning fire ring (#1553) near its edge, and nothing outside", () => {
     expect(row(KEYS[2]).pitch).toBeCloseTo(30.9, 1);
     expect(row(KEYS[2]).verdict).toBe('inside');
     expect(x.rows.filter((p) => p.verdict === 'outside')).toEqual([]);
     expect(row(KEYS[0]).pitch).toBeCloseTo(23.4, 1);
-    expect(row(KEYS[1]).pitch).toBeCloseTo(20.9, 1);
-    for (const k of [KEYS[0], KEYS[1]]) expect(row(k).verdict).toBe('near');
+    expect(row(KEYS[0]).verdict).toBe('near');
+    // the ring with no flame stands nowhere on the valley, so the valley's table has no row for it
+    expect(row(KEYS[1])).toBeUndefined();
   });
 
   it('names a changed flat round picture that reads outside, as a warning only', () => {

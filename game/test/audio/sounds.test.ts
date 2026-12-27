@@ -82,7 +82,6 @@ async function sounds(): Promise<Sound[]> {
       ? steady(`nature ${voice}`, voice, buffer([renderNatureVoice(voice, RATE)])) : { name: `nature ${voice}`, seconds: 3, gain: AMBIENT, build: buffer([renderNatureVoice(voice, RATE)]) })),
     { name: 'night crickets', seconds: 20, skip: 2, gain: AMBIENT, build: (context, out) => new AmbiencePlayer(context, out).play('night') },
     { name: 'sign creak', seconds: 1, gain: AMBIENT, build: (context, out) => new SignCreak(context, out).play(1, 0, 0) },
-    { name: 'wolf near: twigs and pads', seconds: 12, skip: 2, gain: AMBIENT, build: bed((b) => b.set('prowl', 1)) },
     steady('river', 'river', bed((b) => b.set('stream', 1))),
     steady('strong wind', 'wind', bed((b) => b.setWind(1, false, 1.2))),
     steady('rain on a fire', 'rainOnFire', (context, out) => new RainHiss(context, out, hissBuffers, 0.5).set(1)),
