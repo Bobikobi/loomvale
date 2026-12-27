@@ -1,4 +1,4 @@
-import { DISTANCES, THUNDER_METRES, carried, sideOf, type DistanceId, type SoundRow } from './distance';
+import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 

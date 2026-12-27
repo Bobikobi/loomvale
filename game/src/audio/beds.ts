@@ -25,7 +25,7 @@ export const INDOOR_SHARE = 0.5;
 
 /**
  * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
- * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ * heard in a room, where it was taken for wind. `calls` is what is loud enough for any wall (the bell, the rain on the roof): it comes through the walls quieter and without its highs.
  */
 export class Walls {
   readonly steady: GainNode;
