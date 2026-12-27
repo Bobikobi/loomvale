@@ -126,4 +126,8 @@ describe('the valley', () => {
     expect(issues.map((i) => i.where)).toEqual(['from']);
     expect(issues[0]!.message).toContain('pnpm painted:shelter');
   });
+
+  it('fails when the seats on the roofs are not the ones the tool gives, or are missing', () => {
+    for (const roofs of [kept.roofs!.slice(1), undefined]) expect(shelterIssues(bundle, repoWith((f) => ({ ...f, roofs }))).map((i) => i.where)).toEqual(['roofs']);
+  });
 });

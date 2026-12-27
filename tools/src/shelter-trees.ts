@@ -154,11 +154,24 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const shapes = read<CrownsFile>(repo, CROWNS);
   if (JSON.stringify(kept.from) !== JSON.stringify(shapes.from)) return [{ file: SHELTER, where: 'from', level: 'error', message: `the trees were read from another drawing than ${CROWNS}: ${again}` }];
   const covers = [...shapes.pieces.map(pieceCover), ...setCovers(b, repo)];
-  return kept.trees.flatMap((t): Issue[] => {
+  let seats: RoofSeat[];
+  try {
+    seats = roofSeats(shapes.pieces.map(pieceCover));
+  } catch (e) {
+    return [{ file: SHELTER, where: 'roofs', level: 'error', message: (e as Error).message }];
+  }
+  if (JSON.stringify(kept.roofs) !== JSON.stringify(seats)) return [{ file: SHELTER, where: 'roofs', level: 'error', message: `the seats on the roofs are not the ones of ROOFS (tools/src/shelter-trees.ts): ${again}` }];
+  const roofs = seats.flatMap((r): Issue[] => {
+    // a bird up there is drawn with its house: only what stands before the house can hide it
+    const { share: part, by } = hiddenAt(r.top, covers.filter((c) => c.foot > r.foot));
+    if (part <= HIDDEN) return [];
+    return [{ file: SHELTER, where: `roof:${r.piece}`, level: 'error', message: `a bird on the roof of ${r.piece} is ${Math.round(100 * part)}% hidden by ${by.join(', ')}: move the thing, or choose the seat again in ROOFS (tools/src/shelter-trees.ts)` }];
+  });
+  return roofs.concat(kept.trees.flatMap((t): Issue[] => {
     const { share: part, by } = hiddenAt(t.stand, covers);
     if (part <= HIDDEN) return [];
     return [{ file: SHELTER, where: `tree:${tileOf(t)}`, level: 'error', message: `an animal that shelters at ${t.piece} (tile ${tileOf(t)}) is ${Math.round(100 * part)}% hidden by ${by.join(', ')}: ${again}, which leaves the tree out` }];
-  });
+  }));
 }
 
 export async function writeShelter(repo = REPO_ROOT): Promise<number> {

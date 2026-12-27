@@ -272,7 +272,8 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         // tall grass and bushes are no tile tag yet: no cover, so sight is never cut short (HUNTING 3)
         cover: () => false,
         ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a) } : {}),
-        ...(world.roofs && kind.flight === 'fly' && bundle.map.creatures!.kinds[kind.id]!.behaviour?.town !== 'avoids' ? { roof: roofsFor(bundle, world, a) } : {}),
+        // none sets off for a roof once it rains, before its own time to mind the rain too
+        ...(world.roofs && !world.rain?.on && kind.flight === 'fly' && bundle.map.creatures!.kinds[kind.id]!.behaviour?.town !== 'avoids' ? { roof: roofsFor(bundle, world, a) } : {}),
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
@@ -315,6 +316,17 @@ function seatOfAnimal(bundle: Bundle, state: PublicState, a: WildAnimal): { kind
   return s;
 }
 
+/** A bird nobody steps gives its seat on a roof back, for another may take it: it stands at its anchor when it is stepped again. */
+function leaveRoof(bundle: Bundle, state: PublicState, a: WildAnimal): void {
+  const s = seatOfAnimal(bundle, state, a);
+  a.c.at = [s.x, s.y];
+  a.from = [s.x, s.y];
+  a.c.state = 'IDLE';
+  delete a.c.roof;
+  delete a.c.cover;
+  delete a.c.way;
+}
+
 /** Marks the stepped animals at a pulse; one that drops out is forgotten (`last` -1), so it settles when it is stepped again. */
 function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now: number, player: Tile, wake: number, max: number): void {
   const near: { a: WildAnimal; d: number }[] = [];
@@ -330,6 +342,7 @@ function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now
     if (!stepped && a.stepped) {
       a.last = -1;
       a.path = [];
+      if (a.c.roof) leaveRoof(bundle, state, a);
     }
     a.stepped = stepped;
   }

@@ -455,4 +455,42 @@ describe('a bird on a roof', () => {
     });
     expect(went).toBeGreaterThan(0);
   });
+
+  /** The valley with a roof, stepped until a bird has set off for it, or sits on it. */
+  const withOneUp = () => {
+    const { s, w } = at([20, 14], undefined, undefined, ([[14, 9], [13, 9]] as Tile[]).map(tileOf));
+    let ms = T0;
+    for (; !w.animals.some((a) => a.c.roof); ms += b.params.wild.tick_ms) {
+      if (ms > T0 + 600_000) throw new Error('none went up');
+      wildStep(b, w, s, sense(), ms);
+    }
+    return { s, w, ms, bird: w.animals.find((a) => a.c.roof)! };
+  };
+
+  test('from the first moment of a hard rain none sets off for a roof, before its own time to mind the rain too', () => {
+    // the rain starts at many moments, so an idle beat that would have gone up ends inside the half minute
+    let dry = 0;
+    for (let n = 0; n < 20; n++) {
+      const start = T0 + n * 30_000;
+      for (const wet of [false, true]) {
+        const { s, w } = at([20, 14], undefined, undefined, ([[14, 9], [13, 9]] as Tile[]).map(tileOf));
+        go(w, s, start - 10_000, start, sense(false));
+        const before = new Set(w.animals.filter((a) => a.c.roof));
+        go(w, s, start, start + RAIN_SPREAD_MS, sense(wet), () => {
+          for (const a of w.animals) if (a.c.roof && !before.has(a)) { before.add(a); if (wet) throw new Error(`${a.kind} at spot ${a.spot} went up in the rain`); dry++; }
+        });
+      }
+    }
+    expect(dry, 'the same moments send some up on a dry day').toBeGreaterThan(0);
+  });
+
+  test('a bird that is no longer stepped gives its seat back and stands at its anchor', () => {
+    const { s, w, ms, bird } = withOneUp();
+    const spot = b.map.creatures!.spots[bird.spot]!;
+    s.player.preyReturns = { ...s.player.preyReturns, [bird.c.anchor]: ms + 60_000 };
+    wildStep(b, w, s, sense(), ms);
+    expect(bird.stepped).toBe(false);
+    expect([bird.c.roof, bird.c.cover, bird.c.way, bird.c.state]).toEqual([undefined, undefined, undefined, 'IDLE']);
+    expect(bird.c.at).toEqual([spot.x, spot.y]);
+  });
 });
