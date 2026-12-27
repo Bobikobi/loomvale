@@ -168,6 +168,7 @@ test('she walks 12 tiles to a singing tree and past it: it rises, is loudest bes
   }
   const all = walks.flat();
   const loudest = all.reduce((a, b) => (b.level > a.level ? b : a));
-  expect(Math.abs(8.5 + loudest.t / 2 - 20.5)).toBeLessThan(1);
+  // whole within 2.5 tiles of the tree, which she passes two tiles below: the same height all along those three tiles
+  expect(Math.abs(8.5 + loudest.t / 2 - 20.5)).toBeLessThanOrEqual(1.5);
   expect(Math.min(...all.map((c) => c.level))).toBeLessThan(loudest.level / 4);
 });

@@ -104,9 +104,11 @@ test('the cat on the counter purrs from where it lies, a while and then not, and
   const begins = Array.from({ length: 200 }, (_, i) => 1 + i * 100).filter((t) => purr.due(t)).slice(0, 10);
   begins.forEach((t, i) => expect(Math.abs(t - begins[0]! - i * PURR.stretch)).toBeLessThanOrEqual(100));
   expect(voice.mock.calls[0]).toEqual(['purr', 'purr', { tiles: 1, dx: 1 }]);
-  expect(heardBy('purr', { tiles: 1, dx: 1 })!.pan).toBeGreaterThan(0);
-  expect(heardBy('purr', { tiles: 2 })!.gain).toBeLessThan(heardBy('purr', { tiles: 1 })!.gain);
-  expect(heardBy('purr', { tiles: 3 })).toBeNull();
+  expect(heardBy('purr', { tiles: 1, dx: 1 }, true)!.pan).toBeGreaterThan(0);
+  expect(heardBy('purr', { tiles: 2 }, true)!.gain).toBeLessThan(heardBy('purr', { tiles: 1 }, true)!.gain);
+  expect(heardBy('purr', { tiles: 3 }, true)).toBeNull();
+  // and not on the street at all
+  expect(heardBy('purr', { tiles: 0 })).toBeNull();
 });
 
 test("the room's fire is heard while the scene runs, louder as the player walks up to it", () => {

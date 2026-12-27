@@ -14,7 +14,7 @@ function rig(muted = false) {
   const node = () => ({ gain: param(), pan: param(), frequency: param(), Q: param(), type: '', connect: (to: unknown) => to, disconnect: vi.fn(), start: started, stop: vi.fn() });
   const buffer = () => ({ getChannelData: () => new Float32Array(8) });
   const context = { state: 'running', currentTime: 0, sampleRate: 8, createGain: node, createStereoPanner: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node, createBuffer: buffer };
-  const beds = new BedPlayer(context as unknown as AudioContext, {} as AudioNode, undefined, () => (muted ? undefined : twig as unknown as TakePlayer));
+  const beds = new BedPlayer(context as unknown as AudioContext, {} as AudioNode, () => (muted ? undefined : twig as unknown as TakePlayer));
   return { beds, started, twig };
 }
 
