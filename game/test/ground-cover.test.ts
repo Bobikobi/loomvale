@@ -1,0 +1,33 @@
+/**
+ * What stands over a thing on the ground (painted.ts coverOf), for its halo. A piece drawn row by row keeps its own sprite under her, so its rectangles in front are asked
+ * on their own: a wall of that kind gives no halo through it.
+ */
+import { expect, test, vi } from 'vitest';
+import { PaintedMount } from '../src/painted';
+
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+
+const points = Array.from({ length: 15 }, (_, k): [number, number] => [k, 0]);
+
+/** the mount as `coverOf` reads it, with one piece of `kind` drawn row by row over the first `n` points */
+const cover = (kind: string, n: number) => {
+  const piece = { o: { i: 1 }, spr: { visible: true, alpha: 1, depth: 0, getData: () => kind } };
+  const self = {
+    origin: [0, 0],
+    sprites: [],
+    spriteObj: [],
+    stand: {
+      shown: () => [piece],
+      depthOf: () => 40,
+      covered: (_i: number, land: unknown[], _depth: number, hidden: { mark(k: number): void }) => land.slice(0, n).forEach((_p, k) => hidden.mark(k)),
+    },
+  };
+  return PaintedMount.prototype.coverOf.call(self as unknown as PaintedMount, points, 3, []);
+};
+
+test('a wall drawn row by row hides a thing whole, a crown lets the halo through, and a little of either hides nothing', () => {
+  expect([cover('ruin', 8), cover('oak', 8), cover('bush', 8), cover('ruin', 4)]).toEqual([{ depth: 40, leaves: false }, { depth: 40, leaves: true }, { depth: 40, leaves: true }, undefined]);
+});
