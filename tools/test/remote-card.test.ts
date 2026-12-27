@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fetchFor, parseCard, parseJob, planFor, readJobs, scriptFor, summary, type Placed } from '../src/remote/card';
 import { checkout, fill, runPlan, type Plan, type Run } from '../src/remote/card-machine';
@@ -199,5 +199,30 @@ describe('the machine', () => {
     const p = plan([place(['stills', '--scenes', 's.json'], { scenes: [{ name: 'n' }] })]);
     await go(p, async () => ({ exit: 0 }));
     expect(JSON.parse(readFileSync(join(dir, '1-stills/scenes.json'), 'utf8'))).toEqual([{ name: 'n' }]);
+  });
+});
+
+describe('the browser of the rented machine', () => {
+  const boot = resolve(import.meta.dirname, '../src/remote/card-boot.py');
+  /** what the boot script answers to a page the probe wrote: undefined when jobs may run */
+  const said = (dom: string): string | undefined => {
+    const py = 'import sys;ns={"__name__":"test"};exec(open(sys.argv[1]).read(),ns);print(ns["refusal"](*ns["read_probe"](sys.argv[2])) or "")';
+    return execFileSync('python3', ['-c', py, boot, dom], { encoding: 'utf8' }).trim() || undefined;
+  };
+  const NVIDIA = 'PROBE renderer=[ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5070 (0x00002F04)), NVIDIA)]';
+  it('runs jobs when the canvas is painted on the card', () => {
+    expect(said(`${NVIDIA} lost=false canvas_ms=1.7 END`)).toBeUndefined();
+  });
+  it('refuses when the canvas goes through the processor’s memory, as with the flags of 23-27.12', () => {
+    expect(said(`${NVIDIA} lost=false canvas_ms=146.0 END`)).toContain('processor');
+    expect(said(`${NVIDIA} lost=true canvas_ms=1.0 END`)).toContain('lost the card');
+  });
+  it('refuses a software renderer and a page without a timing', () => {
+    expect(said('PROBE renderer=[ANGLE (Google, Vulkan (SwiftShader))] lost=false canvas_ms=3.0 END')).toContain('does not draw with the card');
+    expect(said(`${NVIDIA} lost=false canvas_ms=-1.0 END`)).toContain('no canvas timing');
+    expect(said('')).toContain('does not draw with the card');
+  });
+  it('starts the browser without the flags that take the canvas off the card', () => {
+    expect(readFileSync(boot, 'utf8')).not.toMatch(/enable-features=Vulkan|disable-vulkan-surface/);
   });
 });
