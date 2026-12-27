@@ -5595,6 +5595,20 @@ export class PaintedMount {
     }
   }
 
+  /** The filter sizes the see-through window can ask for, and how many things have each: the painting's pieces, and the trees one can fell. */
+  private crownSizes(): Map<string, [number, number, number]> {
+    const sizes = new Map<string, [number, number, number]>();
+    const add = (fw: number, fh: number): void => {
+      const [w, h] = [bucketUp(fw), bucketUp(fh)];
+      const had = sizes.get(`${w}x${h}`);
+      if (had) had[2]++;
+      else sizes.set(`${w}x${h}`, [w, h, 1]);
+    };
+    for (const o of this.scene.objects) add(o.w, o.h);
+    for (const s of this.world.fellTrees ?? []) add(s.width, s.height);
+    return sizes;
+  }
+
   /**
    * B4c (private #44): the sizes the walk would otherwise make mid-frame. Every see-through filter draws into two framebuffers of its crown's bucket size (bucketFilter), a unit's
    * pictures into one of the unit's size, and Phaser makes a size's framebuffer on the first request (checkFramebufferStatus, 8 to 16 ms in the stutter walk's profile) or, when the
@@ -5607,14 +5621,7 @@ export class PaintedMount {
       const pool = (this.world.sys.game.renderer as unknown as { drawingContextPool?: CtxPool }).drawingContextPool;
       this.warmQ = [];
       if (!pool || !this.tiles) return false;
-      const crowns = new Map<string, [number, number, number]>();
-      for (const o of this.scene.objects) {
-        const w = bucketUp(o.w);
-        const h = bucketUp(o.h);
-        const c = crowns.get(`${w}x${h}`);
-        if (c) c[2]++;
-        else crowns.set(`${w}x${h}`, [w, h, 1]);
-      }
+      const crowns = this.crownSizes();
       // the sizes most crowns have first, two framebuffers each (one pair per filter), then the unit sizes (a pair each), then the rare crown sizes
       for (const [w, h] of [...crowns.values()].sort((a, b) => b[2] - a[2])) this.warmQ.push([w, h], [w, h]);
       const seen = new Set<string>();
@@ -6729,7 +6736,7 @@ export class PaintedMount {
     const my = this.windowMiddle(p, false);
     // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
     const box = pointBox(pts);
-    // the kit's trees and plants keep all their leaves, and what they hide of her counts (see-marks.ts)
+    // what the kit's standing things hide of her counts (see-marks.ts); its bushes, plants and stones keep all they have, a tree one can fell opens (stepSeeTrees)
     if (this.world.nodes) markStanding(this.hidden, pts, box, p.depth, this.world.nodes.values(), this.readMask);
     // for the pieces cut along a square side: her body as drawn (see-cut-side.ts)
     const body = drawnBody(sx, p.y + feetBelow(p), fk, ART);
@@ -7320,14 +7327,7 @@ export class PaintedMount {
     // a texture's framebuffer costs 8 to 16 ms to make (checkFramebufferStatus): never while the camera moves (the gate's walk showed +58 frames over 50 ms a run when ~140 were made on the walk), and one in SEE_TEX_WARM_EVERY frames while it stands
     if (this.walking() || (this.seeTexTick++ % SEE_TEX_WARM_EVERY) !== 0) return false;
     if (!this.seeTexQ) {
-      const crowns = new Map<string, [number, number, number]>();
-      for (const o of this.scene.objects) {
-        const w = bucketUp(o.w);
-        const h = bucketUp(o.h);
-        const c = crowns.get(`${w}x${h}`);
-        if (c) c[2]++;
-        else crowns.set(`${w}x${h}`, [w, h, 1]);
-      }
+      const crowns = this.crownSizes();
       this.seeTexQ = [...crowns.values()].sort((a, b) => b[2] - a[2]).map(([w, h, n]) => [w, h, n] as [number, number, number]);
     }
     const next = this.seeTexQ[0];

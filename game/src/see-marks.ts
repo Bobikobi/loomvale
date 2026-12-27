@@ -77,9 +77,13 @@ export function pointsUnder<F>(s: Stood<F>, pts: Points, box: PointBox, depth: n
   return n;
 }
 
-/** Where a world point lies in a standing picture's own frame, and the frame px a land art px takes there: the see-through mask is drawn in the frame, which a mirrored picture shows the other way round. */
-export function inFrame(s: Omit<Stood<unknown>, 'frame'> & { readonly width: number; readonly height: number }, x: number, y: number, art: number): { x: number; y: number; scale: number } {
+/** Where a world point lies in a standing picture's own frame, and the frame px a land art px takes there: the see-through mask is drawn in the frame, which a mirrored picture shows the other way round and a blow leans about its foot. */
+export function inFrame(s: Omit<Stood<unknown>, 'frame'> & { readonly width: number; readonly height: number; readonly rotation: number }, x: number, y: number, art: number): { x: number; y: number; scale: number } {
   const perX = s.width / s.displayWidth;
-  const fx = (x - (s.x - s.displayWidth * s.originX)) * perX;
-  return { x: s.flipX ? s.width - fx : fx, y: (y - (s.y - s.displayHeight * s.originY)) * (s.height / s.displayHeight), scale: perX / art };
+  const [cos, sin] = [Math.cos(s.rotation), Math.sin(s.rotation)];
+  // from the origin, turned back by the lean
+  const [dx, dy] = [x - s.x, y - s.y];
+  const fx = (dx * cos + dy * sin + s.displayWidth * s.originX) * perX;
+  const fy = (dy * cos - dx * sin + s.displayHeight * s.originY) * (s.height / s.displayHeight);
+  return { x: s.flipX ? s.width - fx : fx, y: fy, scale: perX / art };
 }

@@ -18,7 +18,7 @@ interface Mask { sort: string; k: number; img: { scaleX: number; setScale(v: num
 function land() {
   const points = Array.from({ length: 60 }, (_, i) => [(i % 5) * 4 - 8, Math.floor(i / 5) * 4.5] as const);
   const frame = { w: 160, h: 200 };
-  const tree = { x: 0, y: 106, depth: 106, visible: true, alpha: 1, flipX: false, originX: 0.5, originY: 1, displayWidth: 40, displayHeight: 50, width: 160, height: 200, frame };
+  const tree = { x: 0, y: 106, depth: 106, visible: true, alpha: 1, flipX: false, originX: 0.5, originY: 1, displayWidth: 40, displayHeight: 50, width: 160, height: 200, rotation: 0, frame };
   const crown = { w: 160, h: 200, d: Uint8Array.from({ length: 160 * 200 }, (_, i) => (i < 160 * 150 ? 1 : 0)) };
   const player = { x: 0, y: 100, depth: 100, visible: true, flipX: false, texture: { key: 'no-sheet' }, frame: { cutHeight: 128 }, displayHeight: 32 };
   const masks = new Map<object, Mask>();

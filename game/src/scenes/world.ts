@@ -680,7 +680,7 @@ export class WorldScene extends Phaser.Scene {
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
   readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
-  /** the trees one can fell among them (they grow back by stages): the see-through window opens in them as in a painted crown (painted.ts stepSeeTrees) */
+  /** the trees one can fell among them (told by their stages: a tree to fell has `growth`): the see-through window opens in them as in a painted crown (painted.ts stepSeeTrees) */
   readonly fellTrees = new Set<Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
