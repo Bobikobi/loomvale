@@ -14,6 +14,14 @@
    "line": "town-wall-west"
   },
   {
+   "at": [1250, 286],
+   "line": "town-wall-mid"
+  },
+  {
+   "at": [1536, 288],
+   "line": "town-wall-east"
+  },
+  {
    "at": [1890, 546],
    "line": "water-3"
   },
