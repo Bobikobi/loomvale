@@ -1,6 +1,7 @@
 import { seeded } from '../flicker';
-import { DISTANCES, carried, type DistanceId } from './distance';
-import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, heardFrom, insectLevel, leafLevel, owlAt } from './nature-schedule';
+import { DISTANCES, intoHouse, type DistanceId, type SoundId } from './distance';
+import { heardBy } from './heard';
+import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt } from './nature-schedule';
 import type { Bird, NatureFrame, Spot, ThunderStrike } from './nature-schedule';
 import { steadyOn } from './steady-on';
 import { renderNatureVoice } from './nature-voices';
@@ -53,7 +54,7 @@ export class NaturePlayer {
   private readonly outdoors: GainNode;
   /** the frogs, which a wolf near silences */
   private readonly nightVoices: GainNode;
-  /** the owl, which a wolf silences too; it goes through the walls, so one call lasts across a door */
+  /** the owl, which a wolf silences too */
   private readonly owlVoice: GainNode;
   /** the frogs, which a step beside the water silences too */
   private readonly frogVoices: GainNode;
@@ -80,8 +81,8 @@ export class NaturePlayer {
   private strikeMetres: number = STRIKE_DISTANCE[1];
   private active = false;
 
-  /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one, and the rain's. */
-  constructor(private readonly context: AudioContext, destination: AudioNode, calls: AudioNode = destination, private readonly recordings?: Recordings) {
+  /** `way`: the way into a house of what lasts outside (beds.ts `Walls`): the rain's and the loops'. A call finds its own by where it comes from (`hears`), so one lasts across a door. */
+  constructor(private readonly context: AudioContext, destination: AudioNode, private readonly way: (id: SoundId) => AudioNode = () => destination, private readonly recordings?: Recordings) {
     this.outdoors = context.createGain();
     this.thunder = context.createGain();
     this.outdoors.gain.value = 0;
@@ -89,7 +90,7 @@ export class NaturePlayer {
     this.outdoors.connect(destination);
     this.nightVoices = context.createGain();
     this.owlVoice = context.createGain();
-    this.owlVoice.connect(calls);
+    this.owlVoice.connect(this.outdoors);
     this.frogVoices = context.createGain();
     this.frogVoices.connect(this.nightVoices).connect(this.outdoors);
     this.thunderWalls = context.createBiquadFilter();
@@ -97,7 +98,7 @@ export class NaturePlayer {
     this.thunderWalls.frequency.value = context.sampleRate / 2;
     this.thunder.connect(this.thunderWalls).connect(destination);
     this.rainWay = context.createGain();
-    this.rainWay.connect(calls);
+    this.rainWay.connect(way('rain'));
     this.thunderTakes = new ThunderSound(context, this.thunder, undefined, undefined, this.rainWay.gain);
   }
 
@@ -117,13 +118,13 @@ export class NaturePlayer {
     }
     this.previous = frame;
     this.setHush(this.hush.look(frame));
-    if (!this.active || sheltered !== this.sheltered) {
+    this.sheltered = sheltered;
+    if (!this.active) {
       this.active = true;
-      this.sheltered = sheltered;
-      this.glide(this.outdoors.gain, sheltered ? 0 : 1);
+      this.glide(this.outdoors.gain, 1);
     }
     this.follow(frame);
-    this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind, sheltered);
+    this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
   }
 
   /** Whether a wolf near holds the night silent: the night bed's crickets follow it. */
@@ -160,9 +161,9 @@ export class NaturePlayer {
     this.frogs.reset();
   }
 
-  private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number, sheltered: boolean): void {
+  private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
-    const bird = birdSchedule(frame.minute, frame.sunrise, rain, sheltered);
+    const bird = birdSchedule(frame.minute, frame.sunrise, rain);
     if (bird.level <= 0 || !BIRDS.length) this.birds.reset();
     else {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
@@ -181,25 +182,37 @@ export class NaturePlayer {
       }
     }
 
-    const frogs = frogLevel(frame.minute, frame.water.distance, sheltered);
+    const frogs = this.enters('frogs', frame.water.distance) ? frogLevel(frame.minute, frame.water.distance) : 0;
     if (frogs > 0) this.recordings?.voice('frog')?.near();
     if (frogs <= 0) this.frogs.reset();
     else if (!this.hushed.frogs && !this.hushed.wolf && this.frogs.due(seconds, this.frogDraw, 4, 9)) {
-      this.play('frog', ({ water }) => ({ ...carried(DISTANCES.frogs, water.distance), pan: water.pan }), frame, this.frogVoices, 0.88 + this.frogDraw() * 0.24);
+      this.play('frog', ({ water }) => ({ ...this.hears('frogs', water.distance), pan: water.pan }), frame, this.frogVoices, 0.88 + this.frogDraw() * 0.24);
     }
 
-    this.loop('insects', steadyOn('insects') ? insectLevel(frame.minute, frame.meadow.distance, rain, frame.cover, sheltered) : 0, frame.meadow.pan);
-    this.loop('leaves', steadyOn('leaves') ? leafLevel(wind, frame.grove.distance, sheltered) : 0, frame.grove.pan);
+    this.loop('insects', steadyOn('insects') && this.enters('insects', frame.meadow.distance) ? insectLevel(frame.minute, frame.meadow.distance, rain, frame.cover) : 0, frame.meadow.pan);
+    this.loop('leaves', steadyOn('leaves') && this.enters('leaves', frame.grove.distance) ? leafLevel(wind, frame.grove.distance) : 0, frame.grove.pan);
   }
 
   /** One call of the bird in `tree`; as long as it sounds, its level and its side follow her walk. */
   private callFrom(tree: Spot, voice: VoiceId, id: DistanceId, level: number, frame: NatureFrame, destination: AudioNode): void {
-    const row = DISTANCES[id];
-    this.play(voice, ({ at }) => {
+    const hears: Hears = ({ at }) => {
       const dx = tree.x + 0.5 - at[0];
-      const heard = heardFrom(row, { dx, tiles: Math.hypot(dx, tree.y + 0.5 - at[1]) });
+      const heard = this.hears(id, Math.hypot(dx, tree.y + 0.5 - at[1]), dx);
       return { ...heard, level: level * heard.level };
-    }, frame, destination);
+    };
+    // a far bird is not heard in a house: its call is not begun there
+    if (hears(frame).level > 0) this.play(voice, hears, frame, destination);
+  }
+
+  /** How a voice of the land is heard from so far, through the walls while she is in a house. */
+  private hears(id: DistanceId, tiles: number, dx?: number): ReturnType<Hears> {
+    const heard = heardBy(id, { owner: 'world', tiles, dx }, this.sheltered);
+    return { level: heard?.gain ?? 0, pan: heard?.pan ?? 0, highs: heard?.lowpass };
+  }
+
+  /** Whether it is heard at all where she is: always outside, and in a house as its row says. */
+  private enters(id: SoundId, tiles: number): boolean {
+    return !this.sheltered || intoHouse(id, tiles) !== undefined;
   }
 
   /** A call begun elsewhere (a drawn animal's) that follows her walk too. */
@@ -294,7 +307,7 @@ export class NaturePlayer {
       return;
     }
     if (!nodes) {
-      nodes = this.makeVoice(voice, this.outdoors);
+      nodes = this.makeVoice(voice, this.way(voice));
       nodes.gain.gain.value = 0;
       nodes.pan.pan.value = pan;
       nodes.source.loop = true;

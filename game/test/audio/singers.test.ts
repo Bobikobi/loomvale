@@ -124,7 +124,7 @@ test('she walks 12 tiles to a singing tree and past it: it rises, is loudest bes
   });
   // the bird of this one tree sings in some spells and not in others: a minute it is heard in, away from the ends of a spell
   const singsAt = Array.from({ length: 60 }, (_, i) => i * 60_000).find((from) => {
-    const { share, gap } = birdSchedule(SUNRISE + 30, SUNRISE, 0, false);
+    const { share, gap } = birdSchedule(SUNRISE + 30, SUNRISE, 0);
     const spell = (t: number) => spellAt(7, 1, t, SONGBIRDS.spell);
     return spell(from) === spell(from + 60_000) && listen(new Singers(SONGBIRDS, seeded(1)), from, from + 40_000, { trees, at: [15, 12.5], share, gap }).length > 1;
   })!;
