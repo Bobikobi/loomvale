@@ -19,7 +19,7 @@ const start = (provider: 'google' | 'github'): string => `/api/dev/auth/${provid
 <p class="lead">Loomvale is a game made by people, in the open. See what is being made today and take a task that fits you.</p>
 <div class="signin" data-dev="signin">
   <a class="sign google" data-sign="Google" href={start('google')} rel="nofollow">
-    <img class="sign-mark" src="/brand/google-g.png" alt="" width="24" height="24" loading="lazy" />
+    <span class="sign-mark g" aria-hidden="true"></span>
     <span class="sign-text"><span data-sign-label aria-live="polite">Continue with Google</span><small data-dev="soon-google" hidden>Opens soon</small></span>
   </a>
   <a class="sign github" data-sign="GitHub" href={start('github')} rel="nofollow">

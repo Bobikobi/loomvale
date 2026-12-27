@@ -244,6 +244,6 @@ describe('the built home page', () => {
   it('leads there from the top bar, and names no other origin for the buttons', () => {
     expect(home()).toMatch(/<a href="\/developers\/"[^>]*>Developers<\/a>/);
     expect(home()).not.toMatch(/(?:src|srcset)="https?:\/\/[^"]*(?:google|github)/i);
-    expect(home()).toContain('src="/brand/google-g.png"');
+    expect(home()).toContain('<span class="sign-mark g" aria-hidden="true">');
   });
 });

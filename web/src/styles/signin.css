@@ -66,7 +66,10 @@ body[data-section='home'] .sign {
   flex: none;
   width: 24px;
   height: 24px;
-  object-fit: contain;
+}
+/* Google's G: the official file, in its own colours on both buttons */
+.sign-mark.g {
+  background: url('/brand/google-g.png') center / contain no-repeat;
 }
 /* GitHub's mark: black on light, white on dark, the official files */
 .sign-mark.gh {
