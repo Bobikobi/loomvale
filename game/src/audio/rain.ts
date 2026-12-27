@@ -27,6 +27,8 @@ export const RAIN_FEED_GLIDE = 0.03;
 const FEED_FRESH = 0.5;
 /** A recording that joins a rain already falling comes in over this long, s. */
 const JOIN = 0.7;
+/** While a recording is on its way or waits to be let go, a level that stays the same is looked at again this often, s. */
+const LOOK = 0.25;
 /** A layer nobody hears any more stops after this, s. */
 const STOP_AFTER = 4;
 
@@ -64,6 +66,7 @@ export class RainSound {
   private level = 0;
   /** every recording that is due plays at its share and no other is held: the same level again asks for nothing */
   private settled = true;
+  private lookAt = -Infinity;
 
   /** `destination`: the way into a house of what happens outside (beds.ts `Walls`), for the rain is heard through the roof. */
   constructor(
@@ -90,9 +93,10 @@ export class RainSound {
   }
 
   private set(level: number, glide: number): void {
-    if (level === this.level && this.settled) return;
-    this.level = level;
     const now = this.context.currentTime;
+    if (level === this.level && (this.settled || now < this.lookAt)) return;
+    this.level = level;
+    this.lookAt = now + LOOK;
     const mix = rainMix(level);
     let coming = false;
     this.layers.forEach((layer, i) => {
@@ -133,6 +137,9 @@ export class RainSound {
       layer.buffer = buffer;
       layer.fresh = true;
       layer.askFrom = 0;
+      // it is heard, or, when its rain ended before it came, let go in its time
+      this.settled = false;
+      this.lookAt = -Infinity;
     }, () => {
       layer.askFrom = this.context.currentTime + RETRY;
     });

@@ -140,6 +140,28 @@ test('while a recording that is due does not come the nearest one falls in its p
   expect(out![2]).toBe(into![2]);
 });
 
+test('a level fed every frame that stays the same is set a few times a second at most, also while a file is missing', async () => {
+  const { context, rain, come, gains } = stage((file) => file === RAINS[1].file);
+  await come(0.5);
+  await come(0.7);
+  const calls = () => gains[0]!.gain.setTargetAtTime.mock.calls.length;
+  const before = calls();
+  for (let i = 0; i < 60; i += 1) { context.currentTime += 1 / 60; rain.feed(0.7); }
+  expect(calls() - before).toBeLessThanOrEqual(5);
+});
+
+test('a recording that comes after its rain has ended is let go too', async () => {
+  const { context, rain, files, come } = stage();
+  rain.day(0.5);
+  rain.day(0);
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  rain.day(0);
+  context.currentTime += RAIN_KEPT + 1;
+  rain.day(0);
+  await come(0.5);
+  expect(files).toHaveLength(2);
+});
+
 test('its files are there, under 1.5 MB in all, each with its licence line', () => {
   const home = fileURLToPath(new URL('../../public/', import.meta.url));
   expect(RAINS.reduce((sum, { file }) => sum + statSync(home + file).size, 0)).toBeLessThan(1_500_000);
