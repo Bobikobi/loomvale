@@ -175,7 +175,8 @@ export function checkAccepted(bundle: Bundle, before: State, beforeText: string,
       if (usesSpent(after, id) > (has[id] ?? 0) * uses) fault('mended', `${id} has more uses taken than its units hold`);
     }
   }
-  for (const e of events) if (e.e === 'bag_full' && (a.t === 'turnin' || a.t === 'answer')) fault('reward', `${e.qty} of ${e.item} of a reward found no room and are gone`);
+  // what a reward finds no room for must be put down where she stands, never dropped from the count
+  for (const e of events) if (e.e === 'bag_full' && (a.t === 'turnin' || a.t === 'answer') && !events.some((d) => d.e === 'drop' && d.item === e.item && d.qty === e.qty)) fault('reward', `${e.qty} of ${e.item} of a reward found no room and are gone`);
 
   // a task only goes forward
   const rank = (q: 'active' | 'done' | undefined): number => (q === undefined ? 0 : q === 'active' ? 1 : 2);
