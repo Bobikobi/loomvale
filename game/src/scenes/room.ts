@@ -19,7 +19,7 @@ import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, ho
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowLight, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseGlows, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
-import { strikeGain, strikeOf } from '../room-strike';
+import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
@@ -579,12 +579,13 @@ export class RoomScene extends Phaser.Scene {
     const key = roomShade(this, `room-shade:${look}`, lights, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     const gain = gainBlend(this);
-    const byDay = pane && roomGainPicture(this, `room-strike:${look}:day`, box, (x, y) => strikeGain(pane, undefined, x, y));
-    const struck = pane && roomGainPicture(this, `room-strike:${look}:night`, box, (x, y) => strikeGain(pane, lights, x, y));
+    const byDay = pane && roomGainPicture(this, `room-strike:${look}:day`, box, (x, y) => strikeGain(pane, undefined, x, y), STRIKE_TEXEL);
+    const struck = pane && roomGainPicture(this, `room-strike:${look}:night`, box, (x, y) => strikeGain(pane, lights, x, y), STRIKE_TEXEL);
     if (byDay && struck) {
       this.strikeKeys = { day: byDay, night: struck };
       this.strikeMost = gain === undefined ? STRIKE_ADDED : 1;
       this.strike = this.add.image(box.x, box.y, struck).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(STRIKE_DEPTH).setVisible(false);
+      this.strike.setDisplaySize(box.w, box.h);
     }
     if (!glows.length) return;
     const part = glowBox(glows, box);

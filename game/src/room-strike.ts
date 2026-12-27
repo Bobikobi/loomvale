@@ -45,6 +45,9 @@ export const STRIKE = {
   patch: [0.62, 0.92, 1],
 } as const satisfies Record<string, number | Share>;
 
+/** Units of the room to a texel of the strike's picture: its light turns slowly, and the picture is drawn smooth, so a sixteenth of the points is enough and the room opens without waiting for it. */
+export const STRIKE_TEXEL = 4;
+
 /** A stroke's shares in a room, 0 to 1: how much of the panes is lit sky, how strong the patch lies, and how strongly the room answers. */
 export interface RoomStrike {
   pane: number;

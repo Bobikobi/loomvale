@@ -261,15 +261,21 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   };
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
-  await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
+  await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} window.__made = {};
+    const make = w.textures.createCanvas; w.textures.createCanvas = function (key, ...size) { const from = performance.now(), tex = make.call(this, key, ...size);
+      if (tex) { const up = tex.refresh; tex.refresh = function () { window.__made[key] ??= Math.round((performance.now() - from) * 10) / 10; return up.call(this); }; } return tex; };
+    w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
   await wait('the way in', IN_HOUSE);
   await page.eval(`(() => { const r = window.__game.world.room; r.body.place(${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.drawBody(); r.faceFrame(); r.nextLook = 0;
+    delete w.textures.createCanvas;
     const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
   await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
   const cost = await page.eval<NonNullable<Facts['cost']>>(COST);
   console.log(`${s.name}: ${cost.draws} draws, ${cost.binds} binds a frame, ${cost.fbos} framebuffers and ${cost.uploads} uploads in ${INSIDE_FRAMES} frames`);
+  const made = Object.entries(await page.eval<Record<string, number>>('window.__made'));
+  if (made.length) console.log(`${s.name}: pictures made on this first visit, in ms: ${made.map(([key, ms]) => `${key} ${ms}`).join(', ')}`);
   await page.eval(STOP);
   try {
     const facts = { ...(await page.eval<Facts>(FACTS)), cost };

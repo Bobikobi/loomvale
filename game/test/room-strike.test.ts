@@ -9,7 +9,7 @@ import { HouseRoom, type RoomSheet, houseLights, windowAt } from '../src/house-r
 import { LightningClock, flashAt, lightningStrokes } from '../src/lightning';
 import { HOUSES } from '../src/room-house';
 import { shadeUnder } from '../src/room-shade';
-import { STRIKE_FULL, StrikeWatch, laidOver, strikeGain, strikeOf } from '../src/room-strike';
+import { STRIKE_FULL, STRIKE_TEXEL, StrikeWatch, laidOver, strikeGain, strikeOf } from '../src/room-strike';
 import type { WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
@@ -92,6 +92,27 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
       expect(f).toBeGreaterThan(w * 1.5);
       expect(w).toBeGreaterThan(0);
     }
+  });
+
+  test("the picture's coarse texels, drawn smooth, stay by the light worked out at every unit", () => {
+    const at = (i: number, j: number) => strikeGain(from, lights, (i + 0.5) * STRIKE_TEXEL, (j + 0.5) * STRIKE_TEXEL);
+    let worst = 0;
+    let sum = 0;
+    let n = 0;
+    for (let y = 4; y < 88; y++) {
+      for (let x = 4; x < 116; x++) {
+        const [u, v] = [(x + 0.5) / STRIKE_TEXEL - 0.5, (y + 0.5) / STRIKE_TEXEL - 0.5];
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [a, b, c, e] = [at(i, j)[1], at(i + 1, j)[1], at(i, j + 1)[1], at(i + 1, j + 1)[1]];
+        const smooth = (a * (1 - u + i) + b * (u - i)) * (1 - v + j) + (c * (1 - u + i) + e * (u - i)) * (v - j);
+        const off = Math.abs(smooth - strikeGain(from, lights, x + 0.5, y + 0.5)[1]);
+        worst = Math.max(worst, off);
+        sum += off;
+        n++;
+      }
+    }
+    expect(sum / n).toBeLessThan(0.01);
+    expect(worst).toBeLessThan(0.12);
   });
 
   test('a thunder is known for a near one from 700 metres and less, at 60 frames a second and at 30, and not from 1000', () => {
