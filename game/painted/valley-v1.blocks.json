@@ -888,6 +888,7 @@
       "id": "moor-wall-one",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
       "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2376, 1012], [2386, 1020], [2400, 1024], [2482, 1024]]
     },
@@ -902,6 +903,7 @@
       "id": "moor-wall-two",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The west face of the second moor wall down to where it meets the next one, painted into the ground (scene x2232-2310, foot y1055-1112).",
       "pts": [[2234, 1030], [2236, 1044], [2262, 1064], [2279, 1072], [2281, 1086], [2292, 1097], [2300, 1106], [2300, 1122]]
     },
@@ -909,6 +911,7 @@
       "id": "moor-wall-two-top",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The upper side of the same wall where it turns (scene x2288-2308, y1050-1085).",
       "pts": [[2269, 1056], [2290, 1058], [2292, 1070], [2302, 1078]]
     },
@@ -916,6 +919,7 @@
       "id": "moor-wall-mid",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The moor wall from the stone at its head down to the path and along it, painted into the ground (scene x2168-2250, y1105-1262).",
       "pts": [[2194, 1083], [2182, 1094], [2173, 1104], [2173, 1126], [2156, 1135], [2160, 1149], [2172, 1160], [2184, 1180], [2198, 1190], [2199, 1236], [2222, 1242], [2241, 1243]]
     },
@@ -923,6 +927,7 @@
       "id": "moor-wall-join",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The moor wall between the ends of moor-wall-north and moor-wall-two, painted into the ground (scene x2262-2300, y1112-1160).",
       "pts": [[2262, 1121], [2300, 1121]]
     },
@@ -930,6 +935,7 @@
       "id": "moor-wall-south",
       "kind": "terrace wall",
       "height": 24,
+      "ground": true,
       "why": "The lower moor wall behind the pines, down its bend and along its foot as far as she comes, painted into the ground (scene x2350-2440, y1270-1355).",
       "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2402, 1342], [2434, 1342]]
     },
@@ -944,6 +950,7 @@
       "id": "terr-low-east",
       "kind": "terrace wall",
       "height": 28,
+      "ground": true,
       "r": 6,
       "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
       "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
@@ -952,6 +959,7 @@
       "id": "terr-mid-east",
       "kind": "terrace wall",
       "height": 28,
+      "ground": true,
       "why": "The middle terrace wall past terr-mid, down to its break, and the fallen stones between it and the wall above, painted into the ground (scene x2278-2325, y1440-1515).",
       "pts": [[2281, 1476], [2296, 1489], [2304, 1482], [2306, 1470], [2298, 1463], [2289, 1458], [2288, 1450], [2300, 1443]]
     },
@@ -959,6 +967,7 @@
       "id": "terr-rim",
       "kind": "terrace wall",
       "height": 6,
+      "ground": true,
       "r": 7,
       "why": "The rim of the terraces toward the heather, from the front wall up to its bend, painted into the ground (scene x2250-2262, y400-560).",
       "pts": [[2260, 567], [2256, 545], [2255, 480], [2253, 396]]
@@ -967,6 +976,7 @@
       "id": "terr-rim-bend",
       "kind": "terrace wall",
       "height": 6,
+      "ground": true,
       "r": 5,
       "why": "The bend of the same rim, up to the west wall (scene x2255-2292, y345-400).",
       "pts": [[2253, 396], [2257, 385], [2267, 370], [2279, 358], [2288, 342]]
@@ -975,6 +985,7 @@
       "id": "terr-rim-top",
       "kind": "terrace wall",
       "height": 6,
+      "ground": true,
       "r": 7,
       "why": "The foot of the terraces' west wall and the rim above it toward the wood, up to the painting edge, painted into the ground (scene x2288-2434, y130-340).",
       "pts": [[2288, 342], [2288, 222], [2294, 210], [2306, 194], [2318, 180], [2328, 170], [2340, 162], [2350, 153], [2366, 145], [2434, 121]]
@@ -983,6 +994,7 @@
       "id": "hut-walls",
       "kind": "hut",
       "height": 60,
+      "ground": true,
       "why": "The upper hut, painted into the ground: its roof from behind, its walls from the front (scene x1957-2060, y545-625).",
       "pts": [[1946, 556], [1960, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1984, 606], [1960, 590], [1950, 572]]
     },
@@ -990,6 +1002,7 @@
       "id": "yard-hut-walls",
       "kind": "hut",
       "height": 60,
+      "ground": true,
       "r": 6,
       "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
       "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1934, 1060], [1946, 1032], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
@@ -1005,6 +1018,7 @@
       "id": "west-hut-walls",
       "kind": "hut",
       "height": 60,
+      "ground": true,
       "r": 6,
       "why": "The hut by the lake with its table and fence, painted into the ground: its roof from behind, its walls from the front (scene x68-170, y910-1025).",
       "pts": [[136, 912], [166, 952], [164, 984], [152, 992], [138, 996], [134, 1008], [116, 1010], [112, 1022], [94, 1010], [70, 992]]
