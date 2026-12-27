@@ -1,0 +1,47 @@
+/**
+ * In the town the night pool lights no body (public #1204, the speed of the town at night): the lamps and the windows light the ground, and a figure, a house or a lamp's post takes
+ * the light of the ground under each of its pixels. Outside the town every body is lit by its own relief as before.
+ *
+ * It is asked of the place a body stands on and never of where the player is, so walking in or out changes nothing on a thing that stands still. A body that walks (her, an animal) goes
+ * from one light to the other over the first tiles outside the last cobble: it is laid over the ground's light by a share, and the share is a smooth function of its place alone,
+ * so it is the same in both directions and a step moves it by a little.
+ *
+ * Pure: no Phaser.
+ */
+
+/** Tiles from the nearest town tile's edge: a walking body takes the ground's light up to `from` and its own relief's whole light from `to` on. */
+export const TOWN_FADE = { from: 0, to: 3, steps: 64 } as const;
+/** A thing that stands still is on one side or the other, so nothing of it is worked for a part of its light: the houses at the town's rim stand within this of a town tile. */
+export const TOWN_STANDS = 1.5;
+
+/** The town's tiles, as the kernel names them (isTownTile). */
+export type TownTiles = readonly (readonly [number, number])[];
+
+export function townTiles(map: { width: number; height: number }, isTown: (x: number, y: number) => boolean): TownTiles {
+  const out: [number, number][] = [];
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (isTown(x, y)) out.push([x, y]);
+  return out;
+}
+
+/** How far a point (in tiles, with a fraction) is from the nearest town tile: 0 on one; without a town, endless. */
+export function fromTown(town: TownTiles, x: number, y: number): number {
+  let d = Infinity;
+  for (const [tx, ty] of town) {
+    const dx = Math.max(tx - x, 0, x - tx - 1);
+    const dy = Math.max(ty - y, 0, y - ty - 1);
+    d = Math.min(d, dx * dx + dy * dy);
+  }
+  return Math.sqrt(d);
+}
+
+/** The share of its own light a body standing there takes from the pool, 0 (the ground's light alone) to 1 (as outside the town). */
+export function bodyShare(town: TownTiles, x: number, y: number, still: boolean): number {
+  const d = fromTown(town, x, y);
+  if (still) return d <= TOWN_STANDS ? 0 : 1;
+  const t = Math.min(1, Math.max(0, (d - TOWN_FADE.from) / (TOWN_FADE.to - TOWN_FADE.from)));
+  return Math.round(t * t * (3 - 2 * t) * TOWN_FADE.steps) / TOWN_FADE.steps;
+}
+
+/** Suns with their shadows at a share of themselves: what the pool lays of a body's shadow, and the rest the cast layer lays. */
+export const sunsAt = <S extends { alpha: number }>(suns: readonly S[], share: number): readonly S[] =>
+  share >= 1 ? suns : share <= 0 ? [] : suns.map((s) => ({ ...s, alpha: s.alpha * share }));

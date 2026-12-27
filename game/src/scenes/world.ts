@@ -84,6 +84,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
+import { type TownTiles, bodyShare, sunsAt, townTiles } from '../town-bodies';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, shutTiles } from '../painted-wild';
@@ -991,8 +992,8 @@ export class WorldScene extends Phaser.Scene {
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
   /** the night pool laid her contact shade in its last drawing: her day's patch is off then (painted.ts stepContact) */
-  get herPoolContact(): boolean {
-    return this.pool?.herContact === true;
+  get herPoolContact(): number {
+    return this.pool?.herContact ? this.pool.herShare : 0;
   }
   /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
   private normals: NormalMaps | undefined;
@@ -2530,7 +2531,7 @@ export class WorldScene extends Phaser.Scene {
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
       // while the pool lays them in its own light (ruling A of 12.12, painted-pool.ts layHer) the cast layer lays none of its own
-      her.suns = (x, y) => (this.pool && !this.pool.herShadow ? herSuns(x, y, this.pool.lastLights, this.night) : []);
+      her.suns = (x, y) => (this.pool ? sunsAt(herSuns(x, y, this.pool.lastLights, this.night), this.pool.herShadow ? 1 - this.pool.herShare : 1) : []);
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
       this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
@@ -7050,10 +7051,21 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** the town's tiles, read once from the map (town-bodies.ts) */
+  private town: TownTiles | undefined;
+
+  /** The share of its own light a body standing at a world point takes from the pool (town-bodies.ts): none in the town, all of it outside; `?hold=townbodies` lights them all, the before. */
+  private bodyShare(x: number, y: number, still: boolean): number {
+    if (app.painted?.hold.has('townbodies')) return 1;
+    const b = this.b as Bundle | undefined;
+    this.town ??= b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : [];
+    return bodyShare(this.town, x / 16, y / 16, still);
+  }
+
   private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
-    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
+    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
@@ -7063,13 +7075,16 @@ export class WorldScene extends Phaser.Scene {
     for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
+      // in the town no body is lit in the pool; one that walks out of it takes its light over a few tiles
+      const share = this.bodyShare(spr.x, spr.y, !figures.has(spr));
+      if (share <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
-      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
+      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share });
     }
-    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
+    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share }) => {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
@@ -7078,7 +7093,7 @@ export class WorldScene extends Phaser.Scene {
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(share < 1 ? { share } : {}), ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -7098,7 +7113,7 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
-    const pieces = painted.pieceCasters(this.cameras.main.worldView);
+    const pieces = painted.pieceCasters(this.cameras.main.worldView).filter((p) => this.bodyShare(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0);
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];

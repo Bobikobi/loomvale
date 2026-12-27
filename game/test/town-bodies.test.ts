@@ -1,0 +1,153 @@
+/** In the town the night pool lights no body; outside it nothing changes; and a body that walks over the edge changes its light a little at a time, both ways (town-bodies.ts). */
+import type Phaser from 'phaser';
+import { isTownTile } from '@game/kernel';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { loadBundle } from '../../tools/src/load';
+import { app } from '../src/app';
+import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-pool';
+import { WorldScene } from '../src/scenes/world';
+import { TOWN_FADE, bodyShare, fromTown, sunsAt, townTiles } from '../src/town-bodies';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+
+const bundle = loadBundle();
+const town = townTiles(bundle.map, (x, y) => isTownTile(bundle, [x, y]));
+/** Her way out of the square to the south and back: tile 18, from its cobbles to six tiles below them, in steps longer than one picture of a run. */
+const STEP = 0.1;
+const out = Array.from({ length: 91 }, (_, i) => 8.5 + i * STEP);
+
+afterEach(() => {
+  delete app.painted;
+});
+
+describe('the share of a body', () => {
+  test('none on every town tile, all of it from the fade\'s end on', () => {
+    expect(town.length).toBeGreaterThan(20);
+    for (const [x, y] of town) for (const still of [true, false]) expect(bodyShare(town, x + 0.5, y + 0.5, still)).toBe(0);
+    for (let y = 0; y < bundle.map.height; y++) {
+      for (let x = 0; x < bundle.map.width; x++) if (fromTown(town, x + 0.5, y + 0.5) >= TOWN_FADE.to) for (const still of [true, false]) expect(bodyShare(town, x + 0.5, y + 0.5, still)).toBe(1);
+    }
+    // the camp and the ruins' arch are outside
+    expect([bodyShare(town, 13.5, 19.5, true), bodyShare(town, 23.5, 13.5, true)]).toEqual([1, 1]);
+  });
+
+  test('over the edge and back it goes by little steps, the same place the same share, never the wrong way', () => {
+    const shares = out.map((y) => bodyShare(town, 18.5, y, false));
+    expect(shares[0]).toBe(0);
+    expect(shares.at(-1)).toBe(1);
+    for (let i = 1; i < shares.length; i++) {
+      expect(shares[i]! - shares[i - 1]!).toBeGreaterThanOrEqual(0);
+      expect(shares[i]! - shares[i - 1]!).toBeLessThan(0.07);
+    }
+    expect([...out].reverse().map((y) => bodyShare(town, 18.5, y, false))).toEqual([...shares].reverse());
+  });
+
+  test('a thing that stands still is wholly on one side', () => {
+    for (let y = 0; y < bundle.map.height; y++) for (let x = 0; x < bundle.map.width; x++) expect([0, 1]).toContain(bodyShare(town, x + 0.5, y + 0.5, true));
+  });
+
+  test('no town, no change', () => expect(bodyShare([], 5, 5, false)).toBe(1));
+
+  test('her shadow is laid once: what the pool leaves, the cast layer lays', () => {
+    const suns = [{ alpha: 0.5 }, { alpha: 0.25 }];
+    expect(sunsAt(suns, 1)).toBe(suns);
+    expect(sunsAt(suns, 0)).toEqual([]);
+    for (const share of [0.25, 0.5, 0.75]) expect(sunsAt(suns, share).map((s, i) => s.alpha + sunsAt(suns, 1 - share)[i]!.alpha)).toEqual([0.5, 0.25]);
+  });
+});
+
+const maps = { normal: new Uint8ClampedArray(8 * 8 * 4).fill(128), nw: 8, nh: 8, alpha: new Uint8Array(16 * 16).fill(255), aw: 16, ah: 16 };
+/** A sprite of 4 x 4 world px standing with its feet at a place in tiles. */
+function standing(key: string, tx: number, ty: number) {
+  const x = tx * 16, y = ty * 16;
+  return {
+    key, x, y, active: true, visible: true, alpha: 1, depth: y, flipX: false, originX: 0.5, originY: 1, displayHeight: 4, height: 16, scaleX: 0.25, scaleY: 0.25,
+    texture: { key }, frame: { name: '0', cutX: 0, cutY: 0, cutWidth: 16, cutHeight: 16 },
+    getBounds: () => ({ x: x - 2, y: y - 4, width: 4, height: 4, right: x + 2, bottom: y }),
+  };
+}
+
+/** What the scene gives the pool with her at a place, beside fixed bodies in and out of the town; `lever` is today's list (`hold=townbodies`). */
+function gathered(at: readonly [number, number], lever: boolean): PoolCaster[] {
+  app.painted = { baseMode: true, hold: new Set(lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
+  const player = standing('her', ...at);
+  const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
+    b: bundle, player, people: [], kitCasters: () => [standing('post', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
+    plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
+    cameras: { main: { worldView: { x: 0, y: 0, width: 656, height: 560, right: 656, bottom: 560 } } },
+  });
+  // a light on each of them
+  const lights = [at, [18.5, 8.9], [14.5, 19.5], [23.5, 13.9], [19.5, 8.5]].map(([x, y]) => ({ x: x! * 16 + 4, y: y! * 16, kind: 'lamp' }) as PoolLight);
+  return world.poolCasters(lights);
+}
+const names = (list: readonly PoolCaster[]) => list.map((c) => c.key.split('#')[0]);
+
+describe('the bodies the scene gives the pool', () => {
+  test('in the town: none of the town\'s, the ones outside as before', () => {
+    expect(names(gathered([18.5, 8.5], true)).sort()).toEqual(['arch', 'her', 'maru', 'post', 'tent']);
+    expect(names(gathered([18.5, 8.5], false)).sort()).toEqual(['arch', 'tent']);
+  });
+
+  test('outside the town each body is given as before, with nothing added', () => {
+    for (const at of [[13.5, 16.5], [18.5, 14.5], [5.5, 12.5]] as const) {
+      const plain = (l: readonly PoolCaster[]) => l.filter((c) => !['maru', 'post'].includes(c.key.split('#')[0]!)).map(({ by: _, maps: __, ...c }) => c);
+      const now = plain(gathered(at, false));
+      expect(now).toEqual(plain(gathered(at, true)));
+      expect(now).toHaveLength(3);
+      expect(now.some((c) => 'share' in c)).toBe(false);
+    }
+  });
+});
+
+/** The pool on a page without a card: every stamp of its last drawing with how much of it was laid. */
+function pool() {
+  const stamps: { key: string; alpha: number }[] = [];
+  const image: Record<string, unknown> = {};
+  for (const f of ['setOrigin', 'setVisible', 'setDepth', 'setScale', 'setBlendMode', 'setPosition', 'setTexture', 'setCrop']) image[f] = () => image;
+  const target: Record<string, unknown> = {
+    setOrigin: () => target, setVisible: () => target, saveTexture() {}, resize() {}, render() {},
+    fill: () => { stamps.length = 0; }, stamp: (key: string, _f: unknown, _x: number, _y: number, c?: { alpha?: number }) => stamps.push({ key, alpha: c?.alpha ?? 1 }),
+  };
+  const p = new PaintedPool({
+    renderer: { gl: { MAX: 1, MIN: 0x8007 }, addBlendMode() {}, blendModes: [] },
+    add: { image: () => image, renderTexture: () => target },
+    cameras: { main: { zoom: 4 } },
+    textures: {
+      exists: () => false,
+      createCanvas: () => ({ setFilter() {}, refresh() {}, getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }),
+    },
+  } as unknown as Phaser.Scene, 0);
+  p.noPieceShade = p.noContact = p.noHerShade = true;
+  return { p, stamps };
+}
+
+test('drawn over the edge and back, her light is laid by her share: no picture jumps', () => {
+  const { p, stamps } = pool();
+  const view = { x: 200, y: 100, width: 250, height: 180, right: 450, bottom: 280 } as Phaser.Geom.Rectangle;
+  const light: PoolLight = { x: 300, y: 160, kind: 'lamp' };
+  const laid = (y: number): number => {
+    const casters = gathered([18.5, y], false).filter((c) => c.her);
+    p.update(view, [light], { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters });
+    // the light's own box is the first stamp; her body, when she is one, the second
+    expect(stamps.length).toBe(casters.length ? 2 : 1);
+    return stamps[1]?.alpha ?? 0;
+  };
+  // as far as the lamp reaches her
+  const way = out.filter((y) => y <= 11.5);
+  const there = way.map(laid);
+  const back = [...way].reverse().map(laid);
+  expect(there[0]).toBe(0);
+  expect(there.at(-1)).toBeGreaterThan(0.5);
+  for (let i = 1; i < there.length; i++) expect(Math.abs(there[i]! - there[i - 1]!)).toBeLessThan(0.07);
+  expect([...back].reverse()).toEqual(there);
+});
