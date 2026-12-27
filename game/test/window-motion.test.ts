@@ -75,7 +75,7 @@ describe('a window', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(all('.wm-frame')).toHaveLength(1);
     // beside the window's box: a movement inside it paints the whole window at every step
-    expect(all('.panel.ui-window .wm-frame')).toEqual([]);
+    expect(all('.panel.ui-window')[0]!.querySelectorAll('.wm-frame')).toEqual([]);
     expect(all('.wm-light')).toEqual([]);
     expect(all('.wm-building')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(TIMING.open);
