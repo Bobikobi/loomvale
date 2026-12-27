@@ -183,7 +183,7 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
   // a staff, a hammer and a pick are worn for what they help: no dig asks for one. On a resource node only the staff
   // stays refused: a pick or a hammer there is mined work, which check.ts checkNodeTools reads (QUARRYING 2, 16 row 1)
   for (const r of Object.values(b.resources)) {
-    if (r.tool === 'staff') err(at(r.id), 'node.tool', 'no work asks for a staff, it is worn for what it helps: a basket, an axe or a rod, or a pick, a hammer or a trowel with work: "mine"');
+    if (r.tool === 'staff') err(at(r.id), 'node.tool', 'no work asks for a staff, it is worn for what it helps: an axe or a rod, or a pick, a hammer or a trowel with work: "mine"');
   }
   for (const t of Object.values(b.treasures)) {
     if (t.tool && WORN_ONLY.has(t.tool)) err(at(t.id), 'dig.tool', `no work asks for a ${t.tool}, it is worn for what it helps: a trowel, or nothing for a find picked up by hand`);

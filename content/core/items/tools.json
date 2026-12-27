@@ -8,23 +8,6 @@
   "description": "The first tools, sold by Pell, who never buys them back. A tool made at the workshop sells for the uses it has left.",
   "items": [
     {
-      "id": "core/basket",
-      "name": "Basket",
-      "description": "For berries, herbs and mushrooms. Opens the garden behind the ruins and the grove.",
-      "kind": "tool",
-      "rarity": "common",
-      "class": "tool",
-      "tier": 1,
-      "sprite": "core/base-kit:items/basket",
-      "weight": 1,
-      "size": [2, 4],
-      "tool": {
-        "kind": "basket",
-        "tier": 1,
-        "uses": 60
-      }
-    },
-    {
       "id": "core/trowel",
       "name": "Trowel",
       "description": "For digging in the ruins, and under a lantern.",

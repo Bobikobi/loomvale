@@ -199,7 +199,10 @@ describe('a fire', () => {
     expect(bed!.started!.offset).toBeGreaterThanOrEqual(FIRE_BED.from);
     expect(bed!.started!.offset).toBeLessThan(FIRE_BED.to);
     expect(FIRE_BED.to - FIRE_BED.from).toBeGreaterThanOrEqual(30);
-    expect([bed!.outputs, gain!.outputs, pan!.outputs]).toEqual([[gain], [pan], [bus]]);
+    const [tone] = context.filters;
+    expect([bed!.outputs, gain!.outputs, tone!.node.outputs, pan!.outputs]).toEqual([[gain], [tone!.node], [pan], [bus]]);
+    // beside it nothing is taken off its top
+    expect(tone!.frequency.value).toBe(context.sampleRate / 2);
     expect(gain!.gain.value).toBe(0);
     expect(gain!.gain.targets.at(-1)!.value).toBeCloseTo(0.5 * FIRE_TOP);
     fire.set(1, 2);

@@ -15,7 +15,6 @@
         "active_ms": 3500,
         "respawn_ms": 90000,
         "level": 2,
-        "tool": "basket",
         "game": "pick",
         "sprite": "core/base-kit:props/mushroom_patch",
         "at": "below"

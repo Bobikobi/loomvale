@@ -25,6 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
+import { inViews, spriteInViews } from './in-view';
 import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
@@ -139,6 +140,20 @@ function cardCanvas(scene: Phaser.Scene, key: string, w: number, h: number): Pha
   const tex = scene.textures.addCanvas(key, el);
   if (!tex) throw new Error(`cast: the texture ${key} exists`);
   return tex;
+}
+
+/**
+ * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image, so it is sent once. A canvas texture
+ * would read it back as it is added and send it again on refresh.
+ */
+function cardPicture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {
+  const el = document.createElement('canvas');
+  el.width = w;
+  el.height = h;
+  paint(el.getContext('2d')!);
+  const tex = scene.textures.addImage(key, el as unknown as HTMLImageElement);
+  if (!tex) throw new Error(`cast: the texture ${key} exists`);
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
@@ -639,16 +654,20 @@ export class CastLayer {
       const box = shadowBox(shadow);
       // on a painted land the own shadow is laid in its bands of height (L15), with room round it for the softest band's edge
       const pad = this.multiply ? bandMargin(this.multiply.blur) : 0;
-      this.dropTexture(key);
-      const tex = cardCanvas(this.scene, key, box.w + 2 * pad, box.h + 2 * pad);
-      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      const ctx = tex.getContext();
-      if (this.multiply) this.paintBands(ctx, [{ x: pad - box.x, y: pad - box.y, shadow }], box.w + 2 * pad, box.h + 2 * pad, this.multiply.blur);
-      else {
-        ctx.fillStyle = INK;
-        for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
+      // no new picture while neither the body nor its shadow is in a view (a long evening shadow arrives first): asked again every frame, so it is made on the frame either comes in
+      if (!this.ownInViews(caster, caster.ground ? 0 : shadow.base, box, pad, left, feet)) {
+        const hidden = this.owns.get(caster);
+        if (hidden) this.hideOwn(hidden);
+        return;
       }
-      tex.refresh();
+      this.dropTexture(key);
+      cardPicture(this.scene, key, box.w + 2 * pad, box.h + 2 * pad, (ctx) => {
+        if (this.multiply) this.paintBands(ctx, [{ x: pad - box.x, y: pad - box.y, shadow }], box.w + 2 * pad, box.h + 2 * pad, this.multiply.blur);
+        else {
+          ctx.fillStyle = INK;
+          for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
+        }
+      });
       corner = { x: box.x - pad, y: box.y - pad };
       this.ownTex.set(key, corner);
       this.ownMade++;
@@ -688,6 +707,17 @@ export class CastLayer {
     own.image.setPosition(leftEdge + sx, topEdge + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
     own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && isSmallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
+  }
+
+  private ownInViews(caster: Caster, base: number, box: { x: number; y: number; w: number; h: number }, pad: number, left: number, feet: number): boolean {
+    const cameras = this.scene.cameras.cameras;
+    if (spriteInViews(cameras, caster.image)) return true;
+    const scale = 1 / this.density;
+    const at = ownShadowAt(left, feet, base, this.density, this.scene.cameras.main.zoom);
+    const x = at.x + (box.x - pad) * scale, y = at.y + (box.y - pad) * scale;
+    // a lifted caster's shadow is drawn in toward its ground point (shadowAtLift), so that point is part of where it can lie
+    const [gx, gy] = caster.ground ? [caster.ground[0], caster.ground[1] - (caster.rise ?? 0)] : [x, y];
+    return inViews(cameras, Math.min(x, gx), Math.min(y, gy), Math.max(x + (box.w + 2 * pad) * scale, gx), Math.max(y + (box.h + 2 * pad) * scale, gy));
   }
 
   private hideOwn(own: Own): void {

@@ -1,5 +1,14 @@
-fire.mp3: a burning fire
+Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
 
-Cut from "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/
-Released under the Creative Commons Zero 1.0 public domain dedication:
-https://creativecommons.org/publicdomain/zero/1.0/
+fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
+thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0
+thunder-close-1.mp3: "thunder20010505.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/27074/ - CC BY 3.0
+thunder-close-2.mp3: "WEATHER-LIGHTNING, CLOSE-Very close lightnin, 10-20 meters away, gunshot like-0001.wav" by JoniHeinonen, https://freesound.org/people/JoniHeinonen/sounds/169155/ - CC BY 3.0
+thunder-close-3.mp3: "Sharp Clap of Thunder" by lonemonk, https://freesound.org/people/lonemonk/sounds/239489/ - CC BY 3.0
+thunder-near-1.mp3: "Thunder.wav" by Xythe, https://freesound.org/people/Xythe/sounds/37299/ - CC0 1.0
+thunder-near-2.mp3: "thunder boom.wav" by cognito perceptu, https://freesound.org/people/cognito%20perceptu/sounds/347855/ - CC0 1.0
+thunder-far-1.mp3: "Distant Thunder.wav" by sarson, https://freesound.org/people/sarson/sounds/195522/ - CC0 1.0
+thunder-far-2.mp3: "Distant Thunder Clap_Gentle.wav" by mikala_oidua, https://freesound.org/people/mikala_oidua/sounds/347562/ - CC0 1.0
+
+CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+CC0 1.0: Creative Commons Zero, the public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/

@@ -21,7 +21,8 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { BODY_BOX, type Disc, type Open, boxFree, canEnter } from '../src/walking';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { BODY_BOX, type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,15 +58,20 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
 const BARE_TILES: readonly string[] = [
   '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
-  '8,8', '10,8', '26,8', '35,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
+  '8,8', '10,8', '26,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
   '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
-  '19,14', '20,14', '22,14', '25,14', '28,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '23,15', '24,15', '29,15', '30,15',
-  '30,16', '39,16', '26,17', '28,17', '31,17', '9,18', '17,18', '21,18', '22,18', '25,18', '28,18', '29,18', '30,18', '38,18', '9,19', '11,19',
-  '24,19', '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
+  '20,14', '22,14', '25,14', '28,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '23,15', '24,15', '29,15', '30,15',
+  '30,16', '39,16', '28,17', '31,17', '9,18', '17,18', '25,18', '28,18', '29,18', '30,18', '38,18', '9,19', '11,19',
+  '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
   '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '33,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24', '34,24',
   '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
   '9,30', '36,30', '37,30', '6,31', '7,31', '8,31', '9,31', '38,31', '18,32', '38,32', '39,33',
 ];
+/**
+ * The dens whose wolf is drawn at night alone. The kernel keeps such a tile shut by day as well, so it stops a walk with no wolf to be seen: it is judged like bare ground. It comes off
+ * when a den's tile is open while its wolf is away; a den that moves is red here until its new tile is named.
+ */
+const DAY_DENS: readonly string[] = ['14,21', '15,25'];
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
 
@@ -112,7 +118,7 @@ test('a line on bare grass is found, and the three heaps as they were are too', 
 });
 
 /** The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within 8 px of the edge it touches. */
-function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean } {
+function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
   const b: Bundle = loadBundle();
   const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!started.ok) throw new Error(started.error);
@@ -137,8 +143,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   }
   const by = (x: number, y: number): readonly Disc[] => near.get(cell(Math.floor(x / 64), Math.floor(y / 64))) ?? [];
   const free = (x: number, y: number): boolean => boxFree(x, y, open, by(x, y));
-  // a kit thing that stands on its tile is seen there; a trunk of the land is seen at its foot
-  const things = new Set(b.map.props.filter((p) => p.solid).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
+  // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day; a trunk of the land is seen at its foot
+  const things = new Set(b.map.props.filter((p) => p.solid && !p.hazard?.window?.every((w) => w === 'night')).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
   const measuredNot = lines.filter((l) => PAINTED_IN.includes(l.id)).flatMap(chainOf);
   const trunk = [...scene.feet, ...trees];
   const seen = (x: number, y: number): boolean => {
@@ -179,15 +185,15 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     }
   }
   const at = (id: string): number => { const [x, y] = id.split(',').map(Number); return y! * 1000 + x!; };
-  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free };
+  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, open, discs };
 }
 let ground: ReturnType<typeof walked>;
 beforeAll(() => { ground = walked(); }, 240_000);
 
 test('no shut tile stops a walk on bare ground but the ones named, and that list only shrinks', () => {
   const now = ground.bare;
-  expect(now.filter((id) => !BARE_TILES.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
-  expect(BARE_TILES.filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
+  expect(now.filter((id) => !BARE_TILES.includes(id) && !DAY_DENS.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
+  expect([...BARE_TILES, ...DAY_DENS].filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
 });
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
@@ -195,10 +201,27 @@ const PLAYED: readonly (readonly [tile: string, from: readonly [number, number],
   // round the log's west end and on down, and under the log from side to side
   ['13,14', [828, 868], [0, 1], 40],
   ['13,14', [880, 904], [-1, 0], 44],
+  ['21,18', [1312, 1192], [1, 0], 72],
+  // what stops this one is the heap itself: the way ends with the soles right before its stones
+  ['22,18', [1430, 1260], [0, -1], 46],
+  ['23,18', [1520, 1260], [0, -1], 72],
+  ['23,18', [1556, 1200], [-1, 1], 32],
+  ['24,19', [1560, 1192], [0, 1], 72],
+  ['24,19', [1524, 1228], [1, -1], 24],
+  // onto the tile; its own next step touches the corner of 25,18, where a column stands: the held key below goes on past it
+  ['24,19', [1612, 1244], [-1, -1], 20],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {
   expect(ground.reached(x, y), 'the place is on the walk').toBe(true);
   let gone = 0;
   while (gone <= far && ground.free(x + dx * (gone + 2), y + dy * (gone + 2))) gone += 2;
   expect(gone).toBeGreaterThanOrEqual(far);
+});
+
+test('up-left held from the grass below the column goes on past the shut corner of 25,18 and through the doorway', () => {
+  const w = new Walker();
+  [w.x, w.y] = [1612, 1244];
+  for (let f = 0; f < 90; f++) w.frame([-1, -1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+  expect(w.x, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1550);
+  expect(w.y, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1190);
 });

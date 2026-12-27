@@ -2,16 +2,13 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-  FAR_TILES,
-  NEAR_TILES,
-  OFFSCREEN_GAIN,
-  OFFSCREEN_LOWPASS,
-  distanceGain,
   gapAllows,
   hearing,
   planBatch,
   type Cue,
 } from '../../src/audio/heard';
+import { INDOOR_CUTOFF, INDOOR_SHARE } from '../../src/audio/beds';
+import { DISTANCES, carried, sideOf } from '../../src/audio/distance';
 
 const names = (cues: Cue[]) => cues.map((c) => ('jingle' in c ? `jingle:${c.jingle}` : c.sfx));
 
@@ -64,48 +61,33 @@ describe('the gap of a repeated cause', () => {
   });
 });
 
-describe('the distance curve', () => {
-  test('whole inside the near tiles', () => {
-    for (const d of [0, 1, 2.5, NEAR_TILES]) expect(distanceGain(d)).toBe(1);
-  });
-
-  test('half as loud for each doubling of the distance beyond them', () => {
-    expect(distanceGain(NEAR_TILES * 2)).toBeCloseTo(0.5);
-    expect(distanceGain(NEAR_TILES * 4)).toBeCloseTo(0.25);
-  });
-
-  test('never rises with the distance, and is silent from the far tiles on', () => {
-    let last = 1;
-    for (let d = 0; d <= FAR_TILES + 4; d += 0.25) {
-      const g = distanceGain(d);
-      expect(g).toBeLessThanOrEqual(last);
-      last = g;
-    }
-    expect(distanceGain(FAR_TILES)).toBe(0);
-    expect(distanceGain(FAR_TILES - 0.01)).toBeGreaterThan(0);
-  });
-});
-
 describe('how an effect is heard', () => {
   test('the player\'s own cause beside them is whole, with no filter', () => {
     expect(hearing('thud')).toEqual({ gain: 1 });
     expect(hearing('coin', { owner: 'self' })).toEqual({ gain: 1 });
   });
 
-  test('a cause off-screen is fainter and dulled', () => {
-    expect(hearing('growl', { owner: 'world', tiles: 3, offscreen: true })).toEqual({ gain: OFFSCREEN_GAIN, lowpass: OFFSCREEN_LOWPASS });
-    expect(hearing('growl', { owner: 'world', tiles: 8, offscreen: true })!.gain).toBeCloseTo(0.5 * OFFSCREEN_GAIN);
+  test('its row in the distance table says how far it carries, and a caller may name another', () => {
+    const { level, highs } = carried(DISTANCES.work, 8);
+    expect(hearing('strike', { owner: 'world', tiles: 8, dx: -8 })).toEqual({ gain: level, lowpass: highs, pan: sideOf(-8, 8, DISTANCES.work.whole) });
+    expect(hearing('thud', { owner: 'world', tiles: 11 })).not.toBeNull();
+    expect(hearing('thud', { owner: 'world', tiles: 11, as: 'landing' })).toBeNull();
   });
 
-  test('another player\'s chop nearby is heard; their coin is not', () => {
-    expect(hearing('thud', { owner: 'other', tiles: 3 })).toEqual({ gain: 1 });
-    expect(hearing('coin', { owner: 'other', tiles: 0 })).toBeNull();
-    expect(hearing('pickup', { owner: 'other', tiles: 1 })).toBeNull();
-    expect(hearing('journal', { owner: 'other', tiles: 1 })).toBeNull();
+  test('a sound of no place is whole at any distance', () => {
+    expect(hearing('ui', { tiles: 50, dx: 50 })).toEqual({ gain: 1 });
   });
 
-  test('a fight off-screen near by sounds distant; far off it is silent', () => {
-    expect(hearing('strike', { owner: 'other', tiles: 10, offscreen: true })).toEqual({ gain: (NEAR_TILES / 10) * OFFSCREEN_GAIN, lowpass: OFFSCREEN_LOWPASS });
-    expect(hearing('strike', { owner: 'other', tiles: FAR_TILES })).toBeNull();
+  test('another player\'s chop is an axe like any other; their coin is not heard', () => {
+    for (const tiles of [0, 3, 10, 23]) expect(hearing('strike', { owner: 'other', tiles })).toEqual(hearing('strike', { owner: 'self', tiles }));
+    expect(hearing('strike', { owner: 'other', tiles: DISTANCES.work.gone })).toBeNull();
+    for (const id of ['coin', 'pickup', 'journal'] as const) expect(hearing(id, { owner: 'other', tiles: 0 })).toBeNull();
+  });
+
+  test('in a house what the world does outside comes through the walls, and her own sounds do not', () => {
+    const outside = hearing('howl', { owner: 'world', tiles: 12 })!;
+    expect(hearing('howl', { owner: 'world', tiles: 12 }, true)).toEqual({ gain: outside.gain * INDOOR_SHARE, lowpass: INDOOR_CUTOFF });
+    expect(hearing('bell', { owner: 'world', tiles: 59 }, true)!.lowpass).toBeLessThan(INDOOR_CUTOFF);
+    expect(hearing('latch', {}, true)).toEqual({ gain: 1 });
   });
 });
