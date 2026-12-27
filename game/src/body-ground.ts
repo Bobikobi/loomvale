@@ -49,6 +49,8 @@ export interface Names {
   wet: readonly (readonly number[])[];
   /** x, y and the open tile she comes to it from, where the tiles round it do not say so (the wrong ones at its side, or itself open with no way onto it) */
   told?: readonly (readonly number[])[];
+  /** two tiles, x, y and x, y, her box may lean between though they are told on two banks, or one is the deck of a bridge */
+  lean?: readonly (readonly number[])[];
 }
 
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
@@ -161,6 +163,13 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     doors.set(key(x, y), to);
   }
+  // her box leans over the side of a tile that is another bank's ground, or beside a bridge's deck, and the drawn line keeps her middle out
+  const leant = new Set<number>();
+  for (const [x, y, tx, ty] of names.lean ?? []) {
+    leant.add(key(x!, y!)).add(key(tx!, ty!));
+    doors.get(key(x!, y!))?.add(key(tx!, ty!));
+    doors.get(key(tx!, ty!))?.add(key(x!, y!));
+  }
   const off = (x: number, y: number, [tx, ty]: Tile): number =>
     Math.hypot(Math.max(tx * ART_PX - x, 0, x - (tx + 1) * ART_PX), Math.max(ty * ART_PX - y, 0, y - (ty + 1) * ART_PX));
   /** of a tile a wall cuts, the side she is told on: hers, or the one the fewest steps from it */
@@ -204,7 +213,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       }
       // no two tiles told one after the other lie further apart than a report always reaches
       const path = way(at, to, FAR);
-      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : [to];
+      // and with no way there her middle is a pixel over the side her box leans over: she stays told on her own bank
+      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : ring && leant.has(key(tile[0], tile[1])) ? [] : [to];
     },
     lands: (x, y, discs) => {
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];

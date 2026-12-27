@@ -875,7 +875,7 @@
       "kind": "heap",
       "height": 12,
       "why": "The two stones west of the broken arch, painted into the ground (scene x1391-1408, y555-575).",
-      "pts": [[1395, 561], [1404, 561]]
+      "pts": [[1395, 551], [1404, 551]]
     },
     {
       "id": "boulder-fall-south",
@@ -953,7 +953,7 @@
       "ground": true,
       "r": 6,
       "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
-      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
+      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1583], [2305, 1590], [2370, 1590], [2380, 1612], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
     },
     {
       "id": "terr-mid-east",
@@ -1036,8 +1036,9 @@
       "id": "west-hut-lamp",
       "kind": "post",
       "height": 55,
-      "why": "The lamp post of the hut by the lake, painted into the ground (scene x176-189, y985-1030).",
-      "pts": [[180, 1016], [186, 1016]]
+      "ground": true,
+      "why": "The lamp post of the hut by the lake, in the hut's own piece (scene x176-189, y985-1030): its foot, and its shaft up to the end of the yard's broken fence behind it.",
+      "pts": [[172, 984], [181, 984], [182, 1016], [186, 1016]]
     },
     {
       "id": "rock-235",
