@@ -693,8 +693,8 @@
       "id": "ruin-north-wall",
       "kind": "ruin wall",
       "height": 28,
-      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
-      "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
+      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and behind the two leaning blocks to its fallen end.",
+      "pts": [[1541, 1380], [1642, 1385], [1690, 1382]]
     },
     {
       "id": "branch-meadow-nw",
@@ -860,8 +860,8 @@
       "id": "ruin-north-break",
       "kind": "ruin wall",
       "height": 18,
-      "why": "The fallen end of the south ruin's north wall, from its last slab to the beams of the corner (scene x1664-1728, y1370-1425).",
-      "pts": [[1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
+      "why": "The fallen end of the south ruin's north wall, round the two leaning blocks and on to the beams of the corner (scene x1642-1728, y1370-1425).",
+      "pts": [[1642, 1385], [1652, 1400], [1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
     },
     {
       "id": "ruin-fall-mid",
@@ -874,8 +874,8 @@
       "id": "ruin-stones-west",
       "kind": "heap",
       "height": 12,
-      "why": "The two stones west of the broken arch, painted into the ground (scene x1391-1408, y555-575).",
-      "pts": [[1395, 561], [1404, 561]]
+      "why": "The two stones west of the broken arch, painted into the ground (scene x1390-1406, y553-562).",
+      "pts": [[1395, 551], [1404, 551]]
     },
     {
       "id": "boulder-fall-south",
@@ -953,7 +953,7 @@
       "ground": true,
       "r": 6,
       "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
-      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
+      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1583], [2305, 1590], [2370, 1590], [2380, 1612], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
     },
     {
       "id": "terr-mid-east",
@@ -1038,6 +1038,28 @@
       "height": 55,
       "why": "The lamp post of the hut by the lake, painted into the ground (scene x176-189, y985-1030).",
       "pts": [[180, 1016], [186, 1016]]
+    },
+    {
+      "id": "west-hut-yard-edge",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The east and the north edge of the yard's grass by the lamp post. The hut, this grass and the post are one piece (scene x70-206, y905-1030), and it covers whoever stands behind its lowest row, so from the meadow she stops where her whole body shows, up to 34 px from the post. It goes when the piece is parted into hut, ground and post.",
+      "pts": [[190, 984], [210, 984], [210, 1018]]
+    },
+    {
+      "id": "west-hut-fence",
+      "kind": "fence",
+      "height": 24,
+      "ground": true,
+      "why": "The end of the fence between the hut by the lake and its lamp post, painted into the ground (scene x165-187, y969-995). The line lies about 12 px above its ground. Without it she dropped between the hut and the yard's edge and stood behind the post.",
+      "pts": [[168, 984], [187, 982]]
+    },
+    {
+      "id": "west-hut-yard-front",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The south edge of the same yard, between the table and the lamp post: north of it the hut's piece covers 60 to 90% of her. She stops on the path with her whole body seen, up to about 20 px from the table and the post. It goes with west-hut-yard-edge.",
+      "pts": [[138, 1009], [176, 1009]]
     },
     {
       "id": "rock-235",

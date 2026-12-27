@@ -131,6 +131,65 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(told).toBeGreaterThan(500);
   }, 120_000);
 
+  test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow she stops where the hut\'s piece hides none of her', () => {
+    expect(ground.beside(3, 21)).toEqual([[2, 22]]);
+    const land = landOf(down);
+    const open: Open = (x, y, from) => ground.open(land, x, y, from);
+    const near = lines.filter((d) => Math.abs(d.x - 256) < 160 && Math.abs(d.y - 1360) < 160);
+    // scene px to the body's point
+    const [ox, oy] = [64, 352];
+    const stopped = (x: number, y: number, dir: readonly [number, number]): readonly [number, number] | undefined => {
+      const w = new Walker();
+      [w.x, w.y] = [x + ox, y + oy];
+      if (!boxFree(w.x, w.y, open, near)) return undefined;
+      for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, near);
+      return [w.x - ox, w.y - oy + 12];
+    };
+    // the hut's piece covers whoever has their soles over y1031 between the table and the post; what is drawn there: the table, the door's step, the post's foot
+    const DRAWN = [[118, 1003, 138, 1022], [134, 1000, 155, 1006], [176, 1023, 189, 1030]] as const;
+    const far: string[] = [];
+    let yard = 0;
+    let most = 0;
+    for (const [dx, dy] of [[0, -1], [1, -1], [-1, -1], [1, 0]] as const) for (let x = 124; x <= 192; x += 4) for (let y = 1022; y <= 1038; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[0] < 118 || at[0] > 205) continue;
+      yard++;
+      if (at[1] < 1031) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+      if (dx === 0 && at[0] < 189) most = Math.max(most, ...[Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))))]);
+    }
+    expect(yard).toBeGreaterThan(20);
+    console.log(`the lake hut's yard from the path: ${yard} stops, the furthest ${most.toFixed(1)} px from the table, the step and the post`);
+    // over the 16 px of the rule until the piece is parted: decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md
+    expect(most).toBeLessThan(23);
+    // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
+    let meadow = 0;
+    for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[1] < 986 || at[1] > 1030) continue;
+      meadow++;
+      if (at[0] - 14 < 205) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+    }
+    expect(meadow).toBeGreaterThan(6);
+    expect(far).toEqual([]);
+  });
+
+  test('nothing a player uses lies in the yard of the hut by the lake, and what lies round it is stood at as before', () => {
+    // its four tiles were shut until 27.12 (v0.1.22): the door, the table and the lamp are drawn there and nothing of the map stands there
+    const YARD = [[2, 20], [3, 20], [2, 21], [3, 21]] as const;
+    type Thing = { x: number; y: number; w?: number; h?: number; id?: string; kind?: string };
+    const m = b.map as unknown as { props: Thing[]; slots: Thing[]; stones: { spots: Thing[] }; creatures: { spots: Thing[] }; spawn: Thing };
+    const things = [...m.props, ...m.slots, ...m.stones.spots, ...m.creatures.spots, m.spawn];
+    const name = (t: Thing): string => `${t.id ?? t.kind ?? 'spawn'} ${t.x},${t.y}`;
+    const on = (t: Thing, x: number, y: number): boolean => x >= t.x && x < t.x + (t.w ?? 1) && y >= t.y && y < t.y + (t.h ?? 1);
+    expect(things.filter((t) => YARD.some(([x, y]) => on(t, x, y))).map(name)).toEqual([]);
+    for (const [x, y] of YARD) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+    const round = things.filter((t) => t.x >= 1 && t.x <= 5 && t.y >= 19 && t.y <= 22 && walkable(t.x, t.y, whole.player));
+    expect(round.length).toBeGreaterThan(2);
+    const open: Open = (x, y, from) => ground.open(landOf(whole), x, y, from);
+    const stood = (t: Thing): boolean => Array.from({ length: 256 }, (_, i) => boxFree(t.x * 64 + 2 + 4 * (i % 16), t.y * 64 + 2 + 4 * Math.floor(i / 16), open, lines)).some(Boolean);
+    expect(round.filter((t) => !stood(t)).map(name)).toEqual([]);
+  });
+
   test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
@@ -186,7 +245,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    expect(rimmed.length).toBe(6);
+    expect(rimmed.length).toBe(8);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {

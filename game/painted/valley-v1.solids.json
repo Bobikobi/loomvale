@@ -222,7 +222,7 @@
    "line": "ruin-fall-mid"
   },
   {
-   "at": [1400, 573],
+   "at": [1398, 560],
    "line": "ruin-stones-west"
   },
   {
@@ -304,6 +304,10 @@
   {
    "at": [183, 1028],
    "line": "west-hut-lamp"
+  },
+  {
+   "at": [172, 992],
+   "line": "west-hut-fence"
   }
  ],
  "pieces": {
