@@ -1808,7 +1808,7 @@ export class WorldScene extends Phaser.Scene {
     this.signBoards.clear();
     // TRIAL (track #132), never landed: `?inklay` lays a few things a hand takes on the grass by the camp, for the stills
     if (new URLSearchParams(window.location.search).has('inklay')) {
-      for (const [item, tx, ty] of [['core/bandage', 18.5, 18.6], ['core/trowel', 16.6, 19.4], ['core/whole-bowl', 19.5, 19.2], ['core/satchel', 16.4, 19.1], ['core/berry', 19.6, 18.1], ['core/stone-blade', 18.5, 19.5], ['core/walking-staff', 16.5, 17.7]] as const) {
+      for (const [item, tx, ty] of [['core/bandage', 18.5, 18.6], ['core/trowel', 16.6, 19.4], ['core/whole-bowl', 19.5, 19.2], ['core/satchel', 16.4, 19.1], ['core/berry', 19.6, 18.1], ['core/stone-blade', 18.5, 19.5], ['core/walking-staff', 16.5, 17.7], ['core/bandage', 15.7, 18.6]] as const) {
         const ref = this.b.items[item]?.sprite;
         const info = ref ? this.b.sprites[ref] : undefined;
         if (!ref || !info) continue;
