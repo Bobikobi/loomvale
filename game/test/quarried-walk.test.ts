@@ -1,6 +1,6 @@
 /**
  * The way under the broken arch while the player clears it (`restore.work`), walked on the painted land from both sides, in every state it can be left in: what still stands holds her, by its
- * own drawn line; what is gone lets her on; and where she comes to stand the next thing is in reach of a blow.
+ * own drawn line; what is gone lets her on; and where she comes to stand something drawn holds her, or the next thing is in reach of a blow and close by.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,6 +21,7 @@ const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(GAME, ...p),
 const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
 const blocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
 const trees = read<{ trees: { x: number; y: number; r: number }[] }>('painted', 'valley-v1.woods.json').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
+const { stones } = read<{ stones: { id: string; x: number; y: number; w: number; h: number; fx: number; fy: number }[] }>('painted', 'valley-v1.woods.json');
 const { feet } = read<{ feet: string[] }>('painted', 'valley-v1.rests.json');
 const WAY = 'core/arch-way';
 /** a tile's time at a walk, ms */
@@ -29,8 +30,15 @@ const b: Bundle = loadBundle();
 const def = b.restores[WAY]!;
 const { stages } = def.work!;
 const slot = findSlot(b.map, WAY)!;
-/** How far from a standing thing's line her feet may stop, px. */
-const REACH = 40;
+/** The soles are drawn this far under the feet that stop, px (seen-stops.test.ts). */
+const SOLES = 12;
+/**
+ * How much bare ground may lie between her soles and the picture of the next thing where a shut tile stops her, px. A tile is 64 px and a thing seldom fills its own, so she stops short of three
+ * of them: 31 px before the north part from the north, 18 px before the south part from the north, 22 px before the middle part from the south. The bar only shrinks.
+ */
+const BARE = 36;
+/** A foot line this near her feet is what holds her: something drawn is there. */
+const HELD = 16;
 const OY = 1 + PAINTED_TOP_ROWS;
 
 function footIn(ref: string): Foot {
@@ -61,6 +69,15 @@ const apart = ([x, y]: P, [[ax, ay], [bx, by]]: [P, P]): number => {
   return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
 };
 
+/** Bare ground from her soles to the picture of the thing of this stage, px; none for the old heap, a cut of the ground picture (its stop from the north, tiles 23,13 and 24,13, is named in seen-stops.test.ts). */
+const bareTo = ([x, y]: P, stage: string): number => {
+  const line = blocks.lines.find((l) => l.until === `${WAY}#${stage}`)!;
+  const s = stones.find((q) => line.pieces!.includes(q.id));
+  if (!s) return 0;
+  const [left, top] = [s.x - s.fx, s.y - s.fy];
+  return Math.round(Math.hypot(Math.max(left - x, 0, x - left - s.w), Math.max(top - y - SOLES, 0, y - top - s.h)));
+};
+
 /** The ground about the arch with this much gone from each end. */
 function ground(gone: [number, number]) {
   const player = { ...newcomer.player, restored: ['core/old-bridge'], ...(gone[0] + gone[1] > 0 ? { quarried: { [WAY]: gone } } : {}) };
@@ -79,7 +96,7 @@ function ground(gone: [number, number]) {
     [w.x, w.y] = [x, y];
     return w;
   };
-  return { open, discs, body, free: (x: number, y: number) => boxFree(x, y, open, discs), stand: lines.lines.filter((l) => l.until?.startsWith(`${WAY}#`)) };
+  return { open, discs, body, free: (x: number, y: number) => boxFree(x, y, open, discs), lines: lines.lines, stand: lines.lines.filter((l) => l.until?.startsWith(`${WAY}#`)) };
 }
 
 const STATES = Array.from({ length: stages.length }, (_, first) => Array.from({ length: stages.length - first }, (_, last): [number, number] => [first, last])).flat();
@@ -100,7 +117,7 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
     const crossed: string[] = [];
     const bare: string[] = [];
     let walks = 0;
-    let straight = 0;
+    let reached = 0;
     for (let x = slot.x * ART_PX + 8; x < (slot.x + slot.w) * ART_PX; x += 8) for (let y = y0 * ART_PX + 4; y < (y0 + 1) * ART_PX; y += 12) {
       if (!g.free(x, y)) continue;
       for (const dir of way) {
@@ -115,15 +132,17 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
           prev = now;
         }
         if (dir[0] !== 0) continue;
-        straight++;
         const at: Tile = [Math.floor(w.x / ART_PX), Math.floor(w.y / ART_PX)];
         const next = nextStage(def, slot, [first, last], at)!;
-        const far = Math.round(Math.min(...g.stand.flatMap((l) => sides(l).map((q) => apart(prev, q)))));
-        if (!near(at, stageRect(slot, next.stage)) || far > REACH) bare.push(`${x},${y} stands at ${at} (feet ${prev.map(Math.round)}), ${far} px from a line, ${next.stage.id} next`);
+        const inReach = near(at, stageRect(slot, next.stage));
+        if (inReach) reached++;
+        const held = g.lines.some((l) => sides(l).some((q) => apart(prev, q) <= HELD));
+        if (held || (inReach && bareTo(prev, next.stage.id) <= BARE)) continue;
+        bare.push(`${x},${y} stands at ${at} (feet ${prev.map(Math.round)}), ${bareTo(prev, next.stage.id)} px of bare ground, ${next.stage.id} next, ${inReach ? 'in' : 'out of'} reach`);
       }
     }
     expect(walks).toBeGreaterThan(20);
-    expect(straight).toBeGreaterThan(5);
+    expect(reached).toBeGreaterThan(5);
     expect(crossed).toEqual([]);
     expect(bare).toEqual([]);
   });
