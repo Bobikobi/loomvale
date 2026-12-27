@@ -47,11 +47,11 @@ function refused(x: number, y: number, x0: number, y0: number, open: Open, openT
     const lowSide = (axis === 0 ? x0 : y0) < high[axis] * 64;
     found.add((lowSide ? [low, high] : [high, low]).map((t) => t.join(',')).join('>'));
   };
-  // the step she is about to take, then the seams inside the box (`boxFree`)
-  const was = [Math.floor(x0 / 64), Math.floor(y0 / 64)] as const;
+  // the step into a column or a row her box did not cover yet (one behind her is no edge she is held against), then the seams inside the box (`boxFree`)
+  const [had, hadRows] = [span(x0, BODY_BOX.w / 2), span(y0, BODY_BOX.h / 2)];
   for (const tx of xs) for (const ty of ys) {
-    if (x !== x0 && tx !== was[0]) ask([tx, ty], [tx - Math.sign(x - x0), ty]);
-    if (y !== y0 && ty !== was[1]) ask([tx, ty], [tx, ty - Math.sign(y - y0)]);
+    if (!had.includes(tx)) ask([tx, ty], [tx - Math.sign(x - x0), ty]);
+    if (!hadRows.includes(ty)) ask([tx, ty], [tx, ty - Math.sign(y - y0)]);
     if (tx > xs[0]!) ask([tx, ty], [tx - 1, ty]);
     if (ty > ys[0]!) ask([tx, ty], [tx, ty - 1]);
   }
@@ -192,7 +192,7 @@ test('no edge between two open tiles holds her with nothing drawn at the soles b
   const named = Object.values(BARE).flat();
   expect(new Set(named).size, 'an edge is named once').toBe(named.length);
   const now = [...found.bare.keys()];
-  console.log(`held edges between open tiles: ${found.bare.size} bare, ${found.seen.size} drawn\n${text(found.bare)}\nthe drawn ones nearest the bar:\n${text(new Map([...found.seen].sort((p, q) => q[1].gap - p[1].gap).slice(0, 8)))}`);
+  console.log(`held edges between open tiles: ${found.bare.size} bare, ${found.seen.size} drawn\n${text(found.bare)}\nthe drawn ones:\n${text(found.seen)}`);
   expect({ bare: now.filter((e) => !named.includes(e)).sort(), mended: named.filter((e) => !now.includes(e)).sort() }, 'bare: draw the edge where she is held, or move it to where the drawing is; mended: take the edge off the list')
     .toEqual({ bare: [], mended: [] });
 });
@@ -204,6 +204,11 @@ test('a level edge on a bare floor is found from both sides, and one with its ba
   expect(refused(32, 60, 32, 56, open, openTile), 'held from above').toEqual(['0,0>0,1']);
   expect(refused(32, 68, 32, 72, open, openTile), 'held from below').toEqual(['0,1>0,0']);
   expect(refused(32, 36, 32, 32, open, openTile), 'no edge in the middle of a tile').toEqual([]);
+  // a row of open tiles with two refused steps: -1 into 0 lies behind a walk to the right, 1 into 2 ahead of it
+  const row: Open = (x, _, from) => !(x === 0 && from[0] === -1) && !(x === 2 && from[0] === 1);
+  const rowTile = (x: number, y: number): boolean => y === 0 && x >= -1 && x <= 2;
+  expect(refused(74, 32, 70, 32, row, rowTile), 'her box over two tiles, the refused step behind her').toEqual([]);
+  expect(refused(116, 32, 112, 32, row, rowTile), 'the refused step ahead of her').toEqual(['1,0>2,0']);
   expect(gapAt(32, 56, [], () => false), 'nothing drawn').toBeGreaterThan(SEEN);
   // the bank drawn 10 px under her sole
   expect(gapAt(32, 56, [], (_, dy) => dy >= 10)).toBe(10);
