@@ -39,7 +39,9 @@ const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx 
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
 const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(([x, y]) => `${x},${y}`));
-const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
+/** opened in the map after the painting's cells were written: the ground before the town's notice board, and the way from there past the fire bowl to the square */
+const openedSince = new Set(['14,7', '17,7']);
+const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
@@ -544,7 +546,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
     // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
     const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
-    const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
+    // behind the town's notice board, between Maru's house and the shut tile 15,6: her body's own ground (body-ground.json), and the board ends it
+    const behindBoard = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 14 && y === 6; };
+    const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p) && !behindBoard(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);

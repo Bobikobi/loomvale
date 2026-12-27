@@ -65,7 +65,7 @@ const SEEN = 16;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the town as the map has it: it waits for the new town': [
-    '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
+    '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
   'the painting ends there': ['0,12', '0,13', '39,15', '39,16', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],

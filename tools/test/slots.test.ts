@@ -60,7 +60,9 @@ describe('mapSlots', () => {
     expect(Math.abs(maru[0] - 13) + Math.abs(maru[1] - 7)).toBe(1);
     expect(walkable(maru[0], maru[1], view)).toBe(false);
     expect(walkable(13, 7, view)).toBe(true);
-    expect(walkable(13, 8, view)).toBe(true);
+    // come to from the side: the tile under the step is the town wall's (DECISIONS 2026-12-27)
+    expect(walkable(14, 7, view)).toBe(true);
+    expect(walkable(13, 8, view)).toBe(false);
     expect(walkable(13, 6, view)).toBe(false);
   });
 });

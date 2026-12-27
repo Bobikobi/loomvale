@@ -10,6 +10,10 @@
  },
  "ground": [
   {
+   "at": [785, 230],
+   "line": "town-wall-west"
+  },
+  {
    "at": [1890, 546],
    "line": "water-3"
   },
