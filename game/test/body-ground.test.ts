@@ -171,20 +171,27 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
   });
 
-  test('a body on a cut tile that is told on neither of its sides is told again in no time', () => {
-    let worst = 0;
-    for (const [x, y] of cuts as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && Math.max(Math.abs(ax - x), Math.abs(ay - y)) === 3)) {
-      // the best of five, so a pause of the machine is not read as the search's own time
-      let best = Infinity;
-      for (let n = 0; n < 5; n++) {
-        const t = performance.now();
-        for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
-        best = Math.min(best, (performance.now() - t) / 20);
+  test('a body on a cut tile that is told on neither of its sides, or over the water of another bank, is told again in no time', () => {
+    const worstOf = (tiles: readonly (readonly number[])[], reach: readonly number[]): number => {
+      let worst = 0;
+      for (const [x, y] of tiles as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && reach.includes(Math.max(Math.abs(ax - x), Math.abs(ay - y))))) {
+        // the best of five, so a pause of the machine is not read as the search's own time
+        let best = Infinity;
+        for (let n = 0; n < 5; n++) {
+          const t = performance.now();
+          for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
+          best = Math.min(best, (performance.now() - t) / 20);
+        }
+        worst = Math.max(worst, best);
       }
-      worst = Math.max(worst, best);
-    }
-    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${worst.toFixed(3)} ms at the worst`);
-    expect(worst).toBeLessThan(0.5);
+      return worst;
+    };
+    const neither = worstOf(cuts, [3]);
+    // where her box leans over another bank's water no way leads to its tiles, and the whole reach is searched before that is known
+    const bank = worstOf([...leant].map((id) => id.split(',').map(Number)), [1, 2, 3]);
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${neither.toFixed(3)} ms, over another bank ${bank.toFixed(3)} ms at the worst`);
+    expect(neither).toBeLessThan(0.5);
+    expect(bank).toBeLessThan(0.5);
   });
 
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {

@@ -377,7 +377,7 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['38,31', [2416, 1988], [['right', 2439, '38,31'], ['left', 2416, '37,31']]],
   ['38,31', [2436, 2072], [['up', 2003, '38,31'], ['down', 2072, '38,32']]],
   ['38,32', [2416, 2052], [['right', 2475, '38,32'], ['left', 2416, '37,32']]],
-  ['38,32', [2436, 2136], [['up', 2067, '38,32'], ['down', 2136, '38,33']]],
+  ['38,32', [2436, 2118], [['up', 2067, '38,32'], ['down', 2118, '38,33']]],
   // the terraces' rim, up to it from below through the open tiles it runs in
   ['36,11', [2332, 690], [['down', 712, '36,11'], ['up', 690, '36,10']]],
   ['36,12', [2288, 780], [['right', 2304, '36,12'], ['left', 2288, '35,12']]],
@@ -575,7 +575,8 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (walkable(x + dx, y + dy, at) && goes(x, y, x + dx, y + dy)) led.add(`${x + dx},${y + dy}`);
   }
   const past = new Set<string>();
-  const rims = new Set(named.cut.map((c) => c.join(',')));
+  // an open tile with no way onto it in the map (the grass tongue by the knoll) is stood on from the bank, and she is told there (`told`)
+  const rims = new Set([...named.cut.map((c) => c.join(',')), ...named.told.map(([x, y]) => `${x},${y}`)]);
   const stood = new Set<string>();
   for (let y = 0; y < b.map.height * 64; y += 4) for (let x = 0; x < b.map.width * 64; x += 4) if (ground.reached(x, y)) {
     const id = `${Math.floor(x / 64)},${Math.floor(y / 64)}`;

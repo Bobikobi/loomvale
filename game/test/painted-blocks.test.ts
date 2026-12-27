@@ -806,7 +806,7 @@ describe('what the walk tests left unjudged', () => {
   // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
   // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
   // 25.12: a start in a narrow channel is judged like any other: all seven keep the pace, the passage behind the small house (house-85) with them. 4 exempt are left, and the bridge's by name.
-  // 27.12: the knoll's cliff is a closed ring (its starts lie inside it) and the slab's north side runs out of the picture at its east end: 6 and 1, where there were 4.
+  // 27.12: the knoll's cliff is a closed ring (its starts lie inside it) and the slab's north side runs out of the picture at its east end: 6 and 1, where there were 4; with the ruin's pocket below 12.
   // 27.12: 9 inside a ring: the tiles west and north of ruin-ring-pocket are walked on now, so five starts inside the pocket are no longer stopped by a tile first; and one at the east end of moor-wall-one, where the picture ends.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
@@ -814,7 +814,7 @@ describe('what the walk tests left unjudged', () => {
     const { candidates, judged, inside, corner, scene, river } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(10);
+    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(12);
     // starts behind a wall, on ground no walk comes to
     expect(tally.slide.behind.sort()).toEqual(['hut-walls -1,-1', 'hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the

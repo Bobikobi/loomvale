@@ -144,10 +144,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       continue;
     }
     const beside = all.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
-    // water that touches land by its corners alone is told on those
-    const groups = beside[0] || !isGap(b, x, y) ? beside : all;
-    if (!groups[0]) continue;
     const both = cut.some((t) => same(t, [x, y]));
+    // water that touches land by its corners alone is told on those, and a tile a wall cuts may have its second side at a corner
+    const groups = both ? (beside.length > 1 ? beside : all) : beside[0] || !isGap(b, x, y) ? beside : all;
+    if (!groups[0]) continue;
     if (both) sides.set(key(x, y), groups);
     rings.set(key(x, y), both ? groups.flat() : groups[0]);
   }
