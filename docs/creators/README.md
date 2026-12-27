@@ -203,7 +203,25 @@ Run `pnpm check`. It passes with the core's reed picture, and a warning says tha
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
 ```
 
-Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`. Then paint the dark edge every sprite wears, and check again:
+A picture you drew at 64x64 needs no enlarging: the importer keeps it pixel for pixel, and takes a plain background off. A larger picture, from an AI tool or enlarged, is brought down to the grid. The importer prints what it took yours for when that was not certain; `--blocks=1` says it is drawn at its own size, `--blocks=8` that it is enlarged and each of its blocks is 8 pixels wide.
+
+Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`.
+
+Every drawing also says what it sounds like, in `content/kit/<your-handle>/sounds.json` ([SOUNDS.md](SOUNDS.md)). This one is ready to use:
+
+```json
+{
+  "$schema": "../../../schema/json/sounds.schema.json",
+  "format": 1,
+  "type": "sounds",
+  "id": "<your-handle>/sounds",
+  "title": "What the whistle sounds like",
+  "creator": "<your-handle>",
+  "sounds": { "items/reed-whistle": { "acted": "sfx:pickup", "falls": "sfx:drop" } }
+}
+```
+
+Then paint the dark edge every sprite wears, and check again:
 
 ```bash
 pnpm kit:ink content/kit/<your-handle>

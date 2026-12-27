@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
+import { speckProblem } from '../src/check.js';
 import { importSprite, paletteColourAt } from '../src/kit/import.js';
-import { CORE_PALETTE, hexToRgb } from '../src/kit/palette.js';
+import { CORE_PALETTE, hexToRgb, paletteWithRamps } from '../src/kit/palette.js';
 
 type Pixel = readonly [number, number, number] | null;
 
@@ -187,6 +188,121 @@ function nearestPreview(image: PNG, scale: number): Buffer {
   }
   return PNG.sync.write(preview);
 }
+
+/**
+ * A drawing made at its own size, as a person draws it in a pixel editor: a slanted pipe in bands of shade with a dark edge, and a
+ * spark of 4 pixels beside it (smaller than the specks the fitter drops from a generated picture). Palette colours, clear background.
+ */
+function handDrawing(background: readonly [number, number, number] | null = null): PNG {
+  const image = new PNG({ width: 64, height: 64 });
+  const put = (x: number, y: number, c: readonly [number, number, number] | null): void => {
+    image.data.set(c === null ? [0, 0, 0, 0] : [...c, 255], (y * 64 + x) * 4);
+  };
+  const shade = [0, 13, 9, 8].map((index) => hexToRgb(CORE_PALETTE[index] ?? '#000000'));
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const along = x - y;
+      const across = x + y - 63;
+      let color = background;
+      if (Math.abs(across) <= 9 && Math.abs(along) <= 41) {
+        const edge = Math.abs(across) >= 8 || Math.abs(along) >= 39;
+        color = shade[edge ? 0 : across < -3 ? 1 : across < 3 ? 2 : 3] ?? null;
+      }
+      if (x >= 11 && x < 13 && y >= 13 && y < 15) color = shade[2] ?? null;
+      put(x, y, color);
+    }
+  }
+  return image;
+}
+
+function enlarge(image: PNG, by: number): PNG {
+  const out = new PNG({ width: image.width * by, height: image.height * by });
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const from = (Math.floor(y / by) * image.width + Math.floor(x / by)) * 4;
+      out.data.set(image.data.subarray(from, from + 4), (y * out.width + x) * 4);
+    }
+  }
+  return out;
+}
+
+const own = { width: 64, height: 64, palette: CORE_PALETTE };
+
+describe('a picture already on the grid (a drawing made at its own size was destroyed, 27.12)', () => {
+  test('comes in pixel for pixel, a spark of 4 pixels too, and says what it took it for', () => {
+    const drawing = handDrawing();
+    const result = importSprite(PNG.sync.write(drawing), own);
+
+    expect(decodedPixels(decode(result.png))).toEqual(decodedPixels(drawing));
+    expect(result.grid).toBe(1);
+    expect(result.note).toContain('--blocks=');
+  });
+
+  test('on a plain background loses the background and nothing else', () => {
+    const result = importSprite(PNG.sync.write(handDrawing([255, 0, 255])), own);
+
+    expect(decodedPixels(decode(result.png))).toEqual(decodedPixels(handDrawing()));
+  });
+
+  test('drawn smaller than its frame keeps its size', () => {
+    const result = importSprite(PNG.sync.write(handDrawing()), { width: 128, height: 128, palette: CORE_PALETTE });
+
+    expect(result.grid).toBe(1);
+    expect(result.logical).toEqual(importSprite(PNG.sync.write(handDrawing()), own).logical);
+  });
+
+  test('a strip of frames drawn at its own size keeps every frame where it was drawn', () => {
+    const one = handDrawing();
+    const strip = new PNG({ width: 128, height: 64 });
+    for (const left of [0, 64]) PNG.bitblt(one, strip, 0, 0, 64, 64, left, 0);
+    const result = importSprite(PNG.sync.write(strip), { ...own, frames: 2 });
+
+    expect(decodedPixels(decode(result.png))).toEqual(decodedPixels(strip));
+  });
+
+  test('enlarged, comes in by its blocks as before', () => {
+    const result = importSprite(PNG.sync.write(enlarge(handDrawing(), 8)), own);
+
+    expect(result.grid).toBe(8);
+    expect(result.logical).toEqual(importSprite(PNG.sync.write(handDrawing()), own).logical);
+    expect(result.note).toBeUndefined();
+  });
+
+  test('enlarged but no bigger than its frame, comes in by its blocks, says so, and --blocks=1 keeps every pixel', () => {
+    const small = PNG.sync.write(enlarge(handDrawing(), 2));
+    const source = { width: 128, height: 128, palette: CORE_PALETTE };
+
+    // 2x2 blocks are under the fitter's smallest: every pixel is kept, which looks the same as what was sent
+    expect(importSprite(small, source).grid).toBe(1);
+    const four = PNG.sync.write(enlarge(originalPng(), 4));
+    const taken = importSprite(four, { width: 64, height: 64, palette: CORE_PALETTE });
+    expect([taken.grid, taken.logical]).toEqual([4, [12, 12]]);
+    expect(taken.note).toContain('--blocks=1');
+    expect(importSprite(four, { width: 64, height: 64, palette: CORE_PALETTE, blocks: 1 }).logical).toEqual([48, 48]);
+  });
+
+  test('a drawing shrunk to a speck is named by the check, the whole drawing is not', () => {
+    const entry = { w: 64, h: 64, density: 4, frames: 1 };
+    const speck = new PNG({ width: 64, height: 64 });
+    speck.data.fill(0);
+    for (let y = 27; y < 36; y += 1) for (let x = 28; x < 36; x += 1) speck.data.set([27, 26, 46, 255], (y * 64 + x) * 4);
+
+    expect(speckProblem('items/reed-whistle', entry, speck)).toContain('--blocks=1');
+    expect(speckProblem('items/reed-whistle', entry, handDrawing())).toBeUndefined();
+    expect(speckProblem('props/pebble', entry, speck)).toBeUndefined();
+  });
+
+  // pictures of the kit that came through the importer (kit:gen), fed back to it
+  test.each(['bandage', 'branch', 'berry'])('the kit\'s %s comes back byte for byte', (name) => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'content', 'kit', 'core');
+    const kit = JSON.parse(readFileSync(join(root, 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, { file: string; ramps?: string[] }> } };
+    const entry = kit.kit.sprites[`items/${name}`];
+    const bytes = readFileSync(join(root, entry?.file ?? ''));
+    const result = importSprite(bytes, { width: 64, height: 64, palette: paletteWithRamps(entry?.ramps ?? []) });
+
+    expect(result.png.equals(bytes)).toBe(true);
+  });
+});
 
 describe('importSprite', () => {
   test('dither alternates the two nearest colours only for a colour between them', () => {
@@ -463,6 +579,13 @@ describe('a gap the drawing encloses, left in the key colour', () => {
   });
 });
 
+/** The 12 by 12 test sprite as a picture, at one pixel a pixel. */
+function originalPng(): PNG {
+  const image = new PNG({ width: 12, height: 12 });
+  originalSprite().forEach((color, index) => image.data.set(color === null ? [0, 0, 0, 0] : [...color, 255], index * 4));
+  return image;
+}
+
 describe('the kit:import command', () => {
   test('makes the folder of the picture it writes, as a first picture of a new kit needs', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kit-import-'));
@@ -471,6 +594,9 @@ describe('the kit:import command', () => {
       const out = join(dir, 'kit', 'items', 'out.png');
       const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'kit', 'import.ts');
       execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16'], { stdio: 'pipe' });
+      expect(PNG.sync.read(readFileSync(out)).width).toBe(16);
+      // the named option may stand anywhere after the picture, and the positions of the others do not move
+      execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16', '--blocks=8'], { stdio: 'pipe' });
       expect(PNG.sync.read(readFileSync(out)).width).toBe(16);
     } finally {
       rmSync(dir, { recursive: true, force: true });
