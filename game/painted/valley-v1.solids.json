@@ -296,6 +296,10 @@
   {
    "at": [183, 1028],
    "line": "west-hut-lamp"
+  },
+  {
+   "at": [172, 992],
+   "line": "west-hut-fence"
   }
  ],
  "pieces": {

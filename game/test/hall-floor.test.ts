@@ -143,7 +143,7 @@ test('from above nobody stands on the two leaning blocks of the north wall and i
       const w = new Walker();
       [w.x, w.y] = [x, 26 * ART_PX + 40];
       if (!boxFree(w.x, w.y, open, feet)) continue;
-      let pos: Tile = w.tile();
+      let pos: readonly [number, number] = w.tile();
       for (const dir of [[0, 1], aside, [0, 1], [0, -1]] as const) for (let f = 0; f < 30; f++) {
         const was = w.tile();
         const entered = w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, feet);
