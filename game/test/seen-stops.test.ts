@@ -598,7 +598,7 @@ const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
   'terr-rim-top': [16.6, 'the terrace\'s rim: judged by walked stills on 27.12, and it stays'],
 };
 /** Lines no held key ends at. */
-const NOT_HELD: readonly string[] = ['terr-L-top', 'terr-rim-bend', 'town-maru-house'];
+const NOT_HELD: readonly string[] = ['bridge-wing-north-west', 'ruin-stones-west', 'terr-L-top', 'terr-rim-bend', 'west-hut-lamp'];
 const toOutline = (x: number, y: number, outline: readonly (readonly [number, number])[]): number => {
   let [inside, near] = [false, Infinity];
   outline.forEach(([ax, ay], i) => {
