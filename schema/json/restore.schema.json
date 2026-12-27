@@ -979,7 +979,7 @@
             "stages": {
               "minItems": 1,
               "maxItems": 8,
-              "description": "What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone.",
+              "description": "What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -1021,11 +1021,6 @@
                     "maximum": 64,
                     "description": "How many tiles tall it lies.",
                     "type": "integer"
-                  },
-                  "opens": {
-                    "description": "Its tiles can be walked the moment it is gone. Left out: they open with the whole place, when the last thing has gone.",
-                    "const": true,
-                    "type": "boolean"
                   }
                 }
               }

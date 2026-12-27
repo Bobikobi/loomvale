@@ -1125,9 +1125,6 @@ export const WorkStage = Type.Object(
     y: Int(0, 63, 'Tiles from the top edge of the place\'s slot to where it lies.'),
     w: Int(1, 64, 'How many tiles wide it lies.'),
     h: Int(1, 64, 'How many tiles tall it lies.'),
-    opens: Type.Optional(
-      Type.Literal(true, { description: 'Its tiles can be walked the moment it is gone. Left out: they open with the whole place, when the last thing has gone.' }),
-    ),
   },
   { additionalProperties: false },
 );
@@ -1150,7 +1147,7 @@ export const RestoreWork = Type.Object(
       minItems: 1,
       maxItems: 8,
       description:
-        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone.',
+        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.',
     }),
   },
   { additionalProperties: false, description: 'The place is opened by the player\'s own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest\'s reward.' },

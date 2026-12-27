@@ -242,7 +242,7 @@ export interface WorldView {
 /**
  * Can a player stand on (x, y)? Ground and props, NPCs and built camp parts
  * block; a restored passable thing (a bridge) opens its tiles, and a place opened
- * by work opens some of them behind the work (`restore.work`). Resource nodes
+ * by work opens each tile as the last thing on it leaves (`restore.work`). Resource nodes
  * do not: a gathered rock opens the way, and one that grows back under the
  * player must never trap them. The game blocks a node only while it shows.
  * Solid nodes (trees) normally block grown or felled. With kitFeet, the tiles

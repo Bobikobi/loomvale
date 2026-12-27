@@ -38,13 +38,15 @@ export function stageRect(slot: Rect, st: WorkStageDef): Rect {
   return { x: slot.x + st.x, y: slot.y + st.y, w: st.w, h: st.h };
 }
 
-/** Whether (x, y) lies on something already gone whose tiles open with it. */
+/** Whether the last thing standing on (x, y) has gone: something of the place lay there, and nothing of it does now, in whatever order they went. */
 export function stageOpens(def: Worked, slot: Rect, gone: Quarried | undefined, x: number, y: number): boolean {
-  return goneStages(def, gone).some((st) => {
-    if (!st.opens) return false;
+  if (!gone) return false;
+  const left = goneStages(def, gone);
+  const here = (def.work?.stages ?? []).filter((st) => {
     const r = stageRect(slot, st);
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
   });
+  return here.length > 0 && here.every((st) => left.includes(st));
 }
 
 /** Tiles between a tile and a rectangle, the longer way of the two; 0 on it. */

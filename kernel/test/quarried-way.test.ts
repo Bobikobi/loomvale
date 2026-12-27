@@ -114,26 +114,30 @@ describe('by night', () => {
     expect(opened(r.events)).toBe(1);
   });
 
-  test('the ground opens behind the work: a row with its own stones, the last row and the whole way at the end', () => {
+  test('a tile opens with the last thing standing on it, never before and never after, in every order of the two sides', () => {
     const way = b.map.slots.find((s) => s.id === WAY)!;
-    const rows = (s: State): boolean[] => [1, 2, 3].map((dy) => open(s, way.x, way.y + dy) && open(s, way.x + 1, way.y + dy));
-    // one unit after another, each as the one before it ends
-    const next = (s: State): number => Math.max(night, s.player.busyUntil);
-    let s = game();
-    expect(rows(s)).toEqual([false, false, false]);
-    const seen: boolean[][] = [];
-    for (const at of four(north)) {
-      s = work(s, [at], next(s)).state;
-      seen.push(rows(s));
+    const { stages } = b.restores[WAY]!.work!;
+    // the tiles that are shut while everything stands: each has something of the way on it
+    const shut = Array.from({ length: way.w * way.h }, (_, i): Tile => [way.x + (i % way.w), way.y + Math.floor(i / way.w)]).filter(([x, y]) => !open(game(), x, y));
+    expect(shut.length).toBe(6);
+    const orders = Array.from({ length: 2 ** stages.length }, (_, n) => stages.map((_, k) => ((n >> k) & 1 ? south : north)));
+    const ends = new Set<string>();
+    for (const order of orders) {
+      let s = game();
+      for (const at of order) {
+        // one unit after another, each as the one before it ends
+        s = work(s, [at], Math.max(night, s.player.busyUntil)).state;
+        const gone = s.player.restored.includes(WAY) ? stages.map((st) => `${WAY}#${st.id}`) : clearedKeys(b.restores, s.player);
+        const stands = stages.filter((st) => !gone.includes(`${WAY}#${st.id}`));
+        for (const [x, y] of shut) {
+          const under = stands.some((st) => x >= way.x + st.x && x < way.x + st.x + st.w && y >= way.y + st.y && y < way.y + st.y + st.h);
+          expect(open(s, x, y), `${x},${y} with ${stands.map((st) => st.id).join(', ') || 'nothing'} standing`).toBe(!under);
+        }
+        ends.add(stands.map((st) => st.id).join());
+      }
     }
-    expect(seen).toEqual([[true, false, false], [true, true, false], [true, true, false], [true, true, true]]);
-    let t = game();
-    const back: boolean[][] = [];
-    for (const at of four(south)) {
-      t = work(t, [at], next(t)).state;
-      back.push(rows(t));
-    }
-    expect(back).toEqual([[false, false, false], [false, false, false], [false, true, false], [true, true, true]]);
+    // the orders are not one order said sixteen times
+    expect(ends.size).toBeGreaterThan(stages.length + 1);
   });
 
   test('a pick makes it faster and wears once, and the work trains digging by its own time', () => {
