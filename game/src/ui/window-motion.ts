@@ -249,13 +249,9 @@ function carryShade(box: HTMLElement, was: NonNullable<typeof gaveWay>): void {
   let unfollow = (): void => undefined;
   if (now === 'shade') {
     const r = box.getBoundingClientRect();
-    const held = was.hold === 'shade' || was.gone !== undefined;
-    parts.push(el(`wm-shade ${held ? 'wm-shade-held' : 'wm-shade-in'}`));
-    if (held) parts.push(el('wm-shade wm-shade-under'));
-    const place = (at: DOMRect): void => {
-      parts[0]!.setAttribute('style', holes([{ box: at }], { left: 0, top: 0 }));
-      parts[1]?.setAttribute('style', `inset:auto;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`);
-    };
+    const shade = el(`wm-shade ${was.hold === 'shade' || was.gone !== undefined ? 'wm-shade-held' : 'wm-shade-in'}`);
+    parts.push(shade);
+    const place = (at: DOMRect): void => shade.setAttribute('style', holes([{ box: at }], { left: 0, top: 0 }));
     place(r);
     box.classList.add('wm-shaded');
     unfollow = follow(box, () => place(box.getBoundingClientRect()));
@@ -282,7 +278,11 @@ export function windowOpened(layer: Layer): void {
     const box = boxOf(layer);
     // closed before it was dressed: the leftover keeps the frame it has
     if (!box?.isConnected || box.closest('.wm-leaving') || still()) return;
-    if (was) carryShade(box, was);
+    if (was) {
+      // it stands there whole from the first picture, and only its frame builds itself. The mark stays: taken off, the fade would start then
+      box.classList.add('wm-change');
+      carryShade(box, was);
+    }
     const pieces = piecesOf(getComputedStyle(box, '::after'));
     if (!pieces.length) return;
     framed.set(box, pieces);

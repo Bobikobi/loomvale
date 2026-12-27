@@ -135,6 +135,11 @@
     animation: wm-fade-in 90ms ease-out;
   }
 
+  /* one window for another: no picture between the two is without a window */
+  :root:not([data-motion='reduced']) .panel-layer > .panel.ui-window.wm-change {
+    animation: none;
+  }
+
   /* the world behind fades down and back instead of stepping */
   :root:not([data-motion='reduced']) #game canvas {
     transition: filter 160ms ease-out;
@@ -147,11 +152,6 @@
 
   :root:not([data-motion='reduced']) .wm-shade-out {
     animation: wm-fade-out 160ms ease-in forwards;
-  }
-
-  /* where the window itself comes in, the shade waits until the window covers the place */
-  :root:not([data-motion='reduced']) .wm-shade-under {
-    animation: wm-fade-out 70ms linear 90ms forwards;
   }
 
   :root:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,

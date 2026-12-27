@@ -163,12 +163,14 @@ describe('a window', () => {
     const go = (tab: string) => (all('.window-menu .window-entry') as unknown as PageElement[]).find((e) => e.textContent === tab)!.click();
     openBag(ui);
     // the first window opens over the bare valley: nothing to carry
-    expect(all('.wm-shade')).toEqual([]);
+    expect(all('.wm-shade, .wm-change')).toHaveLength(0);
     await settle();
     for (const [tab, shades] of [['Skills', ['wm-shade wm-shade-in']], ['Journal', ['wm-shade wm-shade-out']], ['Gear', []]] as const) {
       go(tab);
       await vi.advanceTimersByTimeAsync(20);
       expect([tab, (all('.wm-shade') as unknown as PageElement[]).map((e) => e.className)]).toEqual([tab, [...shades]]);
+      // it does not fade in: no picture of the change is without a window
+      expect(all('.panel.ui-window.wm-change')).toHaveLength(1);
       await settle();
       expect(all('.wm-shade, .wm-shaded')).toEqual([]);
     }

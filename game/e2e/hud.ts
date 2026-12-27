@@ -352,7 +352,7 @@ const LIGHT_AT_REST: Record<string, { canvas: string; shade: number }> = {
 /**
  * From tab to tab the world stays back: how much of its light comes through, round the window and where the window comes in, is read at every 10 ms of the
  * change, the page's animations held and set by hand, and it never passes what the two windows let through at rest. At rest each window has its own strength.
- * The film of 27.12 showed full daylight for 100 ms at each change.
+ * The new window stands whole from the first moment. The film of 27.12 showed full daylight for 100 ms at each change, the next one a picture with no window.
  */
 async function tabsKeepTheWorldBack(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
@@ -362,7 +362,7 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
   const ways = ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal'].map((tab) => [tab, 'strip']);
   ways.push(['Menu', 'menu'], ['Gear', 'bag'], ['Journal', 'journal'], ['Menu', 'menu'], ['Map', 'list'], ['Journal', 'journal'], ['Skills', 'strip'], ['Gear', 'bag']);
   for (const [tab, way] of ways as [string, string][]) {
-    const seen = await page.eval<{ before: number; after: number; most: number; at: number }>(`(async () => {
+    const seen = await page.eval<{ before: number; after: number; most: number; at: number; least: number; leastAt: number }>(`(async () => {
       const castBy = (box) => / 0px 0px 0px \\d{3,}/.test(getComputedStyle(box).boxShadow) ? 0.82 : 0;
       const opacity = (e) => Number(getComputedStyle(e).opacity);
       // the share of the world's light that comes through round the window, and in the place the window takes
@@ -377,8 +377,8 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
         let inside = through * (1 - opacity(box));
         for (const s of document.querySelectorAll('#ui > .panel-layer > .wm-shade')) {
           const left = 1 - 0.82 * opacity(s);
-          if (!s.classList.contains('wm-shade-under')) round *= left;
-          if (s.classList.contains('wm-shade-under') || s.classList.contains('wm-shade-out')) inside *= left;
+          round *= left;
+          if (s.classList.contains('wm-shade-out')) inside *= left;
         }
         return [round, full ? round : inside];
       };
@@ -393,20 +393,24 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
       light();
       const moving = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
       for (const a of moving) a.pause();
-      let most = 0, at = 0, after = 0;
+      let most = 0, at = 0, after = 0, least = 1, leastAt = 0;
       for (let t = 0; t <= 400; t += 10) {
         for (const a of moving) a.currentTime = t;
         const now = light();
         after = now[0];
+        const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
+        const there = box && box.getBoundingClientRect().width > 0 ? opacity(box) : 0;
+        if (there < least) { least = there; leastAt = t; }
         if (Math.max(...now) > most) { most = Math.max(...now); at = t; }
       }
       for (const a of moving) a.finish();
-      return { before, after, most, at };
+      return { before, after, most, at, least, leastAt };
     })()`);
     const share = (v: number): string => `${(100 * v).toFixed(0)}%`;
     if (seen.most > Math.max(seen.before, seen.after) + 0.01) {
       throw new Error(`to ${tab} by ${way}: ${share(seen.most)} of the world's light comes through ${seen.at} ms into the change, ${share(seen.before)} before it and ${share(seen.after)} after`);
     }
+    if (seen.least < 1) throw new Error(`to ${tab} by ${way}: the new window stands at ${share(seen.least)} ${seen.leastAt} ms into the change, and the old one is gone`);
     await sleep(400);
     const rest = await page.eval<{ canvas: string; shade: number; left: number }>(`(() => {
       const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
