@@ -82,7 +82,8 @@ function reach(start: readonly [number, number]): Set<string> {
 
 /** From the middle of a tile straight up or down until the body stops: how far from her lowest sole the nearest face foot of the plate then lies, and where she is. */
 function walkTo(open: Open, tx: number, ty: number, dy: 1 | -1): { gap: number; y: number } {
-  let [x, y] = middle(tx, ty);
+  const [x, start] = middle(tx, ty);
+  let y = start;
   expect(free(open, x, y), `${tx},${ty} stands free`).toBe(true);
   while (Math.abs(y - middle(tx, ty)[1]) < 4 * 64 && free(open, x, y + dy)) y += dy;
   // a disc stands FOOT_DRAWN over its drawn foot: from her sole to the drawing is the disc's own row (seen-stops.test.ts)
@@ -132,7 +133,8 @@ describe('the west meadow bank', () => {
   test('the lone tile at the west end of the bank is walked on up to the line, and she is told beside it, never on it', () => {
     const open = openOf(ground);
     // west along the lower ground: the tiles' seam, where nothing is drawn, held her at x 142
-    let [x, y] = middle(2, 11);
+    const [start, y] = middle(2, 11);
+    let x = start;
     while (free(open, x - 1, y)) x--;
     expect(x, 'on past the seam, to the drawn line').toBeLessThanOrEqual(138);
     expect(ground.told(x, y, [2, 11]).filter(([tx, ty]) => tx === 1 && ty === 11)).toEqual([]);
