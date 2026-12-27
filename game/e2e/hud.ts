@@ -358,6 +358,10 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
   await page.waitFor(`!!document.querySelector('#ui .window-menu .window-entry')`, 'the window strip', 10_000);
   await sleep(500);
+  // the first window has come to rest: below, a fade of the opening still running would be set back to its start, full daylight, and read as the change's
+  await page.waitFor(
+    `getComputedStyle(document.querySelector('#game canvas')).filter === '${LIGHT_AT_REST.Gear!.canvas}' && !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)`,
+    'the first window to come to rest', 15_000);
   // by the strip, then by a key, then by the menu's own list
   const ways = ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal'].map((tab) => [tab, 'strip']);
   ways.push(['Menu', 'menu'], ['Gear', 'bag'], ['Journal', 'journal'], ['Menu', 'menu'], ['Map', 'list'], ['Journal', 'journal'], ['Skills', 'strip'], ['Gear', 'bag']);
