@@ -14,7 +14,7 @@ import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type Fall, type RainDays } from './wet-core';
 import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
 import { WetGround } from './painted-wet-ground';
-import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
+import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, openBeside, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, darkUnder, patchKind, patchRegions, patchView, type WetWrite } from './wet-view-core';
 
@@ -399,7 +399,8 @@ export class PaintedWet {
   /** Whether a painting point (art px) is under a puddle's water, by the shape that is drawn. */
   pooled(x: number, y: number): boolean {
     if (!this.window.wet || !this.madeFor) return false;
-    for (const [x0, y0, x1, y1] of NO_PUDDLE[this.madeFor.scene] ?? []) if (x >= x0 && y >= y0 && x < x1 && y < y1) return false;
+    // under this share the shader draws no water there, however deep the low spot is
+    if (openBeside(NO_PUDDLE[this.madeFor.scene] ?? [], x, y) < 0.5) return false;
     return this.ground.pooled(x, y, this.waterAt, (ax, ay) => this.units.find((u) => ax >= u.x && ay >= u.y && ax < u.x + u.w && ay < u.y + u.h), this.scene.textures);
   }
 

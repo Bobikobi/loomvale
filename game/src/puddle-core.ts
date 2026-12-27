@@ -25,6 +25,8 @@ export const GROUND = {
   /** the shore wanders by this much where the ground is even */
   wander: 0.1,
 } as const;
+/** the widest the dry ground beside a rectangle that takes no puddle may be, art px (`dryMargin`) */
+export const DRY_MARGIN = 26;
 /** a point is under water from this depth */
 export const POOLED = 0.035;
 
@@ -81,6 +83,15 @@ float groundHigh(float near, float wide) {
 // how high the shore stands at a point: the water's depth is its low spot's water less this
 float shoreHigh(vec2 art, float high) {
   return high - (noise(art / 14.0 + 3.0) - 0.5) * ${f1(GROUND.wander)};
+}
+// how far (art px) the ground beside what takes no puddle stays dry too: uneven, so no shore follows the rectangle's side
+float dryMargin(vec2 art) {
+  return (noise(art / 9.0 + 7.3) * 0.6 + noise(art / 23.0 + 2.9) * 0.4) * ${f1(DRY_MARGIN)};
+}
+// the share of a point that may hold water by the rectangle \`r\`, its corners round
+float besideDry(vec2 art, vec4 r, float margin) {
+  vec2 d = max(r.xy - art, art - r.zw);
+  return smoothstep(-2.0, 8.0, length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - margin);
 }
 `;
 
@@ -177,6 +188,18 @@ export function spotWater(at: (x: number, y: number) => number, x: number, y: nu
   f = f * f * (3 - 2 * f);
   g = g * g * (3 - 2 * g);
   return ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) / 255;
+}
+
+/** The CPU's twin of the shader's `dryMargin` and `besideDry`, over all of a land's rectangles that take no puddle: the share of a point that may hold water, 0 to 1. */
+export function openBeside(rects: readonly (readonly [number, number, number, number])[], x: number, y: number): number {
+  const margin = (noise2(x / 9 + 7.3, y / 9 + 7.3) * 0.6 + noise2(x / 23 + 2.9, y / 23 + 2.9) * 0.4) * DRY_MARGIN;
+  let open = 1;
+  for (const [x0, y0, x1, y1] of rects) {
+    const [dx, dy] = [Math.max(x0 - x, x - x1), Math.max(y0 - y, y - y1)];
+    const t = clamp((Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - margin + 2) / 10, 0, 1);
+    open *= t * t * (3 - 2 * t);
+  }
+  return open;
 }
 
 export const waterDepth = (wet: number, x: number, y: number, high: number): number => wet + (noise2(x / 14 + 3, y / 14 + 3) - 0.5) * GROUND.wander - high;

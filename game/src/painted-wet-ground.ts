@@ -33,10 +33,9 @@ void main () {
   vec3 wide = wideAt(local);
   vec3 hue = mix(soft, wide, ${COLOUR_WIDE.toFixed(2)});
   float open = (1.0 - smoothstep(-0.06, 0.02, hue.g - hue.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * hue.g - hue.r - hue.b));
+  float margin = dryMargin(art);
   for (int k = 0; k < ${RECTS}; k++) {
-    vec4 r = uDry[k];
-    vec2 d = max(r.xy - art, art - r.zw);
-    open *= smoothstep(-2.0, 8.0, max(d.x, d.y));
+    open *= besideDry(art, uDry[k], margin);
   }
   gl_FragColor = bake(shoreHigh(art, groundHigh(dot(soft, luma), dot(wide, luma))), open, dot(here - near, luma));
 }

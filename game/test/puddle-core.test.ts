@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { COLOUR_WIDE, GRASS, GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, ROUND, WIDE, WetSoles, groundHeights, groundHigh, mirrorBox, mirrorCuts, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
-import { PATCH_ART } from '../src/wet-view-core';
+import { COLOUR_WIDE, GRASS, GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, ROUND, WIDE, WetSoles, groundHeights, groundHigh, mirrorBox, mirrorCuts, mirrored, openBeside, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
+import { NO_PUDDLE, PATCH_ART } from '../src/wet-view-core';
 
 const JOINT = groundHigh(0.3, 0.45);
 const SLAB = groundHigh(0.75, 0.6);
@@ -55,6 +55,35 @@ describe('where the water lies', () => {
   test('the spot reads its patches: full in the middle of full ones, none far from any', () => {
     expect(spotWater(() => 255, 500, 500)).toBeCloseTo(1);
     expect(spotWater((x) => (x > 100 ? 255 : 0), 500, 500)).toBe(0);
+  });
+
+  test('beside what takes no puddle no shore runs straight for more than 24 art px, were all the ground round it flooded, and none lies on it', () => {
+    // the bar and the old margin, a plain 8 px round the rectangle: 30 px beside the town's stairs, 27.12
+    const straightest = (open: (x: number, y: number) => number, [x0, y0, x1, y1]: readonly [number, number, number, number]): number => {
+      const P = 40;
+      const [w, h] = [x1 - x0 + 2 * P, y1 - y0 + 2 * P];
+      // water half a full low spot deep, by the painted shader's own rule
+      const wet = Uint8Array.from({ length: w * h }, (_, k) => {
+        const o = open(x0 - P + (k % w) + 0.5, y0 - P + Math.floor(k / w) + 0.5);
+        return 0.5 * o - (1 - o) > 0 ? 1 : 0;
+      });
+      let most = 0;
+      const walk = (n: number, m: number, at: (i: number, j: number) => number): void => {
+        for (let i = 1; i < n; i++) for (let j = 0, run = 0; j < m; j++) most = Math.max(most, (run = at(i, j) !== at(i - 1, j) ? run + 1 : 0));
+      };
+      walk(w, h, (i, j) => wet[j * w + i]!);
+      walk(h, w, (i, j) => wet[i * w + j]!);
+      return most;
+    };
+    for (const r of NO_PUDDLE['valley-v1']!) {
+      expect(straightest((x, y) => openBeside([r], x, y), r)).toBeLessThanOrEqual(24);
+      for (let x = r[0]; x <= r[2]; x += 3) for (let y = r[1]; y <= r[3]; y += 3) expect(openBeside([r], x, y)).toBeLessThan(0.2);
+      const plain = (x: number, y: number): number => {
+        const t = Math.max(0, Math.min(1, (Math.max(r[0] - x, x - r[2], r[1] - y, y - r[3]) + 2) / 10));
+        return t * t * (3 - 2 * t);
+      };
+      expect(straightest(plain, r)).toBeGreaterThan(24);
+    }
   });
 
   test('a bank drains: nothing beside water, all of it far from it', () => {
