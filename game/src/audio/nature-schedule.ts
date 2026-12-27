@@ -151,7 +151,7 @@ export const THUNDER_CHARGE = 0.5;
 export const STRIKE_DISTANCE = THUNDER_METRES;
 /** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
 export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
-/** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
+/** How bright a flash is inside a house; how loud its thunder is there is `THROUGH_WALLS` (thunder.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
 const SOUND_METRES_PER_SECOND = 343;
 const STRIKE_SLOT_MS = 55_000;
