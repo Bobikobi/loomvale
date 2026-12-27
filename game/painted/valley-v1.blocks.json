@@ -630,8 +630,8 @@
       "kind": "terrace wall",
       "height": 24,
       "r": 7,
-      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), traced along its base.",
-      "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
+      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), 11 px over its base, so that who walks up to it from below stops with the soles at its stones.",
+      "pts": [[2260, 556], [2275, 568], [2295, 581], [2310, 589], [2320, 595], [2336, 597], [2340, 604], [2362, 606], [2377, 613], [2392, 626], [2405, 636], [2432, 636], [2455, 633], [2482, 631]]
     },
     {
       "id": "ruin-ring",
