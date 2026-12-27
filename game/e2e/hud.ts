@@ -345,6 +345,7 @@ const LIGHT_AT_REST: Record<string, { canvas: string; shade: number }> = {
   Map: { canvas: 'none', shade: 0.82 },
   Settings: { canvas: 'none', shade: 0.82 },
   Skills: { canvas: 'none', shade: 0.82 },
+  Menu: { canvas: 'none', shade: 0.82 },
 };
 
 /**
@@ -356,7 +357,10 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
   await page.waitFor(`!!document.querySelector('#ui .window-menu .window-entry')`, 'the window strip', 10_000);
   await sleep(500);
-  for (const tab of ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal']) {
+  // by the strip, then by a key, then by the menu's own list
+  const ways = ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal'].map((tab) => [tab, 'strip']);
+  ways.push(['Menu', 'menu'], ['Gear', 'bag'], ['Journal', 'journal'], ['Menu', 'menu'], ['Map', 'list'], ['Journal', 'journal'], ['Skills', 'strip'], ['Gear', 'bag']);
+  for (const [tab, way] of ways as [string, string][]) {
     const seen = await page.eval<{ before: number; after: number; most: number; at: number }>(`(async () => {
       const castBy = (box) => / 0px 0px 0px \\d{3,}/.test(getComputedStyle(box).boxShadow) ? 0.82 : 0;
       const opacity = (e) => Number(getComputedStyle(e).opacity);
@@ -378,9 +382,12 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
         return [round, full ? round : inside];
       };
       const [before] = light();
-      const entry = [...document.querySelectorAll('#ui .window-menu:not([hidden]) .window-entry')].find((b) => b.textContent === ${JSON.stringify(tab)});
-      if (!entry || entry.disabled) throw new Error('no tab ${tab}');
-      entry.click();
+      const way = ${JSON.stringify(way)};
+      if (way === 'strip' || way === 'list') {
+        const entry = [...document.querySelectorAll(way === 'strip' ? '#ui .window-menu:not([hidden]) .window-entry' : '#ui .menu-list button')].find((b) => b.textContent === ${JSON.stringify(tab)});
+        if (!entry || entry.disabled) throw new Error('no entry ${tab}');
+        entry.click();
+      } else __game.ui.handle(way);
       await Promise.resolve();
       light();
       const moving = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
@@ -397,7 +404,7 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
     })()`);
     const share = (v: number): string => `${(100 * v).toFixed(0)}%`;
     if (seen.most > Math.max(seen.before, seen.after) + 0.01) {
-      throw new Error(`to ${tab}: ${share(seen.most)} of the world's light comes through ${seen.at} ms into the change, ${share(seen.before)} before it and ${share(seen.after)} after`);
+      throw new Error(`to ${tab} by ${way}: ${share(seen.most)} of the world's light comes through ${seen.at} ms into the change, ${share(seen.before)} before it and ${share(seen.after)} after`);
     }
     await sleep(400);
     const rest = await page.eval<{ canvas: string; shade: number; left: number }>(`(() => {

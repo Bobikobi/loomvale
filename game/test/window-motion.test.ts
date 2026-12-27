@@ -172,6 +172,16 @@ describe('a window', () => {
       await settle();
       expect(all('.wm-shade, .wm-shaded')).toEqual([]);
     }
+    // a key changes windows as the strip does, and a second change goes on from where the first one's shade was
+    go('Skills');
+    await settle();
+    ui.handle('journal');
+    await vi.advanceTimersByTimeAsync(60);
+    ui.handle('bag');
+    await vi.advanceTimersByTimeAsync(20);
+    expect((all('.wm-shade') as unknown as PageElement[]).map((e) => [e.className, e.getAttribute('style')])).toEqual([['wm-shade wm-shade-out', 'animation-delay:-60ms']]);
+    await settle();
+    expect(motionNodes()).toEqual([]);
     // closed in the middle of a change: the window leaves with its own shadow
     go('Skills');
     await vi.advanceTimersByTimeAsync(20);

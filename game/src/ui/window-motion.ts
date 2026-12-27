@@ -227,36 +227,50 @@ function dropLeaving(): void {
   leaving.clear();
 }
 
-/** Whether a window shades the world round itself (theme.css); a docked one dims the game's canvas instead (kit.css). */
-const shades = (box: HTMLElement): boolean => (box.parentNode as HTMLElement).classList.contains('panel-layer') && !box.classList.contains('dock-window');
+/** How a window holds the world back: a docked one dims the game's canvas (kit.css), any other shades all round itself (theme.css), a dialogue box does neither. */
+const holdOf = (box: HTMLElement): 'canvas' | 'shade' | undefined => {
+  if (!(box.parentNode as HTMLElement).classList.contains('panel-layer')) return undefined;
+  return box.classList.contains('dock-window') ? 'canvas' : 'shade';
+};
 
-/** The window that just gave way to another tab: whether it shaded the world. Undefined when the next window opens over the bare valley. */
-let gaveWay: boolean | undefined;
+/** The window that closed in this same turn: how it held the world back, and how long its own shade had been going, ms. Undefined over the bare valley. */
+let gaveWay: { hold: 'canvas' | 'shade'; gone?: number } | undefined;
 
-/** Takes the shade of a change of tab off a window; true when there was one. */
-function unshade(box: HTMLElement): boolean {
-  const parts = (box.parentNode as HTMLElement).querySelectorAll('.wm-shade');
-  for (const part of parts) part.remove();
-  box.classList.remove('wm-shaded');
-  return parts.length > 0;
-}
+/** What takes the shade of a change of window off it; it gives how long a shade on its way out had been going, ms. */
+const shaded = new WeakMap<HTMLElement, () => number | undefined>();
 
-/** One tab for another: the world behind goes from what the old window let through to what the new one does, and is never lighter on the way. */
-function carryShade(box: HTMLElement, was: boolean): void {
-  const now = shades(box);
-  if (!was && !now) return;
+/** One window for another: the world behind goes from what the old one let through to what the new one does, and is never lighter on the way. */
+function carryShade(box: HTMLElement, was: NonNullable<typeof gaveWay>): void {
+  const now = holdOf(box);
+  if (!now || (was.hold === 'canvas' && now === 'canvas' && was.gone === undefined)) return;
   const layer = box.parentNode as HTMLElement;
-  const round = (): string => holes([{ box: box.getBoundingClientRect() }], { left: 0, top: 0 });
-  if (now) {
+  const from = performance.now() - (was.gone ?? 0);
+  const parts: HTMLElement[] = [];
+  let unfollow = (): void => undefined;
+  if (now === 'shade') {
+    const r = box.getBoundingClientRect();
+    const held = was.hold === 'shade' || was.gone !== undefined;
+    parts.push(el(`wm-shade ${held ? 'wm-shade-held' : 'wm-shade-in'}`));
+    if (held) parts.push(el('wm-shade wm-shade-under'));
+    const place = (at: DOMRect): void => {
+      parts[0]!.setAttribute('style', holes([{ box: at }], { left: 0, top: 0 }));
+      parts[1]?.setAttribute('style', `inset:auto;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px`);
+    };
+    place(r);
     box.classList.add('wm-shaded');
-    const shade = el(`wm-shade ${was ? 'wm-shade-held' : 'wm-shade-in'}`, round());
-    layer.prepend(shade);
-    if (was) {
-      const r = box.getBoundingClientRect();
-      layer.prepend(el('wm-shade wm-shade-under', `inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`));
-    }
-  } else layer.prepend(el('wm-shade wm-shade-out'));
-  window.setTimeout(() => unshade(box), TIMING.shade);
+    unfollow = follow(box, () => place(box.getBoundingClientRect()));
+  } else parts.push(el('wm-shade wm-shade-out', was.gone ? `animation-delay:-${Math.round(was.gone)}ms` : ''));
+  for (const part of parts) layer.prepend(part);
+  const off = (): number | undefined => {
+    window.clearTimeout(timer);
+    unfollow();
+    for (const part of parts) part.remove();
+    box.classList.remove('wm-shaded');
+    shaded.delete(box);
+    return now === 'canvas' ? performance.now() - from : undefined;
+  };
+  const timer = window.setTimeout(off, Math.max(0, TIMING.shade - (was.gone ?? 0)));
+  shaded.set(box, off);
 }
 
 /** A layer went onto the page. The window is dressed once its content is in, before the first paint; no input waits. */
@@ -268,7 +282,7 @@ export function windowOpened(layer: Layer): void {
     const box = boxOf(layer);
     // closed before it was dressed: the leftover keeps the frame it has
     if (!box?.isConnected || box.closest('.wm-leaving') || still()) return;
-    if (was !== undefined) carryShade(box, was);
+    if (was) carryShade(box, was);
     const pieces = piecesOf(getComputedStyle(box, '::after'));
     if (!pieces.length) return;
     framed.set(box, pieces);
@@ -300,13 +314,14 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const box = boxOf(layer);
   if (!box) return false;
   passing.get(box)?.();
-  const shaded = unshade(box) || shades(box);
-  // one tab for another is a change of content, not a closing
-  if (!playClose) {
-    gaveWay = shaded;
-    // the new tab opens in the same turn, or none does
+  const gone = shaded.get(box)?.();
+  const hold = holdOf(box);
+  if (hold) {
+    gaveWay = { hold, gone };
+    // a window that takes its place, by the strip, a key or the menu, opens in the same turn
     window.setTimeout(() => { gaveWay = undefined; }, 0);
   }
+  // one tab for another is a change of content, not a closing
   if (!playClose || still()) return false;
   const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
   const pieces = box.classList.contains('wm-building') ? (framed.get(box) ?? []) : piecesOf(getComputedStyle(box, '::after'));
