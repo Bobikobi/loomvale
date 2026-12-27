@@ -2641,6 +2641,11 @@ export class PaintedMount {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
 
+  /** Every scene piece that draws a lamp (pieceIsLamp), for a list made once. */
+  lampPieces(): number[] {
+    return this.scene.objects.map((_, i) => i).filter((i) => this.pieceIsLamp(i));
+  }
+
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
   private lampHeads(): [number, number, number][] {
     return lampHeads(this.emitters, this.pictureIds, this.scene.objects);

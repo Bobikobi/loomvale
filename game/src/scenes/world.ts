@@ -1100,6 +1100,7 @@ export class WorldScene extends Phaser.Scene {
     this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
     // made here, behind the loading bar, and not at the first lit body of a played frame
     this.town = app.painted ? this.readTown() : undefined;
+    this.platePosts = new Set(app.painted?.lampPieces());
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -1127,6 +1128,7 @@ export class WorldScene extends Phaser.Scene {
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
     this.lampPosts.length = 0;
+    this.kitPosts = new Set();
     this.bowls.length = 0;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
@@ -1904,7 +1906,10 @@ export class WorldScene extends Phaser.Scene {
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
-        if (lamps.length > 0) this.lampPosts.push(img);
+        if (lamps.length > 0) {
+          this.lampPosts.push(img);
+          this.kitPosts?.add(img);
+        }
         const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
         if (bowl) this.bowls.push(bowl);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
@@ -7036,7 +7041,7 @@ export class WorldScene extends Phaser.Scene {
     const reached = bodiesInReach(near, [brief], POOL_ART);
     // a body of the town is no caster (bodyShare): it takes the ground's light, so without this a level's light would show on it
     const wild = new Set<Phaser.GameObjects.GameObject>(this.wild?.sprites() ?? []);
-    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0), lasting, POOL_ART));
+    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0 || this.kitPosts?.has(b.spr) === true), lasting, POOL_ART));
     return reached
       .filter((b) => !lit.has(b))
       // a flip turns the frame about its middle, a negative scale about the origin
@@ -7058,6 +7063,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** the town's tiles, read once from the map (town-bodies.ts) */
   private town: TownTiles | undefined;
+  /** the lamps' posts, listed as the scene is built: the kit's sprites and the painted land's pieces by their place. In the town they alone are lit in the pool, for their glass: without it a burning lamp looked switched off */
+  private kitPosts: Set<object> | undefined;
+  private platePosts: ReadonlySet<number> | undefined;
 
   private readTown(): TownTiles {
     const b = this.b as Bundle | undefined;
@@ -7080,7 +7088,7 @@ export class WorldScene extends Phaser.Scene {
   private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
-    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number })[] = [];
+    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number; bare: boolean })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
@@ -7092,16 +7100,18 @@ export class WorldScene extends Phaser.Scene {
     for (const spr of [this.player, ...beasts, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
-      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds
-      const share = this.bodyShare(spr, wild);
-      if (share <= 0) continue;
+      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; only a lamp's post stays, bare
+      const own = this.bodyShare(spr, wild);
+      const bare = own <= 0 && this.kitPosts?.has(spr) === true;
+      if (own <= 0 && !bare) continue;
+      const share = bare ? 1 : own;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
-      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share });
+      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share, bare });
     }
-    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share }) => {
+    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share, bare }) => {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
@@ -7109,8 +7119,8 @@ export class WorldScene extends Phaser.Scene {
       // the player's gait stands on its own ground row; every other sheet on its standing frame's
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
-      const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(share < 1 ? { share } : {}), ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      const covers = trees.has(p) || bare ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(share < 1 ? { share } : {}), ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) || bare ? { steady: true } : {}), ...(bare ? { bare } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -7130,7 +7140,9 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
-    const pieces = painted.pieceCasters(this.cameras.main.worldView).filter((p) => this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0);
+    const pieces = painted.pieceCasters(this.cameras.main.worldView)
+      .map((p) => ({ ...p, bare: this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) <= 0 }))
+      .filter((p) => !p.bare || this.platePosts?.has(p.i) === true);
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];
@@ -7144,7 +7156,7 @@ export class WorldScene extends Phaser.Scene {
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
       const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, built: painted.pieceIsBuilt(p.i), roots: painted.pieceIsRooted(p.i), post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, ...(p.bare ? { bare: true } : {}), by: p.spr, built: painted.pieceIsBuilt(p.i), roots: painted.pieceIsRooted(p.i), post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
     }
     return out;
   }

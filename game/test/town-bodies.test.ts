@@ -92,8 +92,9 @@ function standing(key: string, tx: number, ty: number) {
 function gathered(at: readonly [number, number], lever: boolean, wild?: object): PoolCaster[] {
   app.painted = { baseMode: true, hold: new Set(lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
   const player = standing('her', ...at);
+  const post = standing('post', 18.5, 8.9);
   const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
-    b: bundle, player, wild, people: [], kitCasters: () => [standing('post', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
+    b: bundle, player, wild, people: [], kitPosts: new Set([post]), kitCasters: () => [post, standing('stall', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
     plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
     cameras: { main: { worldView: { x: 0, y: 0, width: 656, height: 560, right: 656, bottom: 560 } } },
   });
@@ -115,14 +116,16 @@ test('an animal at the edge: a flight is asked at its ground, and the pool names
 });
 
 describe('the bodies the scene gives the pool', () => {
-  test('in the town: none of the town\'s, the ones outside as before', () => {
-    expect(names(gathered([18.5, 8.5], true)).sort()).toEqual(['arch', 'her', 'maru', 'post', 'tent']);
-    expect(names(gathered([18.5, 8.5], false)).sort()).toEqual(['arch', 'tent']);
+  test('in the town: of the town\'s only the lamp\'s post, steady and bare; the ones outside as before', () => {
+    expect(names(gathered([18.5, 8.5], true)).sort()).toEqual(['arch', 'her', 'maru', 'post', 'stall', 'tent']);
+    const now = gathered([18.5, 8.5], false);
+    expect(names(now).sort()).toEqual(['arch', 'post', 'tent']);
+    for (const c of now) expect([c.bare, c.steady]).toEqual(c.key.startsWith('post') ? [true, true] : [undefined, undefined]);
   });
 
   test('outside the town each body is given as before, with nothing added', () => {
     for (const at of [[13.5, 16.5], [18.5, 14.5], [5.5, 12.5]] as const) {
-      const plain = (l: readonly PoolCaster[]) => l.filter((c) => !['maru', 'post'].includes(c.key.split('#')[0]!)).map(({ by: _, maps: __, ...c }) => c);
+      const plain = (l: readonly PoolCaster[]) => l.filter((c) => !['maru', 'post', 'stall'].includes(c.key.split('#')[0]!)).map(({ by: _, maps: __, ...c }) => c);
       const now = plain(gathered(at, false));
       expect(now).toEqual(plain(gathered(at, true)));
       expect(now).toHaveLength(3);
@@ -152,6 +155,21 @@ function pool() {
   p.noPieceShade = p.noContact = p.noHerShade = true;
   return { p, stamps };
 }
+
+test('a post in the town is lit and stamped, and the pool lays it no shadow: the cast layer keeps it', () => {
+  const view = { x: 200, y: 60, width: 250, height: 180, right: 450, bottom: 240 } as Phaser.Geom.Rectangle;
+  const light: PoolLight = { x: 18.5 * 16 + 10, y: 8.9 * 16, kind: 'lamp' };
+  const drawn = (bare: boolean) => {
+    const { p, stamps } = pool();
+    p.noPieceShade = false;
+    const post = gathered([18.5, 8.5], false).find((c) => c.key.startsWith('post'))!;
+    p.update(view, [light], { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters: [{ ...post, bare }] });
+    return [stamps.length, p.laid.size];
+  };
+  expect(drawn(true)).toEqual([2, 0]);
+  // the same post as every standing thing outside the town: the pool takes its shadow
+  expect(drawn(false)).toEqual([2, 1]);
+});
 
 test('drawn over the edge and back, her light is laid by her share: no picture jumps', () => {
   const { p, stamps } = pool();
