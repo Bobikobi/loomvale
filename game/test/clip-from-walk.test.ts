@@ -7,13 +7,16 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, newState, resourceKind, step, treasureKind } from '@game/kernel';
 
 import { app } from '../src/app';
+import { sound } from '../src/audio';
 import { ClipPlayer, VERB_OF_AUTO } from '../src/clips';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
+import * as charge from '../src/throw-charge';
 import { SpeedRamp } from '../src/walkfeel';
 import { TurnPace, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
+vi.mock('../src/throw-charge', async (original) => { const real = await original<typeof charge>(); return { ...real, preyOf: vi.fn(real.preyOf) }; });
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
     get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
@@ -105,6 +108,28 @@ function rig(drawn: string[], late: number): Scene {
     showPlayer: (key: string) => { drawn.push(key); }, faceFrame: () => { drawn.push('standing'); }, walkFrame: () => { drawn.push('walking'); }, workFrame: () => { drawn.push('arm'); },
   }) as unknown as Scene;
 }
+
+describe('a stone comes down', () => {
+  const down = { 'on the ground': [[13, 12], []], 'in the water': [null, []], 'on a hare': [null, [{ e: 'take_prey' }]] } as const;
+  test.each([['core/stone', 'on the ground', 'step'], ['core/stone', 'in the water', 'stoneplop'], ['core/large-stone', 'in the water', 'boulderplop'], ['core/stone', 'on a hare', 'step']] as const)('%s %s: %s alone', async (kind, where, heard) => {
+    const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
+    const [at, more] = down[where];
+    const rings: unknown[] = [];
+    let touch: ((tile: [number, number], sank: boolean) => void) | undefined;
+    const w = Object.assign(rig([], 0), {
+      playClip: () => false, player: { x: 0, y: 0 }, cameras: { main: { worldView: { contains: () => true } } }, splashAt: (tile: unknown) => rings.push(tile),
+      stoneLayer: () => ({ hold: () => ({}), holdUntil: () => undefined, letGo: () => undefined, fly: (_e: unknown, _now: number, onTouch: typeof touch) => { touch = onTouch; } }),
+    });
+    Object.assign(w.session, { act: () => ({ ok: true, events: [{ e: 'stone_thrown', kind, from: [12, 12], touch: [13, 12], at, ms: 300 }, ...more] }) });
+    if (more.length > 0) vi.mocked(charge.preyOf).mockReturnValueOnce({ prey: 0, stands: [13, 12] });
+    w.throwNow([14, 12], kind, 500);
+    await vi.waitFor(() => expect(touch).toBeDefined());
+    touch!([13, 12], at === null);
+    expect(sfx.mock.calls.map(([id]) => id)).toEqual([heard]);
+    expect(rings).toHaveLength(heard === 'step' ? 0 : 1);
+    sfx.mockRestore();
+  });
+});
 
 describe('work pressed on the move shows its clip', () => {
   const moves = [['walk', 'held'], ['walk', 'let go'], ['run', 'held'], ['run', 'let go'], ['stand', 'let go']] as const;
