@@ -249,7 +249,7 @@ const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; cons
     const mid = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[${INSIDE_FRAMES / 2}]; ok({ draws: mid(0), binds: mid(1), fbos: T.fbos - first.fbos, uploads: T.ups - first.ups }); };
   requestAnimationFrame(f); })`;
 
-/** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. */
+/** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. Rain is a storm here with or without a stroke, so two such scenes differ by the stroke. The fire, the drops and the dust stand wherever their clock is: a picture to look at, not to compare by pixels. */
 async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number): Promise<{ png: Buffer; facts: Facts }> {
   const wait = async (what: string, asked: string) => {
     const end = Date.now() + SETTLE_MS;
@@ -261,10 +261,10 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   };
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
-  await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${inside.strike > 0 ? 'w.gloomForce = 1;' : ''} w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
+  await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
   await wait('the way in', IN_HOUSE);
   await page.eval(`(() => { const r = window.__game.world.room; r.body.place(${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.drawBody(); r.faceFrame(); r.nextLook = 0;
-    const flash = r.setFlash.bind(r); r.setFlash = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
+    const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
   await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
@@ -279,7 +279,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     return { png: await shot(page), facts };
   } finally {
     await page.eval(GO);
-    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
+    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
     await wait('the way out', `!window.__game.world.room`);
   }
 }

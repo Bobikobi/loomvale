@@ -10,9 +10,27 @@ import { type RoomLight, type Share, shadeUnder } from './room-shade';
 /** The brightest stroke there is, as the valley hands it to a room. */
 export const STRIKE_FULL = look.nearLift * SHELTERED_STORM_LEVEL;
 
-/** A stroke this bright in a room is a near strike's (some 700 metres and less), and its thunder is there within this long: whoever is in the room turns to the window (townsfolk.ts). */
-export const NEAR_STROKE = STRIKE_FULL / 2;
-export const NEAR_THUNDER_MS = 2300;
+/** A strike's thunder this soon after its first light is a near one's (some 700 metres and less), and light after this long a dark is another strike's. */
+const NEAR_MS = 2150;
+const DARK_MS = 3000;
+
+/** Tells a near strike by the time from its first light to its thunder, as people do: how bright the frames happened to catch it does not matter. */
+export class StrikeWatch {
+  private first = -Infinity;
+  private last = -Infinity;
+
+  /** Every frame, with the light of it. */
+  see(lift: number, now: number): void {
+    if (lift <= 0) return;
+    if (now - this.last > DARK_MS) this.first = now;
+    this.last = now;
+  }
+
+  /** Whether the thunder that comes now is a near strike's. */
+  near(now: number): boolean {
+    return now - this.first <= NEAR_MS;
+  }
+}
 
 export const STRIKE = {
   /** the light on the wall by the window at the brightest stroke, as a share of the day's, by channel: colder than any flame */

@@ -9,7 +9,7 @@ import { HouseRoom, type RoomSheet, houseLights, windowAt } from '../src/house-r
 import { LightningClock, flashAt, lightningStrokes } from '../src/lightning';
 import { HOUSES } from '../src/room-house';
 import { shadeUnder } from '../src/room-shade';
-import { NEAR_STROKE, STRIKE_FULL, laidOver, strikeGain, strikeOf } from '../src/room-strike';
+import { STRIKE_FULL, StrikeWatch, laidOver, strikeGain, strikeOf } from '../src/room-strike';
 import type { WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
@@ -94,15 +94,23 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
     }
   });
 
-  test('a near stroke is one from 700 metres and less, and one from 1000 is not', () => {
-    const at = (distanceMetres: number) => {
-      const strike = { atMs: 0, soundAtMs: 60_000, distanceMetres, leadMs: 0, seed: 5 } as unknown as Parameters<typeof flashAt>[0];
-      let most = 0;
-      for (let t = 0; t < 400; t += 16) most = Math.max(most, flashAt(strike, t, true));
-      return most;
+  test('a thunder is known for a near one from 700 metres and less, at 60 frames a second and at 30, and not from 1000', () => {
+    const near = (distanceMetres: number, leadMs: number, frame: number, seed: number) => {
+      const strike = { atMs: 0, soundAtMs: leadMs + distanceMetres / 0.343, distanceMetres, leadMs, seed } as unknown as Parameters<typeof flashAt>[0];
+      const watch = new StrikeWatch();
+      let t = 7;
+      for (; t < strike.soundAtMs; t += frame) watch.see(flashAt(strike, t, true), t);
+      return watch.near(t);
     };
-    expect(at(700)).toBeGreaterThanOrEqual(NEAR_STROKE);
-    expect(at(1000)).toBeLessThan(NEAR_STROKE);
+    for (const frame of [16, 33]) {
+      for (let seed = 1; seed < 40; seed++) {
+        expect(near(140, 1300, frame, seed)).toBe(true);
+        expect(near(400, 0, frame, seed)).toBe(true);
+        expect(near(700, 0, frame, seed)).toBe(true);
+        expect(near(1000, 0, frame, seed)).toBe(false);
+        expect(near(2500, 0, frame, seed)).toBe(false);
+      }
+    }
   });
 
   test('by day no flame shapes the answer: two places as far from the window rise alike', () => {

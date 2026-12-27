@@ -125,7 +125,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
-import { NEAR_STROKE, NEAR_THUNDER_MS } from '../room-strike';
+import { StrikeWatch } from '../room-strike';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
@@ -795,8 +795,8 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
-  /** when a stroke of a near strike last lit the valley, on the same clock */
-  private nearStrokeAt = -Infinity;
+  /** tells whether a thunder is a near strike's */
+  private readonly strikeWatch = new StrikeWatch();
   private talkingTo: string | undefined;
   /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
   private talkOver = false;
@@ -4560,11 +4560,11 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
-    if (flash >= NEAR_STROKE) this.nearStrokeAt = this.clockMs;
+    this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
       this.thunderAt = this.clockMs;
-      if (this.clockMs - this.nearStrokeAt <= NEAR_THUNDER_MS) this.room?.nearThunder();
+      if (this.strikeWatch.near(this.clockMs)) this.room?.nearThunder();
     }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
