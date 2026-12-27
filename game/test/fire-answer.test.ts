@@ -10,7 +10,8 @@ import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
-import { FIRE_RANGE, soundscape } from '../src/soundscape';
+import { DISTANCES } from '../src/audio/distance';
+import { soundscape } from '../src/soundscape';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -285,11 +286,11 @@ describe('the scene’s fire response', () => {
     expect(hiss.mock.lastCall![1]).toBe(beside.fire.pan);
     expect(heard(0, 0)).toBe(0);
     // out of its earshot it adds nothing to what a stone bowl there says
-    const away = heard(FIRE_RANGE[1] + 1, 1);
+    const away = heard(DISTANCES.bigFire.gone + 1, 1);
     state.player.camp = [];
-    expect(heard(FIRE_RANGE[1] + 1, 1)).toBe(away);
+    expect(heard(DISTANCES.bigFire.gone + 1, 1)).toBe(away);
     // and there the side is the bowl's
-    const bowl = soundscape(b, state as never, 0, fx + 0.5 + FIRE_RANGE[1] + 1, fy + 0.5).crackle;
+    const bowl = soundscape(b, state as never, 0, fx + 0.5 + DISTANCES.bigFire.gone + 1, fy + 0.5).crackle;
     expect(bowl.bowl && away > 0).toBe(true);
     expect(hiss.mock.lastCall![1]).toBe(bowl.pan);
     // a fire nobody has built is silent
