@@ -285,6 +285,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (after.overBox > 0) throw new Error(`${after.overBox} pickup toasts stood on a box`);
 
   if (phone) await headerlessWindowsClose(page);
+  await tabsKeepTheWorldBack(page);
   await levelWindowFits(page, phone);
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
 }
@@ -335,6 +336,56 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
     if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
   }
+}
+
+/**
+ * From tab to tab the world stays back: how much of its light comes through is read at every 10 ms of the change, the page's animations held and set by hand,
+ * and it never passes what the two windows let through at rest. The film of 27.12 showed full daylight for 100 ms at each change.
+ */
+async function tabsKeepTheWorldBack(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  await page.waitFor(`!!document.querySelector('#ui .window-menu .window-entry')`, 'the window strip', 10_000);
+  await sleep(500);
+  for (const tab of ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal']) {
+    const seen = await page.eval<{ before: number; after: number; most: number; at: number }>(`(async () => {
+      // the share of the world's light that comes through: the canvas's own dimming, times the shade the window casts round itself, times what a full window leaves
+      const light = () => {
+        const dim = /brightness\\(([\\d.]+)\\)/.exec(getComputedStyle(document.querySelector('#game canvas')).filter);
+        let through = dim ? Number(dim[1]) : 1;
+        const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
+        if (!box) return through;
+        const style = getComputedStyle(box), r = box.getBoundingClientRect();
+        const shade = / 0px 0px 0px (\\d{3,})/.test(style.boxShadow) ? 0.82 : 0;
+        const full = r.width >= innerWidth - 1 && r.height >= innerHeight - 80 ? 1 : 0;
+        return through * (1 - Number(style.opacity) * Math.max(shade, full));
+      };
+      const before = light();
+      const entry = [...document.querySelectorAll('#ui .window-menu:not([hidden]) .window-entry')].find((b) => b.textContent === ${JSON.stringify(tab)});
+      if (!entry || entry.disabled) throw new Error('no tab ${tab}');
+      entry.click();
+      await Promise.resolve();
+      light();
+      const moving = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+      for (const a of moving) a.pause();
+      let most = 0, at = 0, after = 0;
+      for (let t = 0; t <= 400; t += 10) {
+        for (const a of moving) a.currentTime = t;
+        after = light();
+        if (after > most) { most = after; at = t; }
+      }
+      for (const a of moving) a.finish();
+      return { before, after, most, at };
+    })()`);
+    if (seen.most > Math.max(seen.before, seen.after) + 0.01) {
+      throw new Error(`to ${tab}: ${(100 * seen.most).toFixed(0)}% of the world's light comes through ${seen.at} ms into the change, ${(100 * seen.before).toFixed(0)}% before it and ${(100 * seen.after).toFixed(0)}% after`);
+    }
+    await sleep(400);
+  }
+  console.log('hud: the world stays back from tab to tab');
+  await page.eval('__game.ui.closeAll()');
+  await sleep(300);
+  const left = await page.eval<string>(`getComputedStyle(document.querySelector('#game canvas')).filter`);
+  if (left !== 'none') throw new Error(`with the last window closed the world still wears ${left}`);
 }
 
 /** The laptops whose first level window hid its sixth row and its button below the fold. */
