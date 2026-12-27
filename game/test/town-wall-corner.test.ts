@@ -271,7 +271,8 @@ describe('the town wall at its west corner', () => {
     const from = new Set(crossed.map((c) => Math.floor(Number(/^from (\d+),/.exec(c)![1]) / ART_PX)));
     console.log(`without the mark: ${crossed.length} crossings, from the columns ${[...from].join(' ')}`);
     expect([...from].filter((x) => [16, 18, 22, 24].includes(x)).length).toBeGreaterThan(0);
-  }, 120_000);
+    // 86.8 s on GitHub's machine (27.12, 792f9013d), and its machines differ
+  }, 300_000);
 
   test('a jump at the wall comes down on her own side of it', () => {
     const flights = flightRule(b, open);
