@@ -30,8 +30,11 @@ const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
 const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 /** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
 const pools = whole.lines.filter((l) => l.kind === 'water').map((l) => l.pts as [number, number][]);
-const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water') };
+const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water' && l.kind !== "picture's edge") };
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
+// the painting's end is the scene's own, as the shut tiles round it are: these tests ask what a line does to the ground inside it
+const pictureEnd = blockFeet({ ...whole, lines: whole.lines.filter((l) => l.kind === "picture's edge") });
+scene.feet.push(...pictureEnd);
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
 interface Box { x: number; y: number; w: number; h: number }
 interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
@@ -39,7 +42,9 @@ const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx 
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
 const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(([x, y]) => `${x},${y}`));
-const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
+/** opened in the map after the painting's cells were written: the ground before the town's notice board, and the way from there past the fire bowl to the square */
+const openedSince = new Set(['14,7', '17,7']);
+const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
@@ -118,7 +123,9 @@ describe('the blocks file', () => {
     expect(blocks.format).toBe('loomvale-painted-blocks/1');
     expect(new Set(blocks.lines.map((l) => l.id)).size).toBe(blocks.lines.length);
     for (const line of blocks.lines) {
-      expect(line.height, line.id).toBeGreaterThan(0);
+      // a bank's lip hides nobody
+      if (line.kind === 'bank') expect(line.height, line.id).toBe(0);
+      else expect(line.height, line.id).toBeGreaterThan(0);
       const chain = chainOf(line);
       const closed = line.closed ? 1 : 0;
       for (let i = 0; i + 1 < chain.length + closed; i++) {
@@ -460,7 +467,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 26.12: ruin-ring 83 to 84: the stones before the shut arch begin beside the ring, and one of their line's own spots falls inside it. The ring did not change.
     // 27.12: scarecrow-ring 45 to 101, hall-heap 78 to 138 and rock-601 with 45: a tile inside each was shut and is named now, so the spots inside the ring count. No ring changed. The
     // feet of the ruins' north-west wall beside two rings give one spot each to ruin-ring-pocket (54 to 55) and ruin-heap-slab.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 101, 'ruin-heap-behind': 34, 'hall-heap': 138, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 55, 'ruin-heap-slab': 1, 'rock-601': 45, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    expect(shutIn).toEqual({ 'scarecrow-ring': 101, 'ruin-heap-behind': 34, 'hall-heap': 138, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 55, 'ruin-heap-slab': 1, 'rock-601': 45, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1, 'knoll-cliff': 50 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -544,7 +551,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
     // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
     const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
-    const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
+    // behind the town's notice board, between Maru's house and the shut tile 15,6: her body's own ground (body-ground.json), and the board ends it
+    const behindBoard = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 14 && y === 6; };
+    const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p) && !behindBoard(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
@@ -624,6 +633,8 @@ describe('sliding along a line', () => {
         // the bridge's south parapet by name, and judged with the rest
         if (line.id === 'bridge-south' && (t < 0.05 || t > 0.95)) tally.slide.pastParapet.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
         tally.slide.judged++;
+        // a line that runs out of the picture: she stands in the corner it makes with the picture's end
+        if (moved < 0.2 * pace && pictureEnd.some(([ex, ey, er]) => Math.hypot(fx - ex, fy - ey) < er + FOOT_RADIUS + 8)) { tally.slide.scene.push(`${line.id} ${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`); continue; }
         if (moved < 0.2 * pace && !comesTo(sx, sy)) { tally.slide.behind.push(`${line.id} ${dir}`); continue; }
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
@@ -795,6 +806,7 @@ describe('what the walk tests left unjudged', () => {
   // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
   // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
   // 25.12: a start in a narrow channel is judged like any other: all seven keep the pace, the passage behind the small house (house-85) with them. 4 exempt are left, and the bridge's by name.
+  // 27.12: the knoll's cliff is a closed ring (its starts lie inside it) and the slab's north side runs out of the picture at its east end: 6 and 1, where there were 4.
   // 27.12: 9 inside a ring: the tiles west and north of ruin-ring-pocket are walked on now, so five starts inside the pocket are no longer stopped by a tile first; and one at the east end of moor-wall-one, where the picture ends.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
@@ -810,11 +822,12 @@ describe('what the walk tests left unjudged', () => {
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair;
+    // 27.12: and the inner corner of the terrace's wall, on ground that was shut till then
     // 27.12: the broken wall against its pier, from both sides of the wall, the moor wall beside the stone before it, the fallen beams beside the wall's end, and the terraces' rim where it meets the bend
-    expect(tally.cornerOf.sort()).toEqual(['moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-rim-top 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    expect(tally.cornerOf.sort()).toEqual(['moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-L-top -1,1', 'terr-rim-top 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
-  // the list of three may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
+  // the list of four may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
   // (within 25 degrees) into a foot she touches; every other key moves her from its first frame, at a fifth of the pace or more over the twelve
   test('from each stop in a corner she gets out at once, in every direction that does not point into the corner', () => {
     if (tally.slide.candidates === 0) return;
