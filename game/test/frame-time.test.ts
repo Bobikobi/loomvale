@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { afterEach, expect, test, vi } from 'vitest';
 import { frameTime, watchFrameTime } from '../src/frame-time';
+import { SETTLE_FRAMES } from '../src/settings';
 
 const require = createRequire(import.meta.url);
 // Phaser exports its bundle. Load these modules from the same installed package.
@@ -87,4 +88,36 @@ test('focus, resume and loop restarts discard gaps in a capped clock', () => {
   tick(6020);
 
   expect(samples).toEqual([20, 20, 20, 20, 0, 20]);
+});
+
+// Phaser's frame request is made again after the step returns, so a cap changed inside a step left two chains of them, each calling the game.
+test('the cap Auto settles from inside a step leaves one chain of frame requests', async () => {
+  const queued = new Map<number, FrameRequestCallback>();
+  let id = 0;
+  const clock = { now: 0 };
+  vi.stubGlobal('window', {
+    performance: { now: () => clock.now },
+    requestAnimationFrame: (cb: FrameRequestCallback) => { queued.set(++id, cb); return id; },
+    cancelAnimationFrame: (i: number) => { queued.delete(i); },
+  });
+  vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
+  const loop = new TimeStep({} as Phaser.Game, { limit: 0, smoothStep: false });
+  const events = new EventEmitter();
+  const { watchPerf } = await import('../src/perf');
+  const perf = { settings: { quality: 'high', frameCap: 'max' }, device: { headless: false, phone: false, refreshHz: 0, p50: 0, p95: 0, tier: 'high' }, effective: { quality: 'high', frameCap: 0 }, timer: { push: () => {}, p50: 1, p95: 1 } };
+  watchPerf({ loop, events, canvas: { width: 1, height: 1 } } as unknown as Phaser.Game, perf as never, () => false);
+  loop.start(() => {
+    events.emit('prestep');
+    events.emit('poststep', clock.now, 16);
+  });
+  const frame = async () => {
+    clock.now += 1000 / 120;
+    for (const [i, cb] of [...queued]) if (queued.delete(i)) cb(clock.now);
+    await Promise.resolve();
+  };
+  perf.settings.frameCap = 60 as never;
+  for (let i = 0; i < SETTLE_FRAMES + 5; i++) await frame();
+  expect(loop.fpsLimit).toBe(60);
+  // the refresh measurement has ended by then: what is left waiting is the loop's own
+  expect([...queued.values()].filter((cb) => cb === loop.raf.step)).toHaveLength(1);
 });
