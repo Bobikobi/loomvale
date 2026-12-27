@@ -85,7 +85,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, perches, shutTiles } from '../painted-wild';
+import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -1153,13 +1153,14 @@ export class WorldScene extends Phaser.Scene {
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
     const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
+    const roofs = app.painted?.baseMode ? roofTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      crowns);
+      crowns, roofs);
     this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
@@ -8116,9 +8117,9 @@ export class WorldScene extends Phaser.Scene {
     this.charge = { start: this.time.now, aim, kind, source: 'key', ...(game ? { assist: game.spot } : {}) };
   }
 
-  /** The animals the world shows, by spot and the tile each stands on now: what a thrown stone may strike. */
+  /** The animals the world shows, by spot and the tile each stands on now: what a thrown stone may strike. A bird on a roof is out of its reach. */
   private gameStanding(): { spot: number; tile: KernelTile }[] {
-    return (this.wild?.shown() ?? []).map(({ spot, tile }) => ({ spot, tile }));
+    return (this.wild?.shown() ?? []).filter(({ roof }) => !roof).map(({ spot, tile }) => ({ spot, tile }));
   }
 
   /** The mouse button held (desktop): the same charge, aimed at the pointer's tile. */

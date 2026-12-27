@@ -9,6 +9,8 @@
  * of hidden nodes knows: the plate's pieces, the woods, the map's props and the standing nodes. The point it stands at is the one nearest its tile's own, at most `LEAN` of a tile
  * from it, so the game draws it there and the kernel's tile stays true. One animal a tile, one tile a tree.
  *
+ * It writes the places on its roofs a bird sits at on a dry day beside them (`ROOFS`, chosen by eye on the ridges the plate shows whole: a house whose roof the plate's top edge cuts has none).
+ *
  * `pnpm check` holds every row to the drawing of today: a prop set before a sheltering animal, or a new plate, asks for the file again.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +18,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
-import { type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
+import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
 import { type Cover, type CrownsFile, pieceCover, setCovers } from './node-crowns';
@@ -47,6 +49,15 @@ export const HIDDEN = 0.25;
 const BODIES = [[40, 56], [18, 20]] as const;
 
 type Point = readonly [number, number];
+
+/** The seats, by the drawn piece: where a bird's feet stand on it, in the piece's own px, clear of its chimney. */
+const ROOFS: readonly (readonly [piece: string, x: number, y: number])[] = [
+  ['house #67', 63, 53],
+  ['house #85', 18, 3], ['house #85', 62, 3],
+  ['house #162', 57, 12],
+  ['house #359', 80, 28],
+  ['house #403', 90, 20],
+];
 
 /** The share of the points of a box over a foot that `is` says yes to. */
 function share(at: Point, half: number, from: number, to: number, step: number, is: (x: number, y: number) => boolean): number {
@@ -118,6 +129,16 @@ export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers:
   return [...out].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
 }
 
+/** The roof seats of the drawing. The tile is the one under the point on the house's front row, so a bird comes down on it from the side it is seen from. */
+export function roofSeats(pieces: readonly Cover[]): RoofSeat[] {
+  return ROOFS.map(([who, x, y]) => {
+    const house = pieces.find((p) => p.who === who);
+    if (!house || !on(house, house.x + x, house.y + y + 4)) throw new Error(`${who} has no roof under (${x}, ${y}): the drawing changed, choose the seats of ROOFS again`);
+    const top: Point = [house.x + x, house.y + y];
+    return { cell: [Math.floor(top[0] / CELL), Math.round(house.foot / CELL) - 1], top, foot: house.foot + 1, piece: who };
+  });
+}
+
 const read = <T>(repo: string, file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
 
 /** The map's tile of a tree: the land lies below the reserved rows, as `footOf` has it. */
@@ -150,7 +171,7 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
   const pieces = shapes.pieces.map(pieceCover);
   const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
   const head = { format: 1, scene: SCENE, from: shapes.from };
-  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ]\n}\n`);
+  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);
   return trees.length;
 }
 

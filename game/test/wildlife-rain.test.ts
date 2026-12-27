@@ -181,3 +181,37 @@ describe('the drawn animals in the rain', () => {
     expect(wild.behind(T0 + 400_100)).toBe(true);
   });
 });
+
+describe('a bird on a roof', () => {
+  test('is seen all the way up, stands on the ridge before the house, and comes down with no jump', () => {
+    // two seats of the town, a third of a tile aside and a tile and a quarter over their tile's foot
+    const seat = (x: number, y: number): [number, Crown] => [y * b.map.width + x, { x: x + 0.2, y: y - 0.25, foot: y + 0.55 }];
+    const roofs = new Map([seat(13, 9), seat(14, 9)]);
+    const scene = { textures: { exists: () => true }, cameras: { main: { zoom: 3 } }, add: { sprite: (_x: number, _y: number, k: string) => new Spr(k) }, time: { now: 0 } };
+    const wild = new WildLife(scene as never, b, () => undefined, true, undefined, undefined, undefined, undefined, roofs);
+    const drawn = (wild as unknown as { drawn: Map<number, { spr: Spr; flight?: unknown; ease?: unknown }> }).drawn;
+    const here = { ...state, player: { ...state.player, at: [20, 14] as [number, number] } };
+    const was = new Map<number, { at: [number, number]; sat: boolean }>();
+    let [sat, left] = [0, 0];
+    for (let ms = 0; ms < 600_000; ms += FRAME) {
+      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: 0 }, T0 + ms, ms);
+      for (const a of wild.state.animals as WildAnimal[]) {
+        if (a.kind !== 'core/crow' && a.kind !== 'core/sparrow') continue;
+        const d = drawn.get(a.spot);
+        if (!d?.spr.visible) { was.delete(a.spot); continue; }
+        const before = was.get(a.spot);
+        if (before) expect(Math.hypot(d.spr.at[0] - before.at[0], d.spr.at[1] - before.at[1]) / T, `spot ${a.spot} at ${ms} ms`).toBeLessThan(0.75);
+        const sits = !!a.c.roof && !a.c.way?.length && !d.flight && !d.ease;
+        if (sits) {
+          const r = roofs.get(a.c.at[1] * b.map.width + a.c.at[0])!;
+          expect(Math.abs(d.spr.at[1] / T - r.y)).toBeLessThan(0.1);
+          expect(d.spr.depth).toBeGreaterThan(r.foot * T);
+          if (!before?.sat) sat++;
+        } else if (before?.sat && !a.c.roof) left++;
+        was.set(a.spot, { at: [...d.spr.at], sat: sits });
+      }
+    }
+    expect(sat).toBeGreaterThan(0);
+    expect(left).toBeGreaterThan(0);
+  });
+});
