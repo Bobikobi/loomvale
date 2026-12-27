@@ -199,6 +199,8 @@ interface Plane {
   /** what the plane shows now: the sun, the canvas and the blur (empty: nothing that holds), and each draw's key in order; a frame that would paint the same leaves it as it is */
   painted: string;
   readonly keys: string[];
+  /** the canvas holds a shadow: set where it is painted and nowhere else, so it stays true while the pass is off (`hide` leaves the old picture on the canvas) */
+  full: boolean;
   /** a copy of the canvas before the clouds' lift: the lift is cut again from it when the clouds drift, with no shadow painted again (only a plane that has a lift keeps one) */
   base?: HTMLCanvasElement;
   /** the lift's key the canvas shows now */
@@ -313,6 +315,7 @@ export class CastLayer {
         contact: scene.add.graphics().setDepth(depth + CAST_DEPTH.contact).setVisible(false),
         painted: '',
         keys: [],
+        full: false,
         liftKey: '',
         at: { x: 0, y: 0 },
       };
@@ -493,11 +496,17 @@ export class CastLayer {
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
       if (moved[name] || p.keys.length !== draws[name].length) {
-        this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
+        // the under plane empty now and empty already is left alone: no paint, no upload. The standing plane is painted all the same, for its paint is what `version` counts and the
+        // water's copy, which lays the walls' shadow with it, is made again by that count
+        const empty = draws[name].length === 0;
+        if (name !== 'under' || !empty || p.full) {
+          this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
+          p.full = !empty;
+        }
         p.painted = head;
         p.keys.length = 0;
         for (const d of draws[name]) p.keys.push(d.key);
-      } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
+      } else if ((name !== 'under' || p.full) && this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
         if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint).setAlpha(1);

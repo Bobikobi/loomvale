@@ -45,7 +45,7 @@ const nightSun = (x: number, y: number): Sun | undefined => (Math.hypot(x - lamp
 
 function rig(casters: Caster[]): Rig {
   const l = Object.create(CastLayer.prototype) as Rig & Record<string, unknown>;
-  const plane = (name: Name) => ({ name, key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', keys: [], liftKey: '', at: { x: 0, y: 0 } });
+  const plane = (name: Name) => ({ name, key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', keys: [], full: false, liftKey: '', at: { x: 0, y: 0 } });
   const area = { x: 0, y: 0, right: 0, bottom: 0, setTo(x: number, y: number, w: number, h: number) { Object.assign(this, { x, y, right: x + w, bottom: y + h }); return this; } };
   const view = { x: 0, y: 0, ...VIEW };
   const paints: Rig['paints'] = [];
@@ -134,6 +134,7 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     const ref = rig(land());
     const last: Record<Name, string> = { under: '', standing: '' };
     const seen = { painted: 0, left: 0, draws: 0 };
+    let underFull = false;
     let seed = 5;
     const r = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
     /** one thing that moves a shadow, done to both lands alike */
@@ -170,7 +171,10 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
       const want = oldRule(ref, minute);
       for (const name of ['under', 'standing'] as const) {
         const painted = now.paints.filter((p) => p.name === name);
-        expect(painted.length, `step ${step}, ${name}`).toBe(want[name].sig !== last[name] ? 1 : 0);
+        // one exception to the rule as it was: an under plane that is empty and was empty is not painted
+        const nothing = name === 'under' && want[name].draws.length === 0 && !underFull;
+        expect(painted.length, `step ${step}, ${name}`).toBe(want[name].sig !== last[name] && !nothing ? 1 : 0);
+        if (name === 'under' && painted[0]) underFull = painted[0].draws.length > 0;
         if (painted[0]) expect(painted[0].draws, `step ${step}, ${name}`).toEqual(want[name].draws);
         seen[painted[0] ? 'painted' : 'left']++;
         seen.draws += want[name].draws.length;
@@ -255,5 +259,51 @@ describe('a townsperson\'s body light', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('an empty under plane', () => {
+  const stander = (layer: 'under' | 'standing'): Caster => {
+    const one = land().find((c) => c.layer === 'standing' && c.rest === 'standing')!;
+    Object.assign(one.image, { x: 120, y: 80, visible: true, alpha: 1 });
+    return { ...one, layer };
+  };
+  const under = (l: Rig): number[] => l.paints.filter((p) => p.name === 'under').map((p) => p.draws.length);
+
+  it('is never painted and never lifted, while the standing plane is painted as ever', () => {
+    let drift = 0;
+    let relifted = 0;
+    const l = rig([stander('standing')]);
+    Object.assign(l, { relift: () => relifted++ });
+    l.multiply = { tint: 0xffffff, blur: 1.8, lift: { key: () => `cloud${drift}`, paint: () => {}, at: () => 0 } } as Rig['multiply'];
+    for (const minute of [600, 600, 700, 700, 800]) {
+      drift++;
+      l.update(minute);
+    }
+    l.hide();
+    l.update(800);
+    expect(under(l)).toEqual([]);
+    expect(l.paints.filter((p) => p.name === 'standing')).toHaveLength(4);
+    // the standing plane's two still frames lift again (its paint is stubbed, so it holds no key of the lift); the under plane never does
+    expect(relifted).toBe(2);
+  });
+
+  it('is cleared once when its last shadow leaves, and painted again when one comes, the pass turned off between or not', () => {
+    const c = stander('under');
+    const l = rig([c]);
+    l.update(600);
+    c.enabled = false;
+    l.update(600);
+    l.update(700);
+    l.update(800);
+    c.enabled = true;
+    l.update(800);
+    expect(under(l)).toEqual([1, 0, 1]);
+    // full when the pass is turned off: its canvas keeps the old picture, so it is still cleared
+    l.hide();
+    c.enabled = false;
+    l.update(800);
+    l.update(900);
+    expect(under(l)).toEqual([1, 0, 1, 0]);
   });
 });
