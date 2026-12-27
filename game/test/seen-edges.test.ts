@@ -3,7 +3,8 @@
  * levels with a step the rules refuse: held against such an edge from either side, something is drawn within `SEEN` art px of her lowest sole. What counts as drawn and the bar are the
  * same as there: a cut thing, a wall, a crown, the drawn water and every foot that stops her; a wall painted into the ground counts through its foot lines and plate feet.
  *
- * An edge is named by the two tiles, from the side she is held on to the side she cannot take: '25,27>25,28'. The list of the bare ones only shrinks.
+ * An edge is named by the two tiles, from the side she is held on to the side she cannot take: '25,27>25,28'. A stop against the end of an edge counts too, named by the side her point is on.
+ * The side she comes from may be ground only her body walks on; the far tile is one the map holds open (a shut one is the other file's). The list of the bare ones only shrinks.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -52,7 +53,8 @@ function refused(x: number, y: number, x0: number, y0: number, open: Open, openT
   const [xs, ys] = [span(x, BODY_BOX.w / 2), span(y, BODY_BOX.h / 2)];
   const found = new Set<string>();
   const ask = (to: Tile, from: Tile): void => {
-    if (open(to[0], to[1], from) || !openTile(to[0], to[1]) || !openTile(from[0], from[1])) return;
+    // `from` is under her box, so it is ground she stands on
+    if (open(to[0], to[1], from) || !openTile(to[0], to[1])) return;
     const axis = to[0] === from[0] ? 1 : 0;
     const [low, high] = from[axis] < to[axis] ? [from, to] : [to, from];
     const lowSide = (axis === 0 ? x0 : y0) < high[axis] * 64;
@@ -224,6 +226,8 @@ test('a level edge on a bare floor is found from both sides, and one with its ba
   const rowTile = (x: number, y: number): boolean => y === 0 && x >= -1 && x <= 2;
   expect(refused(74, 32, 70, 32, row, rowTile), 'her box over two tiles, the refused step behind her').toEqual([]);
   expect(refused(116, 32, 112, 32, row, rowTile), 'the refused step ahead of her').toEqual(['1,0>2,0']);
+  // from ground only her body walks on (a tile the map holds shut) into an open one
+  expect(refused(116, 32, 112, 32, row, (x, y) => rowTile(x, y) && x !== 1), 'the side she comes from is shut on the map').toEqual(['1,0>2,0']);
   expect(gapAt(32, 56, [], () => false), 'nothing drawn').toBeGreaterThan(SEEN);
   // the bank drawn 10 px under her sole
   expect(gapAt(32, 56, [], (_, dy) => dy >= 10)).toBe(10);
