@@ -69,7 +69,11 @@ test('her lamp sounds as it is lit and put out, not at load, not in a fall, and 
   expect(lamp.turned(true, 60_000)).toBeUndefined();
   expect(lamp.turned(false, 60_001)).toBe('lamp-out');
   expect(lamp.turned(true, 90_000)).toBe('lamp-light');
-  expect(lamp.turned(undefined, 200_000)).toBeUndefined();
+  // a window was open for a while, and dark fell just after it closed
+  expect(lamp.turned(false, 120_000)).toBe('lamp-out');
+  expect(lamp.turned(true, 150_000)).toBe('lamp-light');
+  // a fall forgets it: she comes to with the lamp put out, and that is no putting out
+  lamp.reset();
   expect(lamp.turned(false, 200_001)).toBeUndefined();
   expect(lamp.turned(true, 202_000)).toBe('lamp-light');
 });

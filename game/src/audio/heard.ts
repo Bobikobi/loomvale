@@ -31,7 +31,7 @@ export interface Heard {
 const JINGLE_RANK: readonly JingleId[] = ['level', 'found', 'quest'];
 
 /** Without a jingle, at most two small cues speak for the batch: danger first (seen, a fall, hurt), then the earned cues in this order; any other effect comes after. */
-const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'journal', 'coin', 'ui', 'perfect', 'pickup'];
+const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'drop', 'journal', 'coin', 'ui', 'perfect', 'pickup'];
 export const SMALL_PER_BATCH = 2;
 
 const smallRank = (id: SfxId): number => {
