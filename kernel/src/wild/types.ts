@@ -67,6 +67,8 @@ export interface Creature {
   drankAt?: number;
   /** DRINK: remaining route in reverse order, and the water tile while going to or drinking at the edge. */
   drink?: { path: Tile[]; water?: Tile };
+  /** The tick the last scare it fled from was first sensed, by itself or by the kin it took it from; kept after landing. */
+  scareTick?: number;
   /** FLEE: steps left since entry, independent of sightings */
   runLeft?: number;
   /** A caught flight's one route past the threat, in reverse order for stepping */

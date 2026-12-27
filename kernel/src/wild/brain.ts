@@ -135,13 +135,21 @@ function warn(kind: WildKind, c: Creature, out: ThinkOut): void {
   if (kind.alarm > 0) out.alarm = kind.alarm;
 }
 
-function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, flushed = false): void {
+function enterFlee(
+  kind: WildKind,
+  c: Creature,
+  src: Tile,
+  view: WildView,
+  out: ThinkOut,
+  options?: { flushed?: true; kinTick?: number },
+): void {
   enter(c, 'FLEE', view);
   c.count = 0;
   c.left = WILD.fleeLost;
   c.runLeft = WILD.fleeMax;
   delete c.fleeEnd;
   c.src = [src[0], src[1]];
+  c.scareTick = options?.kinTick ?? view.tick;
   c.from = [c.at[0], c.at[1]];
   delete c.target;
   delete c.cover;
@@ -149,7 +157,7 @@ function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: 
   // the threat with one wide turn, then flat in the grass where the dash ends. The dash is a floor, and the think that
   // reaches it is run out at the full pace: a last stride of one tile would be drawn as a crawl. One flushed out of its
   // den runs on.
-  if (kind.flight === 'burrow' && !flushed && d2(c.at, view.anchorAt) < WILD.dash * WILD.dash) c.dash = WILD.dash + roll(c, view, WILD.dashMore);
+  if (kind.flight === 'burrow' && !options?.flushed && d2(c.at, view.anchorAt) < WILD.dash * WILD.dash) c.dash = WILD.dash + roll(c, view, WILD.dashMore);
   out.fledFrom = c.from;
   out.events.push({ e: 'flee', id: c.id });
   flee(kind, c, view, out);
@@ -423,10 +431,12 @@ function heardNoise(kind: WildKind, c: Creature, view: WildView): Noise | undefi
  * A group member within 8 tiles in a state, read and never written (HUNTING 2; question 10 default A). One that only raised its head
  * at something else (`glance`) is not copied: it would be copied back, and a group would keep itself alert with nothing there.
  */
-function kinIn(kind: WildKind, c: Creature, view: WildView, s: WildState): Creature | undefined {
+function kinIn(kind: WildKind, c: Creature, view: WildView, s: WildState, accepts?: (kin: Creature) => boolean): Creature | undefined {
   if (kind.group === 'solitary') return undefined;
   const reach = WILD.spread * WILD.spread;
-  for (const k of view.kin) if (k.id !== c.id && !k.under && !k.glance && k.state === s && d2(k.at, c.at) <= reach) return k;
+  for (const k of view.kin) {
+    if (k.id !== c.id && !k.under && !k.glance && k.state === s && d2(k.at, c.at) <= reach && (!accepts || accepts(k))) return k;
+  }
   return undefined;
 }
 
@@ -437,7 +447,7 @@ function thinkUnder(kind: WildKind, c: Creature, view: WildView, out: ThinkOut):
     delete c.flushed;
     c.under = false;
     c.at = [at[0], at[1]];
-    return enterFlee(kind, c, view.player?.at ?? view.anchorAt, view, out, true);
+    return enterFlee(kind, c, view.player?.at ?? view.anchorAt, view, out, { flushed: true });
   }
   if (!awake(kind, view.hour)) return;
   const p = view.player;
@@ -491,7 +501,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
       }
       const fleeFrom = kinThreat(kind, c, view);
       if (fleeFrom) {
-        enterFlee(kind, c, fleeFrom, view, out);
+        enterFlee(kind, c, fleeFrom.at, view, out, { kinTick: fleeFrom.tick });
         return out;
       }
       if (n) {
@@ -520,6 +530,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
     case 'FLEE': {
       c.runLeft = Math.max(0, (c.runLeft ?? WILD.fleeMax) - 1);
       if (n) {
+        if (!c.src || !same(c.src, n.at)) c.scareTick = view.tick;
         c.src = [n.at[0], n.at[1]];
         c.left = WILD.fleeLost;
       } else c.left -= 1;
@@ -541,11 +552,17 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
   }
 }
 
-function kinThreat(kind: WildKind, c: Creature, view: WildView): Tile | undefined {
+/**
+ * The scare a kin in flight hands on, with the tick it was first sensed. That tick travels with it unchanged, and an animal takes over
+ * only a scare newer than the last one it fled from, wherever that was: so a scare runs through a group once and then ends.
+ */
+function kinThreat(kind: WildKind, c: Creature, view: WildView): { at: Tile; tick: number } | undefined {
   if (kind.tier !== 'flee') return undefined;
-  const fleeing = kinIn(kind, c, view, 'FLEE');
-  const src = fleeing?.src ?? fleeing?.at;
-  return src && canFlee(c, src) ? src : undefined;
+  const scareOf = (kin: Creature): number => kin.scareTick ?? kin.since;
+  const fleeing = kinIn(kind, c, view, 'FLEE', (kin) => c.scareTick === undefined || scareOf(kin) > c.scareTick);
+  if (!fleeing) return undefined;
+  const at = fleeing.src ?? fleeing.at;
+  return canFlee(c, at) ? { at, tick: scareOf(fleeing) } : undefined;
 }
 
 /**
@@ -565,7 +582,7 @@ function react(
   const fleeFrom = kinThreat(kind, c, view);
   const alerted = kinIn(kind, c, view, 'ALERT');
   if (loudAt) goTier(kind, c, loudAt, view, out);
-  else if (fleeFrom) enterFlee(kind, c, fleeFrom, view, out);
+  else if (fleeFrom) enterFlee(kind, c, fleeFrom.at, view, out, { kinTick: fleeFrom.tick });
   else if (n && (c.state === 'SLEEP' || c.count >= threshold(n.dd, n.r))) enterAlert(kind, c, n.at, view, out);
   else if (sound) enterAlert(kind, c, sound.at, view, out, true);
   else if (alerted?.src) enterAlert(kind, c, alerted.src, view, out, true);
@@ -697,10 +714,11 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
   // out of its hours it sleeps where it sits, as it does at its perch, and comes down in the morning
   const isAwake = awake(kind, view.hour);
   const near = !c.roof && n && c.count >= threshold(n.dd, n.r) + WILD.alertMore && canFlee(c, n.at) ? n.at : undefined;
-  const from = isAwake ? loudAt ?? kinThreat(kind, c, view) ?? near : undefined;
+  const kin = isAwake && !loudAt ? kinThreat(kind, c, view) : undefined;
+  const from = isAwake ? loudAt ?? kin?.at ?? near : undefined;
   if (from) {
     c.under = false;
-    return enterFlee(kind, c, from, view, out);
+    return enterFlee(kind, c, from, view, out, kin && { kinTick: kin.tick });
   }
   if (c.way?.length) {
     fly(c, view);

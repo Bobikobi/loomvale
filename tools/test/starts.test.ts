@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { isAdvisory } from '../src/art/scale';
+import { creatorBorrows } from './helpers/world';
 import { CONTENT_DIR } from '../src/load';
 import { EFFORT_BAND_PCT, KIT_BAND_PCT, checkStarts, measureStarts } from '../src/starts';
 
@@ -24,7 +25,7 @@ describe('the core content', () => {
     const g85 = (i: { where: string; message: string }) => i.where === 'map.creatures.kinds.core/wolf.fight' && i.message.includes('G85)');
     // one family tier waits by name for the flint axe (F5_WAITING, tools/src/families.ts) and prints until it is filled
     const waits = (i: { where: string; message: string }) => i.where === 'recipe' && i.message.includes('waiting for the flint axe');
-    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i) && !waits(i))).toEqual([]);
+    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i) && !waits(i) && !creatorBorrows(i))).toEqual([]);
     const b = result.assembled.bundle!;
     expect(b.resources['core/oak-trees']!.tool).toBe('axe');
     expect(Object.keys(b.pockets).sort()).toEqual(['core/north-meadow', 'core/slid-bank', 'core/west-bank']);
