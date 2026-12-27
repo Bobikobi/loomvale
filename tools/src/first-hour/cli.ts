@@ -93,6 +93,12 @@ export async function play(a: Args, out: string, run: Run, say: (line: string) =
       await page.press(await page.eval<string>(`document.querySelector('#ui > .layer input') ? 'Enter' : document.querySelector('.dialog') ? 'Space' : 'Escape'`));
       return true;
     };
+    /** One press of the act key, and she stays until the work it began is done: a step taken before that ends a dig of three seconds, and the task with it. */
+    const act = async (): Promise<void> => {
+      await page.press('Space');
+      await sleep(900);
+      await page.waitFor(`!window.__game.session.busy || !!document.querySelector('#ui > .layer, .dialog')`, 'the work to end', 20_000, false).catch(() => undefined);
+    };
     const tried: string[] = [];
     const began = Date.now();
     let shots = 0, checked = false, hunted = false, boxed = 0, had = '';
@@ -149,8 +155,7 @@ export async function play(a: Args, out: string, run: Run, say: (line: string) =
         if (offer && !tried.includes(offer)) {
           there = false;
           tried.push(offer);
-          await page.press('Space');
-          await sleep(900);
+          await act();
           break;
         }
       }
@@ -158,8 +163,7 @@ export async function play(a: Args, out: string, run: Run, say: (line: string) =
       // only beside the spark: a press from where a walk was cut short would go into a box or the open ground
       if (there && n.goal && n.path.length <= 12) {
         if (n.face) await walk.tapTurn(n.face, 'the spark').catch(() => undefined);
-        await page.press('Space');
-        await sleep(900);
+        await act();
         // three tries at one spark, then she looks elsewhere, as a player gives up
         const k = n.goal.join(',');
         tried.push(tried.filter((x) => x === `try ${k}`).length >= 2 ? k : `try ${k}`);
