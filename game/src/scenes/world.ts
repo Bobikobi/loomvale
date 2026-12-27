@@ -7620,13 +7620,14 @@ export class WorldScene extends Phaser.Scene {
   private tryInVain(s: GameSession, spot: { x: number; y: number }, why: string): void {
     if (this.time.now < this.tryingUntil) return;
     this.tryingUntil = this.time.now + SWING_MS;
+    sound.near('pick');
     this.faceTile(s, spot);
     if (!this.playClip(VERB_OF_AUTO.mine, SWING_MS)) this.faceFrame();
     this.time.delayedCall(Math.round(SWING_MS * WIND_UP), () => {
       if (this.session !== s) return;
       const x = (spot.x + 0.5) * T;
       const y = (spot.y + 0.6) * T;
-      sound.sfx('strike', { heard: this.heardAt(x, y, 'self'), gain: BLOW_GAIN.strike });
+      sound.sfx('pick', { heard: this.heardAt(x, y, 'self') });
       this.burst('fx-dust', x, y, 3);
       app.ui.toast(why);
     });
