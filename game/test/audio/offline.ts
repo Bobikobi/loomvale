@@ -159,7 +159,7 @@ class Panner extends Node {
 }
 
 class Filter extends Node {
-  type: 'lowpass' | 'highpass' | 'bandpass' = 'lowpass';
+  type: 'lowpass' | 'highpass' | 'bandpass' | 'highshelf' = 'lowpass';
   readonly frequency = new Param(this.context, 350);
   readonly Q = new Param(this.context, 1);
   readonly detune = new Param(this.context, 0);
@@ -179,12 +179,31 @@ class Filter extends Node {
     // a pass filter's Q is in dB, a band's is plain
     const alpha = Math.sin(w) / (2 * (this.type === 'bandpass' ? q : 10 ** (q / 20)));
     const c = Math.cos(w);
+    if (this.type === 'highshelf') { this.shelf(c, w); return; }
     const a0 = 1 + alpha;
     const [b0, b1, b2] = this.type === 'bandpass' ? [alpha, 0, -alpha] : this.type === 'lowpass' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [(1 + c) / 2, -(1 + c), (1 + c) / 2];
     for (const [input, output, z] of [[from.left, out.left, this.state[0]], [from.right, out.right, this.state[1]]] as const) {
       for (let i = 0; i < BLOCK; i += 1) {
         const x = input[i]!;
         const y = (b0! * x + b1! * z[0]! + b2! * z[1]! + 2 * c * z[2]! - (1 - alpha) * z[3]!) / a0;
+        z[1] = z[0]!; z[0] = x; z[3] = z[2]!; z[2] = y;
+        output[i] = y;
+      }
+    }
+  }
+
+  /** The browser's high shelf: its slope is 1 and its Q is not used. */
+  private shelf(c: number, w: number): void {
+    const a = 10 ** (this.gain.value / 40);
+    const q = Math.sqrt(2 * a) * Math.sin(w);
+    const [up, down] = [a + 1, a - 1];
+    const b = [a * (up + down * c + q), -2 * a * (down + up * c), a * (up + down * c - q)];
+    const [a0, a1, a2] = [up - down * c + q, 2 * (down - up * c), up - down * c - q];
+    const { left, right } = this.mix();
+    for (const [input, output, z] of [[left, this.out.left, this.state[0]], [right, this.out.right, this.state[1]]] as const) {
+      for (let i = 0; i < BLOCK; i += 1) {
+        const x = input[i]!;
+        const y = (b[0]! * x + b[1]! * z[0]! + b[2]! * z[1]! - a1 * z[2]! - a2 * z[3]!) / a0;
         z[1] = z[0]!; z[0] = x; z[3] = z[2]!; z[2] = y;
         output[i] = y;
       }
