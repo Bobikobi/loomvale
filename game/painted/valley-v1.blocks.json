@@ -640,7 +640,7 @@
       "r": 5,
       "closed": true,
       "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
-      "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
+      "pts": [[1318, 700], [1327, 692], [1337, 683], [1347, 672], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
       "id": "ruin-post-nook",
@@ -1030,7 +1030,7 @@
       "closed": true,
       "r": 3,
       "why": "The stones before the hut by the lake, painted into the ground (scene x78-105, y1030-1050).",
-      "pts": [[82, 1030], [92, 1022], [102, 1030], [98, 1036], [84, 1036]]
+      "pts": [[82, 1030], [90, 1017], [102, 1030], [98, 1036], [84, 1036]]
     },
     {
       "id": "west-hut-lamp",
@@ -1143,8 +1143,18 @@
       "height": 35,
       "r": 6,
       "front": 226,
+      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
       "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+    },
+    {
+      "id": "town-wall-west-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright west side (drawn x746-757, y0-178): from the meadow her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[746.75, 2], [746.75, 166]]
     },
     {
       "id": "town-notice-board",
@@ -1161,6 +1171,190 @@
       "r": 8,
       "why": "Maru's house, piece 24 (scene x771-852, y1-94): the walls' foot and both sides, up to the picture's top.",
       "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
+    },
+    {
+      "id": "town-wall-mid",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the west stair to the arch's stair (scene x1099-1388, y265-331), its end posts with it.",
+      "pts": [[1107, 262], [1107, 310], [1134, 312], [1161, 301], [1188, 295], [1215, 285], [1247, 286], [1315, 286], [1378, 296], [1378, 258]]
+    },
+    {
+      "id": "town-wall-east",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
+      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+    },
+    {
+      "id": "town-wall-east-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright east side (drawn x1675-1691, y2-205): from outside her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[1689.25, 2], [1689.25, 108], [1687, 114], [1687, 190]]
+    },
+    {
+      "id": "town-fruit-stall",
+      "kind": "house",
+      "height": 44,
+      "r": 8,
+      "why": "The fruit stall and its crate, piece 32 (scene x905-990, y37-100), with the ground behind it: a pocket nobody needs.",
+      "pts": [[915, 22], [915, 78], [980, 78], [980, 22]]
+    },
+    {
+      "id": "town-lamp-11",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 11 (scene x997-1015, foot y73).",
+      "pts": [[1005, 56], [1007, 56]]
+    },
+    {
+      "id": "town-lamp-12",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 12 (scene x1092-1107, foot y73).",
+      "pts": [[1098, 56], [1100, 56]]
+    },
+    {
+      "id": "town-shop",
+      "kind": "house",
+      "height": 80,
+      "r": 8,
+      "why": "Pell's shop and the shed with its stair at the side, pieces 18 and 33 (scene x1113-1251, y1-100): up to the door she walks in by.",
+      "pts": [[1123, 22], [1123, 68], [1206, 68], [1214, 76], [1222, 68], [1237, 54], [1237, 22]]
+    },
+    {
+      "id": "town-lamp-8",
+      "kind": "post",
+      "height": 60,
+      "why": "Lamp with the hanging sign, piece 8 (scene x1293-1329, foot 1321,64).",
+      "pts": [[1320, 47], [1322, 47]]
+    },
+    {
+      "id": "town-board-29",
+      "kind": "sign",
+      "height": 24,
+      "r": 6,
+      "why": "The small board by the cloth stall, piece 29 (scene x1314-1333, y73-98).",
+      "pts": [[1320, 79], [1327, 79]]
+    },
+    {
+      "id": "town-cloth-stall",
+      "kind": "house",
+      "height": 50,
+      "closed": true,
+      "r": 8,
+      "why": "The striped stall, piece 31 (scene x1330-1387, y43-99), up to the long house right behind it.",
+      "pts": [[1342, 52], [1342, 76], [1377, 76], [1377, 52]]
+    },
+    {
+      "id": "town-barrel-25",
+      "kind": "barrel",
+      "height": 22,
+      "r": 6,
+      "why": "The barrel beside it, piece 25 (scene x1386-1401, y71-94).",
+      "pts": [[1393, 75], [1395, 75]]
+    },
+    {
+      "id": "town-planter-4",
+      "kind": "planter",
+      "height": 30,
+      "r": 6,
+      "why": "The flower bed by the long house, piece 4 (scene x1482-1530, y8-57).",
+      "pts": [[1494, 38], [1516, 38]]
+    },
+    {
+      "id": "town-sack-stall",
+      "kind": "stall",
+      "height": 50,
+      "r": 6,
+      "why": "The stall set aslant, piece 52 (scene x1435-1502, y58-129): its two seen sides.",
+      "pts": [[1447, 95], [1484, 109], [1497, 93]]
+    },
+    {
+      "id": "town-lamp-60",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 60 (scene x1494-1513, foot y143).",
+      "pts": [[1501, 126], [1503, 126]]
+    },
+    {
+      "id": "town-logs",
+      "kind": "logs",
+      "height": 22,
+      "r": 6,
+      "why": "The log pile at the wall, piece 55 and the house (scene x1510-1530, y110-133).",
+      "pts": [[1515, 114], [1525, 114]]
+    },
+    {
+      "id": "town-corner-house",
+      "kind": "house",
+      "height": 90,
+      "closed": true,
+      "r": 8,
+      "why": "The house by the east wall and the raised bed at its side, piece 67 (scene x1521-1661, y1-162). The two steps before its door are walked on.",
+      "pts": [[1540, 22], [1540, 126], [1612, 126], [1618, 119], [1649, 119], [1649, 22]]
+    },
+    {
+      "id": "town-corner-bed",
+      "kind": "planter",
+      "height": 20,
+      "r": 6,
+      "why": "The window bed and the barrel before that house, pieces 67 and 72 (scene x1580-1628, y136-170).",
+      "pts": [[1585, 139], [1604, 139], [1618, 151]]
+    },
+    {
+      "id": "town-crate",
+      "kind": "crate",
+      "height": 30,
+      "r": 6,
+      "why": "The long crate, piece 80 (scene x1604-1645, y168-211): its two seen sides.",
+      "pts": [[1613, 178], [1625, 191], [1637, 173]]
+    },
+    {
+      "id": "town-maru",
+      "kind": "person",
+      "height": 44,
+      "r": 6,
+      "front": 127,
+      "why": "Elder Maru at his place, tile 12,7, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[730, 114], [742, 114]]
+    },
+    {
+      "id": "town-rock-64",
+      "kind": "bush",
+      "height": 24,
+      "r": 6,
+      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
+      "pts": [[701, 133], [738, 133], [756, 158]]
+    },
+    {
+      "id": "town-rock-121",
+      "kind": "rock",
+      "height": 12,
+      "why": "The small rock, piece 121 (scene x1146-1172, y344-359).",
+      "pts": [[1152, 342], [1166, 342]]
+    },
+    {
+      "id": "town-rock-125",
+      "kind": "rock",
+      "height": 28,
+      "r": 6,
+      "why": "The rock below the stair, piece 125 (scene x1108-1147, y343-376).",
+      "pts": [[1115, 352], [1126, 356], [1139, 353]]
+    },
+    {
+      "id": "town-log-123",
+      "kind": "log",
+      "height": 14,
+      "why": "The log below the wall, piece 123 (scene x819-858, y350-366).",
+      "pts": [[824, 347], [854, 349]]
     },
     {
       "id": "water-1",
