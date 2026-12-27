@@ -6,7 +6,7 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { FIRE_STAGE_RISE_MS } from '../src/fire-rise';
+import { FIRE_STAGE_RISE_MS, newFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
@@ -184,7 +184,7 @@ function scene() {
   const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
   const session = { state, tick: 600 };
   const world = Object.assign(Object.create(WorldScene.prototype), {
-    session, fireAnswers: true, risingFires: new Set(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
+    session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
     add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
     cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
@@ -240,6 +240,32 @@ describe('the scene’s fire response', () => {
     world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
     expect(fire.light!.strength).toBe(1);
     expect(world.risingFires.size).toBe(0);
+  });
+
+  it('raises the camp\'s built fire when it is built, and shows one built before the load at once', () => {
+    for (const before of [true, false]) {
+      const { world, session } = scene();
+      const glow: { lit: boolean; strength?: number } = { lit: false };
+      const light = { on: false, strength: 1 };
+      const camp = new Set(before ? ['camp'] : []);
+      Object.assign(world, {
+        b: { ...world.b, camps: { camp: { slot: 'fire' } } }, campArt: new Map([['camp', image(64, 64, 'camp')]]), campLit: camp, ringFires: new Map(),
+        campRises: new Map([['camp', newFireRise()]]), campGlows: new Map([['camp', glow]]), campLights: new Map([['camp', light]]), firesShown: false,
+      });
+      world.refreshFires(session);
+      expect(light.strength, 'at load').toBe(before ? 1 : 0);
+      if (before) {
+        expect(world.risingFires.size).toBe(0);
+        continue;
+      }
+      camp.add('camp');
+      world.refreshFires(session);
+      expect([glow.strength, light.strength]).toEqual([0, 0]);
+      world.riseFires(session.tick + FIRE_STAGE_RISE_MS / 2);
+      expect(light.strength).toBeCloseTo(0.5);
+      world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
+      expect([glow.strength, light.strength, world.risingFires.size]).toEqual([1, 1, 0]);
+    }
   });
 
   it('keeps an online relight quiet when only the client frame clock has advanced', () => {

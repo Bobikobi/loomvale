@@ -49,7 +49,7 @@ function town() {
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
-    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
+    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), campRises: new Map(), campGlows: new Map(), campLights: new Map(), risingFires: new Set(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
   });
   const at = (minute: number): void => {

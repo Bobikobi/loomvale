@@ -4,17 +4,20 @@ import type { FireStage } from './fires';
 /** How long a fire's light takes to rise to a higher stage, game ms: the flame's own ease over its full range. */
 export const FIRE_STAGE_RISE_MS = FIRE_ANSWER_LOOK.easeMs;
 
-/** A burning fire's levels at rest, by stage: the warm disc's alpha (`nightLight`), the glow's strength (the painted pool's share too) and `lit`, how far it has caught (its flame and crackle). */
+/**
+ * A burning fire's levels at rest, by stage: the warm disc's alpha (`nightLight`), the glow's strength (the painted pool's share too), `lit`, how far it has caught (its
+ * crackle), the flame's `size` as a share of the full one, and the camp-fire loop's `fit` (the flame and its logs are a little smaller when it settles).
+ */
 export const FIRE_STAGE_LOOK = {
-  out: { nightLight: 0, glow: 0, lit: 0 },
-  embers: { nightLight: 0.28, glow: 0.12, lit: 1 },
-  low: { nightLight: 0.52, glow: 0.22, lit: 1 },
-  steady: { nightLight: 0.75, glow: 0.32, lit: 1 },
-  full: { nightLight: 0.9, glow: 0.45, lit: 1 },
-} satisfies Record<FireStage, { nightLight: number; glow: number; lit: number }>;
+  out: { nightLight: 0, glow: 0, lit: 0, size: 0, fit: 0.9 },
+  embers: { nightLight: 0.28, glow: 0.12, lit: 1, size: 0.36, fit: 0.9 },
+  low: { nightLight: 0.52, glow: 0.22, lit: 1, size: 0.62, fit: 0.9 },
+  steady: { nightLight: 0.75, glow: 0.32, lit: 1, size: 0.88, fit: 0.9 },
+  full: { nightLight: 0.9, glow: 0.45, lit: 1, size: 1, fit: 1 },
+} satisfies Record<FireStage, { nightLight: number; glow: number; lit: number; size: number; fit: number }>;
 
-type Levels = { nightLight: number; glow: number; lit: number };
-const KEYS = ['nightLight', 'glow', 'lit'] as const;
+type Levels = { nightLight: number; glow: number; lit: number; size: number; fit: number };
+const KEYS = ['nightLight', 'glow', 'lit', 'size', 'fit'] as const;
 
 export interface FireRise {
   /** the levels drawn now */
@@ -36,8 +39,10 @@ export function setFireStage(rise: FireRise, stage: FireStage, time: number, atL
   rise.stage = stage;
   rise.since = time;
   rise.rising = false;
+  // a cold hearth shows no loop to grow from: a fire just lit has its logs at their size
+  const cold = rise.shown.size === 0;
   for (const key of KEYS) {
-    if (atLoad || to[key] <= rise.shown[key]) rise.shown[key] = to[key];
+    if (atLoad || to[key] <= rise.shown[key] || (cold && key === 'fit')) rise.shown[key] = to[key];
     else rise.rising = true;
     rise.from[key] = rise.shown[key];
   }
@@ -51,4 +56,10 @@ export function stepFireRise(rise: FireRise, time: number): boolean {
   for (const key of KEYS) rise.shown[key] = u < 1 ? rise.from[key] + (to[key] - rise.from[key]) * u : to[key];
   rise.rising = u < 1;
   return true;
+}
+
+/** The flame's height now as a share of its stage's: 1 at rest, and never 0, the night copy of the flame divides by it. */
+export function flameGrown(rise: FireRise | undefined): number {
+  const to = rise?.stage ? FIRE_STAGE_LOOK[rise.stage].size : 0;
+  return to > 0 ? Math.max(1 / 12, rise!.shown.size / to) : 1;
 }
