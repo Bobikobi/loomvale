@@ -2,9 +2,11 @@
 // The creator guide (docs/team/GRUNT.md, item 13): one page per markdown file of docs/creators/, rendered from the
 // file itself; README.md is /docs/. Headings carry ids, so every section can be linked.
 import { getCollection } from 'astro:content';
-import Site from '../../layouts/Site.astro';
+import Dev from '../../layouts/Dev.astro';
+import FrameHead from '../../components/FrameHead.astro';
 import '../../styles/hub.css';
 import '../../styles/doc.css';
+import '../../styles/in-frame.css';
 import { CODE_LD, repoFile } from '../../data/site';
 import { safeHtml, siteLinks } from '../../data/doc-links';
 
@@ -19,10 +21,14 @@ const headings = page.rendered?.metadata?.headings ?? [];
 const title = headings.find((h) => h.depth === 1)?.text ?? 'Guide';
 const file = `docs/creators/${page.id === 'readme' ? 'README' : page.id}.md`;
 const contents = headings.filter((h) => h.depth === 1 || h.depth === 2);
+const pageTitle = `${title} - Loomvale`;
+const description = 'The creator guide: run the game, copy the template, check your files and open a pull request.';
 ---
 
-<Site title={`${title} - Loomvale`} description="The creator guide: run the game, copy the template, check your files and open a pull request." section="docs" jsonld={[CODE_LD]}>
-  <div class="hub doc">
+<Dev current="guides" title={pageTitle} description={description}>
+  <Fragment slot="head"><FrameHead title={pageTitle} description={description} jsonld={[CODE_LD]} /></Fragment>
+
+  <div class="hub doc in-frame">
     <div class="wrap doc-grid">
       <nav class="doc-toc" aria-labelledby="toc-h">
         <p class="kicker" id="toc-h">On this page</p>
@@ -38,4 +44,4 @@ const contents = headings.filter((h) => h.depth === 1 || h.depth === 2);
       </article>
     </div>
   </div>
-</Site>
+</Dev>
