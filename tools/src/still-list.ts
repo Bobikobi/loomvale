@@ -39,13 +39,15 @@ export interface Still {
   switches: string[];
   hold: string[];
   moving: boolean;
+  /** the picture is of the painted house of this character, she inside it: by the character's id, the cell of the house's walk map she stands on (room-house.ts), and the brightness of a strike's stroke, 0 (none) to 1 (the brightest). `at` is then her place on the doorstep */
+  inside?: { house: string; cell: [number, number]; strike: number };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -106,7 +108,10 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false } as Still;
+    const room = s.inside as { house?: unknown; cell?: unknown; strike?: unknown } | undefined;
+    const strike = room?.strike ?? 0;
+    if (room !== undefined && (!room || !ids([room.house]) || !tile(room.cell) || typeof strike !== 'number' || !(strike >= 0 && strike <= 1) || Object.keys(room).some((k) => !['house', 'cell', 'strike'].includes(k)))) throw bad('`inside` is { "house": "core/elder", "cell": [x, y], "strike": 0 to 1 }');
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(room ? { inside: { ...room, strike } } : {}) } as Still;
   });
 }
 

@@ -1,0 +1,74 @@
+[
+ {
+  "name": "maru-night",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    7
+   ],
+   "strike": 1
+  }
+ },
+ {
+  "name": "pell-night",
+  "at": [
+   3,
+   8
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/trader",
+   "cell": [
+    2,
+    8
+   ],
+   "strike": 1
+  }
+ },
+ {
+  "name": "maru-day",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "15:00",
+  "sky": "rain",
+  "facing": "up",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    6,
+    8
+   ],
+   "strike": 1
+  }
+ },
+ {
+  "name": "pell-day",
+  "at": [
+   3,
+   8
+  ],
+  "hour": "15:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/trader",
+   "cell": [
+    2,
+    8
+   ],
+   "strike": 1
+  }
+ }
+]

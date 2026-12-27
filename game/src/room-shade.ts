@@ -6,9 +6,10 @@ import type Phaser from 'phaser';
  * of the flames' glows (`roomGlowPicture`) brightens what stands by them. Both are made once a page for each room and kept; the night only moves their alpha.
  */
 
-/** The shade lies over the outer wall too (scenes/room.ts `shell`, 5000) and under the storm's flash (5001); the glows of the fire and the lamp follow it at `GLOW_DEPTH`, one after another. */
+/** The shade lies over the outer wall too (scenes/room.ts `shell`, 5000) and under everything that lights the room: the glows of its flames at `GLOW_DEPTH`, then a strike's light from the window. */
 export const SHADE_DEPTH = 5000.5;
 export const GLOW_DEPTH = 5000.6;
+export const STRIKE_DEPTH = 5000.7;
 
 /** The share of each colour channel. */
 export type Share = readonly [r: number, g: number, b: number];
@@ -124,8 +125,13 @@ export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight | reado
  * adds light both read it. The night and the fire's flicker move only its alpha.
  */
 export function roomGlowPicture(scene: Phaser.Scene, key: string, glows: readonly RoomGlow[], box: RoomBox): string | undefined {
+  return roomGainPicture(scene, key, box, (x, y) => glowUnder(glows, x, y));
+}
+
+/** A picture of light over `box`, under `key`, from what `at` adds to each channel at each unit's middle. */
+export function roomGainPicture(scene: Phaser.Scene, key: string, box: RoomBox, at: (x: number, y: number) => Share): string | undefined {
   return roomPicture(scene, key, box, (x, y) => {
-    const [r, g, b] = glowUnder(glows, x, y);
+    const [r, g, b] = at(x, y);
     const a = Math.max(r, g, b);
     return a > 0 ? [r / a, g / a, b / a, a] : [0, 0, 0, 0];
   });

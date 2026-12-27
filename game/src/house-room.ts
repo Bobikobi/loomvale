@@ -7,6 +7,7 @@ import type * as Phaser from 'phaser';
 import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, roomGlow, stairsPool, windowPool } from './room-shade';
 import { CELL, type House } from './room-house';
 import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
+import { type RoomStrike, STRIKE, laidOver } from './room-strike';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
 type Spot = readonly [x: number, y: number];
@@ -95,6 +96,12 @@ const FLAMES = {
   candle: { light: { heart: 3, reach: 24 }, glow: [{ r: 14, strength: 0.4 }] },
 } satisfies Record<string, { light: FlameLight; glow: FlameGlow[] }>;
 
+/** The middle of the window's glass, in room units. */
+export const windowAt = (d: Pick<RoomSheet, 'px' | 'inside' | 'window'>): { x: number; y: number } => unit(d, d.window.at[0] + d.window.glass[2] / 2, d.window.at[1] + d.window.glass[3] / 2);
+
+/** The strike's cold light on the patch, as a tint. */
+const STRIKE_PATCH = STRIKE.patch.reduce((n, v) => n * 256 + Math.round(255 * v), 0);
+
 /** Every flame of the house, the fire first: its middle in the picture, and what it lights. */
 function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[] }[] {
   const [fx, fy] = d.fire.at;
@@ -113,8 +120,7 @@ export const flameLights = (d: RoomSheet): RoomLight[] => flamesOf(d).map(({ at,
 
 /** The lights of the house by night, the fire first: each flame's own circle, the window's small cold pool, and the ways out (the door, and the stairs where there are any), found at once in the dark. */
 export function houseLights(d: RoomSheet, h: House): RoomLight[] {
-  const w = d.window;
-  const pane = unit(d, w.at[0] + w.glass[2] / 2, w.at[1] + w.glass[3] / 2);
+  const pane = windowAt(d);
   const stairs = h.pieces.find((p) => p.act === 'stairs')?.box;
   return [
     ...flameLights(d),
@@ -145,6 +151,8 @@ export class HouseRoom {
   private readonly at = { x: 0, y: 0, h: 0 };
   private readonly mote = { x: 0, y: 0, a: 0 };
   private shown: WindowLook | undefined;
+  /** the stroke in the window now: how much of the panes and of the patch is its light */
+  private struck = { pane: 0, patch: 0 };
   private fireFrame = 0;
   /** the time the dust was last laid at: without motion it hangs where it is */
   private when = 0;
@@ -197,14 +205,30 @@ export class HouseRoom {
     if (was && (Object.keys(look) as (keyof WindowLook)[]).every((k) => was[k] === look[k])) return;
     this.shown = look;
     this.glass.setTint(look.glass);
-    this.veil.setTint(look.veilTint).setAlpha(look.veil).setVisible(look.veil > 0);
-    this.day.setAlpha(look.sun).setVisible(look.sun > 0);
+    this.panes();
     for (let i = 0; i < this.drops.length; i++) this.drops[i]!.setTint(look.dropTint).setVisible(i < look.drops);
     // the air's light goes with the patch's: one measure of the sun for both
     if (!this.shaft || (was && was.sun === look.sun)) return;
     this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
     for (const m of this.dust) m.setVisible(look.sun > 0);
     this.drift(this.when);
+  }
+
+  /** A stroke of lightning in the window, or none: the panes are lit sky and the patch lies on the floor for as long as it lasts, both by the pictures they have. */
+  strike({ pane, patch }: Pick<RoomStrike, 'pane' | 'patch'>): void {
+    if (this.struck.pane === pane && this.struck.patch === patch) return;
+    this.struck = { pane, patch };
+    this.panes();
+  }
+
+  /** The veil over the panes and the light under the window: the day's, with a stroke's laid over it. */
+  private panes(): void {
+    const { pane, patch } = this.struck;
+    const veil = laidOver(this.shown?.veilTint ?? 0xffffff, this.shown?.veil ?? 0, STRIKE.sky, pane);
+    this.veil.setTint(veil.tint).setAlpha(veil.alpha).setVisible(veil.alpha > 0);
+    const sun = this.shown?.sun ?? 0;
+    const lit = sun + (1 - sun) * patch;
+    this.day.setTint(patch > 0 && sun === 0 ? STRIKE_PATCH : 0xffffff).setAlpha(lit).setVisible(lit > 0);
   }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
