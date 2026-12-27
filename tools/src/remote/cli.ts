@@ -339,7 +339,7 @@ const OWN_FILES = /\.(js|css|html|map)$/;
 /** Joins a downloaded build's files over 4 KB to the machine's store. A file that cannot be linked stays the plain file it is, and is counted. */
 export function shareGameDist(root: string, store: string): { linked: number; plain: number } {
   const report = { linked: 0, plain: 0 };
-  const blobs = writableBlobStore(store);
+  const blobs = writableBlobStore(store, root);
   const visit = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);

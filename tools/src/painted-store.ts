@@ -238,7 +238,7 @@ export function openPaintedScene(scene: string, opts: { manifests: string; cache
   if (problems.length) throw new Error(`manifest ${scene}: ${problems.join('; ')}`);
   const files = new Map(manifest.files.map((f) => [f.path, f]));
   const store = opts.store || manifest.store;
-  const blobs = writableBlobStore(process.env.LOOMVALE_BLOB_DIR);
+  const blobs = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, opts.cache);
   const source = store ? storeSource(store) : () => { throw new Error(`no painted store for ${scene}`); };
   return async (path) => {
     const file = files.get(path);
@@ -256,7 +256,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
   const problems = manifestProblems(m);
   if (problems.length > 0) throw new Error(`manifest ${String((m as { scene?: unknown }).scene)}: ${problems.join('; ')}`);
   const root = join(opts.out, m.scene);
-  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR);
+  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, opts.out);
   const report: FetchReport = { scene: m.scene, files: m.files.length, bytes: 0, cached: 0, fetched: 0, kept: 0, removed: 0 };
   mkdirSync(opts.cache, { recursive: true });
   const one = async (f: ManifestFile): Promise<void> => {
@@ -382,7 +382,7 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
 }
 
 function copyPainted(from: string, to: string): void {
-  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR);
+  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, to);
   if (store) {
     const bytes = readFileSync(from);
     if (tryPlaceBlob(sharedBlob(store, sha256(bytes), bytes), to)) return;

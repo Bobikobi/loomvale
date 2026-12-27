@@ -7,8 +7,8 @@
  * over it, `cp --remove-destination`.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, chmodSync, constants, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { accessSync, chmodSync, constants, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 export const BLOB_SHA = /^[0-9a-f]{64}$/;
 const TEMP = /^\.loomvale-part-[0-9a-f-]{36}$/;
@@ -22,10 +22,22 @@ function code(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException).code;
 }
 
-/** The store's folder, or undefined when none is named or this one cannot be used: the caller then does what it does without a store. */
-export function writableBlobStore(dir: string | undefined): string | undefined {
+/** The disk of a path, or of the nearest folder above it that is there. */
+function diskOf(path: string): number {
+  for (let at = resolve(path); ; at = dirname(at)) {
+    const info = statSync(at, { throwIfNoEntry: false });
+    if (info || at === dirname(at)) return info?.dev ?? -1;
+  }
+}
+
+/**
+ * The store's folder, or undefined when none is named, this one cannot be used, or `beside` (where the files are wanted) is on another disk,
+ * which no hard link reaches: the caller then does what it does without a store, and the store takes no copy of its own.
+ */
+export function writableBlobStore(dir: string | undefined, beside: string): string | undefined {
   if (!dir) return undefined;
   try {
+    if (diskOf(dir) !== diskOf(beside)) return undefined;
     mkdirSync(dir, { recursive: true });
     accessSync(dir, constants.W_OK);
     return dir;
@@ -96,7 +108,8 @@ export function sweepBlobs(dir: string, dry: boolean): { count: number; bytes: n
     if (!temp && !BLOB_SHA.test(name)) continue;
     const path = join(dir, name);
     const info = lstatSync(path, { throwIfNoEntry: false });
-    if (!info?.isFile() || info.nlink !== 1 || Date.now() - info.mtimeMs <= (temp ? 1 : 7) * DAY) continue;
+    // a writer killed between its link and its tidying left two names on one file: the temporary one goes whatever it is linked to
+    if (!info?.isFile() || (!temp && info.nlink !== 1) || Date.now() - info.mtimeMs <= (temp ? 1 : 7) * DAY) continue;
     if (!dry) {
       try {
         unlinkSync(path);
@@ -106,7 +119,7 @@ export function sweepBlobs(dir: string, dry: boolean): { count: number; bytes: n
       }
     }
     swept.count++;
-    swept.bytes += info.size;
+    if (info.nlink === 1) swept.bytes += info.size;
   }
   return swept;
 }

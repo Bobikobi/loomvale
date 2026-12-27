@@ -163,6 +163,7 @@ it.skipIf(!otherDisk)('a store on another disk leaves plain, writable files', as
     expect(statSync(placed).mode & 0o200).toBe(0o200);
     expect(shareGameDist(join(root, 'first', 'public'), far)).toEqual({ linked: 0, plain: 1 });
     expect(readFileSync(placed)).toEqual(picture);
+    expect(readdirSync(far)).toEqual([]);
   } finally {
     rmSync(far, { recursive: true, force: true });
   }
@@ -184,6 +185,11 @@ it('a writer killed before it published stops nobody: the next one publishes and
   utimesSync(left, old, old);
   expect(sweepBlobs(store, false)).toEqual({ count: 1, bytes: 100 });
   expect(existsSync(left)).toBe(false);
+  // killed between the link and the tidying: two names on one file
+  linkSync(join(store, sum), left);
+  utimesSync(left, old, old);
+  sweepBlobs(store, false);
+  expect(readdirSync(store)).toEqual([sum]);
 });
 
 it.skipIf(process.getuid?.() === 0)('a write into a linked file is refused, and an edit or an unpack over it lands in a file of its own', () => {
@@ -211,7 +217,7 @@ it.skipIf(process.getuid?.() === 0)('a write into a linked file is refused, and 
   expect(readFileSync(at)).toEqual(picture);
   intact();
 
-  execFileSync('sed', ['-i', '1s/^/x/', at]);
+  execFileSync('sed', ['-i.bak', '1s/^/x/', at]);
   expect(readFileSync(at)).not.toEqual(picture);
   intact();
 
