@@ -6480,7 +6480,7 @@ export class WorldScene extends Phaser.Scene {
     if (caster) caster.lift = lift - art.sunk;
     if (airborne(frame)) offTheGround.add(h.spr);
     else offTheGround.delete(h.spr);
-    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
+    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now, y);
     // the walk goes by the ground covered, so the paws hold it at the hunt's pace, the circle's and the backing off
     const step = verb === 'walk' && !leap && !crouch ? PLANTED_STEP[h.creature] : undefined;
     art.stride = step ? strideOn(art.stride, [x, y], now, step, baseOf(h.spr)) : undefined;
@@ -6494,9 +6494,10 @@ export class WorldScene extends Phaser.Scene {
    * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
    * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
    * almost straight, and a streak there stands up over it. The layer lies over the trees, as the eye's point does, so a stretch of it behind a crown, a wall or a body is left out
-   * by the same question (`gazeCovered`), asked at the places it is drawn at: a dozen or so a frame, while the streak lasts.
+   * by the question the eye asks (`standsOver`), from the wolf's own row (`row`), at the places it is drawn at. Points under an art px apart share an answer, so the asks go by the
+   * streak's length and not by the screen's rate: about a dozen a frame, while the leap lasts.
    */
-  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
+  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number, row: number): void {
     const art = h.art;
     if (!art) return;
     const trail = (art.trail ??= []);
@@ -6510,7 +6511,13 @@ export class WorldScene extends Phaser.Scene {
     this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
     const drawn = trailShape(trail);
     const painted = app.painted?.baseMode && drawn.length > 1 ? app.painted : undefined;
-    const covered = (p: { x: number; y: number }): boolean => painted?.standsOver(p.x, p.y, h.spr.depth, true) ?? false;
+    let asked: { x: number; y: number } | undefined;
+    let answer = false;
+    const covered = (p: { x: number; y: number }): boolean => {
+      if (!painted || (asked && Math.hypot(p.x - asked.x, p.y - asked.y) < 1 / ART_PX)) return answer;
+      asked = p;
+      return (answer = painted.standsOver(p.x, p.y, row, true));
+    };
     let before = drawn[0] !== undefined && covered(drawn[0]);
     for (let i = 1; i < drawn.length; i++) {
       const a = drawn[i - 1]!;
