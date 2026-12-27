@@ -980,6 +980,22 @@
       "r": 8,
       "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
       "pts": [[616, 1300], [628, 1304], [624, 1312], [636, 1324], [640, 1320], [656, 1324], [652, 1332], [668, 1348], [668, 1364], [664, 1364], [668, 1368], [664, 1372], [668, 1384], [644, 1404], [640, 1436], [632, 1452], [620, 1452], [624, 1448], [624, 1440], [620, 1440], [620, 1432], [624, 1432], [620, 1404], [624, 1404], [628, 1368], [620, 1364], [620, 1348], [616, 1348], [616, 1336], [624, 1332], [620, 1328], [624, 1316], [612, 1308]]
+    },
+    {
+      "id": "town-wall-west",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it.",
+      "pts": [[752, -30], [752, 162], [762, 186], [785, 218], [804, 247], [822, 266], [886, 266], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+    },
+    {
+      "id": "town-notice-board",
+      "kind": "sign",
+      "height": 30,
+      "r": 6,
+      "why": "The notice board by it, piece 30 (scene x857-886, y68-99).",
+      "pts": [[863, 79], [880, 79]]
     }
   ]
 }
