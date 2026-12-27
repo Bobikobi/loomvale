@@ -984,7 +984,7 @@
       "height": 35,
       "r": 6,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
-      "pts": [[1475, 258], [1475, 300], [1491, 287], [1574, 289], [1600, 275], [1627, 249], [1664, 208], [1681, 190], [1681, 2]]
+      "pts": [[1475, 258], [1475, 300], [1491, 287], [1574, 289], [1600, 275], [1627, 249], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
     },
     {
       "id": "town-fruit-stall",
@@ -1035,9 +1035,10 @@
       "id": "town-cloth-stall",
       "kind": "house",
       "height": 50,
+      "closed": true,
       "r": 8,
       "why": "The striped stall, piece 31 (scene x1330-1387, y43-99), up to the long house right behind it.",
-      "pts": [[1342, 22], [1342, 76], [1377, 76], [1377, 22]]
+      "pts": [[1342, 52], [1342, 76], [1377, 76], [1377, 52]]
     },
     {
       "id": "town-barrel-25",
@@ -1082,6 +1083,7 @@
       "id": "town-corner-house",
       "kind": "house",
       "height": 90,
+      "closed": true,
       "r": 8,
       "why": "The house by the east wall and the raised bed at its side, piece 67 (scene x1521-1661, y1-162). The two steps before its door are walked on.",
       "pts": [[1540, 22], [1540, 126], [1612, 126], [1618, 119], [1649, 119], [1649, 22]]

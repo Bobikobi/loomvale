@@ -221,4 +221,28 @@ describe('the ground her body walks on that the map calls shut', () => {
       expect(on, 'the walk stood on the tile').toBeGreaterThan(200);
     }
   });
+
+  test('beside a stair the two levels are two sides of a cut tile, though the stair joins them', () => {
+    // west of the town's west stair, whose tiles are 17,10 (up) and 17,11 (down)
+    const g = read({ cut: [[16, 10]] });
+    const beside = g.beside(16, 10)!;
+    expect([beside.some(([x, y]) => x === 17 && y === 10), beside.some(([x, y]) => x === 17 && y === 11)]).toEqual([true, true]);
+    // hard by the upper tile, come from below: told below
+    const at: [number, number] = [16 * 64 + 60, 10 * 64 + 34];
+    expect(g.told(...at, [16, 11]).map(([, y]) => y).filter((y) => y < 11)).toEqual([]);
+    expect(g.told(...at, [16, 9]).at(-1)).toEqual([17, 10]);
+  });
+
+  test('a cut tile that touches one side only over another cut tile is lent that side', () => {
+    // 14,9 behind the shed and 14,10 under it: the town above, the field below
+    const alone = read({ cut: [[14, 10]] });
+    expect(alone.beside(14, 10)!.every(([, y]) => y > 9), 'the shut tile over it keeps the town from it').toBe(true);
+    const two = read({ cut: [[14, 9], [14, 10]] });
+    for (const at of [[14, 9], [14, 10]] as const) {
+      const rows = two.beside(...at)!.map(([, y]) => y);
+      expect([rows.some((y) => y <= 9), rows.some((y) => y >= 10)], `${at}`).toEqual([true, true]);
+    }
+    const land = landOf(down);
+    expect([two.open(land, 14, 9, [14, 10]), two.open(land, 14, 10, [14, 9])]).toEqual([true, true]);
+  });
 });

@@ -6,10 +6,11 @@
  * Only her body goes there. The tile the kernel, a save and a server have her on stays an open one near it (`told`), so the map is the same for animals, plants, throws and jumps, and a
  * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
  *
- * A tile a drawn wall cuts, with ground on both sides (`cut`), belongs to both: the wall's line alone keeps the sides apart, and she is told on the side she is on. A named tile with no open
+ * A tile a drawn wall cuts, with ground on both sides (`cut`), belongs to both: the wall's line alone keeps the sides apart, and she is told on the side she is on. Ground of two levels is
+ * two sides, also beside a stair that joins them, and a side it touches only over another cut tile is lent by that one. A named tile with no open
  * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too. `told` names the open tile she comes from where the tiles round it would say another.
  */
-import { type Bundle, isGap, stepRuleFor, type makeWalkable } from '@game/kernel';
+import { type Bundle, isGap, levelAt, stepRuleFor, type makeWalkable } from '@game/kernel';
 
 import named from './body-ground.json';
 import { ART_PX, type Open } from './walking';
@@ -92,11 +93,11 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const rings = new Map<number, readonly Tile[]>();
   /** the sides of a tile a wall cuts, each a part of its ring */
   const sides = new Map<number, readonly (readonly Tile[])[]>();
-  /** tiles in groups she walks between, the largest first: the two banks of a stream are two */
-  const grouped = (all: readonly Tile[]): Tile[][] => {
+  /** tiles in groups she walks between, the largest first: the two banks of a stream are two; `levels`: and so is ground of two levels */
+  const grouped = (all: readonly Tile[], levels = false): Tile[][] => {
     const groups: Tile[][] = [];
     for (const at of all) {
-      const joined = groups.filter((g) => g.some((other) => near(at, other)));
+      const joined = groups.filter((g) => g.some((other) => near(at, other) && (!levels || levelAt(b.map, at[0], at[1]) === levelAt(b.map, other[0], other[1]))));
       for (const g of joined) groups.splice(groups.indexOf(g), 1);
       groups.push([...joined.flat(), at]);
     }
@@ -112,14 +113,14 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     if (land(x, y) && !by) continue;
     // the open tiles round it, on the side that has the more of them; a tile a wall cuts keeps every side
     const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
-    const all = grouped(round);
+    const both = cut.some((t) => same(t, [x, y]));
+    const all = grouped(round, both);
     if (by) {
       rings.set(key(x, y), all.find((g) => g.some((at) => same(at, by))) ?? [by]);
       continue;
     }
     const groups = all.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
     if (!groups[0]) continue;
-    const both = cut.some((t) => same(t, [x, y]));
     if (both) sides.set(key(x, y), groups);
     rings.set(key(x, y), both ? groups.flat() : groups[0]);
   }
@@ -129,6 +130,19 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     return [at, grouped(from.filter((t, i) => from.findIndex((other) => same(other, t)) === i))[0]] as const;
   });
   for (const [[x, y], ring] of lent) if (ring) rings.set(key(x, y), ring);
+  // and a cut tile takes the sides it lacks from the named tiles next to it, read the same way
+  const more = cut.map((at) => {
+    const own = sides.get(key(at[0], at[1])) ?? [];
+    const from = [...tiles, ...cut].filter((t) => Math.abs(t[0] - at[0]) + Math.abs(t[1] - at[1]) === 1).flatMap(([x, y]) => rings.get(key(x, y)) ?? []);
+    const groups = grouped([...own.flat(), ...from].filter((t, i, all) => all.findIndex((other) => same(other, t)) === i), true);
+    return [at, groups.filter((g) => !g.some((t) => own.some((side) => side.some((other) => same(other, t)))))] as const;
+  });
+  for (const [[x, y], groups] of more) {
+    if (!groups[0]) continue;
+    const all = [...(sides.get(key(x, y)) ?? []), ...groups];
+    sides.set(key(x, y), all);
+    rings.set(key(x, y), all.flat());
+  }
   // the ways in and out of each, by the tile on the other side
   const doors = new Map<number, Set<number>>();
   for (const [x, y] of ground) {

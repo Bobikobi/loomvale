@@ -39,6 +39,12 @@ const turn = (p: readonly number[], q: readonly number[], r: readonly number[]):
 const over = (p: readonly number[], q: readonly number[]): boolean =>
   walls.some((wall) => wall.slice(1).some((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q)));
 
+/** the tiles she can be told on while she stands at a place: those she is not told off at once */
+const standsTold = (x: number, y: number): Tile[] => {
+  const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+  return (ground.beside(on[0], on[1]) ?? [on]).map((t): Tile => [t[0], t[1]]).filter((t) => ground.told(x, y, t).length === 0);
+};
+
 const OUT: readonly Tile[] = [[11, 6], [12, 6], [11, 7], [11, 8], [12, 8], [11, 9], [12, 9], [11, 10]];
 const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [15, 9], [16, 9]];
 const has = (all: readonly Tile[], t: readonly number[]): boolean => all.some(([x, y]) => x === t[0] && y === t[1]);
@@ -164,7 +170,7 @@ describe('the town wall at its west corner', () => {
     for (let x = 11 * ART_PX; x < 17 * ART_PX; x += 6) for (let y = 6 * ART_PX; y < 11 * ART_PX; y += 6) {
       if (!boxFree(x, y, walk, discs)) continue;
       const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
-      for (const told of (ground.beside(on[0], on[1]) ?? [on]).map((t): Tile => [t[0], t[1]])) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
+      for (const told of standsTold(x, y)) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
         const far = Math.hypot(dx, dy);
         // of a tile the wall runs through, the tiles told on her own side
         if (!far || over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
@@ -186,6 +192,7 @@ describe('the town wall at its west corner', () => {
   });
 
   test('along the whole wall no jump of the kernel or of her body comes down on the other side but over a stair', () => {
+    // the tile that joins the two levels; the drawn steps lie on it and on the one above it
     const STAIRS: readonly Tile[] = [[17, 11], [23, 11]];
     const steps = stepRuleFor(b);
     const flood = (from: Tile): Set<string> => {
@@ -211,7 +218,7 @@ describe('the town wall at its west corner', () => {
       return own !== undefined && other[own].some(([x, y]) => Math.max(Math.abs(x - t[0]), Math.abs(y - t[1])) <= far);
     };
     const byStair = (p: readonly number[], q: readonly number[]): boolean => {
-      for (let i = 0; i <= 32; i++) if (has(STAIRS, [Math.floor(p[0]! + ((q[0]! - p[0]!) * i) / 32), Math.floor(p[1]! + ((q[1]! - p[1]!) * i) / 32)])) return true;
+      for (let i = 0; i <= 32; i++) if (has([...STAIRS, ...STAIRS.map(([x, y]): Tile => [x, y - 1])], [Math.floor(p[0]! + ((q[0]! - p[0]!) * i) / 32), Math.floor(p[1]! + ((q[1]! - p[1]!) * i) / 32)])) return true;
       return false;
     };
     const flights = flightRule(b, open);
@@ -230,11 +237,10 @@ describe('the town wall at its west corner', () => {
     const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
     let landings = 0;
     for (let ty = 5; ty < 15; ty++) for (let tx = 9; tx < 31; tx++) {
-      const rings = (ground.beside(tx, ty) ?? [[tx, ty] as const]).map((t): Tile => [t[0], t[1]]).filter((t) => close(t, 3));
-      if (rings.length === 0 || !(open(tx, ty) || ground.beside(tx, ty))) continue;
+      if (!(ground.beside(tx, ty) ?? [[tx, ty] as const]).some(([ax, ay]) => close([ax, ay], 3)) || !(open(tx, ty) || ground.beside(tx, ty))) continue;
       for (let x = tx * ART_PX + 4; x < (tx + 1) * ART_PX; x += 8) for (let y = ty * ART_PX + 4; y < (ty + 1) * ART_PX; y += 8) {
         if (!boxFree(x, y, walk, discs)) continue;
-        for (const told of rings) {
+        for (const told of standsTold(x, y)) {
           if (over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
           const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs };
           for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) for (const ms of [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8]) {

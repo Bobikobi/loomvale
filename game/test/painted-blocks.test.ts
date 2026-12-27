@@ -38,8 +38,8 @@ const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx 
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
 const bodyTiles = new Set([...bodyGround.tiles, ...(bodyGround.cut as number[][])].map(([x, y]) => `${x},${y}`));
-/** opened in the map after the painting's cells were written: the ground before the town's notice board, and the way from there past the fire bowl to the square */
-const openedSince = new Set(['14,7', '17,7']);
+/** the town's ground the map opened after the painting's cells were written: before the notice board, past the fire bowl, and the row behind the wall */
+const openedSince = new Set(['14,7', '17,7', '15,9', '16,9', '19,9', '20,9']);
 const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
@@ -586,7 +586,9 @@ describe('sliding along a line', () => {
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
           // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
           const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
-          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
+          // and so is a segment she meets head-on, as she may be stopped by this one: the inside of a wall's bend
+          const headOn = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * dir[0] + (d[1] - c[1]) * dir[1]) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1) / dl) < 0.5;
+          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && (sharp(seg) || headOn(seg)) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
