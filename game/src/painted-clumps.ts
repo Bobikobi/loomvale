@@ -305,7 +305,8 @@ export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: nu
   // in a calm every clump stands at rest (the own sway rides on the gust, as a rounded lean hid it before the mesh)
   if (gust === 0) return 0;
   const k = gust + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
-  return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, CLUMP_LEAN * k));
+  const far = CLUMP_LEAN * Math.max(1, Math.abs(wind.k));
+  return Math.max(-far, Math.min(far, CLUMP_LEAN * k));
 }
 
 /** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */

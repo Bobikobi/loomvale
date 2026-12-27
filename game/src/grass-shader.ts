@@ -47,7 +47,8 @@ vec2 meadowCoord(vec2 tc) {
   vec2 d = (sc - uFig.xy) / uBend.xy;
   float q = 1.0 - length(d);
   if (q > 0.0 && uFig.z > 0.5) shift += (d.x >= 0.0 ? 1.0 : -1.0) * ${GRASS.lean}.0 * min(1.0, q * 1.5) * uBend.z;
-  shift = floor(clamp(shift, -${GRASS.lean + 1}.0, ${GRASS.lean + 1}.0) + 0.5);
+  float far = max(${GRASS.lean + 1}.0, ${GRASS.lean}.0 * abs(uAmp));
+  shift = floor(clamp(shift, -far, far) + 0.5);
   vec2 from = tc - vec2(shift / uSize.x, 0.0);
   if (shift == 0.0 || maskAt(px.x - shift, rowB) < 0.5) return tc;
   return from;

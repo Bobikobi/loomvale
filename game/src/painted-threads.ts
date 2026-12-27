@@ -282,6 +282,7 @@ uniform vec2 uWind;
 void main ()`;
 
 const VERT_LEAN = `float frame = animate(inFrame);
+float more = 0.0;
 {
   vec2 root = vec2(positionX, positionY);
   vec2 art = (root - uLand.xy) * uLand.z;
@@ -302,6 +303,9 @@ const VERT_LEAN = `float frame = animate(inFrame);
     if (abs(to) > abs(push)) push = to;
   }
   frame += floor(clamp(2.0 * signal + push, -2.0, 2.0) + 0.5);
+  // a wind over the valley's own bends the blade past its drawn frames: the tip goes on, the root stands (nothing at strength 1 and under)
+  float far = 2.0 * max(1.0, abs(uWind.x));
+  more = clamp(2.0 * signal + push, -far, far) - clamp(2.0 * signal + push, -2.0, 2.0);
 }`;
 
 /** The trial's wave in the same three rows: the blade's own sway and the tone's share come from outside, and the tone moves with the front. The shader is today's own, word for word, without it. */
@@ -542,6 +546,7 @@ export class PaintedThreads {
     swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
     swap('float frame = animate(inFrame);', wave ? waved(VERT_LEAN) : VERT_LEAN);
     if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
+    swap('// Create the view matrix.', 'if (abs(uWind.x) > 1.0 && (inVertex == 1.0 || inVertex == 3.0)) position.x += more * scaleX;');
     swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
     node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
     const setup = node.setupUniforms;
