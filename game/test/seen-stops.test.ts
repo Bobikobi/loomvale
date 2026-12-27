@@ -53,7 +53,7 @@ const PAINTED_IN: readonly string[] = [
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'ruin-stones-west', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
-  'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-top-rim', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
+  'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -356,6 +356,11 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['38,31', [2436, 2072], [['up', 2003, '38,31'], ['down', 2072, '38,32']]],
   ['38,32', [2416, 2052], [['right', 2475, '38,32'], ['left', 2416, '37,32']]],
   ['38,32', [2436, 2136], [['up', 2067, '38,32'], ['down', 2136, '38,33']]],
+  // the terraces' rim, up to it from below through the open tiles it runs in
+  ['36,11', [2332, 690], [['down', 712, '36,11'], ['up', 690, '36,10']]],
+  ['36,12', [2288, 780], [['right', 2304, '36,12'], ['left', 2288, '35,12']]],
+  ['36,13', [2288, 860], [['right', 2304, '36,13'], ['left', 2288, '35,13']]],
+  ['37,8', [2384, 496], [['down', 516, '37,8'], ['up', 496, '37,7']]],
   // the huts and their yards
   ['2,21', [112, 1388], [['right', 172, '2,21'], ['left', 112, '1,21']]],
   ['2,21', [208, 1372], [['left', 147, '2,21'], ['right', 208, '3,21']]],

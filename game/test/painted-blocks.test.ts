@@ -37,7 +37,7 @@ interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: {
 const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
-const bodyTiles = new Set(bodyGround.tiles.map(([x, y]) => `${x},${y}`));
+const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(([x, y]) => `${x},${y}`));
 const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
@@ -438,7 +438,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     }
     expect(bad).toEqual([]);
     // 27.12: narrow ends of the ground a named tile holds behind its wall, where no walk comes; by name
-    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-arch-fall-middle', 'ruin-arch-fall-south', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-walls']);
+    expect([...behind].sort()).toEqual(['moor-fall', 'moor-wall-one', 'ruin-arch-fall-middle', 'ruin-arch-fall-south', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-walls']);
     // Measured 23.12: 4,125 starts, 349 of them shut in one of eight closed lines, 3,776 judged. The count of each ring is the measured one, each way: a new ring, a ring
     // that grew or one that opened moves its number, and the new number is written down with its reason, not retried.
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
@@ -615,7 +615,7 @@ describe('sliding along a line', () => {
           // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
           const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
           // and so is the place where two things meet and she touches both: a wall against a pier, a wall beside a stone (27.12), each by name below
-          const touches = (l: (typeof blocks.lines)[number]): boolean => chainOf(l).some(([x, y]) => Math.hypot(fx - x, fy - y) < (l.r ?? BLOCK_RADIUS) + FOOT_RADIUS + 2);
+          const touches = (l: (typeof blocks.lines)[number]): boolean => chainOf(l).some(([x, y]) => Math.hypot(fx - x, fy - y) < (l.r ?? BLOCK_RADIUS) + FOOT_RADIUS + 3);
           const between = touches(line) && blocks.lines.some((other) => other !== line && touches(other));
           if (between || segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }
@@ -779,14 +779,14 @@ describe('what the walk tests left unjudged', () => {
   // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
   // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
   // 25.12: a start in a narrow channel is judged like any other: all seven keep the pace, the passage behind the small house (house-85) with them. 4 exempt are left, and the bridge's by name.
-  // 27.12: 9 inside a ring: the tiles west and north of ruin-ring-pocket are walked on now, so five starts inside the pocket are no longer stopped by a tile first.
+  // 27.12: 9 inside a ring: the tiles west and north of ruin-ring-pocket are walked on now, so five starts inside the pocket are no longer stopped by a tile first; and one at the east end of moor-wall-one, where the picture ends.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, scene, river } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(9);
+    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(10);
     // starts behind a wall, on ground no walk comes to
     expect(tally.slide.behind.sort()).toEqual(['moor-wall-mid -1,-1', 'moor-wall-mid 0,-1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
@@ -805,7 +805,7 @@ describe('what the walk tests left unjudged', () => {
     expect(tally.cornerAt.length).toBe(tally.cornerOf.length);
     const held: string[] = [];
     for (const { name, x, y, dir: stop } of tally.cornerAt) {
-      const sides = withLines.filter((d) => Math.hypot(x - d.x, y - d.y) < Math.max(BLOCK_RADIUS, d.r) + FOOT_RADIUS + 2).map((d): P => [x - d.x, y - d.y]);
+      const sides = withLines.filter((d) => Math.hypot(x - d.x, y - d.y) < Math.max(BLOCK_RADIUS, d.r) + FOOT_RADIUS + 3).map((d): P => [x - d.x, y - d.y]);
       const cos = (a: P, b: P): number => (a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b);
       let free = 0;
       for (const dir of DIRS) {

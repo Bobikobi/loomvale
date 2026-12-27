@@ -206,7 +206,7 @@
    "line": "ruin-north-break"
   },
   {
-   "at": [1322, 631],
+   "at": [1322, 630],
    "line": "ruin-fall-mid"
   },
   {
@@ -234,7 +234,7 @@
    "line": "moor-wall-two-top"
   },
   {
-   "at": [2184, 1192],
+   "at": [2172, 1172],
    "line": "moor-wall-mid"
   },
   {
@@ -258,8 +258,16 @@
    "line": "terr-mid-east"
   },
   {
-   "at": [2400, 144],
-   "line": "terr-top-rim"
+   "at": [2255, 492],
+   "line": "terr-rim"
+  },
+  {
+   "at": [2267, 382],
+   "line": "terr-rim-bend"
+  },
+  {
+   "at": [2328, 182],
+   "line": "terr-rim-top"
   },
   {
    "at": [2048, 610],
