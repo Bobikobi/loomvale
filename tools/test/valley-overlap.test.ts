@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { footOf, overlapIssues, valleyOverlapIssues, type MapProp, type SceneData, type WoodsData } from '../src/valley-overlap';
 import { REPO_ROOT } from '../src/load';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 
 const cells = (rows: number, cols: number): string[] => Array.from({ length: rows }, () => '.'.repeat(cols));
 const scene = (objects: SceneData['objects'] = [], c = cells(30, 40)): SceneData => ({ cells: c, objects });
@@ -10,8 +11,8 @@ const oakSlot = (n: number, x: number, y: number) => ({ id: `core/lone-oak-${n}`
 
 describe('valley overlap check', () => {
   it('puts a thing one ring tile inside the scene, its foot on the tile bottom', () => {
-    expect(footOf(18, 8)).toEqual([1120, 512]);
-    expect(footOf(34, 2, 2, 1)).toEqual([2176, 128]);
+    expect(footOf(18, 8 + PAINTED_TOP_ROWS)).toEqual([1120, 512]);
+    expect(footOf(34, 2 + PAINTED_TOP_ROWS, 2, 1)).toEqual([2176, 128]);
   });
   it('names the dead tree one tile under an oak slot (the valley below the town wall), as a warning', () => {
     const r = overlapIssues(scene(), woods(), [dead(18, 8)], [oakSlot(8, 18, 7)]);
@@ -25,8 +26,8 @@ describe('valley overlap check', () => {
   });
   it('names a dead tree drawn over a baked plate oak, and over a woods tree', () => {
     const oak = { i: 45, kind: 'oak', x0: 2080, y0: 15, w: 104, h: 120 };
-    expect(overlapIssues(scene([oak]), woods(), [dead(34, 2)])).toHaveLength(1);
-    expect(overlapIssues(scene(), woods([{ id: 'w1', x: 1120, y: 512, w: 40, h: 50, fx: 20 }]), [dead(18, 8)])).toHaveLength(1);
+    expect(overlapIssues(scene([oak]), woods(), [dead(34, 2 + PAINTED_TOP_ROWS)])).toHaveLength(1);
+    expect(overlapIssues(scene(), woods([{ id: 'w1', x: 1120, y: 512, w: 40, h: 50, fx: 20 }]), [dead(18, 8 + PAINTED_TOP_ROWS)])).toHaveLength(1);
   });
   it('lets an oak slot stand among baked forest trees', () => {
     const pine = { i: 7, kind: 'pine', x0: 1056, y0: 320, w: 128, h: 128 };
@@ -41,8 +42,8 @@ describe('valley overlap check', () => {
   });
   it('names a prop that stands on a water cell', () => {
     const wet = cells(30, 40).map((r, y) => (y === 7 ? r.slice(0, 17) + '~' + r.slice(18) : r));
-    const r = overlapIssues(scene([], wet), woods(), [{ sprite: 'core/base-kit:props/lantern_post', x: 18, y: 8 }]);
-    expect(r.map((i) => i.where)).toEqual(['valley.overlap:lantern_post 18,8|water']);
+    const r = overlapIssues(scene([], wet), woods(), [{ sprite: 'core/base-kit:props/lantern_post', x: 18, y: 8 + PAINTED_TOP_ROWS }]);
+    expect(r.map((i) => i.where)).toEqual([`valley.overlap:lantern_post 18,${8 + PAINTED_TOP_ROWS}|water`]);
   });
   it('says nothing when the scene is not on this machine, and runs on the repo', () => {
     expect(valleyOverlapIssues('/nonexistent-root')).toEqual([]);

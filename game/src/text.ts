@@ -293,9 +293,11 @@ export function activeQuests(b: Bundle, s: PublicState): string[] {
     .sort((x, y) => questOrder(b, x) - questOrder(b, y) || x.localeCompare(y));
 }
 
-/** Quests that need nobody else come first: they carry the story. */
+/** The waking place's own task comes first, since the waking box speaks of it; then the quests that need nobody else, which carry the story. */
 function questOrder(b: Bundle, id: string): number {
-  return b.quests[id]?.giver ? 1 : 0;
+  const q = b.quests[id];
+  if (q?.pocket !== undefined) return 0;
+  return q?.giver ? 2 : 1;
 }
 
 /** Whether the giver takes the quest now; `tick` is the live game tick (a tend step reads the clock), the state's own by default. */

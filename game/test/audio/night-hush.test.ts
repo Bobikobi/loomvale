@@ -114,6 +114,12 @@ function chain(from: Node): Node[] {
   return next ? [next, ...chain(next)] : [];
 }
 
+/** What a call plays into: behind its gain and its panner, and a far call's filter before them. */
+function into(call: Node): Node {
+  const way = chain(call);
+  return way[way[0]!.frequency.value === 1 ? 2 : 3]!;
+}
+
 /** A player fed four looks a second; `calls` are the night calls it started, by the node chain each one sounds through. */
 function night() {
   const { context, out, made } = audio();
@@ -143,7 +149,7 @@ describe('the frogs and the owl as played', () => {
     const n = night();
     const singing = n.run(20, standing);
     expect(singing.length).toBeGreaterThan(1);
-    const frogs = chain(singing[0]!)[2]!;
+    const frogs = into(singing[0]!);
     expect(frogs.gain.targets).toEqual([]);
     n.run(LOOK / 1_000, () => 3);
     expect(frogs.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);
@@ -158,17 +164,19 @@ describe('the frogs and the owl as played', () => {
   test('a wolf near stops the frogs and the owl, and both come back when it is gone', () => {
     const n = night();
     const before = n.run(150, inland);
-    const frogs = chain(before[0]!)[2]!;
+    const frogs = into(before[0]!);
     const all = chain(frogs)[0]!;
     const owls = (calls: Node[]) => calls.filter((c) => !chain(c).includes(frogs));
     expect(owls(before).length).toBeGreaterThan(0);
-    expect(before.every((c) => chain(c).includes(all))).toBe(true);
+    // the owl has a way of its own, through the walls, and the wolf shuts that too
+    const owl = into(owls(before)[0]!);
+    expect(before.every((c) => chain(c).includes(owls([c]).length ? owl : all))).toBe(true);
     expect(n.run(200, inland, WOLF_NEAR - 1)).toEqual([]);
     expect(n.player.wolfNear).toBe(true);
-    expect(all.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);
+    for (const voices of [all, owl]) expect(voices.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);
     const after = n.run(150, inland);
     expect(n.player.wolfNear).toBe(false);
-    expect(all.gain.targets.at(-1)).toEqual({ value: 1, constant: RETURN_FADE });
+    for (const voices of [all, owl]) expect(voices.gain.targets.at(-1)).toEqual({ value: 1, constant: RETURN_FADE });
     expect(owls(after).length).toBeGreaterThan(0);
     expect(after.length).toBeGreaterThan(owls(after).length);
   });
@@ -203,16 +211,14 @@ describe('the crickets', () => {
   /** The bed's crickets: each chirp's chain is envelope, pan, level, the crickets' gain, the bed, the output. */
   const cricketsOf = (made: Node[]) => chain(made.filter((n) => n.started).at(-1)!)[3]!;
 
-  test('fade for a wolf while the drone and the bell go on, and come back after it', () => {
+  test('fade for a wolf while the bell goes on, and come back after it', () => {
     vi.useFakeTimers();
     const { context, out, made } = audio();
     const bed = new AmbiencePlayer(context, out as unknown as AudioNode);
     bed.play('night');
-    const drone = made.find((n) => n.started)!;
     vi.advanceTimersByTime(10_000);
     const crickets = cricketsOf(made);
     expect(chain(crickets)).toHaveLength(2);
-    expect(chain(drone)).not.toContain(crickets);
     bed.hush(true);
     bed.hush(true);
     expect(crickets.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);

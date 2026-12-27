@@ -113,7 +113,34 @@
       "until": "core/arch-way",
       "pieces": ["e7115ae5842c"],
       "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
-      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
+    },
+    {
+      "id": "ruin-arch-fall-south",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way",
+      "pieces": ["arch-fall-south"],
+      "why": "The stones that fell from the arch over the end of the red road, the nearest part of three (x1411-1545, y630-692; the land's own stones laid again, valley-v1.woods.json): the two tiles under them (map 23,10 and 24,10) open only with the arch, and nothing was drawn where the player stops. The line lies just inside them; at the west it runs down to the broken ring and at the short standing stone it dips, so no wedge between two feet holds a player. It goes, drawing and line, when the arch way opens.",
+      "pts": [[1412, 676], [1408, 700], [1424, 688], [1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
+    },
+    {
+      "id": "ruin-arch-fall-middle",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way",
+      "pieces": ["arch-fall-middle"],
+      "why": "The middle part of the fall (x1430-1511, y609-658), on shut tiles behind the south part: nobody comes to it today. The line lies inside its own stones, so the part stops a walk by itself once the south part can go alone. It goes with the arch way.",
+      "pts": [[1434, 626], [1454, 642], [1478, 632], [1494, 642], [1506, 648]]
+    },
+    {
+      "id": "ruin-arch-fall-north",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way",
+      "pieces": ["arch-fall-north"],
+      "why": "The north part of the fall (x1452-1509, y579-618), right before the old heap: as the middle part, on shut tiles, its line inside its own stones. It goes with the arch way.",
+      "pts": [[1456, 606], [1478, 602], [1504, 610]]
     },
     {
       "id": "ruin-heap-slab",
@@ -139,6 +166,14 @@
       "r": 8,
       "why": "East pillar of the broken arch (x1500-1527), standing behind the rubble: its foot row is where the drawn stone ends (y 533). The way between the two pillars stays open (x1441-1500).",
       "pts": [[1510, 527], [1518, 527]]
+    },
+    {
+      "id": "ruin-block-loose",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 6,
+      "why": "The loose block in the grass by the hall's east wall (x1755-1771, y630-647).",
+      "pts": [[1760, 643], [1766, 643]]
     },
     {
       "id": "ruin-corner-se",
@@ -203,7 +238,7 @@
       "height": 20,
       "r": 8,
       "why": "The long wall with plinths (x1272-1487, y805-825).",
-      "pts": [[1272, 815], [1487, 815]]
+      "pts": [[1277, 815], [1487, 815]]
     },
     {
       "id": "ruin-col-1305",
@@ -244,8 +279,8 @@
       "height": 18,
       "closed": true,
       "r": 3,
-      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867).",
-      "pts": [[1337, 850], [1355, 835], [1385, 828], [1410, 835], [1423, 855], [1395, 866], [1360, 862]]
+      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867). Its near edge lies above the column's end, so whoever comes from the road stops with the soles right before it.",
+      "pts": [[1337, 846], [1355, 835], [1385, 828], [1410, 835], [1423, 848], [1395, 851], [1360, 851]]
     },
     {
       "id": "hall-s-wall",
@@ -259,9 +294,9 @@
       "id": "hall-e-wall",
       "kind": "ruin wall",
       "height": 22,
-      "r": 7,
+      "r": 11,
       "why": "East wall of the hall (x1730-1750, y723-823).",
-      "pts": [[1743, 725], [1743, 813]]
+      "pts": [[1741, 729], [1741, 809]]
     },
     {
       "id": "hall-niche",
@@ -285,7 +320,7 @@
       "height": 30,
       "r": 7,
       "why": "Column B of the hall.",
-      "pts": [[1651, 800], [1653, 800]]
+      "pts": [[1646, 800], [1658, 800]]
     },
     {
       "id": "hall-col-c",
@@ -334,7 +369,7 @@
       "closed": true,
       "r": 3,
       "why": "The dense heap with the column stub (x1250-1297, y587-642); the scattered stones to its east stay open. Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]]
+      "pts": [[1252, 606], [1263, 592], [1293, 591], [1294, 612], [1277, 620], [1265, 630], [1256, 637]]
     },
     {
       "id": "ruin-hole-heap",
@@ -343,7 +378,7 @@
       "closed": true,
       "r": 3,
       "why": "The stone heap with the dark hollow (x1203-1270, y697-763). Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]]
+      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1217, 750]]
     },
     {
       "id": "ruin-alcove",
@@ -783,6 +818,13 @@
       "height": 60,
       "why": "The standing column, piece 206 (scene x1644-1664, foot y648).",
       "pts": [[1649, 626], [1659, 626]]
+    },
+    {
+      "id": "boulder-moor-wall",
+      "kind": "rock",
+      "height": 26,
+      "why": "The boulder against the moor wall, painted into the ground (scene x2142-2168, front edge y1198).",
+      "pts": [[2149, 1181], [2163, 1181]]
     },
     {
       "id": "rock-145",

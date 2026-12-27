@@ -8,16 +8,16 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { runCheck } from './check';
+import { assembleCore } from './check';
 import { REPO_ROOT } from './load';
 import { buildInventory, JSON_PATH, MD_PATH, renderJson, renderMarkdown, summaryLine } from './valley-inventory';
 
-const result = runCheck();
-if (!result.assembled.bundle) {
+const assembled = assembleCore();
+if (!assembled.bundle) {
   console.error('The content does not assemble; run "pnpm check" first.');
   process.exit(1);
 }
-const inv = buildInventory(result.assembled, { paintedBase: !process.argv.includes('--tiled-ground') });
+const inv = buildInventory(assembled, { paintedBase: !process.argv.includes('--tiled-ground') });
 if (process.argv.includes('--print')) {
   console.log(summaryLine(inv));
   for (const [kind, k] of Object.entries(inv.byKind).sort()) console.log(`  ${kind}: ${Object.entries(k).filter(([, n]) => n > 0).map(([s, n]) => `${n} ${s}`).join(', ')}`);

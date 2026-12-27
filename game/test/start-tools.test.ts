@@ -38,7 +38,7 @@ describe('the start\'s own tools', () => {
 
   test('a tool picked up loses its star and its count in the tracker, the others keep theirs', () => {
     let s = started('core/west-bank');
-    expect(lyingToolLines(b, s)).toEqual(['Basket 0/1', 'Axe 0/1']);
+    expect(lyingToolLines(b, s)).toEqual(['Walking staff 0/1', 'Axe 0/1']);
     s = picked(s, toolsLying(b, s)[0]!.id);
     expect(toolsLying(b, s).map((t) => t.item)).toEqual(['core/axe']);
     expect(lyingToolLines(b, s)).toEqual(['Axe 0/1']);
@@ -54,6 +54,7 @@ describe('the start\'s own tools', () => {
 
   test('the scene draws the stars whatever the hour and the senses', () => {
     const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
-    expect(world).toMatch(/private placeMote\([^)]*\): void \{\s*const tools = this\.placeToolStars\(s, time\);/);
+    // right after the mist in the frame's step, under no condition
+    expect(world).toMatch(/const clears = this\.drawMist\(s, real\);\s*this\.placeToolStars\(s, time\);/);
   });
 });

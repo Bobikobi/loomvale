@@ -5,11 +5,10 @@
  */
 import { OWN_FIRE, type Bundle, type PublicState, campTile, fireBurns, isSafe } from '@game/kernel';
 import type { MusicState } from './audio/state';
-import { CRACKLE_RANGE } from './soundscape';
 import type { Spot } from './telegraph';
 
-/** How far a fire holds the night off, in tiles: as far as its crackle is heard. */
-export const FIRE_REACH = CRACKLE_RANGE[1];
+/** How far a fire holds the night off, in tiles. Its sound carries as far as its size does (audio/distance.ts), and the two are not one number. */
+export const FIRE_REACH = 6;
 /** The share of its loudness the night's music keeps by the fire (about 10 dB down). */
 export const FIRE_MUSIC = 0.3;
 

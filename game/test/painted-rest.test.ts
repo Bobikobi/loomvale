@@ -106,7 +106,7 @@ function harness({ omitAltSide = false } = {}) {
     houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
-    'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
+    'animate', 'placeLabels', 'drawMist', 'placeToolStars', 'placeSmoke', 'placePredators',
     'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',

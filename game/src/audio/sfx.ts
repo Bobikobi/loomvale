@@ -1,11 +1,16 @@
 /** Runtime-synthesized interactions, feedback cues, and distant-world sounds. */
 import { noiseBuffer, playPulse } from './synth';
 
-export type SfxId =
-  | 'strike' | 'crack' | 'snap' | 'tug' | 'rustle' | 'pluck' | 'dig' | 'thud' | 'douse'
-  | 'hammer' | 'sizzle' | 'coin' | 'pickup' | 'ui' | 'back' | 'miss' | 'good'
-  | 'perfect' | 'step' | 'whisper' | 'bell' | 'click' | 'voice' | 'growl' | 'safe'
-  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl' | 'latch' | 'bag';
+export const SFX_IDS = [
+  'strike', 'crack', 'snap', 'tug', 'rustle', 'pluck', 'dig', 'thud', 'douse',
+  'hammer', 'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
+  'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'wings', 'plop',
+  'journal', 'howl', 'snarl', 'latch', 'bag',
+  'stoneplop', 'boulderplop', 'fishrise', 'fishout', 'floatplop',
+  // recordings (recorded.ts); the made sound here stands in until the file has come
+  'axe', 'branch', 'shovel', 'treebreak', 'treehit',
+] as const;
+export type SfxId = (typeof SFX_IDS)[number];
 
 export interface SfxOptions {
   pan?: number;
@@ -27,6 +32,11 @@ const BASE_GAIN: Partial<Record<SfxId, number>> = {
   snap: 0.55,
   douse: 0.55,
   sizzle: 0.55,
+  floatplop: 0.5,
+  axe: 0.6,
+  branch: 0.9,
+  shovel: 0.7,
+  treebreak: 0.9,
 };
 
 /** Build and start one effect, returning its audible duration in seconds. */
@@ -53,13 +63,18 @@ export function playSfx(
 
   switch (id) {
     case 'strike': return strike(context, output, when, detune);
-    case 'crack': return crack(context, output, when, detune);
+    case 'crack':
+    case 'branch':
+    case 'treebreak': return crack(context, output, when, detune);
     case 'snap': return snap(context, output, when);
     case 'tug': return tug(context, output, when, detune);
     case 'rustle': return rustle(context, output, when);
     case 'pluck': return pluck(context, output, when, detune);
-    case 'dig': return dig(context, output, when, detune);
-    case 'thud': return thud(context, output, when, detune);
+    case 'dig':
+    case 'shovel': return dig(context, output, when, detune);
+    case 'thud':
+    case 'axe':
+    case 'treehit': return thud(context, output, when, detune);
     case 'hammer': return hammer(context, output, when, detune);
     case 'sizzle': return sizzle(context, output, when);
     case 'douse': return douse(context, output, when);
@@ -81,6 +96,12 @@ export function playSfx(
     case 'howl': return howl(context, output, when, detune);
     case 'safe': return safe(context, output, when, detune);
     case 'wings': return wings(context, output, when);
+    // the recorded ones (plops.ts) sound like this until their file has come
+    case 'stoneplop':
+    case 'boulderplop':
+    case 'fishrise':
+    case 'fishout':
+    case 'floatplop':
     case 'plop': return plop(context, output, when, detune);
     case 'latch': return latch(context, output, when, detune);
     case 'bag': return bagRustle(context, output, when);
@@ -139,7 +160,7 @@ function wings(context: BaseAudioContext, out: AudioNode, at: number): number {
   return t - at;
 }
 
-/** A fish rises: a small drop into still water, a falling note and a breath of splash. */
+/** A boat's way, and what falls into water while its recording is still on its way: a small drop into still water, a falling note and a breath of splash. */
 function plop(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
   const oscillator = context.createOscillator();
   oscillator.type = 'sine';

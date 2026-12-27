@@ -2,7 +2,7 @@
  * pnpm valley:inventory - one row per thing a player meets in the valley, and the state of its art as the repo says it
  * (Track #899: the valley stage exits when everything a player meets is built at final quality; this turns "not done" into a count).
  *
- * Rows come from the content and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
+ * Rows come from the core content (no creator's extension, so a creator's file asks its author to regenerate nothing) and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
  * of the valley map (`content/core/map.json`, `core/world`), every NPC, camp, restore and passage, every item that something
  * gives, makes or sells, every quest, every clip the figure and the creatures can play, and every sound the game makes.
  * Nothing here judges quality: a state is what the repo says.
@@ -414,6 +414,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const id of Object.keys(songs).sort()) rows.push(noArt(`song:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a tune written as notes'));
   for (const id of Object.keys(jingles).sort()) rows.push(noArt(`jingle:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a short tune written as notes'));
   for (const id of [...BED_IDS].sort()) rows.push(noArt(`bed:${id}`, 'sound', '-', 'game/src/audio/beds.ts', 'a bed that follows the player\'s distance'));
+  rows.push(noArt('bed:fire', 'sound', '-', 'game/src/audio/fire.ts', 'a recording that follows the player\'s distance'));
   const ambience = new Set((m.cards ?? []).flatMap((c) => Object.values(c.ambience ?? {})));
   for (const id of [...ambience].sort()) rows.push(noArt(`ambience:${id}`, 'sound', '-', mapFile, 'a region card\'s day or night air'));
   for (const id of [...CUES].sort()) rows.push(noArt(`cue:${id}`, 'sound', '-', 'game/src/cues.ts', `shape and sound: ${CUE_LOOK[id].sfx}`));

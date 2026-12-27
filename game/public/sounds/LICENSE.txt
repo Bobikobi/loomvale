@@ -1,0 +1,68 @@
+Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
+
+fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
+thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0
+thunder-close-1.mp3: "thunder20010505.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/27074/ - CC BY 3.0
+thunder-close-2.mp3: "WEATHER-LIGHTNING, CLOSE-Very close lightnin, 10-20 meters away, gunshot like-0001.wav" by JoniHeinonen, https://freesound.org/people/JoniHeinonen/sounds/169155/ - CC BY 3.0
+thunder-close-3.mp3: "Sharp Clap of Thunder" by lonemonk, https://freesound.org/people/lonemonk/sounds/239489/ - CC BY 3.0
+thunder-near-1.mp3: "Thunder.wav" by Xythe, https://freesound.org/people/Xythe/sounds/37299/ - CC0 1.0
+thunder-near-2.mp3: "thunder boom.wav" by cognito perceptu, https://freesound.org/people/cognito%20perceptu/sounds/347855/ - CC0 1.0
+thunder-far-1.mp3: "Distant Thunder.wav" by sarson, https://freesound.org/people/sarson/sounds/195522/ - CC0 1.0
+thunder-far-2.mp3: "Distant Thunder Clap_Gentle.wav" by mikala_oidua, https://freesound.org/people/mikala_oidua/sounds/347562/ - CC0 1.0
+
+rain-light.mp3, rain-stormy.mp3, rain-heavy.mp3: rain, from light to very heavy
+
+Cut, filtered, layered and looped, their level set, from:
+"Rain In An English Garden" by Leafs67, https://freesound.org/people/Leafs67/sounds/379340/ (all three)
+"Regn som droppar.wav" by Ryding, https://freesound.org/people/Ryding/sounds/96728/ (the light one)
+"Heavy rain" by macdaddyno1, https://freesound.org/people/macdaddyno1/sounds/320063/ (the heavy one)
+Each CC0 1.0
+
+plops.mp3: stones and fish in water, fourteen takes, each cut, faded and its level set
+
+Small stones: "Water splash 3.wav", "Water splash 2.wav", "Water splash 6.wav" and "Water splash 5.wav" by Adam_N,
+https://freesound.org/people/Adam_N/sounds/164592/ , 164593/ , 164595/ and 164596/ - CC0 1.0
+Large stones: "splash 4.wav", "splash 2.wav" and "splash 3.wav" by sforsman,
+https://freesound.org/people/sforsman/sounds/384199/ , 384201/ and 384200/ - CC BY 3.0,
+  each with a low layer laid under it from "deepsoundrocksubmergeRSF.wav" by bsumusictech, https://freesound.org/people/bsumusictech/sounds/83740/ - CC0 1.0;
+  "Splash.wav" by Kayyy, https://freesound.org/people/Kayyy/sounds/61015/ - CC BY 3.0;
+  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0;
+  the level of all five takes is set, and their tallest spikes are held lower
+A fish that rises: "Splash_001.wav", "Splash_006.wav" and "Small_Slap_001.wav" by jamesabels,
+https://freesound.org/people/jamesabels/sounds/166969/ , 166981/ and 166963/ - CC0 1.0
+A fish drawn out: "coming out of water- woosh" and "water splash- small" by morganveilleux,
+https://freesound.org/people/morganveilleux/sounds/389987/ and 390005/ - CC0 1.0
+
+The files below are takes cut from the named recordings, faded and their levels set. CC0 1.0 unless said otherwise.
+
+step-stone.mp3: "paving_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/273116/
+step-earth.mp3: "soil_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/278930/
+step-grass.mp3: "grass footsteps fast.mp3" by DSOADigital, https://freesound.org/people/DSOADigital/sounds/362249/
+step-wood.mp3: "Footsteps On Wood" by JordanWoodland, https://freesound.org/people/JordanWoodland/sounds/407450/
+step-leaves.mp3: "feet in the leaves" by 13F_Panska_Petruzelova_Anna, https://freesound.org/people/13F_Panska_Petruzelova_Anna/sounds/379175/
+  "CrunchingThroughLeaves.wav" by ahill86, https://freesound.org/people/ahill86/sounds/207125/
+  "Walking through leaves" by markbolden, https://freesound.org/people/markbolden/sounds/421791/
+axe.mp3: "woodcutter.wav" by vikend_ratnik, https://freesound.org/people/vikend_ratnik/sounds/265035/
+  "Chopping wood.wav" by 14FPanskaSilovsky_Petr, https://freesound.org/people/14FPanskaSilovsky_Petr/sounds/419928/
+  "Axe Chopping.wav" by yadronoff, https://freesound.org/people/yadronoff/sounds/320376/ - CC BY 3.0
+  "Chopping Wood 01" by Jagadamba, https://freesound.org/people/Jagadamba/sounds/258040/ - CC BY 3.0
+branch.mp3: "pile of boughs and branches breaks, close up, H6.wav" by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354099/
+  "wood breaking.aiff" by SoundCollectah, https://freesound.org/people/SoundCollectah/sounds/109359/
+  "Crack of branch 3.wav" and "Crack_of_branch.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/164472/ and 144890/
+  "Tree Branch breaking_1.wav" by speedygonzo, https://freesound.org/people/speedygonzo/sounds/257652/ - CC BY 3.0
+shovel.mp3: built from two recordings, not one recording of a shovel: a thump on soil by kessir, https://freesound.org/people/kessir/sounds/386007/
+  and steps on gravel and dirt by monte32, https://freesound.org/people/monte32/sounds/353799/
+treebreak.mp3: a tree that breaks and creaks, built from several recordings, not one recording of a tree:
+  "tree_creak_06.wav" by Department64, https://freesound.org/people/Department64/sounds/95264/
+  a trunk and boughs that split, by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354097/ , 354098/ and 354104/
+  a crack by Diramus, https://freesound.org/people/Diramus/sounds/351422/
+treehit.mp3: a tree that lands, built from several recordings, a heavy pole dropped on grass over a tree that falls:
+  "Thud-dry.wav" by juskiddink, https://freesound.org/people/juskiddink/sounds/108617/ - CC BY 3.0
+  "Falling logs 01" by Jagadamba, https://freesound.org/people/Jagadamba/sounds/258042/ - CC BY 3.0
+  "R22-44-Tree Falls and Hits Ground" and "R22-33-Tree Falls and Hits Ground", https://archive.org/details/Red_Library_Nature_Rain
+  "R16-01-Structure Falling", https://archive.org/details/Red_Library_Crashes
+  "G26-24-Tree Crashes", https://archive.org/details/GOLD_TAPE_26_Crashes
+  (these four: USC Sound Effect Archive, maker unknown, CC0 1.0 as the archive declares)
+
+CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+CC0 1.0: Creative Commons Zero, the public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/
