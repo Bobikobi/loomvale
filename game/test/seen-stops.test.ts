@@ -24,7 +24,7 @@ import { loadCoreBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { BODY_BOX, type Disc, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
+import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 import named from '../src/body-ground.json';
 import { bodyGroundOf, denShut } from '../src/body-ground';
 import { FIGURE_ART_H } from '../src/contact';
@@ -590,4 +590,80 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
   for (const id of ['23,12', '24,12', '23,13', '24,13', '23,14', '24,14', '23,15']) expect(led.has(id) || !stood.has(id), id).toBe(true);
   // a jump, a throw and a save start from the tile she is told on: beside the arch these are open tiles the map's ways lead to
   for (const id of ['25,14', '24,15', '22,14']) for (const t of bodyGroundOf(b, walkable).beside(...(id.split(',').map(Number) as [number, number]))!) expect(led.has(t.join(',')), `${id} is told on ${t}`).toBe(true);
+});
+
+/** The things painted into the ground picture have no pixels of their own: their outlines are read off the picture once, by the line that stops her there. A new or moved line brings its outline. */
+const OUTLINES = (JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-painted-in-outlines.json'), 'utf8')) as { outlines: Record<string, [number, number][][]> }).outlines;
+/** Lines that hold her further than `SEEN` from their outline, art px, each with its reason. A line that is mended comes off, and none may hold her further than here. */
+const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {};
+/** Lines no held key ends at. */
+const NOT_HELD: readonly string[] = [];
+const toOutline = (x: number, y: number, outline: readonly (readonly [number, number])[]): number => {
+  let [inside, near] = [false, Infinity];
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length]!;
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+    const long = (bx - ax) ** 2 + (by - ay) ** 2;
+    const at = long ? Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long)) : 0;
+    near = Math.min(near, Math.hypot(x - ax - at * (bx - ax), y - ay - at * (by - ay)));
+  });
+  return inside ? 0 : near;
+};
+/** The furthest from its outline that a line alone holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
+const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [number, number])[])[]): number | undefined => {
+  const mine = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...blocks, lines: [line] }, [{}, () => []], [{}, () => []]);
+  const xs = mine.map((d) => d.x);
+  const ys = mine.map((d) => d.y);
+  const own = new Set(mine.map((d) => `${d.x},${d.y}`));
+  const near = [...mine, ...ground.discs.filter((d) => !own.has(`${d.x},${d.y}`) && d.x > Math.min(...xs) - 200 && d.x < Math.max(...xs) + 200 && d.y > Math.min(...ys) - 200 && d.y < Math.max(...ys) + 200)];
+  const touch = (list: readonly Disc[], x: number, y: number): boolean => list.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
+  const snap = (v: number): number => Math.round(v / 8) * 8;
+  let most: number | undefined;
+  for (const [dx, dy] of Object.values(HELD)) {
+    const done = new Set<string>();
+    for (const d of mine) {
+      const starts = [24, 32, 40, 48, 56, 64].map((far) => [snap(d.x - dx * far), snap(d.y - dy * far)] as const);
+      const from = starts.find(([x, y]) => ground.reached(x, y) && !touch(near, x, y));
+      if (!from || done.has(from.join(','))) continue;
+      done.add(from.join(','));
+      const w = new Walker();
+      [w.x, w.y] = from;
+      let still = 0;
+      for (let f = 0; f < 150 && still < 12; f++) {
+        const [px, py] = [w.x, w.y];
+        w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, ground.open, near);
+        still = Math.hypot(w.x - px, w.y - py) < 0.01 ? still + 1 : 0;
+      }
+      const [nx, ny] = [w.x + dx * 2, w.y + dy * 2];
+      // held by this line alone: by a tile or by another thing's foot the stop is not this line's
+      if (still < 12 || !touch(mine, nx, ny) || touch(near.slice(mine.length), nx, ny) || !boxFree(nx, ny, ground.open, [])) continue;
+      const sole = [w.x - 64, w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)] as const;
+      most = Math.max(most ?? 0, Math.min(...outlines.map((o) => toOutline(...sole, o))));
+    }
+  }
+  return most;
+};
+
+test('a held key ends within 16 px of what is painted into the ground, at every line whose outline is read', () => {
+  const far: string[] = [];
+  const never: string[] = [];
+  const mended: string[] = [];
+  for (const [id, outlines] of Object.entries(OUTLINES)) {
+    const line = lines.find((l) => l.id === id);
+    if (!line) { far.push(`${id}: no such line`); continue; }
+    const px = furthest(line, outlines);
+    const named = HELD_FAR[id];
+    if (px === undefined) never.push(id);
+    else if (px > (named?.[0] ?? SEEN)) far.push(`${id}: ${px.toFixed(1)}`);
+    if (named && (px === undefined || px <= SEEN)) mended.push(id);
+  }
+  expect({ far, mended }, 'far: move the line to what is drawn; mended: take it off HELD_FAR').toEqual({ far: [], mended: [] });
+  expect(never.sort(), 'no walk ends at these').toEqual([...NOT_HELD].sort());
+}, 240_000);
+
+test('the bridge\'s north side with its foot 14 px lower, as it stood once, is found', () => {
+  const now = lines.find((l) => l.id === 'bridge-north')!;
+  const low = { ...now, pts: now.pts.map(([x, y]) => [x, y! > 326 ? 343 : y] as [number, number]) };
+  expect(furthest(now, OUTLINES['bridge-north']!)).toBeLessThanOrEqual(SEEN);
+  expect(furthest(low as BlockLine, OUTLINES['bridge-north']!)).toBeGreaterThan(SEEN + 8);
 });
