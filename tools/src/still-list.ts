@@ -40,8 +40,8 @@ export interface Still {
   switches: string[];
   hold: string[];
   moving: boolean;
-  /** the picture is of the painted house of this character, she inside it: by the character's id, the cell of the house's walk map she stands on (room-house.ts), and the brightness of a strike's stroke, 0 (none) to 1 (the brightest). `at` is then her place on the doorstep. `empty`: nobody is seen in it, her patch on the floor neither */
-  inside?: { house: string; cell: [number, number]; strike: number; empty?: boolean };
+  /** the picture is of the painted house of this character, she inside it: by the character's id, the cell of the house's walk map she stands on (room-house.ts), and the brightness of a strike's stroke, 0 (none) to 1 (the brightest). `at` is then her place on the doorstep. `empty`: nobody is seen in it, her patch on the floor neither; `step`: device pixels an art pixel, instead of the room's own whole step, the room's middle in the frame's middle */
+  inside?: { house: string; cell: [number, number]; strike: number; empty?: boolean; step?: number };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
@@ -109,9 +109,9 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    const room = s.inside as { house?: unknown; cell?: unknown; strike?: unknown; empty?: unknown } | undefined;
+    const room = s.inside as { house?: unknown; cell?: unknown; strike?: unknown; empty?: unknown; step?: unknown } | undefined;
     const strike = room?.strike ?? 0;
-    if (room !== undefined && (!room || !ids([room.house]) || !tile(room.cell) || typeof strike !== 'number' || !(strike >= 0 && strike <= 1) || (room.empty !== undefined && typeof room.empty !== 'boolean') || Object.keys(room).some((k) => !['house', 'cell', 'strike', 'empty'].includes(k)))) throw bad('`inside` is { "house": "core/elder", "cell": [x, y], "strike": 0 to 1 }');
+    if (room !== undefined && (!room || !ids([room.house]) || !tile(room.cell) || typeof strike !== 'number' || !(strike >= 0 && strike <= 1) || (room.empty !== undefined && typeof room.empty !== 'boolean') || (room.step !== undefined && ![1, 2, 3, 4].includes(room.step as number)) || Object.keys(room).some((k) => !['house', 'cell', 'strike', 'empty', 'step'].includes(k)))) throw bad('`inside` is { "house": "core/elder", "cell": [x, y], "strike": 0 to 1 }');
     if (room) {
       const house = Object.hasOwn(HOUSES, room.house as string) ? HOUSES[room.house as string] : undefined;
       if (!house) throw bad(`no painted house belongs to ${String(room.house)} (${Object.keys(HOUSES).join(', ')})`);

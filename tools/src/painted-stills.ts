@@ -269,6 +269,12 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   await page.eval(`(() => { const r = window.__game.world.room; window.__game.world.placePlayer.call(r, ...${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.faceFrame(); r.nextLook = 0;
     delete window.__game.world.textures.createCanvas;
     const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
+  if (inside.step) {
+    // the whole room shows at its own step, so the view's middle is the room's
+    const view = await page.eval<string>(`(() => { const r = window.__game.world.room, cam = r.cameras.main, { centerX, centerY, width, height } = cam.worldView, was = cam.zoom;
+      r.follow = r.fit = () => {}; cam.setZoom(${inside.step * 4}); cam.centerOn(centerX, centerY); return [centerX, centerY] + ' at zoom ' + cam.zoom + ' (its own: ' + was + ', ' + width + 'x' + height + ')'; })()`);
+    console.log(`${s.name}: the view is set on ${view}`);
+  }
   if (inside.empty) {
     await page.eval(`(() => { const r = window.__game.world.room; r.player.setVisible(false); r.contact?.setVisible(false); return 1; })()`);
     const seen = await page.eval<string[]>(`window.__game.world.room.children.list.filter((o) => o.visible && o.texture && /walk|idle|npc|race|figure|contact/.test(o.texture.key)).map((o) => o.texture.key)`);
