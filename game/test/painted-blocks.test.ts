@@ -648,7 +648,7 @@ describe('sliding along a line', () => {
           const between = touches(line) && blocks.lines.some((other) => other !== line && touches(other));
           if (between || segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }
-        if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
+        if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}, feet at ${fx.toFixed(1)},${fy.toFixed(1)}`);
       }
     }
     expect(stuck).toEqual([]);

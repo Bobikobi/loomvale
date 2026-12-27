@@ -1150,7 +1150,7 @@
       "kind": "bank",
       "height": 0,
       "why": "The lip of the same cliff along the knoll's grass: from the knoll she stops at it, and from the tongue she goes no further up the face than its foot. Its height is 0 and the ground below it stays open, since a jump over the stream from 11,16 comes down there.",
-      "pts": [[483, 676], [492, 680], [502, 676], [514, 673], [545, 654], [571, 638]]
+      "pts": [[483, 676], [492, 680], [502, 676], [513, 673.5], [545, 654], [571, 638]]
     },
     {
       "id": "terr-slab-north",
