@@ -2441,7 +2441,7 @@ export class WorldScene extends Phaser.Scene {
     // the trial's tools (lain.ts): what lies on the ground as an object casts by the hour's light
     for (const img of this.digs.values()) {
       const rest = img.getData('lain') as Rest | undefined;
-      if (rest) this.cast.add(img, 'standing', 'drawn', false, rest);
+      if (rest) this.cast.add(img, 'standing', 'drawn', wearsBodyLight(false, !!app.painted), rest);
     }
     const her = this.cast.add(this.player, 'standing', 'moving', wearsBodyLight(true, !!app.painted));
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none

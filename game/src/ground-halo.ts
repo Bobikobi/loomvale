@@ -1,6 +1,6 @@
 /**
  * The halo of a thing that lies on the ground (the owner, 26.12 and 27.12): one soft band that hugs the thing's own outline, in the colour of its
- * rarity (`--halo-*` where the mark needs its own ink, else `--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
+ * rarity (`HALO_INK` where the mark needs its own ink, else `--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
  * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One exception (the owner, 26.12): where a tree's
  * crown or trunk hides the thing and she is close, the halo alone shows through the leaves, soft, and the thing stays behind them. One white picture a thing's picture and size,
  * baked from its own silhouette when she first comes near (one a frame at most); the rarity is its tint alone.
@@ -19,6 +19,8 @@ import { ART_PX } from './walking';
  */
 export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, dark: 0.45, past: 0.25 } as const;
 
+/** where the mark needs another ink than the rarity's text colour: lighter than grass, and a yellow her torch's orange is not (a mark in the world, not the UI's palette) */
+const HALO_INK: Readonly<Record<string, string>> = { uncommon: '#86ff9e', rare: '#55aaff', legendary: '#ffe83a' };
 /** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
 
@@ -340,8 +342,7 @@ export class GroundHalos {
   private ink(rarity: string): number {
     let tint = this.tints.get(rarity);
     if (tint === undefined) {
-      const style = getComputedStyle(document.documentElement);
-      this.tints.set(rarity, (tint = tintOf(style.getPropertyValue(`--halo-${rarity}`) || style.getPropertyValue(`--ui-rarity-${rarity}`))));
+      this.tints.set(rarity, (tint = tintOf(HALO_INK[rarity] ?? getComputedStyle(document.documentElement).getPropertyValue(`--ui-rarity-${rarity}`))));
     }
     return tint;
   }

@@ -47,7 +47,7 @@ function town() {
   const w = Object.create(WorldScene.prototype) as Record<string, unknown> & { placeLantern(s: unknown): void };
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
-    b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
+    b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 }, body: { x: 0, y: 0 }, digs: new Map(),
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
   });
