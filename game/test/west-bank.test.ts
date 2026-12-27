@@ -99,7 +99,7 @@ describe('the west meadow bank', () => {
 
   test('stops her with its foot at her soles, from below and from above', () => {
     const open = openOf(ground);
-    const gaps = [[2, 12, -1], [3, 11, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
+    const gaps = [[1, 12, -1], [2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
     const timed = (names: typeof named): number => {
       const t = performance.now();
       bodyGroundOf(b, walkable, names);

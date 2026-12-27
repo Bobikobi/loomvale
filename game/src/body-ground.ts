@@ -15,7 +15,7 @@
 import { type Bundle, isGap, levelAt, stepRuleFor, type makeWalkable } from '@game/kernel';
 
 import named from './body-ground.json';
-import { ART_PX, type Open } from './walking';
+import { ART_PX, type Disc, type Open, segmentFree } from './walking';
 
 type Tile = readonly [number, number];
 
@@ -35,6 +35,20 @@ export interface BodyGround {
   open: (land: Open, x: number, y: number, from: Tile) => boolean;
   /** the tiles to tell the kernel, in order, for a body at (x, y) in art px that is told on `at`: none while she is told right */
   told: (x: number, y: number, at: Tile) => Tile[];
+  /** whether a jump may come down at (x, y): on an open tile of two heights, on the tile's own height alone */
+  lands: (x: number, y: number, discs: readonly Disc[]) => boolean;
+}
+
+/** The tiles `body-ground.json` names. */
+export interface Names {
+  /** shut tiles her body walks on */
+  tiles: readonly (readonly number[])[];
+  /** the same, where a drawn wall runs through the tile and ground lies on both its sides */
+  cut: readonly (readonly number[])[];
+  /** water tiles beside the bank that stay shut */
+  wet: readonly (readonly number[])[];
+  /** x, y and the open tile she comes to it from, where the tiles round it do not say so (the wrong ones at its side, or itself open with no way onto it) */
+  told?: readonly (readonly number[])[];
 }
 
 /** The tiles `body-ground.json` names. */
@@ -121,10 +135,12 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
     if (high) {
       const level = levelAt(b.map, x, y);
-      const mine: Tile[] = [[x, y], ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
+      const own = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level);
+      // a tile with no open tile of its height at a side cannot be stood on by the kernel from there: she is told on its neighbour
+      const mine: Tile[] = own.some(([ax, ay]) => ax === x || ay === y) ? [[x, y], ...own] : own;
       const other = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) !== level);
       const beyond = other.filter(([ax, ay]) => !stairs.has(key(ax, ay)));
-      if (!beyond.length) continue;
+      if (!beyond.length || !mine.length) continue;
       open2.add(key(x, y));
       sides.set(key(x, y), [mine, beyond]);
       rings.set(key(x, y), [...mine, ...other]);
@@ -203,6 +219,14 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       // no two tiles told one after the other lie further apart than a report always reaches
       const path = way(at, to, FAR);
       return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : [to];
+    },
+    lands: (x, y, discs) => {
+      const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+      if (!open2.has(key(tile[0], tile[1]))) return true;
+      const near = discs.filter((d) => Math.abs(d.x - x) < 2 * ART_PX && Math.abs(d.y - y) < 2 * ART_PX);
+      const into = (at: number, t: number): number => Math.min(Math.max(at, t * ART_PX + KEEP), (t + 1) * ART_PX - KEEP);
+      // its own height is where a straight way leads on to a tile of that height, over no drawn foot
+      return sides.get(key(tile[0], tile[1]))![0]!.some((t) => !same(t, tile) && segmentFree([x, y], [into(x, t[0]), into(y, t[1])], () => true, near));
     },
   };
 }

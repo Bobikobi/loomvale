@@ -8073,11 +8073,12 @@ export class WorldScene extends Phaser.Scene {
 
   /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
+    const discs = this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [];
     return {
       air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
       walk: this.bodyWalk(s),
-      shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
-      discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
+      shut: (x, y) => (app.painted?.inBlock(x, y) ?? false) || this.bodyGround?.lands(x, y, discs) === false,
+      discs,
     };
   }
 
