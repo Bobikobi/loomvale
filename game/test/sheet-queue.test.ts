@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import bundle from '../src/generated/bundle.json';
 import { app } from '../src/app';
 import type { ClipSprites } from '../src/clips';
-import { clipFor, gaitSheets, raceClips } from '../src/clips';
+import { GAIT_VERB, clipFor, gaitSheets, isGaitSheet, isShownGait, raceClips } from '../src/clips';
 import { figureSheets } from '../src/figure-base';
 import { smoothKit } from '../src/kit-smooth';
 import { castFactor, castScaled } from '../src/painted-scale';
@@ -252,6 +252,20 @@ describe('what comes first', () => {
     const lastGait = Math.max(...gaits.map((k) => order.indexOf(k)));
     const work = order.indexOf(clipFor(sprites, 'fell', 'core/human', 'down')!.key);
     expect(work).toBeGreaterThan(lastGait);
+  });
+
+  it('a gait no walk is drawn from waits behind everything she can show; the sheet she walks on is among the first', async () => {
+    const p = page();
+    scene(p, 'core/human').bind();
+    await p.run();
+    const order = p.asked.map((a) => keyOf(a.url));
+    const own = figureSheets(b, player('core/human'), '');
+    // she sets off in the slow walk, whatever sheet it is drawn from (`GAIT_VERB`)
+    for (const dir of ['left', 'down', 'up'] as const) expect(own).toContain(clipFor(sprites, GAIT_VERB.slow_walk, 'core/human', dir)!.key);
+    const unshown = clipsOf('core/human').filter((k) => isGaitSheet(sprites[k]) && !isShownGait(sprites[k]));
+    // three sheets today; none once the slow walk is drawn from its own again
+    expect(unshown).toHaveLength(GAIT_VERB.slow_walk === 'jog' ? 3 : 0);
+    expect(order.slice(order.length - unshown.length).sort()).toEqual([...unshown].sort());
   });
 
   it('the run, the jump and a blow she takes come before the other gaits: nobody presses a blow, so nothing else brings it forward', async () => {

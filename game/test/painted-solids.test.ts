@@ -10,6 +10,7 @@ import { makeWalkable } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { ART_PX, FOOT_RADIUS, type Open, SOLE_DRAWN, boxFree } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
@@ -43,7 +44,7 @@ function unfooted(objects: readonly Piece[], feet: readonly Foot[]): string[] {
     let free = 0;
     for (let x = o.x0 + o.w / 4; x <= o.x0 + (o.w * 3) / 4; x += 4) for (let y = foot - 8; y <= foot; y += 4) {
       all++;
-      if (boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX, open, [])) free++;
+      if (boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX * (1 + PAINTED_TOP_ROWS), open, [])) free++;
     }
     return free / all >= 0.25 ? [String(i)] : [];
   });

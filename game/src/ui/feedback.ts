@@ -90,7 +90,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
         break;
       }
       case 'seen':
-        // heard from where the predator stands: whole beside the player, fainter and dulled when it is far or off-screen
+        // heard from where the predator stands: whole beside the player, fainter and duller the farther it is
         cue = { ...EVENT_SOUNDS.seen, heard: app.world?.hazardHeard?.(e.id) };
         break;
       case 'visit': {

@@ -3,6 +3,8 @@
  * sheet it draws in that moment; the answer has to be the approved one. A drawing that lies in the kit and is never chosen is a gap: the ones known are listed with
  * their reason in tools/src/kit/approved-gaps.json, which only shrinks (tools/src/decisions/ratchets.ts), and a gap that closes has to leave the list.
  *
+ * The human's slow walk sheet is no longer on the list: it is a draft again since 2026-12-26 (decisions/2026-12-25-the-walk-is-the-default.md); a new figure's slow walk comes back here when it is approved.
+ *
  * What this cannot see: a moment no function is asked about. The figure's own blow taken is drawn and `verbOfOutcome` names it, yet a wolf's bite asks for no clip.
  */
 import { readFileSync } from 'node:fs';
@@ -56,7 +58,6 @@ function answers(): [approved: string, shown: string | undefined][] {
       add(`chars/${race}_strike_${view}`, clipFor(clips, blow, id, dir)?.key);
       add(`chars/${race}_jog_${view}`, gaitPose(clips, 'walk', id, dir, 0)?.key);
     }
-    add(`chars/human_slow_walk_${view}`, gaitPose(clips, 'slow_walk', 'core/human', dir, 0)?.key);
     add(`chars/human_idle_${view}`, restSheet(b, as('human'), dir, NO_SWITCH, (key) => key in b.sprites)?.key);
     add(`chars/human_idle_${view}_v2`, clipFor(clips, 'idle', 'core/human', dir, 0.99)?.key); // the second take, one of the two played after five seconds still
     for (const verb of ['idle', 'walk'] as const) add(`creatures/wolf_${verb}_${view}`, creatureClipFor(b.sprites as CreatureSprites, 'core/wolf', verb, dir)?.key);
@@ -74,7 +75,7 @@ function answers(): [approved: string, shown: string | undefined][] {
 describe('an approved drawing reaches the player', () => {
   test('every approved sheet is the one the game draws, or a known gap', () => {
     const all = answers();
-    expect(all).toHaveLength(67);
+    expect(all).toHaveLength(64);
     for (const [approved] of all) expect(b.sprites, approved).toHaveProperty([approved]);
     for (const race of RACES) expect(isBaseFigure(b, as(race), NO_SWITCH), race).toBe(true); // the scene draws the walk and work clips on the race's own figure only
     expect(all.filter(([approved, shown]) => shown !== approved && !(approved in gaps))).toEqual([]);
