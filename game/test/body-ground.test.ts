@@ -10,7 +10,7 @@ import { bodyGroundOf } from '../src/body-ground';
 import named from '../src/body-ground.json';
 import { planFlight } from '../src/flight';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { type Open, Walker } from '../src/walking';
+import { type Disc, type Open, Walker } from '../src/walking';
 
 const b: Bundle = loadBundle();
 const walkable = makeWalkable(b, true);
@@ -26,7 +26,7 @@ const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1,
 
 describe('the ground her body walks on that the map calls shut', () => {
   test('is water by the map or a tile named for it, shut to the kernel, with open tiles beside it on one side of what is drawn', () => {
-    const names = named.tiles.map((t) => t.join(','));
+    const names = [...named.tiles, ...named.cut].map((t) => t.join(','));
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
     expect(taken.length).toBeGreaterThan(names.length + 25);
@@ -34,7 +34,8 @@ describe('the ground her body walks on that the map calls shut', () => {
       expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
       expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
-        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBe(1);
+        // two for a tile that lies behind another named one
+        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(isGap(b, x, y) ? 1 : 2);
         expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is open`).toBe(true);
       }
     }
@@ -121,5 +122,60 @@ describe('the ground her body walks on that the map calls shut', () => {
     }, [9 * 64 + 40, 9 * 64 + 32], [1, 0], 0.17, 400);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
+  });
+
+  // read with names of the test's own: the shut rows north of the square, and a tile of the town wall
+  const read = (names: { tiles?: number[][]; cut?: number[][] }): ReturnType<typeof bodyGroundOf> => bodyGroundOf(b, walkable, { tiles: [], cut: [], wet: [], ...names });
+
+  test('a named tile with no open tile at its side takes those of the named tile next to it, and no tile a step further in does', () => {
+    const two = read({ tiles: [[20, 5], [20, 6], [20, 7]] });
+    expect(two.beside(20, 7)?.length).toBeGreaterThan(0);
+    expect(two.beside(20, 6)).toEqual(two.beside(20, 7));
+    expect(two.beside(20, 5)).toBeUndefined();
+    expect(read({ tiles: [[20, 6]] }).beside(20, 6), 'nothing next to it is named').toBeUndefined();
+    const land = landOf(down);
+    expect(two.open(land, 20, 6, [20, 7])).toBe(true);
+    expect(two.open(land, 20, 7, [20, 6])).toBe(true);
+    expect(two.open(land, 19, 6, [20, 6]), 'the shut tile beside it').toBe(false);
+  });
+
+  test('a tile a wall cuts is stood on from both sides, she is told on the side she came from, and never on the other', () => {
+    const at: [number, number] = [20, 10];
+    const both = read({ cut: [at] });
+    const ring = both.beside(...at)!;
+    expect([ring.some(([, y]) => y < 10), ring.some(([, y]) => y > 10)]).toEqual([true, true]);
+    expect(read({ tiles: [at] }).beside(...at)!.length, 'named without the wall it belongs to one side').toBeLessThan(ring.length);
+    // the same place, told by the side she is on
+    const middle: [number, number] = [20 * 64 + 32, 10 * 64 + 32];
+    expect(both.told(...middle, [20, 9])).toEqual([]);
+    expect(both.told(...middle, [20, 11])).toEqual([]);
+    expect(both.told(...middle, [21, 9]).map(([, y]) => y)).toEqual([9]);
+    expect(both.told(...middle, [21, 12]).at(-1)![1]).toBe(11);
+
+    const open: Open = (x, y, from) => both.open(landOf(down), x, y, from);
+    const wall: Disc[] = Array.from({ length: 200 }, (_, i) => ({ x: 14 * 64 + i * 4, y: middle[1], r: 4 }));
+    let seed = 7;
+    const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    for (const [start, side] of [[[20, 9], -1], [[20, 11], 1]] as const) {
+      const w = new Walker();
+      let pos: readonly [number, number] = start;
+      [w.x, w.y] = [start[0] * 64 + 32, start[1] * 64 + 32];
+      let on = 0;
+      for (let leg = 0; leg < 400; leg++) {
+        // back to the start when she has gone far along the wall
+        if (Math.abs(w.x - middle[0]) > 96 || Math.abs(w.y - middle[1]) > 96) { [w.x, w.y] = [start[0] * 64 + 32, start[1] * 64 + 32]; pos = start; }
+        const [dx, dy] = leg % 2 ? [roll(3) - 1, -side] : AROUND[roll(AROUND.length)]!;
+        for (let f = 0; f < 24; f++) {
+          const from = w.tile();
+          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open, wall);
+          for (const to of [from, ...entered].some((t) => both.beside(...t)) ? both.told(w.x, w.y, pos) : entered) pos = to;
+          if (w.tile().join(',') !== at.join(',')) continue;
+          on++;
+          expect(Math.sign(w.y - middle[1]), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}`).toBe(side);
+          expect(Math.sign(pos[1] - 10), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}, told ${pos}`).toBe(side);
+        }
+      }
+      expect(on, 'the walk stood on the tile').toBeGreaterThan(200);
+    }
   });
 });
