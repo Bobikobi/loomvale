@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 
-import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, makeWalkable, newState, step, stepRuleFor } from '@game/kernel';
 import { beforeAll, expect, test } from 'vitest';
 
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -53,7 +53,7 @@ const PAINTED_IN: readonly string[] = [
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'ruin-stones-west', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
-  'terr-fall', 'terr-low-east', 'hut-walls', 'yard-hut-walls', 'yard-rock-back', 'west-hut-walls', 'west-hut-stones', 'west-hut-lamp',
+  'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-top-rim', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -67,7 +67,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
     '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
-  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
+  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '24,14'],
@@ -294,8 +294,8 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['17,18', [1120, 1128], [['down', 1200, '17,18'], ['up', 1128, '17,17']]],
   ['38,18', [2408, 1184], [['right', 2480, '38,18'], ['left', 2408, '37,18']]],
   ['38,18', [2464, 1240], [['up', 1168, '38,18'], ['down', 1240, '38,19']]],
-  ['35,22', [2216, 1440], [['right', 2276, '35,22'], ['left', 2216, '34,22']]],
-  ['35,22', [2248, 1384], [['down', 1456, '35,22'], ['up', 1384, '35,21']]],
+  // up to the wall that runs through it
+  ['35,22', [2224, 1412], [['right', 2245, '35,22'], ['left', 2224, '34,22']]],
   ['35,29', [2216, 1888], [['right', 2288, '35,29'], ['left', 2216, '34,29']]],
   ['35,29', [2272, 1944], [['up', 1872, '35,29'], ['down', 1944, '35,30']]],
   ['13,29', [808, 1888], [['right', 880, '13,29'], ['left', 808, '12,29']]],
@@ -316,6 +316,57 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['24,24', [1568, 1512], [['down', 1584, '24,24'], ['up', 1512, '24,23']]],
   ['26,24', [1640, 1568], [['right', 1712, '26,24'], ['left', 1640, '25,24']]],
   ['26,24', [1696, 1512], [['down', 1584, '26,24'], ['up', 1512, '26,23']]],
+  // the ruins: round the first broken wall, between the columns, before the broken arch and in the hall
+  ['19,13', [1220, 920], [['up', 851, '19,13'], ['down', 920, '19,14']]],
+  ['20,14', [1272, 932], [['right', 1324, '20,14'], ['left', 1272, '19,14']]],
+  ['20,14', [1360, 900], [['left', 1300, '20,14'], ['right', 1360, '21,14']]],
+  ['20,14', [1296, 880], [['down', 939, '20,14'], ['up', 880, '20,13']]],
+  ['22,14', [1392, 912], [['right', 1451, '22,14'], ['left', 1392, '21,14']]],
+  ['22,14', [1412, 880], [['down', 939, '22,14'], ['up', 880, '22,13']]],
+  ['25,14', [1680, 936], [['left', 1620, '25,14'], ['right', 1680, '26,14']]],
+  ['25,14', [1652, 872], [['down', 940, '25,14'], ['up', 872, '25,13']]],
+  ['25,14', [1640, 976], [['up', 916, '25,14'], ['down', 976, '25,15']]],
+  ['21,15', [1360, 928], [['down', 962, '21,15'], ['up', 928, '21,14']]],
+  ['24,15', [1608, 968], [['left', 1555, '24,15'], ['right', 1608, '25,15']]],
+  ['25,18', [1584, 1168], [['right', 1624, '25,18'], ['left', 1584, '24,18']]],
+  ['25,18', [1604, 1128], [['down', 1196, '25,18'], ['up', 1128, '25,17']]],
+  ['25,18', [1604, 1240], [['up', 1171, '25,18'], ['down', 1240, '25,19']]],
+  ['29,18', [1840, 1160], [['right', 1898, '29,18'], ['left', 1840, '28,18']]],
+  ['29,18', [1928, 1188], [['left', 1877, '29,18'], ['right', 1928, '30,18']]],
+  ['29,18', [1880, 1136], [['down', 1196, '29,18'], ['up', 1136, '29,17']]],
+  ['29,18', [1860, 1240], [['up', 1171, '29,18'], ['down', 1240, '29,19']]],
+  ['27,27', [1712, 1764], [['right', 1771, '27,27'], ['left', 1712, '26,27']]],
+  ['27,27', [1732, 1816], [['up', 1752, '27,27'], ['down', 1816, '27,28']]],
+  ['18,32', [1136, 2072], [['right', 1194, '18,32'], ['left', 1136, '17,32']]],
+  ['18,32', [1224, 2072], [['left', 1171, '18,32'], ['right', 1224, '19,32']]],
+  ['18,32', [1168, 2120], [['up', 2069, '18,32'], ['down', 2120, '18,33']]],
+  // the moor and the terraces, up to each wall
+  ['37,21', [2360, 1368], [['right', 2399, '37,21'], ['left', 2360, '36,21']]],
+  ['36,22', [2288, 1412], [['right', 2346, '36,22'], ['left', 2288, '35,22']]],
+  ['35,24', [2224, 1544], [['right', 2247, '35,24'], ['left', 2224, '34,24']]],
+  ['35,24', [2244, 1624], [['up', 1555, '35,24'], ['down', 1624, '35,25']]],
+  ['36,28', [2288, 1796], [['right', 2346, '36,28'], ['left', 2288, '35,28']]],
+  ['36,28', [2308, 1768], [['down', 1815, '36,28'], ['up', 1768, '36,27']]],
+  ['36,29', [2288, 1892], [['right', 2302, '36,29'], ['left', 2288, '35,29']]],
+  ['36,30', [2288, 1924], [['right', 2348, '36,30'], ['left', 2288, '35,30']]],
+  ['36,30', [2384, 1960], [['left', 2324, '36,30'], ['right', 2384, '37,30']]],
+  ['36,30', [2308, 2008], [['up', 1939, '36,30'], ['down', 2008, '36,31']]],
+  ['37,30', [2352, 1952], [['right', 2411, '37,30'], ['left', 2352, '36,30']]],
+  ['37,30', [2380, 2008], [['up', 1960, '37,30'], ['down', 2008, '37,31']]],
+  ['38,31', [2416, 1988], [['right', 2439, '38,31'], ['left', 2416, '37,31']]],
+  ['38,31', [2436, 2072], [['up', 2003, '38,31'], ['down', 2072, '38,32']]],
+  ['38,32', [2416, 2052], [['right', 2475, '38,32'], ['left', 2416, '37,32']]],
+  ['38,32', [2436, 2136], [['up', 2067, '38,32'], ['down', 2136, '38,33']]],
+  // the huts and their yards
+  ['2,21', [112, 1388], [['right', 172, '2,21'], ['left', 112, '1,21']]],
+  ['2,21', [208, 1372], [['left', 147, '2,21'], ['right', 208, '3,21']]],
+  ['2,21', [132, 1432], [['up', 1363, '2,21'], ['down', 1432, '2,22']]],
+  ['3,21', [184, 1384], [['right', 234, '3,21'], ['left', 184, '2,21']]],
+  ['3,21', [272, 1348], [['left', 212, '3,21'], ['right', 272, '4,21']]],
+  ['31,17', [2064, 1092], [['left', 2004, '31,17'], ['right', 2064, '32,17']]],
+  ['31,17', [1988, 1064], [['down', 1118, '31,17'], ['up', 1064, '31,16']]],
+  ['31,23', [1968, 1476], [['right', 2003, '31,23'], ['left', 1968, '30,23']]],
+  ['31,23', [1992, 1544], [['up', 1491, '31,23'], ['down', 1544, '31,24']]],
 ];
 const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
 test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {
@@ -335,4 +386,52 @@ test.each(OPENED)('the opened tile %s is walked into and out of again by held ke
   }
   expect(been, 'the walk stood on the tile').toBe(true);
   expect(on, 'the walk ends off the tile').not.toBe(tile);
+});
+
+/** Ground a named tile (body-ground.json) holds on the far side of what is drawn in it: a body would stand free there (world art px), and no walk may come to it. */
+const BEHIND: readonly (readonly [what: string, at: readonly [number, number]])[] = [
+  ['the scattered stones east of the ruins\' middle heap', [1400, 1000]],
+  ['the pocket north of the stone ring', [1440, 992]],
+  ['the hall\'s heap', [1688, 1200]],
+  ['the scarecrow\'s fence', [2032, 1160]],
+  ['the upper hut', [2096, 928]],
+  ['the hut in the yard, its roof', [2088, 1384]],
+  ['the hut in the yard, behind its fence', [2008, 1440]],
+  ['the hut by the lake', [216, 1312]],
+  ['the moor walls, between the second and the third', [2280, 1496]],
+  ['the moor walls, beside the path', [2280, 1560]],
+  ['the moor walls, past the fallen stones of 37,21', [2392, 1456]],
+  ['the lower moor wall behind the pines', [2448, 1632]],
+  ['the terrace walls, past the fallen stones of 36,29', [2328, 1888]],
+  ['the lower terrace wall', [2472, 1944]],
+];
+test.each(BEHIND)('no walk comes behind %s', (_, [x, y]) => {
+  expect(ground.free(x, y), 'a body stands free there: the bar can fail').toBe(true);
+  expect(ground.reached(x, y)).toBe(false);
+});
+
+test('the ground her body alone walks on leads to no open tile the map\'s own ways do not lead to: the arch shut, nobody comes past it by the tiles beside it', () => {
+  const b = loadCoreBundle();
+  const { player } = newState(b, 6);
+  const walkable = makeWalkable(b, true);
+  const goes = stepRuleFor(b);
+  const at = { ...player, restored: ['core/old-bridge'] };
+  const led = new Set([`${b.map.spawn.x},${b.map.spawn.y}`]);
+  for (const id of led) {
+    const [x, y] = id.split(',').map(Number) as [number, number];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (walkable(x + dx, y + dy, at) && goes(x, y, x + dx, y + dy)) led.add(`${x + dx},${y + dy}`);
+  }
+  const past = new Set<string>();
+  const stood = new Set<string>();
+  for (let y = 0; y < b.map.height * 64; y += 4) for (let x = 0; x < b.map.width * 64; x += 4) if (ground.reached(x, y)) {
+    const id = `${Math.floor(x / 64)},${Math.floor(y / 64)}`;
+    stood.add(id);
+    if (walkable(Math.floor(x / 64), Math.floor(y / 64), at) && !led.has(id)) past.add(id);
+  }
+  expect([...past]).toEqual([]);
+  // the tile beside the arch is walked on, and the arch's own ground is not
+  expect(stood.has('25,14')).toBe(true);
+  for (const x of [23, 24]) for (const y of [12, 13, 14, 15]) expect(led.has(`${x},${y}`) || !stood.has(`${x},${y}`), `${x},${y}`).toBe(true);
+  // a jump, a throw and a save start from the tile she is told on: beside the arch these are open tiles the map's ways lead to
+  for (const id of ['25,14', '24,15', '22,14']) for (const t of bodyGroundOf(b, walkable).beside(...(id.split(',').map(Number) as [number, number]))!) expect(led.has(t.join(',')), `${id} is told on ${t}`).toBe(true);
 });

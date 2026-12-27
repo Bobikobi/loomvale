@@ -854,7 +854,7 @@
       "closed": true,
       "r": 3,
       "why": "The broken wall and its fallen blocks east of the hall, painted into the ground (scene x1775-1826, y828-858).",
-      "pts": [[1779, 842], [1788, 832], [1803, 824], [1822, 824], [1822, 834], [1804, 838], [1796, 846], [1782, 846]]
+      "pts": [[1779, 842], [1788, 832], [1803, 825], [1822, 825], [1822, 834], [1804, 838], [1796, 846], [1782, 846]]
     },
     {
       "id": "ruin-north-break",
@@ -889,7 +889,7 @@
       "kind": "terrace wall",
       "height": 24,
       "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
-      "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2375, 1012], [2381, 1024], [2482, 1024]]
+      "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2376, 1012], [2386, 1020], [2400, 1024], [2482, 1024]]
     },
     {
       "id": "moor-fall",
@@ -930,8 +930,8 @@
       "id": "moor-wall-south",
       "kind": "terrace wall",
       "height": 24,
-      "why": "The lower moor wall behind the pines, down its bend and along its foot to the edge of the picture, painted into the ground (scene x2350-2483, y1270-1355).",
-      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2406, 1342], [2482, 1342]]
+      "why": "The lower moor wall behind the pines, down its bend and along its foot as far as she comes, painted into the ground (scene x2350-2440, y1270-1355).",
+      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2402, 1342], [2434, 1342]]
     },
     {
       "id": "terr-fall",
@@ -948,6 +948,20 @@
       "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
     },
     {
+      "id": "terr-mid-east",
+      "kind": "terrace wall",
+      "height": 28,
+      "why": "The middle terrace wall past terr-mid, down to its break, and the fallen stones between it and the wall above, painted into the ground (scene x2278-2325, y1440-1515).",
+      "pts": [[2281, 1476], [2296, 1489], [2304, 1482], [2306, 1470], [2298, 1463], [2289, 1458], [2288, 1450], [2300, 1443]]
+    },
+    {
+      "id": "terr-top-rim",
+      "kind": "terrace wall",
+      "height": 6,
+      "why": "The rim of the highest terrace toward the wood, painted into the ground (scene x2345-2434, y130-170).",
+      "pts": [[2350, 153], [2366, 145], [2384, 138], [2400, 132], [2412, 124], [2434, 121]]
+    },
+    {
       "id": "hut-walls",
       "kind": "hut",
       "height": 60,
@@ -959,7 +973,7 @@
       "kind": "hut",
       "height": 60,
       "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
-      "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1942, 1062], [1944, 1046], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
+      "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1934, 1060], [1945, 1050], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
     },
     {
       "id": "yard-rock-back",

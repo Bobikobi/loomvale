@@ -198,15 +198,15 @@
    "line": "moor-wall-north"
   },
   {
-   "at": [1800, 858],
+   "at": [1822, 846],
    "line": "ruin-stub-east"
   },
   {
-   "at": [1697, 1424],
+   "at": [1704, 1398],
    "line": "ruin-north-break"
   },
   {
-   "at": [1321, 639],
+   "at": [1322, 631],
    "line": "ruin-fall-mid"
   },
   {
@@ -218,23 +218,23 @@
    "line": "boulder-fall-south"
   },
   {
-   "at": [2363, 1036],
+   "at": [2376, 1024],
    "line": "moor-wall-one"
   },
   {
-   "at": [2323, 1084],
+   "at": [2349, 1058],
    "line": "moor-fall"
   },
   {
-   "at": [2273, 1134],
+   "at": [2281, 1098],
    "line": "moor-wall-two"
   },
   {
-   "at": [2288, 1090],
+   "at": [2292, 1082],
    "line": "moor-wall-two-top"
   },
   {
-   "at": [2196, 1255],
+   "at": [2184, 1192],
    "line": "moor-wall-mid"
   },
   {
@@ -242,35 +242,43 @@
    "line": "moor-wall-join"
   },
   {
-   "at": [2389, 1354],
+   "at": [2384, 1328],
    "line": "moor-wall-south"
   },
   {
-   "at": [2234, 1538],
+   "at": [2230, 1513],
    "line": "terr-fall"
   },
   {
-   "at": [2342, 1718],
+   "at": [2382, 1630],
    "line": "terr-low-east"
   },
   {
-   "at": [2019, 623],
+   "at": [2298, 1475],
+   "line": "terr-mid-east"
+  },
+  {
+   "at": [2400, 144],
+   "line": "terr-top-rim"
+  },
+  {
+   "at": [2048, 610],
    "line": "hut-walls"
   },
   {
-   "at": [1988, 1153],
+   "at": [2030, 1030],
    "line": "yard-hut-walls"
   },
   {
-   "at": [1965, 1189],
+   "at": [1962, 1152],
    "line": "yard-rock-back"
   },
   {
-   "at": [128, 1034],
+   "at": [134, 1020],
    "line": "west-hut-walls"
   },
   {
-   "at": [92, 1048],
+   "at": [102, 1042],
    "line": "west-hut-stones"
   },
   {
