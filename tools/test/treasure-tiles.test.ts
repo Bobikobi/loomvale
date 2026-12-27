@@ -39,10 +39,11 @@ describe('the tiles a slot names', () => {
     expect(said(good.slice(1))).toEqual([expect.stringContaining('names 5 tiles for the 6 spots')]);
   });
   it('are refused outside the slot, on shut ground and named twice', () => {
-    const lines = said([[26, 13], [24, 14], [28, 16], [28, 16], [27, 14], [28, 14]]);
+    // the slot is laid a row higher here, so that it holds shut ground: every tile of the shipped one is open
+    const lines = said([[29, 13], [25, 13], [28, 16], [28, 16], [27, 14], [28, 14]], (slot) => { slot('core/ruins-hall').y = 13; });
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain('lies outside the slot "core/ruins-hall"');
-    expect(lines[1]).toContain('24,14 is a path or shut ground');
+    expect(lines[1]).toContain('25,13 is a path or shut ground');
     expect(lines[2]).toContain('28,16 is named twice');
   });
   it('are where a slot\'s nodes stand too, and the scattered ones after them keep their numbers', () => {
