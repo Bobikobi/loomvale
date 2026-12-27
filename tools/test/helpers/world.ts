@@ -36,6 +36,12 @@ export function loadCoreBundle(): Bundle {
   return bundle;
 }
 
+/** The one warning a creator's content may carry into a clean run: an item that starts on a core picture, as the guide's
+ * own examples do. Every other warning on a creator's file still fails. */
+export function creatorBorrows(i: { level: string; where: string; message: string }): boolean {
+  return i.level === 'warning' && !i.where.startsWith('core/') && i.where.endsWith('.sprite') && i.message.includes(' shows the picture of ');
+}
+
 const PIXEL_VALLEY = new URL('../fixtures/pixel-valley/', import.meta.url);
 
 function pixelWakes(): Record<string, { x: number; y: number }> {

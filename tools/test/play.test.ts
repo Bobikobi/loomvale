@@ -11,6 +11,7 @@ import { minChargeFor, type QuestDef } from '@game/kernel';
 import { fillShopPrices } from '../src/assemble';
 import { formatIssues, runCheck } from '../src/check';
 import { isAdvisory } from '../src/art/scale';
+import { creatorBorrows } from './helpers/world';
 import { CONTENT_DIR } from '../src/load';
 import { OPENING_QUESTS, PLAY_LEVEL, RULES_PAGE, checkPlay, findableItems } from '../src/play';
 
@@ -99,7 +100,7 @@ describe('the core content', () => {
     const g85 = (i: { where: string; message: string }) => i.where === 'map.creatures.kinds.core/wolf.fight' && i.message.includes('G85)');
     // one family tier waits by name for the flint axe (F5_WAITING, tools/src/families.ts) and prints until it is filled
     const waits = (i: { where: string; message: string }) => i.where === 'recipe' && i.message.includes('waiting for the flint axe');
-    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i) && !waits(i))).toEqual([]);
+    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i) && !waits(i) && !creatorBorrows(i))).toEqual([]);
   });
 
   it('names a type on every quest, at least four of the palette, and never the same twice in a row', () => {

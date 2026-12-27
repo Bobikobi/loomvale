@@ -70,8 +70,9 @@ describe('the game', () => {
   });
 
   it('refuses the walking staff on the branch, and lets the light cloak leave the list with a picture of its own', () => {
-    expect(borrowedIssues(onPicture('core/walking-staff', BRANCH), {}, REPO_ROOT).map((i) => [i.where, i.level])).toEqual([['core/walking-staff.sprite', 'error']]);
-    expect(borrowedIssues(onPicture('core/light-cloak', 'core/base-kit:items/light-cloak'), {}, REPO_ROOT).map((i) => i.file)).toEqual([WAITING_FILE]);
+    const errors = (b: Bundle) => borrowedIssues(b, {}, REPO_ROOT).filter((i) => i.level === 'error');
+    expect(errors(onPicture('core/walking-staff', BRANCH)).map((i) => i.where)).toEqual(['core/walking-staff.sprite']);
+    expect(errors(onPicture('core/light-cloak', 'core/base-kit:items/light-cloak')).map((i) => i.file)).toEqual([WAITING_FILE]);
   });
 
   it('names only items that exist in SHOWS', () => {
