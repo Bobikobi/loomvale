@@ -52,7 +52,6 @@ const PAINTED_IN: readonly string[] = [
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
-  'ruin-post-nook': 'keeps whoever holds east on the road out of the corner behind the ring; stones are to stand on it',
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
 };
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
@@ -60,8 +59,9 @@ const BARE_TILES: readonly string[] = [
   '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
   '8,8', '10,8', '26,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
   '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
-  '20,14', '22,14', '25,14', '28,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '23,15', '24,15', '29,15', '30,15',
-  '30,16', '39,16', '28,17', '31,17', '9,18', '17,18', '25,18', '28,18', '29,18', '30,18', '38,18', '9,19', '11,19',
+  '20,14', '22,14', '25,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '24,15', '29,15', '30,15',
+  // 29,16 and 29,17: the ruins' road to the river, held about 40 px before the water; they took the place of 28,16 and 28,17, and open they give a jump across (jump-water.test.ts)
+  '29,16', '30,16', '39,16', '29,17', '31,17', '9,18', '17,18', '25,18', '29,18', '30,18', '38,18', '9,19', '11,19',
   '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
   '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '33,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24', '34,24',
   '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
@@ -89,14 +89,29 @@ scene.objects.forEach((o, i) => {
 });
 const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
 for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene.width + x + n);
-const seenBy = (x: number, y: number): boolean => {
+/** the plate's own things alone, for the heaps as they were */
+const plate = drawn.slice();
+// the land's own stones laid again beside its trees (painted-woods.ts)
+const woods = painted<{ stones: { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }>('woods');
+const stoneSheet = readPng(join(GAME, 'painted', 'valley-v1.woods.png'));
+const lay = (s: (typeof woods.stones)[number], on: Uint8Array): void => {
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) on[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
+  }
+};
+for (const s of woods.stones) lay(s, drawn);
+/** the same without the stones that go with a restore: what a line that stays is held to */
+const stays = plate.slice();
+const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []));
+for (const s of woods.stones) if (!going.has(s.id)) lay(s, stays);
+const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   for (let py = Math.floor(y - FAR); py <= y + SOLES + FAR; py++) for (let px = Math.floor(x - FAR); px <= x + FAR; px++) {
-    if (px < 0 || py < 0 || px >= scene.width || py >= scene.height || !drawn[py * scene.width + px]) continue;
+    if (px < 0 || py < 0 || px >= scene.width || py >= scene.height || !on[py * scene.width + px]) continue;
     if (Math.hypot(px - x, py - Math.min(Math.max(py, y), y + SOLES)) <= FAR) return true;
   }
   return false;
 };
-const unseen = (line: BlockLine): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
+const unseen = (line: BlockLine, on = line.until ? drawn : stays): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y, on)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
 
 test('every foot of a drawn foot line lies within 8 px of something drawn', () => {
   const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id)).map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));
@@ -110,7 +125,7 @@ test('the list of what is not measured only shrinks', () => {
 });
 
 test('a line on bare grass is found, and the three heaps as they were are too', () => {
-  const laid = (pts: [number, number][], closed = false): number => unseen({ id: 'laid', kind: 'heap', height: 20, r: 3, closed, pts }).length;
+  const laid = (pts: [number, number][], closed = false): number => unseen({ id: 'laid', kind: 'heap', height: 20, r: 3, closed, pts }, plate).length;
   expect(laid([[1900, 1210], [1940, 1210]])).toBeGreaterThan(5);
   expect(laid([[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]], true), 'ruin-heap-c').toBeGreaterThan(0);
   expect(laid([[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]], true), 'ruin-hole-heap').toBeGreaterThan(0);
@@ -211,6 +226,14 @@ const PLAYED: readonly (readonly [tile: string, from: readonly [number, number],
   ['24,19', [1524, 1228], [1, -1], 24],
   // onto the tile; its own next step touches the corner of 25,18, where a column stands: the held key below goes on past it
   ['24,19', [1612, 1244], [-1, -1], 20],
+  // the hall's grass east to its wall, and its floor from the columns to the walls on both sides
+  ['28,14', [1778, 954], [1, 0], 40],
+  ['28,15', [1778, 992], [1, 0], 28],
+  ['28,16', [1778, 1058], [1, 0], 60],
+  ['28,18', [1778, 1142], [1, 0], 8],
+  ['26,18', [1742, 1152], [-1, 0], 4],
+  // up to the stub at the long wall's end
+  ['21,18', [1324, 1160], [1, 0], 4],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {
   expect(ground.reached(x, y), 'the place is on the walk').toBe(true);

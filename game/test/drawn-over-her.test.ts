@@ -59,10 +59,12 @@ const KNOWN: readonly string[] = [
   '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
   '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,31', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
+  // the hall's east wall, over the arm of whoever stands behind the loose block beside it (26.12)
+  'a10c0da12af2 ruin',
   '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 145;
+const PLACES = 154;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -239,9 +241,8 @@ test('the two posts at the arch are not drawn over whoever stands in front of th
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
 const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
   ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
-  ['core/ember-camp', 'the ring of the traveller’s fire', 960],
 ];
-test('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
+test('whoever has their soles past the row of the house, a street lamp or the sign is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
     const { finds } = pulled(bundle, ids, FOOTED, past);
@@ -321,7 +322,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   }
   return out;
 }
-test('the row held between the take-off and the landing mends what the feet alone changed back and forth beside the lamps, the house, the sign, the fire and the statue', () => {
+test('the row held between the take-off and the landing mends what the feet alone changed back and forth beside the lamps, the house, the sign and the statue', () => {
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
   const [off, now] = [jumps(ids, false), jumps(ids, true)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);

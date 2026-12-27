@@ -23,6 +23,8 @@ export interface Device {
   phone: boolean;
   /** the screen's measured refresh in Hz, or 0 while it is not measured yet */
   refreshHz: number;
+  /** a phone's fast screen is on trial at its own rate, or has held it (screen-rate.ts) */
+  fast?: boolean;
   /** frame time in ms of the world, 0 while not measured */
   p50: number;
   p95: number;
