@@ -420,7 +420,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
     // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
     // 26.12: ruin-ring 83 to 84: the stones before the shut arch begin beside the ring, and one of their line's own spots falls inside it. The ring did not change.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    // 27.12: town-corner-house, new: the town's corner house is a closed line, from its front up to where its walls go in under the roof.
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'town-corner-house': 137, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -763,7 +764,7 @@ describe('what the walk tests left unjudged', () => {
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, the west post of the south ruin's stair, and the bends of the town
     // wall, met from inside the bend
-    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'town-wall-east -1,0', 'town-wall-east -1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'town-wall-east -1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
   // the list may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight

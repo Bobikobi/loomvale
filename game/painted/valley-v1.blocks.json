@@ -987,7 +987,7 @@
       "r": 6,
       "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
-      "pts": [[1475, 258], [1475, 298], [1500, 289], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
     },
     {
       "id": "town-fruit-stall",

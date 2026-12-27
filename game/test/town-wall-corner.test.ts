@@ -14,7 +14,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
-import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { type BlocksFile, insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, type Open, Walker, boxFree, canEnter } from '../src/walking';
 
@@ -38,6 +38,12 @@ const turn = (p: readonly number[], q: readonly number[], r: readonly number[]):
 /** whether the way from p to q goes over the wall */
 const over = (p: readonly number[], q: readonly number[]): boolean =>
   walls.some((wall) => wall.slice(1).some((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q)));
+
+/** the two stairs: the way between the end posts of two lines, foot to foot */
+const gaps = [0, 1].map((i) => [walls[i]!.at(-1)!, walls[i + 1]![0]!] as const);
+/** the town inside its wall and its two stairs, as far up as the wall goes */
+const inTown = (p: readonly number[]): boolean => insidePolygon(p[0]!, p[1]!, walls.flat());
+const byGap = (p: readonly number[], q: readonly number[]): boolean => gaps.some(([a, z]) => turn(p, q, a) !== turn(p, q, z) && turn(a, z, p) !== turn(a, z, q));
 
 /** the tiles she can be told on while she stands at a place: those she is not told off at once */
 const standsTold = (x: number, y: number): Tile[] => {
@@ -217,10 +223,6 @@ describe('the town wall at its west corner', () => {
       const own = side(t);
       return own !== undefined && other[own].some(([x, y]) => Math.max(Math.abs(x - t[0]), Math.abs(y - t[1])) <= far);
     };
-    const byStair = (p: readonly number[], q: readonly number[]): boolean => {
-      for (let i = 0; i <= 32; i++) if (has([...STAIRS, ...STAIRS.map(([x, y]): Tile => [x, y - 1])], [Math.floor(p[0]! + ((q[0]! - p[0]!) * i) / 32), Math.floor(p[1]! + ((q[1]! - p[1]!) * i) / 32)])) return true;
-      return false;
-    };
     const flights = flightRule(b, open);
     const jumps = jumpRule(b);
     let crossed: string[] = [];
@@ -247,9 +249,8 @@ describe('the town wall at its west corner', () => {
             const judge = (to: readonly [number, number] | undefined): void => {
               if (!to) return;
               landings++;
-              const on: Tile = [Math.floor(to[0] / ART_PX), Math.floor(to[1] / ART_PX)];
-              const past = (side(on) !== undefined && side(on) !== side(told)) || over([x, y], to);
-              if (past && !byStair([x / ART_PX, y / ART_PX], [to[0] / ART_PX, to[1] / ART_PX])) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
+              const past = over([x, y], to) || (inTown([x, y]) !== inTown(to) && !byGap([x, y], to));
+              if (past) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
             };
             for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) {
               const far = Math.hypot(dx, dy);
@@ -276,11 +277,18 @@ describe('the town wall at its west corner', () => {
   test('a jump at the wall comes down on her own side of it', () => {
     const flights = flightRule(b, open);
     const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
-    // below the wall beside the west stair, held up at a run: there is room for a short one before it, and that is the one she makes
-    const up = (y: number): readonly [number, number] | undefined =>
-      planFlight({ tile: [16, 11], rule: flights, air, walk, land: open, shut: () => false, discs }, [16.4 * ART_PX, y * ART_PX], [0, -1], (ART_PX / LIGHT_STEP_MS) * 1.8, b.params.jump.air_ms)?.to;
-    const to = up(11.9);
-    expect(to && over([16.4 * ART_PX, 11.9 * ART_PX], to), `lands at ${to}`).toBe(false);
+    // below the wall beside the west stair, held up at a walk from every distance: there is room for a short one before it, and that is the one she makes
+    let made = 0;
+    for (let y = 11 * ART_PX; y < 13 * ART_PX; y += 4) {
+      const from = [16.4 * ART_PX, y] as const;
+      if (!boxFree(from[0], from[1], walk, discs)) continue;
+      const on: Tile = [16, Math.floor(y / ART_PX)];
+      const to = planFlight({ tile: on, rule: flights, air, walk, land: open, shut: () => false, discs }, from, [0, -1], ART_PX / LIGHT_STEP_MS, b.params.jump.air_ms)?.to;
+      if (!to) continue;
+      made++;
+      expect(over(from, to), `from ${y} to ${to}`).toBe(false);
+    }
+    expect(made).toBeGreaterThan(8);
   });
 
   test('no line but the three of the town wall refuses a jump', () => {
