@@ -1808,7 +1808,7 @@ export class WorldScene extends Phaser.Scene {
     this.signBoards.clear();
     // TRIAL (track #132), never landed: `?inklay` lays a few things a hand takes on the grass by the camp, for the stills
     if (new URLSearchParams(window.location.search).has('inklay')) {
-      for (const [item, tx, ty] of [['core/bandage', 18.5, 18.6], ['core/trowel', 16.6, 19.4], ['core/whole-bowl', 17.6, 19.6], ['core/stone-blade', 18.5, 19.5], ['core/walking-staff', 16.5, 17.7]] as const) {
+      for (const [item, tx, ty] of [['core/bandage', 18.5, 18.6], ['core/trowel', 16.6, 19.4], ['core/whole-bowl', 19.5, 19.2], ['core/satchel', 16.4, 19.1], ['core/berry', 19.6, 18.1], ['core/stone-blade', 18.5, 19.5], ['core/walking-staff', 16.5, 17.7]] as const) {
         const ref = this.b.items[item]?.sprite;
         const info = ref ? this.b.sprites[ref] : undefined;
         if (!ref || !info) continue;
@@ -5772,7 +5772,9 @@ export class WorldScene extends Phaser.Scene {
   private drawMist(s: GameSession, delta: number): Clear[] {
     const first = !this.mistReady;
     this.mistReady = true;
-    const clears = mistClears(this.b, shownOf(s)).map((c) => {
+    // TRIAL (track #132), never landed: `?inklay` lifts the mist off the camp, so the things there are seen
+    const lifted: Clear[] = new URLSearchParams(window.location.search).has('inklay') ? [{ x: 17, y: 18, r: 14 }] : [];
+    const clears = [...mistClears(this.b, shownOf(s)), ...lifted].map((c) => {
       const at = c.y * 65536 + c.x;
       // a place mended while the scene runs opens from nothing; one already in the save (a reload) is drawn open
       const r = mistRadius(this.mistShown.get(at) ?? (first || c.rate === undefined ? c.r : 0), c.r, delta, c.rate);
