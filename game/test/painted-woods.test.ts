@@ -74,7 +74,7 @@ describe('the stones laid again from the plate', () => {
   const stones = data.stones ?? [];
 
   it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
-    expect(stones.map((s) => s.id)).toEqual(['arch-fall', 'nook-w', 'nook-c', 'nook-e']);
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-middle', 'arch-fall-south', 'nook-w', 'nook-c', 'nook-e']);
     const frames = [...data.trees, ...stones];
     for (const s of stones) {
       expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
@@ -84,6 +84,14 @@ describe('the stones laid again from the plate', () => {
     }
     // the sheet stays inside one 1024 x 128 texture
     expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);
+  });
+
+  it('the fall is three parts, north to south, and no part\'s lowest row lies under a part north of it', () => {
+    const fall = stones.filter((s) => s.id.startsWith('arch-fall'));
+    const low = fall.map((s) => s.y - s.fy + s.h);
+    expect(low).toEqual([618, 658, 692]);
+    // the game draws them in the order of `y`: the nearer over the farther
+    expect(fall.map((s) => s.y)).toEqual([...fall.map((s) => s.y)].sort((a, b) => a - b));
   });
 
   it('stop nobody by a trunk of their own', () => {
@@ -99,8 +107,11 @@ describe('the stones laid again from the plate', () => {
     const lit = (): boolean => true;
     woods.step(lit, new Set());
     expect(shown.every((v) => v)).toBe(true);
-    woods.step(lit, new Set(['arch-fall']));
-    expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(['arch-fall']);
+    // a part of the fall goes alone, and the three go together
+    for (const gone of [['arch-fall-south'], ['arch-fall-north', 'arch-fall-middle', 'arch-fall-south']]) {
+      woods.step(lit, new Set(gone));
+      expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(gone);
+    }
     // behind stones the window is stone's, behind a tree it is leaves'
     expect(woods.sprites.map((s) => windowSort(woods.windowKind(s)))).toEqual(pieces.map((p) => (stones.includes(p as (typeof stones)[number]) ? 'waist' : 'leaves')));
     expect(woods.sprites.map((s) => woods.lies(s))).toEqual(pieces.map((p) => stones.includes(p as (typeof stones)[number])));

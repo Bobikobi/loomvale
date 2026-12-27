@@ -116,8 +116,9 @@ describe('a held direction never takes her feet across a line', () => {
     const segs = segments(line.pts as P[], line.closed);
     const crossed: string[] = [];
     let walks = 0;
-    // a line shut in by a heap that goes later is met only once it is gone
-    for (const [tiles, land] of [[open, withLines], [openedTiles, openedLines]] as const) if (walks === 0) for (const [a, b] of segs) {
+    // a line shut in by a heap that goes later is met only once it is gone; one that goes later itself (a part of the fall behind another) still stands then, or there is nothing to meet
+    const after = line.until === undefined ? openedLines : trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL)), ...blockFeet({ ...blocks, lines: [line] })], O, O);
+    for (const [tiles, land] of [[open, withLines], [openedTiles, after]] as const) if (walks === 0) for (const [a, b] of segs) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
       for (let t = 0; t <= len; t += Math.max(10, len / 4)) {
@@ -861,8 +862,8 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
-    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall']);
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-south', 'arch-fall-middle', 'arch-fall-north']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
   });
 });
