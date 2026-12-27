@@ -65,7 +65,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
-import type { DistanceId } from '../audio/distance';
+import { DISTANCES, type DistanceId } from '../audio/distance';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
@@ -86,7 +86,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, shutTiles } from '../painted-wild';
+import { crownTiles, perches, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -139,6 +139,8 @@ import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
+import { type NatureFrame, type Spot as TileSpot, WOLF_NEAR } from '../audio/nature-schedule';
+import { WILD_CARDS, WildCalls, wildReach } from '../audio/wild-calls';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
@@ -159,6 +161,7 @@ import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
+import { type BodyGround, bodyGroundOf } from '../body-ground';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -185,7 +188,7 @@ import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
@@ -589,6 +592,8 @@ export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
   private walkGround!: ReturnType<typeof makeWalkable>;
+  /** the shut tiles her body walks on all the same, on a painted land (body-ground.ts) */
+  private bodyGround: BodyGround | undefined;
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
   sortCap = Infinity;
@@ -853,6 +858,9 @@ export class WorldScene extends Phaser.Scene {
   private gaitNow: Gait | 'still' = 'still';
   /** the valley's animals, stepped by the kernel and drawn from their sheets (public #916) */
   private wild: WildLife | undefined;
+  /** what the drawn animals sound like, and the drawn trees the unseen birds call from */
+  private readonly wildCalls = new WildCalls();
+  private trees: readonly TileSpot[] | undefined;
   private carcasses: CarcassLayer | undefined;
   private snares: SnareLayer | undefined;
   /** The finds a fall scattered around its tile. */
@@ -1078,6 +1086,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
+    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -1157,13 +1166,15 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterCasters();
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
+    const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
+      crowns);
+    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -3581,6 +3592,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.besideWolf = undefined;
     this.wild?.reset();
+    this.wildCalls.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
     this.lanternFor = undefined;
@@ -4616,11 +4628,12 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
       this.showSignatures(s);
       this.hearPlace(s);
+      this.hearWild(nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
     this.strikeWatch.see(flash, this.clockMs);
@@ -5265,7 +5278,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.falling || this.hop || this.hopAsked) return;
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
-    const moved = this.body.follow(s.pos);
+    const moved = !this.besideTold(s) && this.body.follow(s.pos);
     // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
     if (moved && this.stepOutOfBlocks(s)) {
       // a step like a walked one: a fall there ends this frame's walk, and the tile counts as entered
@@ -5345,7 +5358,9 @@ export class WorldScene extends Phaser.Scene {
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
-    const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    const from = this.body.tile();
+    const { bodyGround } = this;
+    const tiles = this.body.frame(direction, walkTime, stepMs, this.bodyWalk(s), discs);
     // the crumb of a frame a landing may leave says nothing of her pace
     if (delta >= 1) {
       this.paceX = (this.body.x - x) / delta;
@@ -5353,13 +5368,18 @@ export class WorldScene extends Phaser.Scene {
       this.paceSlow = gait === 'slow_walk';
     }
     const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
-    for (const tile of tiles) {
+    const enter = (tile: [number, number]): boolean => {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
-      if (this.falling) return;
+      if (this.falling) return false;
       this.arrive(s);
-    }
+      return true;
+    };
+    if (bodyGround && [from, ...tiles].some(([tx, ty]) => bodyGround.beside(tx, ty))) {
+      // on ground the map calls shut only her body stands: the tiles told are the open ones beside it
+      for (const [tx, ty] of bodyGround.told(this.body.x, this.body.y, s.pos)) if (!enter([tx, ty])) return;
+    } else for (const tile of tiles) if (!enter(tile)) return;
     // pushing up into a shop's door from the step in front of it walks in, once the body has stopped against it:
     // a walk that only passes over the step, or a turn, does not open the door
     // a locked door (a house whose key she does not hold) does not open by a push: the prompt's A tells her it is locked
@@ -5555,6 +5575,19 @@ export class WorldScene extends Phaser.Scene {
     return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
   }
 
+  /** `canWalk` with the ground her body alone walks on: what the walk and a jump's landing are held to. */
+  private bodyWalk(s: GameSession): Open {
+    const { bodyGround } = this;
+    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
+  }
+
+  /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
+  private besideTold(s: GameSession): boolean {
+    const [x, y] = this.body.tile();
+    return this.bodyGround?.beside(x, y)?.some(([tx, ty]) => tx === s.pos[0] && ty === s.pos[1]) ?? false;
+  }
+
   private arrive(s: GameSession): void {
     const [x, y] = s.pos;
     (s as { seeAt?: () => void }).seeAt?.();
@@ -5653,6 +5686,20 @@ export class WorldScene extends Phaser.Scene {
     return [this.player.x / T, this.player.y / T - 0.5];
   }
 
+  /** The drawn animals: those in reach of her ear, four times a second, each heard from where it is drawn (audio/wild-calls.ts). */
+  private hearWild({ at, minute, hunter }: NatureFrame): void {
+    if (!this.wild) return;
+    const animals = this.wild.heardNear(...at, wildReach);
+    for (const { kind } of animals.near) {
+      const { call, flee } = WILD_CARDS[kind]!;
+      sound.voicesNear(flee.voice);
+      if (flee.alarm) sound.voicesNear(flee.alarm);
+      if (call) sound.voicesNear(call.voice);
+    }
+    const heard = this.wildCalls.look({ now: this.time.now / 1000, hour: minute / 60, at, ...animals, wolf: hunter < WOLF_NEAR });
+    for (const { voice, row, tiles, dx, at: from } of heard) sound.voice(voice, row, { owner: 'world', tiles, dx }, from);
+  }
+
   /** The predators as the player hears them: where each is drawn, and whether it is out now. */
   private threats(s: GameSession): Threat[] {
     const threats: Threat[] = [];
@@ -5672,7 +5719,11 @@ export class WorldScene extends Phaser.Scene {
   private hearThreats(s: GameSession): void {
     if (!this.telegraph) return;
     const dusk = isNight(this.b, s.tick) ? lastDusk(this.b, s.tick) : null;
-    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), this.threats(s), s.state.player.chase?.hazard ?? null);
+    const threats = this.threats(s);
+    const hunter = nearestHunter(this.hearingSpot(), threats);
+    if (hunter < DISTANCES.threat.gone) sound.near('growl', 'snarl');
+    if (dusk !== null && hunter < DISTANCES.howl.gone) sound.near('howl');
+    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), threats, s.state.player.chase?.hazard ?? null);
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
@@ -5689,7 +5740,7 @@ export class WorldScene extends Phaser.Scene {
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
     this.bittenClip();
-    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap');
+    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { heard: this.hazardHeard(bite.id) });
   }
 
   /**
@@ -5774,7 +5825,7 @@ export class WorldScene extends Phaser.Scene {
     const reach = snapAt(elapsed, art.snap.stop);
     if (!art.snap.contact && elapsed >= SNAP_LEAD_MS) {
       art.snap.contact = true;
-      sound.sfx('snap');
+      sound.sfx('snap', { heard: this.heardAt(h.spr.x, h.spr.y, 'world') });
     }
     if (reach === undefined) delete art.snap;
     return reach;
@@ -7949,8 +8000,8 @@ export class WorldScene extends Phaser.Scene {
   /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y),
-      walk: (x, y, from) => this.canWalk(s, x, y, from),
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
+      walk: this.bodyWalk(s),
       shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
       discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
     };
@@ -7969,6 +8020,7 @@ export class WorldScene extends Phaser.Scene {
     const under = (x: number, y: number) => this.walkGround(x, y, p);
     const ground: FlightGround = {
       ...this.landingGround(s),
+      tile: [s.pos[0], s.pos[1]],
       rule: flightRule(this.b, under),
       land: (x, y) => canEnter(this.b, this.walkable, this.nodeAt, s, x, y, [x, y], this.kitFeet !== undefined),
     };

@@ -83,7 +83,11 @@ export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'j
  */
 export function hearing(id: SfxId, heard: Heard = {}, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
-  const name = heard.as ?? ROW_OF[id];
+  return heardBy(heard.as ?? ROW_OF[id], heard, indoors);
+}
+
+/** The same for a sound that is no effect, by the name of its row; with none, no distance changes it. */
+export function heardBy(name: DistanceId | null, heard: Heard, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   const row = name === null ? undefined : DISTANCES[name];
   const tiles = heard.tiles ?? 0;
   const { level, highs } = row ? carried(row, tiles) : { level: 1, highs: undefined };
