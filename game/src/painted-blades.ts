@@ -10,7 +10,7 @@ import { app } from './app';
 import { hiddenRows } from './grass-rise';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
-import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
+import { alphaKnown, frameRgba, maskOfSheet, sheetAlpha } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -545,13 +545,9 @@ export class PaintedBlades {
     const key = `${a.texture.key}|${f.name}`;
     let m = this.geomOf.get(key);
     if (!m) {
-      const c = document.createElement('canvas');
-      c.width = f.cutWidth;
-      c.height = f.cutHeight;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      if (!x) return undefined;
-      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
+      const c = { width: f.cutWidth, height: f.cutHeight };
+      const d = frameRgba(img, f);
+      if (!d) return undefined;
       let y0 = 1e9;
       let y1 = -1;
       // the whole drawing's sides (the head and tail reach past the feet)

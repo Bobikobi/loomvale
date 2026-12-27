@@ -100,7 +100,7 @@ describe('the stone layer follows an accepted act at once', () => {
   });
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {
-    const at: Tile = [20, 15];
+    const at: Tile = [20, 20];
     const { world, session, drawn, settle, faceFrame } = scene(at);
     const lift = await session.act({ t: 'lift', kind: ARMS_STONE_KIND, at });
     expect(lift.ok, lift.ok ? '' : lift.error).toBe(true);
@@ -117,7 +117,7 @@ describe('the stone layer follows an accepted act at once', () => {
   });
 
   test('a lifted stone takes its shade with it, a stone set down gets one, and the shadow layer is touched only when a stone changes', async () => {
-    const at: Tile = [20, 15];
+    const at: Tile = [20, 20];
     const { session, layer, casting, lying } = scene(at);
     const same = (): void => expect([...casting].sort()).toEqual(lying().sort());
     same();
@@ -138,7 +138,7 @@ describe('the stone layer follows an accepted act at once', () => {
   });
 
   test('a stone held back from its tile while it flies or rolls has no shade there, and gets it when it is seen to land', () => {
-    const at: Tile = [20, 15];
+    const at: Tile = [20, 20];
     const { layer, casting, lying } = scene(at);
     const all = casting.size;
     layer.hold(at.join(','), ARMS_STONE_KIND, 0, 500);

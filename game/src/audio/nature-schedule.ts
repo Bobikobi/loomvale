@@ -1,3 +1,4 @@
+import { DISTANCES, THUNDER_METRES, carried } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -6,7 +7,6 @@ export type BirdCall = (typeof BIRD_CALLS)[number];
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
-export const FROG_RANGE = [0, 10] as const;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
@@ -92,7 +92,7 @@ export function owlAt(minute: number, sunrise: number): boolean {
 export function frogLevel(minute: number, distance: number, sheltered: boolean): number {
   const lateNight = 3 * 60;
   if (sheltered || (minute >= lateNight && minute < DUSK)) return 0;
-  return falloff(distance, ...FROG_RANGE);
+  return carried(DISTANCES.frogs, distance).level;
 }
 
 export function insectLevel(minute: number, warmMeadow: boolean, rain: number, cover: number, sheltered: boolean): number {
@@ -107,12 +107,11 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
 
 /** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
 export const THUNDER_CHARGE = 0.5;
-export const NEAR_STRIKE_METRES = 900;
-export const STRIKE_DISTANCE = [450, 2_200] as const;
+export const STRIKE_DISTANCE = THUNDER_METRES;
+/** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
+export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
 /** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
-export const THUNDER_KINDS = ['crack-roll', 'peals', 'rolling-rumble', 'distant-grumble'] as const;
-export type ThunderKind = (typeof THUNDER_KINDS)[number];
 const SOUND_METRES_PER_SECOND = 343;
 const STRIKE_SLOT_MS = 55_000;
 const STRIKE_JITTER_MS = 28_000;
@@ -123,6 +122,8 @@ export interface ThunderStrike {
   soundAtMs: number;
   seed: number;
   distanceMetres: number;
+  /** From the first faint flicker to the bright stroke, ms: 0 but for the nearest. */
+  leadMs: number;
   pan: number;
 }
 
@@ -135,29 +136,21 @@ export function nextThunderStrike(seed: number, charge: number, afterMs: number)
     const draw = seeded(strikeSeed);
     const atMs = index * STRIKE_SLOT_MS + 20_000 + Math.floor(draw() * STRIKE_JITTER_MS);
     const [near, far] = STRIKE_DISTANCE;
-    const distanceMetres = Math.round(near + draw() * (far - near));
+    const where = draw() * NEAREST.oneIn;
+    const nearest = where < 1;
+    const distanceMetres = Math.round(nearest ? near + where * (NEAREST.metres - near) : NEAREST.metres + 1 + (where - 1) / (NEAREST.oneIn - 1) * (far - NEAREST.metres - 1));
+    const leadMs = nearest ? NEAREST.leadMs : 0;
     return {
       atMs,
-      soundAtMs: atMs + thunderDelayMs(distanceMetres),
+      soundAtMs: atMs + leadMs + thunderDelayMs(distanceMetres),
       seed: strikeSeed,
       distanceMetres,
+      leadMs,
       pan: (draw() * 2 - 1) * 0.6,
     };
   };
   const strike = strikeIn(slot);
   return strike.atMs > afterMs ? strike : strikeIn(slot + 1);
-}
-
-export function thunderKind(strike: ThunderStrike, previous?: ThunderKind): ThunderKind {
-  const near = strike.distanceMetres <= NEAR_STRIKE_METRES;
-  const kinds: readonly ThunderKind[] = [
-    near ? 'crack-roll' : 'distant-grumble',
-    'peals',
-    'rolling-rumble',
-  ];
-  const choices = kinds.filter((kind) => kind !== previous);
-  const draw = seeded(strike.seed ^ 0xec6b25ad);
-  return choices[Math.floor(draw() * choices.length)]!;
 }
 
 export function thunderDelayMs(distanceMetres: number): number {
