@@ -104,8 +104,8 @@ export function refreshPaintedNormals(opts: { root?: string; force?: boolean } =
       continue;
     }
     type Rect = { sx: number; sy: number; w: number; h: number; kind?: string };
-    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: Rect[]; pieces?: Rect[] };
-    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees ?? data.pieces ?? [], p.key)));
+    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: Rect[]; stones?: Rect[]; pieces?: Rect[] };
+    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), [...(data.trees ?? data.pieces ?? []), ...(data.stones ?? [])], p.key)));
     lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}${LEAF_MARK}`;
     written++;
   }

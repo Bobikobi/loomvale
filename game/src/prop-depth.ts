@@ -22,6 +22,17 @@ export function figureDepth(y: number, feetBelow: number, cap: number): number {
   return Math.min(y + feetBelow, cap) + FEET_TIE;
 }
 
+/** How far past the row of the figure's soles, world units, a beast that bites from beside them may be found and still count as on that row: its place is a frame old while they walk. */
+export const BESIDE_LAG = 3;
+
+/**
+ * The depth of a beast beside the figure, or of the dust under it: `row` is its own, `soles` the figure's drawn soles and `depth` the figure's own depth, which a trunk before them or a
+ * jump can hold over the soles. On their row it lies under them; further forward it keeps its own row.
+ */
+export function besideDepth(row: number, soles: number, depth: number): number {
+  return row <= soles + BESIDE_LAG ? Math.min(row, depth - FEET_TIE / 2) : row;
+}
+
 /**
  * The kit's props that lie flat on the ground, by name; every other prop stands up. The classes `flat-round` and `flat-ground` of tools/src/angles/classes.json, which
  * the game does not carry: test/prop-depth.test.ts holds the two together.

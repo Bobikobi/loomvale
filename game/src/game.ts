@@ -118,7 +118,8 @@ export function startGame(perf: Perf, query: string): void {
     game.events.on('poststep', (_time: number, delta: number) => {
       if (load.state === 'straight' || load.state === 'kept') return;
       if (load.state === 'watch' && (frameNow().branch !== 'D' || !painted.deferredDone())) return;
-      const hz = perf.effective.frameCap || perf.device.refreshHz || 60;
+      // a phone tried at its screen's rate is still judged by the 60 frame: missing the faster rate is the trial's matter (screen-rate.ts), not a reason to drop D
+      const hz = perf.device.fast ? 60 : perf.effective.frameCap || perf.device.refreshHz || 60;
       const step = load.push(delta, 1000 / hz);
       if (!step) return;
       if (step === 'try') {
