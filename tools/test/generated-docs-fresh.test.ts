@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { buildAngles, JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD, renderJson as anglesJson, renderMarkdown as anglesMd } from '../src/angles/valley-angles';
-import { runCheck } from '../src/check';
+import { assembleCore } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { buildInventory, JSON_PATH as INV_JSON, MD_PATH as INV_MD, renderJson as invJson, renderMarkdown as invMd } from '../src/valley-inventory';
 
@@ -39,19 +39,19 @@ describe('firstDiffs', () => {
 });
 
 describe('generated pages are fresh', () => {
-  const result = runCheck();
+  const assembled = assembleCore();
   test('the content assembles', () => {
-    expect(result.assembled.bundle).toBeTruthy();
+    expect(assembled.bundle).toBeTruthy();
   });
 
   test('VALLEY_INVENTORY', () => {
-    const inv = buildInventory(result.assembled, { paintedBase: true });
+    const inv = buildInventory(assembled, { paintedBase: true });
     expect(stale(INV_MD, invMd(inv), 'pnpm valley:inventory')).toBe('');
     expect(stale(INV_JSON, invJson(inv), 'pnpm valley:inventory')).toBe('');
   });
 
   test('VALLEY_ANGLES', () => {
-    const x = buildAngles(result.assembled);
+    const x = buildAngles(assembled);
     expect(stale(ANGLES_MD, anglesMd(x), 'pnpm valley:angles')).toBe('');
     expect(stale(ANGLES_JSON, anglesJson(x), 'pnpm valley:angles')).toBe('');
   });

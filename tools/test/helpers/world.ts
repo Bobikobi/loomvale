@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { assemble } from '../../src/assemble.js';
 import { readBoard } from '../../src/board.js';
-import { runCheck } from '../../src/check.js';
+import { assembleCore, runCheck } from '../../src/check.js';
 import { loadAll } from '../../src/load.js';
 
 export type Tile = [number, number];
@@ -26,6 +26,13 @@ const stepRuleCache = new WeakMap<Bundle, ReturnType<typeof makeStepRule>>();
 export function loadBundle(): Bundle {
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('Content did not assemble into a bundle.');
+  return bundle;
+}
+
+/** The content without any creator's extension, for a test that pins a list: a creator's file adds nothing to it. */
+export function loadCoreBundle(): Bundle {
+  const bundle = assembleCore().bundle;
+  if (!bundle) throw new Error('Core content did not assemble into a bundle.');
   return bundle;
 }
 
@@ -63,8 +70,8 @@ function doorAsThen(data: Housed): boolean {
  * when the shipped map is redrawn (the painted valley, public #919). A test of the shipped content (the opening, the
  * mist on the wake pockets, the maze, the balance pages' minutes) uses `loadBundle` and the content as it stands.
  */
-export function loadPixelBundle(): Bundle {
-  const { files } = loadAll();
+export function loadPixelBundle({ core = false } = {}): Bundle {
+  const files = loadAll().files.filter((f) => !core || !f.rel.startsWith('extensions/'));
   const map = JSON.parse(readFileSync(new URL('map.json', PIXEL_VALLEY), 'utf8')) as unknown;
   const wakes = pixelWakes();
   for (const f of files) {

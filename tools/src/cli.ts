@@ -14,7 +14,7 @@ import { canonical } from '@game/kernel';
 import { readSettings } from './anim/clip';
 import { characterCredits } from './anim/sheets';
 import { boardIsCurrent, computeBoard, readCommits, readPoints, squashedCommits, writeBoard } from './board';
-import { formatIssues, runCheck, runRepoCheck } from './check';
+import { assembleCore, formatIssues, runCheck, runRepoCheck } from './check';
 import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
@@ -47,8 +47,8 @@ function check(): ReturnType<typeof runCheck> {
     console.log(borrowedLine(readBorrowedWaiting(REPO_ROOT)));
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)
     try {
-      // as `pnpm valley:inventory` counts it: under the painted base every page mounts
-      if (result.assembled.bundle) console.log(checkLine(buildInventory(result.assembled, { paintedBase: true })));
+      // as `pnpm valley:inventory` counts it: core content, under the painted base every page mounts
+      if (result.assembled.bundle) console.log(checkLine(buildInventory(assembleCore(), { paintedBase: true })));
     } catch (err) {
       console.log(`valley inventory: not counted (${err instanceof Error ? err.message : String(err)})`);
     }
