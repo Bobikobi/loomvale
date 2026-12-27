@@ -465,8 +465,8 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   // replay brings it); every other adapt keeps its two-field row. Only the server writes this row: no request can name an `adapt`.
   // The crossing of a map frame is such a row too, its two kernels often the same: the rows before it name the tiles of the map of before.
   const crossed = crossesReplayBreak(record.state.kernel, state.kernel) || (record.state.frame ?? 1) !== (state.frame ?? 1);
-  // without the character's name either: the name is carried by the log's own start or carve, which a replay reads, and a copy of it in a row
-  // the erasure of an account leaves in place would be a second copy of what that first action already is (PRIVACY_FINDINGS F3)
+  // without the character's name either: the name is carried by the log's own start or carve, which a replay reads and erasure takes it out of
+  // (migration 0008), and a copy of it here would be one more place to clean (PRIVACY_FINDINGS F3)
   const { seed: _seed, ...rest } = state;
   const held = { ...rest, player: { ...rest.player, name: '' } };
   const action = crossed
