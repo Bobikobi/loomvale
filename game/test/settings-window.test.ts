@@ -94,6 +94,8 @@ class MiniElement extends MiniNode {
   readonly attributes: Record<string, string> = {};
   private readonly listeners: Record<string, EventListener[]> = {};
   constructor(readonly tagName: string) { super(); }
+  get hidden(): boolean { return 'hidden' in this.attributes; }
+  set hidden(on: boolean) { if (on) this.attributes.hidden = ''; else delete this.attributes.hidden; }
   get value(): string { return this.attributes.value ?? ''; }
   get valueAsNumber(): number { return Number(this.value); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
