@@ -18,10 +18,11 @@ import { appearSlots, makeWalkable, newState, step, stepRuleFor } from '@game/ke
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import bodyGround from '../src/body-ground.json';
-import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, standingBlocks } from '../src/painted-blocks';
+import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { behindTrunk } from '../src/contact';
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, canEnter, nearestClearTile, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, SOLE_DRAWN, type Disc, type Open, Walker, boxFree, canEnter, nearestClearTile, trunkDiscsOf } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -136,6 +137,17 @@ describe('the blocks file', () => {
       }
     }
   });
+});
+
+test('the foot of a wall painted into the ground moves no draw row, and is no water to a jump', () => {
+  const line: BlockLine = { id: 'wall', kind: 'hut', height: 60, pts: [[100, 100], [140, 100]] };
+  const feet = (l: BlockLine): readonly Disc[] => landDiscs(1, OY)({ format: 'loomvale-painted-blocks/1', scene: 'valley-v1', lines: [l] });
+  const [plain, ground] = [feet(line), feet({ ...line, ground: true })];
+  const row = (discs: readonly Disc[]): number => behindTrunk(discs[0]!.x + 10, discs[0]!.y - 11, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
+  expect([row(plain), row(ground)]).toEqual([plain[0]!.y, Infinity]);
+  // a jump over a stream leaves the water's own edge (`flat`) out; a wall beside the stream stays in its way (flight.ts)
+  expect(ground.length).toBeGreaterThan(5);
+  expect(ground.filter((d) => d.flat)).toEqual([]);
 });
 
 describe('a held direction never takes her feet across a line', () => {
