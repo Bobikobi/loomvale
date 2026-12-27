@@ -1,0 +1,57 @@
+/** How a thunder stands over the rain on a small speaker, worked out from the numbers `measure-thunder.ts` took of the files and from the game's own levels. */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { INDOOR_CUTOFF, INDOOR_SHARE, INDOOR_THUNDER } from '../../src/audio/beds';
+import { STRIKE_DISTANCE } from '../../src/audio/nature-schedule';
+import { RAINS, RAIN_TOP, rainMix } from '../../src/audio/rain';
+import { REACH_METRES, THUNDER_REACH, THUNDER_TAKES, thunderShape, type ThunderReach, type ThunderTake } from '../../src/audio/thunder';
+
+/** How far over the rain a thunder stands in its best half second, dB, and for how long it stands 6 dB over it, s. */
+export const BAR = { near: { best: 10, stays: 2 }, far: { best: 6, stays: 1 } } as const;
+export const OVER = 6;
+
+export const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+export const { bands: EDGES, files } = JSON.parse(readFileSync(at('./thunder.json'), 'utf8')) as { bands: number[]; files: Record<string, { sha256: string; halves: number[][] }> };
+const MIDDLE = EDGES.slice(1).map((to, i) => Math.sqrt(to * EDGES[i]!));
+/** The bands are judged by the octave: 250 to 500 Hz, to 1000, to 2000. */
+const octaves = (power: number[]) => [0, 3, 6].map((from) => power.slice(from, from + 3).reduce((a, b) => a + b, 0));
+
+/** What a lowpass as the browser makes it (its Q of 1 is in dB) leaves of the power at `hz`. */
+const lowpass = (hz: number, cutoff: number) => 1 / ((1 - (hz / cutoff) ** 2) ** 2 + (hz / cutoff / 10 ** (1 / 20)) ** 2);
+const power = (half: number[], gain: number, ...cutoffs: number[]) => octaves(half.map((db, i) => cutoffs.reduce((p, cutoff) => p * lowpass(MIDDLE[i]!, cutoff), 10 ** (db / 10) * gain ** 2)));
+
+/** The heaviest rain there is in each octave, of every strength the sky may have. */
+function rain(house: boolean): number[] {
+  const mean = RAINS.map(({ file }) => {
+    const { halves } = files[file]!;
+    const each = halves.map((half) => power(half, RAIN_TOP * (house ? INDOOR_SHARE : 1), ...(house ? [INDOOR_CUTOFF] : [])));
+    return [0, 1, 2].map((o) => each.reduce((sum, half) => sum + half[o]!, 0) / each.length);
+  });
+  const strengths = Array.from({ length: 21 }, (_, i) => rainMix(i / 20));
+  return [0, 1, 2].map((o) => Math.max(...strengths.map((mix) => mix.reduce((sum, share, i) => sum + share ** 2 * mean[i]![o]!, 0))));
+}
+
+/** A take over that rain: its best half second, dB, and how long it stands `OVER` it, s. */
+export function heard(take: ThunderTake, metres: number, house: boolean): { best: number; stays: number } {
+  const { level, cutoff, roll } = thunderShape({ atMs: 0, soundAtMs: 0, seed: 1, distanceMetres: metres, leadMs: 0, pan: 0 });
+  const under = rain(house);
+  const { halves } = files[take.file]!;
+  // past `roll` the game lets it die away
+  const over = halves.slice(0, Math.ceil(roll * halves.length)).map((half) => {
+    const p = power(half, level * take.gain * (house ? INDOOR_THUNDER : 1), cutoff, ...(house ? [INDOOR_CUTOFF] : []));
+    return 10 * Math.log10(Math.max(...p.map((v, o) => v / under[o]!)));
+  });
+  return { best: Math.max(...over), stays: over.filter((v) => v >= OVER).length / 2 };
+}
+
+/** The distances asked about: where a reach begins and where it ends, for there its strike is loudest and softest. */
+export const ends = (reach: ThunderReach): number[] => {
+  const i = THUNDER_REACH.indexOf(reach);
+  return [i === 0 ? STRIKE_DISTANCE[0] : REACH_METRES[THUNDER_REACH[i - 1]!] + 1, Math.min(REACH_METRES[reach], STRIKE_DISTANCE[1])];
+};
+export const wrong = (take: ThunderTake, reach: ThunderReach, house: boolean) => ends(reach).flatMap((metres) => {
+  const bar = BAR[reach === 'far' ? 'far' : 'near'];
+  const { best, stays } = heard(take, metres, house);
+  return best >= bar.best && stays >= bar.stays ? [] : [`${take.file} (${reach}, ${metres} m, ${house ? 'in the house' : 'outside'}): ${best.toFixed(1)} dB over the rain, ${stays} s at ${OVER} dB`];
+});
