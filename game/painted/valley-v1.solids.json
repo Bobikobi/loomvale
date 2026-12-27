@@ -188,6 +188,26 @@
   {
    "at": [2156, 1190],
    "line": "boulder-moor-wall"
+  },
+  {
+   "at": [2440, 826],
+   "line": "terr-L-top"
+  },
+  {
+   "at": [2225, 1100],
+   "line": "moor-wall-north"
+  },
+  {
+   "at": [2230, 1240],
+   "line": "moor-wall-south"
+  },
+  {
+   "at": [2340, 1590],
+   "line": "terr-low-east"
+  },
+  {
+   "at": [1690, 1395],
+   "line": "ruin-corner-fall"
   }
  ],
  "pieces": {

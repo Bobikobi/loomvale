@@ -827,6 +827,42 @@
       "pts": [[2149, 1181], [2163, 1181]]
     },
     {
+      "id": "terr-L-top",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The upper side of terr-L's east arm (scene x2396-2482, wall top y815-820): from the grass above, the soles stop at the top of the wall and not halfway down its face.",
+      "pts": [[2396, 814], [2404, 822], [2414, 826], [2482, 826]]
+    },
+    {
+      "id": "moor-wall-north",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The dry-stone wall that comes down the moor and turns east, painted into the ground (scene x2189-2258, y1040-1140), up to the shut cell 36,22.",
+      "pts": [[2193, 1040], [2194, 1083], [2214, 1091], [2234, 1108], [2244, 1121], [2258, 1122]]
+    },
+    {
+      "id": "moor-wall-south",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The same moor wall's lower arm, painted into the ground (scene x2196-2262, y1170-1260): down to the corner and east, up to the feet of the terrace's own faces.",
+      "pts": [[2201, 1173], [2201, 1236], [2248, 1236], [2262, 1250]]
+    },
+    {
+      "id": "terr-low-east",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The lowest terrace wall east of terr-low, painted into the ground (scene x2250-2380, y1550-1610), up to the shut cell 38,30 of the stair.",
+      "pts": [[2254, 1556], [2272, 1561], [2289, 1580], [2309, 1585], [2377, 1584]]
+    },
+    {
+      "id": "ruin-corner-fall",
+      "kind": "heap",
+      "height": 26,
+      "closed": true,
+      "why": "The leaning blocks and fallen stones between ruin-north-wall and ruin-corner-beam (scene x1650-1739, y1370-1440), whose ends it shares: no way through the broken wall, and no spot inside to stand on.",
+      "pts": [[1650, 1382], [1684, 1383], [1692, 1376], [1708, 1392], [1728, 1412], [1712, 1449], [1706, 1434], [1690, 1414], [1672, 1412], [1664, 1402]]
+    },
+    {
       "id": "rock-145",
       "kind": "rock",
       "height": 24,

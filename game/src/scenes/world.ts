@@ -157,6 +157,7 @@ import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
+import { type Bank, bankOf } from '../bank';
 import { Blooms } from '../bloom';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
@@ -183,7 +184,7 @@ import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFra
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
@@ -587,6 +588,8 @@ export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
   private walkGround!: ReturnType<typeof makeWalkable>;
+  /** the water tiles beside the bank her body may stand in, on a painted land (bank.ts) */
+  private bank: Bank | undefined;
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
   sortCap = Infinity;
@@ -1070,6 +1073,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
+    this.bank = app.painted ? bankOf(this.b, this.walkGround) : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -5197,7 +5201,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.falling || this.hop || this.hopAsked) return;
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
-    const moved = this.body.follow(s.pos);
+    const moved = !this.onBank(s) && this.body.follow(s.pos);
     // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
     if (moved && this.stepOutOfBlocks(s)) {
       // a step like a walked one: a fall there ends this frame's walk, and the tile counts as entered
@@ -5277,7 +5281,9 @@ export class WorldScene extends Phaser.Scene {
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
-    const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
+    const { bank } = this;
+    const tiles = this.body.frame(direction, walkTime, stepMs, bank ? (x, y, from) => bank.open(land, x, y, from) : land, discs);
     // the crumb of a frame a landing may leave says nothing of her pace
     if (delta >= 1) {
       this.paceX = (this.body.x - x) / delta;
@@ -5285,7 +5291,10 @@ export class WorldScene extends Phaser.Scene {
       this.paceSlow = gait === 'slow_walk';
     }
     const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
-    for (const tile of tiles) {
+    for (const entered of tiles) {
+      // in a water tile beside the bank only her body stands: the tile that is told is the bank's (bank.ts)
+      const tile = bank?.home(entered[0], entered[1]) ?? entered;
+      if (tile[0] === s.pos[0] && tile[1] === s.pos[1]) continue;
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
@@ -5485,6 +5494,13 @@ export class WorldScene extends Phaser.Scene {
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
     return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
+  }
+
+  /** Whether her body stands in a water tile beside the bank and the session has her on that bank: she is where the session says. */
+  private onBank(s: GameSession): boolean {
+    const [x, y] = this.body.tile();
+    const home = this.bank?.home(x, y);
+    return home !== undefined && home[0] === s.pos[0] && home[1] === s.pos[1];
   }
 
   private arrive(s: GameSession): void {
@@ -7865,6 +7881,7 @@ export class WorldScene extends Phaser.Scene {
     const under = (x: number, y: number) => this.walkGround(x, y, p);
     const ground: FlightGround = {
       ...this.landingGround(s),
+      tile: [s.pos[0], s.pos[1]],
       rule: flightRule(this.b, under),
       land: (x, y) => canEnter(this.b, this.walkable, this.nodeAt, s, x, y, [x, y], this.kitFeet !== undefined),
     };
