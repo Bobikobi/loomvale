@@ -347,7 +347,8 @@ a {
   padding-bottom: var(--s-2);
   border-bottom: var(--px) solid var(--fg);
 }
-.sec > h2 span {
+.sec > h2 span,
+.sec > h1 span {
   color: var(--fg2);
   font-weight: 400;
   font-family: var(--font-reading);
@@ -524,6 +525,8 @@ a {
 }
 .foot p {
   font-variant-numeric: tabular-nums;
+  /* the commit is forty letters with no space: it wraps, or a phone zooms out to fit it */
+  overflow-wrap: anywhere;
 }
 
 /* the feed's controls: a heart, a comment, and "Join the work" */
@@ -721,38 +724,6 @@ a {
   line-height: 30px;
   color: var(--fg2);
 }
-.signin {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  margin-top: var(--s-6);
-}
-.btn.sign {
-  gap: var(--s-3);
-  min-height: 52px;
-  padding: 0 var(--s-6);
-  font-size: 18px;
-  text-decoration: none;
-  border-color: var(--fg);
-}
-.btn.sign span {
-  display: grid;
-  gap: 2px;
-  text-align: left;
-}
-.btn.sign small {
-  font: 400 var(--t-s) / 18px var(--font-reading);
-}
-.btn.sign.gh {
-  background: var(--fg);
-  color: var(--bg);
-}
-.btn.sign:hover {
-  background: var(--bg);
-}
-.btn.sign.gh:hover {
-  background: var(--fg);
-}
 .soon,
 .fine {
   margin-top: var(--s-3);
@@ -878,7 +849,8 @@ a {
     bottom: 0;
     z-index: 2;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: var(--s-1);
     padding: 0 var(--s-1) env(safe-area-inset-bottom, 0px);
     background: var(--surface);
@@ -926,7 +898,7 @@ a {
     line-height: 24px;
     margin-top: var(--s-2);
   }
-  .signin {
+  .frame-landing .signin {
     margin-top: var(--s-3);
   }
   .peek,
@@ -1000,4 +972,66 @@ a {
 }
 .prose .lead {
   margin-top: var(--s-3);
+}
+
+/* the places: the scrollbar's room is kept, so the menu does not move between a short page and a long one */
+html {
+  scrollbar-gutter: stable;
+}
+.later {
+  display: none;
+}
+.more {
+  margin-top: var(--s-4);
+}
+/* a place's own heading, where the same words were a section's */
+h1.place {
+  margin-top: var(--s-6);
+}
+/*
+ * From place to place the page slides and the menu stands still (the owner, 27.12). The browser's own transition between
+ * pages; where there is none the page simply loads. None at all for a reader who asked for less motion.
+ */
+@view-transition {
+  navigation: auto;
+}
+.menu {
+  view-transition-name: dev-menu;
+}
+.bar {
+  view-transition-name: dev-bar;
+}
+.tabs {
+  view-transition-name: dev-tabs;
+}
+.main {
+  view-transition-name: dev-place;
+}
+::view-transition-group(*),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(dev-place) {
+  animation: dev-leave 90ms ease-in both;
+}
+::view-transition-new(dev-place) {
+  animation: dev-enter 160ms ease-out both;
+}
+@keyframes dev-leave {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes dev-enter {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }

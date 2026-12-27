@@ -64,16 +64,14 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 const SEEN = 16;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
-  'the town as the map has it: it waits for the new town': [
-    '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
-    '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
-  ],
+  'the top row of the town: cleared by #2211\'s rule, that the painting\'s end is something she sees': ['10,5', '11,5', '12,5', '14,5', '15,5', '16,5', '17,5', '18,5', '20,5', '21,5'],
   'the painting ends there': ['0,12', '0,13', '39,15', '39,16', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
-  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
-  'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '24,14'],
+  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
+  'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '23,14', '24,14'],
   'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
   'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
+  'bare since a disc is counted over its drawn foot, not under it': ['8,8', '8,10'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
@@ -178,7 +176,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
   /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
   const seen = (x: number, y: number): boolean => {
-    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) <= SEEN + d.r)) return true;
+    // a disc stands FOOT_DRAWN over its drawn foot and that drawing lies up to SOLES under it, FOOT_DRAWN + SOLES being SOLE_DRAWN: from her sole to it is the disc's own row
+    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y - y) <= SEEN + d.r)) return true;
     const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
     for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
     return false;

@@ -88,7 +88,8 @@ describe('the project tree', () => {
   it('is linked from the developer area and wears the site frame', () => {
     expect(html).toContain('href="/hub/tree/"');
     expect(tree).toContain('class="wordmark"');
-    expect(tree).toMatch(/<a href="\/hub\/" aria-current="page"/);
+    // a page of the section, not the page the entry leads to: the entry is marked as the section's
+    expect(tree).toMatch(/<a href="\/developers\/" aria-current="true"/);
   });
 
   it('draws in the browser from its data file, with a gate for the sealed branches and nothing sealed in the page', () => {

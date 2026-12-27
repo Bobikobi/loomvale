@@ -23,7 +23,7 @@ const data = [
 // "</" inside a JSON-LD block must not close it
 const block = (o: object) => JSON.stringify(o).replaceAll('<', '\\u003c');
 const { source, built_at } = hub;
-const current = (s?: Section) => (s && s === section ? 'page' : undefined);
+const current = (s: Section | undefined, href: string) => (s && s === section ? (href === Astro.url.pathname ? 'page' : 'true') : undefined);
 ---
 
 <!doctype html>
@@ -69,12 +69,12 @@ const current = (s?: Section) => (s && s === section ? 'page' : undefined);
       <div class="wrap bar">
         <a class="wordmark" href="/" aria-label="Loomvale, home">Loomvale</a>
         <nav class="nav" aria-label="Main">
-          {NAV.map((l) => <a href={l.href} aria-current={current(l.section)} data-play={l.href === PLAY ? '' : undefined}>{l.label}</a>)}
+          {NAV.map((l) => <a href={l.href} aria-current={current(l.section, l.href)} data-play={l.href === PLAY ? '' : undefined}>{l.label}</a>)}
         </nav>
         <details class="menu">
           <summary class="btn">Menu</summary>
           <ul class="menu-list" aria-label="Main">
-            {NAV.map((l) => <li><a href={l.href} aria-current={current(l.section)}>{l.label}</a></li>)}
+            {NAV.map((l) => <li><a href={l.href} aria-current={current(l.section, l.href)}>{l.label}</a></li>)}
           </ul>
         </details>
       </div>
