@@ -85,7 +85,11 @@ function sources(bundle: Bundle, before: State, a: Action, after: State, events:
       for (const s of bundle.races[after.player.race]?.outfit ?? []) add(may, s.item, s.qty);
       break;
     case 'gather':
-      if (placedAt(bundle, a.node)) add(may, resourceOf(bundle, a.node)!.output, 1);
+      if (placedAt(bundle, a.node)) {
+        const r = resourceOf(bundle, a.node)!;
+        add(may, r.output, 1);
+        if (r.find) add(may, r.find.item, 1);
+      }
       break;
     case 'dig': {
       const inst = bundle.instances[a.spot];

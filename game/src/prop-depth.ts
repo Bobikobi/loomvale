@@ -43,3 +43,22 @@ export const LIES_FLAT: ReadonlySet<string> = new Set(['crossing_mark', 'hazard_
 export function propDepth(name: string, solid: boolean, bottom: number, flat: number): number {
   return !solid && LIES_FLAT.has(variantBase(name)) ? flat : bottom;
 }
+
+/**
+ * The row a resource's picture sorts by. One that stops a body (a tree to fell, its stump and its sapling) sorts by the foot it is drawn on, `below` over its tile's lower edge: her soles are past the foot
+ * there before they reach the edge, and the tree was drawn over her. Every other one keeps its tile's edge, as a prop does.
+ */
+export function resourceRow(solid: boolean, bottom: number, below: number): number {
+  return solid ? bottom - below : bottom;
+}
+
+/**
+ * The trees to fell whose picture meets a painted thing or a prop that stands between their drawn foot and their tile's lower edge, and how far their row may go up from that edge, art px: at the foot itself the
+ * other would be drawn over the crown (the pine beside core/oak-trees#13 cut it along an upright line). test/drawn-over-her.test.ts reads the land and holds this list to it.
+ */
+export const ROW_HELD: Readonly<Record<string, number>> = { 'core/oak-trees#13': 4, 'core/oak-trees#14': 9, 'core/oak-trees#16': 0 };
+
+/** How far over its tile's lower edge the tree `id` sorts, art px: its drawn foot's height (`below`), or less where ROW_HELD says so. */
+export function rowRise(id: string, below: number): number {
+  return Math.min(below, ROW_HELD[id] ?? below);
+}
