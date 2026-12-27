@@ -662,7 +662,8 @@ export class RoomScene extends Phaser.Scene {
       }
       this.house.room.step(time, lit, RICH.motion);
     }
-    const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
+    // a painted fire's glow opens with its flame; a plain room's lantern has a flicker of its own
+    const flicker = this.house?.room.breath ?? 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
     this.glow?.setVisible(lit).setAlpha(this.glowMost * night * (0.92 + 0.08 * flicker));
     if (this.motes) this.motes.emitting = night < 0.5;
   }

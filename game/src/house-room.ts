@@ -64,7 +64,8 @@ export interface RoomSheet {
   /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
   lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
   candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
-  fire: Flame & { on: string; at: Spot; frames: Rect[]; always: true };
+  /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none */
+  fire: Flame & { on: string; at: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
   /** where its pictures come from; a row's `from` names one */
   sources: Readonly<Record<string, string>>;
   objects: RoomObject[];
@@ -80,6 +81,45 @@ const DEPTH = { room: 0, flat: 0.5, day: 1, glass: 1.5, veil: 1.51, drop: 1.52, 
 const AIR_DEPTH = { shaft: 4000, dust: 4000.1 } as const;
 /** The fire's own pace, as the camp fire's. */
 const FIRE_MS = 75;
+
+/** A number of 0 to 1 a count draws for itself, the same every time. */
+const drawOf = (n: number): number => Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1;
+
+/** The frame the flame turns into at a step: one of those near the frame it shows, drawn anew each time, and not the one it has just come from, so no round is seen and nothing jumps. */
+export function nextFlame(near: readonly number[], was: number, step: number): number {
+  const i = Math.floor(drawOf(step) * near.length);
+  return near[i] === was && near.length > 1 ? near[(i + 1) % near.length]! : near[i]!;
+}
+
+/** The glow's own step toward the flame that is drawn: half the way, so the light follows the flame and never jumps with it. */
+export const breathTo = (now: number, drawn: number): number => now + (drawn - now) / 2;
+
+/** How hot a patch of embers is at a time, 0 to 1: it swells and sinks slowly, each patch at a pace of its own that no other shares. */
+export function emberAt(i: number, ms: number): number {
+  const slow = Math.sin(ms / (1450 + 230 * i) + i * 2.4);
+  const quick = Math.sin(ms / (610 + 70 * ((i * 3) % 7)) + i * 4.1);
+  return Math.min(1, Math.max(0, 0.58 + 0.4 * slow + 0.17 * quick));
+}
+
+/** What an ember keeps of its drawn colour from cool to hot: hot it is as it was painted, and it cools to a dark red. A few steps, so its tint is written only when it is another one. */
+const EMBER = { steps: 24, cool: [0.6, 0.38, 0.36] } as const;
+const EMBER_TINTS = Array.from({ length: EMBER.steps + 1 }, (_, n) => EMBER.cool.reduce((t, c) => t * 256 + Math.round(255 * (c + (1 - c) * (n / EMBER.steps))), 0));
+export const emberTint = (heat: number): number => EMBER_TINTS[Math.round(heat * EMBER.steps)]!;
+
+/** A spark's turn, how long one lives in it, ms, and the share of the turns that have one. */
+const SPARK = { every: 3_100, life: 650, share: 0.45, tints: [0xffe08a, 0xffa040, 0xc8501e] } as const;
+
+/** The hearth's one spark at a time, written into `out`: how far it has gone (0 to 1), its sway and how much of it shows; nothing in most turns. The time is all it reads. */
+export function sparkAt(ms: number, out: { t: number; sway: number; a: number }): void {
+  const turn = Math.floor(ms / SPARK.every);
+  // each turn draws for itself whether it has one, and when
+  const draw = drawOf(turn);
+  const t = (ms - turn * SPARK.every - draw * (SPARK.every - SPARK.life)) / SPARK.life;
+  const lives = (draw * 7.3) % 1 < SPARK.share && t >= 0 && t < 1;
+  out.t = lives ? t : 0;
+  out.sway = lives ? 2 * Math.sin(t * 7 + turn) : 0;
+  out.a = lives ? Math.min(1, 1.6 * (1 - t)) : 0;
+}
 
 /** The room's picture in room units, whole. */
 export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBox {
@@ -151,6 +191,15 @@ export class HouseRoom {
   /** the stroke in the window now: how much of the panes and of the patch is its light */
   private struck = { pane: 0, patch: 0 };
   private fireFrame = 0;
+  /** the frame before it, and the step of the flame it was set at */
+  private fireWas = 0;
+  private fireStep = 0;
+  private readonly fireNames: readonly string[];
+  private readonly embers: Phaser.GameObjects.Image[] = [];
+  private readonly spark?: Phaser.GameObjects.Image;
+  private readonly flying = { t: 0, sway: 0, a: 0 };
+  /** how far the fire's glow is open now, 0 to 1: it moves on the flame's own step, and holds still where nothing moves */
+  breath: number;
   /** the time the dust was last laid at: without motion it hangs where it is */
   private when = 0;
 
@@ -165,7 +214,10 @@ export class HouseRoom {
     frame('veil', d.window.veil);
     frame('drop', d.window.drop);
     if (d.lantern) frame('lit', d.lantern.lit);
-    d.fire.frames.forEach((f, i) => frame(`fire${i}`, f));
+    this.fireNames = d.fire.frames.map((f, i) => {
+      frame(`fire${i}`, f);
+      return `fire${i}`;
+    });
     d.candles.forEach((c, i) => frame(`flame${i}`, c.frame));
     this.put('room', [0, 0], DEPTH.room);
     this.day = this.put('day', d.daylight.at, DEPTH.day).setBlendMode(this.add);
@@ -188,6 +240,16 @@ export class HouseRoom {
     }
     if (d.lantern) this.lit = this.put('lit', d.lantern.at, d.lantern.stand ? foot.get(d.lantern.stand)! + 0.01 : DEPTH.lantern).setVisible(false);
     this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
+    this.breath = d.fire.breath[0]!;
+    // on the hearth and under its flame
+    d.fire.embers?.forEach((e, i) => {
+      frame(`ember${i}`, e.frame);
+      this.embers.push(this.put(`ember${i}`, e.at, this.fire.depth - 0.005));
+    });
+    if (d.fire.spark) {
+      frame('spark', d.fire.spark.frame);
+      this.spark = this.put('spark', d.fire.spark.from, this.fire.depth + 0.01).setVisible(false);
+    }
     d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
   }
 
@@ -231,15 +293,43 @@ export class HouseRoom {
   step(time: number, lantern: boolean, motion: boolean): void {
     if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
     if (!motion) return;
-    const f = Math.floor(time / FIRE_MS) % this.data.fire.frames.length;
-    if (f !== this.fireFrame) {
-      this.fireFrame = f;
-      this.fire.setFrame(`fire${f}`);
+    const step = Math.floor(time / FIRE_MS);
+    if (step !== this.fireStep) {
+      this.fireStep = step;
+      this.burn(step);
     }
     for (let i = 0; i < this.flames.length; i++) this.flames[i]!.setAlpha(0.88 + 0.12 * Math.sin(time / 170 + i * 2) * Math.sin(time / 430 + i));
+    if (this.spark) this.fly(this.spark, time);
     this.rain(time, this.shown?.drops ?? 0);
     this.when = time;
     if (this.shaft?.visible) this.drift(time);
+  }
+
+  /** One step of the fire: its next frame, the light that follows it, and the embers under it. */
+  private burn(step: number): void {
+    const { breath, next } = this.data.fire;
+    const f = nextFlame(next[this.fireFrame]!, this.fireWas, step);
+    this.fireWas = this.fireFrame;
+    this.fireFrame = f;
+    this.fire.setFrame(this.fireNames[f]!);
+    this.breath = breathTo(this.breath, breath[f]!);
+    for (let i = 0; i < this.embers.length; i++) {
+      const tint = emberTint(emberAt(i, step * FIRE_MS));
+      if (this.embers[i]!.tintTopLeft !== tint) this.embers[i]!.setTint(tint);
+    }
+  }
+
+  /** The hearth's spark at a time: up from the flame's edge, going out as it rises. */
+  private fly(spark: Phaser.GameObjects.Image, time: number): void {
+    sparkAt(time, this.flying);
+    const { t, sway, a } = this.flying;
+    if (spark.visible !== a > 0) spark.setVisible(a > 0);
+    if (a <= 0) return;
+    const { fire, inside, px } = this.data;
+    const { from, rise, drift } = fire.spark!;
+    // on the picture's own pixels
+    spark.setPosition((Math.round(from[0] + drift * t + sway) - inside[0]) / px, (Math.round(from[1] - rise * t) - inside[1]) / px);
+    spark.setTint(SPARK.tints[Math.min(2, Math.floor(t * 3))]!).setAlpha(a);
   }
 
   /** The dust of the shaft at a time, as bright as the sun it hangs in. */
