@@ -115,9 +115,35 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
     }
     delete art.bite;
     const home = at(false, 300 + T, 210);
-    expect(art.beside).toBe(false);
     // and it eases home from there, with no jump
     expect(Math.hypot(home[0] - stood[0], home[1] - stood[1])).toBeLessThan(2.5);
+  });
+
+  test('after the leap it stays under them wherever they stand, until it is off them', () => {
+    feet.below = 3.2;
+    for (const y of [200, 200.25, 200.5, 200.75]) {
+      const art: { beside?: boolean; bite?: object } = { bite: {} };
+      const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y }, b, game: { loop: { delta: 33 } } }) as unknown as {
+        biteBack(h: object, hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number];
+      };
+      const wolf = { art, creature: 'core/wolf', spr: { base: SCALE } };
+      const soles = y + feet.below;
+      const depth = figureDepth(y, feet.below, Infinity);
+      for (let i = 0; i < 30; i++) scene.biteBack(wolf, true, 300 + T, 200, [-1, 0]);
+      delete art.bite;
+      // it stands there a second after the hunt, its own place on their row
+      for (let i = 0; i < 30; i++) {
+        const row = standRow(200 + scene.biteBack(wolf, false, 300 + T, 200, [-1, 0])[1], art.beside === true);
+        expect(art.beside).toBe(true);
+        expect(besideDepth(row, soles, depth), `${y} frame ${i}`).toBeLessThan(depth);
+      }
+      // two tiles off, or well in front of them, it is any beast again
+      scene.biteBack(wolf, false, 300 + 2 * T, 200, [1, 0]);
+      expect(art.beside).toBe(false);
+      art.beside = true;
+      scene.biteBack(wolf, false, 300 + T, soles + BESIDE_LAG + 1, [1, 0]);
+      expect(art.beside).toBe(false);
+    }
   });
 
   test('it lies under them while they walk past it, under a trunk that holds their row back, and with its dust; a wolf further forward keeps its row', () => {
@@ -142,5 +168,13 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
     expect(player.depth).toBeCloseTo(200 + 3.2 + FEET_TIE, 9);
     expect(depth).toBeLessThan(player.depth);
     expect(depth).toBeGreaterThan(200);
+    // the dust of its landing too, while it lasts
+    let puff = 999;
+    Object.assign(scene, { besideDust: { active: true, setDepth: (d: number) => { puff = d; } }, dustRow: 204 });
+    player.y = 199;
+    scene.sortPlayer();
+    expect(puff).toBeLessThan(player.depth);
+    Object.assign(scene, { besideDust: { active: false, setDepth: () => { throw new Error('a dust that is gone'); } } });
+    scene.sortPlayer();
   });
 });

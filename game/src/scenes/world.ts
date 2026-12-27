@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, besideDepth, figureDepth, propDepth } from '../prop-depth';
+import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -3551,7 +3551,12 @@ export class WorldScene extends Phaser.Scene {
     this.fightWords.clear();
     this.foeBars.clear();
     this.stillReports.reset();
-    for (const h of this.hazards) h.run = undefined;
+    for (const h of this.hazards) {
+      h.run = undefined;
+      // a leap under way in the last game does not hold the wolf where that game had it
+      if (h.art) h.art.back = h.art.stood = h.art.beside = undefined;
+    }
+    this.besideWolf = undefined;
     this.wild?.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
@@ -3710,11 +3715,17 @@ export class WorldScene extends Phaser.Scene {
 
   /** the wolf that bites from beside the player now (`biteBack`), sorted with them */
   private besideWolf: (typeof this.hazards)[number] | undefined;
+  /** the dust its landing threw up and the row it lies on, sorted with them too while it lasts; no row when the wolf landed elsewhere */
+  private besideDust: Phaser.GameObjects.Image | undefined;
+  private dustRow: number | undefined;
 
   /** A wolf beside the player stands on the row of their soles and lies under them. The wolf is placed before the player moves in a frame, so it is asked again each time they are sorted. */
   private sortBeside(): void {
     const h = this.besideWolf;
     if (h?.art?.foot && h.art.beside) h.spr.setDepth(this.underPlayer(h.art.foot.y));
+    if (this.dustRow === undefined) return;
+    if (this.besideDust?.active) this.besideDust.setDepth(this.underPlayer(this.dustRow));
+    else this.besideDust = this.dustRow = undefined;
   }
 
   private underPlayer(row: number): number {
@@ -6343,12 +6354,14 @@ export class WorldScene extends Phaser.Scene {
     if (!art) return [0, 0];
     if (!hunting) {
       if (art.bite && art.beside && art.stood) return (art.back = [art.stood[0] - fx, art.stood[1] - fy]);
-      art.beside = false;
       if (art.back) {
         const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
         art.back = k < 0.02 ? undefined : [art.back[0] * k, art.back[1] * k];
       }
-      return art.back ?? [0, 0];
+      const back = art.back ?? [0, 0];
+      // it stays on the row of their soles, and under them, until it is off them: let go beside them, half a unit of rounding would bring it out in front
+      art.beside = art.beside === true && Math.abs(fx + back[0] - this.player.x) < 2 * T && fy + back[1] <= this.player.y + feetBelow(this.player) + BESIDE_LAG;
+      return back;
     }
     const dx = fx - this.player.x;
     const dy = fy - this.player.y;
@@ -6459,7 +6472,8 @@ export class WorldScene extends Phaser.Scene {
           sound.sfx('thud', { gain: 0.5, heard: this.heardAt(x, y, 'world', 'landing') });
           // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
-          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, art.beside ? this.underPlayer(y + 0.5) : y + 0.5);
+          const dust = (this.besideDust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, art.beside ? this.underPlayer(y + 0.5) : y + 0.5));
+          this.dustRow = art.beside ? y + 0.5 : undefined;
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
           if (app.painted) litInPainted(dust);
         }
