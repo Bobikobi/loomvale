@@ -165,12 +165,33 @@ function parsePreyKey(key: string): { kind: string; x: number; y: number } | und
  */
 export function remapTile(bundle: Bundle, at: readonly [number, number]): [number, number] {
   const map = bundle.map;
-  const today = new Map(map.slots.map((s) => [s.id, s]));
-  const pairs = (map.remap?.slots ?? []).flatMap((old) => {
-    const now = today.get(old.id);
+  return remapTileBetween(map.remap?.slots ?? [], map.slots, map.width, map.height, at);
+}
+
+type FrameSlot = { id: string; x: number; y: number; w: number; h: number };
+type FrameStep = {
+  frame: number;
+  width: number;
+  height: number;
+  moved?: { dx: number; dy: number };
+  remap?: { slots: readonly FrameSlot[] };
+  slots?: readonly FrameSlot[];
+};
+
+/** The integer-only core of one remap, with that frame's own source slots, target slots and clamp. */
+function remapTileBetween(
+  fromSlots: readonly FrameSlot[],
+  toSlots: readonly FrameSlot[],
+  width: number,
+  height: number,
+  at: readonly [number, number],
+): [number, number] {
+  const targets = new Map(toSlots.map((s) => [s.id, s]));
+  const pairs = fromSlots.flatMap((old) => {
+    const now = targets.get(old.id);
     return now ? [{ old, now }] : [];
   });
-  const clamp = (x: number, y: number): [number, number] => [Math.min(map.width - 1, Math.max(0, x)), Math.min(map.height - 1, Math.max(0, y))];
+  const clamp = (x: number, y: number): [number, number] => [Math.min(width - 1, Math.max(0, x)), Math.min(height - 1, Math.max(0, y))];
   if (pairs.length === 0) return clamp(at[0], at[1]);
   const [x, y] = at;
   let inside: (typeof pairs)[number] | undefined;
@@ -202,36 +223,47 @@ export function remapTile(bundle: Bundle, at: readonly [number, number]): [numbe
 }
 
 /**
- * A state of an earlier map frame has its tiles carried into the map's frame, once: the player, the fire they
- * kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies dropped on the ground. A map
- * moved inside a larger one (`moved`) shifts every tile by one step, a tile that falls outside pulled to its nearest
- * edge; a map redrawn (`remap`) carries each tile slot by slot (`remapTile`). The reach check after it puts the
- * character on the nearest foot-reachable tile. The state then takes the map's frame, so a later change of content
- * never carries it again. A state of a later frame than the map's (a server rolled back) is left as it is.
+ * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
+ * fire they kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
+ * dropped on the ground. Each step has its own clamp. Their tile functions are composed before the state is visited,
+ * so piles that meet join only at their final tile. A missing step is an identity (the check keeps one from shipping).
+ * The reach check after it puts the character on the nearest foot-reachable tile. The state then takes the map's
+ * frame, so a later change of content never carries it again. A state of a later frame than the map's (a server rolled
+ * back) is left as it is.
  */
 function moveTiles(bundle: Bundle, state: State): void {
   const frame = mapFrame(bundle);
   if (frame <= 1) return;
   const from = state.frame ?? 1;
   if (from >= frame) return;
-  const moved = bundle.map.moved;
-  const remap = bundle.map.remap;
+  const map = bundle.map;
+  const byFrame = new Map<number, FrameStep>((map.earlier ?? []).map((step) => [step.frame, step]));
+  byFrame.set(frame, { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots });
+  const passed: FrameStep[] = [];
+  for (let n = from + 1; n <= frame; n++) {
+    const step = byFrame.get(n);
+    if (step?.moved || step?.remap) passed.push(step);
+  }
   state.frame = frame;
-  if (!moved && !remap) return;
-  const { width, height } = bundle.map;
-  const shift = remap
-    ? (at: [number, number]): [number, number] => remapTile(bundle, at)
-    : (at: [number, number]): [number, number] => [
-        Math.min(width - 1, Math.max(0, at[0] + moved!.dx)),
-        Math.min(height - 1, Math.max(0, at[1] + moved!.dy)),
-      ];
+  if (passed.length === 0) return;
+  const parts = passed.map((step) =>
+    step.remap
+      ? (at: [number, number]): [number, number] => remapTileBetween(step.remap!.slots, step.slots ?? [], step.width, step.height, at)
+      : (at: [number, number]): [number, number] => [
+          Math.min(step.width - 1, Math.max(0, at[0] + step.moved!.dx)),
+          Math.min(step.height - 1, Math.max(0, at[1] + step.moved!.dy)),
+        ],
+  );
+  const shift = (at: [number, number]): [number, number] => parts.reduce((tile, carry) => carry(tile), at);
+  const hasRemap = passed.some((step) => step.remap !== undefined);
+  const moved = passed.reduce((sum, step) => ({ dx: sum.dx + (step.moved?.dx ?? 0), dy: sum.dy + (step.moved?.dy ?? 0) }), { dx: 0, dy: 0 });
   const p = state.player;
   p.at = shift(p.at);
   if (p.own) p.own.at = shift(p.own.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);
   for (const snare of p.snares ?? []) snare.at = shift(snare.at);
-  if (p.preyReturns && moved && !remap) {
+  if (p.preyReturns && !hasRemap) {
     const returns = p.preyReturns;
     p.preyReturns = {};
     // Use today's spots and their earlier coordinates to preserve their cooldowns.
@@ -240,16 +272,15 @@ function moveTiles(bundle: Bundle, state: State): void {
       if (until !== undefined) p.preyReturns[preyKey(spot)] = until;
     }
   } else if (p.preyReturns) {
-    // a redrawn map's spots are new: a cooldown follows its spot when the spot's carried tile is a spot of the same kind today, else it ends
+    // A redrawn map's spots are new: carry every cooldown first; adaptState's one final pass keeps only spots of that kind today.
     const returns = p.preyReturns;
     p.preyReturns = {};
-    const spots = new Set((bundle.map.creatures?.spots ?? []).map(preyKey));
     for (const [key, until] of Object.entries(returns)) {
       const old = parsePreyKey(key);
       if (!old) continue;
       const [x, y] = shift([old.x, old.y]);
       const now = anchorId(old.kind, x, y);
-      if (spots.has(now)) p.preyReturns[now] = Math.max(p.preyReturns[now] ?? 0, until);
+      p.preyReturns[now] = Math.max(p.preyReturns[now] ?? 0, until);
     }
   }
   if (p.preySeats) {
@@ -277,7 +308,7 @@ function moveTiles(bundle: Bundle, state: State): void {
     }
     p.stones.placed = placed;
     // a redrawn map's stone spots are a new list: an index emptied on the old one names some other spot now, so every spot lies full again
-    if (remap) p.stones.taken = {};
+    if (hasRemap) p.stones.taken = {};
     for (const loan of p.stones.returns) {
       if (loan.key === '') continue;
       const [x, y] = loan.key.split(',').map(Number) as [number, number];

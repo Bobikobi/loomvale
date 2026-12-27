@@ -3097,6 +3097,42 @@ export const RegionCard = Type.Object(
   { additionalProperties: false },
 );
 
+const MapFrameMove = Type.Object(
+  {
+    dx: Int(-1023, 1023),
+    dy: Int(-1023, 1023),
+  },
+  {
+    additionalProperties: false,
+    description: 'How far one frame\'s tiles moved into the next frame, in tiles.',
+  },
+);
+
+const MapFrameSlot = Type.Object(
+  {
+    id: Id,
+    x: Int(0, 1023),
+    y: Int(0, 1023),
+    w: Int(1, 1024),
+    h: Int(1, 1024),
+  },
+  { additionalProperties: false },
+);
+
+const MapFrameRemap = Type.Object(
+  {
+    slots: Type.Array(MapFrameSlot, {
+      minItems: 1,
+      description:
+        'Where the frame before this step\'s slots lay, by id. A slot in the step\'s target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.',
+    }),
+  },
+  {
+    additionalProperties: false,
+    description: 'A frame redrawn rather than moved: saved tiles are carried slot by slot from the frame before it.',
+  },
+);
+
 export const MapBody = Type.Object(
   {
     climate: Type.Optional(
@@ -3229,46 +3265,47 @@ export const MapBody = Type.Object(
       Type.Integer({
         minimum: 1,
         maximum: 99,
-        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.',
+        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in any earlier frame is carried through `earlier`, then shifted by `moved` or carried slot by slot by `remap` into this frame. Left out: 1.',
       }),
     ),
     moved: Type.Optional(
-      Type.Object(
-        {
-          dx: Int(-1023, 1023),
-          dy: Int(-1023, 1023),
-        },
-        {
-          additionalProperties: false,
-          description: 'How far the previous frame\'s tiles moved to reach this frame\'s, in tiles: a saved tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the whole step from the frame just before it.',
-        },
-      ),
+      Type.Object(MapFrameMove.properties, {
+        additionalProperties: false,
+        description: 'How far the previous frame\'s tiles moved to reach this frame\'s, in tiles: a tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the last step into today\'s frame.',
+      }),
     ),
     remap: Type.Optional(
-      Type.Object(
-        {
-          slots: Type.Array(
-            Type.Object(
-              {
-                id: Id,
-                x: Int(0, 1023),
-                y: Int(0, 1023),
-                w: Int(1, 1024),
-                h: Int(1, 1024),
-              },
-              { additionalProperties: false },
+      Type.Object(MapFrameRemap.properties, {
+        additionalProperties: false,
+        description:
+          'The last step into today\'s frame when its ground was redrawn rather than moved: tiles are carried slot by slot from the previous frame after any `earlier` steps. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.',
+      }),
+    ),
+    earlier: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            frame: Type.Integer({ minimum: 2, maximum: 98, description: 'The frame this older step carries saved tiles into.' }),
+            width: Int(8, 1024, 'The width of that frame, whose edge clamps every carried tile.'),
+            height: Int(8, 1024, 'The height of that frame, whose edge clamps every carried tile.'),
+            moved: Type.Optional(MapFrameMove),
+            remap: Type.Optional(MapFrameRemap),
+            slots: Type.Optional(
+              Type.Array(MapFrameSlot, {
+                minItems: 1,
+                description: 'With `remap` only: where the slots of this step\'s own target frame lay, by id.',
+              }),
             ),
-            {
-              minItems: 1,
-              description:
-                'Where the previous frame\'s slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.',
-            },
-          ),
-        },
+          },
+          {
+            additionalProperties: false,
+            description: 'One older step into the named frame, with that frame\'s own size and, for a remap, its own target slots. Exactly one of `moved` and `remap` is given.',
+          },
+        ),
         {
-          additionalProperties: false,
-          description:
-            'A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.',
+          minItems: 1,
+          maxItems: 97,
+          description: 'The ordered steps into every older frame from 2 up to the frame before today. The map\'s own `moved` or `remap` is the last step, into today.',
         },
       ),
     ),
