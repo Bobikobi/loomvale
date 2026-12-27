@@ -58,7 +58,6 @@ const PAINTED_IN: readonly string[] = [
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
-  'town-maru': 'Elder Maru stands there by day and his pot by night: figures of the kit, which this test does not draw',
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
