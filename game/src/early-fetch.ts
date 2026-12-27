@@ -1,7 +1,8 @@
 /**
  * The painted land's pictures fetched from the moment its scene file is read, before the game boots (V5b): they used to wait in the boot loader's queue behind every kit
- * sprite, so their first byte came at 8.5 s on a phone's Fast 4G. A few at a time, so the kit's small files keep the rest of the connections; each is decoded as it lands.
- * The boot scene skips these keys in its loader and adds the decoded pictures as textures before the world starts.
+ * sprite, so their first byte came at 8.5 s on a phone's Fast 4G. A few at a time, so the kit's small files keep the rest of the connections.
+ * A land laid whole: each is decoded as it lands, the boot scene skips these keys in its loader and adds the decoded pictures as textures before the world starts.
+ * A land that streams: each stays the file it came as (`EARLY_FILES`), and its stream decodes it.
  */
 
 export interface EarlyPort<B, I> {
@@ -95,3 +96,9 @@ export const BROWSER_EARLY: EarlyPort<Blob, HTMLImageElement> = {
     return img;
   },
 };
+
+/**
+ * The port of a streamed land: the file as it came. Its stream makes bitmaps of it (painted.ts `decodeUnit`), and a bitmap made of an <img> is copied out on the main thread, 58 to 70 ms for
+ * a unit before the first light (#1019); of a file it is decoded off it.
+ */
+export const EARLY_FILES: EarlyPort<Blob, Blob> = { fetch: BROWSER_EARLY.fetch, decode: async (blob) => blob };

@@ -112,7 +112,7 @@ import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
-import { BROWSER_EARLY, EarlyImages } from './early-fetch';
+import { BROWSER_EARLY, EARLY_FILES, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
@@ -1257,12 +1257,14 @@ export class PaintedMount {
   readonly link: boolean;
   /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map holds the scene's cells with one ring round them and reserved shut rows above; nothing is glued on; the session starts where the content says */
   readonly baseMode: boolean;
-  /** the land's pictures fetched from the moment the scene was read (early-fetch.ts); the boot scene adds them as textures */
+  /** the pictures of a land laid whole, fetched from the moment the scene was read (early-fetch.ts); the boot scene adds them as textures */
   readonly early = new EarlyImages(BROWSER_EARLY);
+  /** the same for a land that streams: the files of the units round the start, which its stream decodes */
+  readonly earlyFiles = new EarlyImages(EARLY_FILES);
   /** the land's units, when it streams (scene.json's `tiles`); undefined for a land laid whole */
   readonly tiles?: PaintedTiles;
   /** the stream of units (painted-stream.ts), made at build when the land streams */
-  stream?: PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>;
+  stream?: PaintedStream<Blob, [ImageBitmap, ImageBitmap]>;
   /** a streamed land's pieces' alpha by piece index (readUnitAlpha), and the units whose sheet waits to be read */
   private pieceAlpha = new Map<number, Uint8Array>();
   private alphaQueue: StreamUnitMeta[] = [];
@@ -2119,8 +2121,8 @@ export class PaintedMount {
       cull.add(spr, paintedPieceBounds(spr, o, ART));
     }
     this.buildStand(y, cull);
-    const early = this.early;
-    this.stream = new PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>(
+    const early = this.earlyFiles;
+    this.stream = new PaintedStream<Blob, [ImageBitmap, ImageBitmap]>(
       tiles.units,
       this.base,
       {
@@ -4469,7 +4471,7 @@ export class PaintedMount {
   }
 
   /** A unit's layer decoded both ways at its index size (decodeLayer); the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
-  private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
+  private async decodeUnit(b: Blob, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
     const { cutsLoad, tiles } = this;
     const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
     const relief = layer.name === 'objects-n';
@@ -7667,7 +7669,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
-  if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
+  if (tiles && !q.has('late')) mount.earlyFiles.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
   const zoom = zoomOf(search);

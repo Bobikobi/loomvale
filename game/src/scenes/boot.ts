@@ -76,9 +76,9 @@ export class BootScene extends Phaser.Scene {
         performance.mark('boot:atlas');
       });
     }
-    // the painted land's pictures are textures before the world starts, one a frame (no frame carries two big uploads); a streamed land's units (keys `painted:<layer>@ux,uy`)
-    // are not waited for: the world starts and its stream takes them as they land
-    for (const key of (early?.keys() ?? []).filter((k) => !k.includes('@'))) {
+    // the pictures of a land laid whole are textures before the world starts, one a frame (no frame carries two big uploads); a streamed land's units (`earlyFiles`) are not
+    // waited for: the world starts and its stream takes them as they land
+    for (const key of early?.keys() ?? []) {
       steps.push(async () => {
         const img = await early!.get(key)!;
         if (!this.textures.exists(key)) this.textures.addImage(key, img);
