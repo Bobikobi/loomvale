@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
+import { OWL_CALLS } from '../../src/audio/nature-schedule';
 import { RECORDED, VOICES } from '../../src/audio/recorded';
 import type { TakeSet } from '../../src/audio/takes';
 import { BARS, drone, type Heard, verdict } from './ear';
@@ -83,4 +84,10 @@ test('a tone that never stops under a call is found, and a call that falls silen
   expect(Math.abs(bad.hz - 410)).toBeLessThan(8);
   expect(bad.under).toBeGreaterThan(BARS.drone);
   expect(drone(calls(0), rate)?.under ?? -99).toBeLessThan(BARS.drone);
+});
+
+test('beside her the frogs are as loud as the crickets, and under the owl', () => {
+  const loud = (id: 'frog' | 'cricket' | 'owl', level = 1) => Math.max(...MEASURED[id]!.takes.map((t) => t.loud)) + 20 * Math.log10(VOICES[id]!.gain * level);
+  expect(Math.abs(loud('frog') - loud('cricket'))).toBeLessThan(2);
+  expect(loud('frog')).toBeLessThan(loud('owl', OWL_CALLS.level) - 6);
 });

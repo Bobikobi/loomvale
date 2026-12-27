@@ -88,6 +88,8 @@ interface AudioGraph {
   rain: RainSound;
   /** the rain's level under a growl (threat.ts) */
   rainUnder: GainNode;
+  /** when the rain comes back from under the last growl, on the context's clock */
+  rainBack: number;
   hearth: FireSound;
   walls: Walls;
   nature: NaturePlayer;
@@ -271,6 +273,7 @@ function ensureGraph(): AudioGraph {
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a growl and under a near blow of thunder
     rain: new RainSound(audio, rainUnder),
     rainUnder,
+    rainBack: 0,
     walls,
     nature,
     analyser,
@@ -434,10 +437,11 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
   const growls = isGrowl(id);
-  if (growls) shaped.gain *= growlOver(graph.rain.strength);
-  const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
+  // only the recording was approved louder in the rain, and only under it does the rain give way
+  const over = growls ? growlOver(graph.rain.strength) : 1;
+  const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, { ...shaped, gain: shaped.gain * over });
   if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
-  if (growls && own && isRecorded(id)) giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts);
+  if (growls && own && isRecorded(id)) graph.rainBack = giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts, graph.rainBack);
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;

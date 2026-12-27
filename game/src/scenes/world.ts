@@ -86,7 +86,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, shutTiles } from '../painted-wild';
+import { crownTiles, perches, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -1158,7 +1158,7 @@ export class WorldScene extends Phaser.Scene {
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
       crowns);
-    this.trees = crowns && [...crowns.values()].map(({ x, y }) => ({ x: x - 0.5, y: y - 0.5 }));
+    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds

@@ -219,11 +219,14 @@ export class WildLife {
     const tick = this.world.pulse * this.b.params.wild.tick_ms;
     for (const a of this.world.animals) {
       const far = reach(a.kind);
-      if (Math.abs(a.c.at[0] + 0.5 - x) > far || Math.abs(a.c.at[1] + 0.5 - y) > far || !wildShown(a)) continue;
+      if (far <= 0) continue;
+      // one that bolts already stands where its run ends, farther off than it is drawn
+      const bolts = this.fled.has(a.c.id);
+      if ((!bolts && (Math.abs(a.c.at[0] + 0.5 - x) > far || Math.abs(a.c.at[1] + 0.5 - y) > far)) || !wildShown(a)) continue;
       const { at } = wildDrawnAt(a, tick);
       const heard: HeardAnimal = { kind: a.kind, at: [at[0] + 0.5, at[1] + 0.5] };
       near.push(heard);
-      if (this.fled.has(a.c.id)) fled.push(heard);
+      if (bolts) fled.push(heard);
     }
     this.fled.clear();
     return { near, fled };

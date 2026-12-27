@@ -117,16 +117,16 @@ function rig() {
 }
 
 test('she walks 12 tiles to a singing tree and past it: it rises, is loudest beside it, and falls, and its side turns over', () => {
-  const tree = { x: 20, y: 10 };
+  const trees = [{ x: 20, y: 10 }];
   const frame = (tick: number, x: number): NatureFrame => ({
     seed: 7, tick, minute: SUNRISE + 30, sunrise: SUNRISE, cover: 0, meadow: { distance: Infinity, pan: 0 }, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 },
-    trees: [tree], at: [x, 12.5], hunter: Infinity,
+    trees, at: [x, 12.5], hunter: Infinity,
   });
   // the bird of this one tree sings in some spells and not in others: a minute it is heard in, away from the ends of a spell
   const singsAt = Array.from({ length: 60 }, (_, i) => i * 60_000).find((from) => {
     const { share, gap } = birdSchedule(SUNRISE + 30, SUNRISE, 0, false);
     const spell = (t: number) => spellAt(7, 1, t, SONGBIRDS.spell);
-    return spell(from) === spell(from + 60_000) && listen(new Singers(SONGBIRDS, seeded(1)), from, from + 40_000, { trees: [tree], at: [15, 12.5], share, gap }).length > 1;
+    return spell(from) === spell(from + 60_000) && listen(new Singers(SONGBIRDS, seeded(1)), from, from + 40_000, { trees, at: [15, 12.5], share, gap }).length > 1;
   })!;
   expect(singsAt).toBeDefined();
   vi.spyOn(Math, 'random').mockImplementation(seeded(11));

@@ -34,7 +34,7 @@ export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | B
 export const VOICES: Partial<Record<VoiceId, TakeSet>> = {
   owl: { file: 'sounds/owl.mp3', gain: 0.5792, pace: 0.03, takes: [[0.1, 3.863], [4.1, 2.755], [7, 1.365], [8.5, 2.416]] },
   songbird: { file: 'sounds/songbird.mp3', gain: 0.3186, pace: 0.03, takes: [[0.1, 3.054], [3.3, 3.591], [7, 3.575]] },
-  frog: { file: 'sounds/frog.mp3', gain: 0.2253, pace: 0.05, takes: [[0.1, 2.145], [2.35, 4.895]] },
+  frog: { file: 'sounds/frog.mp3', gain: 0.3183, pace: 0.05, takes: [[0.1, 2.145], [2.35, 4.895]] },
   cricket: { file: 'sounds/cricket.mp3', gain: 0.1603, pace: 0.03, takes: [[0.1, 3.169], [3.4, 2.945]] },
   // the drawn animals and the cat play on the effects bus, and their gains take back that one
   /** the last take is two that answer each other */

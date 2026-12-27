@@ -18,9 +18,11 @@ export function growlOver(rain: number): number {
   return 10 ** ((GROWL_LIFT * Math.max(0, Math.min(1, rain / HEAVY))) / 20);
 }
 
-/** The rain gives way for as long as a growl sounds; one that comes over another keeps it down until its own end. */
-export function giveWay(rain: AudioParam, now: number, seconds: number): void {
+/** The rain gives way for as long as a growl sounds; of two that overlap, until the later end. `until`: the end of the one before; hands back the end that holds now. */
+export function giveWay(rain: AudioParam, now: number, seconds: number, until = 0): number {
+  const end = Math.max(until, now + seconds);
   rain.cancelScheduledValues(now);
   rain.setTargetAtTime(GROWL_UNDER.left, now, GROWL_UNDER.fall);
-  rain.setTargetAtTime(1, now + seconds, GROWL_UNDER.back);
+  rain.setTargetAtTime(1, end, GROWL_UNDER.back);
+  return end;
 }

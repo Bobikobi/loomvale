@@ -21,10 +21,12 @@ test('beside the player each growl stands 3 dB over the rain between 200 and 200
 test('the rain falls softly under a growl and comes back at its end, also when another came before', () => {
   const calls: unknown[][] = [];
   const param = { cancelScheduledValues: (at: number) => calls.push(['cancel', at]), setTargetAtTime: vi.fn((...to: number[]) => calls.push(to)) } as unknown as AudioParam;
-  giveWay(param, 10, 2);
-  giveWay(param, 11, 1.5);
+  // a second growl inside the first: the rain comes back once, at the later of the two ends
+  expect(giveWay(param, 11, 0.5, giveWay(param, 10, 2))).toBe(12);
+  giveWay(param, 11, 1.5, 12);
   expect(calls).toEqual([
     ['cancel', 10], [GROWL_UNDER.left, 10, GROWL_UNDER.fall], [1, 12, GROWL_UNDER.back],
+    ['cancel', 11], [GROWL_UNDER.left, 11, GROWL_UNDER.fall], [1, 12, GROWL_UNDER.back],
     ['cancel', 11], [GROWL_UNDER.left, 11, GROWL_UNDER.fall], [1, 12.5, GROWL_UNDER.back],
   ]);
 });
