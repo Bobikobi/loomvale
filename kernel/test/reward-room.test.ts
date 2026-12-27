@@ -123,8 +123,8 @@ describe('a refused hand-in is mended by laying one thing down', () => {
     const def = bundle.quests[quest]!;
     return { ...bundle, quests: { ...bundle.quests, [quest]: { ...def, reward: { ...def.reward, items: [{ item: 'core/log', qty: 1 }] } } } };
   };
-  const drop = (s: State, item: string): State => {
-    const r = step(bundle, s, { t: 'drop', item, qty: 1, at: s.player.at }, 0);
+  const drop = (s: State, item: string, qty = 1): State => {
+    const r = step(bundle, s, { t: 'drop', item, qty, at: s.player.at }, 0);
     if (!r.ok) throw new Error(r.error);
     return r.state;
   };
@@ -138,12 +138,14 @@ describe('a refused hand-in is mended by laying one thing down', () => {
     expect(handIn(drop(s, 'core/log'), quest, at, logs()).ok).toBe(true);
   });
 
-  test('short of weight: the line says so, and with one branch laid down the same press hands in', () => {
+  test('short of weight: the line says so, and with the two branches\' weight laid down the same press hands in', () => {
     const { s, at } = atGiver(quest);
     s.player.made['core/herb-stew'] = 1;
     s.player.bag['core/branch'] = loadMax(bundle, s) - loadWeight(bundle, s);
     expect(handIn(s, quest, at)).toEqual({ ok: false, error: 'Too heavy to take the dry branch. Lighten your load first.' });
-    expect(handIn(drop(s, 'core/branch'), quest, at).ok).toBe(true);
+    // the reward is two branches, so one laid down is not yet enough
+    expect(handIn(drop(s, 'core/branch'), quest, at).ok).toBe(false);
+    expect(handIn(drop(s, 'core/branch', 2), quest, at).ok).toBe(true);
   });
 });
 
