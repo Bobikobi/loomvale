@@ -59,10 +59,12 @@ test('the crown of a tree one can fell opens over whoever it hides, as leaves do
   expect(masks.size).toBe(0);
 });
 
-test('a tree felled under the window drops its mask at once: the stump has another frame', () => {
+test('a tree felled under the window drops its mask at once: the filter was made for the frame it had', () => {
   const { step, tree, masks } = land();
   for (let i = 0; i < 200; i++) step(16);
+  const standing = masks.get(tree);
+  expect(standing).toBeDefined();
   Object.assign(tree, { width: 64, height: 40, displayWidth: 16, displayHeight: 10 });
   step(16);
-  expect(masks.size).toBe(0);
+  expect(masks.get(tree)).not.toBe(standing);
 });

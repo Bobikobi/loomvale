@@ -86,10 +86,10 @@ describe('a tree one can fell opens its own window by what lies under it', () =>
   test('a mirrored tree is read, and its window laid, the other way round in its own frame', () => {
     // leaves in the left half of the frame alone: mirrored, they stand right of its middle
     const half: Mask = { w: 80, h: 80, d: Uint8Array.from({ length: 6400 }, (_, i) => (i % 80 < 40 ? 1 : 0)) };
-    const beside = { ...picture(0, -80 / ART, 20, 20, half), originX: 0.5 };
+    const beside = { ...picture(0, -70 / ART, 20, 20, half), originX: 0.5 };
     const left = pts.filter(([x]) => x < 0).length;
     expect(under(beside)).toBe(left);
-    expect(under({ ...beside, flipX: true })).toBe(pts.filter(([x, y]) => Math.floor((x + 10) * ART) >= 40 && y >= -20).length);
+    expect(under({ ...beside, flipX: true })).toBe(pts.filter(([x]) => x >= 0).length);
     const tree = { x: 10, y: 20, depth: 2, visible: true, alpha: 1, flipX: false, originX: 0.5, originY: 1, displayWidth: 30, displayHeight: 40, width: 240, height: 320, rotation: 0 };
     expect(inFrame(tree, 5, 0, ART)).toEqual({ x: 80, y: 160, scale: 2 });
     expect(inFrame({ ...tree, flipX: true }, 5, 0, ART)).toEqual({ x: 160, y: 160, scale: 2 });
