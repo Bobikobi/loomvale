@@ -149,7 +149,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     if (!both) return undefined;
     const on = both.find((side) => side.some((t) => same(t, at)));
     if (on) return on;
-    const steps = (side: readonly Tile[]): number => Math.min(...side.map((t) => way(at, t, FAR)?.length ?? Infinity));
+    const steps = (side: readonly Tile[]): number => Math.min(...side.map((t) => way(at, t, FAR)?.length ?? FAR + 1));
     return [...both].sort((p, q) => steps(p) - steps(q))[0];
   };
   return {
