@@ -161,3 +161,49 @@ describe('the grass that cuts a body at its feet', () => {
     expect(m.grass.edge(FEET)).toEqual(open);
   });
 });
+
+describe('a new light on the grass', () => {
+  /** One chunk in one slot, lit by a host whose shadows and wetness the test moves; `write` counts the members written. */
+  function lit() {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    const host = { shadows: 0, wetness: 0, dark: 0 };
+    let written = 0;
+    const grass = Object.assign(m.grass as object, {
+      host: { shade: () => 0, wet: () => host.dark, shadeVersion: () => host.shadows, wetVersion: () => host.wetness },
+      ground: {}, made: new Map(), stale: [], skirt: [], passes: 0, cutV: 5, shadeSeen: 0, wetSeen: 0, shadeAt: -1e9, settle: 0, write: () => void written++,
+    }) as unknown as { shade(time: number): void; fill(slot: number, chunk: unknown): void; passes: number; cutV: number; edges: Map<string, unknown>; covers: Map<string, unknown> };
+    grass.shade(0);
+    return { ...m, grass, host, written: () => written };
+  }
+
+  it('leaves the feet\'s cuts and the covers as they were, for no thread moved; a chunk laid in the slot finds them again', () => {
+    const { grass, host, chunk, written } = lit();
+    grass.edges.set('a body', 1);
+    grass.covers.set('a thing', undefined);
+    const before = chunk.tints;
+    [host.dark, host.wetness] = [0.2, 1];
+    grass.shade(2000);
+    expect(chunk.tints).not.toBe(before);
+    expect(written()).toBeGreaterThan(0);
+    expect([grass.cutV, grass.edges.size, grass.covers.size]).toEqual([5, 1, 1]);
+    grass.fill(0, chunk);
+    expect([grass.cutV, grass.edges.size, grass.covers.size]).toEqual([6, 0, 0]);
+  });
+
+  it('takes one pass for the wetness and two for the shadows, and the wetness does not lose the shadows\' second', () => {
+    const { grass, host } = lit();
+    const run = (from: number, to: number): number => {
+      const { passes } = grass;
+      for (let t = from; t < to; t += 100) grass.shade(t);
+      return grass.passes - passes;
+    };
+    host.wetness = 1;
+    expect(run(2000, 12_000)).toBe(1);
+    host.shadows = 1;
+    expect(run(12_000, 22_000)).toBe(2);
+    host.shadows = 2;
+    expect(run(22_000, 23_500)).toBe(1);
+    host.wetness = 2;
+    expect(run(23_500, 33_000)).toBe(2);
+  });
+});

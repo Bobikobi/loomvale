@@ -91,8 +91,10 @@ export interface ThreadsHost {
   shade(x: number, y: number): number;
   /** the share of its light wet ground takes from what grows there, 0 (dry) to 1: a blade is lit as the ground under it is */
   wet?(x: number, y: number): number;
-  /** moves when the shadows were drawn again, or the ground's wetness moved on */
+  /** moves when the shadows were drawn again */
   shadeVersion(): number;
+  /** moves when the ground's wetness moved on enough to be seen on the grass */
+  wetVersion?(): number;
   wind(): Wind;
   /** the wave one can see (a trial, absent by default) */
   wave?: GrassTrial['wave'];
@@ -437,6 +439,7 @@ export class PaintedThreads {
   private skirt: Placed[] = [];
   private dirty = true;
   private shadeSeen = -1;
+  private wetSeen = 0;
   private shadeAt = -1e9;
   /** the retints so far: a kept chunk tinted before the last one is tinted again when it is taken */
   private passes = 0;
@@ -696,9 +699,8 @@ export class PaintedThreads {
     return c;
   }
 
-  /** A slot's ground threads written again; `placed` when its front threads stand where they did, lit anew. */
+  /** A slot's ground threads written again; `placed` when every thread stands where it did, lit anew: what is known of the feet's cuts and of what the grass covers rests on their places alone, and is kept. */
   private fill(slot: number, chunk: Chunk | undefined, placed = false): void {
-    this.covers.clear();
     const g = this.ground!;
     const was = this.slots[slot];
     const n = chunk?.threads.length ?? 0;
@@ -709,9 +711,11 @@ export class PaintedThreads {
       this.made.delete(was.key);
       this.made.set(was.key, was);
     }
+    if (placed) return;
+    this.covers.clear();
     this.edges.clear();
     this.cutV++;
-    if (!placed && ((chunk?.front.length ?? 0) || (was?.front.length ?? 0))) this.dirty = true;
+    if ((chunk?.front.length ?? 0) || (was?.front.length ?? 0)) this.dirty = true;
   }
 
   /** Where a thread stands among the sprites it overlaps: in front of the nearest at `lb`, behind the farthest at `ub`. */
@@ -1186,11 +1190,16 @@ export class PaintedThreads {
     s.layer.setDepth(world.player.depth + 0.001);
   }
 
-  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame; only a slot that changed is written. */
+  /** Each thread's tint again after the shadows were drawn again or the ground's wetness moved on, at most once a second, a slot a frame; only a slot that changed is written. */
   private shade(time: number): void {
     const fresh = this.host.shadeVersion() !== this.shadeSeen;
-    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle))) {
-      this.settle = fresh ? time + SHADE_SETTLE : 0;
+    const wet = this.host.wetVersion?.() ?? 0;
+    const settled = this.settle > 0 && time > this.settle;
+    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || settled || wet !== this.wetSeen)) {
+      // the second look is for shadows that arrive late: the wetness needs none, and leaves one that waits as it is
+      if (fresh) this.settle = time + SHADE_SETTLE;
+      else if (settled) this.settle = 0;
+      this.wetSeen = wet;
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
