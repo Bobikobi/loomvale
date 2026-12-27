@@ -75,7 +75,8 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
-import { sound, UI_CUE_GAIN } from '../audio';
+import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
+import { DESK_SPOT } from '../work-sounds';
 
 export interface Layer {
   el: HTMLElement;
@@ -83,6 +84,8 @@ export interface Layer {
   /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
   behind?: HTMLElement;
   windowSound?: boolean;
+  /** the sound it opens with in place of the window's own */
+  opens?: SfxId;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -272,7 +275,8 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
-    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    if (layer.opens) sound.sfx(layer.opens);
+    else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -1106,6 +1110,7 @@ export class UI {
     if (!s) return;
     const r = await s.act({ t: 'search', spot: spotId, at: s.pos });
     if (!r.ok) return this.toast(r.error, 'bad');
+    if (spotId === DESK_SPOT) sound.sfx('drawer');
     openSearch(this, spotId);
   }
 
