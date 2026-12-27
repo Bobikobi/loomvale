@@ -344,7 +344,8 @@ const LIGHT_AT_REST: Record<string, { canvas: string; shade: number }> = {
   Journal: { canvas: 'brightness(0.45) saturate(0.4)', shade: 0 },
   Map: { canvas: 'none', shade: 0.82 },
   Settings: { canvas: 'none', shade: 0.82 },
-  Skills: { canvas: 'none', shade: 0.82 },
+  // it covers the whole screen: nothing of the world is left to shade
+  Skills: { canvas: 'none', shade: 0 },
   Menu: { canvas: 'none', shade: 0.82 },
 };
 

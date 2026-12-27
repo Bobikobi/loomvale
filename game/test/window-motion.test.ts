@@ -181,7 +181,7 @@ describe('a window', () => {
     await vi.advanceTimersByTimeAsync(20);
     expect((all('.wm-shade') as unknown as PageElement[]).map((e) => [e.className, e.getAttribute('style')])).toEqual([['wm-shade wm-shade-out', 'animation-delay:-60ms']]);
     await settle();
-    expect(motionNodes()).toEqual([]);
+    expect(all('.wm-shade, .wm-shaded')).toHaveLength(0);
     // closed in the middle of a change: the window leaves with its own shadow
     go('Skills');
     await vi.advanceTimersByTimeAsync(20);
