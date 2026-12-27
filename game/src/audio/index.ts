@@ -18,6 +18,7 @@ import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } f
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { StepsAhead, stepFilesOf } from './steps-ahead';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
@@ -82,6 +83,7 @@ interface AudioGraph {
   fire: FireSound;
   plops: PlopSound;
   recordings: Recordings;
+  stepsAhead: StepsAhead;
   hiss: RainHiss;
   rain: RainSound;
   hearth: FireSound;
@@ -108,6 +110,8 @@ export interface SoundApi {
   plopsNear(): void;
   /** These are about to be heard: their recordings are asked for, so they are here in time. */
   near(...ids: RecordedId[]): void;
+  /** Four times a second in play: once `settled` says the entry is over, the step recordings of every ground of the map are asked for, one after the other. */
+  stepsAhead(ground: StepGround, settled: () => boolean): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
@@ -242,6 +246,7 @@ function ensureGraph(): AudioGraph {
   const walls = new Walls(audio, ambience);
   const nature = new NaturePlayer(audio, ambience, walls.calls);
   const fireFile = new FireFile(audio);
+  const recordings = new Recordings(audio);
   graph = {
     master,
     music,
@@ -253,7 +258,8 @@ function ensureGraph(): AudioGraph {
     beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings: new Recordings(audio),
+    recordings,
+    stepsAhead: new StepsAhead((id) => recordings.of(id).fetched(), () => !isMuted && audio.state === 'running'),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder
@@ -415,6 +421,11 @@ function plopsNear(): void {
 function near(...ids: RecordedId[]): void {
   if (isMuted || context?.state !== 'running') return;
   for (const id of ids) graph?.recordings.of(id).near();
+}
+
+function stepsAhead(ground: StepGround, settled: () => boolean): void {
+  // the context's clock starts with the first gesture
+  if (!isMuted && context?.state === 'running') graph?.stepsAhead.look(context.currentTime, settled, () => stepFilesOf(ground));
 }
 
 function stepRecording(voice: StepVoice) {
@@ -667,6 +678,7 @@ export const sound: SoundApi = {
   sfx,
   plopsNear,
   near,
+  stepsAhead,
   prepareSignCreaks,
   signCreak,
   footsteps,

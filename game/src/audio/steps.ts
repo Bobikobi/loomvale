@@ -65,7 +65,7 @@ export const STEP_RECORDING: Readonly<Partial<Record<StepVoice, RecordedId>>> = 
   stone: 'step-stone', earth: 'step-earth', grass: 'step-grass', litter: 'step-leaves', wood: 'step-wood',
 };
 
-const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
+export const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
 
 export function stepVoiceAt({ map, restores }: StepGround, restored: readonly string[], x: number, y: number): StepVoice | 'none' {
   const ground = map.legend[map.ground[y]?.[x] ?? ''];

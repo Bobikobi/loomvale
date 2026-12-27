@@ -42,6 +42,7 @@ export class TakePlayer {
   private buffer: AudioBuffer | null = null;
   private askFrom = 0;
   private last: number | undefined;
+  private coming: Promise<void> | undefined;
 
   constructor(
     private readonly context: BaseAudioContext,
@@ -56,9 +57,15 @@ export class TakePlayer {
   near(): void {
     if (this.context.currentTime < this.askFrom) return;
     this.askFrom = Infinity;
-    this.load().catch(() => {
+    this.coming = this.load().catch(() => {
       this.askFrom = this.context.currentTime + RETRY;
     });
+  }
+
+  /** Asks for it as `near` does, and settles when it is here, or would not come. */
+  async fetched(): Promise<void> {
+    this.near();
+    await this.coming;
   }
 
   private async load(): Promise<void> {
