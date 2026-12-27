@@ -92,8 +92,11 @@ test('a picked node and every stage of its way back stand, so they sort by their
   const kinds = Object.entries(bundle.resources).filter(([, r]) => !r.hours);
   /** each kind's stages, by the share of its way back still to go: just gathered, half way, all but there, ready */
   const cases = kinds.flatMap(([id, r]) => [1, 0.5, 0.01, 0].map((share) => ({ id: `${id}#${share}`, source: id, left: Math.ceil(r.respawn_ms * share) })));
+  // two that stand on the land: one whose row is held below its drawn foot's height, one whose row stays on its tile's edge (ROW_HELD)
+  for (const id of ['core/oak-trees#13', 'core/oak-trees#16']) cases.push({ id, source: bundle.instances[id]!.source, left: 0 });
   const FOOT = 160;
-  const BELOW = 2.75;
+  /** the drawn foot's height over the tile's lower edge, art px, as the scene keeps it; a row is in world units */
+  const BELOW = 11;
   const depths = new Map<string, number>();
   const node = (id: string): unknown => {
     const self: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depths.set(id, d); return self; } : k === 'y' ? FOOT : k === 'x' ? 0 : k === 'scaleX' || k === 'scaleY' ? 1 : k === 'getData' ? () => 1 : k === 'texture' ? { key: '' } : () => self) });
@@ -109,7 +112,7 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(cases.length).toBeGreaterThan(20);
   const solid = new Set(cases.filter((c) => bundle.resources[c.source]!.solid).map((c) => c.id));
   expect(solid.size).toBeGreaterThan(0);
-  expect([...depths].filter(([id, d]) => d !== (solid.has(id) ? FOOT - BELOW : FOOT))).toEqual([]);
+  expect([...depths].filter(([id, d]) => d !== (solid.has(id) ? FOOT - (id.endsWith('#13') ? 4 : id.endsWith('#16') ? 0 : BELOW) / 4 : FOOT))).toEqual([]);
   expect(depths.size).toBe(cases.length);
 });
 
