@@ -126,7 +126,7 @@ import {LONGEST_FRAME_MS} from '../session';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { type Outside, hazeOutside } from '../room-window';
-import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
+import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washShare, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
@@ -5907,7 +5907,7 @@ export class WorldScene extends Phaser.Scene {
     this.banks.forEach((b, i) => b.img.setAlpha(bankAt(bankFog(fog, air.mist, this.air.fogLook), BANK_WEIGHT[i] ?? 0.9, this.night, fogCap)));
     // the rain's light goes with the cloud shade, gone by 20:00, so the night stays the night under every weather
     if (this.rainWash) {
-      const wash = sky === 'rain' ? cloudAt(this.night) : 0;
+      const wash = washShare(sky, app.painted?.hold.has('air') ?? false, cloudAt(this.night));
       this.rainWash.setVisible(wash > 0).setAlpha(wash);
     }
     this.showRain(air.rain);

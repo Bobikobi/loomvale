@@ -70,6 +70,9 @@ export function landingsPerSecond(alive: number, tiles: number, viewTiles: numbe
   return ((alive * 1000) / RAIN_LIFE) * LANDING_PER_DROP * Math.min(1, tiles / viewTiles);
 }
 
+/** The wash's strength: the hour's share under rain. `hold=air` takes it off with the drops, or a picture taken dry of them is 30% dark with nothing in it to say why. */
+export const washShare = (sky: string, airHeld: boolean, byHour: number): number => (sky === 'rain' && !airHeld ? byHour : 0);
+
 /**
  * The colour a multiply layer draws the rain's light with: `rgb` laid over white at `alpha` for the lean, then
  * scaled so its luminance is the day less `dim`. Multiplied over the scene it is the day minus 30%, leaning cool;

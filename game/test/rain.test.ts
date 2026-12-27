@@ -21,6 +21,7 @@ import {
   markPixels,
   streakPixels,
   washRgb,
+  washShare,
 } from '../src/rain';
 
 const card = (rain: number, fog: number): RegionCardDef => ({
@@ -109,5 +110,14 @@ describe('the rain of 21.10', () => {
     const b = rgb & 0xff;
     expect(b).toBeGreaterThan(r);
     expect((0.299 * r + 0.587 * g + 0.114 * b) / 255).toBeCloseTo(0.7, 2);
+  });
+});
+
+describe('the wash is held with the drops', () => {
+  test('`hold=air` takes the rain\'s light off too, so a picture without drops is not a dark one', () => {
+    expect(washShare('rain', false, 0.8)).toBe(0.8);
+    expect(washShare('rain', true, 0.8)).toBe(0);
+    expect(washShare('clear', false, 0.8)).toBe(0);
+    expect(washShare('fog', false, 0.8)).toBe(0);
   });
 });
