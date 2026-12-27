@@ -17,7 +17,7 @@ export const STRIKE = {
   far: 0.05,
   reach: 62,
   /** how much of its answer a room gives by day, when it is lit already */
-  day: 0.35,
+  day: 0.7,
   /** the sky in the panes, and what the strike leaves of the patch's own sunlit colour */
   sky: [0.9, 0.96, 1],
   patch: [0.62, 0.92, 1],
@@ -43,9 +43,9 @@ export function strikeLight(from: { x: number; y: number }, x: number, y: number
   return [STRIKE.near[0] * near, STRIKE.near[1] * near, STRIKE.near[2] * near];
 }
 
-/** How much brighter it makes what stands there: its light beside what the night has left (room-shade.ts), so a place by the fire answers less than a dark one. Never more than twice as bright. */
-export function strikeGain(from: { x: number; y: number }, lights: readonly RoomLight[], x: number, y: number): [number, number, number] {
-  const shade = shadeUnder(lights, x, y);
+/** How much brighter it makes what stands there. By night (`lights`, the room's own) its light is beside what the night has left (room-shade.ts), so a place by the fire answers less than a dark one; by day no flame counts. Never more than twice as bright. */
+export function strikeGain(from: { x: number; y: number }, lights: readonly RoomLight[] | undefined, x: number, y: number): [number, number, number] {
+  const shade = lights ? shadeUnder(lights, x, y) : [1, 1, 1];
   return strikeLight(from, x, y).map((v, c) => Math.min(1, v / shade[c]!)) as [number, number, number];
 }
 

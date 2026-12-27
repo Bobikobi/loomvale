@@ -183,8 +183,9 @@ export class RoomScene extends Phaser.Scene {
   private readonly rings = new TargetRings(this);
   private window: Phaser.GameObjects.Sprite | undefined;
   private light: Phaser.GameObjects.Graphics | undefined;
-  /** a strike's light from the window, one picture over the room, seen only while a stroke lasts (room-strike.ts); undefined in a room with no window */
+  /** a strike's light from the window, one picture over the room, seen only while a stroke lasts (room-strike.ts): its day's or its night's; undefined in a room with no window */
   private strike: Phaser.GameObjects.Image | undefined;
+  private strikeKeys: { day: string; night: string } | undefined;
   /** the most of `strike` */
   private strikeMost = 1;
   /** the stroke the room was last lit by */
@@ -250,6 +251,7 @@ export class RoomScene extends Phaser.Scene {
     this.hostLife = undefined;
     this.light = undefined;
     this.strike = undefined;
+    this.strikeKeys = undefined;
     this.flash = 0;
     this.glow = this.shade = undefined;
     this.glowMost = GLOW_GAIN;
@@ -569,8 +571,10 @@ export class RoomScene extends Phaser.Scene {
     const key = roomShade(this, `room-shade:${look}`, lights, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     const gain = gainBlend(this);
-    const struck = pane && roomGainPicture(this, `room-strike:${look}`, box, (x, y) => strikeGain(pane, lights, x, y));
-    if (struck) {
+    const byDay = pane && roomGainPicture(this, `room-strike:${look}:day`, box, (x, y) => strikeGain(pane, undefined, x, y));
+    const struck = pane && roomGainPicture(this, `room-strike:${look}:night`, box, (x, y) => strikeGain(pane, lights, x, y));
+    if (byDay && struck) {
+      this.strikeKeys = { day: byDay, night: struck };
       this.strikeMost = gain === undefined ? STRIKE_ADDED : 1;
       this.strike = this.add.image(box.x, box.y, struck).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(STRIKE_DEPTH).setVisible(false);
     }
@@ -589,9 +593,13 @@ export class RoomScene extends Phaser.Scene {
   setFlash(lift: number): void {
     if (!this.ready || lift === this.flash) return;
     this.flash = lift;
-    const s = strikeOf(lift, this.world.darkness);
+    const dark = this.world.darkness;
+    const s = strikeOf(lift, dark);
     this.house?.room.strike(s);
-    this.strike?.setAlpha(this.strikeMost * s.room).setVisible(s.room > 0);
+    if (!this.strike) return;
+    const key = this.strikeKeys?.[dark > 0.5 ? 'night' : 'day'];
+    if (key && s.room > 0 && this.strike.texture.key !== key) this.strike.setTexture(key);
+    this.strike.setAlpha(this.strikeMost * s.room).setVisible(s.room > 0);
   }
 
   /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */

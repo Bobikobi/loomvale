@@ -9,7 +9,7 @@ import { HouseRoom, type RoomSheet, houseLights, windowAt } from '../src/house-r
 import { LightningClock, flashAt, lightningStrokes } from '../src/lightning';
 import { HOUSES } from '../src/room-house';
 import { shadeUnder } from '../src/room-shade';
-import { STRIKE, STRIKE_FULL, laidOver, strikeGain, strikeOf } from '../src/room-strike';
+import { STRIKE_FULL, laidOver, strikeGain, strikeOf } from '../src/room-strike';
 import type { WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
@@ -21,20 +21,44 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
   const lights = houseLights(d, house);
   const from = windowAt(d);
   const colour = (x: number, y: number): number[] => [0, 1, 2].map((c) => png.data[(y * png.width + x) * 4 + c]! / 255);
+  /** the house on a scene that draws nothing and keeps what each picture was told */
+  const build = () => {
+    const made: { frame: string; visible: boolean; alpha: number; tint: number }[] = [];
+    const image = (_x: number, _y: number, _k: string, frame: string) => {
+      const it = { frame, visible: true, alpha: 1, tint: 0xffffff };
+      made.push(it);
+      const self: Record<string, unknown> = Object.assign(it, {
+        setOrigin: () => self, setScale: () => self, setFrame: () => self, setDepth: () => self, setBlendMode: () => self, setPosition: () => self,
+        setTint: (v: number) => { it.tint = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; }, setVisible: (v: boolean) => { it.visible = v; return self; },
+      });
+      return self;
+    };
+    const room = new HouseRoom({ textures: { get: () => ({ has: () => true }) }, add: { image } } as unknown as Phaser.Scene, d, 1);
+    const of = (frame: string) => made.find((m) => m.frame === frame)!;
+    return { room, made, of };
+  };
+  const look = (sun: number, veil: number): WindowLook => ({ glass: 0x8090a0, veil, veilTint: 0x405060, drops: 8, dropTint: 0, sun });
+
+  const rgb = (tint: number): number[] => [16, 8, 0].map((n) => ((tint >> n) & 255) / 255);
   /** the mean of a place of the room's picture (art px, a box), as the night's shade and a stroke leave it; `pane`: the glass itself, under the same two */
-  const seen = (box: readonly number[], night: number, lift: number, pane = false): number => {
+  const seen = (box: readonly number[], night: number, lift: number, pane = false, sun = 0): number => {
     const s = strikeOf(lift, night);
+    const { room, of } = build();
+    room.window(look(sun, 0));
+    room.strike(s);
+    const [veil, lit] = [of('veil'), of('day')];
+    const [sky, cold] = [rgb(veil.tint), rgb(lit.tint)];
     let sum = 0;
     let n = 0;
     for (let y = box[1]!; y < box[1]! + box[3]!; y++) {
       for (let x = box[0]!; x < box[0]! + box[2]!; x++) {
         const [ux, uy] = [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px];
         const shade = shadeUnder(lights, ux, uy).map((v) => 1 + (v - 1) * night);
-        const gain = strikeGain(from, lights, ux, uy);
+        const gain = strikeGain(from, night > 0.5 ? lights : undefined, ux, uy);
         const [dx, dy] = [x - d.daylight.at[0], y - d.daylight.at[1]];
         const day = dx >= 0 && dy >= 0 && dx < d.daylight.frame[2] && dy < d.daylight.frame[3] ? colour(d.daylight.frame[0] + dx, d.daylight.frame[1] + dy) : [0, 0, 0];
         const own = colour(d.room[0] + x, d.room[1] + y);
-        const at = own.map((v, c) => (pane ? 0.35 * (1 - s.pane) + STRIKE.sky[c]! * s.pane : v + day[c]! * STRIKE.patch[c]! * s.patch));
+        const at = own.map((v, c) => (pane ? 0.35 * (1 - veil.alpha) + sky[c]! * veil.alpha : v + day[c]! * cold[c]! * lit.alpha));
         sum += mean(at.map((v, c) => Math.min(1, v * shade[c]! * (1 + gain[c]! * s.room))));
         n++;
       }
@@ -70,28 +94,26 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
     }
   });
 
+  test('by day no flame shapes the answer: two places as far from the window rise alike', () => {
+    const near = strikeGain(from, undefined, from.x - 10, from.y + 20);
+    expect(near).toEqual(strikeGain(from, undefined, from.x + 10, from.y + 20));
+  });
+
+  test('a stroke over a sunlit patch turns it cold by its own share, with no step from no sun to a little', () => {
+    const { room, of } = build();
+    room.window(look(0, 0));
+    room.strike({ pane: 1, patch: 0.5 });
+    const none = rgb(of('day').tint);
+    room.window(look(0.01, 0));
+    rgb(of('day').tint).forEach((v, c) => expect(Math.abs(v - none[c]!)).toBeLessThan(0.02));
+    room.strike({ pane: 1, patch: 1 });
+    expect(rgb(of('day').tint)[0]).toBeLessThan(0.7);
+  });
+
   test('the far wall keeps its colours: it is brightened by less than a third, and black stays black', () => {
     const x = (far[0]! - d.inside[0]) / d.px;
     for (const g of strikeGain(from, lights, x, 25)) expect(g).toBeLessThan(1 / 3);
   });
-
-  /** the house on a scene that draws nothing and keeps what each picture was told */
-  const build = () => {
-    const made: { frame: string; visible: boolean; alpha: number; tint: number }[] = [];
-    const image = (_x: number, _y: number, _k: string, frame: string) => {
-      const it = { frame, visible: true, alpha: 1, tint: 0xffffff };
-      made.push(it);
-      const self: Record<string, unknown> = Object.assign(it, {
-        setOrigin: () => self, setScale: () => self, setFrame: () => self, setDepth: () => self, setBlendMode: () => self, setPosition: () => self,
-        setTint: (v: number) => { it.tint = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; }, setVisible: (v: boolean) => { it.visible = v; return self; },
-      });
-      return self;
-    };
-    const room = new HouseRoom({ textures: { get: () => ({ has: () => true }) }, add: { image } } as unknown as Phaser.Scene, d, 1);
-    const of = (frame: string) => made.find((m) => m.frame === frame)!;
-    return { room, made, of };
-  };
-  const look = (sun: number, veil: number): WindowLook => ({ glass: 0x8090a0, veil, veilTint: 0x405060, drops: 8, dropTint: 0, sun });
 
   test('uses the pictures the room has, and leaves them as they were when the stroke is over', () => {
     const { room, made, of } = build();
@@ -112,7 +134,7 @@ describe('a stroke in a room', () => {
   test('is nothing at rest, never more than whole, and stronger by night', () => {
     expect(strikeOf(0, 1)).toEqual({ pane: 0, patch: 0, room: 0 });
     expect(strikeOf(9, 1)).toEqual({ pane: 1, patch: 1, room: 1 });
-    expect(strikeOf(STRIKE_FULL, 0).room).toBeLessThan(0.5);
+    expect(strikeOf(STRIKE_FULL, 0).room).toBeLessThan(1);
   });
 
   test('one colour over another: none of it leaves the first, all of it is the second, half lies between', () => {

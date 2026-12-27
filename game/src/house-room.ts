@@ -99,9 +99,6 @@ const FLAMES = {
 /** The middle of the window's glass, in room units. */
 export const windowAt = (d: Pick<RoomSheet, 'px' | 'inside' | 'window'>): { x: number; y: number } => unit(d, d.window.at[0] + d.window.glass[2] / 2, d.window.at[1] + d.window.glass[3] / 2);
 
-/** The strike's cold light on the patch, as a tint. */
-const STRIKE_PATCH = STRIKE.patch.reduce((n, v) => n * 256 + Math.round(255 * v), 0);
-
 /** Every flame of the house, the fire first: its middle in the picture, and what it lights. */
 function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[] }[] {
   const [fx, fy] = d.fire.at;
@@ -226,9 +223,8 @@ export class HouseRoom {
     const { pane, patch } = this.struck;
     const veil = laidOver(this.shown?.veilTint ?? 0xffffff, this.shown?.veil ?? 0, STRIKE.sky, pane);
     this.veil.setTint(veil.tint).setAlpha(veil.alpha).setVisible(veil.alpha > 0);
-    const sun = this.shown?.sun ?? 0;
-    const lit = sun + (1 - sun) * patch;
-    this.day.setTint(patch > 0 && sun === 0 ? STRIKE_PATCH : 0xffffff).setAlpha(lit).setVisible(lit > 0);
+    const lit = laidOver(0xffffff, this.shown?.sun ?? 0, STRIKE.patch, patch);
+    this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
