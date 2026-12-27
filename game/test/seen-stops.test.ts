@@ -61,6 +61,7 @@ const PAINTED_IN: readonly string[] = [
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
+  'west-hut-yard-front': 'the hut\'s piece covers whoever stands past it, so she stops on the path until the piece is parted (decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md)',
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 const SEEN = 16;
@@ -74,7 +75,7 @@ const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.wid
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159). The furthest stop from anything drawn, by tile: 23,13 16.8 px, 24,13 16.8, 23,14 26.2, 24,14 35.9 (27.12)': ['23,13', '24,13', '23,14', '24,14'],
-  'bare since a disc is counted over its drawn foot, not under it': ['8,8', '8,10'],
+  'bare since a disc is counted over its drawn foot, not under it: the cut beside it comes with #2215': ['8,8'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
