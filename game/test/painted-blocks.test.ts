@@ -822,9 +822,8 @@ describe('what the walk tests left unjudged', () => {
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair;
-    // 27.12: and the inner corner of the terrace's wall, on ground that was shut till then
     // 27.12: the broken wall against its pier, from both sides of the wall, the moor wall beside the stone before it, the fallen beams beside the wall's end, and the terraces' rim where it meets the bend
-    expect(tally.cornerOf.sort()).toEqual(['moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-L-top -1,1', 'terr-rim-top 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    expect(tally.cornerOf.sort()).toEqual(['moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-rim-top 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
   // the list of four may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
