@@ -68,9 +68,9 @@ describe('the ground her body walks on that the map calls shut', () => {
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
     // from the tile itself with nothing drawn to hold her, the cut tiles shut; and to each cut tile from the open tiles at its sides, held by the land's drawn lines
-    const from = taken.flatMap(([tx, ty]) => {
+    const from = taken.flatMap(([tx, ty]): { at: readonly [number, number]; pos: readonly [number, number]; held: readonly Disc[] | undefined }[] => {
       const ring = ground.beside(tx, ty)!;
-      if (!isCut(tx, ty)) return [{ at: [tx, ty] as const, pos: ring[0]!, held: undefined }];
+      if (!isCut(tx, ty)) return [{ at: [tx, ty], pos: ring[0]!, held: undefined }];
       return ring.filter(([x, y]) => x === tx || y === ty).map((t) => ({ at: t, pos: t, held: lines }));
     });
     for (const { at: [tx, ty], pos: first, held } of from) {
