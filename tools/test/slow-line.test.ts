@@ -24,7 +24,7 @@ afterAll(async () => {
   rmSync(dist, { recursive: true, force: true });
 });
 
-async function get(paths: string[]): Promise<{ first: number; end: number; body: Buffer; headers: Record<string, unknown> }[]> {
+async function get(paths: string[], ask: Record<string, string> = {}): Promise<{ first: number; end: number; body: Buffer; headers: Record<string, unknown> }[]> {
   const session = connect(server.url, { rejectUnauthorized: false });
   await new Promise((ok) => session.once('connect', ok));
   const from = performance.now();
@@ -35,7 +35,7 @@ async function get(paths: string[]): Promise<{ first: number; end: number; body:
           const parts: Buffer[] = [];
           let first = 0;
           let headers: Record<string, unknown> = {};
-          const r = session.request({ ':path': path });
+          const r = session.request({ ':path': path, ...ask });
           r.on('response', (h) => {
             first = performance.now() - from;
             headers = h;
@@ -73,6 +73,16 @@ describe('the slow line', () => {
     expect(gunzipSync(page!.body).toString()).toBe('<p>hello</p>');
     expect(page!.headers['cache-control']).toContain('must-revalidate');
     expect(none!.headers[':status']).toBe(404);
+  });
+
+  it('a file the browser has already, asked about again, comes as a word and not a second time', async () => {
+    const [page] = await get(['/']);
+    const [again] = await get(['/'], { 'if-none-match': String(page!.headers['etag']) });
+    expect(again!.headers[':status']).toBe(304);
+    expect(again!.body.length).toBe(0);
+    expect(again!.first).toBeGreaterThanOrEqual(LINE.latency - 2);
+    const [other] = await get(['/assets/a.png'], { 'if-none-match': String(page!.headers['etag']) });
+    expect(other!.headers[':status']).toBe(200);
   });
 
   it('is named as a wait and a rate, beside --entry alone', () => {
