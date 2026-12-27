@@ -94,6 +94,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const build = st.player.build ?? [];
   const points = skillPoints(b, st);
   const wide = window.matchMedia('(min-width: 900px)').matches;
+  // how far a node's card stays from the view's edge: on a phone the tree runs under the frame's 12 px cord (kit.css)
+  const air = window.matchMedia('(max-height: 520px) and (orientation: landscape), (max-width: 899px)').matches ? 20 : 8;
   // a phone: a finger on a narrow screen; the computer's wide window is the layout the tree is made for
   const coarse = window.matchMedia('(pointer: coarse)').matches || !wide;
   const stateOf = (p: PlacedNode): NodeState => nodeState(p.key, p.needs, learned);
@@ -412,11 +414,11 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     const r = Math.max(4, p.r * px());
     el.hidden = at.x < 0 || at.x > vw || at.y < 0 || at.y > vh;
     if (el.hidden) return;
-    const w = Math.min(300, vw - 16);
+    const w = Math.min(300, vw - 2 * air);
     el.style.width = `${w}px`;
     const right = at.x + r + 10;
-    const x = right + w + 8 <= vw ? right : Math.max(8, at.x - r - w - 10);
-    const y = Math.max(8, Math.min(vh - el.offsetHeight - 8, at.y - r));
+    const x = right + w + air <= vw ? right : Math.max(air, at.x - r - w - 10);
+    const y = Math.max(air, Math.min(vh - el.offsetHeight - air, at.y - r));
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 

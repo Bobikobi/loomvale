@@ -1351,6 +1351,43 @@ body:has(.panel.dock-window) #game canvas {
       url('/ui/window/theme-c/cord-v.png') left top / 12px 96px repeat-y,
       url('/ui/window/theme-c/cord-v.png') right top / 12px 96px repeat-y;
   }
+
+  /* the tree keeps the whole window, as the full-screen skills layout asks: it runs on under the cord, and what stands on it (the
+     attribute bar, the build, the tools, the card) comes in by the cord's 12 px instead */
+  .panel.ui-window.skills {
+    padding: 0;
+  }
+
+  .panel.skills .tree-keys {
+    left: 28px;
+    top: 24px;
+  }
+
+  .panel.skills .tree-keys[open] {
+    max-height: calc(100% - 50px);
+  }
+
+  .panel.skills .tree-tools {
+    right: 28px;
+    bottom: 26px;
+  }
+
+  .panel.skills .tree-build {
+    left: 28px;
+    bottom: 26px;
+    width: min(650px, calc(100% - 274px));
+  }
+
+  .panel.skills .tree-card {
+    max-height: calc(100% - 40px);
+  }
+}
+
+@media (max-width: 600px) {
+  .panel.skills .tree-build {
+    width: calc(100% - 56px);
+    bottom: 78px;
+  }
 }
 
 @media (max-width: 899px) {
