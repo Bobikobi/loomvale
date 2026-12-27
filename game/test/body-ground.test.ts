@@ -131,6 +131,13 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(told).toBeGreaterThan(500);
   });
 
+  test('the yard of the hut by the lake is told on the shore path alone: the meadow past the lamp post lies eight steps round the hut, and no swap of a few px is paid for that', () => {
+    expect(ground.beside(3, 21)).toEqual([[2, 22]]);
+    const land = landOf(down);
+    for (const at of [[4, 20], [4, 21], [3, 20]] as const) expect([ground.open(land, 3, 21, at), ground.open(land, at[0], at[1], [3, 21])], `${at}`).toEqual([false, false]);
+    for (const at of [[2, 21], [2, 22]] as const) expect(ground.open(land, 3, 21, at), `${at}`).toBe(true);
+  });
+
   test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
