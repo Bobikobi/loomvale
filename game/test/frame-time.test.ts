@@ -97,6 +97,7 @@ test('the cap Auto settles from inside a step leaves one chain of frame requests
   const clock = { now: 0 };
   vi.stubGlobal('window', {
     performance: { now: () => clock.now },
+    location: { search: '' },
     requestAnimationFrame: (cb: FrameRequestCallback) => { queued.set(++id, cb); return id; },
     cancelAnimationFrame: (i: number) => { queued.delete(i); },
   });
