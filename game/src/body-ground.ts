@@ -33,6 +33,8 @@ const EIGHT = [...FOUR, [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
 export interface BodyGround {
   /** the open tiles near this one she can be told on while her body stands in it; undefined on every other tile */
   beside: (x: number, y: number) => readonly Tile[] | undefined;
+  /** whether a body on tile (x, y) of this ground is told right on `at`: a tile beside it, or one it leans from (the deck behind a parapet); else the body goes to `at` */
+  holds: (x: number, y: number, at: Tile) => boolean;
   /** the walk's rule of a step (`land`) with this ground taken in */
   open: (land: Open, x: number, y: number, from: Tile) => boolean;
   /** the beast whose den the tile is */
@@ -227,6 +229,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   };
   return {
     beside: (x, y) => rings.get(key(x, y)),
+    holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(leansFrom.get(key(x, y)) ?? [])].some((t) => same(t, at)),
     den: (x, y) => dens.get(key(x, y)),
     open: (walk, x, y, from) => {
       const into = doors.get(key(x, y));
