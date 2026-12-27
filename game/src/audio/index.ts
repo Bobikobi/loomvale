@@ -6,7 +6,7 @@ import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
 import { RainSound } from './rain';
 import { isPlop, PlopSound } from './plops';
 import { hissBuffers, RainHiss } from './rain-hiss';
-import { isRecorded, type RecordedId, Recordings } from './recorded';
+import { isRecorded, type RecordedId, Recordings, type VoiceId } from './recorded';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -18,7 +18,8 @@ import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } f
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
-import { gapAllows, hearing } from './heard';
+import type { DistanceId } from './distance';
+import { gapAllows, heardBy, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
@@ -28,6 +29,7 @@ import { steadyOn } from './steady-on';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
+import { giveWay, growlOver, isGrowl } from './threat';
 
 /** The music by state's pieces, by their song ids: the valley's tune is the routine, the chase is a fight (state.ts). */
 export type SongId = 'valley' | 'night' | 'hunting' | 'chase' | 'near-death';
@@ -84,6 +86,8 @@ interface AudioGraph {
   recordings: Recordings;
   hiss: RainHiss;
   rain: RainSound;
+  /** the rain's level under a growl (threat.ts) */
+  rainUnder: GainNode;
   hearth: FireSound;
   walls: Walls;
   nature: NaturePlayer;
@@ -108,6 +112,10 @@ export interface SoundApi {
   plopsNear(): void;
   /** These are about to be heard: their recordings are asked for, so they are here in time. */
   near(...ids: RecordedId[]): void;
+  /** One call of an animal or a cat's purr from where it stands, by a row of distance.ts; silent while that voice has no recording. With `from`, its place in tiles, a long call follows her walk. */
+  voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void;
+  /** Asks for the files of voices that may soon be heard, those that have one; once each. */
+  voicesNear(...ids: VoiceId[]): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
@@ -240,8 +248,12 @@ function ensureGraph(): AudioGraph {
   compressor.connect(analyser);
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
-  const nature = new NaturePlayer(audio, ambience, walls.calls);
   const fireFile = new FireFile(audio);
+  const recordings = new Recordings(audio);
+  const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
+  // the rain's way passes two levels: this one gives way to a growl, the next (nature-player.ts) to a near thunder
+  const rainUnder = audio.createGain();
+  rainUnder.connect(nature.rainWay);
   graph = {
     master,
     music,
@@ -249,15 +261,16 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls, recordings),
     beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings: new Recordings(audio),
+    recordings,
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
-    // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder
-    rain: new RainSound(audio, nature.rainWay),
+    // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a growl and under a near blow of thunder
+    rain: new RainSound(audio, rainUnder),
+    rainUnder,
     walls,
     nature,
     analyser,
@@ -387,6 +400,25 @@ function jingle(id: JingleId): void {
   lastPlayed = id;
 }
 
+function voicesNear(...ids: VoiceId[]): void {
+  if (!context || context.state !== 'running' || isMuted) return;
+  for (const id of ids) graph?.recordings.voice(id)?.near();
+}
+
+function voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void {
+  loadPreference();
+  if (!context || context.state !== 'running' || isMuted || !graph) return;
+  const how = heardBy(row, heard, shelterRequest);
+  if (!how) return;
+  const playing = graph.recordings.voice(id)?.start(graph.effects, how, from !== undefined);
+  if (!playing || !from) return;
+  graph.nature.followed(playing, ({ at }) => {
+    const dx = from[0] - at[0];
+    const now = heardBy(row, { ...heard, dx, tiles: Math.hypot(dx, from[1] - at[1]) }, shelterRequest);
+    return { level: now?.gain ?? 0, pan: now?.pan ?? 0, highs: now?.lowpass };
+  });
+}
+
 function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   loadPreference();
   asked[id] = (asked[id] ?? 0) + 1;
@@ -401,8 +433,11 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
+  const growls = isGrowl(id);
+  if (growls) shaped.gain *= growlOver(graph.rain.strength);
   const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
   if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+  if (growls && own && isRecorded(id)) giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts);
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;
@@ -500,6 +535,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
     graph.ambiencePlayer.hush(graph.nature.wolfNear);
+    if (nature) graph.ambiencePlayer.crickets(nature.meadow);
   }
 }
 
@@ -665,6 +701,8 @@ export const sound: SoundApi = {
   setSource,
   jingle,
   sfx,
+  voice,
+  voicesNear,
   plopsNear,
   near,
   prepareSignCreaks,

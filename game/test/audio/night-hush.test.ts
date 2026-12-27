@@ -14,7 +14,7 @@ const LOOK = 250;
 
 /** A look at the night, `x` tiles from the water on a straight bank. */
 const look = (tick: number, x: number, hunter = Infinity): NatureFrame => ({
-  seed: 7, tick, minute: 22 * 60, sunrise: SUNRISE, cover: 0, warmMeadow: true,
+  seed: 7, tick, minute: 22 * 60, sunrise: SUNRISE, cover: 0, meadow: { distance: 0, pan: 0 }, trees: [{ x: x + 3, y: 5 }],
   water: { distance: x, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [x, 5], hunter,
 });
 

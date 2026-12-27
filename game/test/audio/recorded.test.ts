@@ -3,11 +3,19 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { RECORDED, type RecordedId, Recordings } from '../../src/audio/recorded';
+import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
 import { playStep, recordedStep, renderStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
-import { nextTake, TakePlayer } from '../../src/audio/takes';
+import { PURR } from '../../src/room-sound';
+import { nextOften, nextTake, TakePlayer, type TakeSet } from '../../src/audio/takes';
 
-const KINDS = Object.keys(RECORDED) as RecordedId[];
+const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
+const KINDS = Object.keys(ALL);
+/** Sounds of one take, each with its reason: every other has two, so it never comes twice in a row. */
+const ONE_TAKE: Readonly<Record<string, string>> = {
+  growl: 'the wolf\'s warning: the owner picked this one alone on 26.12, over every other that was found',
+};
+/** An effect is heard over and over and has three takes; a voice of the land comes half a minute apart, and two are enough. */
+const tooFew = (id: string, takes: number): boolean => !(id in ONE_TAKE) && takes < (id in VOICES ? 2 : 3);
 const at = (path: string) => fileURLToPath(new URL(`../../public/${path}`, import.meta.url));
 
 function rig(answer: () => Promise<Response> = async () => new Response(new ArrayBuffer(8))) {
@@ -37,15 +45,41 @@ function rig(answer: () => Promise<Response> = async () => new Response(new Arra
 afterEach(() => { vi.unstubAllGlobals(); });
 
 test.each(KINDS)('%s: its takes lie apart inside its file, and its source is named', (id) => {
-  const { file, takes } = RECORDED[id];
-  const spans = takes as readonly (readonly [number, number])[];
-  expect(spans.length).toBeGreaterThan(2);
+  const { file, takes: spans } = ALL[id]!;
+  expect(tooFew(id, spans.length)).toBe(false);
   spans.slice(1).forEach(([from], i) => expect(from - spans[i]![0] - spans[i]![1]).toBeGreaterThan(0.049));
   const { size } = statSync(at(file));
   // 64 kbit a second
   expect((size * 8) / 64_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.05);
-  expect(size).toBeLessThan(50_000);
+  // a call goes on for seconds, a blow does not
+  const calls = id in VOICES || id === 'howl' || id === 'snarl';
+  expect(size).toBeLessThan(calls ? 110_000 : 50_000);
   expect(readFileSync(at('sounds/LICENSE.txt'), 'utf8')).toContain(file.slice('sounds/'.length));
+});
+
+test('a sound of one take is refused, but the one named', () => {
+  expect(tooFew('growl', 1)).toBe(false);
+  for (const id of ['snarl', 'howl', 'owl', 'frog']) expect(tooFew(id, 1), id).toBe(true);
+  expect(Object.keys(ONE_TAKE).filter((id) => ALL[id]?.takes.length !== 1), 'it has more now: take it off').toEqual([]);
+});
+
+test('no sound plays the same take twice in a row, but the one of a single take', async () => {
+  const { made, audio, fetcher } = rig();
+  for (const [id, set] of Object.entries(ALL)) {
+    const player = new TakePlayer(audio, set, fetcher as unknown as typeof fetch);
+    player.near();
+    await vi.waitFor(() => expect(player.play({} as AudioNode)).toBe(true));
+    made.length = 0;
+    for (let i = 0; i < 60; i += 1) player.play({} as AudioNode);
+    const twice = made.slice(1).filter(({ from }, i) => from === made[i]!.from).length;
+    expect(twice > 0, id).toBe(id in ONE_TAKE);
+  }
+});
+
+test('only an approved voice has a file: the other animals are silent', () => {
+  expect((Object.keys(VOICES) as VoiceId[]).sort()).toEqual(['cricket', 'crow', 'frog', 'hare-thump', 'owl', 'purr', 'roe', 'songbird', 'sparrow']);
+  const all = new Recordings(rig().audio);
+  for (const id of ['woodpecker', 'dove', 'sparrow-lift', 'crow-lift', 'roe-run', 'hare-run'] as string[]) expect(all.voice(id as VoiceId), id).toBeUndefined();
 });
 
 test('no take comes twice in a row, and every one comes', () => {
@@ -59,6 +93,30 @@ test('no take comes twice in a row, and every one comes', () => {
     }
     expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: count }, (_, i) => i));
   }
+});
+
+test('the owner\'s growl before a leap comes about every second time, the other four share the rest, and none twice in a row', () => {
+  const { takes, lastOften } = RECORDED.snarl;
+  expect(lastOften).toBe(true);
+  let x = 26;
+  const draw = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const heard = takes.map(() => 0);
+  let last: number | undefined;
+  for (let i = 0; i < 4_000; i += 1) {
+    const next = nextOften(last, takes.length, draw);
+    expect(next).not.toBe(last);
+    heard[(last = next)]! += 1 / 4_000;
+  }
+  expect(heard[4]).toBeGreaterThan(0.44);
+  expect(heard[4]).toBeLessThan(0.5);
+  for (const share of heard.slice(0, 4)) expect(Math.abs(share - (1 - heard[4]!) / 4)).toBeLessThan(0.03);
+});
+
+test('the two halves of the purr take turns at the loop\'s own pace, and each runs on into the next', () => {
+  const { takes, pace } = VOICES.purr!;
+  expect(pace).toBe(0);
+  expect(takes).toHaveLength(2);
+  for (const [, seconds] of takes) expect(seconds - PURR.stretch / 1_000).toBeCloseTo(0.35, 2);
 });
 
 test('nothing is asked for before the kind is near; then once, also when she crosses between two grounds again and again', async () => {

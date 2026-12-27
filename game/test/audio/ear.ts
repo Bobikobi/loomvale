@@ -103,6 +103,30 @@ export function listen(samples: Float32Array, rate: number): Heard {
   };
 }
 
+/** A tone that never stops under a take of 1 s or more: of the pitches that stand 6 dB or more over their neighbours at their quietest tenth, the strongest, and how far under the whole take it lies, dB. */
+export function drone(samples: Float32Array, rate: number): { hz: number; under: number } | undefined {
+  const x = sounding(samples);
+  const size = 8_192;
+  const hop = size / 4;
+  if (x.length < Math.max(rate, size)) return undefined;
+  const looks: Float64Array[] = [];
+  for (let at = 0; at + size <= x.length; at += hop) looks.push(spectrum(x, at, size));
+  const mean = looks.reduce((all, p) => all + p.reduce((a, v) => a + v, 0), 0) / looks.length;
+  const low = Float64Array.from({ length: size / 2 }, (_, i) => looks.map((p) => p[i]!).sort((a, b) => a - b)[Math.floor((looks.length - 1) * 0.1)]!);
+  const hz = rate / size;
+  let found: { hz: number; under: number } | undefined;
+  for (let i = Math.ceil(60 / hz); i * hz < Math.min(9_000, rate / 2.6); i += 1) {
+    const beside: number[] = [];
+    for (let k = Math.floor(i / 1.26); k < i * 1.26 + 3 && k < low.length; k += 1) if (Math.abs(k - i) > 3) beside.push(low[k]!);
+    const over = decibels(low[i]!) - decibels(beside.sort((a, b) => a - b)[beside.length >> 1]!);
+    let sum = 0;
+    for (let k = i - 2; k <= i + 2; k += 1) sum += low[k]!;
+    const under = decibels(sum) - decibels(mean);
+    if (over >= 6 && under > (found?.under ?? -99)) found = { hz: Math.round(i * hz), under };
+  }
+  return found;
+}
+
 /** Where a sound stops being let in. Where each bar comes from: docs/design/SOUND.md, "The watch". */
 export const BARS = {
   /** a noise that goes on this long (s) without falling, is this much noise, and moves less than this */
@@ -111,6 +135,8 @@ export const BARS = {
   rainLife: 1.8,
   /** this share of the energy in 2 to 5 kHz, in a sound this loud that is at least this much noise (a bird's clean note lives there too, and is not harsh) */
   harsh: 0.5, harshFrom: -45, harshNoise: 0.3,
+  /** a tone that never falls lower than this under its take (dB) drones: the frog take the owner refused read -22, the nearest approved call -27 */
+  drone: -25,
 } as const;
 
 export type Verdict = 'GOOD' | 'HARSH' | 'NOISE';
