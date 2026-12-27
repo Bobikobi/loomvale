@@ -10,6 +10,8 @@ export const RECORDED = {
   'step-leaves': { file: 'sounds/step-leaves.mp3', gain: 0.0754, pace: 0.05, takes: [[0.1, 0.435], [0.65, 0.45], [1.25, 0.397], [1.75, 0.487], [2.35, 0.382], [2.85, 0.396], [3.35, 0.391], [3.85, 0.408]] },
   axe: { file: 'sounds/axe.mp3', gain: 0.3228, pace: 0.05, takes: [[0.1, 0.443], [0.65, 0.444], [1.2, 0.44], [1.75, 0.439], [2.3, 0.494], [2.9, 0.435], [3.45, 0.433], [4, 0.438], [4.55, 0.434], [5.1, 0.442]] },
   branch: { file: 'sounds/branch.mp3', gain: 0.3254, pace: 0.05, takes: [[0.1, 0.344], [0.55, 0.334], [1, 0.448], [1.55, 0.35], [2, 0.388], [2.5, 0.338], [2.95, 0.35], [3.4, 0.35]] },
+  /** a twig that breaks under a wolf nearby: takes of the branches, as loud at the wolf's bed as the made twig before them (OPEN, for the owner's ear) */
+  twig: { file: 'sounds/branch.mp3', gain: 0.62, pace: 0.05, takes: [[0.1, 0.344], [0.55, 0.334], [1, 0.448], [2, 0.388], [3.4, 0.35]] },
   shovel: { file: 'sounds/shovel.mp3', gain: 0.1441, pace: 0.05, takes: [[0.1, 0.763], [1, 0.793], [1.9, 0.753], [2.8, 0.769], [3.7, 0.757]] },
   /** a tree starts to go: the trunk breaks, and creaks on its way down; as long as the fall */
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },

@@ -241,6 +241,7 @@ function ensureGraph(): AudioGraph {
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   const nature = new NaturePlayer(audio, ambience, walls.calls);
+  const recordings = new Recordings(audio);
   const fireFile = new FireFile(audio);
   graph = {
     master,
@@ -250,10 +251,10 @@ function ensureGraph(): AudioGraph {
     player,
     pieces: new PiecePlayer(audio, player.input),
     ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
-    beds: new BedPlayer(audio, ambience, walls.steady),
+    beds: new BedPlayer(audio, ambience, walls.steady, recordings.of('twig')),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings: new Recordings(audio),
+    recordings,
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder

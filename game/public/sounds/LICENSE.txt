@@ -26,7 +26,8 @@ Large stones: "splash 4.wav", "splash 2.wav" and "splash 3.wav" by sforsman,
 https://freesound.org/people/sforsman/sounds/384199/ , 384201/ and 384200/ - CC BY 3.0,
   each with a low layer laid under it from "deepsoundrocksubmergeRSF.wav" by bsumusictech, https://freesound.org/people/bsumusictech/sounds/83740/ - CC0 1.0;
   "Splash.wav" by Kayyy, https://freesound.org/people/Kayyy/sounds/61015/ - CC BY 3.0;
-  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0
+  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0;
+  the tallest spikes of three of them are held 2 to 6 dB lower
 A fish that rises: "Splash_001.wav", "Splash_006.wav" and "Small_Slap_001.wav" by jamesabels,
 https://freesound.org/people/jamesabels/sounds/166969/ , 166981/ and 166963/ - CC0 1.0
 A fish drawn out: "coming out of water- woosh" and "water splash- small" by morganveilleux,
@@ -49,6 +50,7 @@ branch.mp3: "pile of boughs and branches breaks, close up, H6.wav" by Bini_trns,
   "wood breaking.aiff" by SoundCollectah, https://freesound.org/people/SoundCollectah/sounds/109359/
   "Crack of branch 3.wav" and "Crack_of_branch.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/164472/ and 144890/
   "Tree Branch breaking_1.wav" by speedygonzo, https://freesound.org/people/speedygonzo/sounds/257652/ - CC BY 3.0
+bag.mp3: "Game Carrying Equipment.wav" by CapsLok, https://freesound.org/people/CapsLok/sounds/181924/
 shovel.mp3: built from two recordings, not one recording of a shovel: a thump on soil by kessir, https://freesound.org/people/kessir/sounds/386007/
   and steps on gravel and dirt by monte32, https://freesound.org/people/monte32/sounds/353799/
 treebreak.mp3: a tree that breaks and creaks, built from several recordings, not one recording of a tree:
