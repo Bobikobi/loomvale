@@ -291,7 +291,9 @@ export class WildLife {
       else if (d.roof) d.roof.left = true;
       // the think that brings it to its seat ends the flight, as the last one does over the ground
       const sits = !!seat && !c.way?.length && !!d.flight;
-      d.flight = wildFlightAt(d.flight, sits ? 'IDLE' : c.state, last, path, tick, now, flightLeadMs, (heading) => {
+      // a short way down is flown within the one think that ends it: the flight begins all the same
+      const off = !!d.roof?.left && !d.flight && path.tiles > 0;
+      d.flight = wildFlightAt(d.flight, sits ? 'IDLE' : off ? 'ROOST' : c.state, last, path, tick, now, flightLeadMs, (heading) => {
         const stand = creatureClipFor(sprites, kind, 'idle', viewOfHeading(heading, d.dir)?.dir ?? d.dir);
         return stand ? BIRD_HEIGHT[kind][stand.view] * baseScale(stand.key) : 0;
       }, !!out);

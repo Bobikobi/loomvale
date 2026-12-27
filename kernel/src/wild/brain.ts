@@ -671,7 +671,8 @@ function treeless(c: Creature, view: WildView): false {
 function toRoof(kind: WildKind, c: Creature, view: WildView): boolean {
   if (kind.flight !== 'fly' || !view.roof || view.rain) return false;
   const roof = crownUp(kind, c, view, view.roof);
-  if (!roof || roll(c, view, WILD.roofOneIn)) return false;
+  // from right beside the house it would rise straight up its wall: it goes from farther off, or another time
+  if (!roof || d2(roof, c.at) < WILD.roostFlight * WILD.roostFlight || roll(c, view, WILD.roofOneIn)) return false;
   enter(c, 'ROOST', view);
   delete c.target;
   c.cover = roof;
