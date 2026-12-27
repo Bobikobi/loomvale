@@ -15,7 +15,7 @@ import named from '../src/body-ground.json';
 import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { type Disc, type Open, SOLE_DRAWN, boxFree, canEnter } from '../src/walking';
+import { type Disc, type Open, boxFree, canEnter } from '../src/walking';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(GAME, ...path), 'utf8')) as T;
@@ -31,7 +31,6 @@ const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, p
 const STAIRS = [5, 9] as const;
 /** how far from her lowest sole the foot that stops her may lie (seen-stops.test.ts) */
 const SEEN = 16;
-const SOLES = 12;
 
 let discs: Disc[];
 /** the lips of the stone faces the plate itself has along the bank: what her soles are measured to, apart from the line that stops her */
@@ -85,7 +84,8 @@ function walkTo(open: Open, tx: number, ty: number, dy: 1 | -1): { gap: number; 
   let [x, y] = middle(tx, ty);
   expect(free(open, x, y), `${tx},${ty} stands free`).toBe(true);
   while (Math.abs(y - middle(tx, ty)[1]) < 4 * 64 && free(open, x, y + dy)) y += dy;
-  const gap = Math.min(...faces.map((d) => Math.max(0, Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) - d.r)));
+  // a disc stands FOOT_DRAWN over its drawn foot: from her sole to the drawing is the disc's own row (seen-stops.test.ts)
+  const gap = Math.min(...faces.map((d) => Math.max(0, Math.hypot(d.x - x, d.y - y) - d.r)));
   return { gap, y };
 }
 
@@ -100,7 +100,12 @@ describe('the west meadow bank', () => {
   test('stops her with its foot at her soles, from below and from above', () => {
     const open = openOf(ground);
     const gaps = [[2, 12, -1], [3, 11, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
-    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; gaps: ${gaps.join(', ')}`);
+    const timed = (names: typeof named): number => {
+      const t = performance.now();
+      bodyGroundOf(b, walkable, names);
+      return performance.now() - t;
+    };
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms, again ${timed(named).toFixed(1)} ms, without the bank's cut tiles ${timed({ ...named, cut: [] }).toFixed(1)} ms; gaps: ${gaps.join(', ')}`);
     expect(gaps.filter((g) => Number(g.split(' ')[2]) > SEEN)).toEqual([]);
     // as the tiles were before they were named: she stopped short of it
     const before = openOf(bodyGroundOf(b, walkable, { ...named, cut: [] }));
