@@ -252,11 +252,11 @@ function ensureGraph(): AudioGraph {
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
   compressor.connect(analyser);
-  // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
+  // while the player is in a house, the row of each sound made outside says whether it comes through the walls (distance.ts `inside`)
   const walls = new Walls(audio, ambience);
   const fireFile = new FireFile(audio);
   const recordings = new Recordings(audio);
-  const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
+  const nature = new NaturePlayer(audio, ambience, (id) => walls.way(id), recordings);
   // the rain's way passes two levels: this one gives way to a growl, the next (nature-player.ts) to a near thunder
   const rainUnder = audio.createGain();
   rainUnder.connect(nature.rainWay);
@@ -267,14 +267,14 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls, recordings),
-    beds: new BedPlayer(audio, ambience, walls.steady, () => (isMuted ? undefined : recordings.of('twig'))),
-    fire: new FireSound(audio, walls.steady, fireFile),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.way('crickets'), walls.way('bell'), recordings),
+    beds: new BedPlayer(audio, ambience, (id) => walls.way(id), () => (isMuted ? undefined : recordings.of('twig'))),
+    fire: new FireSound(audio, walls.way('bigFire'), fireFile),
     plops: new PlopSound(audio, effects),
     recordings,
     stepsAhead: new StepsAhead((id) => recordings.of(id).fetched(), () => !isMuted && audio.state === 'running'),
-    hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
-    hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
+    hiss: new RainHiss(audio, walls.way('smallFire'), hissBuffers, 0.5),
+    hearth: new FireSound(audio, walls.way('hearth'), fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a growl and under a near blow of thunder
     rain: new RainSound(audio, rainUnder),
     rainUnder,
@@ -475,7 +475,7 @@ function prepareSignCreaks(count: number): void {
   signCreakCount = count;
   if (!context || !graph) return;
   while (signCreaks.length > count) signCreaks.pop()!.destroy();
-  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.steady));
+  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.way('sign')));
 }
 
 function signCreak(board: number, gain: number, pan: number, cents: number): void {

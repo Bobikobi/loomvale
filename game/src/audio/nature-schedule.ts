@@ -1,4 +1,4 @@
-import { DISTANCES, THUNDER_METRES, carried, sideOf, type DistanceId, type SoundRow } from './distance';
+import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -79,8 +79,8 @@ export class NightHush {
 }
 
 /** How the birds in the trees sing at this hour: the share of them that do (singers.ts), the least and the most seconds between two calls of one bird, and the level of a call. All start values. */
-export function birdSchedule(minute: number, sunrise: number, rain: number, sheltered: boolean): { share: number; gap: readonly [number, number]; level: number } {
-  if (sheltered || minute < sunrise || minute >= NIGHTFALL) return { share: 0, gap: [Infinity, Infinity], level: 0 };
+export function birdSchedule(minute: number, sunrise: number, rain: number): { share: number; gap: readonly [number, number]; level: number } {
+  if (minute < sunrise || minute >= NIGHTFALL) return { share: 0, gap: [Infinity, Infinity], level: 0 };
   const wet = Math.min(1, Math.max(0, rain));
   const dawn = minute < sunrise + 60;
   const evening = minute >= 17 * 60 + 30;
@@ -120,30 +120,25 @@ export function pickSpot(spots: readonly Spot[], at: readonly [number, number], 
   return last && { tiles: last.tiles, dx: last.dx, at: last.at };
 }
 
-/** How a call from there is heard: its level, its side and its highs. */
-export function heardFrom(row: SoundRow, { tiles, dx }: { tiles: number; dx: number }): { level: number; pan: number; highs?: number } {
-  return { ...carried(row, tiles), pan: sideOf(dx, tiles, row.whole) };
-}
-
 export function owlAt(minute: number, sunrise: number): boolean {
   return minute >= NIGHTFALL || minute < sunrise;
 }
 
-export function frogLevel(minute: number, distance: number, sheltered: boolean): number {
+export function frogLevel(minute: number, distance: number): number {
   const lateNight = 3 * 60;
-  if (sheltered || (minute >= lateNight && minute < DUSK)) return 0;
+  if (minute >= lateNight && minute < DUSK) return 0;
   return carried(DISTANCES.frogs, distance).level;
 }
 
 /** `distance`: tiles to the nearest warm meadow, so the hum fades as she walks out of the grass. */
-export function insectLevel(minute: number, distance: number, rain: number, cover: number, sheltered: boolean): number {
-  if (sheltered || rain > 0 || cover > 0) return 0;
+export function insectLevel(minute: number, distance: number, rain: number, cover: number): number {
+  if (rain > 0 || cover > 0) return 0;
   // The warmth builds into noon and falls away by 15:00.
   return Math.max(0, 1 - Math.abs(minute - 12.5 * 60) / (2.5 * 60)) * carried(DISTANCES.insects, distance).level;
 }
 
-export function leafLevel(wind: number, distance: number, sheltered: boolean): number {
-  return sheltered ? 0 : wind * falloff(distance, ...GROVE_RANGE);
+export function leafLevel(wind: number, distance: number): number {
+  return wind * falloff(distance, ...GROVE_RANGE);
 }
 
 /** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
