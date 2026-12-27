@@ -65,7 +65,8 @@ describe('a borrowed picture', () => {
 
 describe('the game', () => {
   it('has no borrower off the list and no stale line', () => {
-    expect(borrowedIssues(valley, {}, REPO_ROOT)).toEqual([]);
+    // errors alone: a creator's item may start on a core picture, which the rule tells in a warning (the guide's "One item of your own")
+    expect(borrowedIssues(valley, {}, REPO_ROOT).filter((i) => i.level === 'error')).toEqual([]);
   });
 
   it('refuses the walking staff on the branch, and lets the light cloak leave the list with a picture of its own', () => {
