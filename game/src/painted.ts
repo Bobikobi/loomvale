@@ -5830,7 +5830,10 @@ export class PaintedMount {
 
   /** A thing of the game's lies on the ground from now on: it is looked at in the next frame, so a stone set down in the rain is wet at once. */
   private wetLies(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
-    if (!this.wetKit.has(o)) this.wetKit.set(o, 0);
+    if (!this.wetKit.has(o)) {
+      this.wetKit.set(o, 0);
+      o.once(Phaser.GameObjects.Events.DESTROY, () => this.wetKit.delete(o));
+    }
     this.wetSeen = -1;
   }
 
@@ -5844,10 +5847,6 @@ export class PaintedMount {
     const under = (x: number, y: number): number => Math.round(this.wet!.darkAt(x, y) * 32) / 32;
     const [ox, oy] = this.origin;
     for (const [o, was] of this.wetKit) {
-      if (!o.active) {
-        this.wetKit.delete(o);
-        continue;
-      }
       const dark = under((o.x - ox) * ART, (o.y + (1 - o.originY) * o.displayHeight - oy) * ART);
       if (dark === was) continue;
       this.wetKit.set(o, dark);

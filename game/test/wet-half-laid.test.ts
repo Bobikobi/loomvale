@@ -94,11 +94,12 @@ describe('what lies on the wet ground', () => {
   test('a stone of hers set down on wet ground is wet in the next frame, and one taken away is let go', () => {
     const { mount, rain } = land([]);
     rain(1);
-    const stone = { active: true, x: 5, y: 5, originY: 1, displayHeight: 8, tint: 0xffffff, sets: 0, setTint(rgb: number) { this.tint = rgb; this.sets++; } };
+    let gone = (): void => {};
+    const stone = { once: (_event: unknown, then: () => void) => (gone = then), x: 5, y: 5, originY: 1, displayHeight: 8, tint: 0xffffff, sets: 0, setTint(rgb: number) { this.tint = rgb; this.sets++; } };
     mount.wetLies(stone);
     mount.wetPiecesTint();
     expect(red(stone.tint)).toBeCloseTo(wetPiece(1)[0], 2);
-    stone.active = false;
+    gone();
     rain(0);
     expect(stone.sets).toBe(1);
   });
