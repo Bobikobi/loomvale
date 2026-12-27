@@ -11,15 +11,28 @@ const VIEW: PatchView = { x: 4, y: 4, w: 24, h: 16 };
 
 const field = (kind: WetKind = 'stone'): WetField => new WetField(7, LAND, () => kind, () => 0, RAIN);
 const ones = (): Float32Array => new Float32Array(LAND.w * LAND.h).fill(1);
-/** the patches the uploads name, as "x,y" (inside one texture's span, a texel is its patch) */
-const texels = (writes: WetWrite[]): string[] => writes.flatMap((w) => Array.from({ length: w.w }, (_, i) => `${w.x + i},${w.y}`));
+/** the texture as the card holds it: what an upload changed on it, as "x,y" (inside one texture's span, a texel is its patch) */
+class Card {
+  readonly bytes = new Uint8Array(WET_TEX * WET_TEX * 4);
+  take(w: WetWrite | undefined): string[] {
+    if (!w) return [];
+    expect(w.data.length).toBe(w.h * WET_TEX * 4);
+    const out: string[] = [];
+    for (let i = 0; i < w.data.length; i += 4) {
+      const at = w.y * WET_TEX * 4 + i;
+      if ([0, 1, 2, 3].some((k) => this.bytes[at + k] !== w.data[i + k])) out.push(`${(i / 4) % WET_TEX},${w.y + Math.floor(i / 4 / WET_TEX)}`);
+    }
+    this.bytes.set(w.data, w.y * WET_TEX * 4);
+    return out;
+  }
+}
 
 describe('the texels written', () => {
   test('a dry view writes nothing and shows nothing', () => {
     const f = field();
     const win = new WetWindow();
     f.advance(10_000);
-    expect(win.sync(f, ones(), VIEW)).toEqual([]);
+    expect(win.sync(f, ones(), VIEW)).toBeUndefined();
     expect(win.wet).toBe(0);
   });
 
@@ -27,24 +40,24 @@ describe('the texels written', () => {
     const f = field();
     const win = new WetWindow();
     const shares = ones();
+    const card = new Card();
     f.advance(DAY + 10_000);
-    win.sync(f, shares, VIEW);
+    card.take(win.sync(f, shares, VIEW));
     const before = f.wetness.slice();
-    expect(win.sync(f, shares, VIEW)).toEqual([]);
+    expect(win.sync(f, shares, VIEW)).toBeUndefined();
     f.advance(DAY + 12_000);
     const changed = [...before.keys()]
       .filter((i) => before[i] !== f.wetness[i])
       .map((i) => [i % LAND.w, Math.floor(i / LAND.w)] as const)
       .filter(([x, y]) => x >= VIEW.x && y >= VIEW.y && x < VIEW.x + VIEW.w && y < VIEW.y + VIEW.h);
     expect(changed.length).toBeGreaterThan(0);
-    const writes = win.sync(f, shares, VIEW);
-    const written = new Set(texels(writes));
-    for (const [x, y] of changed) expect(written.has(`${x},${y}`)).toBe(true);
-    // runs, never the whole texture or the whole view; what a run bridges is three texels at most
-    expect(written.size).toBeLessThan(changed.length * 4 + 1);
-    expect(written.size).toBeLessThan(VIEW.w * VIEW.h);
-    for (const w of writes) expect(w.data.length).toBe(w.w * 4);
-    expect(win.sync(f, shares, VIEW)).toEqual([]);
+    const write = win.sync(f, shares, VIEW)!;
+    // one upload, of the view's rows at most
+    expect(write.y).toBeGreaterThanOrEqual(VIEW.y);
+    expect(write.y + write.h).toBeLessThanOrEqual(VIEW.y + VIEW.h);
+    expect(card.take(write).sort()).toEqual(changed.map(([x, y]) => `${x},${y}`).sort());
+    expect(card.bytes).toEqual(win.bytes);
+    expect(win.sync(f, shares, VIEW)).toBeUndefined();
   });
 
   test('a full view that does not change uploads nothing', () => {
@@ -55,7 +68,7 @@ describe('the texels written', () => {
     expect(win.wet).toBe(VIEW.w * VIEW.h);
     for (let t = 900_500; t < 920_000; t += 500) {
       f.advance(DAY + t);
-      expect(win.sync(f, ones(), VIEW)).toEqual([]);
+      expect(win.sync(f, ones(), VIEW)).toBeUndefined();
     }
   });
 
@@ -64,13 +77,14 @@ describe('the texels written', () => {
     const win = new WetWindow();
     const shares = ones();
     f.advance(DAY + 900_000);
-    win.sync(f, shares, VIEW);
+    const card = new Card();
+    card.take(win.sync(f, shares, VIEW));
     const right = { ...VIEW, x: VIEW.x + 2 };
-    const came = texels(win.sync(f, shares, right)).map((t) => Number(t.split(',')[0]));
+    const came = card.take(win.sync(f, shares, right)).map((t) => Number(t.split(',')[0]));
     expect(new Set(came)).toEqual(new Set([VIEW.x + VIEW.w, VIEW.x + VIEW.w + 1]));
     expect(came.length).toBe(2 * VIEW.h);
     // and back: the ring still holds them
-    expect(win.sync(f, shares, VIEW)).toEqual([]);
+    expect(win.sync(f, shares, VIEW)).toBeUndefined();
   });
 
   test('a patch outside the land is dry, and a lost texture is written again', () => {
@@ -81,7 +95,7 @@ describe('the texels written', () => {
     expect(win.wet).toBe(6 * 4);
     expect(win.bytes[(0 * WET_TEX + (WET_TEX - 1)) * 4]).toBe(0);
     win.forget(true);
-    expect(texels(win.sync(f, ones(), { x: -2, y: 0, w: 8, h: 4 })).length).toBe(6 * 4);
+    expect(new Card().take(win.sync(f, ones(), { x: -2, y: 0, w: 8, h: 4 })).length).toBe(6 * 4);
   });
 
   test('the red is the wetness by the kind’s share, the green the water that stands', () => {

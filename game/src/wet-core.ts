@@ -8,7 +8,7 @@
  *
  * Nothing is stored. The rain comes and goes inside its day, and a day's spells are known from its draw (air.ts `fallsOf`), so the state at a tick is played through from the days before
  * it: a reload gives the same picture. The walk back is bounded: a dry day always empties every tank (`DRY_OUT` is under the shortest day the schema allows), so only the unbroken run of
- * rain days up to now counts, and `RUN_DAYS` of it at most.
+ * rain days up to now counts, and `runDays` of it at most.
  *
  * Amounts are ms of rain at strength 1, the rain the owner approved (air.ts `FULL_RAIN`); times are ms of the world's tick.
  */
@@ -72,8 +72,8 @@ export const LOW_RADIUS = [1.6, 3.2] as const;
 
 /** The longest any patch takes to dry to nothing, its puddle first. */
 export const DRY_OUT = Math.max(...Object.values(WET_KINDS).map((k) => Math.max(k.start[1] + k.ramp + k.spare[1], k.lowStart ? k.lowStart[1] + k.ramp + k.spare[1] + (k.dry[0] * PUDDLE_FILL) / PUDDLE_DRY : 0) / k.dry[0]));
-/** The days of an unbroken run of rain that are read, today with them: by then a patch is where it would be had it rained for ever (wet-core.test.ts). */
-export const RUN_DAYS = 6;
+/** The days of an unbroken run of rain that are read, today with them: 7,200 s of them, 6 of the game's days and 12 of the shortest, and never under 6. By then what fell before changes no patch (wet-core.test.ts). */
+export const runDays = (dayMs: number): number => Math.max(6, Math.ceil(7_200_000 / dayMs));
 
 /** A stretch of rain of one strength inside its day, in ms from the day's start. */
 export interface Fall {
@@ -107,8 +107,9 @@ export function weatherAt(rain: RainDays, tick: number): WetWeather {
   const day = Math.floor(tick / dayMs);
   const until = (day + 1) * dayMs;
   const course: Fall[] = [];
+  const back = runDays(dayMs) - 1;
   let first = day;
-  while (first > 0 && day - first < RUN_DAYS - 1 && rain.falls(first - 1).length > 0) first--;
+  while (first > 0 && day - first < back && rain.falls(first - 1).length > 0) first--;
   let end = -1;
   for (let d = Math.max(0, first); d <= day; d++) {
     for (const f of rain.falls(d)) {

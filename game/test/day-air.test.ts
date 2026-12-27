@@ -155,7 +155,7 @@ describe('the air over the player', () => {
 
   test('any day\'s word over a tile is the one the rules read, with no session asked; a day from before the world\'s sky is not told', () => {
     const day = new DayAir(b);
-    const s = new Session(b, 5);
+    const s = Session.fresh(b, 5);
     for (let n = 0; n < 60; n++) for (const [x, y] of [[20, 20], [5, 12], [35, 25]] as const) expect(day.wordOn(n, x, y, s.state)).toBe(s.skyOn(n, [x, y]));
     expect(day.wordOn(2, 20, 20, { sky: -3 })).toBeUndefined();
     expect(day.wordOn(3, 20, 20, { sky: -3 })).toBeDefined();

@@ -16,7 +16,7 @@ import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPi
 import { WetGround } from './painted-wet-ground';
 import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type WetWrite } from './wet-view-core';
 
 /** art px to a world px */
 const ART = 4;
@@ -466,8 +466,8 @@ export class PaintedWet {
     }
     this.water = now.water;
     const view = patchView(now.view.x, now.view.y, now.view.w, now.view.h);
-    const writes = this.window.sync(field, this.shares, view, this.standing);
-    if (writes.length) this.upload(writes);
+    const write = this.window.sync(field, this.shares, view, this.standing);
+    if (write) this.upload(write);
     if (!this.window.wet) return this.hide();
     this.light(now);
     this.units = now.units();
@@ -532,13 +532,13 @@ export class PaintedWet {
     if (!this.scene.textures.exists(WET_KEY)) this.scene.textures.createCanvas(WET_KEY, WET_TEX, WET_TEX)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
-  private upload(writes: ReturnType<WetWindow['sync']>): void {
+  private upload(w: WetWrite): void {
     const r = this.scene.game.renderer as unknown as TexGL;
     const tex = this.scene.textures.get(WET_KEY).source[0]?.glTexture;
     if (!tex || !r.gl) return;
     r.glTextureUnits.bind(tex, 0);
     r.glWrapper.updateTexturing({ texturing: { flipY: false, premultiplyAlpha: false } });
-    for (const w of writes) r.gl.texSubImage2D(r.gl.TEXTURE_2D, 0, w.x, w.y, w.w, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, w.data);
+    r.gl.texSubImage2D(r.gl.TEXTURE_2D, 0, 0, w.y, WET_TEX, w.h, r.gl.RGBA, r.gl.UNSIGNED_BYTE, w.data);
   }
 
   /** the sky a puddle shows now: the hour's light on the ground, brighter and warmer the more sun the weather lets through */

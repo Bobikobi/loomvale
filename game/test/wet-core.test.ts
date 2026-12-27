@@ -7,7 +7,6 @@ import {
   BEAT_MS,
   DRY_OUT,
   FAINTEST,
-  RUN_DAYS,
   LOW_CELL,
   PATCHES_PER_TILE,
   PUDDLE_FROM,
@@ -19,6 +18,7 @@ import {
   lowAt,
   patchAt,
   puddleOf,
+  runDays,
   weatherAt,
   wetnessOf,
   wholeDay,
@@ -30,6 +30,7 @@ import { airCard, fallsOf } from '../src/air';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const DAY = 1_200_000;
+const RUN_DAYS = runDays(DAY);
 const BUNDLE = loadBundle();
 const CARD = airCard(BUNDLE.map.cards!.find((c) => c.id === BUNDLE.map.card)!);
 /** a day's draw, well spread */
@@ -386,10 +387,11 @@ describe('the same on every machine', () => {
   test('and in a run of rain days longer than is read back, what lies past it changes nothing at the shortest day and the longest', () => {
     const ps = KINDS.flatMap((k) => screen(k, 7).slice(0, 200));
     for (const dayMs of [min, max]) for (let run = 0; run < 12; run++) {
+      const days = runDays(dayMs);
       const at = (before: number, tick: number) =>
-        weatherAt({ dayMs, falls: (d) => (d < 1 || d > RUN_DAYS ? [] : d === 1 ? wholeDay(before, dayMs) : fallsOf({ word: 'rain', draw: DRAWS(run * 100 + d) }, CARD, dayMs)) }, tick);
+        weatherAt({ dayMs, falls: (d) => (d < 1 || d > days ? [] : d === 1 ? wholeDay(before, dayMs) : fallsOf({ word: 'rain', draw: DRAWS(run * 100 + d) }, CARD, dayMs)) }, tick);
       for (const into of [0, 0.5, 0.99]) {
-        const [a, b] = [at(FAINTEST, (RUN_DAYS + into) * dayMs), at(STRONGEST, (RUN_DAYS + into) * dayMs)];
+        const [a, b] = [at(FAINTEST, (days + into) * dayMs), at(STRONGEST, (days + into) * dayMs)];
         for (const p of ps) expect([wetnessOf(p, a), puddleOf(p, a)]).toEqual([wetnessOf(p, b), puddleOf(p, b)]);
       }
     }

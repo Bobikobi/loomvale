@@ -77,16 +77,13 @@ export function patchView(x: number, y: number, w: number, h: number, margin = 2
   };
 }
 
-/** One upload: a row of texels from (x, y) of the texture. */
+/** One upload: `h` whole rows of the texture from its row `y`. */
 export interface WetWrite {
-  x: number;
   y: number;
-  w: number;
+  h: number;
   data: Uint8Array;
 }
 
-/** unchanged texels a run may bridge rather than start another upload */
-const GAP = 3;
 const mod = (v: number): number => ((v % WET_TEX) + WET_TEX) % WET_TEX;
 
 /** What the window reads of a field: one `WetField`, or the land's regions together. */
@@ -193,7 +190,6 @@ export class WetWindow {
   private view?: PatchView;
   private drawn = 0;
   private field?: WetRead;
-  private readonly due = new Set<number>();
   private readonly changed: number[] = [];
 
   /** The texture was lost (a new context) or another field is read: everything in view is compared again. */
@@ -203,17 +199,17 @@ export class WetWindow {
     this.drawn = 0;
   }
 
-  /** The uploads that bring the texture to the field as `view` reads it; none when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index; `standing`: a patch's water, for one that drains (its own byte when left out). */
-  sync(field: WetRead, shares: Float32Array, view: PatchView, standing: (i: number) => number = (i) => field.puddle[i]!): WetWrite[] {
+  /** The upload that brings the texture to the field as `view` reads it, one for all that changed; undefined when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index; `standing`: a patch's water, for one that drains (its own byte when left out). */
+  sync(field: WetRead, shares: Float32Array, view: PatchView, standing: (i: number) => number = (i) => field.puddle[i]!): WetWrite | undefined {
     if (field !== this.field) {
       this.field = field;
       this.forget();
     }
     const was = this.view;
     const moved = !was || was.x !== view.x || was.y !== view.y || was.w !== view.w || was.h !== view.h;
-    if (!moved && field.revision === this.drawn) return [];
-    const due = this.due;
-    due.clear();
+    if (!moved && field.revision === this.drawn) return undefined;
+    let first = WET_TEX;
+    let last = -1;
     const inside = (v: PatchView, x: number, y: number): boolean => x >= v.x && y >= v.y && x < v.x + v.w && y < v.y + v.h;
     const put = (x: number, y: number): void => {
       const r = field.rect;
@@ -226,7 +222,8 @@ export class WetWindow {
       this.bytes[o] = red;
       this.bytes[o + 1] = green;
       this.bytes[o + 3] = 255;
-      due.add(o / 4);
+      first = Math.min(first, mod(y));
+      last = Math.max(last, mod(y));
     };
     if (moved) {
       for (let y = view.y; y < view.y + view.h; y++) {
@@ -250,18 +247,7 @@ export class WetWindow {
       }
     }
     this.wet = wet;
-    return this.runs(due);
-  }
-
-  private runs(due: Set<number>): WetWrite[] {
-    const out: WetWrite[] = [];
-    const at = [...due].sort((a, b) => a - b);
-    for (let i = 0; i < at.length; ) {
-      const first = at[i]!;
-      let last = first;
-      for (i++; i < at.length && at[i]! - last <= GAP + 1 && Math.floor(at[i]! / WET_TEX) === Math.floor(first / WET_TEX); i++) last = at[i]!;
-      out.push({ x: first % WET_TEX, y: Math.floor(first / WET_TEX), w: last - first + 1, data: this.bytes.subarray(first * 4, (last + 1) * 4) });
-    }
-    return out;
+    // whole rows lie together in `bytes`, so many scattered patches cost one call and at most 64 kB; a call each was up to 203 in one frame
+    return last < 0 ? undefined : { y: first, h: last - first + 1, data: this.bytes.subarray(first * WET_TEX * 4, (last + 1) * WET_TEX * 4) };
   }
 }
