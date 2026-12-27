@@ -66,7 +66,10 @@ export const THUNDER_METRES = [50, 2_200] as const;
 const FADE_FROM = 2 / 3;
 export const HIGHS = [14_000, 1_200] as const;
 
-/** The world's sounds that come from no one place, each with its reason: no distance changes them. */
+/**
+ * The world's sounds that come from no one place, each with its reason: no distance changes them. Three have a way of their own that `intoHouse` is not asked for: thunder
+ * (`throughWalls`, thunder.ts), wind (`windBedOf`, beds.ts) and music; inside.test.ts holds the first two to their rows.
+ */
 export const NO_PLACE = {
   rain: { why: 'falls all around her', inside: ['dull', 'falls on the roof'] },
   thunder: { why: 'goes by metres', inside: ['dull', 'by its own walls (thunder.ts)'] },

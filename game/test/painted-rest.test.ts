@@ -9,6 +9,7 @@ import type { Dir } from '../src/input';
 import { Bites } from '../src/telegraph';
 import { MomentLight } from '../src/moment-light';
 import type { PoolCaster } from '../src/painted-pool';
+import { StrikeWatch } from '../src/room-strike';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
 import { LampSound } from '../src/work-sounds';
@@ -126,7 +127,7 @@ function harness({ omitAltSide = false } = {}) {
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
+    strikeWatch: new StrikeWatch(), fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
     momentGlow: new MomentLight(), lamp: new LampSound(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,

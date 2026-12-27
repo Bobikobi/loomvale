@@ -2,7 +2,7 @@
  * What the drawn animals sound like: which kinds have a voice, when each calls, and what is heard when it runs or lifts off. Every sound comes from where its animal is drawn. Pure: the world scene
  * feeds it four times a second with the animals in reach alone, and hands what it says to the sound. A voice is silent until its recording is approved (recorded.ts `VOICES`); that is one row there.
  */
-import { DISTANCES, carried, rowInto, type DistanceId } from './distance';
+import { DISTANCES, rowInto, type DistanceId } from './distance';
 import { pickSpot, type Placed } from './nature-schedule';
 
 export type WildVoice = 'sparrow' | 'sparrow-lift' | 'crow' | 'crow-lift' | 'roe' | 'roe-run' | 'hare-run' | 'hare-thump';
@@ -86,7 +86,7 @@ export class WildCalls {
     const out: WildSound[] = [];
     for (const [kind, { call, flee }] of Object.entries(WILD_CARDS)) {
       const gone = this.nearest(fled, kind, at);
-      if (gone && carried(DISTANCES[flee.row], gone.tiles).level > 0 && now - (this.lifted.get(kind) ?? -Infinity) >= TOGETHER_S) {
+      if (gone && gone.tiles < rowInto(flee.row, indoors).gone && now - (this.lifted.get(kind) ?? -Infinity) >= TOGETHER_S) {
         this.lifted.set(kind, now);
         if (flee.alarm) out.push({ voice: flee.alarm, row: flee.row, ...gone });
         out.push({ voice: flee.voice, row: flee.row, ...gone });
