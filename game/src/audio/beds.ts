@@ -3,6 +3,7 @@
  */
 import { steadyOn } from './steady-on';
 import { noiseBuffer } from './synth';
+import type { TakePlayer } from './takes';
 
 export type BedId = 'fire' | 'stream' | 'prowl';
 /** The beds made here; the fire's is a recording, played by the valley's one fire voice (fire.ts). */
@@ -82,11 +83,12 @@ export class BedPlayer {
   private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<MadeBed, number> = { stream: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. */
+  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. `twig`: what breaks under a wolf that is near. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
     place: AudioNode = destination,
+    private readonly twig?: TakePlayer,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
@@ -187,25 +189,12 @@ export class BedPlayer {
     this.noise().connect(band).connect(breath).connect(out);
   }
 
-  /** Now and then over the breath: a twig snapping (a bright tick) or a pad on the ground (a soft low knock). */
+  /** Now and then a twig breaks under the wolf: a recording, and silence until it has come. Its paws make no sound: no recording of one is at hand. */
   private scheduleProwl(): void {
     const next = (): void => {
-      this.prowls = setTimeout(next, 700 + Math.random() * 1_600);
+      this.prowls = setTimeout(next, 2_500 + Math.random() * 5_000);
       if (this.context.state !== 'running' || this.level.prowl < 0.02) return;
-      const at = this.context.currentTime + 0.01;
-      const twig = Math.random() < 0.3;
-      const length = twig ? 0.025 : 0.09;
-      const filter = this.context.createBiquadFilter();
-      const envelope = this.context.createGain();
-      const source = this.context.createBufferSource();
-      filter.type = twig ? 'highpass' : 'lowpass';
-      filter.frequency.value = twig ? 2_400 : 220;
-      envelope.gain.setValueAtTime(twig ? 0.5 : 0.8, at);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
-      source.buffer = noiseBuffer(this.context);
-      source.connect(filter).connect(envelope).connect(this.gains.get('prowl')!);
-      source.start(at, Math.random() * 0.8);
-      source.stop(at + length);
+      this.twig?.play(this.gains.get('prowl')!);
     };
     next();
   }

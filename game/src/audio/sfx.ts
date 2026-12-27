@@ -406,7 +406,7 @@ function rustle(context: BaseAudioContext, out: AudioNode, at: number): number {
   return 0.2;
 }
 
-/** A full bag is pressed shut: two strokes of cloth, the second lower and longer; about a third of a second. */
+/** A full bag is pressed shut, until its recording has come (recorded.ts): two strokes of cloth, the second lower and longer; about a third of a second. */
 function bagRustle(context: BaseAudioContext, out: AudioNode, at: number): number {
   for (const [after, length, from, to, peak] of [[0, 0.13, 2_400, 1_500, 0.2], [0.12, 0.22, 1_700, 800, 0.26]] as const) {
     const start = at + after;
