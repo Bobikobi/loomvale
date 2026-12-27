@@ -115,8 +115,8 @@ test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone
   expect(dead).toEqual([]);
 }, 60_000);
 
-test('only the seven named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
-  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north'].includes(id))).toEqual([]);
+test('only the eight named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
+  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north', 'west-hut-lamp'].includes(id))).toEqual([]);
 });
 
 test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {

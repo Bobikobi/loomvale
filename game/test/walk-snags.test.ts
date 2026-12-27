@@ -133,8 +133,8 @@ describe('a held direction in an open field', () => {
 describe("a held direction across the painted valley's trunks", () => {
   const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
   const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
-  /** the shut tiles her body walks on all the same (body-ground.ts), without the map's rows on top */
-  const bodyTiles = new Set(bodyGround.tiles.map(([x, y]) => `${x},${y! - PAINTED_TOP_ROWS}`));
+  /** the tiles her body walks on that the painting's cells call shut: named for it (body-ground.ts), or opened in the map since, by the town; without the map's rows on top */
+  const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut, [14, 7], [17, 7]].map(([x, y]) => `${x},${y! - PAINTED_TOP_ROWS}`));
   const open: Open = (x, y) => walkableCell(scene.cells[y - ORIGIN]?.[x - ORIGIN]) || bodyTiles.has(`${x},${y}`);
   // the drawn foot lines too: fences, walls, the bridge's parapets and the water's edge
   const blocks = JSON.parse(readFileSync(join(LAND, '..', '..', '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
