@@ -5300,8 +5300,7 @@ export class WorldScene extends Phaser.Scene {
       this.arrive(s);
       return true;
     };
-    const [bx, by] = this.body.tile();
-    if (bodyGround && (bodyGround.beside(bx, by) || bodyGround.beside(from[0], from[1]))) {
+    if (bodyGround && [from, ...tiles].some(([tx, ty]) => bodyGround.beside(tx, ty))) {
       // on ground the map calls shut only her body stands: the tiles told are the open ones beside it
       for (const [tx, ty] of bodyGround.told(this.body.x, this.body.y, s.pos)) if (!enter([tx, ty])) return;
     } else for (const tile of tiles) if (!enter(tile)) return;

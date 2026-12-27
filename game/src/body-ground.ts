@@ -1,10 +1,10 @@
 /**
  * Ground her body walks on that the map's tiles call shut, on a painted land. The drawing and the map rarely end on the same line: a water tile stopped her on dry sand up to a tile before
- * the water, a meadow tile stopped her on grass. The drawn line along the water (`pnpm painted:shore`) and the drawn feet already hold her soles, so here they alone do: in every water tile
- * beside the bank, and in the tiles `body-ground.json` names.
+ * the water, a meadow tile stopped her on grass. The drawn line along the water (`pnpm painted:shore`) and the drawn feet already hold her soles, so here they alone do: in the water tiles
+ * up to two from the bank, and in the tiles `body-ground.json` names.
  *
- * Only her body goes there. The tile the kernel, a save and a server have her on stays an open one beside it (`told`), so the map is the same for animals, plants, throws and jumps, and a
- * broken bridge is as broken as before. The table is made once for a land; a step reads one row of it.
+ * Only her body goes there. The tile the kernel, a save and a server have her on stays an open one near it (`told`), so the map is the same for animals, plants, throws and jumps, and a
+ * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
  */
 import { type Bundle, isGap, stepRuleFor, type makeWalkable } from '@game/kernel';
 
@@ -23,7 +23,7 @@ const FOUR = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const EIGHT = [...FOUR, [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
 
 export interface BodyGround {
-  /** the open tiles round this one she can be told on while her body stands in it; undefined on every other tile */
+  /** the open tiles near this one she can be told on while her body stands in it; undefined on every other tile */
   beside: (x: number, y: number) => readonly Tile[] | undefined;
   /** the walk's rule of a step (`land`) with this ground taken in */
   open: (land: Open, x: number, y: number, from: Tile) => boolean;
@@ -33,12 +33,14 @@ export interface BodyGround {
 
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
 
-/** The body's ground of a land. A tile only a restore opens (a bridge) is not beside any, so no step goes from it into the water under it. */
+/** The body's ground of a land. The slot of a restored way (a bridge) is not beside any, and the water that touches it stays shut: a held key towards the bridge must not end at its side. */
 export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, tiles: readonly (readonly number[])[] = named.tiles): BodyGround {
   const { width, height } = b.map;
   const bare = { restored: [], camp: [] };
   const step = stepRuleFor(b);
-  const land = (x: number, y: number): boolean => walkable(x, y, bare);
+  const ways = Object.values(b.restores).flatMap((r) => (r.passable ? b.map.slots.filter((s) => s.id === r.place.slot) : []));
+  const onWay = (x: number, y: number, by = 0): boolean => ways.some((s) => x >= s.x - by && x < s.x + s.w + by && y >= s.y - by && y < s.y + s.h + by);
+  const land = (x: number, y: number): boolean => walkable(x, y, bare) && !onWay(x, y);
   const key = (x: number, y: number): number => (y + 1) * (width + 2) + x + 1;
   /** the shortest way over land, without its first tile; undefined past `most` steps */
   const way = (from: Tile, to: Tile, most: number): Tile[] | undefined => {
@@ -60,11 +62,11 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     return undefined;
   };
-  const near = (p: Tile, q: Tile): boolean => way(p, q, NEAR) !== undefined;
+  const near = (p: Tile, q: Tile): boolean => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) <= NEAR && way(p, q, NEAR) !== undefined;
 
   const rings = new Map<number, readonly Tile[]>();
   const ground: Tile[] = tiles.map(([x, y]): Tile => [x!, y!]);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y)) ground.push([x, y]);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1)) ground.push([x, y]);
   for (const [x, y] of ground) {
     if (land(x, y)) continue;
     // the open tiles round it, in groups she walks between: the two banks of a stream are two, and the larger one is hers
@@ -79,8 +81,15 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const [ring] = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length);
     if (ring) rings.set(key(x, y), ring);
   }
+  // the water one tile further out is told as the tile at its side is: dry sand runs further than one tile here and there
+  const first = new Map(rings);
+  for (const [x, y] of ground) {
+    if (first.has(key(x, y)) || !isGap(b, x, y) || land(x, y)) continue;
+    const [ring] = FOUR.flatMap(([dx, dy]) => (isGap(b, x + dx, y + dy) ? [first.get(key(x + dx, y + dy)) ?? []] : [])).filter((r) => r.length > 0).sort((p, q) => q.length - p.length);
+    if (ring) rings.set(key(x, y), ring);
+  }
   // the ways in and out of each, by the tile on the other side
-  const ways = new Map<number, Set<number>>();
+  const doors = new Map<number, Set<number>>();
   for (const [x, y] of ground) {
     const ring = rings.get(key(x, y));
     if (!ring) continue;
@@ -89,16 +98,16 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       const other = rings.get(key(x + dx, y + dy)) ?? ring.filter((at) => same(at, [x + dx, y + dy]));
       if (other.some((p) => ring.some((q) => near(p, q)))) to.add(key(x + dx, y + dy));
     }
-    ways.set(key(x, y), to);
+    doors.set(key(x, y), to);
   }
   const off = (x: number, y: number, [tx, ty]: Tile): number =>
     Math.hypot(Math.max(tx * ART_PX - x, 0, x - (tx + 1) * ART_PX), Math.max(ty * ART_PX - y, 0, y - (ty + 1) * ART_PX));
   return {
     beside: (x, y) => rings.get(key(x, y)),
     open: (walk, x, y, from) => {
-      const into = ways.get(key(x, y));
+      const into = doors.get(key(x, y));
       if (into) return into.has(key(from[0], from[1]));
-      const out = ways.get(key(from[0], from[1]));
+      const out = doors.get(key(from[0], from[1]));
       return out ? out.has(key(x, y)) && walk(x, y, [x, y]) : walk(x, y, from);
     },
     told: (x, y, at) => {

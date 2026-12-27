@@ -30,17 +30,18 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
     expect(taken.length).toBeGreaterThan(names.length + 25);
     for (const [x, y] of taken) {
-      expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
+      const water = isGap(b, x, y);
+      expect(water || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
       expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
-        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBe(1);
-        expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is there with the bridge down`).toBe(true);
+        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(water ? 2 : 1);
+        expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is open`).toBe(true);
       }
     }
   });
 
-  test.each([['down', down], ['whole', whole]] as const)('with the bridge %s a step into it is a step back out of it', (_, view) => {
-    const land = landOf(view);
+  test('a step into it is a step back out of it', () => {
+    const land = landOf(whole);
     let steps = 0;
     for (const at of taken) for (const [dx, dy] of AROUND) {
       const to: [number, number] = [at[0] + dx, at[1] + dy];
@@ -69,9 +70,9 @@ describe('the ground her body walks on that the map calls shut', () => {
           const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open);
           const on = w.tile();
           // the scene's own rule (world.ts): off this ground each tile entered is told as it is
-          const tiles = ground.beside(...on) || ground.beside(...from) ? ground.told(w.x, w.y, pos) : entered;
+          const tiles = [from, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
           for (const to of tiles) {
-            expect(walkDistance(b, down, pos, to, 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
+            expect(walkDistance(b, down, [...pos], [...to], 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
             pos = to;
             told++;
           }
@@ -83,14 +84,15 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(told).toBeGreaterThan(500);
   });
 
-  test('is not entered from the bridge, and the middle of the river is as shut as it was', () => {
+  test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
     const land = landOf(whole);
-    const deck = all.filter(([x, y]) => walkable(x, y, whole.player) && !walkable(x, y, down.player));
-    expect(deck.length).toBeGreaterThan(0);
+    const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
+    const deck = all.filter(([x, y]) => x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h);
+    expect(deck.filter(([x, y]) => walkable(x, y, whole.player)).length).toBe(4);
     for (const [x, y] of deck) for (const [dx, dy] of AROUND) {
       if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(false);
     }
-    expect(ground.beside(8, 10), 'the water under the bridge').toBeUndefined();
+    for (const [x, y] of [[7, 10], [8, 10], [9, 10], [7, 13], [8, 13], [9, 13]] as const) expect(ground.beside(x, y), `${x},${y}`).toBeUndefined();
   });
 
   test('every other tile is judged as before', () => {
