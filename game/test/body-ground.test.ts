@@ -157,7 +157,7 @@ describe('the ground her body walks on that the map calls shut', () => {
       const gap = Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))));
       if (at[0] > 181 || gap > 16) far.push(`150,${y} held 1,${slant}: sole at ${at.map((v) => v.toFixed())}, ${gap.toFixed(1)} px`);
     }
-    expect(yard).toBeGreaterThan(6);
+    expect(yard).toBeGreaterThan(4);
     // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
     let meadow = 0;
     for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {

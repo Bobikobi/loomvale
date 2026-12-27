@@ -693,8 +693,8 @@
       "id": "ruin-north-wall",
       "kind": "ruin wall",
       "height": 28,
-      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
-      "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
+      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and behind the two leaning blocks to its fallen end.",
+      "pts": [[1541, 1380], [1642, 1385], [1690, 1382]]
     },
     {
       "id": "branch-meadow-nw",
@@ -860,8 +860,8 @@
       "id": "ruin-north-break",
       "kind": "ruin wall",
       "height": 18,
-      "why": "The fallen end of the south ruin's north wall, from its last slab to the beams of the corner (scene x1664-1728, y1370-1425).",
-      "pts": [[1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
+      "why": "The fallen end of the south ruin's north wall, round the two leaning blocks and on to the beams of the corner (scene x1642-1728, y1370-1425).",
+      "pts": [[1642, 1385], [1652, 1400], [1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
     },
     {
       "id": "ruin-fall-mid",
