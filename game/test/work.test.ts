@@ -129,7 +129,7 @@ describe('the rhythm of the swings', () => {
 
   test('a unit of one swing raises the arm once and lands its one blow', () => {
     const ms = 769;
-    const seen = [];
+    const seen: number[] = [];
     for (let t = 0; t <= ms; t += 16) seen.push(blowsDue(beatAt(t, ms)));
     expect(seen[0]).toBe(0);
     expect(seen.at(-1)).toBe(1);
