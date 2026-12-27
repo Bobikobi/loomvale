@@ -252,8 +252,9 @@ export class GroundRead {
   private readonly ax = new Int32Array(PATCH_ART + 2 * ROUND);
   private readonly ay = new Int32Array(PATCH_ART + 2 * ROUND);
 
-  frame(): void {
-    this.left = READS;
+  /** `busy`: the frame has other heavy work, so nothing is read in it. */
+  frame(busy = false): void {
+    this.left = busy ? 0 : READS;
   }
 
   /** Whether the point (art px) is under water: never on what is painted green. `water`: a patch's water; `unitAt`: the ground picture over a point. */

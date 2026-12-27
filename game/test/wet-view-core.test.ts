@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
 import { WetField, lowAt, patchAt, wholeDay, type RainDays, type WetKind } from '../src/wet-core';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, bakeRows, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
 const RAIN: RainDays = { dayMs: DAY, falls: (d) => wholeDay(d === 1 ? 1 : 0, DAY) };
@@ -151,6 +151,32 @@ describe('each region keeps its own sky', () => {
     for (let i = 0; i < names.length; i++) expect(many.wetness[i]! > 0).toBe(names[i] === 'west');
     const widths = new Set(Array.from({ length: LAND.h }, (_, y) => names.slice(y * LAND.w, (y + 1) * LAND.w).filter((n) => n === 'west').length));
     expect(widths.size).toBeGreaterThan(3);
+  });
+});
+
+describe('the ground pictures worked out in pieces', () => {
+  test('the pieces cover every row once, a few rows first when the program is new', () => {
+    for (const height of [5, 896, 1000]) {
+      for (const fresh of [true, false]) {
+        const rows: number[] = [];
+        for (let row = 0; row < height; row += rows.at(-1)!) rows.push(bakeRows(height, row, fresh && row === 0));
+        expect(rows.reduce((a, b) => a + b, 0)).toBe(height);
+        expect(Math.min(...rows)).toBeGreaterThan(0);
+        expect(Math.max(...rows)).toBeLessThanOrEqual(224);
+        if (fresh) expect(rows[0]).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
+  test('the land is dry before its rain, wet while any region is, and dry again in the end', () => {
+    const names = Array.from({ length: LAND.w * LAND.h }, (_, i) => (i % LAND.w < 30 ? 'west' : 'east'));
+    const f = new RegionWetField(7, LAND, names, () => 'stone', () => 0, (id) => (id === 'west' ? RAIN : { dayMs: DAY, falls: () => [] }));
+    f.advance(DAY / 2);
+    expect(f.dry).toBe(true);
+    f.advance(DAY + DAY / 2);
+    expect(f.dry).toBe(false);
+    f.advance(4 * DAY);
+    expect(f.dry).toBe(true);
   });
 });
 

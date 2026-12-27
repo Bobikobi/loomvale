@@ -5843,11 +5843,12 @@ export class PaintedMount {
     }
     const v = w.cameras.main.worldView;
     const view = { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART };
-    const units = () =>
+    const loaded = () =>
       (this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }])
-        .filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y)
         .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
-        .filter((u) => w.textures.exists(u.key));
+        // a ground picture still laid by bands is there under its name, and empty where they have not come
+        .filter((u) => w.textures.exists(u.key) && !this.bandJobs.has(u.key));
+    const units = () => loaded().filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y);
     const still = this.tiles?.still;
     const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height, mask: this.waterMask } : undefined;
     const p = w.player;
@@ -5884,7 +5885,7 @@ export class PaintedMount {
       all.length = n;
       return all;
     };
-    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
+    this.wet.step(land, { tick, view, units, loaded, walking: this.walking(), light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
   }
 
   private readonly wetDrops: number[] = [];

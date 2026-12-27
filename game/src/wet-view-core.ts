@@ -89,6 +89,11 @@ export interface WetWrite {
 const GAP = 3;
 const mod = (v: number): number => ((v % WET_TEX) + WET_TEX) % WET_TEX;
 
+/** The most rows of a unit's ground picture worked out in one frame: a quarter of a unit of 896, some 15 million readings of the painting. */
+export const BAKE_ROWS = 224;
+/** The rows worked out next, from `row`: a few in the frame that also builds the program, then BAKE_ROWS at a time to the end. */
+export const bakeRows = (height: number, row: number, first: boolean): number => Math.min(height - row, first ? 8 : BAKE_ROWS);
+
 /** What the window reads of a field: one `WetField`, or the land's regions together. */
 export type WetRead = Pick<WetField, 'rect' | 'wetness' | 'puddle' | 'revision' | 'changedSince'>;
 
@@ -123,6 +128,8 @@ export class RegionWetField implements WetRead {
   private readonly changed: Uint32Array;
   private readonly parts = new Map<string, { field: WetField; drawn: number }>();
   private readonly list: number[] = [];
+  private dryAt = -1;
+  private isDry = true;
 
   constructor(
     seed: number,
@@ -150,6 +157,15 @@ export class RegionWetField implements WetRead {
       const field = new WetField(seed, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, (x, y) => (own(x, y) ? kindAt(x, y) : 'water'), coverAt, rainOf(id), set);
       this.parts.set(id, { field, drawn: 0 });
     }
+  }
+
+  /** Whether no patch of the whole land is wet, in view or not; looked through once a change. */
+  get dry(): boolean {
+    if (this.dryAt !== this.revision) {
+      this.dryAt = this.revision;
+      this.isDry = this.wetness.every((v) => v === 0) && this.puddle.every((v) => v === 0);
+    }
+    return this.isDry;
   }
 
   /** A region's days of rain are known better than before. */
