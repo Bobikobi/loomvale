@@ -267,7 +267,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
   await wait('the way in', IN_HOUSE);
   await page.eval(`(() => { const r = window.__game.world.room; r.body.place(${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.drawBody(); r.faceFrame(); r.nextLook = 0;
-    delete w.textures.createCanvas;
+    delete window.__game.world.textures.createCanvas;
     const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
