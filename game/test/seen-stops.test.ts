@@ -177,6 +177,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
   const seen = (x: number, y: number): boolean => {
     if (by(x, y).some((d) => Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) <= SEEN + d.r)) return true;
+    // the painting's end is the edge of her screen: the camera stops there
+    if (x - 64 <= SEEN || scene.width + 64 - x <= SEEN) return true;
     const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
     for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
     return false;

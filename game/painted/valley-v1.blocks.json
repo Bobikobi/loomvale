@@ -946,6 +946,30 @@
       "pts": [[424, 324], [534, 324], [532, 336], [426, 336]]
     },
     {
+      "id": "land-end-east-north",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 28], [2483, 228]]
+    },
+    {
+      "id": "land-end-east-middle",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 796], [2483, 1060]]
+    },
+    {
+      "id": "land-end-east-south",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 1692], [2483, 1800]]
+    },
+    {
       "id": "water-1",
       "kind": "water",
       "height": 0,

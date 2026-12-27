@@ -158,7 +158,7 @@ import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
-import { type BodyGround, bodyGroundOf } from '../body-ground';
+import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -5502,7 +5502,7 @@ export class WorldScene extends Phaser.Scene {
   private bodyWalk(s: GameSession): Open {
     const { bodyGround } = this;
     const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
-    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) && !denShut(this.b, bodyGround, x, y, s.tick, this.body) : land;
   }
 
   /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
@@ -7869,7 +7869,7 @@ export class WorldScene extends Phaser.Scene {
   /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || (this.bodyGround?.beside(x, y) !== undefined && !denShut(this.b, this.bodyGround, x, y, s.tick, this.body)),
       walk: this.bodyWalk(s),
       shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
       discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
