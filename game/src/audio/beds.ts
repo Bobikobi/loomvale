@@ -15,8 +15,6 @@ const TOP: Record<MadeBed, number> = { stream: 0.45, prowl: 0.9 };
 const WEATHER_GLIDE = 0.4;
 /** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
 export const INDOOR_CUTOFF = 1_300;
-/** The share of the thunder heard inside a house. */
-export const INDOOR_THUNDER = 0.4;
 
 /** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
 export const INDOOR_SHARE = 0.5;

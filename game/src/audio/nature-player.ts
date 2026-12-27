@@ -1,12 +1,11 @@
 import { seeded } from '../flicker';
-import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
 import { DISTANCES, carried } from './distance';
-import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird } from './nature-schedule';
+import { HUSH_FADE, NightHush, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderStrike } from './nature-schedule';
 import { steadyOn } from './steady-on';
 import { renderNatureVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
-import { ThunderSound } from './thunder';
+import { ThunderSound, throughWalls } from './thunder';
 
 class CallClock {
   private remaining: number | undefined;
@@ -68,6 +67,8 @@ export class NaturePlayer {
   private frogDraw = seeded(0);
   private sheltered = false;
   private thunderSheltered: boolean | undefined;
+  /** how far off the last strike was: it says what the walls leave of its thunder */
+  private strikeMetres: number = STRIKE_DISTANCE[1];
   private active = false;
 
   /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one, and the rain's. */
@@ -177,10 +178,12 @@ export class NaturePlayer {
 
   /** The walls between the thunder and the player, and the strike that flashes in this frame. */
   updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {
-    if (sheltered !== this.thunderSheltered) {
+    if (strike) this.strikeMetres = strike.distanceMetres;
+    if (sheltered !== this.thunderSheltered || (strike && sheltered)) {
       this.thunderSheltered = sheltered;
-      this.glide(this.thunder.gain, sheltered ? INDOOR_THUNDER : 1);
-      this.glide(this.thunderWalls.frequency, sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2);
+      const { share, cutoff } = sheltered ? throughWalls(this.strikeMetres) : { share: 1, cutoff: this.context.sampleRate / 2 };
+      this.glide(this.thunder.gain, share);
+      this.glide(this.thunderWalls.frequency, cutoff);
     }
     if (strike) this.thunderTakes.strike(strike);
   }
