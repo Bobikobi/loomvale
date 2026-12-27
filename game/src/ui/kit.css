@@ -1998,27 +1998,31 @@ body:has(.panel.dock-window) #game canvas {
 }
 
 @media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
-  /* just past the bag's last column */
+  /* just past the bag's last column and clear of the knot, as high as the title's band begins */
   .window-menu:has(+ .panel.split-window) .btn.close {
-    top: calc(100% + 24px);
+    top: calc(100% + 4px);
     right: max(22px, env(safe-area-inset-right));
   }
 
   /* the stall's places and the shop's purse run to the right edge: they start under the cross's foot */
   .panel.split-window:is(.shop, .stall) .window-top .window-band {
-    min-height: 68px;
+    min-height: 49px;
   }
 
   .panel.shop .shop-jump {
-    top: 68px;
+    top: 49px;
   }
 
   .panel.shop .shop-group {
-    scroll-margin-top: 116px;
+    scroll-margin-top: 97px;
   }
 
-  /* so does the column of the tools in the hand and at the belt */
-  .panel.split-window.bagwin .bw-strip .bw-hung {
-    margin-top: 64px;
+  /* what the band took comes back here: the shop still opens on a whole row (e2e/shop-stock.ts) */
+  .panel.shop .shop-group-name {
+    margin-block: 0;
+  }
+
+  .panel.shop .row {
+    padding-block: 1px;
   }
 }
