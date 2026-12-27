@@ -16,7 +16,7 @@ import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { ART_PX, type Open, Walker, boxFree, canEnter } from '../src/walking';
+import { ART_PX, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 
 const b: Bundle = loadBundle();
 const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -326,6 +326,32 @@ describe('the town wall at its west corner', () => {
     expect(people.length).toBe(2);
     expect(doors.length).toBe(2);
   });
+
+  test('nobody walks into Maru: his tile is her body\'s ground, and his feet hold her on every side, a sole\'s width off his figure', () => {
+    // his place as it is drawn: a figure 26 px wide, its soles at the tile's lower edge
+    const at = npcTile(b, 'core/elder')!;
+    const [cx, sole] = [(at[0] + 0.5) * ART_PX, (at[1] + 1) * ART_PX];
+    const inHim = (x: number, y: number): boolean => Math.abs(x - cx) < 13 && Math.abs(y + SOLE_DRAWN - sole) < 8;
+    const reached: string[] = [];
+    let walks = 0;
+    for (let x = cx - 96; x <= cx + 32; x += 6) for (let y = sole - 128; y <= sole + 64; y += 6) {
+      if (!boxFree(x, y, walk, discs)) continue;
+      if (inHim(x, y)) reached.push(`stands at ${x},${y}`);
+      for (const dir of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
+        const w = new Walker();
+        [w.x, w.y] = [x, y];
+        walks++;
+        for (let f = 0; f < 30; f++) {
+          w.frame(dir, 1000 / 60, LIGHT_STEP_MS, walk, discs);
+          if (inHim(w.x, w.y)) { reached.push(`${dir} from ${x},${y}`); break; }
+        }
+      }
+    }
+    expect(reached.slice(0, 8), `${reached.length} of ${walks}`).toEqual([]);
+    expect(walks).toBeGreaterThan(500);
+    const open12 = walk(at[0], at[1], [at[0], at[1] - 1]);
+    expect(open12, 'the test can fail: his tile itself is walked on').toBe(true);
+  }, 120_000);
 
   test('no line but the three of the town wall refuses a jump', () => {
     expect(blocks.lines.filter((l) => 'jump' in l).map((l) => [l.id, l.jump])).toEqual([['town-wall-west', false], ['town-wall-mid', false], ['town-wall-east', false]]);

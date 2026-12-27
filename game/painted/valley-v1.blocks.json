@@ -1300,6 +1300,15 @@
       "pts": [[1613, 178], [1625, 191], [1637, 173]]
     },
     {
+      "id": "town-maru",
+      "kind": "person",
+      "height": 44,
+      "r": 6,
+      "front": 127,
+      "why": "Elder Maru at his place, tile 12,7, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[730, 114], [742, 114]]
+    },
+    {
       "id": "town-rock-64",
       "kind": "bush",
       "height": 24,

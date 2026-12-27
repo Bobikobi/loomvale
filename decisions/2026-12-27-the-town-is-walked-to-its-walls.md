@@ -1,4 +1,4 @@
-## 2026-12-27 ✅ The town is walked up to what is drawn: 24 lines hold her at the houses, stalls, lamps and the whole wall, and the shut tiles round them are her body's ground
+## 2026-12-27 ✅ The town is walked up to what is drawn: 25 lines hold her at the houses, stalls, lamps, Maru and the whole wall, and the shut tiles round them are her body's ground
 
 - **Was:** 32 shut tiles of the town stopped her with nothing drawn at her feet, up to a tile before a house, a stall or the wall.
 - **Chosen:** each drawn thing got a line along its foot in `valley-v1.blocks.json` (ids `town-`), and the tiles are named in `body-ground.json`. The wall is one line in three parts with the two stairs between them; the tiles it runs through are `cut`, so both sides are stood on and none is crossed.
