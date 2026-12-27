@@ -1431,6 +1431,11 @@ body:has(.panel.dock-window) #game canvas {
   .panel.skills .tree-slot {
     padding-inline: 2px;
   }
+
+  /* a long name beside its picture takes two lines rather than losing its end */
+  .panel.skills .tree-slot.filled span:last-child {
+    white-space: normal;
+  }
 }
 
 @media (max-width: 600px) {
