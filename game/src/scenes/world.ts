@@ -5282,9 +5282,8 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const from = this.body.tile();
-    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
     const { bodyGround } = this;
-    const tiles = this.body.frame(direction, walkTime, stepMs, bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land, discs);
+    const tiles = this.body.frame(direction, walkTime, stepMs, this.bodyWalk(s), discs);
     // the crumb of a frame a landing may leave says nothing of her pace
     if (delta >= 1) {
       this.paceX = (this.body.x - x) / delta;
@@ -5497,6 +5496,13 @@ export class WorldScene extends Phaser.Scene {
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
     return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
+  }
+
+  /** `canWalk` with the ground her body alone walks on: what the walk and a jump's landing are held to. */
+  private bodyWalk(s: GameSession): Open {
+    const { bodyGround } = this;
+    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
   }
 
   /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
@@ -7864,7 +7870,7 @@ export class WorldScene extends Phaser.Scene {
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     return {
       air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
-      walk: (x, y, from) => this.canWalk(s, x, y, from),
+      walk: this.bodyWalk(s),
       shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
       discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
     };

@@ -4,6 +4,7 @@
 import { type Bundle, isGap, makeWalkable, newState, step, stepRuleFor, walkDistance } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
+import { spendWalk } from '../../server/src/api';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import named from '../src/body-ground.json';
@@ -51,7 +52,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(steps).toBeGreaterThan(200);
   });
 
-  test('a walk held any way over it tells the kernel open tiles alone, each within the reach of one report', () => {
+  test('a walk held any way over it tells the kernel open tiles alone, each within the reach of one report and paid for by the time walked', () => {
     const rule = stepRuleFor(b);
     const land: Open = (x, y, from) => walkable(x, y, down.player) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || rule(from[0], from[1], x, y));
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
@@ -62,16 +63,25 @@ describe('the ground her body walks on that the map calls shut', () => {
       const w = new Walker();
       [w.x, w.y] = [tx * 64 + 32, ty * 64 + 32];
       let pos = ground.beside(tx, ty)![0]!;
-      for (let leg = 0; leg < 24; leg++) {
+      // the server's own count of a walk's time, from a full purse as after a stand
+      let [tick, movedAt] = [0, 0];
+      let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs: b.params.move_reach_max * LIGHT_STEP_MS, leg: null };
+      for (let leg = 0; leg < 60; leg++) {
         const [dx, dy] = AROUND[roll(AROUND.length)]!;
         for (let f = 0; f < 24; f++) {
           const from = w.tile();
+          tick += 1000 / 60;
           const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open);
           const on = w.tile();
           // the scene's own rule (world.ts): off this ground each tile entered is told as it is
           const tiles = [from, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
           for (const to of tiles) {
             expect(walkDistance(b, down, [...pos], [...to], 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
+            const at = Math.round(tick);
+            const paid = spendWalk(b, { ...down, player: { ...down.player, at: [...pos], movedAt } }, [...pos], [...to], at, purse.at, purse.creditMs, purse.leg);
+            expect(paid, `told ${pos} then ${to}: more way than the time walked pays for`).toBeDefined();
+            purse = paid!;
+            movedAt = at;
             pos = to;
             told++;
           }
