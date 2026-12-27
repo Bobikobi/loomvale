@@ -40,7 +40,8 @@ const discs = feet(blocks);
 /** the terrace's rim on its west side and the front wall after it, one line, where a body's own point stands on it, world art px */
 const lineOf = (id: string): (readonly [number, number])[] => blocks.lines.find((l) => l.id === id)!.pts.map(([x, y]) => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
 const wall = [...lineOf('terr-rim').slice(1).reverse(), ...lineOf('terr-front')];
-const turn = (p: readonly number[], q: readonly number[], r: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+/** the side of a line a place lies on; one on the line itself counts with one side, so a way through a corner of the wall is over it once */
+const turn = (p: readonly number[], q: readonly number[], r: readonly number[]): number => ((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!) > 0 ? 1 : -1);
 /** whether the two places lie on the two sides of the wall: a way that goes over it and back has not crossed */
 const over = (p: readonly number[], q: readonly number[]): boolean => wall.slice(1).filter((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q)).length % 2 === 1;
 const isCut = (t: Tile): boolean => named.cut.some(([x, y]) => x === t[0] && y === t[1]);
