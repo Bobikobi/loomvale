@@ -59,6 +59,7 @@ const PAINTED_IN: readonly string[] = [
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
+  'west-hut-yard-front': 'the hut\'s piece covers whoever stands past it, so she stops on the path until the piece is parted (decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md)',
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 const SEEN = 16;
