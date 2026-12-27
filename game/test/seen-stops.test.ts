@@ -446,6 +446,28 @@ test.each([
   expect(edge, `it stands at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBeLessThanOrEqual(end);
 });
 
+test('each tile the shore, the bridge and the painting\'s end gave her is walked onto and off again by held keys', () => {
+  const given = [
+    '39,6', '39,7', '39,15', '39,16', '39,18', '39,19', '39,20', '39,21', '39,32', '39,33', '7,10', '9,10', '7,13', '9,13', '9,12',
+    '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31', '9,17', '14,21', '15,25', '16,25',
+  ];
+  const on = (w: Walker, x: number, y: number): boolean => Math.floor(w.x / 64) === x && Math.floor(w.y / 64) === y;
+  const never = given.filter((tile) => {
+    const [x, y] = tile.split(',').map(Number) as [number, number];
+    for (const [dx, dy] of Object.values(HELD)) for (const back of [4, 12, 24, 40]) for (let off = -28; off <= 28; off += 4) {
+      const w = new Walker();
+      [w.x, w.y] = [x * 64 + 32 - dx * (32 + back) + (dx ? 0 : off), y * 64 + 32 - dy * (32 + back) + (dy ? 0 : off)];
+      if (!ground.reached(w.x, w.y)) continue;
+      for (let f = 0; f < 60 && !on(w, x, y); f++) w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+      if (!on(w, x, y)) continue;
+      for (let f = 0; f < 60 && on(w, x, y); f++) w.frame([-dx, -dy], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+      if (!on(w, x, y)) return false;
+    }
+    return true;
+  });
+  expect(never).toEqual([]);
+}, 120_000);
+
 test('her soles stay in the picture at its south end', () => {
   for (let x = 352; x < 2400; x += 64) {
     const w = new Walker();
