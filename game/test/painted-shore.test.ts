@@ -141,9 +141,9 @@ describe('a sole in the drawn water', () => {
 });
 
 describe('what stays in reach', () => {
-  test('every person, find, slot and prop beside a tile she reached before still is, and the bridge gives up its two south tiles', () => {
+  test('every person, find, slot and prop beside a tile she reached before still is, and the bridge gives up its south-west tile', () => {
     const [a, c] = [tilesOf(was), tilesOf(now)];
-    expect([...a].filter((t) => !c.has(t)).sort()).toEqual(['8,12', '9,12']);
+    expect([...a].filter((t) => !c.has(t)).sort()).toEqual(['8,12']);
     const things: [string, number, number, number, number][] = [
       ...Object.entries(b.instances).map(([id, i]) => [id, i.x, i.y, 1, 1] as [string, number, number, number, number]),
       ...Object.keys(b.npcs).flatMap((id) => { const t = npcTile(b, id); return t ? [[id, t[0], t[1], 1, 1] as [string, number, number, number, number]] : []; }),
@@ -158,14 +158,14 @@ describe('what stays in reach', () => {
     expect(had.filter((t) => !beside(c, t)).map((t) => t[0])).toEqual([]);
   });
 
-  test("water faced from a bank is still faced, but from the bridge's two south tiles", () => {
+  test("water faced from a bank is still faced, but from the bridge's south-west tile", () => {
     const faces = (tiles: Set<string>): string[] => [...tiles].flatMap((t) => {
       const [x, y] = t.split(',').map(Number) as P;
       return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([dx, dy]) => b.map.ground[y + dy]?.[x + dx] === '~').map(([dx, dy]) => `${t}>${x + dx},${y + dy}`);
     });
     const kept = new Set(faces(tilesOf(now)));
     const lost = faces(tilesOf(was)).filter((f) => !kept.has(f));
-    expect(lost.sort()).toEqual(['8,12>8,13', '9,12>9,13']);
+    expect(lost.sort()).toEqual(['8,12>8,13']);
   });
 
   test('the bridge is crossed both ways by a held walk from the path, and never left over its south side', () => {
@@ -195,6 +195,9 @@ describe('what stays in reach', () => {
     ['the path on the town side', [11, 6], [-1, 0]],
     ['the town’s bank above it', [11, 4], [-1, 1]],
     ['the bank beside the bridge’s north-east end', [10, 5], [-1, 1]],
+    ['the town’s bank below it', [11, 7], [-1, -1]],
+    ['the town’s bank two tiles further down', [11, 8], [-1, -1]],
+    ['the west bank above it', [6, 4], [1, 1]],
   ] as const)('from %s %j, holding %j brings her over the bridge', (_place, [tx, ty], dir) => {
     for (const [dx, dy] of [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]] as const) {
       const [x, y] = [tx * ART_PX + 32 + dx, (ty + PAINTED_TOP_ROWS) * ART_PX + 32 + dy];
