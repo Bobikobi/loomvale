@@ -28,6 +28,7 @@ This guide walks through adding someone to the valley: a named character who sta
 
 - A GitHub account.
 - Node 24 (the version in `.nvmrc`; with nvm, `nvm install` in the checkout reads it; without nvm, install Node 24 from nodejs.org. CI runs Node 24, so check with it) and pnpm 10 (`npm install -g pnpm@10`).
+- About 550 MB of download: the clone carries the game's whole history of art.
 - No drawing skills. Your character wears one of the core's figures and you can swap in your own later (see [Your own art](#your-own-art-optional)).
 
 ## 1. Run the game on your machine (2 minutes)
@@ -105,15 +106,18 @@ Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" app
 
 ## 6. Open a pull request (1 minute)
 
-Commit only your own folders (`content/extensions/<your-handle>/`, and `content/kit/<your-handle>/` when you added art), push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has many lines. A content pull request answers the five below and deletes the others (Privacy review, Code review, Security review, Ceiling, Fails on, Passes on, Kernel). A character's words are story text, so the answers differ from a fruit's:
+Commit only your own folders (`content/extensions/<your-handle>/`, and `content/kit/<your-handle>/` when you added art), push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has many lines. A content pull request answers the ones below and deletes the others (Code review, Security review, 3D door, Ceiling, Fails on, Passes on, Kernel). A character's words are story text, so the answers differ from a fruit's:
 
 - `Story review:` one line saying that every claim about the past in your character's lines has a speaker, and who it is. If your AI tool has the repository's story-keeper skill (`.claude/skills/story-keeper`), ask it to read your file and paste its verdict. "No story text changed" is refused for a character.
 - `Quest review:` "no quest changed", until you add the quest below.
 - `Source:` "no new picture" while you use the core's figures.
 - `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt --image <your picture>.png --role "<name>=an item"` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
 - `Tree:` `none:` and why, for example "none: a townsperson with words, nothing a player can grow in changes".
+- `Privacy review:` asked (a notice, not a failed check) when you add or change `profile.json`, because it puts a name on public pages. With the repository's privacy-keeper skill (`.claude/skills/privacy-keeper`), paste its verdict; without it, write `unsure - no privacy-keeper skill; profile.json holds the public name and signature I chose`. Delete the line if you added no profile.
 
-Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the tests your change touches): when every file you changed is under your own `content/` folders, that is the check and the tests that read the content, so a few tests that only play the rules on the whole valley are left to the pull request. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
+Before you push, run `pnpm check`: for a pull request that changes only your own `content/` folders that is all your machine needs to run. The tests and the whole of `pnpm verify` run on the pull request by themselves; run one yourself only to find out why it is red. The pull request template lists what reviewers look at.
+
+On a first pull request from a fork, waiting is normal: GitHub holds the workflow runs until a maintainer approves them, the agreement bot comments after the first run, and a preview of the game with your change is built only once a maintainer authorises it.
 
 ## Your next step
 
@@ -122,7 +126,25 @@ Read [the standards developers build against today](../STANDARDS.md) before movi
 Once the townsperson stands, the valley can start to need them. Each of these is a small pull request of its own, built on the files you have:
 
 1. **A quest your townsperson gives.** Copy `templates/extension/quests/a-coin-for-the-road.json` into `content/extensions/<your-handle>/quests/`, replace `your-handle`, and set `quest.giver` to your character (`<your-handle>/<name>`; the template already names Wren). It sends the player to dig an old coin out of the gate rubble (a `find` step: the journal shows a clue, never a count), and pays one mended cup, the item defined in the character's file. Rewrite `summary` and `clue` in your character's voice. A reward must give the player something new to do: an item, a recipe or a place opened. Gold and reputation alone fail the check. The check may also warn that your quest's `type` can be open together with a core quest of the same type (G17): choose another of the fourteen kinds in [GAME_RULES.md](../design/GAME_RULES.md) if it does. Step kinds that exist today: `bring`, `make`, `find`, `riddle`, `visit`, `restore`, `build` and `tend`. The quest brings a `Quest review:` into your pull request (the quest-designer skill, `.claude/skills/quest-designer`).
-2. **Words that follow the world.** The character's file also takes `remarks` (a line that appears once a quest is done, a place restored or a thing owned) and `topics` (a question the player can ask, which gives a clue). Add one remark that notices your quest being done: coming back should pay. The core's `content/core/npcs/trader.json` shows both.
+2. **Words that follow the world.** The character's file also takes `remarks` (a line that appears once a quest is done, a place restored or a thing owned) and `topics` (a question the player can ask, which gives a clue). Add one remark that notices your quest being done: coming back should pay. Both sit inside `npc`, beside `dialogue`:
+
+   ```json
+   "remarks": [
+     {
+       "when": { "done": ["<your-handle>/a-coin-for-the-road"] },
+       "say": ["A coin, after all that rubble. My gran would have laughed."],
+       "priority": 1
+     }
+   ],
+   "topics": [
+     {
+       "ask": "About your gran",
+       "lines": ["My gran mended cups. She said a cup remembers who held it."]
+     }
+   ]
+   ```
+
+   A remark has `when` and `say` (two boxes at most); `priority` decides which is said first when several hold. A topic has `ask` (40 characters at most) and `lines` (six boxes at most), and takes a `when` of its own if it should open later. `when` takes `done`, `active`, `not_done`, `restored`, `built`, `has`, `visited`, `race`, `time` and `day_min`. The core's `content/core/npcs/trader.json` shows both at work.
 3. **A tree, a plant or a herb for the valley.** A resource with `node.tool: "axe"` is a tree; it needs a free resource slot (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe) and the `slots` tool).
 4. **A camp part.** A thing a player builds at their camp, with the inputs it takes ([A camp part and its upgrade](#a-camp-part-and-its-upgrade)).
 5. **Your own art** for the character: [Your own art](#your-own-art-optional).
@@ -374,7 +396,7 @@ The Creators menu shows points, records and commits for accepted content (`.gith
 
 ## Your own art (optional)
 
-Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it.
+Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it. What each drawing sounds like goes in `sounds.json` beside it ([SOUNDS.md](SOUNDS.md)): `pnpm check` asks.
 
 - Two grids. A new sprite is drawn at 64 art pixels per tile and says `"density": 4` in its kit entry: items and tiles 64x64, character frames 128x128 (the animation tool's frame, from `tools/anim/anim.json`), props up to 384x384 (six tiles a side). The 16 pixel grid (no `density`, or `"density": 1`: items and tiles 16x16, character frames 16x24, props up to 64x64) is closed to new art: the whole game is drawn rich (DECISIONS.md, 2026-10-23), `pnpm check` refuses a new sprite on it, and only the core kit's sprites still waiting for their redraw keep it, by name in `tools/src/kit/rich.ts`. A size that belongs to the other grid is an error: a 64x64 tile with no `density: 4` is refused, and the message says so.
 - Character work poses have two frames, tool raised, then tool down: 128x128 at density 4, 32x32 at density 1.

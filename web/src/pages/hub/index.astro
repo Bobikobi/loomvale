@@ -10,7 +10,7 @@ import { TOOLS } from '../../../../mcp/src/tools';
 import { builders, githubRead, weights, week } from '../../data/boards';
 import { frameRows } from '../../data/frame-times';
 import { prompt } from '../../data/prompt';
-import { CODE_LD, dateTime, hub, repoFile, repoTree } from '../../data/site';
+import { CODE_LD, dateTime, hub, REPO, repoFile, repoTree } from '../../data/site';
 
 const tools = Object.keys(TOOLS);
 const top = builders.slice(0, 5);
@@ -59,6 +59,7 @@ const swatches = CORE_PALETTE.map((hex, i) => `.swatches li:nth-child(${i + 1}) 
             <p class="acts">
               <a class="btn sm" href={repoTree('templates/extension')}>The template</a>
               <a class="btn sm" href="/docs/">Add a townsperson in 15 minutes</a>
+              <a class="btn sm" href={`${REPO}/contribute`}>Tasks for a first change</a>
             </p>
           </li>
           <li>

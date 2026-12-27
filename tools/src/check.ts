@@ -41,6 +41,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
@@ -102,6 +103,15 @@ export interface CheckResult {
   otherGamesSummary?: string;
 }
 
+/**
+ * The content without any creator's extension (content/extensions/). A pinned list and a generated page are read from this,
+ * so a creator's file adds nothing to either and asks its author to update nothing. The check itself reads everything: runCheck.
+ */
+export function assembleCore(root?: string): Assembled {
+  const files = loadAll(root).files.filter((f) => !f.rel.startsWith('extensions/'));
+  return assemble(files, root ? {} : readBoard());
+}
+
 /** `root` is the content folder; tests point it at a copy with extra files. */
 export function runCheck(root?: string): CheckResult {
   const { files, issues } = loadAll(root);
@@ -130,6 +140,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkDrift(b));
     issues.push(...checkRetiredWords());
     issues.push(...checkKits(assembled));
+    // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
+    issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
