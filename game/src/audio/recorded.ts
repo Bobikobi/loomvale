@@ -1,6 +1,9 @@
 /** The kinds of sound that are recordings played by takes.ts, their files and their levels; what each was cut from is in game/public/sounds/LICENSE.txt. */
+import type { Bird } from './nature-schedule';
+import type { NatureVoice } from './nature-voices';
 import { RECORDED_ONLY, type SfxId } from './sfx';
 import { TakePlayer, type TakeSet } from './takes';
+import type { WildVoice } from './wild-calls';
 
 export const RECORDED = {
   'step-stone': { file: 'sounds/step-stone.mp3', gain: 0.0795, pace: 0.05, takes: [[0.1, 0.344], [0.55, 0.349], [1, 0.35], [1.45, 0.345], [1.9, 0.35], [2.35, 0.349], [2.8, 0.349], [3.25, 0.346]] },
@@ -19,6 +22,12 @@ export const RECORDED = {
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
   /** the trunk lands: its hit opens the take, its boughs follow; the take of the same number as the break before it */
   treehit: { file: 'sounds/treehit.mp3', gain: 0.7649, pace: 0.05, takes: [[0.1, 1.75], [1.95, 1.6], [3.65, 1.8]] },
+  /** a wolf far off; the telegraph asks for it at half its level (`howl_pct`) */
+  howl: { file: 'sounds/howl.mp3', gain: 0.398, pace: 0.03, takes: [[0.1, 5.358], [5.6, 5.561], [11.3, 2.157]] },
+  /** a wolf about to leap, asked for at 0.8; the last take, the owner's pick, is its own growl and comes about every second time */
+  snarl: { file: 'sounds/snarl.mp3', gain: 0.5453, pace: 0.05, lastOften: true, takes: [[0.1, 1.574], [1.8, 1.569], [3.5, 2.245], [5.85, 2.044], [8, 1.8]] },
+  /** the wolf has seen her: one take, a large dog over its food */
+  growl: { file: 'sounds/growl.mp3', gain: 0.2456, pace: 0.06, takes: [[0.1, 2.07]] },
   /** her lamp: a flint and the wick that takes */
   'lamp-light': { file: 'sounds/lamp-light.mp3', gain: 0.1922, pace: 0.05, takes: [[0.1, 0.75], [0.95, 1.17], [2.25, 0.85], [3.2, 0.85], [4.15, 0.85]] },
   'lamp-out': { file: 'sounds/lamp-out.mp3', gain: 0.042, pace: 0.05, takes: [[0.1, 0.5], [0.7, 0.5], [1.3, 0.5]] },
@@ -76,13 +85,41 @@ export type RecordedOnlyId = (typeof RECORDED_ONLY)[number] & RecordedId;
 const ALONE: ReadonlySet<SfxId> = new Set<(typeof RECORDED_ONLY)[number] & RecordedId>(RECORDED_ONLY);
 export const isRecordedOnly = (id: SfxId): id is RecordedOnlyId => ALONE.has(id);
 
+/** The voices of the land and its animals. */
+export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | Bird | 'cricket' | 'purr';
+/** Their recordings, each added here once the owner has approved it, with no other change; any other voice is silent. Their gains take back the ambience bus, and the owl's its 0.55 (nature-player.ts). */
+export const VOICES: Partial<Record<VoiceId, TakeSet>> = {
+  owl: { file: 'sounds/owl.mp3', gain: 0.5792, pace: 0.03, takes: [[0.1, 3.863], [4.1, 2.755], [7, 1.365], [8.5, 2.416]] },
+  songbird: { file: 'sounds/songbird.mp3', gain: 0.3186, pace: 0.03, takes: [[0.1, 3.054], [3.3, 3.591], [7, 3.575]] },
+  frog: { file: 'sounds/frog.mp3', gain: 0.3183, pace: 0.05, takes: [[0.1, 2.145], [2.35, 4.895]] },
+  cricket: { file: 'sounds/cricket.mp3', gain: 0.1603, pace: 0.03, takes: [[0.1, 3.169], [3.4, 2.945]] },
+  // the drawn animals and the cat play on the effects bus, and their gains take back that one
+  /** the last take is two that answer each other */
+  crow: { file: 'sounds/crow.mp3', gain: 0.5229, pace: 0.03, takes: [[0.1, 0.842], [1.05, 0.598], [1.75, 0.491], [2.35, 0.844], [3.3, 0.435], [3.85, 5.6]] },
+  /** the quiet chirps alone: the owner refused the loud ones */
+  sparrow: { file: 'sounds/sparrow.mp3', gain: 0.1529, pace: 0.03, takes: [[0.1, 0.35], [0.55, 0.349], [1, 0.329], [1.45, 0.346], [1.9, 0.338], [2.35, 1.873]] },
+  roe: { file: 'sounds/fawn.mp3', gain: 0.242, pace: 0.03, takes: [[0.1, 0.379], [0.6, 0.387]] },
+  'hare-thump': { file: 'sounds/hare-thump.mp3', gain: 0.5212, pace: 0.05, takes: [[0.1, 0.328], [0.55, 0.308]] },
+  /** one loop in two stretches that take turns, each fading in over the end of the other (`PURR`, room-sound.ts): at its own pace, or the seams open */
+  purr: { file: 'sounds/purr.mp3', gain: 0.5071, pace: 0, takes: [[0.1, 2.401], [2.65, 2.401]] },
+};
+
 const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };
 
 /** One player a kind, made when the kind is first asked for. */
 export class Recordings {
   private readonly players = new Map<RecordedId, TakePlayer>();
+  private readonly voices = new Map<VoiceId, TakePlayer>();
 
   constructor(private readonly context: BaseAudioContext) {}
+
+  /** The player of a voice; none while it has no recording. */
+  voice(id: VoiceId): TakePlayer | undefined {
+    const set = VOICES[id];
+    let player = this.voices.get(id);
+    if (!player && set) this.voices.set(id, (player = new TakePlayer(this.context, set)));
+    return player;
+  }
 
   of(id: RecordedId): TakePlayer {
     let player = this.players.get(id);

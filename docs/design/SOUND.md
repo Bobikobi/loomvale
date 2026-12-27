@@ -112,11 +112,19 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a tree coming down, a stone splitting | 5 | 30 | a tree or stone gives |
 | axe, pick, hammer | 4 | 24 | iron on wood or stone |
 | a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
+| a roe's fawn | 4 | 28 | a fawn, thin and shrill |
+| the owl | 4 | 26 | a hoot over quiet night |
+| a crow | 3 | 22 | a harsh, loud caw |
+| a woodpecker | 3 | 20 | a beak on hollow wood |
+| a dove | 2.5 | 17 | low and soft, carries |
+| an unseen songbird | 2.5 | 15 | small, but sings from height |
 | the camp's fire, the town's | 2 | 14 | logs, a camp around it |
 | a large stone into water | 2 | 14 | a heavy stone into water |
 | frogs | 2 | 13 | small but shrill, many |
 | a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
 | birds lifting | 2 | 12 | three birds at once |
+| a sparrow | 1.5 | 10 | a thin chirp, near ground |
+| the crickets of the night | 2 | 10 | tiny but shrill, many |
 | a wolf's landing | 2 | 10 | paws on soft ground |
 | a brook, up to 2 tiles wide | 1.5 | 8 | narrow water over stones |
 | a fire the player kindles | 1.5 | 8 | a few sticks burning |
@@ -125,16 +133,19 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | the ruin's whisper | 1.5 | 8 | a secret, found close |
 | a fish rising, a small stone into water | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
+| the insects at noon | 1.5 | 6 | a hum in the grass |
+| a hare running | 1 | 6 | a thump, light paws |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
 | the float of a line | 1 | 5 | a cork on the water |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
+| the cat in the shop | 1 | 3 | a small cat, asleep |
 
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
 - **Highs**: they go little by little, from 14 kHz where the sound stops being whole to 1.2 kHz where it is gone. The edge of the view changes nothing.
 - **Side**: one rule, `sideOf`: in the middle beside her, toward its side as it is farther, never in one ear alone. Distance is as the crow flies.
 - **Walls**: in a house, what happens outside keeps half its level and nothing over 1300 Hz; thunder keeps 0.4. Fires and water outside are silent there. The room's own fire is never quite gone within its four walls.
 - **Thunder** goes by metres, 50 to 2200, and is heard everywhere.
-- **No place** (`NO_PLACE`, each with its reason): rain, wind, songbirds, owl, insects, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
+- **No place** (`NO_PLACE`, each with its reason): rain, wind, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
 
 `game/test/audio/distance.test.ts` holds it: an effect without a row does not compile, nearer is never quieter, past its end a sound is silent, and the loud carry further than the soft. The howl's end is also `howl_tiles` in the params, and a test keeps the two equal.
 
@@ -156,6 +167,10 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | `coin` | 6 | 3 | 3 |
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
+
+**Every voice of the land comes from somewhere** (26.12). A bird that is not drawn (songbird, owl, later a dove and a woodpecker) keeps a tree of its own (27.12, `game/src/audio/singers.ts`): the map's trees are shared out among grounds of 12 tiles (an owl's: 24), one bird a ground, and it sings from one tree for a spell of 1 to 3 minutes (an owl 1.5 to 4.5), then from another tree of its ground. The tree, the bird and whether it sings at all come from the map's seed and the clock, so two players hear the same bird from the same tree; the tree is picked as a spell begins and at no other look. At most three small birds and one owl are heard at once, more of them sing at dawn than at noon, and none begins a call with her under its tree. While any call sounds, its level, its side and its highs follow her walk, four times a second. All its numbers are start values (OPEN). Crickets and insects are heard from the nearest meadow and fade as she walks out of the grass. An animal that is drawn is heard from where it is drawn (`game/src/audio/wild-calls.ts`): the sparrow, the crow and the roe call at uneven times in hours of their own, and those and the hare are heard when they run or lift off, once for all that go together. At most two of them call within two seconds, a wolf near silences the calls, and an animal out of reach is not looked at. The cat on the counter of Pell's shop purrs a while and then lies still, heard only close by. A voice is silent until its recording is approved: it is then one row in `VOICES` (`game/src/audio/recorded.ts`).
+
+**The voices that are recordings** (26.12): the owl (four takes), the songbirds (three), the frogs, the crickets and the fawn (two each), the crow (six), the sparrow (six, the quiet chirps alone), the hare's thump (two) and the cat's purr (one loop in two halves) in `VOICES`, and the wolf's howl (three), snarl (five) and warning growl (one) in `RECORDED`. Of the snarls the fifth, the owner's pick, comes about every second leap (`lastOften`), at the measured loudness of the other four. A growl and a snarl warn, so the rain gives way under them by 4 dB for their length, and in a heavy rain they are up to 7 dB louder (`threat.ts`, start values): beside the player at least 3 dB over the rain between 200 and 2000 Hz. Each file is asked for when its voice may soon be heard, and the owl, the frogs, the crickets and the wolf are made by code until it has come; a bird of the trees is silent until then. The frogs stand level with the crickets (27.12): the loudest 50 ms of a call is near -35 dB A-weighted at the speaker, 14 dB over the made frogs the owner found too soft and 7 to 8 dB under the owl. The woodpecker, the dove, and the running and lifting off of the animals have no recording yet and are silent. No recording is asked for before the player wakes (`game/test/audio/before-the-wake.test.ts`).
 
 **What falls silent at night** (24.12, `NightHush` in `game/src/audio/nature-schedule.ts`, both doors). A step within 4 tiles of the water silences the frogs until 3 s after the last one: the player stands still, or has gone. A wolf that is out within 6 tiles silences the frogs, the owl and the crickets until it has been farther for 4 s. Out in about 1 s, back in about 2.5. The wolf's eyes are its visible twin (G27).
 
@@ -211,14 +226,16 @@ The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 - **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain's hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26). The rain is a recording now, three of them on one scale (`game/src/audio/rain.ts`).
 - **A wolf nearby breaks a recorded twig** now and then (27.12), and its paws make no sound: no recording of one is at hand. Its howl and its growl stay.
 - **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
+- **Every recorded take of `recorded.ts` is measured** by `game/test/audio/measure-takes.ts`, run by hand after a file is added or changed (it needs ffmpeg), and `takes-watch.test.ts` holds its numbers to the same bars; a file that changed without new numbers turns the test red. Four are let in by name, each approved by the owner by ear: the howl, the growl and the fifth snarl are one held note by nature, and the quiet sparrows live in the band that is called harsh. The name frees each of its own mark and of no other.
 
 | Mark | When | Where the bar comes from |
 |---|---|---|
 | NOISE | a steady line 12 dB over its neighbours for 3 s | the hums taken out on 26.12: 55 Hz at night, 43 Hz by the ruins |
 | NOISE | 1.2 s or more without a fall of 12 dB, noise 0.5 or more, and octaves that move less than 2.5 times what still noise moves by chance (1.8 for the recorded rain alone) | the game's own: wind 1.1, rain 1.0, river 1.6, leaves 2.1, hush 2.2 against 12 and more for its thunder |
+| DRONE | in a take of 1 s or more, a tone 6 dB over its neighbours that never falls lower than 25 dB under the take | the frog take the owner refused on 26.12 read -22 dB, the nearest approved call -27 |
 | HARSH | half the energy or more in 2 to 5 kHz, noise 0.3 or more, over -45 dB | 26 recordings of a real fire: 0 to 34% there |
 
-The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth, water and calls still rest on the game's own sounds, and move when real recordings of those are measured.
+The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth and water still rest on the game's own sounds, and move when real recordings of those are measured.
 
 ### 1.7 Every drawn thing answers (26.12)
 
