@@ -10,7 +10,7 @@
  * A scene is refused when the middle of the view is not at its place (`viewFault`), before its frames and after them: the counts are of what the view holds, so a view left at the waking
  * place counts that place under every scene's name. It is refused too when the land in the view is not all loaded (`landIn`, `GROUND_IN`): bare land draws less.
  *
- * The frames count only once the page makes nothing ahead any more (`madeAhead`): for some 435 standing frames after the land has settled it makes the see-through masks' textures, each with its
+ * The frames count only once the page makes nothing ahead any more (`madeAhead`): for some hundreds of standing frames after the land has settled it makes the see-through masks' textures, each with its
  * framebuffer, so a count taken inside them read 283 to 304 framebuffers per 1000 frames in every scene, whatever the scene did (27.12).
  *
  * The clock is stepped from the scene's first frame on, so its land, hour and light come in by stepping (`until`), not by waiting for the page's own frames.
@@ -95,8 +95,7 @@ async function drain(page: Pick<Page, 'eval'>): Promise<number> {
 export const AHEAD_STEPS = 1200;
 export const AHEAD_BEAT = 30;
 /**
- * The page still makes things ahead, a framebuffer at a time, while she stands: the filters' sizes (`stepPoolWarm`), then the see-through masks' textures (`stepSeeTexWarm`, one in three frames, about 435
- * frames in the valley). A list not made yet counts as work to come, unless its hold is on; a build that knows no such list has none.
+ * The page still makes things ahead, a framebuffer at a time, while she stands: the filters' sizes (`stepPoolWarm`), then the see-through masks' textures (`stepSeeTexWarm`, one in three frames). A list not made yet counts as work to come, unless its hold is on; a build that knows no such list has none.
  */
 export const MAKING_AHEAD = `(() => { const P = window.__painted; const on = (step, list, hold) => typeof P[step] === 'function' && !P.hold.has(hold) && (P[list] === undefined || P[list].length > 0); return on('stepPoolWarm', 'warmQ', 'nowarm4c') || on('stepSeeTexWarm', 'seeTexQ', 'noseetex'); })()`;
 /** Steps until nothing is made ahead any more, so the framebuffers counted are the scene's own and not the opening's. Returns the steps taken; a page still at it after `AHEAD_STEPS` is a fault. */
