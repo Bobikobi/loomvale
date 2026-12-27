@@ -89,14 +89,15 @@ export const AREA_NAV: readonly NavItem[] = [
  * The side menu's groups and the phone bar's places for what there is today: a list with nothing in it has no entry (its page
  * still answers a direct address). The bar holds one of the two lists, the tasks before the gaps.
  */
-export function placesFor(gaps: number, tasks: number): { groups: { title: string; keys: NavKey[] }[]; tabs: NavKey[] } {
+export function placesFor(gaps: number, tasks: number, current?: NavKey): { groups: { title: string; keys: NavKey[] }[]; tabs: NavKey[] } {
   const lists: NavKey[] = [...(tasks > 0 ? (['ready'] as const) : []), ...(gaps > 0 ? (['missing'] as const) : [])];
   return {
     groups: [
       { title: 'Explore', keys: ['feed', 'world', ...lists] },
       { title: 'Help', keys: ['guides', 'start'] },
     ],
-    tabs: ['feed', 'world', ...lists.slice(0, 1), 'guides', 'start', 'join'],
+    // the bar marks where the reader is: the list they are on takes the place, also an empty one opened by its address
+    tabs: ['feed', 'world', ...(current === 'ready' || current === 'missing' ? [current] : lists.slice(0, 1)), 'guides', 'start', 'join'],
   };
 }
 

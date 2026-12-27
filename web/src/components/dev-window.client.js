@@ -7,6 +7,24 @@
   var win = document.querySelector('[data-dev-window]');
   // a browser without the dialog keeps the doors as the plain links they are
   if (!win || typeof win.showModal !== 'function') return;
+  // a line under the page, where the page has one
+  var say = function (words) {
+    var note = document.querySelector('[data-t="toast"]');
+    if (!note) return;
+    note.textContent = words;
+    note.hidden = false;
+    setTimeout(function () {
+      note.hidden = true;
+    }, 6000);
+  };
+  // signed in, but pressed before the page's script had made the control a button: press it again once it has
+  var again = function (door, tries) {
+    if (door.getAttribute('role') === 'button') return door.click();
+    if (!tries) return say('That did not work. Reload the page and try again.');
+    setTimeout(function () {
+      again(door, tries - 1);
+    }, 250);
+  };
   var doors = Array.prototype.slice.call(document.querySelectorAll('[data-dev-door]'));
   var opener = doors[0];
   var asking = false;
@@ -35,14 +53,7 @@
       e.preventDefault();
       // a task someone holds opens nothing
       if (door.getAttribute('aria-disabled') === 'true') {
-        var note = document.querySelector('[data-t="toast"]');
-        if (note) {
-          note.textContent = 'Someone has this one.';
-          note.hidden = false;
-          setTimeout(function () {
-            note.hidden = true;
-          }, 6000);
-        }
+        say('Someone has this one.');
         return;
       }
       if (asking) return;
@@ -62,8 +73,9 @@
           door.removeAttribute('aria-busy');
           var row = door.closest ? door.closest('[data-item]') : null;
           if (me && me.signedIn) {
-            // on an item the reader stays: the page's script is about to make it a button
-            if (!row) location.assign(door.getAttribute('data-dev-door') || '/developers/');
+            // on an item the reader stays where they are
+            if (row) again(door, 20);
+            else location.assign(door.getAttribute('data-dev-door') || '/developers/');
             return;
           }
           if (win.getAttribute('data-from') === 'area') comeBack(door, row);

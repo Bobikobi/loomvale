@@ -51,6 +51,8 @@ describe('the area\'s places', () => {
     const both = placesFor(3, 2);
     expect(both.groups[0]!.keys).toEqual(['feed', 'world', 'ready', 'missing']);
     expect(both.tabs).toEqual(['feed', 'world', 'ready', 'guides', 'start', 'join']);
+    expect(placesFor(3, 2, 'missing').tabs).toContain('missing');
+    expect(placesFor(0, 0, 'ready').tabs).toContain('ready');
     expect(both.groups.flatMap((g) => g.keys)).toEqual(expect.arrayContaining(both.tabs.filter((k) => k !== 'join')));
   });
   it('give every row an id a sign-in can come back to', () => {

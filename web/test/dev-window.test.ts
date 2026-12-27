@@ -19,6 +19,7 @@ class El {
   readonly attrs: Record<string, string> = {};
   private on: Record<string, Listener[]> = {};
   child: El | null = null;
+  click: () => unknown = () => undefined;
   row: { id: string } | null = null;
   closest(_sel: string): { id: string } | null {
     return this.row;
@@ -104,7 +105,10 @@ async function page(opts: { me?: unknown; meFails?: boolean; search?: string; ar
   const location = { search: opts.search ?? '', pathname: opts.area ? '/developers/' : '/', hash: '', assign: (to: string) => gone.push(to) };
   const history = { replaceState: (_s: unknown, _t: string, to: string) => replaced.push(to) };
   new Function('document', 'fetch', 'URLSearchParams', 'location', 'history', 'AbortSignal', windowSrc)(document, fetchFake, URLSearchParams, location, history, AbortSignal);
-  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const settle = async () => {
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    if (!vi.isFakeTimers()) await new Promise((r) => setTimeout(r, 0));
+  };
   return { win, doors, asked, gone, replaced, settle };
 }
 
@@ -227,6 +231,25 @@ describe('a press in the area that needs an account', () => {
     await p.settle();
     expect(p.gone).toEqual(['/developers/me/']);
     expect(p.win.open).toBe(false);
+  });
+
+  it('presses the control again once the page has made it a button, when pressed too early', async () => {
+    vi.useFakeTimers();
+    try {
+      const early = door('', 'i-pr-3');
+      let again = 0;
+      early.click = () => (again += 1);
+      const p = await page({ area: true, me: { signedIn: true, open: [] }, doors: [early] });
+      early.fire('click');
+      await vi.advanceTimersByTimeAsync(300);
+      expect(again).toBe(0);
+      early.attrs['role'] = 'button';
+      await vi.advanceTimersByTimeAsync(300);
+      expect(again).toBe(1);
+      expect(p.win.open).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps out of the way of a press the page already answers: a button, a link to the account, a task someone holds', async () => {

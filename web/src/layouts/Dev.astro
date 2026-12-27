@@ -26,7 +26,7 @@ interface Props {
 }
 const { title, description, current, frame = 'menu' } = Astro.props;
 const places = Object.fromEntries(AREA_NAV.map((n) => [n.key, n]));
-const { groups, tabs } = placesFor(hub.gaps?.length ?? 0, hub.tasks?.length ?? 0);
+const { groups, tabs } = placesFor(hub.gaps?.length ?? 0, hub.tasks?.length ?? 0, current);
 const site = Astro.site ?? new URL('https://loomvale.vercel.app');
 const canonical = new URL(Astro.url.pathname, site).href;
 const { source, built_at } = hub;

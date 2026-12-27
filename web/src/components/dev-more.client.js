@@ -13,10 +13,12 @@
     });
   };
   var shown = (history.state && history.state.shown) || STEP;
-  var at = location.hash ? rows().map(function (li) { return li.id; }).indexOf(location.hash.slice(1)) : -1;
-  if (at >= shown) shown = at + 1;
+  var wanted = location.hash.slice(1);
   var paint = function () {
     var all = rows();
+    // the row asked for stays shown, also when players' entries arrive above it and push it down
+    var at = wanted ? all.map(function (li) { return li.id; }).indexOf(wanted) : -1;
+    if (at >= shown) shown = at + 1;
     all.forEach(function (li, i) {
       li.classList.toggle('later', i >= shown);
     });
