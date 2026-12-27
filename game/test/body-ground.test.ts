@@ -17,7 +17,9 @@ import { type Disc, type Open, Walker, boxFree } from '../src/walking';
 
 const b: Bundle = loadBundle();
 const walkable = makeWalkable(b, true);
+const began = performance.now();
 const ground = bodyGroundOf(b, walkable);
+const firstMs = performance.now() - began;
 const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
 if (!started.ok) throw new Error(started.error);
 const down = started.state;
@@ -157,6 +159,17 @@ describe('the ground her body walks on that the map calls shut', () => {
     }, [9 * 64 + 40, 9 * 64 + 32], [1, 0], 0.17, 400);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
+  });
+
+  test('a body on a cut tile that is told on neither of its sides is told again in no time', () => {
+    let worst = 0;
+    for (const [x, y] of cuts as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && Math.max(Math.abs(ax - x), Math.abs(ay - y)) === 3)) {
+      const t = performance.now();
+      for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
+      worst = Math.max(worst, (performance.now() - t) / 20);
+    }
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${worst.toFixed(3)} ms at the worst`);
+    expect(worst).toBeLessThan(0.5);
   });
 
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {
