@@ -1,5 +1,5 @@
 /**
- * The windows' motion trial (`?winmotion=a|b`, ui/window-motion.ts): off, the page is today's; under reduced motion nothing runs;
+ * How the windows move (ui/window-motion.ts): an open window at rest has nothing of it left; under reduced motion nothing runs;
  * no input waits for an opening; and opening and closing fast leaves one window and nothing behind.
  */
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { openBag, openSkills } from '../src/ui/panels';
-import { layersOf, lightKeys, piecesOf, TIMING, variantOf } from '../src/ui/window-motion';
+import { holes, layersOf, passKeys, piecesOf, TIMING } from '../src/ui/window-motion';
 import { openGame, openPage, page, PageElement } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -21,52 +21,40 @@ const AFTER = {
   backgroundPosition: '50% 2px, 0% 0%, 0% 0%, 0% 100%, 100% 0%',
   backgroundRepeat: 'no-repeat, no-repeat, repeat-x, repeat-x, repeat-y',
 };
-const animate = vi.fn(() => ({ onfinish: null }));
+const cancel = vi.fn();
+const animate = vi.fn(() => ({ cancel }));
+const watchers = new Set<object>();
+class Watch {
+  observe() { watchers.add(this); }
+  disconnect() { watchers.delete(this); }
+}
 
-function start(search: string, reduced = false) {
+function start(reduced = false) {
   openPage();
-  (page.win.location as { search: string }).search = search;
+  vi.stubGlobal('ResizeObserver', Watch);
   vi.stubGlobal('getComputedStyle', (_: unknown, pseudo?: string) => (pseudo ? AFTER : { position: 'static' }));
   if (reduced) (page.doc as unknown as { documentElement: PageElement }).documentElement.dataset.motion = 'reduced';
   return openGame(bundle).ui;
 }
 
 const all = (selector: string) => page.body.querySelectorAll(selector);
-const rootData = () => (page.doc as unknown as { documentElement: PageElement }).documentElement.dataset;
 const motionNodes = () => all('.wm-frame, .wm-light, .wm-leaving, .wm-building, .wm-rim, .wm-card-leaving');
 const settle = () => vi.advanceTimersByTimeAsync(1000);
 
 beforeEach(() => {
   vi.useFakeTimers();
   animate.mockClear();
+  cancel.mockClear();
+  watchers.clear();
   (PageElement.prototype as unknown as { animate: unknown }).animate = animate;
   Object.assign(PageElement.prototype, { cloneNode(this: PageElement) { const c = new PageElement(this.tagName); c.className = this.className; return c; } });
 });
 afterEach(() => { delete app.session; delete app.world; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-describe('the switch', () => {
-  it('reads a and b and nothing else', () => {
-    expect([variantOf('?winmotion=a'), variantOf('?x=1&winmotion=b'), variantOf('?winmotion=c'), variantOf('')]).toEqual(['a', 'b', undefined, undefined]);
-  });
-
-  it('off, adds no node and no mark, and a closed window is gone at once', async () => {
-    const ui = start('');
-    openBag(ui);
-    await settle();
-    expect(motionNodes()).toEqual([]);
-    expect(rootData().winmotion).toBeUndefined();
-    ui.closeAll();
-    expect(all('.panel')).toEqual([]);
-    expect(animate).not.toHaveBeenCalled();
-  });
-
-  it('keeps every style rule behind the page mark, and every movement behind both ways of asking for less motion', () => {
+describe('the stylesheet', () => {
+  it('keeps every movement behind both ways of asking for less motion', () => {
     const css = readFileSync(new URL('../src/ui/window-motion.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const rules = css.replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
-    for (const [, selector] of rules.matchAll(/([^{};]+)\{/g)) {
-      if (selector!.trim().startsWith('@media')) continue;
-      for (const one of layersOf(selector!)) expect(one).toMatch(/^:root\[data-winmotion/);
-    }
     const from = rules.indexOf('@media (prefers-reduced-motion: no-preference)');
     let depth = 0, to = rules.indexOf('{', from);
     do { depth += rules[to] === '{' ? 1 : rules[to] === '}' ? -1 : 0; to++; } while (depth > 0);
@@ -79,22 +67,46 @@ describe('the switch', () => {
   });
 });
 
-describe.each(['a', 'b'] as const)('direction %s', (v) => {
-  it('dresses the frame while it opens, then keeps only the light', async () => {
-    const ui = start(`?winmotion=${v}`);
+describe('a window', () => {
+  it('dresses the frame while it opens, lets one light pass, then rests with nothing left', async () => {
+    const ui = start();
     openBag(ui);
     await vi.advanceTimersByTimeAsync(0);
     expect(all('.wm-frame')).toHaveLength(1);
     expect(all('.wm-building')).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(TIMING[v].open);
+    await vi.advanceTimersByTimeAsync(TIMING.open);
     expect(all('.wm-frame, .wm-building')).toEqual([]);
     expect(all('.wm-light')).toHaveLength(1);
-    // four edges and the crest
-    expect(animate).toHaveBeenCalledTimes(5);
+    // the glint and the crest, once each
+    expect(animate).toHaveBeenCalledTimes(2);
+    for (const [, timing] of animate.mock.calls as unknown as [unknown, KeyframeAnimationOptions][]) {
+      expect(timing.iterations ?? 1).toBe(1);
+      expect(Number(timing.delay) + Number(timing.duration)).toBe(TIMING.light);
+    }
+    await vi.advanceTimersByTimeAsync(TIMING.light - TIMING.open);
+    expect(motionNodes()).toEqual([]);
+    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(watchers.size).toBe(0);
+  });
+
+  it('takes the light and its watcher along when it closes, or another opens, before the pass is over', async () => {
+    const ui = start();
+    for (const next of [() => ui.closeAll(), () => { ui.handle('journal'); }]) {
+      openBag(ui);
+      await vi.advanceTimersByTimeAsync(TIMING.open + 100);
+      expect(watchers.size).toBe(1);
+      next();
+      expect(watchers.size).toBe(0);
+      expect(all('.wm-light')).toEqual([]);
+      ui.closeAll();
+      await settle();
+      await settle();
+      expect(motionNodes()).toEqual([]);
+    }
   });
 
   it('takes a key at once, in the middle of the opening', async () => {
-    const ui = start(`?winmotion=${v}`);
+    const ui = start();
     openBag(ui);
     await vi.advanceTimersByTimeAsync(20);
     expect(all('.wm-frame')).toHaveLength(1);
@@ -103,16 +115,16 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
   });
 
   it('closed while still opening, keeps the drawn frame off until it is gone', async () => {
-    const ui = start(`?winmotion=${v}`);
+    const ui = start();
     openBag(ui);
-    await vi.advanceTimersByTimeAsync(TIMING[v].open - 20);
+    await vi.advanceTimersByTimeAsync(TIMING.open - 20);
     ui.closeAll();
     await vi.advanceTimersByTimeAsync(40);
     expect(all('.wm-leaving .wm-building')).toHaveLength(1);
   });
 
   it('closed before it was dressed, dresses nothing late', async () => {
-    const ui = start(`?winmotion=${v}`);
+    const ui = start();
     openBag(ui);
     ui.closeAll();
     await vi.advanceTimersByTimeAsync(0);
@@ -120,7 +132,7 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
   });
 
   it('opens and closes ten times fast and leaves one window, then none', async () => {
-    const ui = start(`?winmotion=${v}`);
+    const ui = start();
     for (let i = 0; i < 10; i++) {
       openBag(ui);
       await vi.advanceTimersByTimeAsync(10);
@@ -131,14 +143,16 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
     await settle();
     expect(all('.panel.ui-window')).toHaveLength(1);
     expect(all('.wm-leaving, .wm-frame, .wm-building')).toEqual([]);
-    expect(all('.wm-light')).toHaveLength(1);
+    await settle();
+    expect(motionNodes()).toEqual([]);
+    expect(watchers.size).toBe(0);
     ui.closeAll();
     await settle();
     expect(all('.panel.ui-window, .wm-leaving, .wm-light')).toEqual([]);
   });
 
   it('lets a closed window leave as no layer of the page, and drops it when another opens', async () => {
-    const ui = start(`?winmotion=${v}`);
+    const ui = start();
     openBag(ui);
     await settle();
     ui.closeAll();
@@ -150,7 +164,7 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
   });
 
   it('under reduced motion builds nothing and closes at once', async () => {
-    const ui = start(`?winmotion=${v}`, true);
+    const ui = start(true);
     openBag(ui);
     await vi.advanceTimersByTimeAsync(0);
     expect(motionNodes()).toEqual([]);
@@ -159,15 +173,25 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it('runs the light round the edge in order, without a seam', () => {
-    const { edges, crest, duration } = lightKeys(v, 500, 1000);
-    expect(duration).toBe(TIMING[v].period);
-    expect(edges).toHaveLength(4);
-    for (const keys of [...edges, crest]) {
-      expect(keys[0]!.offset).toBe(0);
-      expect(keys.at(-1)!.offset).toBe(1);
-      expect(keys.at(-1)!.opacity).toBe(v === 'a' ? 0 : keys[0]!.opacity);
+  it('sends the light from one end of the top to the other, dark at both, and the crest shines in the middle', () => {
+    for (const w of [300, 1920]) {
+      const { glint, crest } = passKeys(w);
+      expect(glint[0]).toMatchObject({ offset: 0, opacity: 0, transform: 'translateX(-75px)' });
+      expect(glint.at(-1)).toMatchObject({ offset: 1, opacity: 0, transform: `translateX(${w + 75}px)` });
+      const offsets = crest.map((k) => Number(k.offset));
+      expect(offsets).toEqual([...offsets].sort((x, y) => x - y));
+      expect(crest.find((k) => k.opacity === 1)!.offset).toBe(0.5);
     }
+  });
+
+  it('leaves a hole in the light where the name and the close button stand', () => {
+    const at = { left: 10, top: 20 } as DOMRect;
+    const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+    expect(holes([], at)).toBe('');
+    expect(holes([box(0, 0, 0, 0)], at)).toBe('');
+    const cut = holes([box(110, 20, 50, 30), box(310, 20, 48, 48)], at);
+    expect(cut).toContain('100px 0px, 150px 0px, 150px 30px, 100px 30px, 100px 0px');
+    expect(cut).toContain('300px 0px, 348px 0px, 348px 48px, 300px 48px, 300px 0px');
   });
 });
 
