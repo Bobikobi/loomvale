@@ -37,7 +37,7 @@ const over = (p: readonly number[], q: readonly number[]): boolean =>
   wall.slice(1).some((to, i) => turn(p, q, wall[i]!) !== turn(p, q, to) && turn(wall[i]!, to, p) !== turn(wall[i]!, to, q));
 
 const OUT: readonly Tile[] = [[11, 6], [12, 6], [11, 7], [11, 8], [12, 8], [11, 9], [12, 9], [11, 10]];
-const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [14, 9], [15, 9], [16, 9]];
+const IN: readonly Tile[] = [[13, 7], [14, 7], [15, 7], [14, 8], [15, 8], [15, 9], [16, 9]];
 const has = (all: readonly Tile[], t: readonly number[]): boolean => all.some(([x, y]) => x === t[0] && y === t[1]);
 
 describe('the town wall at its west corner', () => {
@@ -50,25 +50,26 @@ describe('the town wall at its west corner', () => {
   });
 
   test('Maru answers from the tile before him, and not from two away', () => {
-    const quest = Object.values(b.quests).find((q) => q.giver === 'core/elder')!;
-    const asked = (at: Tile): string => {
-      const r = step(b, { ...state, player: { ...state.player, at } }, { t: 'accept', quest: quest.id, at }, 0);
+    const asked = (quest: string, at: Tile): string => {
+      const r = step(b, { ...state, player: { ...state.player, at } }, { t: 'accept', quest, at }, 0);
       return r.ok ? '' : r.error;
     };
-    expect(asked([12, 8])).not.toMatch(/far/);
-    expect(asked([12, 9])).toMatch(/far/);
+    const his = Object.values(b.quests).filter((q) => q.giver === 'core/elder').map((q) => q.id);
+    const far = his.filter((id) => /far|closer/.test(asked(id, [12, 9])));
+    expect(far.length, his.map((id) => asked(id, [12, 9])).join(' / ')).toBeGreaterThan(0);
+    for (const id of far) expect(asked(id, [12, 8]), id).not.toMatch(/far|closer/);
   });
 
   test('his door is walked to by 14,8, 14,7 and 13,7, by tiles and by held keys', () => {
     expect(walkDistance(b, state, [14, 8], [13, 7], 2)).toBe(2);
     expect(open(13, 8)).toBe(false);
     const w = new Walker();
-    [w.x, w.y] = [14.5 * ART_PX, 8.5 * ART_PX];
+    [w.x, w.y] = [15.5 * ART_PX, 7.5 * ART_PX];
     const hold = (way: readonly [-1 | 0 | 1, -1 | 0 | 1], done: () => boolean): void => {
       for (let f = 0; f < 240 && !done(); f++) w.frame(way, 1000 / 60, LIGHT_STEP_MS, walk, discs);
       expect(done(), `${way} is stopped at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBe(true);
     };
-    hold([0, -1], () => w.y < 7.5 * ART_PX);
+    // past the shed, which fills 14,8 up to its wall
     hold([-1, 0], () => w.x < 13.5 * ART_PX);
     // as far up as the shut row lets her box: the threshold of the door in 13,6
     hold([0, -1], () => w.y < 7 * ART_PX + 16);
@@ -118,24 +119,29 @@ describe('the town wall at its west corner', () => {
           const on: Tile = [Math.floor(w.x / ART_PX), Math.floor(w.y / ART_PX)];
           if (on[0] === 13 && on[1] === 8) onCut++;
         }
-        const far = Math.hypot(...way);
-        if (!far) continue;
-        // a jump from the run, and one from standing, both from where she is; neither is taken, each is judged
-        const shut = (): boolean => false;
-        const g: FlightGround = { tile: told, rule: flights, air, walk, land: (x, y) => open(x, y), shut, discs };
-        const from = [w.x, w.y] as const;
-        const flown = planFlight(g, from, [way[0] / far, way[1] / far], ART_PX / stepMs, b.params.jump.air_ms);
+      }
+    }
+    // every place on a grid, pressed the eight ways out of a walk and a run and the four ways from standing: none is taken, each landing is judged
+    for (let x = 11 * ART_PX; x < 17 * ART_PX; x += 6) for (let y = 6 * ART_PX; y < 11 * ART_PX; y += 6) {
+      if (!boxFree(x, y, walk, discs)) continue;
+      const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+      for (const told of ground.beside(on[0], on[1]) ?? [on]) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
+        const far = Math.hypot(dx, dy);
+        // of a tile the wall runs through, the tiles told on her own side
+        if (!far || over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
+        const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs };
+        const landed: (readonly [number, number] | undefined)[] = [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8].map((ms) => planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to);
+        const hop: Tile = [told[0] + dx, told[1] + dy];
+        if (far === 1 && open(hop[0], hop[1]) && jumpRule(b)(told, hop).ok) landed.push(hopLanding(g, [x, y], [dx, dy], hop));
         pressed++;
-        const hop = way[0] !== 0 && way[1] !== 0 ? undefined : ([told[0] + way[0], told[1] + way[1]] as Tile);
-        const stood = hop && open(hop[0], hop[1]) && jumpRule(b)(told, hop).ok ? hopLanding(g, from, way, hop) : undefined;
-        for (const to of [flown?.to, stood]) if (to) {
+        for (const to of landed) if (to) {
           jumped++;
-          if (over(from, to)) crossed.push(`jumped over from ${from.map((n) => n.toFixed())} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
+          if (over([x, y], to)) crossed.push(`jumped over from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
         }
       }
     }
     console.log(`${pressed} jumps pressed, ${jumped} landings, ${onCut} frames on the tile the wall runs through`);
-    expect(crossed.slice(0, 5), `${crossed.length} crossings`).toEqual([]);
+    expect(crossed.slice(0, 12), `${crossed.length} crossings`).toEqual([]);
     expect(jumped).toBeGreaterThan(500);
     expect(onCut).toBeGreaterThan(50);
   });
