@@ -28,9 +28,14 @@ export function townTiles(map: { width: number; height: number }, isTown: (x: nu
   const tiles: [number, number][] = [];
   for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (isTown(x, y)) tiles.push([x, y]);
   const kind = new Uint8Array(map.width * map.height).fill(2);
-  // the nearest two points of two tiles lie (difference - 1) apart on each axis
+  // the nearest two points of two tiles lie (difference - 1) apart on each axis, so only the tiles round each town tile are looked at
   const gap = (d: number): number => Math.max(0, Math.abs(d) - 1);
-  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (tiles.some(([tx, ty]) => Math.hypot(gap(tx - x), gap(ty - y)) < TOWN_FADE.to)) kind[y * map.width + x] = 1;
+  const far = Math.ceil(TOWN_FADE.to);
+  for (const [tx, ty] of tiles) {
+    for (let y = Math.max(0, ty - far); y <= Math.min(map.height - 1, ty + far); y++) {
+      for (let x = Math.max(0, tx - far); x <= Math.min(map.width - 1, tx + far); x++) if (gap(tx - x) ** 2 + gap(ty - y) ** 2 < TOWN_FADE.to ** 2) kind[y * map.width + x] = 1;
+    }
+  }
   for (const [x, y] of tiles) kind[y * map.width + x] = 0;
   return { tiles, width: map.width, kind };
 }

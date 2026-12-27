@@ -1098,6 +1098,8 @@ export class WorldScene extends Phaser.Scene {
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
     this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
+    // made here, behind the loading bar, and not at the first lit body of a played frame
+    this.town = app.painted ? this.readTown() : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -7033,7 +7035,8 @@ export class WorldScene extends Phaser.Scene {
       });
     const reached = bodiesInReach(near, [brief], POOL_ART);
     // a body of the town is no caster (bodyShare): it takes the ground's light, so without this a level's light would show on it
-    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr) > 0), lasting, POOL_ART));
+    const wild = new Set<Phaser.GameObjects.GameObject>(this.wild?.sprites() ?? []);
+    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0), lasting, POOL_ART));
     return reached
       .filter((b) => !lit.has(b))
       // a flip turns the frame about its middle, a negative scale about the origin
@@ -7056,9 +7059,14 @@ export class WorldScene extends Phaser.Scene {
   /** the town's tiles, read once from the map (town-bodies.ts) */
   private town: TownTiles | undefined;
 
-  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She, the animals and a trial's walker walk; the town's people and every thing stand. */
-  private bodyShare(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): number {
-    const walks = spr === this.player || spr === this.walker?.img || (this.wild?.sprites() ?? []).includes(spr as Phaser.GameObjects.Sprite);
+  private readTown(): TownTiles {
+    const b = this.b as Bundle | undefined;
+    return b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : NO_TOWN;
+  }
+
+  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She, the animals (`wild`, asked once by the caller) and a trial's walker walk; the town's people and every thing stand. */
+  private bodyShare(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, wild: ReadonlySet<Phaser.GameObjects.GameObject>): number {
+    const walks = spr === this.player || spr === this.walker?.img || wild.has(spr);
     const [x, y] = this.wild?.flightGround(spr) ?? [spr.x, spr.y];
     return this.shareAt(x, y, !walks);
   }
@@ -7066,9 +7074,7 @@ export class WorldScene extends Phaser.Scene {
   /** The share of its own light a body standing at a world point takes from the pool (town-bodies.ts): none in the town, all of it outside; `?hold=townbodies` lights them all, the before. */
   private shareAt(x: number, y: number, still: boolean): number {
     if (app.painted?.hold.has('townbodies')) return 1;
-    const b = this.b as Bundle | undefined;
-    this.town ??= b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : NO_TOWN;
-    return bodyShare(this.town, x / 16, y / 16, still);
+    return bodyShare((this.town ??= this.readTown()), x / 16, y / 16, still);
   }
 
   private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
@@ -7080,16 +7086,19 @@ export class WorldScene extends Phaser.Scene {
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
     // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
     const people = this.townCasters();
-    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people]);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    const beasts = this.wild?.sprites() ?? [];
+    const wild = new Set<Phaser.GameObjects.GameObject>(beasts);
+    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...beasts, ...people]);
+    for (const spr of [this.player, ...beasts, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
+      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds
+      const share = this.bodyShare(spr, wild);
+      if (share <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
-      const share = this.bodyShare(spr);
-      if (share <= 0) continue;
       bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share });
     }
     const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share }) => {
