@@ -178,7 +178,7 @@ import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
-import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
+import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
@@ -201,7 +201,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
-import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
+import { doorOpensFor, doorTileOf, doorsOf, nearDoor } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -579,6 +579,9 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/** What a walked frame hands to the sound of her steps, kept and written over: it makes no object of its own. */
+const STEPS = { from: { x: 0, y: 0, walked: 0 }, to: { x: 0, y: 0, walked: 0 }, body: { id: 'player', race: '', level: 1 } };
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -728,6 +731,7 @@ export class WorldScene extends Phaser.Scene {
   private rainNow = -1;
   /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
   private rainHeard = -1;
+  private rainStrength = -1;
   private rainHeardAt = -1e9;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
@@ -1256,6 +1260,7 @@ export class WorldScene extends Phaser.Scene {
       sound.crackle(0);
       sound.bed('fire', 0);
       sound.hiss(0);
+      sound.rainOff(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
       this.fightWords.clear();
@@ -3511,6 +3516,7 @@ export class WorldScene extends Phaser.Scene {
     this.resetFireAnswerClocks();
     this.fireside = undefined;
     if (!session.started) {
+      sound.rainOff(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
     }
@@ -3774,6 +3780,10 @@ export class WorldScene extends Phaser.Scene {
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
 
+  /** the walk on screen: the art px of one round of its poses (two steps) and how far they run ahead of the distance walked. A footstep is heard by it (`hearSteps`) */
+  private strideCycle = 2 * ART_PX;
+  private strideAhead = 0;
+
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
 
@@ -3970,6 +3980,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.poseNow = undefined;
+    // an older sheet moves a leg a tile
+    this.strides(2 * ART_PX, 0);
     if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
@@ -3991,11 +4003,16 @@ export class WorldScene extends Phaser.Scene {
           this.poseSeen = held.seen;
         } else this.poseSeen = undefined;
         if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
+        this.strides(found.cycle, walked - this.body.walked);
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
     }
-    if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+    if (info?.stride) {
+      const travel = info.stride.travel_mpx / 1000;
+      this.strides(travel * (info.frames - 1), poseAhead(travel, this.paceMs));
+      return this.faceFrame(undefined, poseFrame(this.body.walked, travel, info.frames, this.paceMs));
+    }
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
@@ -4310,13 +4327,14 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The painted page tells the level of its drops each frame (-1: none, the day's level is heard): the rain bed follows the same eased level the drops are drawn by,
-   * so the sound and the drops rise and fall together. A level not told for half a second (the page stopped stepping) is dropped.
+   * so the sound and the drops rise and fall together. `strength` is that rain on the scale the drops are drawn by, up to the downpour: what the rain sounds like. A level not told for half a second (the page stopped stepping) is dropped.
    */
-  hearRain(level: number): void {
+  hearRain(level: number, strength = level): void {
     this.rainHeard = level;
+    this.rainStrength = strength;
     this.rainHeardAt = this.time.now;
-    if (level >= 0) sound.rain(level, this.room !== undefined);
-    else sound.rainOff(rainAnswer(this.rainNow));
+    if (level >= 0) sound.rain(strength, this.room !== undefined);
+    else sound.rainOff(this.rainNow);
   }
 
   /**
@@ -4505,7 +4523,7 @@ export class WorldScene extends Phaser.Scene {
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature, this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       this.showSignatures(s);
       this.hearPlace(s);
     }
@@ -5237,7 +5255,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceY = (this.body.y - y) / delta;
       this.paceSlow = gait === 'slow_walk';
     }
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
+    const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -5260,8 +5278,30 @@ export class WorldScene extends Phaser.Scene {
     this.gaitNow = this.body.moving ? gait : 'still';
     if (!this.body.moving && !was && !turned && !moved) return;
     this.drawBody();
-    if (this.body.moving) this.walkFrame();
-    else this.faceFrame();
+    if (!this.body.moving) return this.faceFrame();
+    const { strideCycle: cycle, strideAhead: ahead } = this;
+    this.walkFrame();
+    // the same walk goes on from the pose it showed; another sheet (a turn, another gait) is taken up where its own poses stand
+    this.hearSteps(s, x, y, walked + (cycle === this.strideCycle ? ahead : this.strideAhead), pressed, gait);
+  }
+
+  private strides(cycle: number, ahead: number): void {
+    this.strideCycle = cycle;
+    this.strideAhead = ahead;
+  }
+
+  /** This frame's footsteps from (x, y), each as the walk on screen sets a foot down: twice in one round of its poses, whatever the race, the gait and the view. `walked`: where its poses stood. */
+  private hearSteps(s: GameSession, x: number, y: number, walked: number, running: boolean, gait: Gait): void {
+    const { from, to, body } = STEPS;
+    from.x = x;
+    from.y = y;
+    from.walked = walked;
+    to.x = this.body.x;
+    to.y = this.body.y;
+    to.walked = this.body.walked + this.strideAhead;
+    body.race = s.state.player.race;
+    body.level = gait === 'sneak' ? SNEAK_STEP_LEVEL : 1;
+    sound.footsteps(this.b, s.state.player.restored, from, to, ART_PX, running, body, this.strideCycle);
   }
 
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a critical blow. Motion only. */
@@ -5443,6 +5483,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.enterMaze(s);
     this.refreshNodes();
+    // the boards behind a door are asked for on the way to it, so the first step in a room is heard
+    if (nearDoor(this.doors.keys(), x, y)) sound.near('step-wood');
   }
 
   /** A step into a maze from outside shows it from above first (NEXT 9); never while a hunt runs. */
@@ -7443,10 +7485,13 @@ export class WorldScene extends Phaser.Scene {
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
+    if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch'] as const));
+    else if (w.kind === 'dig') sound.near('shovel');
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
+    if (w.kind === 'fish') sound.plopsNear();
   }
 
   /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
@@ -7475,7 +7520,10 @@ export class WorldScene extends Phaser.Scene {
           sound.sfx('tug');
         }
         this.fishing?.phase(w.node, 'reel', this.time.now);
-      } else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
+      } else if (elapsed > FISH_CAST_MS && this.fishing?.phase(w.node, 'wait', this.time.now)) {
+        const spot = placedAt(this.b, w.node);
+        if (spot) sound.sfx('floatplop', { heard: this.heardOnTile([spot.x, spot.y]) });
+      }
       return;
     }
     const beat = beatAt(elapsed, w.ms);
@@ -7495,7 +7543,7 @@ export class WorldScene extends Phaser.Scene {
     const leaving = s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing));
     // a unit that ended with the thing out needs no answer; the fish comes up either way
     if (w.kind === 'fish' && !leaving && this.ready(s, w.node)) {
-      sound.sfx('plop', { gain: 0.8 });
+      sound.sfx('fishout');
       // the fish comes out of the water where the line went in: a ring and a few drops
       const spot = placedAt(this.b, w.node);
       if (spot) this.playMoment({ id: 'fish-catch', at: { on: 'tile', tile: [spot.x, spot.y] } });
@@ -7566,15 +7614,13 @@ export class WorldScene extends Phaser.Scene {
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
     // the axe and the pick are heard by the animals near them; a trowel and a hand are not
     if ((w.kind === 'fell' || w.kind === 'mine') && this.session) this.wild?.blow([inst.x, inst.y], this.session.tick);
-    // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
+    // one sound per blow (SOUND.md section 1.3)
     if (w.kind === 'fell') {
-      // the wood starts to give: a crack under the blows past the middle
-      if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.25 + 0.5 * progress });
-      else sound.sfx('thud', { heard, gain: BLOW_GAIN.thud });
+      sound.sfx('axe', { heard });
       this.burst('fx-chip', x, y, 6);
       if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
-      // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
+      // past the middle the crack is the blow, as the stone starts to give, more chips each time
       if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.2 + 0.4 * progress });
       else sound.sfx('strike', { heard, gain: BLOW_GAIN.strike });
       this.burst('fx-dust', x, y, 5);
@@ -7584,7 +7630,7 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('pluck', { heard, gain: 0.7 });
       this.burst('fx-leaf', x, y - 2, 4);
     } else {
-      sound.sfx('dig', { heard, gain: BLOW_GAIN.dig });
+      sound.sfx('shovel', { heard });
       this.burst('fx-dirt', x, y, 6);
     }
     if (!img) return;
@@ -7615,14 +7661,25 @@ export class WorldScene extends Phaser.Scene {
     if (this.session) this.wild?.noise(tile, this.session.tick);
   }
 
+  /** Whether what is felled stood as a tree: its kind grows up from a sapling; a lying log does not. */
+  private isTree(id: string): boolean {
+    return resourceOf(this.b, id)?.growth !== undefined;
+  }
+
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
   private fall(ghost: Phaser.GameObjects.Sprite, dir: Dir, id: string): void {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.9) * T;
-    sound.sfx('crack', { gain: 0.9, heard: this.heardAt(x, y, 'self', 'fall') });
+    // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
+    const tree = this.isTree(id);
+    const heard = this.heardAt(x, y, 'self', 'fall');
+    if (tree) sound.sfx('treebreak', { heard });
+    else sound.sfx('branch', { heard });
     const land = (): void => {
-      sound.sfx('thud', { heard: this.heardAt(x, y, 'self', 'fall') });
+      const landed = this.heardAt(x, y, 'self', 'fall');
+      if (tree) sound.sfx('treehit', { heard: landed });
+      else sound.sfx('thud', { heard: landed });
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
@@ -7866,7 +7923,9 @@ export class WorldScene extends Phaser.Scene {
     const cycle = this.b.sprites[this.playerFrame(s.facing, 'walk', this.lookOf(s)).key]?.frames;
     if (moving && walk && cycle && poses > 0) {
       // one stride of the walk is one cycle of the carry, however many poses each has
-      frame = poseFrame(this.body.walked, (walk.travel_mpx * (cycle - 1)) / poses / 1000, found.frames, this.paceMs);
+      const round = (walk.travel_mpx * (cycle - 1)) / 1000;
+      frame = poseFrame(this.body.walked, round / poses, found.frames, this.paceMs);
+      this.strides(round, poseAhead(round / poses, this.paceMs));
     }
     this.showPlayer(found.key, frame, found.flip);
     return true;
@@ -8113,6 +8172,7 @@ export class WorldScene extends Phaser.Scene {
       if (thrown?.e !== 'stone_thrown') return;
       const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
+      sound.plopsNear();
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
       const verb = size === 'large' ? 'push' : 'throw';
@@ -8138,9 +8198,15 @@ export class WorldScene extends Phaser.Scene {
         const picture = { ...thrown, size } as const;
         const leaving = at ? { ...picture, hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T } } : picture;
         layer.fly(leaving, this.time.now, (tile, sank) => {
-          sound.sfx('step');
-          if (sank) this.splashAt(tile);
-          else if (RICH.motion) this.dustAt(tile[0], tile[1]);
+          // a stone that strikes an animal is spent, and has no resting tile either: it came down on dry land
+          if (sank && !struck) {
+            if (size === 'large') sound.sfx('boulderplop', { heard: this.heardOnTile(tile) });
+            else sound.sfx('stoneplop', { heard: this.heardOnTile(tile) });
+            this.splashAt(tile);
+          } else {
+            sound.sfx('step');
+            if (RICH.motion) this.dustAt(tile[0], tile[1]);
+          }
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
           this.wild?.noise(tile, s.tick);
           if (struck) this.playMoment({ id: 'game-hit', at: { on: 'tile', tile: struck } });
@@ -8151,6 +8217,11 @@ export class WorldScene extends Phaser.Scene {
       if (release > 0) this.releases.push({ at: due, run: fly });
       else fly();
     });
+  }
+
+  /** How something of the player's own that falls into the water of a tile is heard from where the player stands. */
+  private heardOnTile(tile: Tile): Heard {
+    return this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self');
   }
 
   /** Rings spreading and fading on the water where a stone went under (the timeline is ring.ts's, drawn by the layer). */
@@ -8220,6 +8291,8 @@ export class WorldScene extends Phaser.Scene {
     app.ui.setPrompt('');
     this.rings.hide();
     sound.sfx('latch');
+    // for a game that opens on the doorstep
+    sound.near('step-wood');
     this.entering = true;
     const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
