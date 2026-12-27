@@ -1,5 +1,5 @@
 /**
- * In the town the night pool lights no body (public #1204, the speed of the town at night): the lamps and the windows light the ground, and a figure, a house or a lamp's post takes
+ * In the town the night pool lights only small still things (public #1204, the speed of the town at night): the lamps and the windows light the ground, and a figure, a house or a stall takes
  * the light of the ground under each of its pixels. Outside the town every body is lit by its own relief as before.
  *
  * It is asked of the place a body stands on and never of where the player is, so walking in or out changes nothing on a thing that stands still. A body that walks (her, an animal) goes
@@ -13,6 +13,12 @@
 export const TOWN_FADE = { from: 0, to: 3, steps: 64 } as const;
 /** A thing that stands still is on one side or the other, so nothing of it is worked for a part of its light: the houses at the town's rim stand within this of a town tile. */
 export const TOWN_STANDS = 1.5;
+
+/** At most this wide, art px (one tile): a post, a sign, a barrel, a crate. */
+export const SMALL_WIDE = 64;
+
+/** Whether a standing thing stays lit in the town: it is filled once and kept, a burning lamp shows its glass and a sign its shadow. No house, hut or stall, whatever its width. */
+export const smallThing = (kind: string, wide: number): boolean => wide <= SMALL_WIDE && !/house|hut|stall/.test(kind);
 
 /** The town's tiles, as the kernel names them (isTownTile), and the tiles of the map near enough to one for a distance to matter: anywhere else the answer is known without asking. */
 export interface TownTiles {

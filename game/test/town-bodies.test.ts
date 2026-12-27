@@ -6,7 +6,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
-import { NO_TOWN, TOWN_FADE, TOWN_STANDS, bodyShare, fromTown, sunsAt, townTiles } from '../src/town-bodies';
+import { NO_TOWN, TOWN_FADE, TOWN_STANDS, bodyShare, fromTown, smallThing, sunsAt, townTiles } from '../src/town-bodies';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -94,7 +94,7 @@ function gathered(at: readonly [number, number], lever: boolean, wild?: object):
   const player = standing('her', ...at);
   const post = standing('post', 18.5, 8.9);
   const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
-    b: bundle, player, wild, people: [], kitPosts: new Set([post]), kitCasters: () => [post, standing('stall', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
+    b: bundle, player, wild, people: [], kitSmall: new Set([post]), kitCasters: () => [post, standing('stall', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
     plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
     cameras: { main: { worldView: { x: 0, y: 0, width: 656, height: 560, right: 656, bottom: 560 } } },
   });
@@ -116,11 +116,11 @@ test('an animal at the edge: a flight is asked at its ground, and the pool names
 });
 
 describe('the bodies the scene gives the pool', () => {
-  test('in the town: of the town\'s only the lamp\'s post, steady and bare; the ones outside as before', () => {
+  test('in the town: of the town\'s only the small still thing, steady: no figure, no person, no stall; the ones outside as before', () => {
     expect(names(gathered([18.5, 8.5], true)).sort()).toEqual(['arch', 'her', 'maru', 'post', 'stall', 'tent']);
     const now = gathered([18.5, 8.5], false);
     expect(names(now).sort()).toEqual(['arch', 'post', 'tent']);
-    for (const c of now) expect([c.bare, c.steady]).toEqual(c.key.startsWith('post') ? [true, true] : [undefined, undefined]);
+    for (const c of now) expect(c.steady).toBe(c.key.startsWith('post') ? true : undefined);
   });
 
   test('outside the town each body is given as before, with nothing added', () => {
@@ -156,19 +156,24 @@ function pool() {
   return { p, stamps };
 }
 
-test('a post in the town is lit and stamped, and the pool lays it no shadow: the cast layer keeps it', () => {
+test('small is a post, a sign, a crate; never a house, a hut or a stall', () => {
+  for (const [kind, wide] of [['rock', 19], ['sign', 55], ['crate', 41], ['barrel', 20], ['props/lantern_post', 64]] as const) expect(smallThing(kind, wide), kind).toBe(true);
+  for (const [kind, wide] of [['house', 40], ['hut', 50], ['stall', 57], ['props/house_small', 60], ['well', 65]] as const) expect(smallThing(kind, wide), kind).toBe(false);
+});
+
+test('a small thing of the town is filled once: a second frame with nothing moved fills none, and a flame\'s step neither', () => {
+  const { p } = pool();
+  p.noPieceShade = false;
   const view = { x: 200, y: 60, width: 250, height: 180, right: 450, bottom: 240 } as Phaser.Geom.Rectangle;
-  const light: PoolLight = { x: 18.5 * 16 + 10, y: 8.9 * 16, kind: 'lamp' };
-  const drawn = (bare: boolean) => {
-    const { p, stamps } = pool();
-    p.noPieceShade = false;
-    const post = gathered([18.5, 8.5], false).find((c) => c.key.startsWith('post'))!;
-    p.update(view, [light], { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters: [{ ...post, bare }] });
-    return [stamps.length, p.laid.size];
-  };
-  expect(drawn(true)).toEqual([2, 0]);
-  // the same post as every standing thing outside the town: the pool takes its shadow
-  expect(drawn(false)).toEqual([2, 1]);
+  const at = { x: 18.5 * 16 + 10, y: 8.9 * 16 };
+  const frame = (clock: number) => p.update(view, [{ ...at, kind: 'fire' }], { base: [0.2, 0.2, 0.3], clock, night: 1, casters: gathered([18.5, 8.5], false).filter((c) => c.key.startsWith('post')) });
+  frame(0);
+  const first = p.counters.steadyFill;
+  expect(first).toBe(1);
+  expect(p.laid.size).toBe(1);
+  frame(0);
+  for (let ms = 150; ms <= 1500; ms += 150) frame(ms);
+  expect(p.counters.steadyFill).toBe(first);
 });
 
 test('drawn over the edge and back, her light is laid by her share: no picture jumps', () => {

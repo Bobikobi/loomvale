@@ -83,6 +83,7 @@ import { closedDoors } from './door-leaf';
 import { glassMask, paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
+import { smallThing } from './town-bodies';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitter, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
@@ -2641,9 +2642,9 @@ export class PaintedMount {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
 
-  /** Every scene piece that draws a lamp (pieceIsLamp), for a list made once. */
-  lampPieces(): number[] {
-    return this.scene.objects.map((_, i) => i).filter((i) => this.pieceIsLamp(i));
+  /** Every scene piece small enough to stay lit in the town at night (town-bodies.ts smallThing), for a list made once. */
+  smallPieces(): number[] {
+    return this.scene.objects.flatMap((o, i) => (smallThing(o.kind, o.w) ? [i] : []));
   }
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
