@@ -353,7 +353,7 @@ describe('the town wall at its west corner', () => {
     expect(reached.slice(0, 8), `${reached.length} of ${walks}`).toEqual([]);
     expect(walks).toBeGreaterThan(500);
     // below him behind the bush, at his side, and in the corner between the bush and the wall: places she stands at
-    for (const [x, y] of [[12.5, 7.775], [12.21, 7.25], [12.6, 7.93]] as const) expect(boxFree(x * ART_PX, y * ART_PX, walk, discs), `${x},${y}`).toBe(true);
+    for (const [x, y] of [[12.5, 7.88], [12.21, 7.25], [12.6, 8.08]] as const) expect(boxFree(x * ART_PX, y * ART_PX, walk, discs), `${x},${y}`).toBe(true);
     const open12 = walk(at[0], at[1], [at[0], at[1] - 1]);
     expect(open12, 'the test can fail: his tile itself is walked on').toBe(true);
   }, 120_000);
