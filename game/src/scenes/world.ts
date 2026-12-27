@@ -139,7 +139,7 @@ import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
@@ -6243,7 +6243,7 @@ export class WorldScene extends Phaser.Scene {
       const ly = uy * reach;
       const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
       const px = Math.round((x + 0.5) * T + bx + lx);
-      const py = Math.round(bottom + by + ly);
+      const py = standRow(bottom + by + ly, h.art?.beside === true);
       if (h.art) {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
@@ -6343,8 +6343,8 @@ export class WorldScene extends Phaser.Scene {
       const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
       const near = Math.min(1, Math.max(0, (24 - Math.abs(dx)) / 8));
       const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
-      // and down or up to her own row as it comes in: a run can stop part way between two rows, and the jaws would pass over her head
-      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, -dy * near], this.game.loop.delta);
+      // and down or up to the row of her drawn soles as it comes in (her ground point stands over them): a run can stop part way between two rows, and the jaws would pass over her head
+      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, (feetBelow(this.player) - dy) * near], this.game.loop.delta);
       return art.back;
     }
     // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet
