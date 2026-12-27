@@ -37,8 +37,7 @@ export function setFireStage(rise: FireRise, stage: FireStage, time: number, atL
   rise.since = time;
   rise.rising = false;
   for (const key of KEYS) {
-    if (atLoad || to[key] <= rise.shown[key]) rise.shown[key] = to[key];
-    else rise.rising = true;
+    rise.shown[key] = to[key];
     rise.from[key] = rise.shown[key];
   }
 }
