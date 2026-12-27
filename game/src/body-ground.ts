@@ -120,6 +120,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const tiles = names.tiles.map(([x, y]): Tile => [x!, y!]);
   const cut = names.cut.map(([x, y]): Tile => [x!, y!]);
   const wet = names.wet.map((t) => t.join(','));
+  // an open tile named in both told and cut is never told itself: no step of the map's leads to it, so it is in no ring, its own included
+  const mute = new Set(cut.filter(([x, y]) => comes.has(key(x, y))).map(([x, y]) => key(x, y)));
   const ground: Tile[] = [...tiles, ...cut, ...[...dens.values()].map(({ rect }): Tile => [rect.x, rect.y])];
   /** the open tiles with ground of two heights: shut ground is stepped into whatever stands on it, these only while their own tile is free */
   const open2 = new Set<number>();
@@ -131,13 +133,13 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
     const by = comes.get(key(x, y));
-    const high = land(x, y) && !by && cut.some((t) => same(t, [x, y]));
+    const high = land(x, y) && cut.some((t) => same(t, [x, y]));
     if (land(x, y) && !by && !high) continue;
     // the open tiles round it, on the side that has the more of them; a tile a wall cuts keeps every side
-    const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
+    const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay) && !mute.has(key(ax, ay)));
     if (high) {
       const level = levelAt(b.map, x, y);
-      const mine: Tile[] = [[x, y], ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
+      const mine: Tile[] = [...(by ? [] : [[x, y] as Tile]), ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
       const other = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) !== level);
       const beyond = other.filter(([ax, ay]) => !stairs.has(key(ax, ay)));
       if (!beyond.length) continue;
