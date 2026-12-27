@@ -147,3 +147,25 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
     expect(bare).toEqual([]);
   });
 });
+
+test('one thing leaves: its own feet go, and every other foot of the land is the same object as before', () => {
+  const list = landDiscs(1, OY);
+  const at = (gone: [number, number]) =>
+    list(standingBlocks(blocks, clearedKeys(b.restores, { restored: ['core/old-bridge'], quarried: { [WAY]: gone } })), [scene, () => scene.feet], [trees, () => trees]);
+  // the order from the north, then the one from the south: a foot made anew costs the walker a whole outline in one frame (walking.ts Outline.learn)
+  for (const order of [[[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]]] as [number, number][][]) {
+    for (const [k, gone] of order.slice(1).entries()) {
+      const before = at(order[k]!);
+      const after = at(gone);
+      const stage = stages[gone[0] > 0 ? k : stages.length - 1 - k]!.id;
+      const own = new Set(list({ ...blocks, lines: blocks.lines.filter((l) => l.until === `${WAY}#${stage}`) }));
+      expect(own.size, stage).toBeGreaterThan(0);
+      const had = new Set(before);
+      expect(after.filter((d) => !had.has(d)), `${stage}: a foot made anew`).toEqual([]);
+      const has = new Set(after);
+      const left = before.filter((d) => !has.has(d));
+      expect(left.length, stage).toBe(own.size);
+      expect(left.every((d) => own.has(d)), `${stage}: only its own feet leave`).toBe(true);
+    }
+  }
+});
