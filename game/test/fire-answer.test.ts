@@ -6,6 +6,7 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
+import { FIRE_STAGE_RISE_MS } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
@@ -183,7 +184,7 @@ function scene() {
   const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
   const session = { state, tick: 600 };
   const world = Object.assign(Object.create(WorldScene.prototype), {
-    session, fireAnswers: true, night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
+    session, fireAnswers: true, risingFires: new Set(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
     add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
     cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
@@ -224,6 +225,21 @@ describe('the scene’s fire response', () => {
       world.refreshFires(session);
       expect(asked, `at ${minute}`).toHaveBeenLastCalledWith(fire.spr, lit);
     }
+  });
+
+  it('shows a fire burning at load at once, and raises one lit afterwards from nothing', () => {
+    const { world, fire, session } = scene();
+    expect(fire.stageRise.rising).toBe(false);
+    expect(fire.stageRise.shown.lit).toBe(1);
+    session.state.player.fires[hearth] = { lit: 0, until: 0 };
+    world.refreshFires(session);
+    expect(fire.stageRise.shown.glow).toBe(0);
+    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
+    world.refreshFires(session);
+    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0, 0, 0]);
+    world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
+    expect(fire.light!.strength).toBe(1);
+    expect(world.risingFires.size).toBe(0);
   });
 
   it('keeps an online relight quiet when only the client frame clock has advanced', () => {

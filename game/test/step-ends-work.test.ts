@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import { type Action, type Bundle, type PublicState, type State, makeWalkable, CAMP_SPOTS, OWN_FIRE, placeCarcass, serialize } from '@game/kernel';
 
+import { newFireRise } from '../src/fire-rise';
 import { app } from '../src/app';
 import { T } from '../src/config';
 import { carcassLooks } from '../src/carcass-look';
@@ -442,10 +443,10 @@ describe('the land during work', () => {
     const camp = picture();
     const restored: string[] = [];
     const lain: { id: number; scale: number }[] = [];
-    const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
+    const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', stageRise: newFireRise(), answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
     const none = { refresh() { /* not looked at here */ } };
     const world = Object.assign(r.world, {
-      night: 0, fires: new Map([[OWN_FIRE, own]]), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
+      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
       campCycles: new Map(), embers: new Map(), campGlows: new Map(), campLights: new Map(), restoreArt: new Map(), stormLamps: 0, stormAhead: false,
       tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ }, refreshGlints() { /* not looked at here */ },
       fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,
