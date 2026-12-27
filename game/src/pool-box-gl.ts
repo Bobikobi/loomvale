@@ -223,6 +223,27 @@ export function sameLand(held: Standing, st: Standing, x0: number, y0: number): 
   return true;
 }
 
+/** The land under a box of side `size` at (x0, y0), copied row by row into planes of the box's own (`into`, made when there are none). */
+export function holdLand(into: Standing | undefined, st: Standing, x0: number, y0: number, size: number): Standing {
+  const n = size * size;
+  const h: Standing = into ?? { w: size, h: size, mask: new Uint8Array(n), nx: new Int8Array(n), ny: new Int8Array(n) };
+  const xa = Math.max(0, -x0);
+  const xb = Math.min(size, st.w - x0);
+  const ya = Math.max(0, -y0);
+  const yb = Math.min(size, st.h - y0);
+  if (xa > 0 || ya > 0 || xb < size || yb < size) h.mask.fill(0);
+  if (xb > xa) {
+    for (let y = ya; y < yb; y++) {
+      const from = (y0 + y) * st.w + x0;
+      const to = y * size + xa;
+      h.mask.set(st.mask.subarray(from + xa, from + xb), to);
+      h.nx.set(st.nx.subarray(from + xa, from + xb), to);
+      h.ny.set(st.ny.subarray(from + xa, from + xb), to);
+    }
+  }
+  return h;
+}
+
 const sameTable = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 type Shade = HerShade & { k: number };
@@ -449,28 +470,6 @@ export class BoxGl<T, Target> {
     c.ownSent = true;
   }
 
-  /** The land under a box, copied row by row into the box's own planes. */
-  private hold(c: BoxCard<T>, st: Standing, x0: number, y0: number): void {
-    const size = this.size;
-    const n = size * size;
-    const h: Standing = c.held ?? { w: size, h: size, mask: new Uint8Array(n), nx: new Int8Array(n), ny: new Int8Array(n) };
-    const xa = Math.max(0, -x0);
-    const xb = Math.min(size, st.w - x0);
-    const ya = Math.max(0, -y0);
-    const yb = Math.min(size, st.h - y0);
-    if (xa > 0 || ya > 0 || xb < size || yb < size) h.mask.fill(0);
-    if (xb > xa) {
-      for (let y = ya; y < yb; y++) {
-        const from = (y0 + y) * st.w + x0;
-        const to = y * size + xa;
-        h.mask.set(st.mask.subarray(from + xa, from + xb), to);
-        h.nx.set(st.nx.subarray(from + xa, from + xb), to);
-        h.ny.set(st.ny.subarray(from + xa, from + xb), to);
-      }
-    }
-    c.held = h;
-  }
-
   private lay(target: Target, c: BoxCard<T> | undefined, u: BoxUniforms, most: boolean, clear: boolean): void {
     const none = this.shade!;
     this.d.draw(target, [c ? this.stampOf(c.stamp!) : none, this.toward!, c?.colour ?? none, none, c?.differs ? c.own! : this.land!, (c?.hasShare ? c.share : undefined) ?? none, this.her?.t ?? none], u, most, clear);
@@ -520,7 +519,7 @@ export class BoxGl<T, Target> {
     if (p.st) {
       this.over(p.st);
       this.landUnder(p.st, p.x0, p.y0);
-      this.hold(c, p.st, p.x0, p.y0);
+      c.held = holdLand(c.held, p.st, p.x0, p.y0, size);
     }
     this.lay(target, c, this.uniforms(c, [size, size], [0, 0, size, size], [0, 0], [0, 0, 0, 0]), false, true);
     return true;
