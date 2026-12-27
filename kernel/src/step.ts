@@ -19,7 +19,7 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
-import type { Bundle, QuestDef, RecipeDef, ResourceDef, SearchDef, Verb } from './bundle';
+import type { Bundle, QuestDef, RecipeDef, ResourceDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
@@ -856,10 +856,8 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  const toolBonus = tool ? 150 * (toolTier(ctx, tool) - 1) : helper ? 150 * toolTier(ctx, helper) : 0;
-  const speed = speedPermille(ctx, toolBonus + agilityBonus(ctx) + 10 * effectValue(b, s, 'gather_speed_pct'));
   // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
-  const total = duration(ctx, r.active_ms, speed);
+  const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
@@ -921,7 +919,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuseRoom(ctx, d.tool ? [] : d.finds.map((f) => f.item)); // what lies buried is not named before it is dug
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
 
-  const ms = duration(ctx, d.active_ms, speedPermille(ctx, (tool ? 150 * (toolTier(ctx, tool) - 1) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'dig_speed_pct')));
+  const ms = digMs(b, s, d, tool);
   // luck and the rare-find technique raise only rare and legendary chances, inside the power cap
   const luck = rareFindPermille(b, s);
   const roll = drawBasisPoints(s.seed, spotId, node.draws);
@@ -2481,20 +2479,48 @@ export function workSpeedPermille(bundle: Bundle, state: PublicState): number {
   return clamp(1000 + agilityWorkPermille(bundle, state), 1000, powerCap(bundle, state));
 }
 
-function agilityBonus(ctx: Ctx): number {
-  return agilityWorkPermille(ctx.b, ctx.s);
-}
-
 /** Rule R9: every speed bonus goes through this one clamp. */
 function speedPermille(ctx: Ctx, bonusPermille: number): number {
-  return clamp(1000 + bonusPermille, 1000, powerCap(ctx.b, ctx.s));
+  return cappedSpeed(ctx.b, ctx.s, bonusPermille);
+}
+
+function cappedSpeed(bundle: Bundle, state: PublicState, bonusPermille: number): number {
+  return clamp(1000 + bonusPermille, 1000, powerCap(bundle, state));
 }
 
 function duration(ctx: Ctx, baseMs: number, speed: number): number {
-  let ms = Math.max(ctx.b.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
+  return lasting(ctx.b, ctx.s, baseMs, speed);
+}
+
+function lasting(bundle: Bundle, state: PublicState, baseMs: number, speed: number): number {
+  let ms = Math.max(bundle.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
   // low health slows work (G32): at or below hp_low_pct of the bar, and 0 means only when it is empty
-  if (ctx.s.player.hp * 100 <= hpCap(ctx.b, ctx.s) * ctx.b.params.hp_low_pct) ms = idivUp(ms * 3, 2);
+  if (state.player.hp * 100 <= hpCap(bundle, state) * bundle.params.hp_low_pct) ms = idivUp(ms * 3, 2);
   return ms;
+}
+
+/**
+ * What a tool adds to the speed of the work, in permille, before the power cap (docs/design/COLLECTING.md 3): by its
+ * grade, from one table when the work asks for the tool and from the other when it only helps bare hands (a pick or a
+ * hammer on a mined node). The last entry holds for the grades above it; no tool adds nothing.
+ */
+export function toolSpeedPermille(bundle: Bundle, item: string | undefined, helps: boolean): number {
+  if (item === undefined) return 0;
+  const table = helps ? bundle.params.helper_speed_permille : bundle.params.tool_speed_permille;
+  const tier = bundle.items[item]?.tool?.tier ?? 1;
+  return table[Math.min(tier, table.length) - 1] ?? 0;
+}
+
+/** How long a node takes this player from its first unit to its last with `item` in hand (none: bare hands): the kernel's own time, and the seconds a tool's card shows. */
+export function gatherMs(bundle: Bundle, state: PublicState, r: Pick<ResourceDef, 'active_ms' | 'tool'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, !r.tool) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'gather_speed_pct');
+  return lasting(bundle, state, r.active_ms, cappedSpeed(bundle, state, bonus));
+}
+
+/** How long a dig takes this player with `item` in hand (none: a find picked up by hand); see `gatherMs`. */
+export function digMs(bundle: Bundle, state: PublicState, d: Pick<TreasureDef, 'active_ms'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, false) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'dig_speed_pct');
+  return lasting(bundle, state, d.active_ms, cappedSpeed(bundle, state, bonus));
 }
 
 function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
@@ -2502,12 +2528,8 @@ function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
-function toolTier(ctx: Ctx, itemId: string): number {
-  return ctx.b.items[itemId]?.tool?.tier ?? 1;
-}
-
 /** The tool kinds that help break a mined node; none is needed. */
-const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
+export const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
 
 /**
  * The highest-tier tool of these kinds in the bag; on a tier tie a lasting one (no `uses`) wins, then the first id

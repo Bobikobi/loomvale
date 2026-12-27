@@ -163,6 +163,8 @@ export function flattenParams(p: ParamsBody): Params {
     drift_budget_permille: p.drift_budget_permille.value,
     find_chance_max_bp: p.find_chance_max_bp?.value ?? 1000,
     first_find_acts: p.first_find_acts?.value ?? 150,
+    tool_speed_permille: [...(p.tool_speed_permille ?? [0, 300, 500])],
+    helper_speed_permille: [...(p.helper_speed_permille ?? [150, 300, 500])],
     hp_cap: p.hp_cap.value,
     day_length_ms: p.day_length_ms.value,
     walk_step_ms: p.walk_step_ms.value,

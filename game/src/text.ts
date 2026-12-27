@@ -1,5 +1,6 @@
 /** Words for numbers and events. Display only: the kernel never sees these. */
 import {
+  MINE_TOOLS,
   OWN_FIRE,
   type Attribute,
   attrAt,
@@ -10,7 +11,9 @@ import {
   type WearSlot,
   loadLimit,
   campBuilt,
+  digMs,
   findSlot,
+  gatherMs,
   hazardsOf,
   hintReach,
   isNight,
@@ -702,15 +705,37 @@ export function toolOpens(b: Bundle, s: PublicState, kind: string): string[] {
     .sort();
 }
 
-/** Concrete effect/benefit of an item: tool speed & durability, the health a food gives or takes, recipe learned, or description. */
-export function itemBenefit(b: Bundle, id: string): string {
+/**
+ * How fast a tool works in this player's hands, in seconds and never in percent: "Oak trees: 2.3s each", "Hall rubble:
+ * 3.8s a dig". It names one thing the tool works, the easiest one (the lowest level), then the one with the most places in
+ * the land. The time is the kernel's own, with their skills, clothes and level counted. Nothing for a tool no work asks for.
+ */
+export function toolPace(b: Bundle, s: PublicState, id: string): string {
+  const kind = b.items[id]?.tool?.kind;
+  if (!kind) return '';
+  const places: Record<string, number> = {};
+  for (const i of Object.values(b.instances)) places[i.source] = (places[i.source] ?? 0) + 1;
+  const works = [
+    ...Object.values(b.resources)
+      .filter((r) => (r.tool ? r.tool === kind : r.work === 'mine' && MINE_TOOLS.includes(kind)))
+      .map((r) => ({ id: r.id, level: r.level, line: `${r.title}: ${seconds(gatherMs(b, s, r, id))} each` })),
+    ...Object.values(b.treasures)
+      .filter((t) => t.tool === kind && t.pocket === undefined)
+      .map((t) => ({ id: t.id, level: t.level, line: `${t.title}: ${seconds(digMs(b, s, t, id))} a dig` })),
+  ].filter((w) => places[w.id]);
+  works.sort((x, y) => x.level - y.level || places[y.id]! - places[x.id]! || (x.id < y.id ? -1 : 1));
+  return works[0]?.line ?? '';
+}
+
+/** Concrete effect/benefit of an item: what a tool works, how long it lasts and its pace in this player's hands, the health a food gives or takes, recipe learned, or description. */
+export function itemBenefit(b: Bundle, s: PublicState, id: string): string {
   const it = b.items[id];
   if (!it) return '';
   if (it.tool) {
     const tier = `Tier ${it.tool.tier} ${it.tool.kind}`;
     // a tool with no uses never wears out
     const uses = it.tool.uses === undefined ? 'lasts' : `${it.tool.uses} uses`;
-    const speed = it.tool.tier > 1 ? ` · +${15 * (it.tool.tier - 1)}% gathering speed` : '';
+    const pace = toolPace(b, s, id);
     // two patches of the same plant read as one; a wake pocket's own spot is no dig site of the trowel's
     const resources = [...new Set(Object.values(b.resources)
       .filter((resource) => resource.tool === it.tool?.kind)
@@ -726,7 +751,7 @@ export function itemBenefit(b: Bundle, id: string): string {
       resources.length ? `${it.tool.kind === 'axe' ? 'fells' : it.tool.kind === 'rod' ? 'fishes for' : 'gathers'} ${resources.join(' & ')}` : '',
       digSites.length ? `digs ${digSites.join(' & ')}` : '',
     ].filter(Boolean).join(' · ') || `tool for ${it.tool.kind}`;
-    return `${tier} · ${unlocks} · ${uses}${speed}`;
+    return [tier, unlocks, uses, pace].filter(Boolean).join(' · ');
   }
   if (it.food) {
     // food is in whole points of health (`food.satiety` in the content); nothing drains the bar by the clock (G28)

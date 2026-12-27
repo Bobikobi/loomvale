@@ -588,6 +588,8 @@ describe('core rules the check refuses', () => {
         d.params.tier_min_level = [2, 2];
         d.params.craft_chance_bp = [8000, 9000];
         d.params.wear_effect_max_pct = [8, 5];
+        d.params.tool_speed_permille = [0, 300, 200];
+        d.params.helper_speed_permille = [150, 100];
       }),
       editCore<ProfessionFile>('professions/foraging.json', (d) => {
         d.profession.stations = ['workshop'];
@@ -606,6 +608,10 @@ describe('core rules the check refuses', () => {
   });
   it('one station worked by two professions', () => {
     expect(said.some((m) => /^the fire is already worked by core\/(carpentry|cooking)$/.test(m))).toBe(true);
+  });
+  it('a better tool that is slower, whether the work asks for it or it only helps', () => {
+    const where = errors(result).filter((i) => i.message === 'the speed a tool adds never falls with its tier').map((i) => i.where);
+    expect(where).toEqual(['params.tool_speed_permille.2', 'params.helper_speed_permille.1']);
   });
   it('a craft chance that rises with the tier, or a cap on worn effects that falls', () => {
     expect(said).toContain('the craft chance never rises with the tier');
