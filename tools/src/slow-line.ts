@@ -9,7 +9,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { X509Certificate, createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { createSecureServer, type ServerHttp2Stream } from 'node:http2';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -63,8 +63,13 @@ export async function serveSlow(dist: string, line: Line): Promise<SlowServer> {
   }
   const spki = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
 
-  // the live site sends its text packed; packed once here, off the line's clock
+  // the live site sends its text packed; all of it is packed here, before the line's clock runs: packed at the first ask it would hold up every answer
   const packed = new Map<string, Buffer>();
+  for (const e of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+    if (e.isFile() && TEXT.has(extname(e.name))) packed.set(join(e.parentPath, e.name), gzipSync(readFileSync(join(e.parentPath, e.name))));
+  }
+  /** a file's tag, for a browser that has it and asks whether it is still the same */
+  const tags = new Map<string, string>();
   const sending: Sending[] = [];
   let clock: ReturnType<typeof setInterval> | undefined;
   let last = 0;
@@ -106,15 +111,21 @@ export async function serveSlow(dist: string, line: Line): Promise<SlowServer> {
         return;
       }
       const ext = extname(file);
-      const text = TEXT.has(ext);
-      if (text && !packed.has(file)) packed.set(file, gzipSync(readFileSync(file)));
-      const body = text ? packed.get(file)! : readFileSync(file);
+      const text = packed.get(file);
+      const body = text ?? readFileSync(file);
+      let etag = tags.get(file);
+      if (!etag) tags.set(file, (etag = `"${createHash('sha1').update(body).digest('base64url')}"`));
+      // as vercel.json has it for the live site
+      const kept = { etag, 'cache-control': path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate' };
+      if (headers['if-none-match'] === etag) {
+        stream.respond({ ':status': 304, ...kept }, { endStream: true });
+        return;
+      }
       stream.respond({
         ':status': 200,
         'content-type': TYPES[ext] ?? 'application/octet-stream',
         'content-length': body.length,
-        // as vercel.json has it for the live site
-        'cache-control': path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate',
+        ...kept,
         ...(text ? { 'content-encoding': 'gzip' } : {}),
       });
       sending.push({ stream, body, at: 0 });

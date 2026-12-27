@@ -724,7 +724,7 @@ interface Args {
   entry: boolean;
   /** the game's own `?hold=` levers for an entry, so one build records its two ways */
   hold?: string;
-  /** an entry's CPU profile beside its log (`.cpuprofile`, Chrome's own format): which function a stop is made of */
+  /** an entry's CPU profile beside its log (`.cpuprofile`, Chrome's own format), from the title's first press on: which function a stop is made of */
   profile?: boolean;
   /** an entry over a network's wait and rate (slow-line.ts) */
   line?: Line;
@@ -789,7 +789,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       writeFileSync(file, JSON.stringify(log));
       console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);
     } catch (err) {
-      console.error(`[feel #${n}] FAILED: ${(err as Error).message}`);
+      console.error(`[${a.entry ? 'entry' : 'feel'} #${n}] FAILED: ${(err as Error).message}`);
       return 3;
     }
   }
