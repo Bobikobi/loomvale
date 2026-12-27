@@ -937,6 +937,8 @@ export class WorldScene extends Phaser.Scene {
       /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
       back?: [number, number];
       beside?: boolean;
+      /** where it stood beside the player at the hunt's last frame, world px: a leap under way when the hunt ends is finished there */
+      stood?: [number, number];
     };
     /** what stays of a predator by day: its den mouth and the prints along its round */
     marks?: Phaser.GameObjects.Image[];
@@ -6333,12 +6335,14 @@ export class WorldScene extends Phaser.Scene {
   /**
    * How far a drawn wolf is held back from the kernel's place while it hunts, in world px: it rests where its bite (the leap sheet's
    * root motion and reach, or the code lunge) ends no nearer than the edge of the tile beside the player, and never on their tile
-   * (`biteStand`). Held exactly while the hunt lasts and eased out after it, so the wolf does not jump back onto its round. Display only.
+   * (`biteStand`). Held while the hunt lasts, and until its leap is over when the hunt ends in one (a bite that fells the player ends it as the jaws shut: the wolf would jump in front of
+   * them and of the trees in that frame), and eased out after it, so the wolf does not jump back onto its round. Display only.
    */
   private biteBack(h: (typeof this.hazards)[number], hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number] {
     const art = h.art;
     if (!art) return [0, 0];
     if (!hunting) {
+      if (art.bite && art.beside && art.stood) return (art.back = [art.stood[0] - fx, art.stood[1] - fy]);
       art.beside = false;
       if (art.back) {
         const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
@@ -6361,6 +6365,7 @@ export class WorldScene extends Phaser.Scene {
       const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
       // and down or up to the row of her drawn soles as it comes in (her ground point stands over them): a run can stop part way between two rows, and the jaws would pass over her head
       art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, (feetBelow(this.player) - dy) * near], this.game.loop.delta);
+      art.stood = [fx + art.back[0], fy + art.back[1]];
       return art.back;
     }
     // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet

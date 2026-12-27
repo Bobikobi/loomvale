@@ -92,6 +92,34 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
     expect(standRow(219.6, false)).toBe(220);
   });
 
+  test('a hunt that ends in the leap leaves it where it stood, under them, until the leap is over', () => {
+    feet.below = 3.2;
+    const art: { beside?: boolean; bite?: object; back?: [number, number] } = { bite: {} };
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player: { x: 300, y: 200 }, b, game: { loop: { delta: 33 } } }) as unknown as {
+      biteBack(h: object, hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number];
+    };
+    const wolf = { art, creature: 'core/wolf', spr: { base: SCALE } };
+    const at = (hunting: boolean, fx: number, fy: number): [number, number] => {
+      const [x, y] = scene.biteBack(wolf, hunting, fx, fy, [-1, 0]);
+      return [fx + x, fy + y];
+    };
+    let stood = at(true, 300 + T, 200);
+    for (let i = 0; i < 30; i++) stood = at(true, 300 + T, 200);
+    expect(stood[1]).toBeCloseTo(203.2, 9);
+    // the bite felled them: the wolf's own place turns for home, a row lower each frame
+    for (let i = 1; i < 10; i++) {
+      const [x, y] = at(false, 300 + T, 200 + i);
+      expect(x).toBeCloseTo(stood[0], 9);
+      expect(y).toBeCloseTo(stood[1], 9);
+      expect(art.beside).toBe(true);
+    }
+    delete art.bite;
+    const home = at(false, 300 + T, 210);
+    expect(art.beside).toBe(false);
+    // and it eases home from there, with no jump
+    expect(Math.hypot(home[0] - stood[0], home[1] - stood[1])).toBeLessThan(2.5);
+  });
+
   test('it lies under them while they walk past it, under a trunk that holds their row back, and with its dust; a wolf further forward keeps its row', () => {
     const soles = 203.2;
     // the wolf's place is a frame old: they went north a run's step at 30 frames a second
