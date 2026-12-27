@@ -57,7 +57,7 @@ test('a held key takes her down the stair and up it, and across the floor under 
   expect(held([mid(23) + 8, 27 * ART_PX + 54], [1, 0], 40).x, 'east from the foot of the stair').toBeGreaterThan(24 * ART_PX + 8);
 });
 
-test('from the higher ground nobody walks onto the floor but by the stair, and a jump from standing over the low broken wall, down or up, lands where it did', () => {
+test('from the higher ground nobody walks onto the floor but by the stair, and a jump from standing over the low broken wall, down or up, lands on the tile it did', () => {
   // the hall as it was: its northern tiles a level up, its stair marked a row lower and a second mark beside it
   const levels = b.map.levels!.map((row, y) => [...row].map((c, x) => (FLOOR.some((t) => t[0] === x && t[1] === y) ? '1' : c)).join(''));
   const mark = b.map.props.find((p) => p.id === 'core/valley-steps-23-23')!;
@@ -66,9 +66,11 @@ test('from the higher ground nobody walks onto the floor but by the stair, and a
   const oldGround = bodyGroundOf(old, walkable);
   const oldLand: Open = (x, y, from) => canEnter(old, walkable, new Map(), { tick: 0, pos: [23, 28], state }, x, y, from, true);
   const was: Open = (x, y, from) => oldGround.open(oldLand, x, y, from);
+  // the tile, not the place: at the wall's east end (x 1712) the landing moves 32 px on, off the foot of the step
   const lands = (walk: Open, bundle: Bundle, x: number, y: number, on: Tile, dy: 1 | -1): string => {
     const aim: Tile = [on[0], on[1] + dy];
-    return jumpRule(bundle)(on, aim).ok ? String(hopLanding({ air: () => true, walk, shut: () => false, discs }, [x, y], [0, dy], aim)) : 'refused';
+    const to = jumpRule(bundle)(on, aim).ok ? hopLanding({ air: () => true, walk, shut: () => false, discs }, [x, y], [0, dy], aim) : undefined;
+    return to ? `tile ${Math.floor(to[0] / ART_PX)},${Math.floor(to[1] / ART_PX)}` : 'refused';
   };
   const walked: string[] = [];
   const moved: string[] = [];
@@ -82,7 +84,7 @@ test('from the higher ground nobody walks onto the floor but by the stair, and a
     const end = held([x, y], [0, 1], 60).tile();
     if (above && FLOOR.some((t) => t[0] === end[0] && t[1] === end[1])) walked.push(`${x},${y} to ${end}`);
     const [now, before] = [lands(open, b, x, y, on, above ? 1 : -1), lands(was, old, x, y, on, above ? 1 : -1)];
-    if (now !== 'undefined') jumps++;
+    if (now !== 'refused') jumps++;
     if (now !== before) moved.push(`${x},${y}: ${before}, now ${now}`);
   }
   expect(stood).toBeGreaterThan(100);
