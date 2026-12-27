@@ -161,7 +161,7 @@ function treesToFell(b: Bundle): Thing[] {
     if (!r || !ref || !foot) return [];
     const f = frameOf(b, ref);
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
-    const bottom = inst.y * ART_PX;
+    const bottom = (inst.y + 1) * ART_PX - TOP;
     const flip = mirroredAt(r.sprite.split('/').pop()!, inst.x, inst.y - firstRow(b.map));
     const row = resourceRow(true, bottom, foot.below);
     return [{
