@@ -67,10 +67,10 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     return new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, sprites);
   };
   /** what a frame asks: every sheet it shows, then the queue's turn (world.ts askNormals) */
-  const frame = (maps: NormalMaps, shown: string[]): string[] => {
+  const frame = (maps: NormalMaps, shown: string[], hers?: string): string[] => {
     waited = false;
     const lit = shown.filter((k) => maps.of(k));
-    maps.pump(2);
+    maps.pump(2, hers);
     return lit;
   };
   const land = (): void => landing.splice(0).forEach((l) => l());
@@ -144,6 +144,16 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     expect(given).toEqual([HER]);
     frame(maps, [...names, HER]);
     expect(given).toEqual([HER, ...names.slice(0, IN_VIEW_MAPS)]);
+  });
+
+  it('reads the sheet she shows before all that wait, where nobody asked for it ahead: an action, a look put on later', () => {
+    const maps = make();
+    const clip = 'late0';
+    sizes = Object.fromEntries(names.map((k) => [k, 32768]));
+    frame(maps, [...names, clip], clip);
+    land();
+    frame(maps, [...names, clip], clip);
+    expect(given[0]).toBe(clip);
   });
 
   it('reads her sheet at once too where she shows it before it was asked for ahead of its turn', () => {

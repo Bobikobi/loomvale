@@ -149,9 +149,9 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`, `hers` first: the sheet she shows now), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
-  pump(budgetMs: number): void {
+  pump(budgetMs: number, hers?: string): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
       if (!this.textures.exists(key)) continue;
       this.waiting = this.waiting.filter((k) => k !== key);
@@ -168,7 +168,7 @@ export class NormalMaps {
     const gave = this.gave;
     this.gave = false;
     if (gave) return;
-    if (this.landed.size > 0) return this.readInView();
+    if (this.landed.size > 0) return this.readInView(hers);
     const next = this.reading.entries().next().value;
     if (!next) return;
     const [key, steps] = next;
@@ -182,10 +182,12 @@ export class NormalMaps {
   }
 
   /** One frame's share of the sheets that stand flat in view, each read whole: spread by the budget, the last of forty would stand flat for seconds. A large sheet is read alone in its frame. */
-  private readInView(): void {
+  private readInView(hers?: string): void {
     let read = 0;
     let since = 0;
-    for (const key of [...this.landed]) {
+    // an action or a look that `ahead` was not asked for: she is not the one to stand flat behind forty trees
+    const turn = hers !== undefined && this.landed.has(hers) ? [hers, ...[...this.landed].filter((k) => k !== hers)] : [...this.landed];
+    for (const key of turn) {
       const large = this.large(key);
       if (read > 0 && (large || performance.now() - since >= IN_VIEW_MS)) break;
       const steps = this.reading.get(key)!;

@@ -6751,7 +6751,7 @@ export class WorldScene extends Phaser.Scene {
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
     for (const p of this.people) n.of(p.texture.key);
     const hers = n.of(this.player.texture.key);
-    n.pump(MAPS_PUMP_MS);
+    n.pump(MAPS_PUMP_MS, sheetKeyOf(this.player.texture.key));
     return hers;
   }
 
