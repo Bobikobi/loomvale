@@ -7673,9 +7673,12 @@ export class WorldScene extends Phaser.Scene {
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
     const tree = this.isTree(id);
     const heard = this.heardAt(x, y, 'self', 'fall');
-    sound.sfx(tree ? 'treebreak' : 'branch', { heard });
+    if (tree) sound.sfx('treebreak', { heard });
+    else sound.sfx('branch', { heard });
     const land = (): void => {
-      sound.sfx(tree ? 'treehit' : 'thud', { heard: this.heardAt(x, y, 'self', 'fall') });
+      const landed = this.heardAt(x, y, 'self', 'fall');
+      if (tree) sound.sfx('treehit', { heard: landed });
+      else sound.sfx('thud', { heard: landed });
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
