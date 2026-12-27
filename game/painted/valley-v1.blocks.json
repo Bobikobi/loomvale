@@ -1144,8 +1144,17 @@
       "r": 6,
       "front": 226,
       "jump": false,
-      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
-      "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the foot of its west side east to the stair (scene x745-1020, y150-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
+      "pts": [[756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+    },
+    {
+      "id": "town-wall-west-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 11.75,
+      "jump": false,
+      "why": "The town wall's upright west side (scene x746-757, y2-165), as wide as it is drawn: from the meadow her soles are clear of the stones; on the town's side the stop is where it was.",
+      "pts": [[750.25, 2], [750.25, 156]]
     },
     {
       "id": "town-notice-board",
@@ -1179,7 +1188,16 @@
       "r": 6,
       "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
-      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186]]
+    },
+    {
+      "id": "town-wall-east-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 13.5,
+      "jump": false,
+      "why": "The town wall's upright east side (scene x1675-1691, y2-190), as wide as it is drawn: beside it on either hand her soles are clear of the stones, and the wall does not cover her.",
+      "pts": [[1681, 179], [1681, 132], [1683.5, 126], [1683.5, 2]]
     },
     {
       "id": "town-fruit-stall",
@@ -1314,7 +1332,7 @@
       "height": 24,
       "r": 6,
       "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
-      "pts": [[701, 133], [738, 133], [756, 158]]
+      "pts": [[701, 133], [738, 133], [747, 158]]
     },
     {
       "id": "town-rock-121",

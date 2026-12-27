@@ -89,7 +89,7 @@ function slants(id: string, lines: BlocksFile['lines'], free: Open, all: readonl
       if (!at) continue;
       const near = own.map(([fx, fy]) => ({ q: Math.hypot(at[0] - fx, at[1] - fy), nx: at[0] - fx, ny: at[1] - fy })).sort((p, q) => p.q - q.q);
       const [first] = near;
-      if (!first || first.q > 14) continue; // it is not this thing that holds her
+      if (!first || first.q > Math.max(14, (line.r ?? 4) + 8)) continue; // it is not this thing that holds her
       const [nx, ny] = [first.nx / first.q, first.ny / first.q];
       if (-(nx * ux + ny * uy) >= Math.cos(Math.PI / 6)) continue; // straight into it: she may stop
       const [bx, by] = body(...at);

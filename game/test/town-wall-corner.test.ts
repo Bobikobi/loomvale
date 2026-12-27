@@ -29,9 +29,10 @@ const ground = bodyGroundOf(b, walkable);
 const walk: Open = (x, y, from) => ground.open(land, x, y, from);
 const blocks = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, state.player.restored));
-/** the wall's three lines, in world art px where a body's own point stands on them, without the short legs up the end posts at the stairs: those are walked round inside the town */
+/** the wall's lines, the upright sides with the ones they run into, in world art px where a body's own point stands on them, without the short legs up the end posts at the stairs: those are walked round inside the town */
 const walls = [['town-wall-west', 0, 1], ['town-wall-mid', 1, 1], ['town-wall-east', 1, 0]].map(([id, first, last]) => {
-  const { pts } = blocks.lines.find((l) => l.id === id)!;
+  const of = (name: string): readonly [number, number][] => blocks.lines.find((l) => l.id === name)?.pts ?? [];
+  const pts = id === 'town-wall-west' ? [...of(`${id}-side`), ...of(id)] : [...of(id as string), ...of(`${id}-side`)];
   return pts.slice(first as number, pts.length - (last as number)).map(([x, y]): [number, number] => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
 });
 const turn = (p: readonly number[], q: readonly number[], r: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
@@ -357,8 +358,8 @@ describe('the town wall at its west corner', () => {
     expect(open12, 'the test can fail: his tile itself is walked on').toBe(true);
   }, 120_000);
 
-  test('no line but the three of the town wall refuses a jump', () => {
-    expect(blocks.lines.filter((l) => 'jump' in l).map((l) => [l.id, l.jump])).toEqual([['town-wall-west', false], ['town-wall-mid', false], ['town-wall-east', false]]);
+  test('no line but the town wall\'s refuses a jump', () => {
+    expect(blocks.lines.filter((l) => 'jump' in l).map((l) => [l.id, l.jump])).toEqual(['town-wall-west', 'town-wall-west-side', 'town-wall-mid', 'town-wall-east', 'town-wall-east-side'].map((id) => [id, false]));
     expect(discs.some((d) => d.high)).toBe(true);
   });
 });
