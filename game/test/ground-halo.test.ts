@@ -55,7 +55,8 @@ describe('the strength', () => {
   });
 
   test('by night a thing within her reach is marked in every direction, weaker where no light falls, whole under a fire', () => {
-    for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) expect(haloStrength(at(dx, dy), her, sky(1, 0))).toBeCloseTo(HALO.dark, 5);
+    const round: [number, number][] = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
+    for (const [dx, dy] of round) expect(haloStrength(at(dx, dy), her, sky(1, 0))).toBeCloseTo(HALO.dark, 5);
     expect(haloStrength(at(1), her, sky(1, HALO.seen))).toBe(1);
     expect(haloStrength(at(1), her, { ...sky(1, 0), anyAt: () => HALO.seen })).toBe(1);
     expect(haloStrength(at(1), her, sky(0.5, 0))).toBeCloseTo(0.5 + 0.5 * HALO.dark, 5);
