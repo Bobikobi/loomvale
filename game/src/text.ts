@@ -325,7 +325,7 @@ export function digRiddleOpen(b: Bundle, s: PublicState, treasure: string): bool
   return Object.keys(s.player.quests).some((id) => {
     if (s.player.quests[id] !== 'active') return false;
     return (b.quests[id]?.steps ?? []).some(
-      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !s.player.solved.includes(riddleKey(id, i)),
+      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !riddleAnswered(b, s, id, i),
     );
   });
 }

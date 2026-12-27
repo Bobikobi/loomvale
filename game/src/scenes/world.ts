@@ -7509,6 +7509,20 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** Whether a step onto the ground already opened in a place brings the player nearer to what goes next. Never beside it, and never where the stones between them still shut the ground. */
+  private nearerInside(s: GameSession, id: string, spot: { x: number; y: number }): boolean {
+    const slot = findSlot(this.b.map, this.b.restores[id]!.place.slot);
+    const far = (x: number, y: number): number => Math.max(Math.abs(spot.x - x), Math.abs(spot.y - y));
+    const [px, py] = s.pos;
+    if (!slot || far(px, py) <= 1) return false;
+    for (let y = py - 1; y <= py + 1; y++) {
+      for (let x = px - 1; x <= px + 1; x++) {
+        if (inRect(x, y, slot) && far(x, y) < far(px, py) && this.walkGround(x, y, s.state.player)) return true;
+      }
+    }
+    return false;
+  }
+
   /** Whether the work under way has more of its thing left to take. */
   private workLeft(s: GameSession, w: Auto): boolean {
     return w.place ? this.standing(s, w.place.id) > 0 : this.ready(s, w.node);
@@ -7569,7 +7583,7 @@ export class WorldScene extends Phaser.Scene {
     const beat = beatAt(elapsed, w.ms);
     this.workFrame(beat.down);
     if (blowsDue(beat) > w.hits) {
-      if (w.place && w.hits === 0) this.firstBlow(s, w.place.id);
+      if (w.place && w.unit === 0 && w.hits === 0) this.firstBlow(s, w.place.id);
       w.hits = blowsDue(beat);
       this.blow(w, (w.unit + beat.progress) / w.units);
     }
@@ -7596,7 +7610,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const spot = w.place && this.clearingSpot(s, w.place.id);
     // where the ground opened behind what went, the next thing is reached by a step and a press, never from afar
-    const beyond = w.place !== undefined && spot !== undefined && Math.max(Math.abs(spot.x - s.pos[0]), Math.abs(spot.y - s.pos[1])) > 1 && this.walkGround(w.place.spot.x, w.place.spot.y, s.state.player);
+    const beyond = w.place !== undefined && spot !== undefined && this.nearerInside(s, w.place.id, spot);
     w.pending = true;
     const next = await nextUnit({ ready: () => this.workLeft(s, w), act: (a) => s.act(a) }, w.action, leaving || beyond);
     w.pending = false;
