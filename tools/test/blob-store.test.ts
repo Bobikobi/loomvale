@@ -97,6 +97,7 @@ it('places plain copies with no store setting', async () => {
 });
 
 it('sweeps only old blobs with no remaining links', () => {
+  mkdirSync(store);
   const add = (text: string, ageDays: number): string => {
     const bytes = Buffer.from(text);
     const blob = putBlob(store, sha256(bytes), bytes);
@@ -193,6 +194,7 @@ it('a writer killed before it published stops nobody: the next one publishes and
 });
 
 it.skipIf(process.getuid?.() === 0)('a write into a linked file is refused, and an edit or an unpack over it lands in a file of its own', () => {
+  mkdirSync(store);
   const blob = putBlob(store, sum, picture);
   const mine = join(root, 'mine');
   const theirs = join(root, 'theirs.png');
