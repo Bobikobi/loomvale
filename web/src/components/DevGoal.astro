@@ -1,0 +1,26 @@
+---
+// The shared goal: the wide world's squares drawn of the whole. On top of the feed, and the page "The wide world".
+import { hub } from '../data/site';
+import { meterView } from '../data/dev';
+
+const meter = hub.world ? meterView(hub.world) : null;
+// the bar's width is the one number the page writes into a rule; a style block keeps the page free of style attributes
+const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
+---
+
+{
+  meter && hub.world ? (
+    <section class="goal" aria-labelledby="goal-h">
+      <style is:inline set:html={fill} />
+      <h1 id="goal-h">
+        The wide world: <b>{meter.drawn}</b> of <b>{meter.whole}</b> squares drawn
+      </h1>
+      <div class="meter" role="img" aria-label={`${meter.drawn} of ${meter.whole} squares drawn`}>
+        <i></i>
+      </div>
+      <p>Next: {hub.world.next}. Counted {meter.asOf}.</p>
+    </section>
+  ) : (
+    <h1 class="vh">Developers</h1>
+  )
+}
