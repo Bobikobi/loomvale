@@ -103,6 +103,15 @@ export interface CheckResult {
   otherGamesSummary?: string;
 }
 
+/**
+ * The content without any creator's extension (content/extensions/). A pinned list and a generated page are read from this,
+ * so a creator's file adds nothing to either and asks its author to update nothing. The check itself reads everything: runCheck.
+ */
+export function assembleCore(root?: string): Assembled {
+  const files = loadAll(root).files.filter((f) => !f.rel.startsWith('extensions/'));
+  return assemble(files, root ? {} : readBoard());
+}
+
 /** `root` is the content folder; tests point it at a copy with extra files. */
 export function runCheck(root?: string): CheckResult {
   const { files, issues } = loadAll(root);
