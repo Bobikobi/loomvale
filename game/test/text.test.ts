@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, mulDiv, newState, payFor, step } from '@game/kernel';
 import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
-import { loadBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
 
@@ -27,6 +27,8 @@ describe('tool benefits', () => {
 });
 
 describe('the opening recut B', () => {
+  // core alone: the opening is core's, and a creator's quest is a road of its own
+  const bundle = loadCoreBundle();
   /** A fresh state past the town: the bridge, the fire and the walk to town are done. */
   const inTown = () => {
     const s = newState(bundle, 1);

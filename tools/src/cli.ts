@@ -14,7 +14,7 @@ import { canonical } from '@game/kernel';
 import { readSettings } from './anim/clip';
 import { characterCredits } from './anim/sheets';
 import { boardIsCurrent, computeBoard, readCommits, readPoints, squashedCommits, writeBoard } from './board';
-import { formatIssues, runCheck, runRepoCheck } from './check';
+import { assembleCore, formatIssues, runCheck, runRepoCheck } from './check';
 import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
@@ -47,8 +47,8 @@ function check(): ReturnType<typeof runCheck> {
     console.log(borrowedLine(readBorrowedWaiting(REPO_ROOT)));
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)
     try {
-      // as `pnpm valley:inventory` counts it: under the painted base every page mounts
-      if (result.assembled.bundle) console.log(checkLine(buildInventory(result.assembled, { paintedBase: true })));
+      // as `pnpm valley:inventory` counts it: core content, under the painted base every page mounts
+      if (result.assembled.bundle) console.log(checkLine(buildInventory(assembleCore(), { paintedBase: true })));
     } catch (err) {
       console.log(`valley inventory: not counted (${err instanceof Error ? err.message : String(err)})`);
     }
@@ -232,6 +232,9 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '- A falling tree, its break: built from recordings by [Department64](https://freesound.org/people/Department64/sounds/95264/), [Bini_trns](https://freesound.org/people/Bini_trns/sounds/354104/) and [Diramus](https://freesound.org/people/Diramus/sounds/351422/) - CC0 1.0.',
     '- A falling tree, its landing: cut, mixed, its level set, from [Thud-dry](https://freesound.org/people/juskiddink/sounds/108617/) by juskiddink and [Falling logs 01](https://freesound.org/people/Jagadamba/sounds/258042/) by Jagadamba - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); and from the USC Sound Effect Archive ([falling trees](https://archive.org/details/Red_Library_Nature_Rain), [a falling structure](https://archive.org/details/Red_Library_Crashes), [tree crashes](https://archive.org/details/GOLD_TAPE_26_Crashes)), maker unknown - CC0 1.0.',
     '- The shovel: built from a thump on soil by [kessir](https://freesound.org/people/kessir/sounds/386007/) and steps on gravel by [monte32](https://freesound.org/people/monte32/sounds/353799/) - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- The full bag: [Belt Buckle](https://freesound.org/people/IndigoRay/sounds/331719/) by IndigoRay, played slower, over [Game Carrying Equipment](https://freesound.org/people/CapsLok/sounds/181924/) by CapsLok - CC0 1.0; or over [Tools_Backpack_RattleMovement_001](https://freesound.org/people/duckduckpony/sounds/204049/) by duckduckpony - [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); cut, mixed, their level set (`game/public/sounds/LICENSE.txt`).',
+    '- A fish on the line: cut, faded, its level set, from [eel fishing 1](https://freesound.org/people/mystiscool/sounds/7053/) and [eel fishing 2](https://freesound.org/people/mystiscool/sounds/7054/) by mystiscool; a swing: from [Ropeswoosh 4](https://freesound.org/people/Benboncan/sounds/78248/) and [Ropeswoosh 5](https://freesound.org/people/Benboncan/sounds/78249/) by Benboncan - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (`game/public/sounds/LICENSE.txt`).',
+    '- The house, the work, the food and the fight: cut, faded, their level set, from CC0 1.0 recordings, each named in `game/public/sounds/LICENSE.txt`.',
     '',
   );
   return lines.join('\n');

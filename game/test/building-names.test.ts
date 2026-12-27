@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
-import { loadBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 import { buildingCard, creditCard, nameOf, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
 import { ECHOES } from '../src/lore';
 import { NAME_HELD, STALL_SLOT, emptyPlaceWords, isVacantPost, mapPlaces } from '../src/places';
@@ -151,6 +151,8 @@ describe('nobody loses a credit: a resource or camp a creator made opens the sam
 });
 
 describe("a townsperson's place nobody fills has no name, no card and no pin", () => {
+  // core alone: the place is empty there, and a creator may stand on it
+  const b = loadCoreBundle();
   const post = b.map.slots.find((s) => s.id === 'core/trainers-stall')!;
   const at: [number, number] = [post.x, post.y];
   const pins = (bundle: typeof b) => mapPlaces(bundle, new Set(bundle.map.slots.map((s) => s.id)), at);

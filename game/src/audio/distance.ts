@@ -53,11 +53,14 @@ export const NO_PLACE = {
 
 /** The row of each effect when its caller names none; null for one that is no sound of a place: the menu's, the purse's, a talk's. A new effect without a row does not compile. */
 export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
-  strike: 'work', crack: 'work', hammer: 'work', thud: 'work', snap: 'bite', dig: 'dig', tug: 'body', rustle: 'body', pluck: 'body', step: 'body', bag: 'body',
-  douse: 'smallFire', sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', wings: 'wings', plop: 'fish', latch: 'door',
-  stoneplop: 'fish', boulderplop: 'bigStone', fishrise: 'fish', fishout: 'fish', floatplop: 'float',
+  strike: 'work', crack: 'work', thud: 'work', dig: 'dig', pluck: 'body', step: 'body',
+  sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', plop: 'fish', latch: 'door',
+  stoneplop: 'fish', boulderplop: 'bigStone', fishrise: 'fish', floatplop: 'float',
   axe: 'work', branch: 'fall', shovel: 'dig', treebreak: 'fall', treehit: 'fall',
-  coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
+  hammer: 'work', 'hammer-light': 'work', mallet: 'work', pick: 'work', blow: 'work', 'stone-split': 'fall', 'log-drop': 'fall',
+  snap: 'bite', wings: 'wings', fishout: 'fish', 'fire-lit': 'smallFire', douse: 'smallFire',
+  'lamp-light': 'body', 'lamp-out': 'body', bed: 'body', drawer: 'body', papers: 'body', gather: 'body', 'eat-soft': 'body', 'eat-crisp': 'body', drop: 'body', bag: 'body', 'tool-break': 'body', tug: 'body', swing: 'body',
+  map: null, coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
 };
 
 /** Which side a sound comes from, -0.7 left to 0.7 right: the one rule for every sound of a place. `dx` is how far to the right it stands and `far` how far it is, `whole` as in its row: close by it is all around, farther it takes its side. */

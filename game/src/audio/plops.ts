@@ -1,5 +1,5 @@
 /**
- * What falls into water, or comes out of it: fourteen real takes in one file (game/public/sounds/plops.mp3, the owner's picks of 26.12), a set for each kind, so a stone and a fish never
+ * What falls into water: twelve real takes in one file (game/public/sounds/plops.mp3, the owner's picks of 26.12), a set for each kind, so a stone and a fish never
  * sound the same. A kind never plays the same take twice in a row, and each time a little higher or lower. The file is asked for when a stone is thrown or a line is cast, or by the
  * first of them to sound; until it has come the caller plays the plop made by code.
  */
@@ -16,8 +16,6 @@ export const PLOP_TAKES = {
   boulderplop: { takes: [[3.4, 1.88], [5.45, 1.94], [7.55, 1.88], [9.6, 2.08], [11.85, 0.97]], gain: 1 },
   /** a fish touches the surface from below */
   fishrise: { takes: [[13, 0.6], [13.8, 0.5], [14.5, 0.45]], gain: 1 },
-  /** a fish is drawn out of the water */
-  fishout: { takes: [[15.15, 0.9], [16.25, 1]], gain: 1 },
   /** the float of a line comes down: the two smallest stones, quieter */
   floatplop: { takes: [STONES[0], STONES[2]], gain: 0.5 },
 } as const satisfies Partial<Record<SfxId, { takes: readonly (readonly [from: number, seconds: number])[]; gain: number }>>;
