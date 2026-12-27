@@ -414,7 +414,7 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
     // taken off by a timer, which a slow machine runs late
     await page.waitFor(`document.querySelectorAll('.wm-shade').length === 0`, `the shade of the change to ${tab} to go`, 10_000);
     await sleep(400);
-    const rest = await page.eval<{ canvas: string; shade: number}>(`(() => {
+    const rest = await page.eval<{ canvas: string; shade: number; left: number }>(`(() => {
       const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
       const cast = / ([\\d.]+)\\) 0px 0px 0px \\d{3,}/.exec(getComputedStyle(box).boxShadow);
       return { canvas: getComputedStyle(document.querySelector('#game canvas')).filter, shade: cast ? Number(cast[1]) : 0, left: document.querySelectorAll('.wm-shade').length };
@@ -426,9 +426,8 @@ async function tabsKeepTheWorldBack(page: Page): Promise<void> {
   }
   console.log('hud: the world stays back from tab to tab, and each window holds it back as much as it always did');
   await page.eval('__game.ui.closeAll()');
-  await sleep(300);
-  const left = await page.eval<string>(`getComputedStyle(document.querySelector('#game canvas')).filter`);
-  if (left !== 'none') throw new Error(`with the last window closed the world still wears ${left}`);
+  // the window fades out first, and a timer takes it off
+  await page.waitFor(`getComputedStyle(document.querySelector('#game canvas')).filter === 'none'`, 'the world to stand in its own light with the last window closed', 10_000);
 }
 
 /** The laptops whose first level window hid its sixth row and its button below the fold. */
