@@ -253,7 +253,7 @@ test('up-left held from the grass below the column goes on past the shut corner 
  * The shut tiles that looked empty and are open (27.12), each walked by held keys as a player walks it: in from every side that is open and out again the other way. A leg is held until the
  * body's middle is past a line of the world (art px), and ends on the tile named.
  */
-const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[])][] = [
+const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[]])[] = [
   // the paving right of the small house: only its south side is open
   ['20,7', [1312, 544], [['up', 496, '20,7'], ['down', 540, '20,8']]],
 ];
