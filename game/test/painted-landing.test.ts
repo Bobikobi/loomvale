@@ -338,13 +338,15 @@ describe('a jump from standing comes down on free ground', () => {
     beforeAll(() => { found = wholeLand(); }, 120_000);
     const unseen = (all: readonly Refusal[]) => all.filter((r) => !r.lines.length && !r.others.length);
 
-    test('with nothing drawn on the way at three places and no more; past a log, a rock, a wall or a trunk it is right play, and only counted', () => {
+    test('with nothing drawn on the way at seven places and no more, all up to two tiles of the terrace; past a log, a rock, a wall or a trunk it is right play, and only counted', () => {
       const by = new Map<string, number>();
       for (const r of found) for (const id of [...r.lines, ...(r.others.length ? ['a trunk or a post'] : [])]) by.set(id, (by.get(id) ?? 0) + 1);
       console.log(`${found.length} jumps refused, ${unseen(found).length} with nothing drawn on the way: ${unseen(found).map((r) => `${r.press} to tile ${r.aimed.join()}`).join('; ')}`);
       console.log(`what stands on the way of the others: ${[...by].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(', ')}`);
-      // each of the three aims at a tile one level up (36,14 and 38,15) whose middle is drawn on. The two at 24,27 went when the hall's floor came to one level (27.12). The number only goes down
-      expect(unseen(found).length).toBeLessThanOrEqual(3);
+      // each aims at a tile one level up (36,14 and 38,15) whose middle is drawn on. The two at 24,27 went when the hall's floor came to one level (27.12). Four of the seven were refused before as
+      // well: the terrace's front wall stood on the ground a tile ahead, and since its line went up to the stones (27.12) that ground is free. The number only goes down
+      expect(unseen(found).filter((r) => !['36,14', '38,15'].includes(r.aimed.join()))).toEqual([]);
+      expect(unseen(found).length).toBeLessThanOrEqual(7);
     });
 
     test('a line that refuses a jump lies at the drawing of its own piece, or is named as painted into the ground', () => {
