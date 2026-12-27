@@ -58,7 +58,7 @@ describe('where the water lies', () => {
   });
 
   test('beside what takes no puddle no shore runs straight for more than 24 art px, were all the ground round it flooded, and none lies on it', () => {
-    // the bar and the old margin, a plain 8 px round the rectangle: 30 px beside the town's stairs, 27.12
+    // no rain floods it all; what a full rain leaves is held to 16 on the painting itself (wet-shores.test.ts)
     const straightest = (open: (x: number, y: number) => number, [x0, y0, x1, y1]: readonly [number, number, number, number]): number => {
       const P = 40;
       const [w, h] = [x1 - x0 + 2 * P, y1 - y0 + 2 * P];
@@ -78,6 +78,7 @@ describe('where the water lies', () => {
     for (const r of NO_PUDDLE['valley-v1']!) {
       expect(straightest((x, y) => openBeside([r], x, y), r)).toBeLessThanOrEqual(24);
       for (let x = r[0]; x <= r[2]; x += 3) for (let y = r[1]; y <= r[3]; y += 3) expect(openBeside([r], x, y)).toBeLessThan(0.2);
+      // refused: the margin there was, a plain 8 px round the rectangle
       const plain = (x: number, y: number): number => {
         const t = Math.max(0, Math.min(1, (Math.max(r[0] - x, x - r[2], r[1] - y, y - r[3]) + 2) / 10));
         return t * t * (3 - 2 * t);
