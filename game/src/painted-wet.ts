@@ -201,8 +201,11 @@ export interface WetNow {
   tick: number;
   /** the camera's view in the painting's art px */
   view: { x: number; y: number; w: number; h: number };
-  /** asked only when something is wet */
+  /** asked only when something is wet: the ground units in view, and every one that is loaded */
   units: () => readonly WetUnit[];
+  loaded: () => readonly WetUnit[];
+  /** she walks: the ground out of view is worked out ahead only while she stands */
+  walking: boolean;
   /** the hour's light on flat ground, and the sun's strength by the weather (painted-sun.ts) */
   light: readonly [number, number, number];
   sun: number;
@@ -279,6 +282,8 @@ export class PaintedWet {
   /** the days' rain seen or asked, by region and day: a server's game knows only today's sky over the player, so what was played through is kept here */
   private readonly seen = new Map<string, readonly Fall[]>();
   private beat = -1;
+  /** a quad was drawn once, so its program is built */
+  private drawn = false;
   private raining = false;
   private sky: [number, number, number] = [0, 0, 0];
   private water: WetNow['water'];
@@ -304,6 +309,7 @@ export class PaintedWet {
   private readonly restored = (): void => {
     this.window.forget(true);
     this.mirror.forget();
+    this.drawn = false;
     // the quads read the pictures that went with the context: both are made again
     this.remake();
     this.plates.clear();
@@ -335,9 +341,32 @@ export class PaintedWet {
     return this.mirror.draws;
   }
 
+  /** The ground pictures made since the start, and the most bytes of them held at once, for a counter. */
+  get bakes(): { made: number; mostBytes: number } {
+    return { made: this.plates.bakes, mostBytes: this.plates.mostBytes };
+  }
+
   hide(): void {
     for (const { q } of this.quads.values()) q.setVisible(false);
     this.marks.hide();
+    if (!this.plates.held) return;
+    if (this.field?.dry) {
+      // the whole land has dried: nothing is kept for the next rain
+      this.remake();
+      this.plates.clear();
+      return;
+    }
+    this.plates.frame();
+    this.tidy();
+  }
+
+  /** The quads of ground units that streamed out go. */
+  private tidy(): void {
+    for (const [key, { q }] of this.quads) {
+      if (this.scene.textures.exists(key)) continue;
+      this.drop(q);
+      this.quads.delete(key);
+    }
   }
 
   /** A patch's standing water, 0 to 255: what the rain left, less what its bank drains. */
@@ -454,10 +483,14 @@ export class PaintedWet {
     // no field before the first rain: a dry valley works out nothing but the day's weather
     if (!this.field) {
       if (!this.raining) return this.hide();
+      // the first wet frames each do one thing: the field, its values, the ground's pictures by pieces, the first quad with its program
       this.make(land);
+      return this.hide();
     }
     const field = this.field!;
+    const first = field.revision === 0;
     field.advance(now.tick);
+    if (first && field.revision > 0) return this.hide();
     // the water's mask came after the quads were made: they are made again with it, and the banks drain
     if (now.water?.key !== this.water?.key) {
       this.remake();
@@ -471,42 +504,43 @@ export class PaintedWet {
     if (!this.window.wet) return this.hide();
     this.light(now);
     this.units = now.units();
-    this.touches(now, view);
     this.plates.frame();
-    const shown = new Set<string>();
+    // the first quad builds the wet program: that frame makes no picture
+    if (!this.drawn && this.units.some((u) => this.plates.has(u))) this.plates.rest();
+    const dry = NO_PUDDLE[land.scene] ?? [];
+    const ready: [WetUnit, string][] = [];
     for (const u of this.units) {
-      let had = this.quads.get(u.key);
+      const had = this.quads.get(u.key);
       // a unit streamed out and back in has a new texture under the old name
       if (had && had.plate !== this.scene.textures.get(u.key)) {
         this.drop(had.q);
-        this.plates.drop(u.key);
         this.quads.delete(u.key);
-        had = undefined;
       }
-      const ground = this.plates.of(u, NO_PUDDLE[land.scene] ?? []);
-      if (!ground) continue;
+      const ground = this.plates.of(u, dry);
+      if (ground) ready.push([u, ground]);
+    }
+    if (!this.plates.busy && !now.walking) for (const u of now.loaded()) if (!this.plates.of(u, dry)) break;
+    // a frame that works on the ground's pictures, or builds the first quad's program, draws no mirror and reads no ground
+    this.touches(now, view, this.plates.busy);
+    const shown = new Set<string>();
+    for (const [u, ground] of ready) {
       shown.add(u.key);
-      (had?.q ?? this.quad(u, ground)).setVisible(true);
+      (this.quads.get(u.key)?.q ?? this.quad(u, ground)).setVisible(true);
       this.quads.get(u.key)!.dress();
+      this.drawn = true;
     }
-    for (const [key, { q }] of this.quads) {
-      if (shown.has(key)) continue;
-      q.setVisible(false);
-      if (!this.scene.textures.exists(key)) {
-        this.drop(q);
-        this.quads.delete(key);
-      }
-    }
+    for (const [key, { q }] of this.quads) if (!shown.has(key)) q.setVisible(false);
+    this.tidy();
   }
 
   /** What stands by the water and what touches it, this frame. */
-  private touches(now: WetNow, view: { x: number; y: number; w: number; h: number }): void {
+  private touches(now: WetNow, view: { x: number; y: number; w: number; h: number }, busy: boolean): void {
     this.time = now.time;
-    this.ground.frame();
+    this.ground.frame(busy);
     this.hour = now.light;
     this.hers = now.her;
     // what stands past the view's edge is still in the water
-    this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
+    if (!busy) this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
     const her = now.her;
     if (her) this.soles.step(...her.ground, her.walked, her.stride, now.time, (x, y) => this.pooled(x, y), (x, y) => this.wave(x, y, 'step'));
     const prints = her && this.pose !== undefined ? this.strike(her, this.pose) : this.soles.prints;
