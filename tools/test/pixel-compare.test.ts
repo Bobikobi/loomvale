@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
+import { lightsMissed, lightTurns, BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
 import { stillSceneWrite } from '../src/still-scene';
 import { loadBundle } from './helpers/world';
 
@@ -372,7 +372,7 @@ describe('the walk scenes', () => {
     const free = walkableFor(b);
     const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
     const walks = EXTRA_SCENES.filter((s) => s.walk);
-    expect(walks.map((s) => s.id)).toEqual(['mx', 'my', 'we']);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my', 'we', 'mn']);
     for (const s of walks) {
       const [dx, dy] = way[s.walk!.key];
       for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);
@@ -387,6 +387,18 @@ test('a walk that must bring water into view is refused when it shows none, or s
   // a build from before the count is not asked
   expect(waterMissed(null, null)).toBeNull();
   expect(EXTRA_SCENES.filter((s) => s.waterComes).map((s) => s.id)).toEqual(['we']);
+});
+
+test('a walk past the lamps is refused when no light comes, none leaves, or none that stays moves in the list', () => {
+  expect(lightTurns([['a', 'b'], ['b'], ['b', 'c'], ['b', 'c']])).toEqual({ came: 1, went: 1, moved: 1 });
+  expect(lightsMissed({ came: 1, went: 1, moved: 1 })).toBeNull();
+  expect(lightsMissed(lightTurns([['a'], ['a']]))).toMatch(/came into view/);
+  expect(lightsMissed(lightTurns([['a'], ['a', 'b']]))).toMatch(/left the view/);
+  // the last of the list leaves and another comes at its end: every other keeps its place
+  expect(lightsMissed(lightTurns([['a', 'b'], ['a'], ['a', 'c']]))).toMatch(/another place/);
+  expect(EXTRA_SCENES.filter((s) => s.lightsTurn).map((s) => s.id)).toEqual(['mn']);
+  // it turns back over its own way inside the 75 pictures a walk is asked for with: the lamps that came leave again
+  expect(EXTRA_SCENES.find((s) => s.id === 'mn')!.walk).toEqual({ key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } });
 });
 
 describe('the tweens of a frozen run', () => {

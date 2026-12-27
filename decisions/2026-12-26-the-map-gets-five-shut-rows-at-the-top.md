@@ -1,0 +1,7 @@
+## 2026-12-26 ✅ The valley's map gets five shut rows at the top, and nothing on it moves
+
+- **Rule:** the map is 41 x 35 at frame 3. Rows 0 to 4 are shut and unpainted and no chart shows them; everything else lies five rows lower, on the ground it lay on. `PAINTED_TOP_ROWS` (game/src/map-shift.ts) says how many rows wait for paint, and the change that paints and opens them sets it to 0; no tile moves again for that.
+- **What counts by a tile's own number** (the layout's checkerboard, the squares of the stones, the squares of the chart in a save, a mirror, a lean, a delay, the list of twins) counts from `gridOrigin`: the sum of the `moved` steps since the last `remap`. Found by the check: five is odd, so the checkerboard laid herbs and dig spots on other tiles until it did.
+- **World lock:** made again once for this change, under the owner's open exception of 18.10, held open on 22.11 (docs/design/GAME_RULES.md section 6), which covers the valley's size, its frame and the wake tiles. The manager's ruling of 26.12, not the owner's yes. Allowed to differ: the wake tile in the names of three legs. No step count and no pay.
+- **How:** the rows are moved by a script, run again on the newest `develop` before landing; the code and the tests are written by hand.
+- **Retry when:** a map is redrawn (`remap`): its ground counts from 0,0 again and the list of twins is written anew. Model: Claude Opus 5.6 (the plan and first draft with Codex). Record: owed.

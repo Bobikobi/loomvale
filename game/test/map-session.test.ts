@@ -92,6 +92,17 @@ describe('the stall marker and the walked ground survive a save', () => {
     expect(again!.seenChunks.size).toBe(1);
   });
 
+  test('a square walked above the row the ground began at survives a save too', () => {
+    const s = started();
+    s.seenChunks.add('1,-1');
+    s.save();
+    expect(Session.restore(bundle)!.seenChunks.has('1,-1')).toBe(true);
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY)!) as Record<string, unknown>;
+    raw.seenChunks = ['-1,1', '1,--1', '1,1<'];
+    localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+    expect(Session.restore(bundle)!.seenChunks.size).toBe(1);
+  });
+
   test('a stall cannot be placed from the road, and it can be lifted at the corner', () => {
     const s = started();
     s.pos = [6, 17];

@@ -445,8 +445,8 @@ export function newerKernel(stored: string | undefined, running: string): boolea
  * A state stored under content this server no longer runs, brought to today's content as the phone brings a
  * save (`adaptState`), and written back before anything reads it: `step` refuses a state whose content is not
  * the bundle's, so without this every new version of the world would lock every account out. The write is a
- * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, adds
- * `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
+ * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, or of
+ * a frame of the map, `map.frame`, adds `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
  * (`replayAccount`); it moves no gold. A request that named the version before
  * it is stale and reads the state again, as after any other write.
  */
@@ -463,7 +463,8 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   // rules cannot walk the rows before it (a bag full in the old cells took less than it takes now, and every step stored a layout laid out in
   // them), so the row carries the state the server holds at that moment, without its secret seed (the seed has a column of its own, and the
   // replay brings it); every other adapt keeps its two-field row. Only the server writes this row: no request can name an `adapt`.
-  const crossed = crossesReplayBreak(record.state.kernel, state.kernel);
+  // The crossing of a map frame is such a row too, its two kernels often the same: the rows before it name the tiles of the map of before.
+  const crossed = crossesReplayBreak(record.state.kernel, state.kernel) || (record.state.frame ?? 1) !== (state.frame ?? 1);
   // without the character's name either: the name is carried by the log's own start or carve, which a replay reads, and a copy of it in a row
   // the erasure of an account leaves in place would be a second copy of what that first action already is (PRIVACY_FINDINGS F3)
   const { seed: _seed, ...rest } = state;

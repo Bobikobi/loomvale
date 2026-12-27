@@ -99,7 +99,7 @@ const readHare = (spot: number) => `(() => { const a = ${hare(spot)}; return { a
 
 /**
  * The step on from the wake tile where a full charge from the wake itself does not take the nearest hare: on the painted valley the
- * north meadow's line to its hare (4,1) runs through trees, and one step up (5,2) it is clear and 1.4 tiles off. The kernel's test of
+ * north meadow's line to its hare (4,6) runs through trees, and one step up (5,7) it is clear and 1.4 tiles off. The kernel's test of
  * the moment (kernel/test/hand-skill.test.ts) finds the same tile from the wake and its four neighbours.
  */
 const STEP_ON: Partial<Record<WakePocket, [number, number]>> = { 'core/north-meadow': [0, -1] };
@@ -263,7 +263,7 @@ async function main(): Promise<void> {
     await page.waitFor(`${bag} === ${stones}`, 'the stone back in the bag', 5000);
     console.log(`handskill: the stone was lifted again, ${stones} in the bag`);
     // and the hare comes back by its own hours: the figure far off, out of its hearing
-    await page.eval(place([from[0], from[1] + (from[1] > 14 ? -14 : 14)], from[1] > 14 ? 'down' : 'up'));
+    await page.eval(place([from[0], from[1] + (from[1] > 19 ? -14 : 14)], from[1] > 19 ? 'down' : 'up'));
     await page
       .waitFor(`(() => { const a = ${hare(spot)}; return a.stepped && !a.c.under && a.c.state !== 'FLEE'; })()`, 'the hare to come out again', 120_000)
       .catch(async (err: unknown) => {
