@@ -92,12 +92,21 @@ export function hazeBox(a: RoomHaze, box: RoomBox): RoomBox {
 /** A shadow on the floor: where it begins, which way it falls (radians on the floor, before the slant), how long it is in units and how dark (0 to 1). */
 export interface Cast { x: number; y: number; turn: number; long: number; most: number }
 
-/** The shadow of a thing `tall` units high that stands at (x, y), thrown by a fire on the floor at `fire`: away from it, longer and fainter the farther it stands. */
-export function castOf(fire: Spot, reach: number, x: number, y: number, tall: number): Cast {
+/** How far a shadow may fall from (x, y) before it leaves `room`, along (dx, dy) on the floor before the slant, its soft end `side` units wide to each hand. */
+export function fallIn(room: RoomBox, x: number, y: number, dx: number, dy: number, side: number): number {
+  const far = Math.hypot(dx, dy) || 1;
+  const [u, v] = [dx / far, (dy / far) * SLANT];
+  const [across, along] = [side * Math.abs(dy / far), side * Math.abs(dx / far) * SLANT];
+  const to = (at: number, go: number, low: number, high: number, wide: number) => (Math.abs(go) < 1e-6 ? Infinity : Math.max(0, (go > 0 ? high - wide - at : at - low - wide) / Math.abs(go)));
+  return Math.min(to(x, u, room.x, room.x + room.w, across), to(y, v, room.y, room.y + room.h, along));
+}
+
+/** The shadow of a thing `tall` units high that stands at (x, y), thrown by a fire on the floor at `fire`: away from it, longer and fainter the farther it stands, and never out of the room. */
+export function castOf(fire: Spot, reach: number, x: number, y: number, tall: number, room?: RoomBox, side = 0): Cast {
   const dx = x - fire[0];
   const dy = (y - fire[1]) / SLANT;
   const far = Math.hypot(dx, dy);
-  return { x, y, turn: Math.atan2(dy, dx), long: Math.min(tall * (0.55 + far / 32.5), tall * 1.3), most: near(far / (reach * 1.35)) ** 0.35 };
+  return { x, y, turn: Math.atan2(dy, dx), long: Math.min(tall * (0.55 + far / 32.5), tall * 1.3, room ? fallIn(room, x, y, dx, dy, side) : Infinity), most: near(far / (reach * 1.35)) ** 0.35 };
 }
 
 /** The shape of every shadow, `a` along it (0 at the foot, 1 at its end) and `b` across it in widths of the thing: narrow and sharp at the foot, wide and soft where it ends. */
@@ -173,6 +182,8 @@ export class RoomAir {
   private readonly thrown: readonly [Thrown, Thrown];
   private readonly fire: Spot;
   private readonly reach: number;
+  /** the whole picture of the room, its walls with it: outside it is no floor for a shadow */
+  private readonly whole: RoomBox;
   private night = 0;
   private tick = -1;
   private readonly at = { x: 0, y: 0, a: 0 };
@@ -203,6 +214,7 @@ export class RoomAir {
   private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly key: string, sheetKey: string, hazes: readonly RoomHaze[], reach: number, boxes: readonly RoomBox[], screen: number) {
     this.reach = reach;
     this.fire = this.unit(d.fire.floor);
+    this.whole = { x: -d.inside[0] / d.px, y: -d.inside[1] / d.px, w: d.size[0] / d.px, h: d.size[1] / d.px };
     boxes.forEach((b, i) => this.haze.push(scene.add.image(b.x, b.y, key, `haze${i}`).setOrigin(0).setBlendMode(screen).setDepth(HAZE_DEPTH).setVisible(false)));
     for (const at of d.specks ?? []) {
       const [x, y] = this.unit(at);
@@ -238,7 +250,7 @@ export class RoomAir {
 
   /** Lays a shadow from (x, y), and says how dark it is there. */
   private lay({ floor, shape }: Thrown, x: number, y: number, wide: number, tall: number): number {
-    const c = castOf(this.fire, this.reach, x, y, tall);
+    const c = castOf(this.fire, this.reach, x, y, tall, this.whole, wide);
     floor.setPosition(c.x, c.y);
     shape.setRotation(c.turn).setDisplaySize(c.long * (1 + SHAPE.before), 2 * SHAPE.side * wide);
     return c.most;

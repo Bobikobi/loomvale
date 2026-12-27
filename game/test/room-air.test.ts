@@ -118,6 +118,24 @@ describe('a shadow of the fire', () => {
     expect(castOf(fire, 68, 100 - 95, 60, 24).most).toBe(0);
   });
 
+  test.each(Object.values(HOUSES).map((h) => h.sheet))('ends inside the picture of %s, whoever throws it and wherever they stand', (name) => {
+    const d = sheetOf(name);
+    const at = (x: number, y: number) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px] as const;
+    const [low, high] = [at(0, 0), at(...d.size)];
+    const room = { x: low[0], y: low[1], w: high[0] - low[0], h: high[1] - low[1] };
+    const all = d.throws!.map((t) => ({ spot: at(...t.at), wide: t.wide / d.px, tall: t.tall / d.px }));
+    for (let x = 30; x < d.size[0] - 30; x += 20) for (let y = 200; y < 360; y += 20) all.push({ spot: at(x, y), wide: 0.27 * BODY, tall: BODY });
+    for (const { spot, wide, tall } of all) {
+      const c = castOf(at(...d.fire.floor) as [number, number], 68, spot[0], spot[1], tall, room, wide);
+      for (let a = 0; a <= 1; a += 0.1) for (let b = -1.2; b <= 1.2; b += 0.2) {
+        if (castShape(a, b) < 0.12) continue;
+        const x = c.x + Math.cos(c.turn) * a * c.long - Math.sin(c.turn) * b * wide;
+        const y = c.y + (Math.sin(c.turn) * a * c.long + Math.cos(c.turn) * b * wide) * 0.62;
+        expect(Math.max(low[0] - x, x - high[0], low[1] - y, y - high[1])).toBeLessThan(0.3);
+      }
+    }
+  });
+
   test('is whole at the foot, softer and wider toward its end, and gone there', () => {
     expect(castShape(0.1, 0)).toBeGreaterThan(0.75);
     expect(castShape(1, 0)).toBe(0);
