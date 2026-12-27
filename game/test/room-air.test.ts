@@ -136,6 +136,24 @@ describe('a shadow of the fire', () => {
     }
   });
 
+  test.each(Object.values(HOUSES).map((h) => h.sheet))('of each thing in %s is seen: what covers the shadows leaves more than half of it', (name) => {
+    const d = sheetOf(name);
+    const at = (x: number, y: number): [number, number] => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px];
+    const room = pictureBox(d);
+    for (const t of d.throws!) {
+      const c = castOf(at(...d.fire.floor), 68, ...at(...t.at), t.tall / d.px, room, t.wide / d.px);
+      let [all, seen] = [0, 0];
+      for (let a = 0; a <= 1; a += 0.05) for (let b = -1.2; b <= 1.2; b += 0.1) {
+        const dark = castShape(a, b);
+        const x = (c.x + Math.cos(c.turn) * a * c.long) * d.px - Math.sin(c.turn) * b * t.wide + d.inside[0];
+        const y = c.y * d.px + (Math.sin(c.turn) * a * c.long * d.px + Math.cos(c.turn) * b * t.wide) * 0.62 + d.inside[1];
+        all += dark;
+        if (!d.cover!.some(([cx, cy, w, h]) => x >= cx && x < cx + w && y >= cy && y < cy + h)) seen += dark;
+      }
+      expect(seen / all, t.id).toBeGreaterThan(0.5);
+    }
+  });
+
   test('is whole at the foot, softer and wider toward its end, and gone there', () => {
     expect(castShape(0.1, 0)).toBeGreaterThan(0.75);
     expect(castShape(1, 0)).toBe(0);

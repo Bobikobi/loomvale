@@ -145,7 +145,7 @@ interface Piece { name: string; w: number; h: number; at: (x: number, y: number)
 
 function picture(scene: Phaser.Scene, key: string, pieces: readonly Piece[]): boolean {
   if (scene.textures.exists(key)) return true;
-  const wide = 128;
+  const wide = Math.max(128, ...pieces.map((p) => p.w + 2));
   const spots: Spot[] = [];
   let [x, y, row] = [1, 1, 0];
   for (const p of pieces) {

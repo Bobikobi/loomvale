@@ -129,8 +129,7 @@
  "pot": {"on": "stone_hearth", "at": [474, 201], "steam": 1.5, "keeps": 0.5, "spare": [[473.5, 206.5, 13.8, 14], [473.5, 196, 10.5, 9]]},
  "throws": [
   {"id": "stool", "at": [148, 220], "wide": 28, "tall": 30, "most": 0.7},
-  {"id": "low_wall_side", "at": [340, 366], "wide": 17, "tall": 60, "most": 0.6},
-  {"id": "boots", "at": [295, 364], "wide": 24, "tall": 28, "most": 0.6},
+  {"id": "boots", "at": [292, 356], "wide": 24, "tall": 28, "most": 0.6},
   {"id": "broom", "at": [320, 352], "wide": 24, "tall": 40, "most": 0.55},
   {"id": "egg_basket", "at": [362, 221], "wide": 24, "tall": 18, "most": 0.8}
  ],
