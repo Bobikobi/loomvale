@@ -17,7 +17,7 @@ export interface CueLook {
 
 export const CUE_LOOK: Record<CueName, CueLook> = {
   birds_lift: { sfx: 'wings', ms: 1600, over: true },
-  fish_rise: { sfx: 'plop', ms: 1200, over: false },
+  fish_rise: { sfx: 'fishrise', ms: 1200, over: false },
 };
 
 /** The birds that lift: three, each leaving a little later and a little to the side. */
