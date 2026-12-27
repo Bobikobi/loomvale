@@ -72,7 +72,7 @@ describe('a quest reward with no room', () => {
     // a log takes more than the cells one leaf gives back
     const def = bundle.quests[quest]!;
     const logs: Bundle = { ...bundle, quests: { ...bundle.quests, [quest]: { ...def, reward: { ...def.reward, items: [{ item: 'core/log', qty: 1 }] } } } };
-    expect(step(logs, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'No room for the log. Free a place in your bag first.' });
+    expect(step(logs, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'No room for the log. Make room in your bag first.' });
   });
 
   test('the room the brought thing leaves counts', () => {

@@ -382,11 +382,11 @@ function theThing(b: Bundle, item: string): string {
   return person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 }
 
-/** A giver's reward that does not fit waits with them: the line names it and says what is short, so one thing laid down is known to mend it. */
+/** A giver's reward that does not fit waits with them: the line names it and says what is short, so the player knows what to make room for. */
 function refuseReward({ b, s }: Ctx, item: string): never {
-  if (placeRoom(b, s, item) >= 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
+  if (weightRoom(b, s, item) < 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse(`Your bag is full: no room for ${theThing(b, item)}.`);
-  refuse(`No room for ${theThing(b, item)}. Free a place in your bag first.`);
+  refuse(`No room for ${theThing(b, item)}. Make room in your bag first.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -1600,11 +1600,13 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
  */
 function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) {
-    const item = rewardItem(b, s.player.pocket, stack);
-    let qty = stack.qty;
-    const w = b.items[item]?.wear;
-    if (handed && w?.grid !== undefined && !w.look && s.player.worn.back === undefined) {
+  // a bag first: hung, it holds what comes after it
+  const stacks = (reward.items ?? []).map((stack) => ({ item: rewardItem(b, s.player.pocket, stack), qty: stack.qty }));
+  const isBag = (item: string): boolean => b.items[item]?.wear?.grid !== undefined && !b.items[item]!.wear!.look;
+  for (const stack of stacks.sort((x, y) => Number(isBag(y.item)) - Number(isBag(x.item)))) {
+    const { item } = stack;
+    let { qty } = stack;
+    if (handed && isBag(item) && s.player.worn.back === undefined && weightRoom(b, s, item) >= 1) {
       gain(ctx, item, 1);
       wear(ctx, item, 'back');
       qty -= 1;
