@@ -40,8 +40,10 @@ export const LEAF_MARK = '+leaf2';
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
+  // a stone first: one that lies on a waiting sheet of trees is no crown of it
+  if (STONES.test(key)) return LEAF_RELIEF;
   if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
-  return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
+  return isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
 const INF = 1e20;

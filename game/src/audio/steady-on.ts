@@ -1,12 +1,11 @@
 /**
  * The sounds that go on without an end, one switch each. Every one of them is white noise through a filter, or a buzz, made by code, and the ear takes that for wind (the owner,
  * 26.12): each is silent until a real recording of it has the owner's yes, and that recording then takes its place under the same name.
- * What happens and passes (a thunder, a bell, an owl, a frog, a step) has no switch, nor has the fire: it is a recording (fire.ts).
+ * What happens and passes (a thunder, a bell, an owl, a frog, a step) has no switch, nor have the fire and the rain: they are recordings (fire.ts, rain.ts).
  */
 export const STEADY_ON = {
   river: false,
   wind: false,
-  rain: false,
   /** the hiss of rain on a burning fire */
   rainOnFire: false,
   leaves: false,

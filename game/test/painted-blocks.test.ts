@@ -41,6 +41,8 @@ const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
 const UNTIL = blocks.lines.flatMap((l) => (l.until === undefined ? [] : [l.until]));
 const openedLines = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL))], O, OY);
+/** the land with these lines alone */
+const landOf = (lines: BlocksFile['lines']): readonly Disc[] => trunkDiscsOf([...scene.feet, ...blockFeet({ ...blocks, lines })], O, OY);
 const openedSlots = map.slots.filter((s) => UNTIL.includes(s.id));
 const openedTiles: Open = (x, y, from) => open(x, y, from) || openedSlots.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -114,12 +116,12 @@ describe('the blocks file', () => {
 });
 
 describe('a held direction never takes her feet across a line', () => {
-  test.each(blocks.lines.map((l) => [l.id, l] as const))('%s', (_id, line) => {
+  /** The held walks from the grid of starts round one line on a land: how many there were, and those whose feet crossed it. */
+  const held = (line: BlockLine, tiles: Open, land: readonly Disc[]): { walks: number; crossed: string[] } => {
     const segs = segments(line.pts as P[], line.closed);
     const crossed: string[] = [];
     let walks = 0;
-    // a line shut in by a heap that goes later is met only once it is gone
-    for (const [tiles, land] of [[open, withLines], [openedTiles, openedLines]] as const) if (walks === 0) for (const [a, b] of segs) {
+    for (const [a, b] of segs) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
       for (let t = 0; t <= len; t += Math.max(10, len / 4)) {
@@ -155,6 +157,14 @@ describe('a held direction never takes her feet across a line', () => {
         }
       }
     }
+    return { walks, crossed };
+  };
+
+  test.each(blocks.lines.map((l) => [l.id, l] as const))('%s', (_id, line) => {
+    const segs = segments(line.pts as P[], line.closed);
+    let { walks, crossed } = held(line, open, withLines);
+    // a line shut in by a heap that goes later is met only once it is gone; one that goes later itself (a part of the fall behind another) still stands then, or there is nothing to meet
+    if (walks === 0) ({ walks, crossed } = held(line, openedTiles, line.until === undefined ? openedLines : landOf([...standingBlocks(blocks, UNTIL)!.lines, line])));
     // a line in open ground is walked from many starts; one inside rock, water or beside other feet has few free starts, and the floor scales with it
     if (walks === 0) {
       tally.zeroWalkLines.push(line.id);
@@ -164,6 +174,16 @@ describe('a held direction never takes her feet across a line', () => {
       expect(freeAround, `${line.id}: no walk and ground around it`).toBe(0);
     } else expect(walks).toBeGreaterThan(Math.min(50, segs.length * 2));
     expect(crossed).toEqual([]);
+  }, 120_000);
+
+  /** The fall before the broken arch as it can be taken from the south, a part at a time (the tiles under it open, the old heap north of it standing). */
+  const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
+  test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
+    const land = landOf(blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id)));
+    const met = FALL.slice(gone).map((id) => ({ id, ...held(blocks.lines.find((l) => l.id === id)!, openedTiles, land) }));
+    expect(met.flatMap((m) => m.crossed.map((c) => `${m.id}: ${c}`))).toEqual([]);
+    // the part that is now the nearest is walked at
+    expect(met[0]!.walks, met[0]!.id).toBeGreaterThan(0);
   }, 120_000);
 
   test('the south ruin\'s corner is shut from the drawn stones to the wall\'s head, and its court stays in reach', () => {
@@ -394,7 +414,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // falls inside that pocket. The pocket itself did not change.
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
     // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 83, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    // 26.12: ruin-ring 83 to 84: the stones before the shut arch begin beside the ring, and one of their line's own spots falls inside it. The ring did not change.
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -605,7 +626,8 @@ describe('what she uses beside a line she can still use', () => {
     const things: { what: string; x: number; y: number }[] = [];
     for (const p of map.props) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) things.push({ what: `prop ${p.sprite}`, x, y });
     for (const t of map.stones.spots) things.push({ what: `stone ${t.kind}`, x: t.x, y: t.y });
-    for (const sl of map.slots) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) things.push({ what: `slot ${sl.id}`, x, y });
+    for (const sl of map.slots as { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number }[] }[]) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) if (sl.tiles?.some((t) => t.x === x && t.y === y) ?? true) things.push({ what: `slot ${sl.id}`, x, y });
+    // a slot that names its tiles is used there and nowhere else in its rectangle (above)
     const mid = (tx: number, ty: number): P => [tx * ART_PX + ART_PX / 2, ty * ART_PX + ART_PX / 2];
     const nearLine = (tx: number, ty: number): boolean => {
       const [bx, by] = mid(tx, ty);
@@ -846,20 +868,23 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   });
 
   test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
-    const pieces = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> }).pieces;
+    const { pieces } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> };
+    // the plate's own pieces, and the stones laid again from it (painted-woods.ts)
+    const { stones } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.woods.json'), 'utf8')) as { stones: { id: string }[] };
+    const drawn = [...Object.values(pieces), ...stones.map((s) => s.id)];
     for (const l of blocks.lines) {
       if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
       else {
         expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
         // a new cut that lost the picture would leave the drawing standing in an open way
-        for (const id of l.pieces ?? []) expect(Object.values(pieces), `${l.id}: piece ${id}`).toContain(id);
+        for (const id of l.pieces ?? []) expect(drawn, `${l.id}: piece ${id}`).toContain(id);
       }
     }
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
-    expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-south', 'arch-fall-middle', 'arch-fall-north']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
   });
 });

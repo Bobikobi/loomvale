@@ -50,4 +50,6 @@ if '--write' in sys.argv:
     out = np.zeros((y + rowh, SHEET_W, 4), np.uint8)
     for t in trees: out[t['sy']:t['sy'] + t['h'], t['sx']:t['sx'] + t['w']] = frames[t['id']]
     data['sheet'] = {'w': SHEET_W, 'h': int(y + rowh)}
+    # the stones' frames lay on the sheet as it was: they go, and stones.py cuts them again
+    if data.pop('stones', None): print('the stones are off the sheet: run stones.py PLATE OUT now')
     Image.fromarray(out).save(BASE + '.png', optimize=True); json.dump(data, open(BASE + '.json', 'w'), separators=(',', ':'))
