@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, figureDepth, propDepth } from '../prop-depth';
+import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -139,10 +139,11 @@ import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
+import { frameTime } from '../frame-time';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { JUMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
@@ -941,6 +942,8 @@ export class WorldScene extends Phaser.Scene {
       /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
       back?: [number, number];
       beside?: boolean;
+      /** where it stood beside the player at the hunt's last frame, world px: a leap under way when the hunt ends is finished there */
+      stood?: [number, number];
     };
     /** what stays of a predator by day: its den mouth and the prints along its round */
     marks?: Phaser.GameObjects.Image[];
@@ -3555,7 +3558,12 @@ export class WorldScene extends Phaser.Scene {
     this.fightWords.clear();
     this.foeBars.clear();
     this.stillReports.reset();
-    for (const h of this.hazards) h.run = undefined;
+    for (const h of this.hazards) {
+      h.run = undefined;
+      // a leap under way in the last game does not hold the wolf where that game had it
+      if (h.art) h.art.back = h.art.stood = h.art.beside = undefined;
+    }
+    this.besideWolf = undefined;
     this.wild?.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
@@ -3707,8 +3715,28 @@ export class WorldScene extends Phaser.Scene {
       this.sortCap = hop.row;
     }
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
+    this.sortBeside();
     const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
+  }
+
+  /** the wolf that bites from beside the player now (`biteBack`), sorted with them */
+  private besideWolf: (typeof this.hazards)[number] | undefined;
+  /** the dust its landing threw up and the row it lies on, sorted with them too while it lasts; no row when the wolf landed elsewhere */
+  private besideDust: Phaser.GameObjects.Image | undefined;
+  private dustRow: number | undefined;
+
+  /** A wolf beside the player stands on the row of their soles and lies under them. The wolf is placed before the player moves in a frame, so it is asked again each time they are sorted. */
+  private sortBeside(): void {
+    const h = this.besideWolf;
+    if (h?.art?.foot && h.art.beside) h.spr.setDepth(this.underPlayer(h.art.foot.y));
+    if (this.dustRow === undefined) return;
+    if (this.besideDust?.active) this.besideDust.setDepth(this.underPlayer(this.dustRow));
+    else this.besideDust = this.dustRow = undefined;
+  }
+
+  private underPlayer(row: number): number {
+    return besideDepth(row, this.player.y + feetBelow(this.player), this.player.depth);
   }
 
   /** The scene's row of a body standing at `y` (art px): its place, not its soles. */
@@ -4495,7 +4523,8 @@ export class WorldScene extends Phaser.Scene {
     // the world keeps the wall clock, as the 3D door does. Phaser's delta is not it: for 120 frames after the game starts
     // or the page regains focus it is held to 16.7 ms, and a frame over 200 ms counts as an older, shorter one. A desktop
     // view under software GL draws ~9 frames a second, so the world crawled at a sixth of its speed (DECISIONS.md, 2026-10-18)
-    const real = this.holdWake(s) ? 0 : Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
+    // A capped game step includes the time from screen callbacks that did not draw.
+    const real = this.holdWake(s) ? 0 : Math.min(LONGEST_FRAME_MS, frameTime(this.game.loop));
     s.advance(real);
     app.painted?.afterAdvance(s.tick);
     this.fightFrame(s);
@@ -6249,7 +6278,7 @@ export class WorldScene extends Phaser.Scene {
       const hunting = chase !== null && chase.hazard === rule?.id;
       if (hunting && bangAt(since)) alarmed = h;
       // a menu holds the kernel's clock, so the drawn bite waits with it
-      if (h.art && s.paused) holdBite(h.art, this.game.loop.rawDelta);
+      if (h.art && s.paused) holdBite(h.art, frameTime(this.game.loop));
       if (hunting && h.art) this.planBite(h, s, now);
       else if (h.art) {
         dropUnstarted(h.art, now);
@@ -6285,11 +6314,13 @@ export class WorldScene extends Phaser.Scene {
       const ly = uy * reach;
       const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
       const px = Math.round((x + 0.5) * T + bx + lx);
-      const py = Math.round(bottom + by + ly);
+      const py = standRow(bottom + by + ly, h.art?.beside === true);
       if (h.art) {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
+        if (hunting) this.besideWolf = h;
+        this.sortBeside();
         this.snarl(h);
         this.placeGaze(h, found, awake, hunting && flareAt(since) > 0);
         continue;
@@ -6359,18 +6390,22 @@ export class WorldScene extends Phaser.Scene {
   /**
    * How far a drawn wolf is held back from the kernel's place while it hunts, in world px: it rests where its bite (the leap sheet's
    * root motion and reach, or the code lunge) ends no nearer than the edge of the tile beside the player, and never on their tile
-   * (`biteStand`). Held exactly while the hunt lasts and eased out after it, so the wolf does not jump back onto its round. Display only.
+   * (`biteStand`). Held while the hunt lasts, and until its leap is over when the hunt ends in one (a bite that fells the player ends it as the jaws shut: the wolf would jump in front of
+   * them and of the trees in that frame), and eased out after it, so the wolf does not jump back onto its round. Display only.
    */
   private biteBack(h: (typeof this.hazards)[number], hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number] {
     const art = h.art;
     if (!art) return [0, 0];
     if (!hunting) {
-      art.beside = false;
+      if (art.bite && art.beside && art.stood) return (art.back = [art.stood[0] - fx, art.stood[1] - fy]);
       if (art.back) {
         const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
         art.back = k < 0.02 ? undefined : [art.back[0] * k, art.back[1] * k];
       }
-      return art.back ?? [0, 0];
+      const back = art.back ?? [0, 0];
+      // it stays on the row of their soles, and under them, until it is off them: let go beside them, half a unit of rounding would bring it out in front
+      art.beside = art.beside === true && Math.abs(fx + back[0] - this.player.x) < 2 * T && fy + back[1] <= this.player.y + feetBelow(this.player) + BESIDE_LAG;
+      return back;
     }
     const dx = fx - this.player.x;
     const dy = fy - this.player.y;
@@ -6385,8 +6420,9 @@ export class WorldScene extends Phaser.Scene {
       const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
       const near = Math.min(1, Math.max(0, (24 - Math.abs(dx)) / 8));
       const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
-      // and down or up to her own row as it comes in: a run can stop part way between two rows, and the jaws would pass over her head
-      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, -dy * near], this.game.loop.delta);
+      // and down or up to the row of her drawn soles as it comes in (her ground point stands over them): a run can stop part way between two rows, and the jaws would pass over her head
+      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, (feetBelow(this.player) - dy) * near], this.game.loop.delta);
+      art.stood = [fx + art.back[0], fy + art.back[1]];
       return art.back;
     }
     // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet
@@ -6480,7 +6516,8 @@ export class WorldScene extends Phaser.Scene {
           sound.sfx('thud', { gain: 0.5, heard: this.heardAt(x, y, 'world', 'landing') });
           // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
-          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
+          const dust = (this.besideDust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, art.beside ? this.underPlayer(y + 0.5) : y + 0.5));
+          this.dustRow = art.beside ? y + 0.5 : undefined;
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
           if (app.painted) litInPainted(dust);
         }

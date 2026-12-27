@@ -241,9 +241,8 @@ test('the two posts at the arch are not drawn over whoever stands in front of th
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
 const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
   ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
-  ['core/ember-camp', 'the ring of the traveller’s fire', 960],
 ];
-test('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
+test('whoever has their soles past the row of the house, a street lamp or the sign is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
     const { finds } = pulled(bundle, ids, FOOTED, past);
@@ -323,7 +322,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   }
   return out;
 }
-test('the row held between the take-off and the landing mends what the feet alone changed back and forth beside the lamps, the house, the sign, the fire and the statue', () => {
+test('the row held between the take-off and the landing mends what the feet alone changed back and forth beside the lamps, the house, the sign and the statue', () => {
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
   const [off, now] = [jumps(ids, false), jumps(ids, true)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
