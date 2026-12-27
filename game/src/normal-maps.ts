@@ -97,6 +97,13 @@ export function offerMap(key: string, make: () => HTMLCanvasElement): void {
 /** How many sheets' maps are on their way at once when they are fetched ahead. */
 const FETCHES = 2;
 
+/**
+ * Of the sheets in view whose maps have landed, how many are read a frame at most, and for how long after the first of them is done, ms. A read waits until the graphics card has drawn what it was given,
+ * and the reads after it in the same frame do not wait again, so the first is read whatever it costs and a few go with it. Chosen, not measured on a card (the speed guard, 27.12).
+ */
+export const IN_VIEW_MAPS = 4;
+export const IN_VIEW_MS = 4;
+
 export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
@@ -123,7 +130,7 @@ export class NormalMaps {
   private readonly wanted = new Set<string>();
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
-  /** Of the sheets being read, those shown before their pictures landed. Each stands flat already, so it waits for its turn in `pump` and is never finished in the frame that asks: 39 of them land at once when a game begins. */
+  /** Of the sheets being read, those shown before their pictures landed. Each stands flat already, so it waits for its turn (`readInView`) and is never finished in the frame that asks: some 40 of them land when a game begins. */
   private readonly landed = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
   /** a map was given to the card since the last `pump` */
@@ -142,7 +149,7 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card); so of the sheets shown before their maps came, one a frame is read. A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
   pump(budgetMs: number): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
@@ -160,19 +167,41 @@ export class NormalMaps {
     // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
     const gave = this.gave;
     this.gave = false;
-    // what already stands flat in view goes before what was only asked for ahead
-    const key = this.landed.values().next().value ?? this.reading.keys().next().value;
-    const steps = key === undefined ? undefined : this.reading.get(key);
-    if (key === undefined || !steps || gave) return;
+    if (gave) return;
+    if (this.landed.size > 0) return this.readInView();
+    const next = this.reading.entries().next().value;
+    if (!next) return;
+    const [key, steps] = next;
     const t0 = performance.now();
     do {
       if (!steps.next().done) continue;
       this.reading.delete(key);
-      this.landed.delete(key);
       this.gave = false;
       return;
-      // a sheet already in view is read whole in its turn: spread by the budget, the last of forty would stand flat for seconds
-    } while (this.landed.has(key) || performance.now() - t0 < budgetMs);
+    } while (performance.now() - t0 < budgetMs);
+  }
+
+  /** One frame's share of the sheets that stand flat in view, each read whole: spread by the budget, the last of forty would stand flat for seconds. A large sheet is read alone in its frame. */
+  private readInView(): void {
+    let read = 0;
+    let since = 0;
+    for (const key of [...this.landed]) {
+      const large = this.large(key);
+      if (read > 0 && (large || performance.now() - since >= IN_VIEW_MS)) break;
+      const steps = this.reading.get(key)!;
+      this.landed.delete(key);
+      this.reading.delete(key);
+      while (!steps.next().done);
+      if (++read === 1) since = performance.now();
+      if (large || read >= IN_VIEW_MAPS) break;
+    }
+    this.gave = false;
+  }
+
+  private large(key: string): boolean {
+    if (!this.textures.exists(key)) return false;
+    const { width, height } = this.textures.get(key).getSourceImage() as { width: number; height: number };
+    return width * height > WHOLE_PX;
   }
 
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NormalMaps } from '../src/normal-maps';
+import { IN_VIEW_MAPS, IN_VIEW_MS, NormalMaps } from '../src/normal-maps';
 
 /**
  * A light map's read waits for the graphics card, about a whole frame on a slow machine. Read in the picture's load event it took the gap between two frames, one landing after another, and the page
@@ -9,15 +9,25 @@ import { NormalMaps } from '../src/normal-maps';
 describe('a light map that lands is read in the frame, in its turn', () => {
   let reads = 0;
   let landing: (() => void)[] = [];
-  const names = ['hare', 'roe', 'crow', 'trout'];
+  const names = ['hare', 'roe', 'crow', 'trout', 'sparrow', 'wolf'];
   const HER = 'elf_walk';
   const sprites = Object.fromEntries([...names, HER].map((k) => [k, { url: `${k}.png`, normal: true as const }]));
   let given: string[] = [];
+  let clock = 0;
+  /** ms the first read of a frame waits for the card, and each read after it */
+  const FIRST = 900;
+  let each = 0;
+  let waited = false;
+  let sizes: Record<string, number> = {};
 
   beforeEach(() => {
     reads = 0;
     landing = [];
     given = [];
+    clock = 0;
+    each = 0;
+    sizes = {};
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
     vi.stubGlobal('document', {
       createElement: () => ({
         width: 0,
@@ -26,6 +36,8 @@ describe('a light map that lands is read in the frame, in its turn', () => {
           drawImage: () => undefined,
           getImageData: (_x: number, _y: number, w: number, h: number) => {
             reads++;
+            clock += waited ? each : FIRST;
+            waited = true;
             return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
           },
         }),
@@ -43,14 +55,18 @@ describe('a light map that lands is read in the frame, in its turn', () => {
       }
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   const make = (): NormalMaps => {
-    const textures = { exists: () => true, get: (k: string) => ({ getSourceImage: () => ({ width: 16, height: 16 }), setDataSource: () => given.push(k) }) };
+    const textures = { exists: () => true, get: (k: string) => ({ getSourceImage: () => ({ width: sizes[k] ?? 16, height: 16 }), setDataSource: () => given.push(k) }) };
     return new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, sprites);
   };
   /** what a frame asks: every sheet it shows, then the queue's turn (world.ts askNormals) */
   const frame = (maps: NormalMaps, shown: string[]): string[] => {
+    waited = false;
     const lit = shown.filter((k) => maps.of(k));
     maps.pump(2);
     return lit;
@@ -64,20 +80,43 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     expect(reads).toBe(0);
   });
 
-  it('reads one map a frame, in the order they landed, and each sheet stands flat until its own', () => {
+  it('reads the first whatever it waits and a few more with it, in the order they landed; each sheet stands flat until its own', () => {
     const maps = make();
     frame(maps, names);
     land();
-    const lit: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      lit.push(frame(maps, names).length);
-      expect(given).toEqual(names.slice(0, i + 1));
-      expect(reads).toBe(Math.min(i + 1, names.length) * 2);
-    }
-    expect(lit).toEqual([0, 1, 2, 3, 4]);
+    expect(frame(maps, names)).toEqual([]);
+    expect(given).toEqual(names.slice(0, IN_VIEW_MAPS));
+    expect(frame(maps, names)).toEqual(names.slice(0, IN_VIEW_MAPS));
+    expect(frame(maps, names)).toEqual(names);
   });
 
-  it('reads her own sheet in the first frame that shows it after it lands, before the animals, and no second map in that frame', () => {
+  it('reads no more once the ms after the first are over', () => {
+    const maps = make();
+    frame(maps, names);
+    land();
+    // a map is two reads: two maps after the first take the ms
+    each = IN_VIEW_MS / 4;
+    frame(maps, names);
+    expect(given).toEqual(names.slice(0, 3));
+    each = IN_VIEW_MS;
+    frame(maps, names);
+    expect(given).toEqual(names.slice(0, 5));
+  });
+
+  it('reads a large sheet alone in its frame', () => {
+    const maps = make();
+    sizes = { roe: 32768 };
+    frame(maps, names);
+    land();
+    const by: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      frame(maps, names);
+      by.push(given.length);
+    }
+    expect(by).toEqual([1, 2, 6]);
+  });
+
+  it('reads her own sheet in the first frame that shows it after it lands, before the animals, and no other map in that frame', () => {
     const maps = make();
     maps.ahead([HER]);
     frame(maps, names);
@@ -87,7 +126,7 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     expect(frame(maps, [...names, HER])).toEqual([HER]);
     expect(given).toEqual([HER]);
     frame(maps, [...names, HER]);
-    expect(given).toEqual([HER, 'hare']);
+    expect(given).toEqual([HER, ...names.slice(0, IN_VIEW_MAPS)]);
   });
 
   it('reads her sheet at once too where she shows it before it was asked for ahead of its turn', () => {
