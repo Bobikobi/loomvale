@@ -200,6 +200,21 @@ function lightOf(box: HTMLElement, pieces: Piece[]): void {
 
 // ---------------------------------------------------------------- windows
 
+/** A layer's own CSS animations start over when it is moved to its leftover. The function it returns puts each where it was, and stops one that was over. */
+function animationsOf(layer: HTMLElement): () => void {
+  const all = (): [string, HTMLElement | null, CSSAnimation][] => ((layer.getAnimations?.({ subtree: true }) ?? []) as CSSAnimation[])
+    .filter((a) => a.animationName && !a.animationName.startsWith('wm-'))
+    .map((a) => { const e = a.effect as KeyframeEffect; return [`${a.animationName} ${e.pseudoElement ?? ''}`, e.target as HTMLElement | null, a]; });
+  const was = all().map(([name, on, a]) => [name, on, a.currentTime] as const);
+  return () => {
+    for (const [name, on, a] of all()) {
+      const then = was.find((w) => w[0] === name && w[1] === on);
+      if (then) a.currentTime = then[2];
+      else a.cancel();
+    }
+  };
+}
+
 const boxOf = (layer: Layer): HTMLElement | null => layer.el.querySelector<HTMLElement>('.ui-window');
 
 /** The frame of a window that is still opening: the drawn one is held off then and cannot be read. */
@@ -225,9 +240,7 @@ export function windowOpened(layer: Layer): void {
     const frame = frameOf(pieces, 'in', besideStyle(box));
     box.classList.add('wm-building');
     (box.parentNode as HTMLElement).append(frame);
-    const unfollow = follow(box, () => {
-      for (const [side, px] of Object.entries(insideOf(box))) frame.style.setProperty(side, `${px}px`);
-    });
+    const unfollow = follow(box, () => frame.setAttribute('style', besideStyle(box)));
     const timer = window.setTimeout(() => {
       unfollow();
       passing.delete(box);
@@ -246,7 +259,7 @@ export function windowOpened(layer: Layer): void {
 
 /**
  * A layer was taken off: its window plays its way out as a leftover that takes no press, key or focus and is no layer of the page.
- * False, and the caller removes the layer as ever, when there is nothing to play.
+ * False, and the caller removes the layer as ever, when there is nothing to play, or when another window stands over it.
  */
 export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const box = boxOf(layer);
@@ -257,6 +270,7 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
   const pieces = box.classList.contains('wm-building') ? (framed.get(box) ?? []) : piecesOf(getComputedStyle(box, '::after'));
   const beside = pieces.length ? besideStyle(box) : '';
+  const carryOn = animationsOf(layer.el);
   layer.el.remove();
   const ghost = el('wm-leaving');
   ghost.setAttribute('inert', '');
@@ -273,6 +287,7 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   if (over) over.before(ghost);
   else document.body.append(ghost);
   for (const [e, top, left] of scrolled) [e.scrollTop, e.scrollLeft] = [top, left];
+  carryOn();
   leaving.add(ghost);
   window.setTimeout(() => {
     ghost.remove();
@@ -311,7 +326,8 @@ export function cardLeaving(card: HTMLElement): void {
 export function cardArrived(card: HTMLElement): void {
   dropCard(card);
   if (still()) return;
-  const rim = el('wm-rim');
+  // a long card may stand scrolled: the rim goes round what is seen of it
+  const rim = el('wm-rim', card.scrollTop ? `top:${card.scrollTop}px;bottom:${-card.scrollTop}px` : '');
   card.append(rim);
   window.setTimeout(() => rim.remove(), TIMING.rim);
 }

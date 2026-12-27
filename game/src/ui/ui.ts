@@ -286,7 +286,8 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    if (!windowClosed(layer, playClose)) layer.el.remove();
+    // a window closed under another goes at once: its leftover would fade out over the one that stays
+    if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;

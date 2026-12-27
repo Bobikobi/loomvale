@@ -275,7 +275,7 @@ async function newGame(page: Page, base: string, viewport: Viewport, race: strin
   // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
   await page.eval(carveIn('Carrier'));
   for (let i = 0; i < 40; i++) {
-    if (!(await page.eval<boolean>(`!!document.querySelector('.dialog')`))) break;
+    if (!(await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`))) break;
     if (viewport.mobile) await page.tap('.tbtn.a');
     else await page.press('Enter');
     await sleep(220);

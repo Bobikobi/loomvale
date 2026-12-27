@@ -194,6 +194,17 @@ describe('a window', () => {
     expect(all('.wm-leaving')).toEqual([]);
   });
 
+  it('drops a window at once when it closes under another that stays', async () => {
+    const ui = start();
+    openBag(ui);
+    void say(ui, null, ['A line.']);
+    await settle();
+    ui.pop((ui as unknown as { layers: Parameters<typeof ui.pop>[0][] }).layers[0]!);
+    expect(all('.wm-leaving')).toEqual([]);
+    expect(all('.bagwin')).toEqual([]);
+    expect(all('.dialog')).toHaveLength(1);
+  });
+
   it('puts a rim on a shown card, and takes it off when it has closed', async () => {
     start();
     const card = document.createElement('div');

@@ -31,7 +31,7 @@ try {
   await page.tap('.title-screen button', 'Wake up');
   await page.waitFor(`!!window.__game?.session && !!window.__painted`, 'the session and the painted mount', 30_000);
   for (let k = 0; k < 40; k++) {
-    const up = await page.eval<number>(`(() => { const o = document.querySelector('.dialog-options button'); if (o) { o.click(); return 1; } const d = document.querySelector('.dialog, .story-box'); if (d) { d.click(); return 2; } return 0; })()`);
+    const up = await page.eval<number>(`(() => { const o = document.querySelector('#ui .dialog-options button'); if (o) { o.click(); return 1; } const d = document.querySelector('#ui .dialog, .story-box'); if (d) { d.click(); return 2; } return 0; })()`);
     if (up === 0) break; await sleep(350);
   }
   await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return true; })()`);

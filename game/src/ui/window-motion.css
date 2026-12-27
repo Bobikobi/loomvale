@@ -94,7 +94,7 @@
 }
 
 /* a window on its way out no longer holds the world back (kit.css dims the game's canvas while a docked window stands) */
-:root body:has(.wm-leaving):not(:has(#ui .panel.dock-window)) #game canvas {
+:root body:has(.wm-leaving .panel.dock-window):not(:has(#ui .panel.dock-window)) #game canvas {
   filter: brightness(1) saturate(1);
 }
 
