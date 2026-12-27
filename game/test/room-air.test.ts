@@ -146,12 +146,12 @@ describe('a shadow of the fire', () => {
 
   test('goes with the night, and one that is hidden from outside stays hidden', () => {
     const { air } = build('maru-house');
-    air.person(0, 95, 56, BODY, 32, 0);
+    air.person(0, 95, 56, BODY, 32, 0, false);
     expect(air.people[0].alpha).toBe(0);
-    air.person(0, 95, 56, BODY, 32, 1);
+    air.person(0, 95, 56, BODY, 32, 1, false);
     expect(air.people[0].alpha).toBeGreaterThan(0.6);
     air.people[0].setVisible(false);
-    air.person(0, 90, 56, BODY, 32, 1);
+    air.person(0, 90, 56, BODY, 32, 1, false);
     air.step(100, 1, true);
     expect(air.people[0].visible).toBe(false);
   });
@@ -165,6 +165,19 @@ describe('the two sides of a person by the fire', () => {
     left.forEach((c, i) => expect(c + (1 - c) * 0.25).toBeCloseTo(FAR_SIDE[i]!, 5));
     expect(sideShare(-1, 10, 20)).toEqual({ left: right, right: left });
     expect(sideShare(0, 10, 20).right).toEqual([1, 1, 1]);
+  });
+
+  test('one who faces the player keeps the face within 6% of the light they stand in, and is still darker on the far side', () => {
+    for (const [name, x, y, frame] of [['pell-shop', 44, 47, 32], ['maru-house', 62, 55, 32]] as const) {
+      const { air } = build(name);
+      const [faced, turned] = [air.person(1, x, y, BODY, frame, 1, true), air.person(1, x, y, BODY, frame, 1, false)];
+      for (let c = 0; c < 3; c++) {
+        // the face is the middle of the picture
+        expect((faced.left[c]! + faced.right[c]!) / 2).toBeGreaterThanOrEqual(0.94);
+        expect(Math.min(faced.left[c]!, faced.right[c]!)).toBeLessThan(1);
+        expect(turned.left[c]! + turned.right[c]!).toBeLessThan(faced.left[c]! + faced.right[c]!);
+      }
+    }
   });
 
   test('no corner is ever brighter than the share that holds the skin under white', () => {

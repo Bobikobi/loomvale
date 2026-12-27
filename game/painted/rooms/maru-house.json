@@ -126,7 +126,7 @@
   "always": true,
   "note": "the fire never goes out in this version: an unlit hearth waits to be drawn"
  },
- "pot": {"on": "stone_hearth", "at": [474, 194], "spare": [[473.5, 206.5, 13.8, 14], [473.5, 196, 10.5, 9]]},
+ "pot": {"on": "stone_hearth", "at": [474, 201], "steam": 1.5, "keeps": 0.5, "spare": [[473.5, 206.5, 13.8, 14], [473.5, 196, 10.5, 9]]},
  "throws": [
   {"id": "stool", "at": [148, 220], "wide": 28, "tall": 30, "most": 0.7},
   {"id": "low_wall_side", "at": [340, 366], "wide": 17, "tall": 60, "most": 0.6},

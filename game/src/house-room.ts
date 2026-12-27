@@ -68,8 +68,8 @@ export interface RoomSheet {
   candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
   /** `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
   fire: Flame & { on: string; at: Spot; floor: Spot; frames: Rect[]; always: true };
-  /** the pot over the fire: the middle of its mouth, where its steam comes out, and what of it the haze leaves dark, as ovals [x, y, half width, half height]; `on`: the piece it stands with */
-  pot?: { on?: string; at: Spot; spare: Rect[] };
+  /** the pot over the fire: the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
+  pot?: { on?: string; at: Spot; spare: Rect[]; steam?: number; keeps?: number };
   /** what throws a shadow of the fire on the floor: its foot, how wide and how high it is, and how dark its shadow is beside a person's (room-air.ts) */
   throws?: { id: string; at: Spot; wide: number; tall: number; most: number }[];
   /** what no shadow of the floor lies on, as parts of the room's own picture laid over the shadows again: the wall, the beams, what stands in the picture */

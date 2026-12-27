@@ -41,6 +41,8 @@ export const FAR_SIDE: Share = [0.8, 0.81, 0.87];
 /** How wide a standing body is, and how wide the shadow it throws begins, as shares of its height. */
 const BODY_WIDE = 0.42;
 const CAST_WIDE = 0.27;
+/** How much of the far side's dark stays on one who faces the player: the face is what is looked at, and it stays within 6% of the night's own light. */
+const FACED = 0.35;
 /** The steam's colour, under a night that is already lit warm by the fire. */
 const STEAM = { ink: 0xabaac2, puffs: 3, ms: 5200, rise: 9.5, most: 0.46 } as const;
 /** One speck's colour: a mote in the firelight. */
@@ -193,8 +195,9 @@ export class RoomAir {
   static make(scene: Phaser.Scene, d: RoomSheet, sheetKey: string, hazes: readonly RoomHaze[], reach: number, box: RoomBox, screen: number): RoomAir | undefined {
     const key = `room-air:${d.id}`;
     const spare = d.pot?.spare.map(([x, y, rx, ry]) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px, rx / d.px, ry / d.px] as const) ?? [];
-    // the pot stands before the haze that is behind it: it keeps the night's own dark, and the steam alone passes over it
-    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry]) => Math.min(k, 1 - near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
+    // the pot stands before most of the haze that is by it: it keeps so much of the night's own dark, and the steam passes over it
+    const keeps = d.pot?.keeps ?? 1;
+    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry]) => Math.min(k, 1 - keeps * near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
     const boxes = hazes.map((h) => hazeBox(h, box));
     const made = picture(scene, key, [
       ...hazes.map((h, i): Piece => {
@@ -256,13 +259,13 @@ export class RoomAir {
     return c.most;
   }
 
-  /** A person who moved, or a night that did: their shadow, and what the two edges of their picture (`frame` units wide) keep of their colour. `who`: 0 the player, 1 whoever lives here. */
-  person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number): { left: Share; right: Share } {
+  /** A person who moved, or a night that did: their shadow, and what the two edges of their picture (`frame` units wide) keep of their colour. `who`: 0 the player, 1 whoever lives here; `faces`: their face is turned to the one who looks at the screen. */
+  person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number, faces: boolean): { left: Share; right: Share } {
     // it begins under the soles, inside the patch the feet have
     const most = this.lay(this.thrown[who], x, soles - tall / 32, CAST_WIDE * tall, tall * 0.96);
     this.people[who].setAlpha(night * most);
     const side = Math.max(-1, Math.min(1, (this.fire[0] - x) / (tall / 3)));
-    return sideShare(side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
+    return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
   }
 
   /** One frame. `night`: how far the night is laid while the flames are lit, 0 by day. Without motion everything hangs where it is. */
@@ -292,7 +295,7 @@ export class RoomAir {
       puffAt(i, now, this.puff);
       const { t, a } = this.puff;
       const r = 1.8 + 1.7 * t;
-      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(night * a);
+      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(night * a * (pot.steam ?? 1));
     }
   }
 }
