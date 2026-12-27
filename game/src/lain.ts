@@ -63,16 +63,17 @@ export function lainOf(search: string): LainLook | undefined {
 export function shadeOf(solid: Uint8Array, size: number, look = SHADE): Float32Array {
   const out = new Float32Array(solid.length);
   const r = Math.ceil(look.sigma * 3);
+  const side = 2 * r + 1;
+  // the blur's weights are the same round every cell: made once
+  const weights = Float64Array.from({ length: side * side }, (_, k) => Math.exp(-(((k % side) - r) ** 2 + (Math.floor(k / side) - r) ** 2) / (2 * look.sigma ** 2)));
+  const all = weights.reduce((sum, w) => sum + w, 0);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       let sum = 0;
-      let all = 0;
       for (let j = -r; j <= r; j++) {
         for (let i = -r; i <= r; i++) {
-          const w = Math.exp(-(i * i + j * j) / (2 * look.sigma ** 2));
-          all += w;
           const [sx, sy] = [x + i, Math.round(y + j - look.down)];
-          if (sx >= 0 && sy >= 0 && sx < size && sy < size && solid[sy * size + sx]) sum += w;
+          if (sx >= 0 && sy >= 0 && sx < size && sy < size && solid[sy * size + sx]) sum += weights[(j + r) * side + i + r]!;
         }
       }
       out[y * size + x] = Math.min(1, (1.8 * sum) / all) * look.alpha;
