@@ -160,7 +160,12 @@ function lightOf(box: HTMLElement, pieces: Piece[]): void {
   }
   layer.append(light);
 
-  let watch: ResizeObserver | undefined;
+  const place = (): string => {
+    const now = box.getBoundingClientRect();
+    return [now.left, now.top, now.width, now.height].join();
+  };
+  const was = place();
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (place() !== was) off(); }) : undefined;
   const off = (): void => {
     window.clearTimeout(timer);
     watch?.disconnect();
@@ -170,16 +175,9 @@ function lightOf(box: HTMLElement, pieces: Piece[]): void {
   };
   const timer = window.setTimeout(off, TIMING.light);
   passing.set(box, off);
-  if (typeof ResizeObserver !== 'function') return;
-  const place = (): string => {
-    const now = box.getBoundingClientRect();
-    return [now.left, now.top, now.width, now.height].join();
-  };
-  const was = place();
-  watch = new ResizeObserver(() => { if (place() !== was) off(); });
-  watch.observe(box);
+  watch?.observe(box);
   // the layer too: a centred window moves without changing its size
-  watch.observe(layer);
+  watch?.observe(layer);
 }
 
 // ---------------------------------------------------------------- windows
