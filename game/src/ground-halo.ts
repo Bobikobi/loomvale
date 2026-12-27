@@ -182,7 +182,8 @@ export class GroundHalos {
     this.frames++;
     const awake = this.frames > WAKING;
     let laid = false;
-    let asked = awake && this.pictures.step();
+    const busy = awake && this.pictures.step();
+    let next: { entry: Shown; image: Phaser.GameObjects.Image } | undefined;
     for (const thing of things) {
       const { image, reach } = thing;
       const at = { x: image.x / T, y: image.y / T };
@@ -198,10 +199,7 @@ export class GroundHalos {
       const far = howFar(at, her, reach);
       // over the pool the halo lies over whatever stands on the land, so what hides its thing is asked for as far as the halo shows at all
       const up = liftShare(at, her, sky.night);
-      if (!asked && sky.cover && strength > 0 && far <= (up > 0 ? HALO.gone : HALO.full + HALO.leaves) && sky.now >= entry.due) {
-        asked = true;
-        this.ask(entry, image, sky);
-      }
+      if (!busy && sky.cover && strength > 0 && far <= (up > 0 ? HALO.gone : HALO.full + HALO.leaves) && sky.now >= entry.due && (!next || entry.due < next.entry.due)) next = { entry, image };
       const full = strength * image.alpha * HALO.alpha;
       const cover = entry.cover;
       // By night the pool lifts whatever lies under it until every ink reads yellow, so there the under layer goes out: the halo shows over the pool or not at all. It is
@@ -213,6 +211,8 @@ export class GroundHalos {
       if (top > 0) entry.over ??= this.layer(image, entry.key, entry.ink);
       if (entry.over) this.show(entry.over, top, image, cover && up < 0.5 ? cover.depth + 0.01 : OVER_NIGHT);
     }
+    // the one that has waited longest, so a thing with bodies walking over it never keeps the others waiting; the answer shows from the next frame on
+    if (next) this.ask(next.entry, next.image, sky);
     for (const [image, entry] of this.shown) {
       if (entry.frame === this.frames || !entry.under) continue;
       this.show(entry.under, 0, image, 0);

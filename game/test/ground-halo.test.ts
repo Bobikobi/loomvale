@@ -130,14 +130,16 @@ describe('the second halo over a tree', () => {
       for (let i = 0; i < frames; i++) halos.frame(things, her, { ...sky(), now: (now += 20), cover: () => (asks++, tree) });
     };
     run(31);
-    expect([made.length, asks]).toEqual([2, 1]);
+    expect([made.length, asks]).toEqual([1, 1]);
     run(1);
-    // the second thing's halo and each one's second image
+    // the second thing's halo, and the first one's second image by the answer of the frame before
+    expect([made.length, asks]).toEqual([3, 2]);
+    run(1);
     expect([made.length, asks]).toEqual([4, 2]);
     const over = (): number[] => [made[1]!.alpha, made[3]!.alpha];
     expect(over().every((a) => a > 0)).toBe(true);
     expect(made[1]!.depth).toBeCloseTo(40.01, 5);
-    run(20);
+    run(19);
     expect(asks).toBe(2);
     tree = undefined;
     run(30);
@@ -188,14 +190,14 @@ describe('the second halo over a tree', () => {
     night(37);
     expect([asks, made.length, halos.open(image as never, her)]).toEqual([3, 1, 0]);
     answer = undefined;
-    night(3);
+    night(4);
     expect(made[1]!.alpha).toBeGreaterThan(0);
     // then a wolf's first step: the halo keeps the answer it has
     answer = 'unread';
     night(30);
     expect(made[1]!.alpha).toBeGreaterThan(0);
     answer = { depth: 40, leaves: false };
-    night(3);
+    night(4);
     expect(made[1]!.alpha).toBe(0);
     // it walks past, every second pose a new one: the halo stays out, and is back once when the body is gone
     const seen: boolean[] = [];
@@ -224,10 +226,28 @@ describe('the second halo over a tree', () => {
     const run = (night: number): void => halos.frame(two, her, { ...sky(night, 1), now: (now += 20), cover: () => undefined });
     for (let i = 0; i < 33; i++) run(0);
     run(1);
-    // one is asked a frame: the other stays where it was until its turn
+    expect(made).toHaveLength(2);
+    run(1);
+    // one is asked a frame, and shows its answer in the next: the other stays where it was until its turn
     expect(made).toHaveLength(3);
     run(1);
     expect(made).toHaveLength(4);
+    vi.unstubAllGlobals();
+  });
+
+  test('things whose question stays open do not keep the last one from being asked', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const scene = { textures: { exists: () => true }, add: { image: () => picture(0, 0) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const things = Array.from({ length: 6 }, () => {
+      const image = picture((her.x + 1) * 16, her.y * 16);
+      image.alpha = 1;
+      return { image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] };
+    });
+    const asks = things.map(() => 0);
+    for (let i = 0; i < 60; i++) halos.frame(things, her, { ...sky(1, 1), now: i * 20, cover: (image) => (asks[things.findIndex((t) => t.image === image)]!++, 'unread') });
+    expect(Math.max(...asks) - Math.min(...asks)).toBeLessThan(2);
     vi.unstubAllGlobals();
   });
 
