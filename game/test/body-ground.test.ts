@@ -29,8 +29,6 @@ const all = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, 
 /** the drawn lines of the land as they stand with the bridge mended */
 const lines = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks as unknown as BlocksFile, whole.player.restored));
 const cuts: readonly (readonly number[])[] = named.cut;
-/** tiles her box leans over from another side: the drawn lines alone keep her middle off them */
-const leant = new Set(named.lean.flatMap(([x, y, tx, ty]) => [`${x},${y}`, `${tx},${ty}`]));
 const toldBy: readonly (readonly number[])[] = named.told;
 const isCut = (tx: number, ty: number): boolean => cuts.some(([x, y]) => x === tx && y === ty);
 const taken = all.filter(([x, y]) => ground.beside(x, y));
@@ -91,7 +89,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
     // a tile that lies behind another named one is the inside of a house or a wall: what is drawn there holds her as in a cut one
-    const drawnIn = (x: number, y: number): boolean => isCut(x, y) || leant.has(`${x},${y}`) || (!isGap(b, x, y) && (ground.beside(x, y)?.some(([ax, ay]) => Math.max(Math.abs(ax - x), Math.abs(ay - y)) > 1) ?? false));
+    const drawnIn = (x: number, y: number): boolean => isCut(x, y) || (!isGap(b, x, y) && (ground.beside(x, y)?.some(([ax, ay]) => Math.max(Math.abs(ax - x), Math.abs(ay - y)) > 1) ?? false));
     // from the tile itself with nothing drawn to hold her, those tiles shut; and to each of them from the open tiles at its sides, held by the land's drawn lines
     const from = taken.flatMap(([tx, ty]): { at: readonly [number, number]; pos: readonly [number, number]; held: readonly Disc[] | undefined }[] => {
       const ring = ground.beside(tx, ty)!;
@@ -126,37 +124,49 @@ describe('the ground her body walks on that the map calls shut', () => {
             told++;
           }
           const ring = ground.beside(...on);
-          expect(ring ? leant.has(`${on}`) || ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
+          expect(ring ? ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
         }
       }
     }
     expect(told).toBeGreaterThan(500);
   });
 
-  test('the yard of the hut by the lake is told on the shore path alone, and its lamp post and the end of its broken fence stop her from both sides: past them the way is eight steps round the hut', () => {
+  test('the yard of the hut by the lake is told on the shore path alone; from it the lamp post and the fence stop her, and from the meadow she stops where the yard\'s grass hides none of her', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);
     const land = landOf(down);
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
-    const near = lines.filter((d) => Math.abs(d.x - 256) < 128 && Math.abs(d.y - 1360) < 128);
-    // scene px to the body's point; what is drawn round the gap, read off the painting: the post's shaft and foot, the fence's two posts and its end, the tree's foot
+    const near = lines.filter((d) => Math.abs(d.x - 256) < 160 && Math.abs(d.y - 1360) < 160);
+    // scene px to the body's point
     const [ox, oy] = [64, 352];
-    const DRAWN = { shaft: [179, 985, 186, 1022], foot: [176, 1023, 189, 1030], fence: [165, 969, 178, 995], end: [178, 978, 187, 984], tree: [175, 965, 190, 983] } as const;
-    const far: string[] = [];
-    let stops = 0;
-    for (const [from, dir] of [[214, -1], [150, 1]] as const) for (const slant of [-1, 0, 1]) for (let y = 980; y <= 1020; y += 4) {
+    const stopped = (x: number, y: number, dir: readonly [number, number]): readonly [number, number] | undefined => {
       const w = new Walker();
-      [w.x, w.y] = [from + ox, y + oy];
-      if (!boxFree(w.x, w.y, open, near)) continue;
-      for (let f = 0; f < 120; f++) w.frame([dir, slant], 1000 / 60, LIGHT_STEP_MS, open, near);
-      const [x, sole] = [w.x - ox, w.y - oy + 12];
-      // past the post's row she is on the shore, over the tree's behind the hut: ways of their own
-      if (sole > 1030 || sole < 976) continue;
-      stops++;
-      expect(dir < 0 ? x > 189 : x < 181, `${from},${y} held ${dir},${slant} came to ${x},${sole}`).toBe(true);
-      const [what, gap] = Object.entries(DRAWN).map(([id, [x0, y0, x1, y1]]) => [id, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - sole, 0, sole - y1))] as const).sort((p, q) => p[1] - q[1])[0]!;
-      if (gap > 16) far.push(`${from},${y} held ${dir},${slant}: sole at ${x.toFixed()},${sole.toFixed()}, ${gap.toFixed(1)} px from the ${what}`);
+      [w.x, w.y] = [x + ox, y + oy];
+      if (!boxFree(w.x, w.y, open, near)) return undefined;
+      for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, near);
+      return [w.x - ox, w.y - oy + 12];
+    };
+    // what is drawn round the gap, read off the painting: the post's shaft and foot, the fence's two posts and its end, the tree's foot
+    const DRAWN = [[179, 985, 186, 1022], [176, 1023, 189, 1030], [165, 969, 178, 995], [178, 978, 187, 984], [175, 965, 190, 983]] as const;
+    const far: string[] = [];
+    let yard = 0;
+    for (const slant of [-1, 0, 1]) for (let y = 980; y <= 1020; y += 4) {
+      const at = stopped(150, y, [1, slant]);
+      // past the post's foot she is on the shore path, which ends at the water
+      if (!at || at[1] > 1030) continue;
+      yard++;
+      const gap = Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))));
+      if (at[0] > 181 || gap > 16) far.push(`150,${y} held 1,${slant}: sole at ${at.map((v) => v.toFixed())}, ${gap.toFixed(1)} px`);
     }
-    expect(stops).toBeGreaterThan(12);
+    expect(yard).toBeGreaterThan(6);
+    // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
+    let meadow = 0;
+    for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[1] < 986 || at[1] > 1030) continue;
+      meadow++;
+      if (at[0] - 14 < 205) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+    }
+    expect(meadow).toBeGreaterThan(6);
     expect(far).toEqual([]);
   });
 

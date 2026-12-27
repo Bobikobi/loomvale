@@ -53,7 +53,7 @@ const PAINTED_IN: readonly string[] = [
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
-  'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'ruin-stones-low', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
+  'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
   'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
@@ -178,7 +178,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
   /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
   const seen = (x: number, y: number): boolean => {
-    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) <= SEEN + d.r)) return true;
+    // a disc stands FOOT_DRAWN over its drawn foot and that drawing lies up to SOLES under it, FOOT_DRAWN + SOLES being SOLE_DRAWN: from her sole to it is the disc's own row
+    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y - y) <= SEEN + d.r)) return true;
     const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
     for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
     return false;

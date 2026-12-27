@@ -878,13 +878,6 @@
       "pts": [[1395, 551], [1404, 551]]
     },
     {
-      "id": "ruin-stones-low",
-      "kind": "heap",
-      "height": 11,
-      "why": "The two small stones in the grass below them, painted into the ground (scene x1405-1414, y573-584).",
-      "pts": [[1408, 573], [1411, 573]]
-    },
-    {
       "id": "boulder-fall-south",
       "kind": "rock",
       "height": 16,
@@ -1043,9 +1036,15 @@
       "id": "west-hut-lamp",
       "kind": "post",
       "height": 55,
-      "ground": true,
-      "why": "The lamp post of the hut by the lake, in the hut's own piece (scene x176-189, y985-1030): its foot, and its shaft up to the end of the yard's broken fence behind it.",
-      "pts": [[172, 984], [181, 984], [182, 1016], [186, 1016]]
+      "why": "The lamp post of the hut by the lake, painted into the ground (scene x176-189, y985-1030).",
+      "pts": [[180, 1016], [186, 1016]]
+    },
+    {
+      "id": "west-hut-yard-edge",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The east and the north edge of the yard's grass by the lamp post. The hut, this grass and the post are one piece (scene x70-206, y905-1030), and it covers whoever stands behind its lowest row, so from the meadow she stops where her whole body shows, up to 34 px from the post. It goes when the piece is parted into hut, ground and post.",
+      "pts": [[190, 984], [210, 984], [210, 1018]]
     },
     {
       "id": "rock-235",
