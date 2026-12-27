@@ -5655,7 +5655,7 @@ export class WorldScene extends Phaser.Scene {
   /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
   private besideTold(s: GameSession): boolean {
     const [x, y] = this.body.tile();
-    return this.bodyGround?.beside(x, y)?.some(([tx, ty]) => tx === s.pos[0] && ty === s.pos[1]) ?? false;
+    return this.bodyGround?.holds(x, y, [s.pos[0], s.pos[1]]) ?? false;
   }
 
   private arrive(s: GameSession): void {

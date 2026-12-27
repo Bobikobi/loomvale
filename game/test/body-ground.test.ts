@@ -133,8 +133,8 @@ describe('the ground her body walks on that the map calls shut', () => {
             pos = to;
             told++;
           }
-          const ring = ground.beside(...on);
-          expect(ring ? leant.has(`${on}`) || ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
+          // else the scene sets her down on the told tile's middle (world.ts besideTold)
+          expect(ground.holds(on[0], on[1], pos) || (on[0] === pos[0] && on[1] === pos[1]), `body on ${on}, told on ${pos}`).toBe(true);
         }
       }
     }
