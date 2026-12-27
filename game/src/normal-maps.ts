@@ -149,9 +149,9 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`, `hers` first: the sheet she shows now), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`, by `far`: how far from her each sheet stands, the nearest first), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
-  pump(budgetMs: number, hers?: string): void {
+  pump(budgetMs: number, far?: ReadonlyMap<string, number>): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
       if (!this.textures.exists(key)) continue;
       this.waiting = this.waiting.filter((k) => k !== key);
@@ -168,7 +168,7 @@ export class NormalMaps {
     const gave = this.gave;
     this.gave = false;
     if (gave) return;
-    if (this.landed.size > 0) return this.readInView(hers);
+    if (this.landed.size > 0) return this.readInView(far);
     const next = this.reading.entries().next().value;
     if (!next) return;
     const [key, steps] = next;
@@ -182,12 +182,14 @@ export class NormalMaps {
   }
 
   /** One frame's share of the sheets that stand flat in view, each read whole: spread by the budget, the last of forty would stand flat for seconds. A large sheet is read alone in its frame. */
-  private readInView(hers?: string): void {
+  private readInView(far?: ReadonlyMap<string, number>): void {
     let read = 0;
     let since = 0;
-    // an action or a look that `ahead` was not asked for: she is not the one to stand flat behind forty trees
-    const turn = hers !== undefined && this.landed.has(hers) ? [hers, ...[...this.landed].filter((k) => k !== hers)] : [...this.landed];
-    for (const key of turn) {
+    while (this.landed.size > 0) {
+      // the nearest of those that wait, chosen when a turn comes: beside her, in a light, the step from flat to lit is seen (the look session, 27.12). One that stands nowhere now goes last, the oldest first.
+      let key: string | undefined;
+      for (const k of this.landed) if (key === undefined || (far?.get(k) ?? Infinity) < (far?.get(key) ?? Infinity)) key = k;
+      if (key === undefined) break;
       const large = this.large(key);
       if (read > 0 && (large || performance.now() - since >= IN_VIEW_MS)) break;
       const steps = this.reading.get(key)!;
@@ -198,6 +200,11 @@ export class NormalMaps {
       if (large || read >= IN_VIEW_MAPS) break;
     }
     this.gave = false;
+  }
+
+  /** Whether a sheet in view waits for its turn: only then does the caller say how far each stands (`pump`). */
+  get waits(): boolean {
+    return this.landed.size > 0;
   }
 
   private large(key: string): boolean {

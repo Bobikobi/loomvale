@@ -6746,12 +6746,22 @@ export class WorldScene extends Phaser.Scene {
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
-    for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
-    for (const o of this.kitCasters()) n.of(o.texture.key);
+    // how far from her each sheet stands, counted only while a map waits for its turn (NormalMaps.pump)
+    const far = n.waits ? new Map<string, number>() : undefined;
+    const ask = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void => {
+      n.of(o.texture.key);
+      if (!far) return;
+      const key = sheetKeyOf(o.texture.key);
+      far.set(key, Math.min(far.get(key) ?? Infinity, Math.hypot(o.x - this.player.x, o.y - this.player.y)));
+    };
+    for (const a of this.wild?.sprites() ?? []) ask(a);
+    for (const o of this.kitCasters()) ask(o);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
-    for (const p of this.people) n.of(p.texture.key);
+    for (const p of this.people) ask(p);
+    // hers before all: an action or a look that `ahead` was not asked for
+    far?.set(sheetKeyOf(this.player.texture.key), -1);
     const hers = n.of(this.player.texture.key);
-    n.pump(MAPS_PUMP_MS, sheetKeyOf(this.player.texture.key));
+    n.pump(MAPS_PUMP_MS, far);
     return hers;
   }
 

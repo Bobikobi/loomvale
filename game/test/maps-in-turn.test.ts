@@ -67,10 +67,10 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     return new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, sprites);
   };
   /** what a frame asks: every sheet it shows, then the queue's turn (world.ts askNormals) */
-  const frame = (maps: NormalMaps, shown: string[], hers?: string): string[] => {
+  const frame = (maps: NormalMaps, shown: string[], far?: Record<string, number>): string[] => {
     waited = false;
     const lit = shown.filter((k) => maps.of(k));
-    maps.pump(2, hers);
+    maps.pump(2, far && new Map(Object.entries(far)));
     return lit;
   };
   const land = (): void => landing.splice(0).forEach((l) => l());
@@ -118,7 +118,7 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     expect(by).toEqual([1, 2, 6]);
   });
 
-  it('keeps no sheet flat for good while new ones land every frame: the oldest goes first', () => {
+  it('keeps no sheet flat for good while new ones land every frame: of those as far, the oldest goes first', () => {
     const maps = make();
     // large sheets, one map a frame: the slowest the queue can go
     sizes = Object.fromEntries([...names, ...late].map((k) => [k, 32768]));
@@ -150,10 +150,26 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     const maps = make();
     const clip = 'late0';
     sizes = Object.fromEntries(names.map((k) => [k, 32768]));
-    frame(maps, [...names, clip], clip);
+    frame(maps, [...names, clip]);
     land();
-    frame(maps, [...names, clip], clip);
+    frame(maps, [...names, clip], { hare: 3, [clip]: -1 });
     expect(given[0]).toBe(clip);
+  });
+
+  it('reads the nearest to her first, by where each stands when the turn comes; one that stands nowhere now goes last', () => {
+    const maps = make();
+    sizes = Object.fromEntries(names.map((k) => [k, 32768]));
+    frame(maps, names);
+    land();
+    expect(maps.waits).toBe(true);
+    const far = { hare: 90, roe: 50, crow: 70, trout: 60, sparrow: 80 };
+    frame(maps, names, far);
+    frame(maps, names, far);
+    expect(given).toEqual(['roe', 'trout']);
+    // she walked: the hare is beside her now
+    for (let i = 0; i < 4; i++) frame(maps, names, { ...far, hare: 5 });
+    expect(given).toEqual(['roe', 'trout', 'hare', 'crow', 'sparrow', 'wolf']);
+    expect(maps.waits).toBe(false);
   });
 
   it('reads her sheet at once too where she shows it before it was asked for ahead of its turn', () => {
