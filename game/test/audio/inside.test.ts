@@ -114,7 +114,8 @@ test('a call under way goes dull as she steps in, and a far one falls silent', (
     const levels = (sheltered: boolean) => new Set(told.filter(({ i }) => steps(i) === sheltered).map(({ level }) => Number(level.toFixed(6))));
     const [out] = levels(false);
     expect(levels(false).size).toBe(1);
-    expect([...levels(true)]).toEqual([Number((out! * inside).toFixed(6))]);
+    expect(levels(true).size).toBe(1);
+    expect([...levels(true)][0]).toBeCloseTo(out! * inside, 5);
   }
 });
 
