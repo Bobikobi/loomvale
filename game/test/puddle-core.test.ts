@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { COLOUR_WIDE, GRASS, GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, ROUND, WIDE, WetSoles, groundHeights, groundHigh, mirrorBox, mirrorCuts, mirrored, openBeside, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
+import { COLOUR_WIDE, DRY_MARGIN, GRASS, GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, ROUND, WIDE, WetSoles, groundHeights, groundHigh, mirrorBox, mirrorCuts, mirrored, noise2, openBeside, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
 import { NO_PUDDLE, PATCH_ART } from '../src/wet-view-core';
 
 const JOINT = groundHigh(0.3, 0.45);
@@ -85,6 +85,31 @@ describe('where the water lies', () => {
       };
       expect(straightest(plain, r)).toBeGreaterThan(24);
     }
+  });
+
+  test('the short way to the share beside what takes no puddle, which passes a far rectangle by, answers as the long one', () => {
+    const rects = NO_PUDDLE['valley-v1']!;
+    const long = (x: number, y: number): number => {
+      const margin = (noise2(x / 9 + 7.3, y / 9 + 7.3) * 0.6 + noise2(x / 23 + 2.9, y / 23 + 2.9) * 0.4) * DRY_MARGIN;
+      return rects.reduce((open, [x0, y0, x1, y1]) => {
+        const [dx, dy] = [Math.max(x0 - x, x - x1), Math.max(y0 - y, y - y1)];
+        const t = Math.max(0, Math.min(1, (Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - margin + 2) / 10));
+        return open * (t * t * (3 - 2 * t));
+      }, 1);
+    };
+    const wrong: string[] = [];
+    let [far, near] = [0, 0];
+    for (let y = 1.5; y < 1792; y += 5) {
+      for (let x = 0.5; x < 2483; x += 5) {
+        const want = long(x, y);
+        if (openBeside(rects, x, y) !== want) wrong.push(`${x},${y}`);
+        if (want === 1) far++;
+        else near++;
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(far).toBeGreaterThan(1000);
+    expect(near).toBeGreaterThan(1000);
   });
 
   test('a bank drains: nothing beside water, all of it far from it', () => {

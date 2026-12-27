@@ -190,12 +190,16 @@ export function spotWater(at: (x: number, y: number) => number, x: number, y: nu
   return ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) / 255;
 }
 
-/** The CPU's twin of the shader's `dryMargin` and `besideDry`, over all of a land's rectangles that take no puddle: the share of a point that may hold water, 0 to 1. */
+/** The CPU's twin of the shader's `dryMargin` and `besideDry`, over all of a land's rectangles that take no puddle: the share of a point that may hold water, 0 to 1.
+ * Every drop of a frame asks: a rectangle too far off to matter is passed by, and the noise is read only beside one. */
 export function openBeside(rects: readonly (readonly [number, number, number, number])[], x: number, y: number): number {
-  const margin = (noise2(x / 9 + 7.3, y / 9 + 7.3) * 0.6 + noise2(x / 23 + 2.9, y / 23 + 2.9) * 0.4) * DRY_MARGIN;
+  let margin = -1;
   let open = 1;
   for (const [x0, y0, x1, y1] of rects) {
-    const [dx, dy] = [Math.max(x0 - x, x - x1), Math.max(y0 - y, y - y1)];
+    const dx = Math.max(x0 - x, x - x1);
+    const dy = Math.max(y0 - y, y - y1);
+    if (dx > DRY_MARGIN + 8 || dy > DRY_MARGIN + 8) continue;
+    if (margin < 0) margin = (noise2(x / 9 + 7.3, y / 9 + 7.3) * 0.6 + noise2(x / 23 + 2.9, y / 23 + 2.9) * 0.4) * DRY_MARGIN;
     const t = clamp((Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - margin + 2) / 10, 0, 1);
     open *= t * t * (3 - 2 * t);
   }
