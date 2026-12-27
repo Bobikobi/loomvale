@@ -13,7 +13,7 @@ vi.mock('phaser', () => ({ default: {} }));
 const LAND = 'valley-v1';
 /** The longest a shore may run dead straight, art px, at the end of a full rain: what the valley's own shores do away from the rectangles. */
 const STRAIGHT = 16;
-/** art px looked at round a rectangle */
+/** art px looked at round a rectangle, at least: the piece read is square, and never cut, for a cut through a puddle is itself a straight line */
 const PAD = 40;
 /** the rain's whole length in the trial, ms */
 const FULL_RAIN = 435_000;
@@ -70,7 +70,7 @@ describe('the shores beside what takes no puddle, on the valley as it is painted
       const high = groundHeights(new Uint8ClampedArray(crop.data), side, own, own);
       const pool = (open: Open): Uint8Array => Uint8Array.from(high, (height, k) => {
         const [x, y] = [left + (k % side) + 0.5, top + Math.floor(k / side) + 0.5];
-        if (height === GRASS || x > x1 + PAD || y > y1 + PAD) return 0;
+        if (height === GRASS) return 0;
         const wet = spotWater(water, x, y);
         const share = smooth(wet / 0.05) * open(rects, x, y);
         // the painted shader's own rule, with its shore soft
