@@ -1,0 +1,114 @@
+/**
+ * The ground her body walks on that the map calls shut (body-ground.ts): she is told on an open tile beside it, the kernel takes every such report, and nothing new is crossed.
+ */
+import { type Bundle, isGap, makeWalkable, newState, step, stepRuleFor, walkDistance } from '@game/kernel';
+import { describe, expect, test } from 'vitest';
+
+import { loadBundle } from '../../tools/test/helpers/world';
+import { bodyGroundOf } from '../src/body-ground';
+import named from '../src/body-ground.json';
+import { planFlight } from '../src/flight';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { type Open, Walker } from '../src/walking';
+
+const b: Bundle = loadBundle();
+const walkable = makeWalkable(b, true);
+const ground = bodyGroundOf(b, walkable);
+const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+if (!started.ok) throw new Error(started.error);
+const down = started.state;
+const whole = { ...down, player: { ...down.player, restored: ['core/old-bridge'] } };
+const landOf = (view: typeof down): Open => (x, y) => walkable(x, y, view.player);
+const all = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, number] => [i % b.map.width, Math.floor(i / b.map.width)]);
+const taken = all.filter(([x, y]) => ground.beside(x, y));
+const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
+
+describe('the ground her body walks on that the map calls shut', () => {
+  test('is water by the map or a tile named for it, shut to the kernel, with open tiles beside it on one side of what is drawn', () => {
+    const names = named.tiles.map((t) => t.join(','));
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
+    expect(taken.length).toBeGreaterThan(names.length + 25);
+    for (const [x, y] of taken) {
+      expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
+      expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+      for (const [hx, hy] of ground.beside(x, y)!) {
+        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBe(1);
+        expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is there with the bridge down`).toBe(true);
+      }
+    }
+  });
+
+  test.each([['down', down], ['whole', whole]] as const)('with the bridge %s a step into it is a step back out of it', (_, view) => {
+    const land = landOf(view);
+    let steps = 0;
+    for (const at of taken) for (const [dx, dy] of AROUND) {
+      const to: [number, number] = [at[0] + dx, at[1] + dy];
+      const goes = ground.open(land, to[0], to[1], at);
+      expect(ground.open(land, at[0], at[1], to), `${at} and ${to}`).toBe(goes);
+      if (goes) steps++;
+    }
+    expect(steps).toBeGreaterThan(200);
+  });
+
+  test('a walk held any way over it tells the kernel open tiles alone, each within the reach of one report', () => {
+    const rule = stepRuleFor(b);
+    const land: Open = (x, y, from) => walkable(x, y, down.player) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || rule(from[0], from[1], x, y));
+    const open: Open = (x, y, from) => ground.open(land, x, y, from);
+    let seed = 7;
+    const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    let told = 0;
+    for (const [tx, ty] of taken) {
+      const w = new Walker();
+      [w.x, w.y] = [tx * 64 + 32, ty * 64 + 32];
+      let pos = ground.beside(tx, ty)![0]!;
+      for (let leg = 0; leg < 24; leg++) {
+        const [dx, dy] = AROUND[roll(AROUND.length)]!;
+        for (let f = 0; f < 24; f++) {
+          const from = w.tile();
+          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open);
+          const on = w.tile();
+          // the scene's own rule (world.ts): off this ground each tile entered is told as it is
+          const tiles = ground.beside(...on) || ground.beside(...from) ? ground.told(w.x, w.y, pos) : entered;
+          for (const to of tiles) {
+            expect(walkDistance(b, down, pos, to, 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
+            pos = to;
+            told++;
+          }
+          const ring = ground.beside(...on);
+          expect(ring ? ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
+        }
+      }
+    }
+    expect(told).toBeGreaterThan(500);
+  });
+
+  test('is not entered from the bridge, and the middle of the river is as shut as it was', () => {
+    const land = landOf(whole);
+    const deck = all.filter(([x, y]) => walkable(x, y, whole.player) && !walkable(x, y, down.player));
+    expect(deck.length).toBeGreaterThan(0);
+    for (const [x, y] of deck) for (const [dx, dy] of AROUND) {
+      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(false);
+    }
+    expect(ground.beside(8, 10), 'the water under the bridge').toBeUndefined();
+  });
+
+  test('every other tile is judged as before', () => {
+    const land = landOf(down);
+    for (const [x, y] of all) if (!ground.beside(x, y)) for (const [dx, dy] of [[0, 0], ...AROUND]) {
+      const from: [number, number] = [x + dx!, y + dy!];
+      if (!ground.beside(...from)) expect(ground.open(land, x, y, from)).toBe(land(x, y, from));
+    }
+  });
+
+  test('a jump from it is asked of the kernel from the tile she is told on', () => {
+    const asked: string[] = [];
+    planFlight({
+      tile: [10, 9],
+      rule: (from, to) => { asked.push(`${from}>${to}`); return { ok: false, why: '' }; },
+      air: () => true, walk: () => true, land: () => true, shut: () => false, discs: [],
+    }, [9 * 64 + 40, 9 * 64 + 32], [1, 0], 0.17, 400);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
+  });
+});

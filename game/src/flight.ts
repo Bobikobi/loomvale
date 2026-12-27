@@ -12,7 +12,7 @@ type Point = readonly [number, number];
 
 /** What a flight is planned on. */
 export interface FlightGround {
-  /** the tile the kernel has her on, where that is not the one under her body (bank.ts) */
+  /** the tile the kernel has her on, where that is not the one under her body (body-ground.ts) */
   tile?: Tile;
   /** the kernel's rule from tile to tile (`flightRule`) */
   rule: ReturnType<typeof flightRule>;

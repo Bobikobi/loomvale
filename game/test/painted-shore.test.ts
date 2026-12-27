@@ -10,7 +10,7 @@ import { type Bundle, makeWalkable, npcTile, stepRuleFor } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { TEXEL, isShore, printBlocks, shoreLines, shoreOutlines, wetMask, withShore, type WaterAlpha } from '../../tools/src/painted-shore';
-import { bankOf } from '../src/bank';
+import { bodyGroundOf } from '../src/body-ground';
 import { behindTrunk } from '../src/contact';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -38,10 +38,10 @@ const wet = wetMask(alpha);
 const b: Bundle = loadBundle();
 const walkable = makeWalkable(b, true);
 const view = { restored: ['core/old-bridge'], camp: [] };
-/** the tiles of the land alone, and with the water beside the bank her body may stand in (bank.ts): the ground she walks on */
+/** the tiles of the land alone, and with the water beside the bank her body may stand in (body-ground.ts): the ground she walks on */
 const land: Open = (x, y) => walkable(x, y, view);
-const bank = bankOf(b, walkable);
-const open: Open = (x, y, from) => bank.open(land, x, y, from);
+const ground = bodyGroundOf(b, walkable);
+const open: Open = (x, y, from) => ground.open(land, x, y, from);
 const trees: [number, number, number][] = woods.trees.map((t) => [t.x, t.y - 1, t.r]);
 const discsOf = (file: BlocksFile): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet(file)], 1, 1 + PAINTED_TOP_ROWS);
 const discs = discsOf(blocks);
@@ -184,7 +184,7 @@ describe('what stays in reach', () => {
 
   /** the game's own ground: a tile's edge is not crossed where the land steps up or down */
   const onFoot: Open = (x, y, from) => land(x, y, from) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || stepRuleFor(b)(from[0], from[1], x, y));
-  const stepped: Open = (x, y, from) => bank.open(onFoot, x, y, from);
+  const stepped: Open = (x, y, from) => ground.open(onFoot, x, y, from);
 
   /** the keys that point at the bridge, held from these tiles' middles and 10 px beside them */
   test.each([

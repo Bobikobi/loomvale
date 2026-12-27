@@ -25,7 +25,7 @@ import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { BODY_BOX, type Disc, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
-import { bankOf } from '../src/bank';
+import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,8 +137,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
   const walkable = makeWalkable(b, true);
   const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
-  const bank = bankOf(b, walkable);
-  const open: Open = (x, y, from) => bank.open(land, x, y, from);
+  const ground = bodyGroundOf(b, walkable);
+  const open: Open = (x, y, from) => ground.open(land, x, y, from);
   const footIn = (ref: string): Foot => {
     const info = b.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
@@ -194,8 +194,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
       for (const tx of span(nx, BODY_BOX.w / 2)) for (const ty of span(ny, BODY_BOX.h / 2)) {
         const id = `${tx},${ty}`;
         if (walkable(tx, ty, state.player) || things.has(id) || bare.has(id)) continue;
-        // a water tile beside the bank that takes her body in stops nobody
-        if (bank.home(tx, ty) && open(tx, ty, [Math.floor(x / 64), Math.floor(y / 64)])) continue;
+        // ground the map calls shut and her body walks on stops nobody
+        if (ground.beside(tx, ty) && open(tx, ty, [Math.floor(x / 64), Math.floor(y / 64)])) continue;
         // soles off the picture stand on nothing that can be judged: the world ends there, and that is seen
         const sole = y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS);
         if (x <= 64 || sole < 0 || x >= scene.width + 64 || sole >= scene.height) continue;
