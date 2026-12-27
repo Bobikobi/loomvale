@@ -420,7 +420,9 @@ test("the room's own fire comes through no wall: an open hearth is bright, one b
   sound.hearth(0.6, 0.2);
   expect(context.panners.at(-1)!.outputs).toEqual([bus]);
   const open = context.gains.at(-1)!;
-  expect(open.outputs[0]).toBe(context.panners.at(-1));
+  const bright = open.outputs[0] as FakeFilter;
+  expect(bright.outputs).toEqual([context.panners.at(-1)]);
+  expect(bright.frequency.value).toBe(context.sampleRate / 2);
   expect(sound.state().hearth).toBe(0.6);
   sound.hearth(0);
   sound.hearth(0.6, 0.2, 700);
