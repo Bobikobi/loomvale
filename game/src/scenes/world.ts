@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, figureDepth, propDepth } from '../prop-depth';
+import { airRow, besideDepth, figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -3701,8 +3701,22 @@ export class WorldScene extends Phaser.Scene {
       this.sortCap = hop.row;
     }
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
+    this.sortBeside();
     const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
+  }
+
+  /** the wolf that bites from beside the player now (`biteBack`), sorted with them */
+  private besideWolf: (typeof this.hazards)[number] | undefined;
+
+  /** A wolf beside the player stands on the row of their soles and lies under them. The wolf is placed before the player moves in a frame, so it is asked again each time they are sorted. */
+  private sortBeside(): void {
+    const h = this.besideWolf;
+    if (h?.art?.foot && h.art.beside) h.spr.setDepth(this.underPlayer(h.art.foot.y));
+  }
+
+  private underPlayer(row: number): number {
+    return besideDepth(row, this.player.y + feetBelow(this.player), this.player.depth);
   }
 
   /** The scene's row of a body standing at `y` (art px): its place, not its soles. */
@@ -6248,6 +6262,8 @@ export class WorldScene extends Phaser.Scene {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
+        if (hunting) this.besideWolf = h;
+        this.sortBeside();
         this.snarl(h);
         this.placeGaze(h, found, awake, hunting && flareAt(since) > 0);
         continue;
@@ -6438,7 +6454,7 @@ export class WorldScene extends Phaser.Scene {
           sound.sfx('thud', { gain: 0.5, heard: this.heardAt(x, y, 'world', 'landing') });
           // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
-          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
+          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, art.beside ? this.underPlayer(y + 0.5) : y + 0.5);
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
           if (app.painted) litInPainted(dust);
         }

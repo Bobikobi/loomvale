@@ -11,7 +11,7 @@ import type { Bundle } from '@game/kernel';
 import { BITE_FRAMES, SNAP, leapLift, standRow } from '../src/bite-plan';
 import { biteStand, type ClipSprite } from '../src/clips';
 import { BODY_ART_PX, bottomRow, feetBelowAnchor, topRow } from '../src/contact';
-import { figureDepth } from '../src/prop-depth';
+import { BESIDE_LAG, FEET_TIE, besideDepth, figureDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
 import { CONTENT_DIR } from '../../tools/src/load.js';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -91,5 +91,29 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
       feet.below = 3.2;
     }
     expect(standRow(219.6, false)).toBe(220);
+  });
+
+  test('it lies under them while they walk past it, under a trunk that holds their row back, and with its dust; a wolf further forward keeps its row', () => {
+    const soles = 203.2;
+    // the wolf's place is a frame old: they went north a run's step at 30 frames a second
+    expect(besideDepth(soles + 2.2, soles, soles + FEET_TIE)).toBeLessThan(soles + FEET_TIE);
+    // a trunk before them holds them under their own soles
+    expect(besideDepth(soles, soles, 200.25)).toBeLessThan(200.25);
+    expect(besideDepth(soles + 0.5, soles, soles + FEET_TIE)).toBeLessThan(soles + FEET_TIE);
+    expect(besideDepth(soles + BESIDE_LAG + 1, soles, soles + FEET_TIE)).toBe(soles + BESIDE_LAG + 1);
+    // behind them it keeps its row, so it still sorts against what stands there
+    expect(besideDepth(soles - 4, soles, soles + FEET_TIE)).toBe(soles - 4);
+  });
+
+  test('the scene sorts the wolf again each time it sorts the player', () => {
+    feet.below = 3.2;
+    let depth = 0;
+    const player = { y: 200, depth: 203.45, setDepth: (d: number) => { player.depth = d; return player; } };
+    const wolf = { art: { beside: true, foot: { x: 0, y: 204 } }, spr: { setDepth: (d: number) => { depth = d; } } };
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player, besideWolf: wolf, body: { x: 0, y: 768 }, kitFeet: () => [], hop: null }) as unknown as { sortPlayer(): void };
+    scene.sortPlayer();
+    expect(player.depth).toBeCloseTo(200 + 3.2 + FEET_TIE, 9);
+    expect(depth).toBeLessThan(player.depth);
+    expect(depth).toBeGreaterThan(200);
   });
 });
