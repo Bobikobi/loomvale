@@ -142,6 +142,8 @@ describe("the home page's developers window", () => {
       expect(p.replaced).toEqual(['/']);
       expect(p.asked).toEqual([]);
     }
+    const kept = await page({ search: '?ref=x&signin=declined' });
+    expect(kept.replaced).toEqual(['/?ref=x']);
     const other = await page({ search: '?signin=yes' });
     expect(other.win.open).toBe(false);
   });
@@ -150,11 +152,17 @@ describe("the home page's developers window", () => {
     const p = await page();
     p.doors[1]!.fire('click');
     await p.settle();
-    p.win.fire('click', { clientX: 200, clientY: 200 });
+    const press = (from: number, to: number, target?: El) => {
+      p.win.fire('pointerdown', { clientX: from, clientY: from, ...(target ? { target } : {}) });
+      p.win.fire('click', { clientX: to, clientY: to, ...(target ? { target } : {}) });
+    };
+    press(200, 200);
     expect(p.win.open).toBe(true);
-    p.win.fire('click', { clientX: 20, clientY: 20, target: new El() });
+    press(20, 20, new El());
     expect(p.win.open, 'a press whose target is inside (a keyboard press reports the point 0,0)').toBe(true);
-    p.win.fire('click', { clientX: 20, clientY: 20 });
+    press(200, 20);
+    expect(p.win.open, 'a selection dragged out of the window').toBe(true);
+    press(20, 20);
     expect(p.win.open).toBe(false);
     expect(p.doors[1]!.focused).toBe(1);
     p.doors[0]!.fire('click');

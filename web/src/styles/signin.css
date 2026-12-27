@@ -129,11 +129,22 @@ body[data-section='home'] .sign-mark.gh {
   margin-top: var(--s-4);
   color: var(--fg2);
 }
+.dev-window-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+.dev-window-foot span {
+  display: inline-flex;
+  gap: var(--s-4);
+}
 .dev-window .look {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: var(--s-3);
 }
 /* a press on a door asks who is signed in before anything opens */
 [data-dev-door][aria-busy='true'] {

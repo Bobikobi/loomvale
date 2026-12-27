@@ -58,21 +58,33 @@
       win.close();
     });
   }
-  // a press outside the window: the dialog itself is the target, and the point is not inside its box
-  win.addEventListener('click', function (e) {
-    if (e.target !== win) return;
+  // a press outside the window: the dialog itself is the target, and the point is not inside its box. It must have begun
+  // out there too, so a text selection dragged out of the window does not close it
+  var outside = function (e) {
+    if (e.target !== win) return false;
     var box = win.getBoundingClientRect();
-    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) win.close();
+    return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  };
+  var begun = false;
+  win.addEventListener('pointerdown', function (e) {
+    begun = outside(e);
+  });
+  win.addEventListener('click', function (e) {
+    if (begun && outside(e)) win.close();
+    begun = false;
   });
   win.addEventListener('close', function () {
     if (opener) opener.focus();
   });
 
-  var why = new URLSearchParams(location.search).get('signin');
+  var query = new URLSearchParams(location.search);
+  var why = query.get('signin');
   if (why === 'soon' || why === 'declined' || why === 'failed') {
     show('note-' + why);
     // a reload is a fresh home page, not the same stop again
-    history.replaceState(null, '', location.pathname + location.hash);
+    query.delete('signin');
+    var rest = query.toString();
+    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     open(opener);
   }
 })();
