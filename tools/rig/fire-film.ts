@@ -91,7 +91,7 @@ const AT = [33, 16] as const, BY = [34, 16] as const;
 const wood = (share: number) => `{ const o = s.state.player.own; if (o) o.until = s.tick + Math.round(${share} * o.log); }`;
 const SCENES: Record<string, Scene> = {
   rise: {
-    what: 'her own fire lit low, fed to steady, then to full, at 22:00 (#2191)', both: true,
+    what: process.env.LIGHTING ? 'her own fire lit by night, at 22:00 (#2191)' : 'her own fire lit low, fed to steady, then to full, at 22:00 (#2191)', both: true,
     before: `document.getElementById('ui').style.visibility = 'hidden'; ${DONE_QUESTS}; p.own = null; p.hp = 100000; p.bag['core/log'] = 8; w.skyForce = 'clear'; ${hour(22)}; ${put(BY[0], BY[1])}; s.facing = 'left'; w.bind(s); w.nextWhisper = 1e15; g.sound.musicLevel(0); g.sound.musicLevel = () => {}; setInterval(() => { p.chase = null; p.hp = 100000; }, 40)`,
     act: async (t) => {
       await t.step(sec(1));
@@ -105,6 +105,7 @@ const SCENES: Record<string, Scene> = {
       }
       if (lit < 0) throw new Error(`no fire stands: ${await t.page.eval<string>('String(window.__r)')}`);
       console.log(`rise: lit at picture ${lit} (${(lit / FPS).toFixed(2)} s), ${await t.page.eval<string>('String(window.__r)')}`);
+      if (process.env.LIGHTING) { await t.step(sec(7)); return; }
       await t.step(sec(3));
       await js(t.page, `${wood(0.72)}; const f = w.fires.get('own'); f.fedAt = s.tick`);
       await t.step(sec(3.5));
@@ -117,7 +118,7 @@ const SCENES: Record<string, Scene> = {
       rows.forEach((r, i) => { const [a, b] = [rows[i - 1]?.fire?.stage, r.fire?.stage]; if (i && a !== b) at.push(`${i} ${a ?? 'none'}>${b}`); });
       console.log(`rise/${build}: stages ${at.join(', ')}`);
       const seen = rows.map((r) => r.fire?.stage);
-      return ['low', 'steady', 'full'].filter((q) => !seen.includes(q)).map((q) => `never ${q}`);
+      return (process.env.LIGHTING ? ['low'] : ['low', 'steady', 'full']).filter((q) => !seen.includes(q)).map((q) => `never ${q}`);
     },
   },
 };
@@ -193,7 +194,7 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
     const seen: { frame: number; share: number }[] = [];
     const measure = async (): Promise<void> => { seen.push({ frame: Math.max(0, t.i - 1), share: await seenShare(page) }); };
     const plain = t.step;
-    const marks = [0.5, 6, 11].map(sec);
+    const marks = (process.env.LIGHTING ? [0.5, 5, 9] : [0.5, 6, 11]).map(sec);
     t.step = async (n2, until) => { for (let k = 0; k < n2; k++) { const got = await plain(1, until); if (marks.includes(t.i)) await measure(); if (got) return true; } return false; };
     await scene.act(t);
     const n = t.i, pcm = await bytes(page, await page.eval<number>(`__sound(${from}, ${n / FPS})`));
