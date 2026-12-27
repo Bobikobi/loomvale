@@ -137,8 +137,8 @@ describe('the wolf beside the figure stands on the row of their soles', () => {
         expect(art.beside).toBe(true);
         expect(besideDepth(row, soles, depth), `${y} frame ${i}`).toBeLessThan(depth);
       }
-      // two tiles off, or well in front of them, it is any beast again
-      scene.biteBack(wolf, false, 300 + 2 * T, 200, [1, 0]);
+      // over two tiles off (a last few hundredths of its hold-back still ease out), or well in front of them, it is any beast again
+      scene.biteBack(wolf, false, 300 + 2 * T + 1, 200, [1, 0]);
       expect(art.beside).toBe(false);
       art.beside = true;
       scene.biteBack(wolf, false, 300 + T, soles + BESIDE_LAG + 1, [1, 0]);
