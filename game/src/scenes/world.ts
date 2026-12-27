@@ -189,11 +189,11 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
-import { frameBoxShare } from '../painted-scale';
+import { frameBoxShare, groundFit } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
@@ -1806,6 +1806,17 @@ export class WorldScene extends Phaser.Scene {
 
   private buildProps(): void {
     this.signBoards.clear();
+    // TRIAL (track #132), never landed: `?inklay` lays a few things a hand takes on the grass by the camp, for the stills
+    if (new URLSearchParams(window.location.search).has('inklay')) {
+      for (const [item, tx, ty] of [['core/bandage', 18.5, 18.6], ['core/trowel', 16.6, 19.4], ['core/whole-bowl', 17.6, 19.6], ['core/stone-blade', 18.5, 19.5], ['core/walking-staff', 16.5, 17.7]] as const) {
+        const ref = this.b.items[item]?.sprite;
+        const info = ref ? this.b.sprites[ref] : undefined;
+        if (!ref || !info) continue;
+        const laid = ((0.6 * T) / Math.max(info.w, info.h)) * frameBoxShare(ref);
+        const scale = groundFit(ref) === 1 ? laid : Math.min(laid, baseScale(ref) * groundFit(ref));
+        kitImage(this, tx * T, ty * T, ref).setOrigin(0.5).setDisplaySize(info.w * scale, info.h * scale).setDepth(ty * T + 0.3 * T);
+      }
+    }
     for (const p of this.b.map.props) {
       const unit = unitOf(p.sprite);
       if (!unit) continue;

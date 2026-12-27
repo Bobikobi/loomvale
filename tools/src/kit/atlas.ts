@@ -70,10 +70,11 @@ export function packShelves(sizes: readonly { id: string; w: number; h: number }
  * Packs every sprite file the boot loads (urls relative to `publicDir`; a clip's sheet is left out) and writes the sheets and `<name>.json` into `publicDir/kit`.
  * `name` is `atlas`, the one both grounds read (the painted lands draw the kit's own sheets since 06.12, tools/src/kit/cast-scale.ts).
  */
-export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown }>, publicDir: string, name = 'atlas'): { sheets: number; files: number; left: number } {
+export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown }>, publicDir: string, name = 'atlas', edit?: (url: string, png: PNG) => void): { sheets: number; files: number; left: number } {
   const urls = [...new Set(Object.values(sprites).filter((s) => s.clip === undefined).map((s) => s.url))].sort();
   const pngs = new Map<string, PNG>();
   for (const url of urls) pngs.set(url, PNG.sync.read(readFileSync(join(publicDir, url))));
+  if (edit) for (const [url, png] of pngs) edit(url, png);
   const { rects, sheets, left } = packShelves(urls.map((id) => ({ id, w: pngs.get(id)!.width, h: pngs.get(id)!.height })));
   const out = sheets.map((s) => new PNG({ width: s.w, height: s.h }));
   for (const [url, r] of rects) PNG.bitblt(pngs.get(url)!, out[r.s]!, 0, 0, r.w, r.h, r.x, r.y);

@@ -18,6 +18,7 @@ import { formatIssues, runCheck, runRepoCheck } from './check';
 import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
+import { inkLine } from './kit/inklines';
 import { buildCast, type CastSprite } from './kit/cast-scale';
 import { familyOf } from '../../game/src/nodedrawing';
 import { formatMaking, makingReport } from './making';
@@ -113,6 +114,16 @@ switch (command) {
     // the boot's sprites in a few sheets beside the loose files (tools/src/kit/atlas.ts)
     const publicDir = join(REPO_ROOT, 'game', 'public');
     const atlas = writeAtlas(b.sprites, publicDir);
+    // TRIAL (track #132), never landed: the props and the items with their ink line made other, in two more atlases the page picks with `?ink=own|none`
+    const lined = new Map(Object.entries(b.sprites).flatMap(([ref, s]) => (/:(props|items)\//.test(ref) && s.clip === undefined ? [[s.url, s] as const] : [])));
+    for (const how of ['own', 'none'] as const) {
+      let pixels = 0;
+      writeAtlas(b.sprites, publicDir, `atlas-${how}`, (url, png) => {
+        const s = lined.get(url);
+        if (s) pixels += inkLine(png, s.w, s.h, how);
+      });
+      console.log(`trial: atlas-${how}, ${pixels} line pixels made other in ${lined.size} pictures`);
+    }
     // the painted lands' cast and kit objects at their native sheets (tools/src/kit/cast-scale.ts): the overlay the painted mount lays on the bundle's sprites says only how
     // large each stands (its density); the sheets are the kit's own, so the one atlas above serves both grounds
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir, (ref) => familyOf(b, ref));
