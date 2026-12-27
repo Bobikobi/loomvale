@@ -11,11 +11,6 @@
   --text-s: var(--t-s);
   padding-bottom: var(--s-12);
 }
-.in-frame .wrap {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-}
 .in-frame h1,
 .in-frame h2,
 .in-frame h3 {
@@ -68,7 +63,21 @@
 }
 .in-frame .tools {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-8);
+}
+/* dev.css hides the sign-in cards' words on a short screen; the steps here keep theirs and their buttons */
+.in-frame .steps p {
+  display: block;
+}
+.in-frame .steps p.acts {
+  display: flex;
+}
+/* and its `.soon` is a line under the sign-in buttons: this one is a section, as tall a step down as the others */
+.in-frame .soon {
+  margin-top: var(--s-12);
+  max-width: none;
+  color: var(--fg);
 }
 /* the frame is narrower than the site's column: one column until there is room for two */
 .in-frame .hub-main {
