@@ -269,6 +269,11 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   await page.eval(`(() => { const r = window.__game.world.room; window.__game.world.placePlayer.call(r, ...${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.faceFrame(); r.nextLook = 0;
     delete window.__game.world.textures.createCanvas;
     const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
+  if (inside.empty) {
+    await page.eval(`(() => { const r = window.__game.world.room; r.player.setVisible(false); r.contact?.setVisible(false); return 1; })()`);
+    const seen = await page.eval<string[]>(`window.__game.world.room.children.list.filter((o) => o.visible && o.texture && /walk|idle|npc|race|figure|contact/.test(o.texture.key)).map((o) => o.texture.key)`);
+    console.log(`${s.name}: people and patches still shown in the room: ${seen.length ? seen.join(', ') : 'none'}`);
+  }
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
   await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
