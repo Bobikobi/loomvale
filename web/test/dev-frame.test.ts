@@ -126,7 +126,7 @@ describe('the landing', () => {
     expect(text).toContain('Continue with GitHub');
     for (const p of ['google', 'github']) expect(landing).toContain(`href="/api/dev/auth/${p}/start/?next=/developers/"`);
     // the notes are in the page and hidden until the account script shows the one that applies
-    expect(landing).toMatch(/<p class="soon"[^>]*data-dev="note-soon" hidden><b>Sign-in opens soon\.<\/b>/);
+    expect(landing).toMatch(/<p class="signin-note"[^>]*data-dev="note-soon" hidden><b>Sign-in opens soon\.<\/b>/);
     expect(landing).toMatch(/data-dev="note-declined" hidden/);
     expect(landing).toMatch(/data-dev="note-failed" hidden/);
     // no button pretends to sign in, and nothing names a provider's own address
