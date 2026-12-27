@@ -392,7 +392,7 @@
 
 /* a narrow window has room for one of the two buttons between Feet and the tools (a hand's and a belt's): they stand one over the other,
    and keep 132 px for the tools: 14 to the edge, a box, a gap and a box as wide as the longest name */
-@media (min-width: 900px) and (max-width: 1639.98px) {
+@media (min-width: 900px) and (max-width: 1659.98px) {
   /* on a screen under 1280 px the window keeps the width it has there: with less, Feet, the buttons and the tools do not fit side by side */
   .panel.bagwin.dock-window {
     min-width: 333px;
@@ -408,6 +408,13 @@
     left: auto;
     right: 132px;
     transform: none;
+  }
+}
+
+/* up to here a tool's name is no wider than its box: a longer one reached the jewel slot and the Look button */
+@media (min-width: 1660px) and (max-width: 1819.98px) {
+  .panel.bagwin .bw-hlab {
+    max-width: 44px;
   }
 }
 

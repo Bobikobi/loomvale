@@ -1227,8 +1227,8 @@
 }
 
 /* a tall desktop: wells of one size, the weapon's twice as tall, and each picture at twice its page size.
-   The two jewels between the columns ask for a window 426 px wide, 26vw from 1640 px */
-@media (min-width: 1640px) and (min-height: 961px) {
+   The two jewels between the columns ask for a window 431 px wide, 26vw from 1660 px */
+@media (min-width: 1660px) and (min-height: 961px) {
   .panel.split-window.bag {
     --slot: 76px;
   }
@@ -1264,7 +1264,7 @@
 }
 
 /* a tall desktop that is narrower stands its slots five a side, with room for the two buttons between the columns */
-@media (min-width: 900px) and (max-width: 1639.98px) and (min-height: 961px) {
+@media (min-width: 900px) and (max-width: 1659.98px) and (min-height: 961px) {
   .panel.split-window.bag {
     --slot: 52px;
   }

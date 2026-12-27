@@ -28,7 +28,7 @@ const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const DESKTOP = { width: 1920, height: 1080, mobile: false, scale: 1 };
 /** The desktops whose Gear window is narrow or low: the foot's line lay under the frame on the first two, and the slots on each other on the third. */
-const SMALL_DESKTOPS: [number, number][] = [[1366, 768], [1440, 900], [1280, 1024], [1680, 1050], [1024, 768], [1920, 950]];
+const SMALL_DESKTOPS: [number, number][] = [[1366, 768], [1440, 900], [1280, 1024], [1680, 1050], [1024, 768], [1920, 950], [1660, 961]];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The opening's fullest bag with no pack: nine things (the axe in the hand and the hammerstone at the belt take no cell). In small cells it no longer fills the bag: its small things are small. */
@@ -222,7 +222,7 @@ async function main(): Promise<void> {
             await openGear(page, phone);
             await look(`${width}x${height}`);
             // a tool with a long name: its label at the widest the style lets it be
-            await page.eval(`(() => { document.querySelector('.panel.bagwin .bw-hlab').style.minWidth = '64px'; return 1; })()`);
+            await page.eval(`(() => { document.querySelector('.panel.bagwin .bw-hlab').style.width = '100px'; return 1; })()`);
             await look(`${width}x${height}-long-name`);
           }
           await size(DESKTOP.width, DESKTOP.height);
