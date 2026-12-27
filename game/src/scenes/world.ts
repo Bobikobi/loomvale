@@ -7094,9 +7094,15 @@ export class WorldScene extends Phaser.Scene {
     this.townTinted = lights.length > 0;
     for (const p of [this.player, ...this.townCasters(), ...wild]) {
       const share = base ? this.bodyShare(p, wild) : 1;
-      const tint = share < 1 ? takenTint(base!, PAINTED_POOL.lamp, poolLevelAt(p.x, p.y, lights, this.night, POOL_ART), share) : 0xffffff;
-      if (tint === 0xffffff) p.clearTint();
-      else p.setTint(tint);
+      if (share >= 1) {
+        p.clearTint();
+        continue;
+      }
+      // each end of the drawing by the light on the ground under it: her feet may stand in a lamp's light and her head over dark stones, which stay as light as the night leaves them
+      const at = (y: number): number => takenTint(base!, PAINTED_POOL.lamp, poolLevelAt(p.x, y, lights, this.night, POOL_ART), share);
+      const top = at(p.y - p.displayHeight * p.originY);
+      const foot = at(p.y);
+      p.setTint(top, top, foot, foot);
     }
   }
 

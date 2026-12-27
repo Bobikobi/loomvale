@@ -208,7 +208,11 @@ test('a figure takes a part of the lamp\'s light and all of the night\'s: no tin
 
 test('with no light burning the figures\' tints are taken off once, and nothing is asked after', () => {
   const calls: string[] = [];
-  const figure = (name: string) => ({ x: 18.5 * 16, y: 8.5 * 16, setTint: () => calls.push(`${name} on`), clearTint: () => calls.push(`${name} off`) });
+  const tints: number[][] = [];
+  const figure = (name: string) => ({
+    x: 18.5 * 16, y: 8.5 * 16, displayHeight: 200, originY: 1, clearTint: () => calls.push(`${name} off`),
+    setTint: (...t: number[]) => { calls.push(`${name} on`); tints.push(t); },
+  });
   const world = Object.assign(Object.create(WorldScene.prototype) as { tintTown(l: readonly PoolLight[], base: readonly number[], wild: ReadonlySet<unknown>): void }, {
     player: figure('she'), night: 1, townTinted: false, townCasters: () => [figure('elder')], bodyShare: () => 0,
   });
@@ -217,6 +221,10 @@ test('with no light burning the figures\' tints are taken off once, and nothing 
   expect(calls).toEqual([]);
   world.tintTown([{ x: 18.5 * 16, y: 8.5 * 16, kind: 'fire' }], base, new Set());
   expect(calls).toEqual(['she on', 'elder on']);
+  // the feet stand by the fire, the head's end lies past its light: white there, so the night's dark is not darkened
+  expect(tints[0]!.slice(0, 2)).toEqual([0xffffff, 0xffffff]);
+  expect(tints[0]![2]).toBeLessThan(0xffffff);
+  expect(tints[0]![3]).toBe(tints[0]![2]);
   world.tintTown([], base, new Set());
   world.tintTown([], base, new Set());
   expect(calls).toEqual(['she on', 'elder on', 'she off', 'elder off']);
