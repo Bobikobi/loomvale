@@ -6,6 +6,7 @@ import { isNight } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { FIRE_STAGE_LOOK } from '../src/fire-rise';
 import { nightAt, poolHour } from '../src/light';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
@@ -49,7 +50,7 @@ function town() {
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
-    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
+    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), campRises: new Map(), campGlows: new Map(), campLights: new Map(), risingFires: new Set(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), lamp: new LampSound(),
   });
   const at = (minute: number): void => {
@@ -123,7 +124,7 @@ test('her lantern is only her own light: lighting it makes no pools', () => {
 
 test('a full fire lights the ground while the camp-fire loop stands in for its own sprite, at the same place and share', () => {
   const { w, at } = town();
-  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full' });
+  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full', stageRise: { shown: FIRE_STAGE_LOOK.full } });
   const lit = (f: object): unknown[] => {
     w['fires'] = new Map([['core/a-fire', f]]);
     at(1350);
