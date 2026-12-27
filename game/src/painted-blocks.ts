@@ -5,7 +5,7 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
-import { ART_PX, type Disc, trunkDiscsOf } from './walking';
+import { ART_PX, type Disc, FOOT_DRAWN, trunkDiscsOf } from './walking';
 
 export interface BlockLine {
   id: string;
@@ -13,6 +13,8 @@ export interface BlockLine {
   kind: string;
   /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50); 0 for the water's edge, which hides nobody */
   height: number;
+  /** the thing is painted into the ground picture: no piece of it is ever drawn over her, so standing behind it moves nobody's row (a tree beside it would be drawn over her) */
+  ground?: true;
   /** the polyline of the foot, in scene px */
   pts: [number, number][];
   /** join the last point to the first */
@@ -21,6 +23,8 @@ export interface BlockLine {
   r?: number;
   /** the lowest row of the painted piece this line belongs to, scene px: whoever has their soles past it is drawn before the piece, whatever foot stands beside them */
   front?: number;
+  /** false for a wall no jump goes over, where the tiles on its two sides are joined by a stair and the kernel would let one pass */
+  jump?: false;
   /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
   until?: string;
   /** the ids of the painted pieces (painted-pieces.ts) that are this thing's drawing, for a line with `until` */
@@ -72,8 +76,11 @@ export function blockFeet(file: BlocksFile | undefined): [number, number, number
 
 type Feet = readonly (readonly [number, number, number])[];
 
-/** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge), or the row it sorts by. A piece sorts by the row under its lowest. */
-const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
+/** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge, a wall painted into the ground), no jump goes over it, or the row it sorts by. A piece sorts by the row under its lowest. */
+const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'ground' | 'high' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.ground ? { ground: true as const } : {}), ...(line.jump === false ? { high: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
+
+/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. */
+const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 1 });
 
 /**
  * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
@@ -81,14 +88,14 @@ const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'front'> => ({ 
  */
 export function landDiscs(x0: number, y0: number) {
   const made = new WeakMap<object, readonly Disc[]>();
-  const of = (source: object, feet: () => Feet, more: Pick<Disc, 'flat' | 'front'> = {}): readonly Disc[] => {
+  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'ground' | 'high' | 'front'>): readonly Disc[] => {
     let discs = made.get(source);
-    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more }))));
+    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more(d) }))));
     return discs;
   };
   return (file: BlocksFile | undefined, ...trunks: (readonly [source: object, feet: () => Feet])[]): Disc[] => [
-    ...trunks.flatMap(([source, feet]) => of(source, feet)),
-    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), marks(line, y0))) : []),
+    ...trunks.flatMap(([source, feet]) => of(source, feet, trunkRow)),
+    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), () => marks(line, y0))) : []),
   ];
 }
 

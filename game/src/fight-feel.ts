@@ -67,10 +67,10 @@ export function blowOf(e: GameEvent, motion: boolean): Blow | undefined {
   const heavy = e.kind === 'critical';
   const sounds: BlowSound[] = [];
   if (by === 'player') {
-    sounds.push({ id: 'rustle', gain: 0.7 });
-    if (landed) sounds.push({ id: 'thud', gain: heavy ? 0.9 : 0.7 });
+    sounds.push({ id: 'swing', gain: 1 });
+    if (landed) sounds.push({ id: 'blow', gain: heavy ? 1 : 0.8 });
     if (landed && heavy) sounds.push({ id: 'crack', gain: 0.45 });
-  } else sounds.push(e.e === 'fight_guard' ? { id: 'strike', gain: 0.6 } : { id: 'snap', gain: 0.6 });
+  } else sounds.push(e.e === 'fight_guard' ? { id: 'strike', gain: 0.6 } : { id: 'snap', gain: 1 });
   const foe = by === 'player' && landed && e.struck.side === 'foe' ? e.struck.id : undefined;
   return {
     by,

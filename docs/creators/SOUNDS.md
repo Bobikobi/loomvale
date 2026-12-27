@@ -13,9 +13,9 @@ Nothing drawn enters the game before it has been asked what it sounds like. A ki
   "title": "What my kit sounds like",
   "creator": "yourhandle",
   "sounds": {
-    "items/fig": { "acted": "sfx:pickup", "falls": "sfx:thud" },
+    "items/fig": { "acted": "sfx:pickup", "falls": "sfx:drop" },
     "items/dried_fig": { "same": "items/fig" },
-    "props/fig_tree": { "acted": "sfx:pluck" },
+    "props/fig_tree": { "acted": "sfx:gather" },
     "props/fig_tree_empty": { "silent": "a picked tree, with nothing left to gather" }
   }
 }
@@ -40,7 +40,7 @@ A moment the game cannot produce for a kind is not asked. A kind with no moment 
 
 ## An answer
 
-- A sound the game plays for this kind: an effect of `game/src/audio/sfx.ts` as `sfx:<id>`, or `fire` (the fire's recording), `steps` (a body's footsteps), `step:<ground>` (the step on a ground), `creak` (a hanging sign), `rain` (the rain a room hears through its walls), and `stream` and `leaves` once those voices are switched on. Naming a sound no code plays for the kind is refused.
+- A sound the game plays for this kind: an effect of `game/src/audio/sfx.ts` as `sfx:<id>`, the recorded voice of an animal as `voice:<id>` (`VOICES`, `game/src/audio/recorded.ts`), or `fire` (the fire's recording), `steps` (a body's footsteps), `step:<ground>` (the step on a ground), `creak` (a hanging sign), `rain` (the rain a room hears through its walls), and `stream` and `leaves` once those voices are switched on. Naming a sound no code plays for the kind is refused.
 - `"silent: <why>"` for one moment, or `"silent": "<why>"` for the whole kind, with the reason in words.
 - `"same": "items/fig"`: the whole row of another kind, of your kit or the core's.
 

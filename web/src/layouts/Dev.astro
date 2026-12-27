@@ -10,6 +10,7 @@ import { ICONS, LANDING, AREA_NAV, MENU_GROUPS, TAB_KEYS, type NavKey } from '..
 import accountScript from '../components/dev-account.client.js?raw';
 import socialScript from '../components/dev-social.client.js?raw';
 import feedScript from '../components/dev-feed.client.js?raw';
+import signinScript from '../components/dev-signin.client.js?raw';
 
 interface Props {
   title: string;
@@ -144,6 +145,6 @@ const { source, built_at } = hub;
         ))
       }
     </nav>
-    <script is:inline set:html={accountScript + '\n' + socialScript + '\n' + feedScript} />
+    <script is:inline set:html={accountScript + '\n' + socialScript + '\n' + feedScript + '\n' + signinScript} />
   </body>
 </html>

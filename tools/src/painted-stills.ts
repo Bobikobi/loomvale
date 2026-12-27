@@ -21,7 +21,8 @@
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
@@ -249,8 +250,29 @@ const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; cons
     const mid = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[${INSIDE_FRAMES / 2}]; ok({ draws: mid(0), binds: mid(1), fbos: T.fbos - first.fbos, uploads: T.ups - first.ups }); };
   requestAnimationFrame(f); })`;
 
+const FILM_FPS = 30;
+/** The room at its true pace, on a machine too slow to show it so: the game's loop stands still, each picture is one step of 1/30 s, and the film plays them at 30 a second. */
+async function film(page: Page, name: string, seconds: number, folder: string): Promise<void> {
+  const dir = join(folder, `${name}-film`);
+  mkdirSync(dir, { recursive: true });
+  const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
+  await page.eval('(window.__filmAt = window.__game.world.time.now, 1)');
+  const from = Date.now();
+  const n = Math.round(seconds * FILM_FPS);
+  for (let i = 0; i < n; i++) {
+    await page.eval(`(window.__game.world.game.step(window.__filmAt += ${1000 / FILM_FPS}, ${1000 / FILM_FPS}), 1)`);
+    const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 97 });
+    writeFileSync(join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
+  }
+  console.log(`${name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
+  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FILM_FPS), '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
+  // no ffmpeg on the machine: its pictures come home instead
+  if (made.status === 0) rmSync(dir, { recursive: true });
+  else console.log(`${name}: no film was put together (${made.error?.message ?? made.stderr}); its pictures are kept`);
+}
+
 /** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. Rain is a storm here with or without a stroke, so two such scenes differ by the stroke. The fire, the drops and the dust stand wherever their clock is: a picture to look at, not to compare by pixels. */
-async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number): Promise<{ png: Buffer; facts: Facts }> {
+async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number, folder: string): Promise<{ png: Buffer; facts: Facts }> {
   const wait = async (what: string, asked: string) => {
     const end = Date.now() + SETTLE_MS;
     while (!(await page.eval<boolean>(asked))) {
@@ -276,7 +298,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     console.log(`${s.name}: the view is set on ${view}`);
   }
   if (inside.empty) {
-    await page.eval(`(() => { const r = window.__game.world.room; r.player.setVisible(false); r.contact?.setVisible(false); return 1; })()`);
+    await page.eval(`(() => { const r = window.__game.world.room; r.player.setVisible(false); r.contact?.setVisible(false); for (const p of r.air?.people ?? []) p.setVisible(false); return 1; })()`);
     const seen = await page.eval<string[]>(`window.__game.world.room.children.list.filter((o) => o.visible && o.texture && /walk|idle|npc|race|figure|contact/.test(o.texture.key)).map((o) => o.texture.key)`);
     console.log(`${s.name}: people and patches still shown in the room: ${seen.length ? seen.join(', ') : 'none'}`);
   }
@@ -293,7 +315,9 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     const off = Math.abs(facts.minute - minuteOf(s.hour));
     if (Math.min(off, 1440 - off) > 6) throw new NotTaken(`${s.name} did not take: the hour is minute ${Math.round(facts.minute)}, not ${s.hour}`);
     if (s.sky === 'rain' ? !(facts.rain > 0.6) : facts.rain > 0.01) throw new NotTaken(`${s.name} did not take: the rain is at ${facts.rain}`);
-    return { png: await shot(page), facts };
+    const png = await shot(page);
+    if (inside.film) await film(page, s.name, inside.film, folder);
+    return { png, facts };
   } finally {
     await page.eval(GO);
     await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; delete w.room.follow; delete w.room.fit; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
@@ -301,7 +325,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   }
 }
 
-async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
@@ -335,7 +359,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  if (s.inside) return takeInside(page, s, s.inside, before);
+  if (s.inside) return takeInside(page, s, s.inside, before, folder);
   const pieces = await settle(page, s, before);
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
@@ -402,7 +426,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           for (const [i, s] of group.entries()) {
             let got: Awaited<ReturnType<typeof take>>;
             try {
-              got = await take(page, s);
+              got = await take(page, s, join(out, build.id));
             } catch (e) {
               const why = e instanceof Error ? e.message : String(e);
               missed.push(`${build.id ? `${build.id}/` : ''}${why.startsWith(s.name) ? why : `${s.name}: ${why}`}`);

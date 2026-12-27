@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { BED_IDS } from '../../src/audio/beds';
-import type { NatureFrame } from '../../src/audio/nature-schedule';
+import { DISTANCES } from '../../src/audio/distance';
+import { type NatureFrame, OWL_CALLS } from '../../src/audio/nature-schedule';
+import { OWLS, Singers, spellAt } from '../../src/audio/singers';
 import { decibels, loudest, Offline, steadyTones } from './offline';
 
 const RATE = 24_000;
@@ -48,8 +50,10 @@ async function game() {
 }
 
 /** A look at a clear night, `minute` of the day, far from the water. */
+/** The same list every time, as the game hands it. */
+const TREES = [{ x: 7, y: 5 }];
 const night = (tick: number, minute = 22 * 60): NatureFrame => ({
-  seed: 7, tick, minute, sunrise: 330, cover: 0, warmMeadow: true, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
+  seed: 7, tick, minute, sunrise: 330, cover: 0, meadow: { distance: 0, pan: 0 }, trees: TREES, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
 });
 
 describe('the ear itself', () => {
@@ -148,11 +152,21 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   const { sound, hear } = await game();
   const listen = (sheltered: boolean) => {
     let top = -Infinity;
-    // an owl calls every 25 to 70 s
+    // an owl calls every 20 to 45 s
     for (let i = 0; i < 320; i += 1) { tick += 250; sound.weather(0, 0, sheltered, night(tick), 0); top = Math.max(top, loudest(hear(0.25), RATE)); }
     return top;
   };
-  let tick = 0;
+  // an owl keeps its tree for a spell and sings in some of them only: from a minute of the clock it is heard in, right through both halves
+  const calls = (from: number) => {
+    const owls = new Singers(OWLS, () => 0.5);
+    return Array.from({ length: 640 }, (_, i) => owls.look({ trees: TREES, at: [5, 5], seed: 7, tick: from + i * 250, row: DISTANCES.owl, ...OWL_CALLS, seconds: 0.25 }).length);
+  };
+  const heardAt = Array.from({ length: 60 }, (_, i) => i * 60_000).find((from) => {
+    const told = calls(from);
+    return spellAt(7, 0, from, OWLS.spell) === spellAt(7, 0, from + 160_000, OWLS.spell) && told.some((n) => n > 0);
+  });
+  expect(heardAt).toBeDefined();
+  let tick = heardAt!;
   const open = listen(false);
   const inside = listen(true);
   console.info(`the owl: ${open.toFixed(1)} dB outside, ${inside.toFixed(1)} dB in a room`);

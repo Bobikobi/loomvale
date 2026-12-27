@@ -150,6 +150,10 @@ export interface Params {
   /** past the attr_bonus_max table, what each further tier adds */
   attr_bonus_step: number;
   drift_budget_permille: number;
+  /** the highest chance of a node's side find after every tilt, in basis points; defaults to 1000 for older content */
+  find_chance_max_bp: number;
+  /** a character's first side find comes by this many units taken from nodes that hold one; defaults to 150 for older content */
+  first_find_acts: number;
   /** the health bar's base top, in whole points (stamina adds to it) */
   hp_cap: number;
   day_length_ms: number;

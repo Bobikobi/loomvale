@@ -10,6 +10,7 @@ import { type Bundle, makeWalkable, npcTile, stepRuleFor } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { TEXEL, isShore, printBlocks, shoreLines, shoreOutlines, wetMask, withShore, type WaterAlpha } from '../../tools/src/painted-shore';
+import { bodyGroundOf } from '../src/body-ground';
 import { behindTrunk } from '../src/contact';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -37,7 +38,10 @@ const wet = wetMask(alpha);
 const b: Bundle = loadBundle();
 const walkable = makeWalkable(b, true);
 const view = { restored: ['core/old-bridge'], camp: [] };
-const open: Open = (x, y) => walkable(x, y, view);
+/** the tiles of the land alone, and with the water beside the bank her body may stand in (body-ground.ts): the ground she walks on */
+const land: Open = (x, y) => walkable(x, y, view);
+const ground = bodyGroundOf(b, walkable);
+const open: Open = (x, y, from) => ground.open(land, x, y, from);
 const trees: [number, number, number][] = woods.trees.map((t) => [t.x, t.y - 1, t.r]);
 const discsOf = (file: BlocksFile): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet(file)], 1, 1 + PAINTED_TOP_ROWS);
 const discs = discsOf(blocks);
@@ -59,9 +63,9 @@ function depth(x: number, y: number, field = wet): number {
 const soleDepth = ([x, y]: P): number => depth(x - ART_PX, y + SOLE_DRAWN - TOP);
 
 /** Every place of an 8 px grid she can walk to from the wake. */
-function reach(land: readonly Disc[]): P[] {
+function reach(feet: readonly Disc[], open: Open): P[] {
   const near = new Map<number, Disc[]>();
-  for (const d of land) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+  for (const d of feet) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const k = (Math.floor(d.x / ART_PX) + i) * 1000 + Math.floor(d.y / ART_PX) + j;
     const list = near.get(k);
     if (list) list.push(d);
@@ -83,7 +87,7 @@ function reach(land: readonly Disc[]): P[] {
   return out;
 }
 const tilesOf = (places: readonly P[]): Set<string> => new Set(places.map(([x, y]) => `${Math.floor(x / ART_PX)},${Math.floor(y / ART_PX)}`));
-const [was, now] = [reach(before), reach(discs)];
+const [was, now] = [reach(before, land), reach(discs, open)];
 const rings = closedRings(blocks);
 const lines = trunkDiscsOf(blockFeet(blocks), 1, 1 + PAINTED_TOP_ROWS);
 const shut = (x: number, y: number): boolean => rings.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - TOP, r))
@@ -179,7 +183,8 @@ describe('what stays in reach', () => {
   });
 
   /** the game's own ground: a tile's edge is not crossed where the land steps up or down */
-  const stepped: Open = (x, y, from) => open(x, y, from) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || stepRuleFor(b)(from[0], from[1], x, y));
+  const onFoot: Open = (x, y, from) => land(x, y, from) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || stepRuleFor(b)(from[0], from[1], x, y));
+  const stepped: Open = (x, y, from) => ground.open(onFoot, x, y, from);
 
   /** the keys that point at the bridge, held from these tiles' middles and 10 px beside them */
   test.each([
@@ -229,12 +234,12 @@ describe('what stays in reach', () => {
     const pools = closedRings({ ...blocks, lines: blocks.lines.filter(isShore) });
     const water = [...tilesOf(was)].filter((t) => {
       const [x, y] = middle(t);
-      return boxFree(x, y, open, before) && (pools.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - TOP, r)) || added.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS));
+      return boxFree(x, y, land, before) && (pools.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - TOP, r)) || added.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS));
     });
     expect(water.length).toBeGreaterThan(5);
     for (const t of water) {
       const from = t.split(',').map(Number) as P;
-      const to = stepOutTile(from, open, discs, shut);
+      const to = stepOutTile(from, land, discs, shut);
       expect(to, t).toBeDefined();
       expect(Math.abs(to![0] - from[0]) + Math.abs(to![1] - from[1]), t).toBeLessThanOrEqual(2);
       expect(soleDepth([to![0] * ART_PX + 32, to![1] * ART_PX + 32]), t).toBeLessThanOrEqual(WET_MAX);

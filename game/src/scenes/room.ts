@@ -271,6 +271,7 @@ export class RoomScene extends Phaser.Scene {
     // a character's home is a room with no counter; a shop is its keeper's painted house, and where its picture did not come, the plain room of its `interior`
     if (npc.home) {
       this.home = true;
+      sound.near('bed', 'drawer', 'papers');
       if (this.cellar || !this.furnishHouse()) {
         this.grid.door = ROOM_DOORS.home;
         this.shell(HOME_BACK_ROWS);
@@ -900,8 +901,10 @@ export class RoomScene extends Phaser.Scene {
     if (!s || this.body.moving || !this.canControl(s)) return;
     const piece = this.facedPiece();
     if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
-    else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
-    else if (piece?.act.kind === 'talk') {
+    else if (piece?.act.kind === 'note') {
+      if (piece.act.by) sound.sfx('papers');
+      app.ui.note(piece.act.text, piece.act.by || undefined);
+    } else if (piece?.act.kind === 'talk') {
       if (this.hostLife) this.hostLife.spokenAt = this.time.now;
       void app.ui.talk(this.npcId);
     }
@@ -920,6 +923,7 @@ export class RoomScene extends Phaser.Scene {
     const slept = await app.ui.sleep(place).catch(() => false);
     // the room may have been left while the answer was on its way
     if (!this.scene.isActive() || !this.ready || this.leaving) return;
+    if (slept) sound.sfx('bed');
     if (!slept || !RICH.light) {
       this.sleeping = false;
       return;
