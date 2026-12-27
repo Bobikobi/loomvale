@@ -52,7 +52,7 @@ const PAINTED_IN: readonly string[] = [
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
-  'ruin-stub-east', 'ruin-north-break', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-south',
+  'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'ruin-stones-west', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
   'terr-fall', 'terr-low-east', 'hut-walls', 'yard-hut-walls', 'yard-rock-back', 'west-hut-walls', 'west-hut-stones', 'west-hut-lamp',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
@@ -70,7 +70,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
-  'the fallen stones under the broken arch: the tiles open with its quarrying (#2159)': ['23,13', '24,13'],
+  'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '24,14'],
   'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
   'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
 };

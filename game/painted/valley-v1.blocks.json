@@ -864,6 +864,20 @@
       "pts": [[1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
     },
     {
+      "id": "ruin-fall-mid",
+      "kind": "heap",
+      "height": 16,
+      "why": "The fallen stones east of ruin-heap-c, painted into the ground (scene x1296-1356, y612-640).",
+      "pts": [[1294, 612], [1300, 627], [1312, 627], [1322, 619], [1342, 619], [1354, 616]]
+    },
+    {
+      "id": "ruin-stones-west",
+      "kind": "heap",
+      "height": 12,
+      "why": "The two stones west of the broken arch, painted into the ground (scene x1391-1408, y555-575).",
+      "pts": [[1395, 561], [1404, 561]]
+    },
+    {
       "id": "boulder-fall-south",
       "kind": "rock",
       "height": 16,
@@ -881,8 +895,8 @@
       "id": "moor-fall",
       "kind": "heap",
       "height": 20,
-      "why": "The foot of the moor wall of 37,21, the boulders piled against it and the fallen stones laid beside them down to the next wall (scene x2302-2396, y1025-1086): they shut the strip behind them.",
-      "pts": [[2306, 994], [2308, 1012], [2322, 1022], [2348, 1021], [2349, 1046], [2343, 1062], [2344, 1076]]
+      "why": "The foot of the moor wall of 37,21, the boulders piled against it and the fallen stones laid from them to the head of the next wall (scene x2300-2390, y1025-1086): they shut the strip behind them.",
+      "pts": [[2306, 994], [2308, 1012], [2322, 1022], [2348, 1021], [2349, 1046], [2343, 1060], [2322, 1064], [2311, 1066], [2300, 1072]]
     },
     {
       "id": "moor-wall-two",
@@ -906,11 +920,18 @@
       "pts": [[2194, 1083], [2182, 1094], [2173, 1104], [2172, 1160], [2184, 1180], [2198, 1190], [2199, 1236], [2222, 1242], [2241, 1243]]
     },
     {
+      "id": "moor-wall-join",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The moor wall between the ends of moor-wall-north and moor-wall-two, painted into the ground (scene x2262-2300, y1112-1160).",
+      "pts": [[2262, 1121], [2300, 1121]]
+    },
+    {
       "id": "moor-wall-south",
       "kind": "terrace wall",
       "height": 24,
-      "why": "The foot of the lower moor wall behind the pines, painted into the ground (scene x2350-2483, y1270-1320).",
-      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2374, 1296], [2400, 1300], [2440, 1300]]
+      "why": "The lower moor wall behind the pines, down its bend and along its foot to the edge of the picture, painted into the ground (scene x2350-2483, y1270-1355).",
+      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2406, 1342], [2482, 1342]]
     },
     {
       "id": "terr-fall",
@@ -938,7 +959,7 @@
       "kind": "hut",
       "height": 60,
       "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
-      "pts": [[1915, 1103], [1916, 1085], [1922, 1068], [1942, 1066], [1944, 1046], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
+      "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1942, 1062], [1944, 1046], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
     },
     {
       "id": "yard-rock-back",

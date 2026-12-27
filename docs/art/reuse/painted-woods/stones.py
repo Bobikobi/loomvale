@@ -14,7 +14,7 @@ FALL = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 
         ((331,), 1474, 612), ((314, 75, 136), 1492, 618), ((307, 224, 45), 1462, 592)]
 SINGLE = [('nook-w', (307, 128, 76), 1254, 692), ('nook-c', (314, 155, 111), 1284, 702), ('nook-e', (161, 55, 85), 1302, 703)]
 # a single stone laid a second time from the same frame, far from the first: where its left and its lowest row lie, scene px. They close two strips between the walls of the moor and the terraces
-AGAIN = [('moor-fall', 'nook-w', 2340, 1086), ('terr-fall', 'nook-c', 2226, 1520)]
+AGAIN = [('moor-fall', 'nook-w', 2334, 1086), ('terr-fall', 'nook-c', 2226, 1520)]
 # the fall's three pictures, north to south: the lowest row a stone of each may have. No stone of a picture is under one of a picture north of it, so drawn in this order they are the fall whole
 PARTS = [('arch-fall-north', 618), ('arch-fall-middle', 658), ('arch-fall-south', 692)]
 # a stone sorts this many rows over its lowest one, so a figure whose soles touch it is drawn before it

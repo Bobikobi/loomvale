@@ -1,13 +1,14 @@
 {
-  "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). told: a named tile (x, y) whose open neighbours do not say where she comes from (3,21 has them at its corners alone; 37,22 is open in the map with no way to it), and the open tile (x, y) she does come from. wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
+  "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). cut: the same, where a drawn wall runs through the tile with ground on both sides; the wall's line in valley-v1.blocks.json keeps the sides apart. from: a tile of the first list whose open side is not where she comes from, and the open tile she does come from. wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
   "tiles": [
     [1, 10], [14, 11], [10, 12], [28, 13], [11, 14], [13, 15], [17, 18], [38, 18], [14, 20],
     [30, 20], [12, 21], [30, 22], [35, 22], [17, 23], [24, 24], [26, 24], [13, 29], [35, 29],
-    [19, 13], [20, 14], [22, 14], [25, 14], [21, 15], [24, 15], [25, 18], [29, 18], [27, 27],
-    [18, 32], [37, 21], [37, 22], [36, 22], [35, 23], [35, 24], [38, 25], [36, 30], [37, 30],
-    [38, 31], [38, 32], [32, 14], [3, 20], [2, 21], [3, 21], [31, 17], [32, 21], [31, 22],
-    [32, 22], [31, 23]
+    [19, 13], [22, 14], [25, 14], [24, 15], [25, 18], [29, 18], [27, 27], [18, 32], [37, 21],
+    [36, 22], [35, 23], [35, 24], [38, 25], [36, 29], [36, 30], [37, 30], [38, 30], [38, 31],
+    [38, 32], [32, 14], [3, 20], [2, 21], [3, 21], [31, 17], [32, 21], [31, 22], [32, 22],
+    [31, 23]
   ],
-  "told": [[3, 21, 2, 22], [37, 22, 36, 21]],
+  "cut": [[20, 14], [21, 15]],
+  "from": [[36, 29, 35, 30], [31, 22, 30, 23]],
   "wet": [[11, 22], [8, 31], [9, 31]]
 }

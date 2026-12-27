@@ -206,6 +206,14 @@
    "line": "ruin-north-break"
   },
   {
+   "at": [1321, 639],
+   "line": "ruin-fall-mid"
+  },
+  {
+   "at": [1400, 573],
+   "line": "ruin-stones-west"
+  },
+  {
    "at": [1144, 1739],
    "line": "boulder-fall-south"
   },
@@ -214,7 +222,7 @@
    "line": "moor-wall-one"
   },
   {
-   "at": [2331, 1088],
+   "at": [2323, 1084],
    "line": "moor-fall"
   },
   {
@@ -230,7 +238,11 @@
    "line": "moor-wall-mid"
   },
   {
-   "at": [2382, 1312],
+   "at": [2281, 1133],
+   "line": "moor-wall-join"
+  },
+  {
+   "at": [2389, 1354],
    "line": "moor-wall-south"
   },
   {
