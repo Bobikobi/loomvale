@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { type Bundle, appearSlots, boltCandidates, distanceTo, idiv, isSafeGround, staticSolid, tagAt } from '@game/kernel';
 
+import { paintedTopRows } from '../../game/src/map-shift';
 import { runCheck } from './check.js';
 import { TOWN_SQUARE_CLEAR } from './wild.js';
 import { walkOf } from './fauna-count.js';
@@ -94,7 +95,7 @@ export function lay(b: Bundle, hand: Spot[]): Spot[] {
     if (!h) return Number.POSITIVE_INFINITY;
     const tags: readonly string[] = kinds[kind]!.behaviour!.habitat;
     let tiles = 0;
-    for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (tags.includes(tagAt(map, x, y) ?? '')) tiles += 1;
+    for (let y = paintedTopRows(map); y < map.height; y++) for (let x = 0; x < map.width; x++) if (tags.includes(tagAt(map, x, y) ?? '')) tiles += 1;
     return idiv(h.spawn.cap_per_1000 * tiles, 1000);
   };
 

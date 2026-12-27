@@ -10,7 +10,8 @@
  *
  * Where it sits in the skill tree: nowhere a player grows in.
  */
-import { type Bundle, type PublicState, holds, hourOf } from '@game/kernel';
+import { type Bundle, type PublicState, holds, hourOf, minuteOfDay } from '@game/kernel';
+import { HOUSE_NIGHT } from './light';
 import { type Sheets, type View, personOf, sheetPath } from './townsfolk';
 import { WALK_PACE, type WalkPace } from './townwalk';
 
@@ -26,6 +27,26 @@ export function atHomeHour([from, to]: readonly [number, number], hour: number):
 export function homeNow(b: Bundle, state: PublicState, npcId: string, tick: number): boolean {
   const home = b.npcs[npcId]?.home;
   return home !== undefined && atHomeHour(home.hours ?? HOME_HOURS, hourOf(b, tick)) && (home.when === undefined || holds(b, state, home.when, tick));
+}
+
+/** ms of the valley's clock from their last step in to the first light in their window: the door swings shut (door-leaf.ts CLOSE_MS), then a breath in the dark while they light the lamp. */
+export const LAMP_MS = 1000;
+
+/**
+ * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity where the clock jumped over it) until their hours end, dark
+ * by the minute they walk out. It comes and goes in the houses' own steps, one a game minute (light.ts houseLit). Undefined where they have no house or do not go home for this player (Maru without his
+ * key): their windows then keep the hours every house has.
+ */
+export function homeLamp(b: Bundle, state: PublicState, npcId: string, tick: number, inside: boolean, cameIn: number): number | undefined {
+  const home = b.npcs[npcId]?.home;
+  if (!home || (home.when !== undefined && !holds(b, state, home.when, tick))) return undefined;
+  const hours = home.hours ?? HOME_HOURS;
+  if (!inside || !atHomeHour(hours, hourOf(b, tick))) return 0;
+  const since = tick - cameIn - LAMP_MS;
+  if (since < 0) return 0;
+  const left = (hours[1] * 60 - minuteOfDay(b, tick) + 1440) % 1440;
+  const lit = Math.floor((since * 1440) / b.params.day_length_ms) + 1;
+  return Math.min(1, lit / HOUSE_NIGHT.fade, left / HOUSE_NIGHT.fade);
 }
 
 /** What stands on their tile in the open while they are away from it: the tile stays closed to a body, so something has to be there. A pot of their herb, from the kit. */

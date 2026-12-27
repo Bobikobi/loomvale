@@ -5,7 +5,7 @@ import { factorOf } from '../../tools/src/kit/cast-scale';
 import { TOWN_PEOPLE, townPersonFactor } from '../../tools/src/kit/object-sizes';
 import { readPng } from '../../tools/src/pngcache';
 import { TOWN_PERSON_HANDLES } from '../src/contact';
-import { ALONE, FRAME_MS, TURN, aliveWith, newMind, personOf, sheetPath, step, viewToward, PEOPLE, type Look, type Sheets, type View } from '../src/townsfolk';
+import { ALONE, FRAME_MS, THUNDER, TURN, aliveWith, newMind, personOf, sheetPath, step, viewToward, PEOPLE, type Look, type Mind, type Sheets, type View } from '../src/townsfolk';
 
 /** A kit that holds the named sheets (`idle_front`, `shift_front` ...), each of `frames` frames. */
 const kit = (names: string[], frames = 10): Sheets => ({
@@ -17,9 +17,9 @@ const MARU = PEOPLE['chars/elder']!;
 const look = (over: Partial<Look> = {}): Look => ({ now: 0, dx: 20, dy: 20, spokenAt: undefined, motion: true, sheets: FULL, ...over });
 
 describe('who is a person with sheets of their own', () => {
-  it('names Maru by the elder\'s sprite, with or without the pack prefix; the trader, who stands in his shop, plays no sheets', () => {
+  it('names Maru by the elder\'s sprite and Pell by the trader\'s, with or without the pack prefix', () => {
     expect(personOf('core/base-kit:chars/elder')?.person).toBe('maru');
-    expect(personOf('chars/trader')).toBeUndefined();
+    expect(personOf('chars/trader')?.person).toBe('pell');
     expect(personOf('core/base-kit:chars/player_idle_down')).toBeUndefined();
   });
   it('reads the sheets by person, move and view', () => {
@@ -146,11 +146,51 @@ describe('the state choice: idle, turn, action', () => {
   });
 });
 
+describe('Pell behind the counter', () => {
+  const PELL = PEOPLE['chars/trader']!;
+  const chars = join(__dirname, '../../content/kit/core/chars');
+  const views: View[] = ['front', 'left', 'back'];
+  const frames = (view: View): number => readPng(join(chars, `pell_idle_${view}.png`)).width / 128;
+  const SHOP: Sheets = { has: (move) => move === 'idle', frames: (move, view) => (move === 'idle' ? frames(view) : 0) };
+  it('is alive on the sheets the kit holds, looks at a customer before the counter and at one by its end', () => {
+    expect(aliveWith(SHOP)).toBe(true);
+    const at = (dx: number, dy: number): [View, boolean] => {
+      const m = newMind('core/trader', 0);
+      step(PELL, m, look({ dx, dy, sheets: SHOP }));
+      step(PELL, m, look({ dx, dy, sheets: SHOP, now: TURN.delay }));
+      return [m.view, m.flip];
+    };
+    expect(at(0, 2)).toEqual(['front', false]);
+    expect(at(1, 2)).toEqual(['front', false]);
+    expect(at(-3, 2)).toEqual(['left', false]);
+    expect(at(3, 2)).toEqual(['left', true]);
+  });
+  it('spoken to, stays on the idle while the kit holds no action', () => {
+    const m = newMind('core/trader', 0);
+    step(PELL, m, look({ now: 900, dx: 0, dy: 2, spokenAt: 900, sheets: SHOP }));
+    expect([m.action, m.move]).toEqual([null, 'idle']);
+  });
+  it('stands on the same boots in every picture, so a turn of the loop never slides (2 of 128 px at most)', () => {
+    for (const view of views) {
+      const png = readPng(join(chars, `pell_idle_${view}.png`));
+      const left: number[] = [];
+      for (let f = 0; f < png.width / 128; f++) {
+        let lo = 128;
+        for (let y = 116; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + f * 128 + x) * 4 + 3]! > 0) lo = Math.min(lo, x);
+        left.push(lo);
+      }
+      expect(Math.max(...left) - Math.min(...left), view).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
 describe('the height of the sheets', () => {
   it('gives every sheet of a person one factor, standing Maru at the elder\'s 45.8 art px over its idle rows', () => {
     expect(townPersonFactor('chars/maru_idle_front')).toBe(townPersonFactor('chars/maru_sky_front'));
     expect(townPersonFactor('chars/maru_idle_front')! * 65).toBeCloseTo(45.771, 2);
     expect(townPersonFactor('chars/pell_show_front')).toBe(townPersonFactor('chars/pell_idle_left'));
+    // the walk keeps its first cut at 66 rows, and stands as tall
+    expect(townPersonFactor('chars/pell_walk_left')! * 66).toBeCloseTo(townPersonFactor('chars/pell_idle_front')! * 96, 6);
     expect(townPersonFactor('chars/elder')).toBeUndefined();
     expect(townPersonFactor('chars/human_idle_left')).toBeUndefined();
   });
@@ -189,5 +229,54 @@ describe('the drawn height of each town person (the lever and the game place the
       const handle = f.split('_')[0] as keyof typeof TOWN_PEOPLE;
       for (const rows of rowsOf(f)) expect(Math.abs(rows * factorOf(ref(f)) - TOWN_PEOPLE[handle].height), f).toBeLessThanOrEqual(3);
     }
+  });
+});
+
+describe('a thunder over a person who stands outside', () => {
+  const AT = 2000;
+  const DUE = AT + THUNDER.delay;
+  /** Every tick of the game from `from` on, and the actions that began. */
+  const run = (m: Mind, from: number, to: number, over: (now: number) => Partial<Look> = () => ({})): string[] => {
+    const began: string[] = [];
+    for (let now = from; now < to; now += 16) {
+      const was = m.acted;
+      m.nextAlone = Infinity; // nothing of their own: only the thunder
+      step(MARU, m, look({ now, thunderAt: AT, ...over(now) }));
+      if (m.acted > was) began.push(m.action!);
+    }
+    return began;
+  };
+  it('looks up at the sky a moment after it, once, with the player near or far', () => {
+    for (const at of [{ dx: 20, dy: 20 }, { dx: -2, dy: 0 }]) {
+      const m = newMind('maru', 0);
+      expect(run(m, AT, DUE, () => at)).toEqual([]);
+      expect(run(m, DUE, DUE + 20_000, () => at)).toEqual(['sky']);
+      expect([m.action, m.move]).toEqual([null, 'idle']);
+    }
+  });
+  it('looks up again at the next one', () => {
+    const m = newMind('maru', 0);
+    expect(run(m, AT, 40_000, (now) => (now < 20_000 ? {} : { thunderAt: 20_000 }))).toEqual(['sky', 'sky']);
+  });
+  it('does not while the player talks with them, nor when the talk is over', () => {
+    const m = newMind('maru', 0);
+    expect(run(m, AT, 20_000, (now) => ({ talking: now < AT + 1000 }))).toEqual([]);
+  });
+  it('ends the action it is busy with first, and lets the thunder pass when that takes too long', () => {
+    for (const [left, want] of [[600, ['sky']], [THUNDER.late + 200, []]] as const) {
+      const m = newMind('maru', 0);
+      Object.assign(m, { action: 'beard', since: AT + left - 10 * FRAME_MS });
+      expect(run(m, AT, 20_000), String(left)).toEqual(want);
+    }
+  });
+  it('takes the look up it already plays for the answer', () => {
+    const m = newMind('maru', 0);
+    Object.assign(m, { action: 'sky', since: AT - 300 });
+    expect(run(m, AT, 20_000)).toEqual([]);
+  });
+  it('does not on coming back outside long after it, under reduced motion, or without the drawing', () => {
+    expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
+    expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);
+    expect(run(newMind('maru', 0), AT, 20_000, () => ({ sheets: kit(['idle_front', 'beard_front']) }))).toEqual([]);
   });
 });

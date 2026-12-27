@@ -18,7 +18,7 @@ export interface StepPosition { x: number; y: number; walked: number }
 export interface StepEmitter {
   id: string;
   race: string;
-  /** Listener-relative gain (0..1) and stereo pan (-1..1), for example from falloff and panFor. */
+  /** Listener-relative gain (0..1) and stereo pan (-1..1), by the `body` row of distance.ts. */
   level?: number;
   pan?: number;
 }
@@ -100,6 +100,8 @@ export function stepParams(seed: number): { pitch: number; level: number; filter
 }
 
 export const RUN_STEP_GAIN = 1.18;
+/** A sneaking step's share of the same body's walking step: almost silent. */
+export const SNEAK_STEP_LEVEL = 0.2;
 
 /** A short, damped pair of partials for the dry bone contact. */
 function boneClick(time: number, pitch: number): number {

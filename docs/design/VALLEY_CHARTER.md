@@ -218,7 +218,7 @@ does not duplicate it, and its effect is not in these numbers.
 ## 5. What is out
 
 - **The wide world.** Anything past the valley's edge beyond the one outing (R8): the rest of the 2,280 lands, streaming of many lands, the world's generator.
-- **The 3D door (`/play3d/`) as a gate.** It is paused; the valley's bars are the classic game's. A rule decided for both doors is still carried across, as AGENTS.md says.
+- **The 3D door (`/play3d/`) as a gate.** It is locked (the owner, 2026-12-24): the valley's bars are the classic game's, and nothing is carried across until the owner opens it.
 - **A second phone or iOS Safari** as a measured target. The owner may add one.
 - **The developers' area (#727)** and **the fixed playtest note per release**: they sit beside the valley in the plan and are not moments of the route.
 - **Online play, accounts and the server's load.** Not a valley gate.

@@ -354,8 +354,14 @@ export function wolfDrawn(
 }
 
 /**
+ * How long before the kernel's bite a drawn run means to be beside the player. A run that aims at the bite itself aims at where they are, so a player who
+ * walks away is bitten while the wolf is still a tile or two behind; over this stretch it dashes and closes that.
+ */
+export const CATCH_EARLY_MS = 900;
+
+/**
  * How fast a hunting wolf is drawn running, in game ms a tile (the threat telegraph's act, NEXT.md 12 c): at its
- * pace, or faster when it must, so it stands beside the player by the kernel's next bite (`catchPace`). The
+ * pace, or faster when it must, so it stands beside the player `CATCH_EARLY_MS` before the kernel's next bite (`catchPace`). The
  * steps are counted from the tile it is on or walks to; with no telegraph in the params it keeps its pace.
  */
 function chasePace(
@@ -373,7 +379,7 @@ function chasePace(
   const on: Spot = run.to ?? [Math.round(run.at[0]), Math.round(run.at[1])];
   const left = run.to ? Math.abs(run.to[0] - run.at[0]) + Math.abs(run.to[1] - run.at[1]) : 0;
   const steps = (walkSteps(on, goal, 1, walk, stepOpen) ?? 0) + left;
-  return catchPace(steps, nextBiteAt(b, chase) - from, rule.pace, t.dash_ms);
+  return catchPace(steps, nextBiteAt(b, chase) - from - CATCH_EARLY_MS, rule.pace, t.dash_ms);
 }
 
 /** Which way a run faces, four-way: where it walks, else toward what it waits by. */

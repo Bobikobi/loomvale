@@ -74,6 +74,20 @@ export function turnedHeavy(memory: { band?: LoadBand }, band: LoadBand): boolea
 /** A full bag, as the kernel words it on a refusal or a find left behind. */
 export const FULL_BAG = /bag is (too )?full|^Bag full/i;
 
+/** A refusal for want of room in the bag, as the kernel words it, with places still free or none. */
+export const NO_ROOM = /bag is (too )?full|^No room for |bag has no room/i;
+
+/**
+ * Whether the bag has just become full by something going in: true once per filling, and again only after room was
+ * made. The first look at a session only remembers, and a smaller bag on the back fills nothing.
+ */
+export function filledUp(memory: { of?: unknown; used?: number; full?: boolean }, of: unknown, v: Pick<LoadView, 'used' | 'places'>): boolean {
+  const { used = v.used, full: was = true } = memory.of === of ? memory : {};
+  const full = v.used >= v.places;
+  Object.assign(memory, { of, used: v.used, full });
+  return full && !was && v.used > used;
+}
+
 /**
  * A full bag says so with a small alert by the bag button that blinks a few times over its first
  * seconds (the owner's answer of 23.10), besides the one toast. `data-full` is the hook the e2e reads.

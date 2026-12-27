@@ -1,3 +1,4 @@
+import { DISTANCES, THUNDER_METRES, carried } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -6,8 +7,20 @@ export type BirdCall = (typeof BIRD_CALLS)[number];
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
-export const FROG_RANGE = [0, 10] as const;
 export const GROVE_RANGE = [0.5, 6] as const;
+/** Tiles to the water inside which a step of the player silences the frogs. */
+export const FROG_SHY = 4;
+/** How long after her last step there the frogs dare again, in ms: she stood still, or she went away. */
+export const STILL_MS = 3_000;
+/** Tiles to a wolf that is out, inside which the frogs, the crickets and the owl are silent; its eyes show from farther. */
+export const WOLF_NEAR = 6;
+/** How long the night stays silent after the wolf was last that near, in ms. */
+export const WOLF_GONE_MS = 4_000;
+/** The night's voices fall silent in about 1 s and come back in about 2.5 s (three time constants each). */
+export const HUSH_FADE = 0.35;
+export const RETURN_FADE = 0.8;
+/** A smaller move than this between two looks, in tiles, is no step. */
+const STEP = 0.05;
 
 export interface NearbyGround {
   distance: number;
@@ -23,6 +36,36 @@ export interface NatureFrame {
   warmMeadow: boolean;
   water: NearbyGround;
   grove: NearbyGround;
+  /** where the player stands, in tiles */
+  at: readonly [number, number];
+  /** tiles to the nearest wolf that is out, Infinity with none */
+  hunter: number;
+}
+
+/**
+ * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
+ * and a wolf near hushes everything that calls at night. Sound only: the wolf's eyes are its visible twin (G27).
+ */
+export class NightHush {
+  private at: readonly [number, number] | undefined;
+  private frogsUntil = -Infinity;
+  private wolfUntil = -Infinity;
+
+  /** Forgets what it saw: after a loaded save or a jump of the clock she has taken no step yet. */
+  reset(): void {
+    this.at = undefined;
+    this.frogsUntil = -Infinity;
+    this.wolfUntil = -Infinity;
+  }
+
+  look(frame: NatureFrame): { frogs: boolean; wolf: boolean } {
+    const { at, tick } = frame;
+    const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
+    this.at = at;
+    if (stepped && frame.water.distance < FROG_SHY) this.frogsUntil = tick + STILL_MS;
+    if (frame.hunter < WOLF_NEAR) this.wolfUntil = tick + WOLF_GONE_MS;
+    return { frogs: tick < this.frogsUntil, wolf: tick < this.wolfUntil };
+  }
 }
 
 /** Mean time between calls (seconds) and the share of each call's gain. */
@@ -49,7 +92,7 @@ export function owlAt(minute: number, sunrise: number): boolean {
 export function frogLevel(minute: number, distance: number, sheltered: boolean): number {
   const lateNight = 3 * 60;
   if (sheltered || (minute >= lateNight && minute < DUSK)) return 0;
-  return falloff(distance, ...FROG_RANGE);
+  return carried(DISTANCES.frogs, distance).level;
 }
 
 export function insectLevel(minute: number, warmMeadow: boolean, rain: number, cover: number, sheltered: boolean): number {
@@ -62,14 +105,13 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
   return sheltered ? 0 : wind * falloff(distance, ...GROVE_RANGE);
 }
 
-/** Full-strength valley rain (1.0), including stronger regional rain such as the coast (1.2). */
-export const THUNDER_RAIN = 1;
-export const NEAR_STRIKE_METRES = 900;
-export const STRIKE_DISTANCE = [450, 2_200] as const;
+/** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
+export const THUNDER_CHARGE = 0.5;
+export const STRIKE_DISTANCE = THUNDER_METRES;
+/** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
+export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
 /** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
-export const THUNDER_KINDS = ['crack-roll', 'peals', 'rolling-rumble', 'distant-grumble'] as const;
-export type ThunderKind = (typeof THUNDER_KINDS)[number];
 const SOUND_METRES_PER_SECOND = 343;
 const STRIKE_SLOT_MS = 55_000;
 const STRIKE_JITTER_MS = 28_000;
@@ -80,41 +122,35 @@ export interface ThunderStrike {
   soundAtMs: number;
   seed: number;
   distanceMetres: number;
+  /** From the first faint flicker to the bright stroke, ms: 0 but for the nearest. */
+  leadMs: number;
   pan: number;
 }
 
 /** Next strike strictly after `afterMs`. Jitter leaves room for sound travel within the 20–90s gap. */
-export function nextThunderStrike(seed: number, rain: number, afterMs: number): ThunderStrike | undefined {
-  if (rain < THUNDER_RAIN) return undefined;
+export function nextThunderStrike(seed: number, charge: number, afterMs: number): ThunderStrike | undefined {
+  if (charge < THUNDER_CHARGE) return undefined;
   const slot = Math.max(0, Math.floor(afterMs / STRIKE_SLOT_MS));
   const strikeIn = (index: number): ThunderStrike => {
     const strikeSeed = ((seed ^ 0x8394c715) + Math.imul(index, 0x9e3779b9)) >>> 0;
     const draw = seeded(strikeSeed);
     const atMs = index * STRIKE_SLOT_MS + 20_000 + Math.floor(draw() * STRIKE_JITTER_MS);
     const [near, far] = STRIKE_DISTANCE;
-    const distanceMetres = Math.round(near + draw() * (far - near));
+    const where = draw() * NEAREST.oneIn;
+    const nearest = where < 1;
+    const distanceMetres = Math.round(nearest ? near + where * (NEAREST.metres - near) : NEAREST.metres + 1 + (where - 1) / (NEAREST.oneIn - 1) * (far - NEAREST.metres - 1));
+    const leadMs = nearest ? NEAREST.leadMs : 0;
     return {
       atMs,
-      soundAtMs: atMs + thunderDelayMs(distanceMetres),
+      soundAtMs: atMs + leadMs + thunderDelayMs(distanceMetres),
       seed: strikeSeed,
       distanceMetres,
+      leadMs,
       pan: (draw() * 2 - 1) * 0.6,
     };
   };
   const strike = strikeIn(slot);
   return strike.atMs > afterMs ? strike : strikeIn(slot + 1);
-}
-
-export function thunderKind(strike: ThunderStrike, previous?: ThunderKind): ThunderKind {
-  const near = strike.distanceMetres <= NEAR_STRIKE_METRES;
-  const kinds: readonly ThunderKind[] = [
-    near ? 'crack-roll' : 'distant-grumble',
-    'peals',
-    'rolling-rumble',
-  ];
-  const choices = kinds.filter((kind) => kind !== previous);
-  const draw = seeded(strike.seed ^ 0xec6b25ad);
-  return choices[Math.floor(draw() * choices.length)]!;
 }
 
 export function thunderDelayMs(distanceMetres: number): number {

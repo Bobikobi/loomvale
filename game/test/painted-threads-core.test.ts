@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setDeep } from '../src/grass-trial';
 import { tooth } from '../src/painted-blades-core';
@@ -396,6 +399,25 @@ describe('what stands in the grass', () => {
   });
 });
 
+describe('a copy of a kit picture', () => {
+  // the names are read from the lines that make them, so a new kind of copy that puts a word before a picture's key fails here until COPIED has it
+  const src = join(dirname(fileURLToPath(import.meta.url)), '../src');
+  const made = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.ts'))
+    .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{[^}`]*\b(?:key|plain|family|ref|sprite|tk)\b[^}`]*\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
+
+  it('stands and lies in the grass as the picture itself does, on paving too', () => {
+    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:']));
+    for (const one of ['', ...made])
+      for (const two of ['', ...made]) {
+        const key = `${one}${two}core/base-kit:props/tree_oak`;
+        expect(STANDING.test(key), key).toBe(true);
+        expect(LIES.test(key), key).toBe(true);
+        expect(STANDING.test(`${one}${two}core/base-kit:props/grass_tall`), `${one}${two} grass`).toBe(false);
+      }
+  });
+});
+
 describe('the skirt along a log', () => {
   it('is short threads rooted on its lower edge, about one in three columns', () => {
     const feet: [number, number][] = Array.from({ length: 90 }, (_, i) => [300 + i, 120]);
@@ -425,7 +447,7 @@ describe('the spring back', () => {
 
 describe('what lies under the grass, and how wide a thread is', () => {
   it('a dropped thing, a dig spot and a loose prop lie; grass, fog, walls and figures do not', () => {
-    for (const k of ['core/base-kit:items/basket', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
+    for (const k of ['core/base-kit:items/satchel', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
     for (const k of ['core/base-kit:props/grass_tall', 'core/base-kit:props/fog', 'painted:walls@0,0', 'painted:ground@0,0', 'core/base-kit:chars/human_hit_front', 'cast:core/base-kit:props/stump']) expect(LIES.test(k), k).toBe(false);
   });
 

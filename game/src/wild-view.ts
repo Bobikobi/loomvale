@@ -7,6 +7,7 @@ import { THINK_MS, type Creature, type WildAnimal, wildHeadDown } from '@game/ke
 import type { CreatureClipInfo } from '@game/schema';
 import { type CreatureSprites, type FoundCreature, creatureClipFor } from './clips';
 import type { Dir } from './input';
+import type { Crown } from './painted-wild';
 
 export interface WildDrawn {
   /** tiles, fractional while it walks */
@@ -102,20 +103,21 @@ export interface WildFlight {
   end?: number;
 }
 
-/** Follow the displayed escape through its terminal think, even if it covers only one tile or ends in a look back. */
+/** Follow the displayed flight, an escape or a bird's way to a crown and down again (ROOST), through its terminal think, even if it covers only one tile or ends in a look back. One that comes out of a crown is `aloft` from its first frame, also when it is down within that think. */
 export function wildFlightAt(previous: WildFlight | undefined, state: Creature['state'], last: number, path: WildDrawn,
-  tick: number, now: number, leadMs: number, standingHeight: (heading: WildDrawn['heading']) => number): WildFlight | undefined {
+  tick: number, now: number, leadMs: number, standingHeight: (heading: WildDrawn['heading']) => number, aloft = false): WildFlight | undefined {
   if (last < 0 || !leadMs) return undefined;
   const prior = previous && last >= previous.last && last - previous.last <= THINK_MS ? previous : undefined;
   const moving = path.tiles > 0 && tick < last + THINK_MS;
-  if (state === 'FLEE') {
+  const begun = (start: number): WildFlight => ({ start, last, heading: path.heading, height: standingHeight(path.heading) });
+  if (state === 'FLEE' || state === 'ROOST') {
     if (prior && prior.end === undefined) return { ...prior, last, heading: moving ? path.heading : prior.heading };
-    if (moving) return { start: now, last, heading: path.heading, height: standingHeight(path.heading) };
-    return undefined;
+    return moving ? begun(aloft ? now - leadMs : now) : undefined;
   }
-  if (!prior) return undefined;
-  const end = prior.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
-  return tick < end ? { ...prior, last, end, heading: moving ? path.heading : prior.heading } : undefined;
+  const flown = prior ?? (aloft && moving ? begun(now - leadMs) : undefined);
+  if (!flown) return undefined;
+  const end = flown.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
+  return tick < end ? { ...flown, last, end, heading: moving ? path.heading : flown.heading } : undefined;
 }
 
 /** The time constant of a flight's corners, in ms: the drawn point follows the tile path through a lag of this size, so a corner is turned from a tenth to nine tenths of the way round in 150 ms. */
@@ -217,17 +219,42 @@ export function wildFlightPlacement(x: number, y: number, height: number): { y: 
   return { y: y - height, depth: Math.round(y), lift: height, ground };
 }
 
+/** How near its tree, in tiles along the ground, a bird on the wing begins to rise to the crown, and how far from it one that came out is down at a flight's height again. */
+export const CROWN_REACH = 2.5;
+
+/** The crown over a tile the land names none for (the classic valley, whose grove stands a tree on every tile): over the tile's middle. */
+export function crownOver(tile: readonly [number, number]): Crown {
+  return { x: tile[0] + 0.5, y: tile[1] - 0.25, foot: tile[1] + 1 };
+}
+
+/**
+ * Where a flying bird is drawn near the crown it goes into or came out of (`crown`, over `tile`), from its placement over the ground: it rises to the middle of the crown and lies behind its leaves
+ * all the way there, so the leaves take it in at their edge and it is hidden before the kernel puts it out of sight. `up`, 0 to 1, is how far the flight has left the ground: one that takes off or
+ * lands beside the tree does it on the ground. `near` is 0 out of the crown's reach, where the placement is the flight's own.
+ */
+export function wildCrownPlacement(x: number, place: ReturnType<typeof wildFlightPlacement>, crown: Crown, tile: readonly [number, number], up: number, tilePx: number): { x: number; near: number } & ReturnType<typeof wildFlightPlacement> {
+  const [gx, gy] = [(tile[0] + 0.5) * tilePx, (tile[1] + 1) * tilePx];
+  const t = Math.max(0, 1 - Math.hypot(x - gx, place.ground[1] - gy) / (CROWN_REACH * tilePx));
+  const near = t * t * (3 - 2 * t) * up;
+  if (near === 0) return { x, near, ...place };
+  // over the tile the bird's middle, half a standing height (the full lift) above its feet, comes to the crown's middle
+  const full = place.lift / up;
+  const y = place.y + (crown.y * tilePx + full / 2 - (gy - full)) * near;
+  const at = x + (crown.x * tilePx - gx) * near;
+  return { x: at, near, y, depth: crown.foot * tilePx - 0.5, lift: place.ground[1] - y, ground: [at, place.ground[1]] };
+}
+
 /** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
 export function wildRuns(tiles: number, walkStepMs: number): boolean {
   return tiles > Math.ceil(THINK_MS / walkStepMs);
 }
 
 /**
- * The verb a pose asks for. A moving animal runs when it flees, or when it covers more tiles in a think than a walk does (`fast`:
+ * The verb a pose asks for. A moving animal runs when it flees or is on the wing, or when it covers more tiles in a think than a walk does (`fast`:
  * the last think of a flight can end in another state). A lowered head is drinking when the animal is at the water, grazing otherwise.
  */
 export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], fast = false): WildVerb {
-  if (pose === 'walk') return fast || state === 'FLEE' ? 'run' : 'walk';
+  if (pose === 'walk') return fast || state === 'FLEE' || state === 'ROOST' ? 'run' : 'walk';
   if (pose !== 'lowered') return pose;
   return state === 'DRINK' ? 'drink' : 'graze';
 }

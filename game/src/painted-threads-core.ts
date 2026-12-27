@@ -4,14 +4,15 @@
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
+import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
-/** the pictures of what stands in the grass and may have threads in front of it: the kit's things (barked copies too), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
-export const STANDING = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
+/** the pictures of what stands in the grass and may have threads in front of it: the kit's things (and every copy a painted land makes of them, COPIED), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
+export const STANDING = new RegExp(`^${COPIED}[^:]+:(props/(?!fog|grass)|items/|buildings/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)`);
 /** what lies on the ground, under the grass's own layer: dropped things, dig spots, loose props and the painting's flat pieces. No thread stands over one above its foot band */
-export const LIES = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
+export const LIES = new RegExp(`^${COPIED}[^:]+:(props/(?!fog|grass)|items/)|^painted:(objects|wind)@`);
 /** How far north of a thing's foot (world px) a thread may be rooted and still stand in front of it. None for a piece cut from the painting: where a nearer one hides its trunk its bottom edge is leaves, and that row of slack put blades across them */
 export const rowSlack = (key: string): number => (/^painted:(?:objects|wind|wind-low)@/.test(key) ? 0 : 1);
 /** one candidate thread to a cell of this size */

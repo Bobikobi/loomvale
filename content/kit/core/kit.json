@@ -206,20 +206,6 @@
         "frames": 2,
         "scale": 1.37
       },
-      "items/basket": {
-        "file": "items/basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:3"
-        }
-      },
       "items/berry": {
         "file": "items/berry.png",
         "w": 64,
@@ -925,6 +911,19 @@
           "spec": "tools/kit-gen/small-props-r2.json",
           "manifest": "tools/kit-gen/small-props.manifest.jsonl:16"
         },
+        "scale": 0.33
+      },
+      "props/herb_plant_hours": {
+        "file": "props/herb_plant_hours.png",
+        "w": 32,
+        "h": 32,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "grey"
+        ],
         "scale": 0.33
       },
       "props/house_small": {
@@ -8957,7 +8956,7 @@
         "file": "chars/elf_idle_back.png",
         "w": 128,
         "h": 128,
-        "frames": 6,
+        "frames": 3,
         "density": 4,
         "ramps": [
           "wood",
@@ -8968,7 +8967,7 @@
           "race": "core/elf",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 120,
+          "frame_ms": 240,
           "anchor": [
             64,
             100
@@ -9122,7 +9121,7 @@
         "file": "chars/skeleton_idle_front.png",
         "w": 128,
         "h": 128,
-        "frames": 7,
+        "frames": 1,
         "density": 4,
         "ramps": [
           "stone",
@@ -13009,20 +13008,6 @@
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:34"
         }
       },
-      "items/fine-basket": {
-        "file": "items/fine-basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "linen",
-          "wood"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:35"
-        }
-      },
       "items/bellberry-broth": {
         "file": "items/bellberry-broth.png",
         "w": 64,
@@ -13299,7 +13284,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.99
+        "scale": 1.43
       },
       "chars/pell_idle_left": {
         "file": "chars/pell_idle_left.png",
@@ -13316,7 +13301,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 1
+        "scale": 1.45
       },
       "chars/pell_idle_back": {
         "file": "chars/pell_idle_back.png",
@@ -13333,7 +13318,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.97
+        "scale": 1.43
       },
       "chars/pell_walk_left": {
         "file": "chars/pell_walk_left.png",

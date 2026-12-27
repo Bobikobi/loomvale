@@ -280,10 +280,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -940,6 +936,12 @@
                 "type": "string"
               }
             },
+            "sprite_hours": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
+              "type": "string"
+            },
             "growth": {
               "minItems": 1,
               "maxItems": 3,
@@ -985,10 +987,6 @@
             },
             "tool": {
               "anyOf": [
-                {
-                  "const": "basket",
-                  "type": "string"
-                },
                 {
                   "const": "trowel",
                   "type": "string"
@@ -1384,10 +1382,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -2003,10 +1997,6 @@
             "tool": {
               "anyOf": [
                 {
-                  "const": "basket",
-                  "type": "string"
-                },
-                {
                   "const": "trowel",
                   "type": "string"
                 },
@@ -2445,10 +2435,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -3447,10 +3433,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -4529,10 +4511,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -5521,6 +5499,43 @@
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
             },
+            "treat": {
+              "additionalProperties": false,
+              "description": "One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.",
+              "type": "object",
+              "required": [
+                "item",
+                "offer",
+                "given",
+                "full"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The food given, one of it: a dish that heals and never hurts.",
+                  "type": "string"
+                },
+                "offer": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said while it still waits for the player: that it is free, that it is one, and that the next has a price."
+                },
+                "given": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said as the player eats it."
+                },
+                "full": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said in place of the offer while the player's health is full: it waits for them."
+                }
+              }
+            },
             "home": {
               "additionalProperties": false,
               "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",
@@ -5996,10 +6011,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -7556,10 +7567,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -8561,10 +8568,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -9853,10 +9856,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -10852,10 +10851,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -11812,10 +11807,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -12903,10 +12894,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -13763,10 +13750,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -14720,10 +14703,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -15570,10 +15549,6 @@
                         "tool": {
                           "anyOf": [
                             {
-                              "const": "basket",
-                              "type": "string"
-                            },
-                            {
                               "const": "trowel",
                               "type": "string"
                             },
@@ -15982,10 +15957,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -16887,10 +16858,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -17906,10 +17873,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -21007,7 +20970,6 @@
               "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
               "type": "object",
               "required": [
-                "first_minute_ms",
                 "up_levels",
                 "breath_cost",
                 "breath_refill_per_s",
@@ -21017,33 +20979,6 @@
                 "death_levels"
               ],
               "properties": {
-                "first_minute_ms": {
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "value",
-                    "min",
-                    "max",
-                    "step"
-                  ],
-                  "properties": {
-                    "value": {
-                      "type": "integer"
-                    },
-                    "min": {
-                      "type": "integer"
-                    },
-                    "max": {
-                      "type": "integer"
-                    },
-                    "step": {
-                      "minimum": 0,
-                      "description": "Largest change one decision may make.",
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-                },
                 "up_levels": {
                   "additionalProperties": false,
                   "type": "object",
@@ -21879,6 +21814,7 @@
                 "bolt_max_tiles",
                 "throw_ms",
                 "strike_noise",
+                "work_noise",
                 "fire_keep_day",
                 "fire_keep_night",
                 "town_keep_day",
@@ -22289,6 +22225,33 @@
                     }
                   },
                   "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+                },
+                "work_noise": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
                 },
                 "fire_keep_day": {
                   "additionalProperties": false,
@@ -24969,10 +24932,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -25945,6 +25904,12 @@
                           "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
+                        "hold_ms": {
+                          "minimum": 12,
+                          "maximum": 32,
+                          "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "type": "integer"
+                        },
                         "anchor": {
                           "description": "The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body's feet.",
                           "type": "array",
@@ -26586,10 +26551,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -27543,7 +27504,7 @@
                               ]
                             },
                             "weather": {
-                              "description": "Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).",
+                              "description": "Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).",
                               "anyOf": [
                                 {
                                   "const": "cover",
@@ -28446,6 +28407,64 @@
                 }
               }
             },
+            "moved_people": {
+              "maxItems": 100,
+              "description": "Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "npc",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "npc": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "The id of the character, e.g. \"core/trader\".",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "door": {
+                    "description": "The tile the door of their home stood on then, when it moved too.",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the character on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "moved_stones": {
               "maxItems": 100,
               "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
@@ -29078,7 +29097,7 @@
                     ],
                     "properties": {
                       "kind": {
-                        "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                        "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                         "anyOf": [
                           {
                             "const": "predator",
@@ -29199,12 +29218,12 @@
             "frame": {
               "minimum": 1,
               "maximum": 99,
-              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
+              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in any earlier frame is carried through `earlier`, then shifted by `moved` or carried slot by slot by `remap` into this frame. Left out: 1.",
               "type": "integer"
             },
             "moved": {
               "additionalProperties": false,
-              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a saved tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the whole step from the frame just before it.",
+              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the last step into today's frame.",
               "type": "object",
               "required": [
                 "dx",
@@ -29225,7 +29244,7 @@
             },
             "remap": {
               "additionalProperties": false,
-              "description": "A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
+              "description": "The last step into today's frame when its ground was redrawn rather than moved: tiles are carried slot by slot from the previous frame after any `earlier` steps. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
               "type": "object",
               "required": [
                 "slots"
@@ -29233,7 +29252,7 @@
               "properties": {
                 "slots": {
                   "minItems": 1,
-                  "description": "Where the previous frame's slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                  "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
                   "type": "array",
                   "items": {
                     "additionalProperties": false,
@@ -29271,6 +29290,161 @@
                         "minimum": 1,
                         "maximum": 1024,
                         "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "earlier": {
+              "minItems": 1,
+              "maxItems": 97,
+              "description": "The ordered steps into every older frame from 2 up to the frame before today. The map's own `moved` or `remap` is the last step, into today.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "description": "One older step into the named frame, with that frame's own size and, for a remap, its own target slots. Exactly one of `moved` and `remap` is given.",
+                "type": "object",
+                "required": [
+                  "frame",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "frame": {
+                    "minimum": 2,
+                    "maximum": 98,
+                    "description": "The frame this older step carries saved tiles into.",
+                    "type": "integer"
+                  },
+                  "width": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The width of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "height": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The height of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "moved": {
+                    "additionalProperties": false,
+                    "description": "How far one frame's tiles moved into the next frame, in tiles.",
+                    "type": "object",
+                    "required": [
+                      "dx",
+                      "dy"
+                    ],
+                    "properties": {
+                      "dx": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      "dy": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "remap": {
+                    "additionalProperties": false,
+                    "description": "A frame redrawn rather than moved: saved tiles are carried slot by slot from the frame before it.",
+                    "type": "object",
+                    "required": [
+                      "slots"
+                    ],
+                    "properties": {
+                      "slots": {
+                        "minItems": 1,
+                        "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "x",
+                            "y",
+                            "w",
+                            "h"
+                          ],
+                          "properties": {
+                            "id": {
+                              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                              "maxLength": 80,
+                              "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                              "type": "string"
+                            },
+                            "x": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "y": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "w": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            },
+                            "h": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "slots": {
+                    "minItems": 1,
+                    "description": "With `remap` only: where the slots of this step's own target frame lay, by id.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "id": {
+                          "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                          "maxLength": 80,
+                          "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                          "type": "string"
+                        },
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "w": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        },
+                        "h": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        }
                       }
                     }
                   }
@@ -29672,10 +29846,10 @@
                         "description": "Which rain is a storm.",
                         "type": "object",
                         "properties": {
-                          "rain": {
+                          "from": {
                             "minimum": 0,
-                            "maximum": 2000,
-                            "description": "The rain it takes to thunder.",
+                            "maximum": 1000,
+                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.",
                             "type": "integer"
                           },
                           "share": {
@@ -30389,10 +30563,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -31337,10 +31507,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -32499,10 +32665,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"

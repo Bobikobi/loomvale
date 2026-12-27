@@ -65,6 +65,11 @@ export class MusicHold {
     return { from, to: asked };
   }
 
+  /** The state whose music plays now, held through a flicker; undefined before the first. */
+  get playing(): MusicState | undefined {
+    return this.now;
+  }
+
   /** A new session: its first state is taken at once. */
   reset(): void {
     this.now = undefined;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
-import { newerKernel } from '../src/api';
+import { newerKernel, paceOf, spendWalk } from '../src/api';
 import { applyStatePatch, publicState } from '../src/patch';
 import { bfsNear, bfsToTile, loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 import { type Open, Walker, canEnter } from '../../game/src/walking';
@@ -37,6 +37,7 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   sleep: { t: 'sleep', place: 'a', at },
   craft: { t: 'craft', recipe: 'a', at },
   eat: { t: 'eat', item: 'a' },
+  treat: { t: 'treat', npc: 'a', at },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
   kindle: { t: 'kindle', fire: at, at },
   buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
@@ -1127,10 +1128,8 @@ describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', (
     clock.now += 70_000;
     const walked = await post(base, '/moves', { version: 1, moves: [move(to, 70_000)] });
     expect(walked.status, 'a walk cannot cross the face').toBe(409);
-    const early = await post(base, '/action', { version: 1, tick: 30_000, action: { t: 'jump', at: to } });
-    expect(early.status).toBe(409);
-    expect(((await early.json()) as { error: string }).error).toBe('You have only just woken. Your legs are not ready to jump.');
-    const r = await post(base, '/action', { version: 1, tick: 70_000, action: { t: 'jump', at: to } });
+    // half a minute after waking: a jump is hers from the first second
+    const r = await post(base, '/action', { version: 1, tick: 30_000, action: { t: 'jump', at: to } });
     expect(r.status, await r.clone().text()).toBe(200);
     expect(store.record.state.player.at).toEqual(to);
     expect(store.record.state.player.breath).toBeDefined();
@@ -1142,6 +1141,29 @@ describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', (
     expect(isAction({ t: 'jump' })).toBe(false);
     expect(isAction({ t: 'jump', at: [3, 4], gait: 'run' })).toBe(false);
     expect(isAction({ t: 'jump', at: [3.5, 4] })).toBe(false);
+  });
+
+  test('a jump on the run is paid as a run: two tiles ahead with less credit than a walk of two tiles costs', () => {
+    const walkable = makeWalkable(bundle);
+    const view = { restored: [] as string[], camp: [] as string[] };
+    const free = (x: number, y: number) => [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => walkable(x + dx, y + dy, view) && levelAt(bundle.map, x + dx, y + dy) === levelAt(bundle.map, x, y)));
+    const from = Array.from({ length: bundle.map.height * bundle.map.width }, (_, i): Tile => [i % bundle.map.width, Math.floor(i / bundle.map.width)]).find(([x, y]) => free(x, y))!;
+    const to: Tile = [from[0] + 2, from[1]];
+    const state = jumper(from);
+    // she has run just before: what is left covers the way at a run and not at a walk
+    const left = Math.floor(1.5 * gaitStepMs(bundle, state, 'walk'));
+    const pays = (gait: Gait | undefined) => spendWalk(bundle, state, from, to, 0, 0, left, null, gait, true);
+    expect(paceOf({ t: 'jump', at: to })).toBe('run');
+    expect(pays(paceOf({ t: 'jump', at: to }))).toBeDefined();
+    // at the walk's price, as before, the server would refuse her a jump she made at her own speed
+    expect(pays('walk')).toBeUndefined();
+    // on the slant, over water or up a face there is no walk of the reach to charge: the jump still pays its length, and with nothing left it is refused
+    const slant: Tile = [from[0] + 2, from[1] + 2];
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 0, null, 'run', true)).toBeUndefined();
+    const run = gaitStepMs(bundle, state, 'run');
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 3 * run, null, 'run', true)?.creditMs).toBe(3 * run - Math.floor(2.828 * run));
+    expect(paceOf({ t: 'move', at: to, gait: 'sneak' })).toBe('sneak');
+    expect(paceOf({ t: 'pickup', at: to } as Action)).toBeUndefined();
   });
 
   test('a fall of two levels takes a fifth of the health over the wire', async () => {

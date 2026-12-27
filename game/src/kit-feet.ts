@@ -1,6 +1,7 @@
 /** Ground contact for standing kit sprites on the painted walk. */
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
 import { nodeLook } from './growth';
+import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
@@ -104,8 +105,11 @@ export interface Hearth {
   ring?: Ground;
 }
 
-/** Measure each used frame once and place its foot with the same origin and flip as its drawing. */
-export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
+/**
+ * Measure each used frame once and place its foot with the same origin and flip as its drawing. `footed`: the map's props that stop a body at their drawn foot on this land
+ * although the map keeps their tile open (painted-rests.ts `feet`).
+ */
+export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed: readonly string[] = []) {
   const measured = new Map<string, Foot | undefined>();
   const measure = (ref: string) => {
     if (!measured.has(ref)) measured.set(ref, read(ref));
@@ -122,10 +126,10 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
   const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
     const foot = measure(ref);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2) : [];
+    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y - firstRow(b.map)), 2) : [];
   };
   const props = b.map.props
-    .filter(isKitFootProp)
+    .filter((p) => isKitFootProp(p) || (p.id !== undefined && footed.includes(p.id)))
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;

@@ -23,7 +23,7 @@ The look in one place, for creators and for every session that draws or renders 
   - The movement set, the code feel layer and how a body is made to move: [ANIMATION.md](ANIMATION.md) (2026-10-29, proposal).
   - Grounds and height come with the open world's first ring ([OPEN_WORLD.md](OPEN_WORLD.md)).
 
-**Both doors (owner, 18.10).** The whole standard holds for the 3D game at `/play3d/` too, in its own means: the proportions as ratios to a character's height, the light and shadow, the night, height and the depth cues. Only the pixel numbers are 2D's alone. The pixel game is built first, and the 3D game follows it. The 3D game may be desktop-only where a phone would block a rule. How it is carried across: docs/team/NEXT.md section 8 e.
+**The 3D door is locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The standard holds for the pixel game.
 
 A section marked *proposal* is the art session's recommendation, not yet the owner's pick. The stills of section 10 were made at 32 px per tile; every art-pixel number below is already doubled for 64.
 
@@ -178,7 +178,7 @@ The owner, 18.10: "T2 fits".
 - **Height limit:** one step shows at most 3 levels (96 px). Higher than that is a mountain band, which cannot be walked.
 - **Walking** (decided 18.10, GAME_RULES G68). A rock face blocks both ways. Between levels only across a crossing tile, and the crossing varies by place: stairs, a ramp, a lift, a cable car, any tool that fits the place. Stepping off a face is refused, like a solid tile.
 - **Paths wind** (GAME_RULES G69). Generated ground and authored paths both: no straight run over 8 tiles (a bridge or a causeway up to 12), and a turn or a gap through trees, rocks or mountains at least that often. The ground builders and the art follow it.
-- **Both clients.** The 3D client already lifts its ground with noise (`game/src/play3d/scenery.ts`, the corner heights). With a height layer, both clients read the same data.
+- **The 3D client is locked (2026-12-24).** The height layer is read by the classic game; nothing is carried to `/play3d/` until the owner opens it.
 
 ## 7. More depth, cheapest first (decided: all six)
 

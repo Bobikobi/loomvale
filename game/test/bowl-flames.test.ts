@@ -4,8 +4,9 @@ import map from '../../content/core/map.json';
 import kit from '../../content/kit/core/kit.json';
 import { readPng } from '../../tools/src/pngcache';
 import castScale from '../src/generated/cast-scale.json';
-import { BOWL_FLAMES, burnBowl, flameScale, stepBowl } from '../src/bowl-flames';
+import { BOWL_FLAMES, burnBowl, flameScale, stepBowl, WET_KEY, wetSize } from '../src/bowl-flames';
 import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
+import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
 
 const KIT = resolve(__dirname, '../../content/kit/core');
 const sprites = kit.kit.sprites as unknown as Record<string, { file: string; w: number; h: number; emitters?: { at: [number, number] }[] }>;
@@ -30,7 +31,7 @@ function texture(key: string, frames: Record<string, [number, number, number, nu
 function sprite(tex: ReturnType<typeof texture>, x: number, y: number, scale: number, flipX = false) {
   const s = {
     texture: tex, frame: tex.get('__BASE') ?? tex.get(0), x, y, scaleX: scale, scaleY: scale, flipX, depth: 7, visible: true, originY: 1,
-    setFrame(n: string) { s.frame = tex.get(n); return s; },
+    setFrame(n: string) { s.frame = s.texture.get(n); return s; },
     setOrigin(_: number, oy: number) { s.originY = oy; return s; },
     setFlipX(f: boolean) { s.flipX = f; return s; },
     setScale(a: number, b: number) { s.scaleX = a; s.scaleY = b; return s; },
@@ -47,8 +48,20 @@ const lit = (flipX = false, seed = 5) => {
   const tex = texture(C, { __BASE: [0, 0, 64, 192] });
   const post = sprite(tex, 100, 200, 0.25, flipX);
   const flames = sheet();
-  const b = burnBowl(post as never, () => sprite(flames, 0, 0, 1) as never, seed, true)!;
-  return { tex, post, flames, b, flame: b.flame as unknown as ReturnType<typeof sprite> };
+  const drawn: number[][] = [];
+  const all: Record<string, ReturnType<typeof texture>> = { [flames.key]: flames };
+  const textures = {
+    exists: (k: string) => k in all,
+    get: (k: string) => ({ get: (n: number) => ({ ...all[k]!.get(n), source: { image: k } }) }),
+    createCanvas: (k: string) => Object.assign((all[k] = texture(k, {})), {
+      getContext: () => ({ drawImage: (_: unknown, ...at: number[]) => drawn.push(at) }),
+      refresh: () => undefined,
+      setFilter: () => undefined,
+    }),
+  };
+  const made = Object.assign(sprite(flames, 0, 0, 1), { scene: { textures }, setTexture(k: string, n: string) { made.texture = all[k]!; made.frame = all[k]!.get(n); return made; } });
+  const b = burnBowl(post as never, () => made as never, seed, true)!;
+  return { drawn, all, tex, post, flames, b, flame: b.flame as unknown as ReturnType<typeof sprite> };
 };
 
 const density = (ref: string) => (castScale as Record<string, { density: number }>)[ref]!.density;
@@ -122,11 +135,11 @@ describe('the fire in a stone fire bowl', () => {
 
   it('goes forward through the whole loop, two bowls apart, and is hidden with its post', () => {
     const { b, flame, post } = lit();
-    const seen = Array.from({ length: EFFECTS.campfire.frames }, (_, i) => (stepBowl(b, i * EFFECTS.campfire.ms, true), flame.frame.name));
+    const seen = Array.from({ length: EFFECTS.campfire.frames }, (_, i) => (stepBowl(b, i * EFFECTS.campfire.ms, true, 0), flame.frame.name));
     expect(new Set(seen).size).toBe(EFFECTS.campfire.frames);
     expect(lit(false, 400).b.phase).not.toBe(b.phase);
     post.setVisible(false);
-    stepBowl(b, 0, true);
+    stepBowl(b, 0, true, 0);
     expect(flame.visible).toBe(false);
   });
 
@@ -140,10 +153,10 @@ describe('the fire in a stone fire bowl', () => {
 
   it('gives the whole picture back when motion is turned off in play, and burns again when it is on', () => {
     const { b, flame, post } = lit();
-    stepBowl(b, 100, false);
+    stepBowl(b, 100, false, 0);
     expect(flame.visible).toBe(false);
     expect(post.frame.cutHeight).toBe(192);
-    stepBowl(b, 200, true);
+    stepBowl(b, 200, true, 0);
     expect(flame.visible).toBe(true);
     expect(post.frame.cutHeight).toBe(192 - 75);
   });
@@ -152,9 +165,44 @@ describe('the fire in a stone fire bowl', () => {
     const { b, flame, post } = lit();
     const still = post.frame;
     for (let t = 0; t < 2000; t += 16) {
-      stepBowl(b, t, true);
+      stepBowl(b, t, true, 0);
       expect(post.frame).toBe(still);
     }
     expect(flame.texture.key).toBe(EFFECTS.campfire.texture);
+  });
+
+  it('is pressed down by rain by half of the camp fire\'s answer, a whole row at a time, on the same foot and middle', () => {
+    const { b, flame, drawn, all } = lit();
+    const row = CAMPFIRE_SPLIT.row;
+    const lostAt = (t: number, rain: number) => (stepBowl(b, t, true, rain), flame.texture.key === WET_KEY ? Number(flame.frame.name.split('-')[1]) : 0);
+    expect(lostAt(16, 0)).toBe(0);
+    expect(all[WET_KEY], 'a dry day bakes nothing').toBeUndefined();
+    const lost: number[] = [];
+    for (let t = 32; t < 32 + 2 * FIRE_ANSWER_LOOK.easeMs; t += 16) {
+      lost.push(lostAt(t, 1));
+      // the cell is the dry flame's size, so the sprite and its copy over the night never change size
+      expect([flame.frame.cutWidth, flame.frame.cutHeight]).toEqual([fw, row]);
+    }
+    const full = lost[lost.length - 1]!;
+    expect(full).toBe(Math.round((row * FIRE_ANSWER_LOOK.rainHeight) / 2));
+    expect(wetSize(full)).toEqual({ w: 38, h: 32 });
+    lost.reduce((a, c) => (expect(c - a === 0 || c - a === 1).toBe(true), c), 0);
+    // baked once, a cell for each frame at each height, standing on the cell's foot and at its middle
+    expect(drawn).toHaveLength(full * EFFECTS.campfire.frames);
+    for (const [, , , , x, y, w, h] of drawn as [number, number, number, number, number, number, number, number][]) {
+      expect((y + h) % row).toBe(0);
+      expect((x + w / 2) % fw).toBe(fw / 2);
+      expect(h).toBeLessThan(row);
+    }
+    // the pool passes over a thing whose sheet is the scene's `fx-`; and when the rain is gone it is the dry loop again
+    expect(WET_KEY.startsWith('fx-')).toBe(true);
+    expect(lostAt(5000, 0)).toBe(0);
+    expect(flame.texture.key).toBe(EFFECTS.campfire.texture);
+  });
+
+  it('answers a light rain by less than a heavy one', () => {
+    const at = (rain: number) => { const { b, flame } = lit(); stepBowl(b, 5000, true, rain); return flame.frame.name; };
+    expect(at(0.5)).toMatch(/^wet-4-/);
+    expect(at(1)).toMatch(/^wet-8-/);
   });
 });

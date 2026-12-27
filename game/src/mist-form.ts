@@ -136,12 +136,42 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
   return { light: tone(bank), shade: tone(y) };
 }
 
+/** The mist's two colours as the screen shows them (0..1): a row of the light table may name them, so its light can be set for the ground alone and the mist keeps its picked look. */
+export interface MistShown {
+  light: readonly [number, number, number];
+  shade: readonly [number, number, number];
+}
+
 /**
  * The tones at a minute of a land's day. The light is the hour's own row, not the ground's by day: the day's look on the ground (day-light.ts) takes near half of the ambient away so its shades are
  * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke. `graded` are the rows whose grade the frame goes through (the day's own evening, evening.ts):
- * read from another evening's, a cold evening's mist came out blue.
+ * read from another evening's, a cold evening's mist came out blue. Beside a row that names the mist's colours (`mist`), what shows is a straight line between the two rows round the minute, the one
+ * without them giving what it works out at its own minute.
  */
 export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false, graded = rows): ReturnType<typeof mistTones> {
+  let i = rows.length - 1;
+  for (let k = 0; k < rows.length; k++) if (rows[k]!.minute <= minute) i = k;
+  const a = rows[i];
+  const b = rows[(i + 1) % rows.length];
+  if (twohours || !a || !b) return workedTones(rows, minute, twohours, graded);
+  const t = (((minute - a.minute) % 1440 + 1440) % 1440) / ((b.minute - a.minute + 1440) % 1440 || 1440);
+  if (!a.mist && (!b.mist || t === 0)) return workedTones(rows, minute, twohours, graded);
+  const from = a.mist ?? shownTones(rows, a.minute, graded);
+  const to = b.mist ?? shownTones(rows, b.minute, graded);
+  const g = gradeAt(graded, minute);
+  const tone = (k: keyof MistShown): [number, number, number] => throughGrade([0, 1, 2].map((c) => from[k][c]! + (to[k][c]! - from[k][c]!) * t) as [number, number, number], g);
+  return { light: tone('light'), shade: tone('shade') };
+}
+
+/** What a minute's worked-out tones show on the screen. */
+function shownTones(rows: readonly LightRow[], minute: number, graded: readonly LightRow[]): MistShown {
+  const g = gradeAt(graded, minute);
+  const t = workedTones(rows, minute, false, graded);
+  return { light: applyGrade(t.light, g), shade: applyGrade(t.shade, g) };
+}
+
+/** The tones worked out from the hour's own light. */
+function workedTones(rows: readonly LightRow[], minute: number, twohours: boolean, graded: readonly LightRow[]): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
   const { left, most } = MIST.night;
   const day = mistDayAt(rows, minute, twohours);

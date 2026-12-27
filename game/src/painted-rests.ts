@@ -30,6 +30,11 @@ export interface Rests {
   hearth?: { pieces: string[]; foot: [number, number]; whole?: { sizes: [number, number][]; fire: [number, number] } };
   /** The map's props the land's picture paints itself, by id, each with the painted foot it stands on (the scene's art px): no kit sprite is drawn for one. */
   stands?: Record<string, [number, number]>;
+  /**
+   * The map's props, by id, that stop a body at their drawn foot on this land while their tile stays open on the tile map (a post in a way one tile wide): the 3D game's keys,
+   * a hunting wolf and a hop's landing read the tile. A prop the map calls solid has its foot without a name here.
+   */
+  feet?: string[];
 }
 
 const ID = /^[0-9a-f]{12}$/;
@@ -46,6 +51,7 @@ export function parseRests(raw: unknown, scene: string): Rests | undefined {
   if (r.round) out.round = ids(r.round);
   if (r.hearth) out.hearth = { ...r.hearth, pieces: ids(r.hearth.pieces) };
   if (r.stands) out.stands = r.stands;
+  if (Array.isArray(r.feet)) out.feet = r.feet.filter((id): id is string => typeof id === 'string');
   return out;
 }
 

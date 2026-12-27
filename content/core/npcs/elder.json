@@ -151,7 +151,7 @@
       "room": "cottage",
       "door": [
         13,
-        1
+        6
       ],
       "when": {
         "has": [

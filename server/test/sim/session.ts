@@ -121,10 +121,7 @@ export async function playOpening(bundle: Bundle, player: Player, start: Start):
 
   await player.visit('core/town-square');
 
-  // the real choice: whom to help first. Both helps pick with a basket, so a start without one buys it.
-  if ((player.state.player.bag['core/basket'] ?? 0) < 1) {
-    await player.actNear(trader, (tile) => ({ t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 1, at: tile }));
-  }
+  // the real choice: whom to help first. Both helps are picked by hand.
 
   // Maru's bells: a basket of bell flowers for the elder
   await player.actNear(elder, (tile) => ({ t: 'accept', quest: 'core/three-fruits', at: tile }));

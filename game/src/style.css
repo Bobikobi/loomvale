@@ -337,6 +337,11 @@ body {
   overflow-y: auto;
 }
 
+/* the words over a game that cannot go on (ui/notice.ts): over the game's own windows and lines */
+.title-screen.notice {
+  z-index: 45;
+}
+
 .title-box {
   max-width: 440px;
   width: 100%;
@@ -1121,9 +1126,11 @@ body {
    stick an open gold ring, the knob and the buttons gold-rimmed lacquer coins with an inset ring, the glyph cut in gold. */
 .touch-on.landscape {
   --prompt-lift: 10px;
-  /* the landscape controls draw at 40% transparency, the whole control at once (lacquer, rim and glyph): the
-     owner's start, 30.10; one property, so a settings slider can move it later */
+  /* the ring under the thumb draws at 40% transparency (the owner's start, 30.10). A button's rim and glyph
+     stand whole and only its lacquer is see-through, so it still reads on bright ground; one property each,
+     so a settings slider can move them later */
   --controls-alpha: 0.6;
+  --button-lacquer: rgb(12 11 18 / 0.72);
 }
 
 .touch-on.landscape:not(.at-title) .touch {
@@ -1205,17 +1212,16 @@ body {
   padding: 0;
   transform: translate(50%, 50%);
   border-radius: 50%;
-  background: var(--ui-black);
+  background: var(--button-lacquer);
   border: 3px solid var(--ui-gold-5);
   color: var(--ui-gold-5);
-  box-shadow: inset 0 0 0 4px var(--ui-black), inset 0 0 0 5px var(--ui-gold-3), 0 3px 0 rgb(12 11 18 / 0.5);
+  box-shadow: inset 0 0 0 4px var(--button-lacquer), inset 0 0 0 5px var(--ui-gold-3), 0 3px 0 rgb(12 11 18 / 0.5);
   /* the glyph cut in gold: a dark edge above, a light one below */
   text-shadow: 0 -1px 0 var(--ui-gold-1), 0 1px 0 var(--ui-gold-6);
   font-family: var(--ui-display);
   font-weight: 700;
   line-height: 1;
   pointer-events: auto;
-  opacity: var(--controls-alpha);
 }
 
 .touch-on.landscape .tbtn.sneak[aria-pressed='true'] {
@@ -1230,7 +1236,7 @@ body {
 .touch-on.landscape .tbtn.down {
   transform: translate(50%, calc(50% + 3px));
   /* the press shows whole for its moment */
-  opacity: 1;
+  background: var(--ui-black);
 }
 
 /* the glyphs grow with their buttons */

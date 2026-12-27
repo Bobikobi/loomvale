@@ -7,6 +7,7 @@ import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
 import { type Pieces, parsePieces } from '../src/painted-pieces.js';
 import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, ringFireSpot, sunkPieces } from '../src/painted-rests.js';
 import { PLACED } from './valley-lamps.js';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
 const valleyRests = (): Rests => parseRests(read('game/painted/valley-v1.rests.json'), 'valley-v1')!;
@@ -59,7 +60,7 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
     const { map } = read<{ map: { slots: { kind: string; x: number; y: number }[] } }>('content/core/map.json');
     const slot = map.slots.find((s) => s.kind === 'camp')!;
     // art px of the scene: the painted land lies at tile (1, 1), 64 art px a tile; today's foot is the tile's bottom centre
-    const tile = [(slot.x + CAMP_SPOTS.fire[0] - 1 + 0.5) * 64, (slot.y + CAMP_SPOTS.fire[1] - 1 + 1) * 64];
+    const tile = [(slot.x + CAMP_SPOTS.fire[0] - 1 + 0.5) * 64, (slot.y + CAMP_SPOTS.fire[1] - 1 - PAINTED_TOP_ROWS + 1) * 64];
     const [x, y] = rests.hearth!.foot;
     expect(Math.abs(x - tile[0]!)).toBeLessThan(32);
     expect(Math.abs(y - tile[1]!)).toBeLessThan(32);
@@ -87,7 +88,7 @@ describe("the valley's painted lamp 7 is the town lantern", () => {
     const lamps = lampHeads(parseEmitters(read('game/painted/valley-v1.emitters.json'), 'valley-v1'), parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1'), PLACED);
     expect(lamps.some(([x, , y]) => x === foot![0] && y === foot![1])).toBe(true);
     // the painted land lies one tile in, 64 art px a tile
-    expect([prop.x, prop.y]).toEqual([Math.floor(foot![0] / 64) + 1, Math.floor(foot![1] / 64) + 1]);
+    expect([prop.x, prop.y]).toEqual([Math.floor(foot![0] / 64) + 1, Math.floor(foot![1] / 64) + 1 + PAINTED_TOP_ROWS]);
   });
 });
 
@@ -125,12 +126,12 @@ describe("a sunk piece's ground lip (L16)", () => {
     for (const piece of [...named, ...rests.hearth!.pieces]) expect(known.has(piece), piece).toBe(true);
     // the reader drops nothing of the file as it stands
     const raw = read<Rests>('game/painted/valley-v1.rests.json');
-    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, round: raw.round, hearth: raw.hearth, stands: raw.stands });
+    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, round: raw.round, hearth: raw.hearth, stands: raw.stands, feet: raw.feet });
   });
 
   test('a bad entry is left out on its own and the rest of the file is read; another format or land is not the file', () => {
-    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } };
-    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } });
+    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y', 7] };
+    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y'] });
     expect(parseRests(ok, 'other')).toBeUndefined();
     expect(parseRests({ ...ok, format: 2 }, 's')).toBeUndefined();
     expect(parseRests(null, 's')).toBeUndefined();

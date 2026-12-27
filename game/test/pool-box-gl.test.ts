@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { herSuns } from '../src/her-shadow';
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from '../src/light';
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue, waterGain } from '../src/light';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from '../src/pool-box';
-import { type BoxCard, BoxGl, type BoxUniforms, type CardBytes, type CardDevice, LAND_SIDE, cardOf, cardTexel, herLayers } from '../src/pool-box-gl';
+import { type BoxCard, BoxGl, type BoxUniforms, COLOUR_ROWS, type CardBytes, type CardDevice, LAND_SIDE, cardOf, cardTexel, herLayers } from '../src/pool-box-gl';
 import { type HerShade, herShade, shadeLut, shadePatch } from '../src/pool-casters';
-import { FACE_SHARE, type Standing, facingStep, bayerAt, standingOf } from '../src/standing';
+import { FACE_SHARE, type Standing, WATER, facingStep, bayerAt, standingOf } from '../src/standing';
+import { markWater, reachOf } from '../src/water-rects';
 
 const ART = 4;
 const TILE = 16 * ART;
@@ -176,7 +177,9 @@ function shadows(pieces: readonly Piece[], l: Light): HerShade[] {
 
 const inputs = (st: Standing | undefined, l: Light, level: number): BoxInputs => {
   const now = lightNow(PAINTED_LIGHTS[l.kind], level);
-  return { size: SIZE, stamp: stampOf(now.radius), lut: lutOf(poolGain([0.32, 0.34, 0.45], now.strength, lampOf(l.kind, l.held))), ux, uy, st, x0: Math.round(l.x) - C, y0: Math.round(l.y) - C, shade: SHADE };
+  const base = [0.32, 0.34, 0.45];
+  const gain = poolGain(base, now.strength, lampOf(l.kind, l.held));
+  return { size: SIZE, stamp: stampOf(now.radius), lut: lutOf(gain), water: lutOf(waterGain(gain, base)), ux, uy, st, x0: Math.round(l.x) - C, y0: Math.round(l.y) - C, shade: SHADE };
 };
 
 /** The places: the woods' measuring walk (tile 14,10 of the valley; tools/src/feel-scenes.ts) and the camp's ground beside the fire (11,13 and the slot 12,12). */
@@ -277,6 +280,61 @@ describe("the card's boxes are the processor's", () => {
     }
   });
 
+  it('still water takes the light by its own table: a box over the river and one over the lake, with the pieces that stand in the water and their shadows', () => {
+    const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
+    const alpha = new Uint8Array(fix.w * fix.h);
+    fix.rows.forEach((runs, y) => {
+      let x = 0;
+      runs.forEach((n, i) => {
+        if (i % 2) alpha.fill(255, y * fix.w + x, y * fix.w + x + n);
+        x += n;
+      });
+    });
+    const st: Standing = { ...land.st, mask: land.st.mask.slice() };
+    for (const _ of markWater(reachOf({ width: st.w, height: st.h }, alpha, fix.w, fix.h, 4), st.mask, WATER)) void _;
+    const card = new BoxGl(memory(), SIZE, SHADE, [ux, uy]);
+    const c = card.card();
+    const out = target(SIZE, SIZE);
+    const seen = { wet: 0, piece: 0, shaded: 0, other: 0 };
+    for (const [x, y] of [at(8, 8), at(10, 8), at(9, 20)]) for (const kind of ['torch', 'lantern', 'moment'] as const) {
+      const l: Light = { kind, x, y, held: kind !== 'moment' };
+      const p = inputs(st, l, 0);
+      // the pieces' own shadows hardly reach the water here: one is laid across the middle of the box beside them
+      const own = [...shadows(land.pieces, l), { x: p.x0 + C - 40, y: p.y0 + C - 30, w: 80, h: 60, s: new Uint8Array(80 * 60).fill(6) }];
+      const quick: BoxTexels = { u32: new Uint32Array(N) };
+      const whole: BoxTexels = { u32: new Uint32Array(N) };
+      for (const t of [quick, whole]) {
+        t.share = new Uint8Array(N);
+        t.clean = new Uint32Array(N);
+        t.shareBox = layShare(t.share, SIZE, p.x0, p.y0, own);
+      }
+      fillBoxQuick(quick, p);
+      fillBoxAll(whole, p);
+      card.fill(out, c, p, quick.share, quick.shareBox);
+      expect(differ(quick.u32, whole.u32)).toBe('0 differ');
+      expect(differ(out.px, whole.u32)).toBe('0 differ');
+      expect(differ(quick.clean!, whole.clean!)).toBe('0 differ');
+      // the same box with no water in the land: the water's texels alone read another colour
+      const dry: BoxTexels = { u32: new Uint32Array(N), share: whole.share, clean: whole.clean?.slice(), shareBox: whole.shareBox };
+      fillBoxAll(dry, { ...p, st: land.st });
+      for (let i = 0; i < N; i++) {
+        if (!p.stamp[i]) continue;
+        const m = st.mask[(p.y0 + Math.floor(i / SIZE)) * st.w + p.x0 + (i % SIZE)]!;
+        if (m === WATER) {
+          seen.wet++;
+          if (whole.share?.[i]) seen.shaded++;
+        } else {
+          if (m) seen.piece++;
+          if (dry.u32[i] !== whole.u32[i]) seen.other++;
+        }
+      }
+    }
+    expect(seen.other).toBe(0);
+    expect(seen.wet).toBeGreaterThan(50_000);
+    expect(seen.piece).toBeGreaterThan(500);
+    expect(seen.shaded).toBeGreaterThan(100);
+  });
+
   it('a standing light sends nothing again; a step of a flame sends its colours, a new field its tiles', () => {
     const d = memory();
     const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
@@ -291,7 +349,7 @@ describe("the card's boxes are the processor's", () => {
     fill(0);
     fill(1);
     expect(fill(1)).toBe(0);
-    expect(fill(0)).toBe(256 * 4 * 4);
+    expect(fill(0)).toBe(256 * COLOUR_ROWS * 4);
     const tiles = card.sent.tiles;
     fill(0, { ...land.st });
     // at most four tiles each way lie under a box

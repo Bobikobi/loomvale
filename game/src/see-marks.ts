@@ -1,0 +1,55 @@
+/**
+ * What the see-through window's question "is she hidden" (see-hidden.ts) is asked about: the points of her silhouette where she is DRAWN, and every thing drawn over them.
+ * The points hang from her drawn sole. The row she sorts by will not do: beside a trunk it is lifted to the trunk's foot (world.ts sortCap), and points hung from it lie up to 15 art px over her,
+ * so a crown right over her face read as covering her chest and the window stayed shut (small oak, 25.69,15.5: 0.24 of her head for 0.94 as drawn).
+ * A kit tree has no window of its own, but it hides her as any crown does: it marks her, so the painted pieces over the rest of her open.
+ */
+import { boxReaches, type PointBox } from './see-box';
+import type { HiddenBody } from './see-hidden';
+
+export type Points = readonly (readonly [number, number])[];
+
+/** Her silhouette's points ([across, height over her soles], art px) in world units, over the sole at (x, sole); `flip` -1 for a mirrored sheet, `art` px to the unit. */
+export function figurePoints(points: Points, x: number, sole: number, flip: number, art: number): [number, number][] {
+  return points.map(([dx, dy]) => [x + (dx * flip) / art, sole - dy / art]);
+}
+
+/** What is read of a standing sprite: Phaser's own fields. */
+export interface Stood<F> {
+  readonly x: number;
+  readonly y: number;
+  readonly depth: number;
+  readonly visible: boolean;
+  readonly alpha: number;
+  readonly flipX: boolean;
+  readonly originX: number;
+  readonly originY: number;
+  readonly displayWidth: number;
+  readonly displayHeight: number;
+  readonly frame: F;
+}
+export interface Mask { w: number; h: number; d: ArrayLike<number> }
+
+/**
+ * Marks the points that lie under a drawn pixel of the pictures standing before her (`depth` hers), in one walk over the list. `read` gives a frame's mask and is asked only for a picture whose
+ * frame the box of her points reaches; a point marked already is not read again.
+ */
+export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: Points, box: PointBox, depth: number, standing: Iterable<Stood<F>>, read: (frame: F) => Mask | null | undefined): void {
+  for (const s of standing) {
+    if (!(s.depth > depth) || !s.visible || s.alpha < 0.5) continue;
+    const w = s.displayWidth;
+    const h = s.displayHeight;
+    const left = s.x - w * s.originX;
+    const top = s.y - h * s.originY;
+    if (!boxReaches(box, left, top, w, h, 1)) continue;
+    const mask = read(s.frame);
+    if (!mask) continue;
+    for (let k = 0; k < pts.length; k++) {
+      if (body.marked(k)) continue;
+      const x = Math.floor(((pts[k]![0] - left) / w) * mask.w);
+      const y = Math.floor(((pts[k]![1] - top) / h) * mask.h);
+      if (x < 0 || y < 0 || x >= mask.w || y >= mask.h) continue;
+      if (mask.d[y * mask.w + (s.flipX ? mask.w - 1 - x : x)]) body.mark(k);
+    }
+  }
+}

@@ -280,7 +280,7 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
-  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 12.5]] as const)(
+  test.each([['walk', 'jog', 19.75], ['slow_walk', 'jog', 19.75]] as const)(
     '%s draws the B body %s in each view and advances by distance',
     (gait, verb, rawTravel) => {
       for (const view of CLIP_VIEWS) {
@@ -288,13 +288,15 @@ describe('the packed kit', () => {
         expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
         expect(found.frame).toBe(0);
         const side = gaitPose(real, gait, HUMAN, 'left', 0)!;
-        // the walk's poses are laid WALK_POSE_STRETCH further apart than the sheet's measured stride (walk-feel-mends); `?walk=old` (stretch 1) lays them at the measure; no other gait is stretched
-        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * (gait === 'walk' ? WALK_POSE_STRETCH : 1), 6);
+        // the jog sheet's poses are laid WALK_POSE_STRETCH further apart than its measured stride (walk-feel-mends), the slow walk's too while it shows that sheet; `?walk=old` (stretch 1) lays them at the measure
+        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * WALK_POSE_STRETCH, 6);
         expect(gaitPose(real, gait, HUMAN, 'left', 0, undefined, 1)!.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
         expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
       }
+      // Shift changes the pace and never the pose: both are laid on one cycle
+      for (const px of [0, 33, 700, 2000]) expect(gaitPose(real, gait, HUMAN, 'left', px)!.frame).toBe(gaitPose(real, 'walk', HUMAN, 'left', px)!.frame);
       const right = gaitPose(real, gait, HUMAN, 'right', 0)!;
       expect(right.key).toBe(gaitPose(real, gait, HUMAN, 'left', 0)?.key);
       expect(right.flip).toBe(true);
@@ -476,6 +478,20 @@ describe('holdPose (walk-feel-mends)', () => {
     const first = holdPose(undefined, A, 0);
     expect(holdPose(first.seen, A, 500).seen.at).toBe(0);
     expect(holdPose(first.seen, { key: 'b', frame: 0 }, 5).frame).toBe(0);
+  });
+  test('a sheet of close drawings that names a shorter hold changes on every frame, and its hold reaches the pose from the kit', () => {
+    const sprites = (hold?: number): ClipSprites => ({ walk: { url: 'w.png', w: 128, h: 128, frames: 28, density: 4,
+      clip: { race: 'core/human', view: 'front', verb: 'jog', frame_ms: 33, anchor: [64, 96], travel_mpx: 2748, ...(hold === undefined ? {} : { hold_ms: hold }) } } }) as unknown as ClipSprites;
+    const poses = (hold?: number): number[] => {
+      let seen: ReturnType<typeof holdPose>['seen'] | undefined;
+      return Array.from({ length: 8 }, (_, i) => {
+        const held = holdPose(seen, gaitPose(sprites(hold), 'walk', 'core/human', 'down', i * 2.75, undefined, 1)!, i * 16.7);
+        seen = held.seen;
+        return held.frame;
+      });
+    };
+    expect(new Set(poses(12)).size).toBe(8);
+    expect(new Set(poses()).size).toBe(4);
   });
   test('at the pace\'s own rate (a pose every 63 ms) it never acts', () => {
     let seen = holdPose(undefined, A, 0).seen;

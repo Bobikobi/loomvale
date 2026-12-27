@@ -8,7 +8,7 @@
  * 4x4 dither on game pixels (the world's own grid, not the screen's), and the lighter patches and the
  * shade are a second, coarser pattern in the same three colours.
  */
-import { type Bundle, type PublicState, findSlot } from '@game/kernel';
+import { type Bundle, type PublicState, findSlot, spotOpen } from '@game/kernel';
 
 /** A place the mist leaves clear: a centre in tiles and a radius in tiles. */
 export interface Clear {
@@ -87,11 +87,11 @@ export function mistStep(r: number): number {
   return Math.round(r / MIST_STEP) * MIST_STEP;
 }
 
-/** The mote of a painted land (world.ts `placeMote`), art pixels across: a small star beside a find a tile wide. */
+/** The star over a start's own tool on a painted land (world.ts `placeToolStars`), art pixels across: a small star beside a find a tile wide. */
 export const MOTE_ART_PX = 15;
 
 /**
- * What the painted mote shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
+ * What that star shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
  * fade to their tips. The gold is what tells it from a white petal by day.
  */
 export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number } {
@@ -105,23 +105,42 @@ export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number 
 /** How a find picked up by hand lies in the ground (senses.ts): the share of its picture that shows, from the top, and its tilt in degrees. */
 export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
 
-/** The painted mote's place from the middle of the find it leads to, tiles: at its top right edge, clear of every find that lies on the ground (mist.test.ts). */
-export const MOTE_BESIDE: readonly [number, number] = [0.28, -0.27];
-const BESIDE_OVER = 1.5;
-
 /**
- * Where the explorer's mote of light stands (NEXT 16 c, the picked frame hook-1-explorer-cue): on the line from the
- * character to the find, `reach` tiles out (the pocket's edge when they stand at the wake), or at the find itself
- * once it is nearer than that. Tiles, a tile's centre at +0.5. `beside` is where it stands from the find's middle, so
- * it does not cover the find: it glides there over the last `BESIDE_OVER` tiles before the find is within reach.
+ * That star's place from the middle of the tool it marks, tiles: at the top right edge of its picture as it lies. Most finds lie low in their tile; one that
+ * rises high has the star higher, where it would touch it otherwise. mist.test.ts holds every find's star clear of it and within about 4 art px of it.
  */
-export function moteAt(from: readonly [number, number], find: readonly [number, number], reach: number, beside: readonly [number, number] = [0, 0]): { x: number; y: number } {
-  const dx = find[0] - from[0];
-  const dy = find[1] - from[1];
-  const d = Math.hypot(dx, dy);
-  const along = d <= reach ? 1 : reach / d;
-  const near = Math.max(0, Math.min(1, 1 - (d - reach) / BESIDE_OVER));
-  return { x: from[0] + dx * along + 0.5 + beside[0] * near, y: from[1] + dy * along + 0.5 + beside[1] * near };
+const BESIDE_LOW: readonly [number, number] = [0.31, -0.08];
+const BESIDE_HIGH: readonly [number, number] = [0.28, -0.27];
+const LIES_HIGH: ReadonlySet<string> = new Set(['core/base-kit:items/axe']);
+export const moteBeside = (sprite: string | undefined): readonly [number, number] => (sprite !== undefined && LIES_HIGH.has(sprite) ? BESIDE_HIGH : BESIDE_LOW);
+
+/** A find a hand picks up from the ground: no tool digs it. */
+const byHand = (b: Bundle, id: string): boolean => {
+  const inst = b.instances[id];
+  const t = inst?.kind === 'treasure' ? b.treasures[inst.source] : undefined;
+  return t !== undefined && !t.tool;
+};
+
+/** The spots of a wake pocket's `ground`, the tools its file lays on the ground: read from the content once a bundle, not per frame. */
+const GROUND_SPOTS = new WeakMap<Bundle, Map<string, readonly { id: string; item: string }[]>>();
+function groundSpots(b: Bundle, pocket: string): readonly { id: string; item: string }[] {
+  let byPocket = GROUND_SPOTS.get(b);
+  if (!byPocket) GROUND_SPOTS.set(b, (byPocket = new Map()));
+  let spots = byPocket.get(pocket);
+  if (!spots) {
+    const all = Object.keys(b.instances).filter((id) => byHand(b, id) && b.treasures[b.instances[id]!.source]!.pocket === pocket);
+    spots = (b.pockets[pocket]?.ground ?? []).flatMap(({ item }) => {
+      const id = all.find((spot) => b.treasures[b.instances[spot]!.source]!.finds.some((f) => f.item === item));
+      return id === undefined ? [] : [{ id, item }];
+    });
+    byPocket.set(pocket, spots);
+  }
+  return spots;
+}
+
+/** A start's own tools that still lie on the ground, not yet picked up. Each carries a star of its own by day and by dark, and the tracker names them. */
+export function toolsLying(b: Bundle, s: PublicState): readonly { id: string; item: string }[] {
+  return groundSpots(b, s.player.pocket).filter((t) => spotOpen(b, s, t.id));
 }
 
 /** The mist's density at a point (tiles, a tile's own corner at its whole number): 0 clear to 1 solid. */

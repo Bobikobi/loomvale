@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { eveningRowsOf } from '../src/painted-table';
+import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf, type GradedRow } from '../src/painted-table';
 import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
@@ -231,12 +231,11 @@ describe('the sunset rows are one soft light', () => {
     const stone = applyGrade([189 / 255, 122 / 255, 85 / 255], at(1050));
     expect(stone[0]).toBeGreaterThan(stone[1] + 0.15);
   });
-  test('the afternoon keeps its look until 16:00: the held row lies on the line the table drew before', () => {
-    const noon = at(780);
-    // the 17:30 row until 23.12.2026
-    const before: GradeRow = { ...noon, mat: [1.325, -0.327, -0.203, 0.248, 1.225, -0.649, 0.317, -0.26, 0.553], gamma: 0.96, contrast: 0.484, sat: 1.004, shadow: [0.061, 0.112, 0.118], light: [-0.032, 0.028, 0.15], pool: 0.05, water: [1, 0, 0.75, 203, 0.5] };
-    for (const m of [840, 900, 960]) {
-      const was = gradeBetween(noon, before, (m - 780) / 270);
+  test('from 17:00 on the afternoon is as it was: the held row lies on the line the table drew before 24.12.2026', () => {
+    // the 16:00 row until 24.12.2026
+    const before: GradeRow = { ...IDENTITY_GRADE, k: 1, mat: [1.306, -0.32067, -0.09767, 0.24133, 1.14233, -0.45267, 0.26833, -0.189, 0.69533], gamma: 0.98033, contrast: 0.43667, sat: 1.04667, shadow: [0.035, 0.069, 0.08067], light: [-0.01, 0.003, 0.076], pool: 0.05, water: [0.66667, 0, 0.75, 203, 0.5] };
+    for (const m of [1020, 1030, 1040, 1050]) {
+      const was = gradeBetween(before, at(1050), (m - 960) / 90);
       for (const c of SAMPLE) applyGrade(c, at(m)).forEach((v, i) => expect(Math.abs(v - applyGrade(c, was)[i]!), `${c} at ${m}`).toBeLessThan(1 / 255));
     }
   });
@@ -307,7 +306,8 @@ describe('by day the figure keeps her own colour through the grade', () => {
 });
 
 describe("in the evening the figure takes the hour's light", () => {
-  const sets = eveningRowsOf({ id: 'valley-v1' });
+  const valley = { id: 'valley-v1' };
+  const sets: Record<string, GradedRow[]> = { calm: lightRowsOf(valley) as GradedRow[], ...Object.fromEntries(YEAR_EVENINGS.map((n) => [n, yearEveningRowsOf(valley, n)])) };
   const SKIN = [[222, 124, 45], [167, 74, 21], [110, 45, 18]].map((c) => c.map((v) => v / 255) as [number, number, number]);
   const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
   /** the most any channel moves from the minute before to `m`, of 255, over the pool's two ends */
@@ -329,9 +329,11 @@ describe("in the evening the figure takes the hour's light", () => {
     test(`${name}: no minute of the day moves her skin by a step`, () => {
       for (const c of SKIN) {
         for (let m = 0; m < 1440; m++) {
-          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she may pass 3, up to 4.1, but only with the pale stone beside her
-          const turns = name === 'cold' && m > 1170 && m <= 1200;
-          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.1, step(rows, STONE, m) + 0.3)) : 3);
+          // An evening is held whole to 19:30 and the plain row of 20:00 is another picture, so the whole frame turns in that half hour: there she may pass 3, but only with the pale stone
+          // beside her, at most 0.4 over it and 4.5 in all. The picked overcast evening measures 4.40 and 0.36 (the old grey one, for which the bar was 4.1 and 0.3, was slower); the look lead
+          // allowed it on 24.12.2026 and closed it there: an evening that goes over 4.5 gets a softer turn, not a wider bar.
+          const turns = m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.5, step(rows, STONE, m) + 0.4)) : 3);
         }
       }
     });

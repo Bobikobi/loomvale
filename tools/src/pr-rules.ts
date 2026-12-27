@@ -49,6 +49,9 @@ export interface Change {
   from?: string;
 }
 
+/** The files of the locked 3D door (decisions/2026-12-24-the-3d-door-is-locked.md). */
+export const DOOR_3D_PATHS = /^game\/(?:src\/play3d|public3d)\//;
+
 /** The quest files: core's and an extension's (the single place the path list lives). */
 export const QUEST_PATHS = /^content\/(?:core|extensions\/[^/]+)\/quests\/.+\.json$/;
 
@@ -477,6 +480,13 @@ export function decide(changes: readonly Change[], body: string, context: Review
         `This pull request adds a check (${gates.slice(0, 3).join(', ')}${gates.length > 3 ? ', ...' : ''}). Run it on a real bad case and a real good one, and say in the body ${owed.join(' and ')}, both numbers from the same run. A file that judges nothing says "Fails on: n/a - <why>". (A notice: it does not fail the check.)`,
       );
     }
+  }
+
+  // The 3D door is locked: shared code may touch it only to compile and pass, and says why (a notice, never a failure).
+  const door = exempt ? [] : changes.filter((c) => DOOR_3D_PATHS.test(c.path) || (c.from !== undefined && DOOR_3D_PATHS.test(c.from))).map((c) => c.path);
+  const doorLine = labelled(body, '3D door');
+  if (door.length > 0 && doorLine === undefined) {
+    warnings.push(`This pull request changes the locked 3D door (${door.slice(0, 3).join(', ')}${door.length > 3 ? ', ...' : ''}). Nothing is built or carried across there until the owner opens it: say why the shared code needs it, as "3D door: <why the shared code needs it>". (A notice: it does not fail the check.)`);
   }
 
   const treeLine = labelled(body, 'Tree');

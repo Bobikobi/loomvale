@@ -24,6 +24,8 @@ export class GradePass extends Phaser.Filters.Controller {
   fig: [number, number] = [0.5, 0.5];
   aspect = 16 / 9;
   flash = 0;
+  /** the morning haze's strength (morning-haze.ts); it rides on the hour's grade and never keeps the pass on by itself */
+  haze = 0;
   /** the player's sprite: the pass keeps her own skin where her drawn frame is opaque */
   body: Phaser.GameObjects.Sprite | undefined;
   /** her body less what stands in front of her, read in place of her sheet while something does (figure-mask.ts) */
@@ -110,7 +112,9 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uShadow', [...g.shadow]);
           p.setUniform('uLight', [...g.light]);
           p.setUniform('uFlash', c.flash);
+          p.setUniform('uHaze', c.haze);
           p.setUniform('uOwn', g.own);
+          p.setUniform('uPale', g.pale ?? 0);
           p.setUniform('uFig', [c.fig[0], c.fig[1], g.pool, c.aspect]);
           // the secondary: the shifts in radians and a flag (off when every band is neutral, so the shader skips it), then each band's gain less one
           const on = g.hue.some((h) => h !== 0) || g.chroma.some((x) => x !== 1);

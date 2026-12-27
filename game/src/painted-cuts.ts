@@ -7,10 +7,13 @@ import type * as Phaser from 'phaser';
 import type { Bundle } from '@game/kernel';
 import { ART_PX } from './walking';
 import { retex } from './kitart';
+import { firstRow } from './map-shift';
 import { drawingAt, familyOf } from './nodedrawing';
 import { offerMap } from './normal-maps';
 import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutSpot, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
 import { canvasOf } from './painted-woods';
+import { LIES_FLAT } from './prop-depth';
+import { variantBase } from './cast';
 
 /** world units to a tile */
 const T = 16;
@@ -102,7 +105,7 @@ export class PaintedCuts {
   private readonly picks: Map<string, number>;
 
   constructor(private readonly textures: Phaser.Textures.TextureManager, private readonly bundle: Bundle, private readonly load: CutsLoad, x0: number, y0: number) {
-    this.picks = cutPicks(load.data, cutSpots(bundle, load.data), x0, y0, ART_PX);
+    this.picks = cutPicks(load.data, cutSpots(bundle, load.data), x0, y0, ART_PX, firstRow(bundle.map));
   }
 
   /** The key a kit piece is drawn from at a place (world units, its foot): the painting's own thing when the land has one, else undefined. */
@@ -147,7 +150,8 @@ export class PaintedCuts {
     // filter 1 is Phaser's NEAREST; the class is imported for its types only
     this.textures.addCanvas(nk, of(this.load.sheet, false))?.setFilter(1);
     const sprites = this.bundle.sprites as Record<string, Bundle['sprites'][string]>;
-    const { normal } = this.load;
+    // what lies flat takes the ground's light: with a map of its own the night pool would light it as a standing piece, and a lamp would throw its shadow
+    const normal = LIES_FLAT.has(variantBase(p.kind.slice(p.kind.indexOf('/') + 1))) ? undefined : this.load.normal;
     sprites[nk] = { url: '', w: f.w, h: f.h, frames: 1, density: CUT_DENSITY, ...(normal ? { normal: true as const } : {}) };
     if (normal) offerMap(nk, () => of(normal, true));
     return this.textures.exists(nk);

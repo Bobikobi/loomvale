@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BEATS_AT_START, FADES_LEFT, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
+import { BEATS_AT_START, FADES_LEFT, LIT_SO_FAR, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -156,5 +156,27 @@ describe('a scene on a tile a prop holds', () => {
   const window = { __game: { bundle: { map: { props: [{ x: 12, y: 5, w: 1, h: 1, solid: true }, { x: 20, y: 5, w: 2, h: 1 }] } } } };
   it.each([[[12, 5], true], [[11, 5], false], [[21, 5], false]] as const)('knows whether %j is held by a solid prop: %s', (at, held) => {
     expect(new Function('window', `return ${solidOn(at)}`)(window)).toBe(held);
+  });
+});
+
+describe('the night light on the pieces', () => {
+  const read = (pool: unknown, size: number): unknown =>
+    new Function('window', `return ${LIT_SO_FAR}`)({ __game: { world: { pool } }, __painted: { pieceMapsOf: { size } } });
+  it('moves while a piece is read or waits for its turn, and holds when none does', () => {
+    const early = read({ counters: { steadyWait: 40 } }, 12);
+    expect(read({ counters: { steadyWait: 40 } }, 14)).not.toBe(early);
+    expect(read({ counters: { steadyWait: 61 } }, 12)).not.toBe(early);
+    expect(read({ counters: { steadyWait: 40 } }, 12)).toBe(early);
+    // the pieces behind her wait for ever while she breathes: with their light on they hold no picture up
+    expect(read({ counters: { steadyWait: 90, steadyDark: 7 } }, 12)).toBe(read({ counters: { steadyWait: 40, steadyDark: 7 } }, 12));
+    expect(read({ counters: { steadyWait: 40, steadyDark: 8 } }, 12)).not.toBe(read({ counters: { steadyWait: 40, steadyDark: 7 } }, 12));
+  });
+  it('is nothing where no pool was made', () => expect(read(undefined, 0)).toBe(''));
+  it('reads what the game still has', () => {
+    const src = (f: string) => readFileSync(join(import.meta.dirname, '../../game/src', f), 'utf8');
+    expect(src('painted.ts')).toContain('pieceMapsOf = new Map');
+    expect(src('painted-pool.ts')).toMatch(/counters = \{[^}]*steadyWait: 0/);
+    expect(src('painted-pool.ts')).toContain('this.counters.steadyWait++');
+    expect(src('scenes/world.ts')).toMatch(/pool: PaintedPool/);
   });
 });

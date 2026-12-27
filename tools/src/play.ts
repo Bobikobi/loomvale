@@ -414,6 +414,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
       d.family ?? [],
       ...(n.remarks ?? []).map((r) => r.say),
       ...(n.topics ?? []).map((t) => t.lines),
+      n.treat ? [n.treat.offer, n.treat.given, n.treat.full] : [],
     ].flat();
     const long = boxes.filter((line) => line.length > BOX_CHARS).length;
     if (long > 0) {

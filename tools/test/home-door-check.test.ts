@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HOME_NOTE_MAX, WALK_AWAITED, assemble } from '../src/assemble';
 import { walkMissing } from '../../game/src/home-hours';
 import { loadAll } from '../src/load';
+import { npcTile } from '@game/kernel';
 
 function withHome(change: (home: Record<string, unknown>) => void) {
   const files = loadAll().files;
@@ -12,14 +13,18 @@ function withHome(change: (home: Record<string, unknown>) => void) {
   return assemble(files.map((x) => (x === f ? { ...f, data } : x))).issues.filter((i) => i.level === 'error').map((i) => `${i.where}: ${i.message}`);
 }
 
+/** the door Maru's content names, and the tile Pell's shop opens on */
+const world = assemble(loadAll().files).bundle!;
+const MARU = world.npcs['core/elder']!.home!.door as [number, number];
+const PELL = npcTile(world, 'core/trader') as [number, number];
 const withDoor = (door: [number, number]) => withHome((h) => { h.door = door; });
 
 describe("an NPC's home door in the build", () => {
   it("passes as Maru's content has it", () => {
-    expect(withDoor([13, 1])).toEqual([]);
+    expect(withDoor(MARU)).toEqual([]);
   });
   it("refuses Pell's door tile, which is already a door", () => {
-    expect(withDoor([18, 1]).join('\n')).toContain('already the door of "core/trader"');
+    expect(withDoor(PELL).join('\n')).toContain('already the door of "core/trader"');
   });
   it("refuses a door whose step is not beside its owner's place: no work could be handed in inside", () => {
     expect(withDoor([25, 2]).join('\n')).toContain('is not beside their place');

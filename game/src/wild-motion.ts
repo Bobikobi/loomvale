@@ -126,6 +126,18 @@ export function chase(s: Chaser | undefined, target: readonly [number, number], 
   return { at, heading, speed, seen: [target[0], target[1]], targetSpeed };
 }
 
+/** How fast a body shifts between its tile's own point and its place before a tree's trunk, in tiles a second: a slow step under the leaves, well under a walk. */
+export const LEAN_PACE = 0.8;
+
+/** One frame of that shift: how far from its tile's point the body is aimed, going from `was` toward `to`. One with no `was` (first shown) is there already. */
+export function leanOn(was: readonly [number, number] | undefined, to: readonly [number, number], dtMs: number): [number, number] {
+  if (!was) return [to[0], to[1]];
+  const [dx, dy] = [to[0] - was[0], to[1] - was[1]];
+  const far = Math.hypot(dx, dy);
+  const step = (LEAN_PACE * Math.max(0, dtMs)) / 1000;
+  return far <= step ? [to[0], to[1]] : [was[0] + (dx * step) / far, was[1] + (dy * step) / far];
+}
+
 /**
  * A world coordinate rounded to a whole device pixel at the camera's `zoom` (device px a world px): an animal's place is free at the screen's pixel,
  * never on the art grid (the owner, 15.12: movement is free, the drawing stays in art pixels). Same rule as the figure's (free-place `deviceAt`).

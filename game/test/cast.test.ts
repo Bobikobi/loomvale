@@ -567,3 +567,43 @@ describe('a round stone casts from its own curved foot (#1204, the boulders)', (
     expect(shadowOf(disc, sunAt(SUN_TODAY, 23 * 60), 'round').spans).toHaveLength(0);
   });
 });
+
+describe('a tree on its roots casts from where each root lies (the owner 24.12: the oaks float)', () => {
+  // a crown of 30 px, a trunk of 8, and two roots: the front one in the middle ends on row 39, the side ones on row 33
+  const W = 40;
+  const oak = maskOfAlpha(
+    Uint8Array.from({ length: W * 40 }, (_, i) => {
+      const x = i % W, y = Math.floor(i / W);
+      if (y < 14) return x >= 5 && x < 35 ? 1 : 0;
+      if (y < 28) return x >= 16 && x < 24 ? 1 : 0;
+      if (y < 34) return x >= 8 && x < 32 ? 1 : 0;
+      return x >= 17 && x < 22 ? 1 : 0;
+    }), W, 40);
+  /** the lowest row a column's shade reaches, of what is thrown from no higher than `near` */
+  const lowestAt = (s: Shadow, x: number, near: number): number => Math.max(...s.spans.filter((sp, i) => s.z![i]! <= near && x >= sp.x && x < sp.x + sp.w).map((sp) => sp.y));
+
+  test.each([12 * 60, 17 * 60 + 30])('at minute %i the shade of a side root lies at that root, not on the row of the front one', (minute) => {
+    const sun = sunAt(SUN_TODAY, minute);
+    // the front root's row is 0, the side roots end six rows over it
+    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 28, 3)).toBe(-6);
+    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 19, 3)).toBe(0);
+    expect(lowestAt(shadowOf(oak, sun), 28, 12)).toBeGreaterThan(-6);
+  });
+
+  test.each([{ soft: true }, { bare: true }])('%o leaves out the contact alone, so the shade of the roots stays on the tree', (kind) => {
+    const sun = { ...sunAt(SUN_TODAY, 17 * 60 + 30), ...kind };
+    const s = shadowOf(oak, sun, 'rooted');
+    // the side roots are 6 px high: what stands over the contact band still casts, right behind the root, and no nearer row is lost with it
+    const roots = s.spans.filter((sp) => sp.y > -14);
+    expect(roots.length).toBeGreaterThan(0);
+    const contact = shadowOf(oak, sunAt(SUN_TODAY, 17 * 60 + 30), 'rooted');
+    const shut = contact.spans.filter((_, i) => contact.z![i]! <= FALLOFF.bands[0].to).length;
+    expect(s.spans.length).toBe(contact.spans.length - shut);
+  });
+
+  test('the crown casts as a standing thing\'s does', () => {
+    const sun = sunAt(SUN_TODAY, 10 * 60);
+    const far = (s: Shadow): string[] => s.spans.filter((_, i) => s.z![i]! >= 26).map((sp) => `${sp.x},${sp.y},${sp.w}`);
+    expect(far(shadowOf(oak, sun, 'rooted'))).toEqual(far(shadowOf(oak, sun)));
+  });
+});

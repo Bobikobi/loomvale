@@ -48,6 +48,38 @@ export async function nextUnit(hands: WorkHands, action: Action, leaving: boolea
   return { kind: 'go', ms: busy.ms, ...(busy.tool === undefined ? {} : { tool: busy.tool }) };
 }
 
+/** The actions a step ends: until the time is up the session can put everything back (`cancelWork`). A lift, a throw and a boat's passage are not work. */
+export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft', 'build', 'kindle', 'restore', 'dress']);
+
+/** A stick already pushed counts on another axis from here: a thumb that wobbles has pressed nothing new. */
+const PUSH = 0.38;
+
+/** Whether a direction pressed since the work began ends it: one held from before counts only once it is let go or changed. The scene asks it every frame. */
+export class StepAway {
+  private held: readonly [number, number] = [0, 0];
+  /** the last thing that kept her busy is work, and may be taken back while it lasts */
+  on = false;
+
+  begin(verb: string, way: readonly [number, number]): void {
+    this.on = STEP_ENDS.has(verb);
+    this.held = [Math.sign(way[0]), Math.sign(way[1])];
+  }
+
+  /** `free`: nothing but the work holds her (no window, no door); a direction that began behind a window is not a step. */
+  asks(way: readonly [number, number], free: boolean): boolean {
+    if (!this.on) return false;
+    const [hx, hy] = this.held;
+    const push = hx === 0 && hy === 0 ? 0 : PUSH;
+    const fresh = (v: number, was: number): boolean => v !== 0 && Math.sign(v) !== was && Math.abs(v) >= push;
+    const pressed = fresh(way[0], hx) || fresh(way[1], hy);
+    if (free && pressed) return true;
+    // what is let go may be pressed again; a wobble under the push is not taken up as held
+    const keep = (v: number, was: number): number => (fresh(v, was) || Math.sign(v) === was ? Math.sign(v) : 0);
+    this.held = [keep(way[0], hx), keep(way[1], hy)];
+    return false;
+  }
+}
+
 /** One swing lasts about this long; the work is cut into a whole number of them. */
 export const SWING_MS = 520;
 /** The share of a swing spent with the arm raised; the blow lands at its end. */

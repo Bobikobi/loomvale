@@ -97,22 +97,17 @@ describe('which event starts which effect', () => {
   const me: [number, number] = [3, 5];
 
   it('a hit of the player sparks on the foe\'s tile; a critical one bursts', () => {
-    expect(spawnsOf([hit('player', 'attack', at)], me)).toEqual([{ id: 'hit-spark', tile: at }]);
-    expect(spawnsOf([hit('player', 'critical', at)], me)).toEqual([{ id: 'crit-hit', tile: at }]);
+    expect(spawnsOf([hit('player', 'attack', at)])).toEqual([{ id: 'hit-spark', tile: at }]);
+    expect(spawnsOf([hit('player', 'critical', at)])).toEqual([{ id: 'crit-hit', tile: at }]);
   });
 
-  it('a foe\'s hit is a bite on the player\'s tile', () => {
-    expect(spawnsOf([hit('foe', 'attack', me)], me)).toEqual([{ id: 'crit-hit', tile: me }]);
-  });
-
-  it('the chase\'s bite (a predator\'s hurt) bursts on the player; a pit or hunger does not', () => {
-    expect(spawnsOf([{ e: 'hurt', by: 'predator', id: 'wolf', hp: 80 }], me)).toEqual([{ id: 'crit-hit', tile: me }]);
-    expect(spawnsOf([{ e: 'hurt', by: 'fall', hp: 80 }, { e: 'hurt', by: 'hunger', hp: 70 }], me)).toEqual([]);
-  });
-
-  it('a fight\'s bite and the chase\'s bite in one batch on one tile show once', () => {
-    const batch = [hit('foe', 'attack', me), { e: 'hurt', by: 'predator', id: 'wolf', hp: 80 } as GameEvent];
-    expect(spawnsOf(batch, me)).toHaveLength(1);
+  it('a bite bursts nowhere: not a foe\'s hit, not the chase\'s hurt, not both in one batch', () => {
+    const bite: GameEvent = { e: 'hurt', by: 'predator', id: 'wolf', hp: 80 };
+    expect(spawnsOf([hit('foe', 'attack', me)])).toEqual([]);
+    expect(spawnsOf([hit('foe', 'critical', me)])).toEqual([]);
+    expect(spawnsOf([bite])).toEqual([]);
+    expect(spawnsOf([hit('foe', 'attack', me), bite])).toEqual([]);
+    expect(spawnsOf([{ e: 'hurt', by: 'fall', hp: 80 }, { e: 'hurt', by: 'hunger', hp: 70 }])).toEqual([]);
   });
 
   it('misses, guards and dodges skip the spark and show a word over the recipient', () => {
@@ -123,7 +118,7 @@ describe('which event starts which effect', () => {
       { e: 'fight_guard', kind: 'guard', number: 0, at: me, move: 'bite', striker: struck, struck: striker },
       { e: 'fight_dodge', kind: 'dodge', number: 0, at: me, move: 'bite', striker: struck, struck: striker },
     ];
-    expect(spawnsOf(events, me)).toEqual([]);
+    expect(spawnsOf(events)).toEqual([]);
 
     const labels: HTMLElement[] = [];
     const host = { ownerDocument: { createElement: () => ({ style: {} }) }, append: (el: HTMLElement) => labels.push(el) } as unknown as HTMLElement;
@@ -151,8 +146,8 @@ describe('which event starts which effect', () => {
     });
   });
 
-  it('two blows of the player show two sparks, and none of them is lost to the bite rule', () => {
-    expect(spawnsOf([hit('player', 'attack', at), hit('player', 'attack', at)], me)).toHaveLength(2);
+  it('two blows of the player show two sparks', () => {
+    expect(spawnsOf([hit('player', 'attack', at), hit('player', 'attack', at)])).toHaveLength(2);
   });
 });
 

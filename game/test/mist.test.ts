@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, MOTE_BESIDE, moteAt, moteInk } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, moteBeside, moteInk } from '../src/mist';
 import { ART_PX } from '../src/walking';
 import overlay from '../src/generated/cast-scale.json';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -196,31 +196,8 @@ describe('the pocket and its first push (criterion 3)', () => {
   });
 });
 
-describe("the north meadow's mote", () => {
-  test('at the wake it stands at the pocket edge, on the line to the glint (11,19)', () => {
-    const wake = b.pockets['core/north-meadow']!.wake;
-    const m = moteAt([wake.x, wake.y], [11, 19], 5);
-    expect(Math.hypot(m.x - (wake.x + 0.5), m.y - (wake.y + 0.5))).toBeCloseTo(5, 6);
-    const ang = (p: { x: number; y: number }) => Math.atan2(p.y - (wake.y + 0.5), p.x - (wake.x + 0.5));
-    expect(ang(m)).toBeCloseTo(ang({ x: 11.5, y: 19.5 }), 6);
-  });
-
-  test('it goes with the character and rests on the find once it is within reach', () => {
-    expect(moteAt([9, 14], [11, 19], 5)).not.toEqual({ x: 11.5, y: 19.5 });
-    expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
-  });
-
-  test('on a painted land it stands beside the find from the moment the find is within reach, and gets there without a jump', () => {
-    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, MOTE_BESIDE);
-    for (const d of [5, 3, 1, 0]) {
-      expect(at(d).x).toBeCloseTo(11.5 + MOTE_BESIDE[0]);
-      expect(at(d).y).toBeCloseTo(19.5 + MOTE_BESIDE[1]);
-    }
-    expect(at(7).y).toBe(19.5);
-    for (let d = 7; d > 0; d -= 0.05) expect(Math.hypot(at(d).x - at(d - 0.05).x, at(d).y - at(d - 0.05).y)).toBeLessThan(0.08);
-  });
-
-  test('the painted mote is a star of 15 art px: a white heart, a ring of gold, four arms one pixel wide that fade', () => {
+describe('the star over a tool on a painted land', () => {
+  test('it is a star of 15 art px: a white heart, a ring of gold, four arms one pixel wide that fade', () => {
     const r = (MOTE_ART_PX - 1) / 2;
     expect([moteInk(0, 0), moteInk(1, 1), moteInk(2, 1), moteInk(2, 2).alpha]).toEqual([{ gold: false, alpha: 1 }, { gold: false, alpha: 1 }, { gold: true, alpha: 1 }, 0]);
     for (let d = 3; d <= r; d++) {
@@ -230,9 +207,9 @@ describe("the north meadow's mote", () => {
     expect(moteInk(r, 0).alpha).toBeGreaterThan(0);
   });
 
-  test('the star touches no find that lies on the ground', () => {
+  test('the star touches no find that lies on the ground, and stands within about 4 art px of it', () => {
     const finds = new Set(Object.values(b.treasures).filter((t) => !t.tool).map((t) => b.items[t.finds[0]!.item]!.sprite!));
-    expect(finds.size).toBeGreaterThan(3);
+    expect(finds.size).toBeGreaterThan(2);
     const [cos, sin] = [Math.cos((-FIND_LIES.tilt * Math.PI) / 180), Math.sin((-FIND_LIES.tilt * Math.PI) / 180)];
     const r = (MOTE_ART_PX - 1) / 2;
     for (const ref of finds) {
@@ -240,26 +217,28 @@ describe("the north meadow's mote", () => {
       const cast = (overlay as Record<string, { density?: number; ground_permille?: number }>)[ref];
       // art pixels (four a world pixel) to the picture's own pixels
       const px = (cast?.density ?? 4) / 4 / ((cast?.ground_permille ?? 1000) / 1000);
+      const beside = moteBeside(ref);
+      const inked = (artX: number, artY: number): boolean => {
+        const [ax, ay] = [artX * px, artY * px];
+        const u = Math.floor(png.width / 2 + ax * cos - ay * sin);
+        const v = Math.floor(png.height / 2 + ax * sin + ay * cos);
+        return u >= 0 && v >= 0 && u < png.width && v < png.height * FIND_LIES.shown && png.data[(v * png.width + u) * 4 + 3]! >= 8;
+      };
       const touched: string[] = [];
+      let gap = Infinity;
       for (let y = -r; y <= r; y++) {
         for (let x = -r; x <= r; x++) {
           if (moteInk(x, y).alpha === 0) continue;
-          const ax = (MOTE_BESIDE[0] * ART_PX + x) * px;
-          const ay = (MOTE_BESIDE[1] * ART_PX + y) * px;
-          const u = Math.floor(png.width / 2 + ax * cos - ay * sin);
-          const v = Math.floor(png.height / 2 + ax * sin + ay * cos);
-          if (u >= 0 && v >= 0 && u < png.width && v < png.height * FIND_LIES.shown && png.data[(v * png.width + u) * 4 + 3]! >= 8) touched.push(`${x},${y}`);
+          const [ax, ay] = [beside[0] * ART_PX + x, beside[1] * ART_PX + y];
+          if (inked(ax, ay)) touched.push(`${x},${y}`);
+          for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (inked(ax + dx, ay + dy)) gap = Math.min(gap, Math.hypot(dx, dy) - 1);
         }
       }
       expect(touched, ref).toEqual([]);
+      expect(gap, ref).toBeLessThan(5);
     }
   });
 
-  test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
-    const f = frame('core/north-meadow');
-    const { width, height } = b.map;
-    expect(mistDensity(f.clears, width, height, 11.5, 19.5)).toBe(1);
-  });
 });
 
 /** The bundle with a restore that draws the mist back, as the old bridge did until the owner's word of 21.12.2026: the valley's mist stays until its quests end, so no content does it now. */

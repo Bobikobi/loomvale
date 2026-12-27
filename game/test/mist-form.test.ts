@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
 import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
-import { eveningRowsOf, lightRowsOf } from '../src/painted-table';
+import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
 const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
@@ -16,16 +16,37 @@ describe('the valley\'s mist (public #1307)', () => {
     const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(Math.abs(v - want[i]!), `${got} against ${want}`).toBeLessThan(3));
     const day = shownAt(600);
     near(day.light, [237, 232, 227]);
-    near(day.shade, [163, 160, 157]);
+    // 163, 160, 157 until 24.12.2026: under the day's refitted grade that shade left thin mist up to 16 of 255 too red over water and leaves, so the red was taken off it (look lead, 24.12.2026)
+    near(day.shade, [153, 162, 153]);
     const dusk = shownAt(1170);
     near(dusk.light, [173, 156, 154]);
     near(dusk.shade, [124, 112, 110]);
   });
 
+  it('shows the colours a row names, and runs a straight line to the next row\'s own, whichever of the two names them', () => {
+    const named = rows.find((r) => r.minute === 690)!;
+    expect(named.mist).toBeDefined();
+    expect(rows.find((r) => r.minute === 780)!.mist).toBeUndefined();
+    const at690 = shownAt(690);
+    const at780 = shownAt(780);
+    for (const k of ['light', 'shade'] as const) {
+      at690[k].forEach((v, c) => expect(Math.abs(v - named.mist![k][c]! * 255), `${k} at 11:30`).toBeLessThan(0.5));
+      // 12:15 is the middle of the two
+      shownAt(735)[k].forEach((v, c) => expect(Math.abs(v - (at690[k][c]! + at780[k][c]!) / 2), `${k} at 12:15`).toBeLessThan(0.5));
+      // and no minute steps where a named row meets one without
+      for (let m = 421; m <= 1080; m++) shownAt(m)[k].forEach((v, c) => expect(Math.abs(v - shownAt(m - 1)[k][c]!), `${k} at ${m}`).toBeLessThan(1));
+    }
+  });
+
+  it('works its colours out from the light where no row names them', () => {
+    const bare = rows.map(({ mist: _, ...r }) => r) as typeof rows;
+    for (const minute of [0, 330, 450, 780, 1170, 1290]) expect(mistTonesAt(rows, minute)).toEqual(mistTonesAt(bare, minute));
+  });
+
   it('goes through the grade of the day\'s own evening: no evening turns it blue', () => {
-    const evenings = eveningRowsOf({ id: 'valley-v1', hourset: 'river' });
+    const evenings = YEAR_EVENINGS.map((n) => yearEveningRowsOf({ id: 'valley-v1', hourset: 'river' }, n));
     for (const minute of [1080, 1110, 1140, 1170]) {
-      for (const own of Object.values(evenings)) {
+      for (const own of [rows, ...evenings]) {
         const t = mistTonesAt(rows, minute, false, own);
         for (const tone of [t.light, t.shade]) {
           const [r, , b] = applyGrade(tone, gradeAt(own, minute)).map((v) => v * 255);
@@ -33,8 +54,8 @@ describe('the valley\'s mist (public #1307)', () => {
         }
       }
     }
-    // the calm evening's tones under the cold evening's grade: what the mist showed before it read its own
-    const [r, , b] = applyGrade(mistTonesAt(rows, 1110).light, gradeAt(evenings.cold, 1110)).map((v) => v * 255);
+    // the calm evening's tones under the overcast evening's grade: what the mist showed before it read its own
+    const [r, , b] = applyGrade(mistTonesAt(rows, 1110).light, gradeAt(yearEveningRowsOf({ id: 'valley-v1', hourset: 'river' }, 'autumn-overcast'), 1110)).map((v) => v * 255);
     expect(b! - r!).toBeGreaterThan(40);
   });
 

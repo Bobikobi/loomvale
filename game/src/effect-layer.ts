@@ -313,6 +313,14 @@ export class EffectLayer {
     }
   }
 
+  /**
+   * Lays every flash on its body again, once the update has placed everything and before the display list is sorted: a moment is played while the kernel's events are heard, and the body may be
+   * posed or moved after that in the same frame, where the copy of the bite that felled her stood beside her for one frame.
+   */
+  settle(now: number): void {
+    for (const f of this.flashes) this.follow(f, now);
+  }
+
   /** How many one-shots are playing now (for a test). */
   get playing(): number {
     return this.live.size;
