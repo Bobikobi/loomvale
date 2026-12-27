@@ -64,7 +64,7 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 const SEEN = 16;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
-  'the top row of the town: shut until the rule for the painting\'s top edge holds her there': ['10,5', '11,5', '12,5', '16,5', '17,5', '18,5', '20,5', '21,5'],
+  'the top row of the town: cleared by #2211\'s rule, that the painting\'s end is something she sees': ['10,5', '11,5', '12,5', '16,5', '17,5', '18,5', '20,5', '21,5'],
   'the painting ends there': ['0,12', '0,13', '39,15', '39,16', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
