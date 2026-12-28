@@ -161,6 +161,8 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** Fallen stones from the painted woods sheet take a wider falloff from the held lantern. */
+  woodsStone?: boolean;
   /** how it rests as the cast layer knows it (cast.ts Rest): only a standing or a round piece casts its own shadow in the pool, by its height; a lying or embedded one's sprite height is its footprint */
   rest?: string;
   /** a lamp's post: its own lamp lights it bounded, from the flame and by how pale each pixel is drawn (pool-casters.ts readyLights, light.ts OWN_LIGHT) */
@@ -1097,7 +1099,7 @@ export class PaintedPool {
       for (const r of rooms) cut(r);
     }
     if (casters.length) {
-      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
+      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, kind: l.kind, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains.slice(0, lasting.length));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
@@ -1129,7 +1131,7 @@ export class PaintedPool {
         return { x0, x1: x0 + Math.ceil(v.bw * ART) + 1, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: Math.round((v.footY - landOy) * ART), rows: cs.maps.rows };
       });
       const most = steady ? steady.gains.map((g) => Math.max(...g)) : [];
-      const levels = boxes.map((b, c) => (b ? pieceLevel(b, casters[c]!.view.lying === true, steady!.all, most) : undefined));
+      const levels = boxes.map((b, c) => (b ? pieceLevel(b, casters[c]!.view.lying === true, steady!.all, most, casters[c]!.woodsStone) : undefined));
       // the turns: first the pieces with no light, then those that waited STEADY_WAIT drawings, the longest first, then those whose light changed most since they were lit. In the list's own order the
       // same few took every turn, and by the wait alone each of a wood's trees held its old light for a quarter of a second and then jumped (25.12)
       const order = casters.map((_, c) => c);
@@ -1719,7 +1721,7 @@ export class PaintedPool {
     }
     ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    const ready = readyLights(r, lights, cs.post === true, cs.piece, cs.woodsStone);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
     const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
     if (gpu && !gpu.check) {

@@ -189,6 +189,7 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
+  kind?: PaintedLightKind;
   /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
   hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
@@ -420,6 +421,17 @@ function smoothValueOf(R: number): Float32Array {
   return t;
 }
 
+/** The held lantern on woods rubble: a linear falloff across its fixed radius, sampled on the same grid as smoothOf. */
+const STONE_LANTERN = (() => {
+  const R = lightNow(PAINTED_LIGHTS.lantern, 0).radius;
+  return Float32Array.from({ length: Math.ceil(R * 4) + 2 }, (_, i) => Math.max(0, 1 - i / (R * 4)));
+})();
+const STONE_LANTERN_VALUE = STONE_LANTERN.map((v) => poolTexelValue(v));
+
+function stoneLantern(L: CasterLight, woodsStone: boolean): boolean {
+  return woodsStone && L.held && L.kind === 'lantern';
+}
+
 /** Where pieceLevel reads a box, as shares of its sides (not its corners: a tree's box is empty there, and read with them its light stepped more on a walk). */
 const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
 /** The strongest light at each of pieceLevel's points, kept between calls. */
@@ -430,12 +442,12 @@ const LEVEL_BEST = new Float64Array(LEVEL_AT.length ** 2);
  * times that light's gain (`most`: each light's largest channel); their mean, and the brightest of them. Read against the same numbers at the piece's last fill, it tells how far its held texture is from
  * the light that falls on it now (painted-pool.ts CasterTex.level, turnOf).
  */
-export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[]): { mean: number; peak: number } {
+export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[], woodsStone = false): { mean: number; peak: number } {
   const n = LEVEL_AT.length;
   LEVEL_BEST.fill(0);
   for (let k = 0; k < lights.length; k++) {
     const L = lights[k]!;
-    const table = smoothValueOf(L.R);
+    const table = stoneLantern(L, woodsStone) ? STONE_LANTERN_VALUE : smoothValueOf(L.R);
     const gain = most[k]!;
     for (let i = 0; i < n; i++) {
       const y = b.y0 + LEVEL_AT[i]! * (b.y1 - b.y0);
@@ -598,7 +610,7 @@ export function withinReach(L: { x: number; y: number }, b: SteadyBounds, lying:
  * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her. A light whose pool reaches no pixel of the body (`outOfReach`; the body's own
  * lamp or window never) gives every pixel level 0, so its mean is not made and it is flagged `out`: equal texels, and the fill of a town body (nine lights of ten out of reach) pays for the ones that count.
  */
-export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number): ReadyLight[] {
+export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number, woodsStone = false): ReadyLight[] {
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
@@ -654,7 +666,8 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts };
+    const table = stoneLantern(Lt, woodsStone) ? STONE_LANTERN : smoothOf(Lt.R);
+    return { x: Lt.x, y: Lt.y, ...L, table, mean: n ? sum / n : 0, out: away || undefined, parts };
   });
 }
 
@@ -1075,7 +1088,7 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
     const g = poolGain(base, lightDepth(l, night) * now.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? noon : undefined);
-    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, kind: l.kind, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
     parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
