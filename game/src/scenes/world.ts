@@ -148,7 +148,7 @@ import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
 import { areaAt } from '../audio/areas';
-import { type NatureFrame, type Spot as TileSpot, WOLF_NEAR } from '../audio/nature-schedule';
+import { type NatureFrame, type Spot as TileSpot, type ThunderStrike, WOLF_NEAR } from '../audio/nature-schedule';
 import { WILD_CARDS, WildCalls, wildReach } from '../audio/wild-calls';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
@@ -828,6 +828,9 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
+  private readonly hearThunder = (strike: ThunderStrike): void => {
+    if (this.session) this.wild?.thunder(strike.distanceMetres, this.session.tick);
+  };
   /** tells whether a thunder is a near strike's */
   private readonly strikeWatch = new StrikeWatch();
   private talkingTo: string | undefined;
@@ -4753,7 +4756,7 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
       this.hearWild(nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings, s.paused ? undefined : this.hearThunder);
     this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
