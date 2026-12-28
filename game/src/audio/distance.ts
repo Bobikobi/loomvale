@@ -103,7 +103,7 @@ export function rowInto(id: DistanceId, indoors: boolean): SoundRow {
 /** The row of each effect when its caller names none; null for one that is no sound of a place: the menu's, the purse's, a talk's. A new effect without a row does not compile. */
 export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   strike: 'work', crack: 'work', thud: 'work', dig: 'dig', pluck: 'body', step: 'body',
-  sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', plop: 'fish', latch: 'door',
+  sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', plop: 'fish', latch: 'door', cloth: 'body',
   stoneplop: 'fish', boulderplop: 'bigStone', fishrise: 'fish', floatplop: 'float',
   axe: 'work', branch: 'fall', shovel: 'dig', treebreak: 'fall', treehit: 'fall',
   hammer: 'work', 'hammer-light': 'work', mallet: 'work', pick: 'work', blow: 'work', 'stone-split': 'fall', 'log-drop': 'fall',
