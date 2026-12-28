@@ -80,6 +80,67 @@ describe('tall grass that hides a leg', () => {
   });
 });
 
+describe('the tool in her hand', () => {
+  /** her depth and the tool's just behind it (clips.ts toolPlacement), a tree behind her, a bush well before her */
+  const HER = 306.315;
+  const TOOL = HER - 0.001;
+  const TREE = 300;
+  const BUSH = 322;
+  const at = (x: number, y: number, lb: number, ub = Infinity) => ({ t: thread(x, y, 12), lb, ub, tint: [0, 0] });
+  const made = () => {
+    const front = [at(1240, 530, TREE), at(1262, 528, TREE), at(1262, 575, BUSH), at(1500, 530, TREE)];
+    const sheet = (size: number, depth: number) => {
+      const layer = { depth, setDepth: (d: number) => { layer.depth = d; }, setVisible: () => undefined };
+      return { size, filled: 0, reach: [0, 0, 0, 0], layer };
+    };
+    let written = 0;
+    const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
+      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined,
+    }) as unknown as { layers(f: unknown): void };
+    const step = (held: boolean, n = 1, ax = FEET.ax): void => {
+      for (let k = 0; k < n; k++) grass.layers({ time: 0, figure: { ...FEET, ax, h: 40, depth: HER }, held });
+    };
+    const depthOf = (p: unknown): number => (p as { sheet: { layer: { depth: number } } }).sheet.layer.depth;
+    /** whether the layers were made since the last asking */
+    const makes = (): boolean => { const n = written; written = 0; return n > 0; };
+    return { front, step, depthOf, makes };
+  };
+
+  it('has no layer over it whose threads only stand before a thing behind her, and the rest stay where they were', () => {
+    const m = made();
+    m.step(false);
+    // the fault: a thread that stands before the tree shares the bush's layer, over the tool
+    expect(m.depthOf(m.front[0])).toBeGreaterThan(TOOL);
+    m.step(true, 6);
+    for (const k of [0, 1]) {
+      expect(m.depthOf(m.front[k]), `thread ${k}`).toBeLessThan(TOOL);
+      expect(m.depthOf(m.front[k]), `thread ${k}`).toBeGreaterThan(TREE);
+    }
+    expect(m.depthOf(m.front[2])).toBeGreaterThan(BUSH);
+    expect(m.depthOf(m.front[3])).toBeGreaterThan(BUSH); // far from her: not touched
+    m.step(false, 6);
+    expect(m.depthOf(m.front[0])).toBeGreaterThan(TOOL);
+    expect(m.front[0]!.ub).toBe(Infinity);
+  });
+
+  it('makes the layers again once as the work starts and once as it ends, not for a swing nor for work broken off at once', () => {
+    const m = made();
+    m.step(false);
+    m.makes();
+    m.step(true, 2);
+    m.step(false, 6);
+    expect(m.makes()).toBe(false);
+    m.step(true, 4);
+    expect(m.makes()).toBe(true);
+    for (let k = 0; k < 40; k++) m.step(true, 1, FEET.ax + (k % 5));
+    expect(m.makes()).toBe(false);
+    m.step(false, 4);
+    expect(m.makes()).toBe(true);
+    m.step(false, 20);
+    expect(m.makes()).toBe(false);
+  });
+});
+
 describe('the grass that cuts a body at its feet', () => {
   it('cuts a leg before a wall no higher than the ground of the stone (tile 20,8)', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
