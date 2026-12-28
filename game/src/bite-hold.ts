@@ -64,18 +64,22 @@ export interface HoldAsk {
   busy: boolean;
   /** the player asked for less motion */
   still: boolean;
+  /** the wolf keeps its den and never leaves its place, so it does not leap either */
+  den: boolean;
+  /** the pair is drawn for the body on screen: its race, its look and what it wears */
+  drawn: boolean;
 }
 
 /** Whether the bite is drawn as a hold. A player who walks on is never held (DECISIONS 2026-12-23, a wolf's bite plays the hit clip): the walk goes on, with the flinch, the tint and the shake of today. */
 export function mayHold(ask: HoldAsk): boolean {
-  return ask.beside && !ask.walking && !ask.busy && !ask.still;
+  return ask.beside && ask.drawn && !ask.walking && !ask.busy && !ask.still && !ask.den;
 }
 
 /**
- * Whether a hold under way goes on `t` ms from the contact. Whatever the player does ends it in that frame (a step, a turn, a jump, a dodge, a blow), so it never takes the keys away; and it ends at the
- * contact when the kernel told no `hurt`, since nothing was bitten. The one frame in which the two clocks may differ is `slack`.
+ * Whether a hold under way goes on `t` ms from the contact. Whatever the player does ends it in that frame (a step, a turn, a jump, a dodge, a blow), so it never takes the keys away. It ends too when
+ * nothing was bitten: `hurt` is true once the kernel told the bite, false once a report made after the contact came back without it, and undefined until then. A frame draws the wolves before it makes
+ * its report, so at the contact the answer is still on its way, and a slow frame must not drop a bite that lands.
  */
-export function holdGoesOn(t: number, acted: boolean, bitten: boolean, slack = 1000 / 30): boolean {
-  if (acted || t >= HOLD_END_MS) return false;
-  return bitten || t < slack;
+export function holdGoesOn(t: number, acted: boolean, hurt: boolean | undefined): boolean {
+  return !acted && t < HOLD_END_MS && (t < 0 || hurt !== false);
 }

@@ -4,4 +4,4 @@
 - **The rule (the manager, records `ruling:2026-12-27:168d36557a`):** while a walk key is held the walk goes on, as 2026-12-23 says of the hit clip; the hold plays on a player who stands. The owner has not judged it yet.
 - **Dropped:** a faster or slower walk drawing in the crouch, to meet the hold on a fitting step. The hold begins only from the stand, so there is no step to meet.
 - **Evidence:** `game/test/bite-hold.test.ts`. The times were chosen on stills laid side by side; nobody has seen them in motion.
-- **Retry when:** the figure and the wolf are drawn at their new size, or the owner sees the walk in a film and wants the bite to stop the player. Model: Claude Opus 5.6.
+- **Retry when:** the figure and the wolf are drawn at their new size, or the owner sees the walk in a film and wants the bite to stop the player. Model: Claude Opus 5.6. Link: #2254.
