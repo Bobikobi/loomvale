@@ -48,6 +48,7 @@ import {
   type Gait,
   sheetGrid,
   skyNumber,
+  tagAt,
   treasureKind,
   windowOpen,
   type WorkKind,
