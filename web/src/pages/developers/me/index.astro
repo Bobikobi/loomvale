@@ -12,7 +12,7 @@ import { LANDING } from '../../../data/dev';
   <meta slot="head" name="robots" content="noindex" />
   <section class="sec" aria-labelledby="work-h" data-t="mywork">
     <h1 id="work-h">My work</h1>
-    <p class="soon" role="status" data-t="work-signin" hidden>Sign in to see your tasks. <a href={LANDING}>Sign in</a></p>
+    <p class="soon" role="status" data-t="work-signin" hidden>Sign in to see your tasks. <a href={LANDING} data-dev-door="/developers/me/">Sign in</a></p>
     <p class="muted" role="status" data-t="work-note" hidden></p>
     <ul class="work" data-t="work-list"></ul>
     <p class="fine">A task is yours for seven days. Work on its pull request starts the seven days again. When the days run out, or the pull request is merged or closed, it is no longer yours.</p>
