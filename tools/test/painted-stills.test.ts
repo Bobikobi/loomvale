@@ -41,6 +41,8 @@ describe('the list of scenes', () => {
     expect(() => readStills([{ ...one, film: { seconds: 20 } }])).toThrow(/moving/);
     expect(() => readStills([{ ...one, moving: true, film: { seconds: 20, out: 3 } }])).toThrow(/ends a fire/);
     expect(() => readStills([{ ...moving, film: { seconds: 0 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, fps: 8 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, out: 5 } }])).toThrow(/inside the film/);
     expect(() => readStills([{ ...moving, film: { seconds: 5, speed: 2 } }])).toThrow(/film/);
   });
   it('takes a body off the middle of its tile, and no other tile', () => {

@@ -6,7 +6,7 @@
  * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
  * her light, a fire of hers, the map's fires that burn, the camp's built pieces, restored places, who she is, a trial's switches in the address, `hold=` levers, `body` for a point off the tile's middle, and `moving` to leave the wind, the water, the air and the fog running.
  * `inside` takes the picture in a character's painted house instead, with a stroke of lightning held in it when asked (tools/stills/scenes/house-strike.json). Example: tools/stills/scenes/proof.json.
- * A scene with `film` is filmed too, after its still (the field's own note in still-list.ts).
+ * A scene with `film` is filmed too, after its still (the field's own note in still-list.ts). What the game moves by the machine's own clock (tweens, some animals' poses) does not keep the film's pace.
  * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
  * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
  *
@@ -234,7 +234,7 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
       continue;
     }
     litLeft = 0;
-    // a film's land runs on (wind, water, smoke, rain): its light need never hold still, and the lead steps it on anyway
+    // a film's land runs on (wind, water, smoke, rain) and its mean need never hold still; its still is only the film's cover, not for comparing by pixels
     if (s.film) break;
     const mean = meanOf(rgba(await shot(page)).data);
     calm = holds(seen, mean) ? calm + 1 : 0;
@@ -297,30 +297,36 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
 /** The scene's film (`Still.film`), from the held loop: the clock and the game's own time step together, a picture at a time, and the pictures are put together by ffmpeg where there is one. */
 async function film(page: Page, s: Still, ask: NonNullable<Still['film']>, folder: string): Promise<void> {
   const dir = join(folder, `${s.name}-film`);
+  // the pictures of an earlier run would be put together after this one's
+  rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   const fires = [...s.hearths, ...(s.fire ? [OWN_FIRE] : [])];
   const until = ask.out === undefined ? '' : `for (const id of ${JSON.stringify(s.hearths)}) p.fires[id].until = s.tick + ${(ask.lead + ask.out) * 1000}; ${s.fire ? `p.own.until = s.tick + ${(ask.lead + ask.out) * 1000};` : ''}`;
-  await page.eval(`(() => { const s = window.__game.session, p = s.state.player; window.__filmAt = window.__game.world.time.now; window.__filmTick = s.tick; ${until} return 1; })()`);
+  await page.eval(`(() => { const s = window.__game.session, p = s.state.player; window.__filmAt = window.__game.world.time.now; window.__filmTick = s.tick; window.__filmFrozen = window.__painted.frozenTick; ${until} return 1; })()`);
   const before = Math.round(ask.lead * ask.fps);
   const n = Math.round(ask.seconds * ask.fps);
   const from = Date.now();
   for (let i = -before; i < n; i++) {
     const ms = Math.round(((i + before) * 1000) / ask.fps);
     await page.eval(`(() => { const s = window.__game.session, tick = window.__filmTick + ${ms}; s.tick = tick; if (window.__painted.frozenTick !== undefined) window.__painted.frozenTick = tick; window.__game.world.game.step(window.__filmAt += ${1000 / ask.fps}, ${1000 / ask.fps}); return 1; })()`);
+    // the game lights her lantern by itself when a fire of hers ends in the dark
+    if (!burns(s)) await page.eval(PUT_OUT);
     if (i < 0) continue;
     if (i % (5 * ask.fps) === 0 && fires.length > 0) console.log(`${s.name}: ${i / ask.fps} s: ${await page.eval<string>(`JSON.stringify(${JSON.stringify(fires)}.map((id) => { const f = window.__game.world.fires.get(id); return [id, f.stage, f.answer && Math.round(f.answer.smokeAmount * 1000) / 1000]; }))`)}`);
     const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
   }
   console.log(`${s.name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
-  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(ask.fps), '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
+  // the next scene of this page starts from the clock as this one found it
+  await page.eval('(() => { window.__game.session.tick = window.__filmTick; if (window.__filmFrozen !== undefined) window.__painted.frozenTick = window.__filmFrozen; return 1; })()');
+  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(ask.fps), '-i', join(dir, '%04d.jpg'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
   // no ffmpeg on the machine: its pictures come home instead
   if (made.status === 0) rmSync(dir, { recursive: true });
   else console.log(`${s.name}: no film was put together (${made.error?.message ?? made.stderr}); its pictures are kept`);
 }
 
-async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts }> {
+async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts; unfilmed?: string }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
@@ -368,7 +374,14 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
       throw new NotTaken(`${s.name} did not take: ${why}${stuck ? `, a prop stands on ${s.at.join(',')}: stand one tile off` : ''}`);
     }
     const png = await shot(page);
-    if (s.film) await film(page, s, s.film, folder);
+    if (!s.film) return { png, facts };
+    // the still is on disk before the film: a run stopped in the middle of a film still brings it home
+    writeFileSync(join(folder, `${s.name}.png`), png);
+    try {
+      await film(page, s, s.film, folder);
+    } catch (e) {
+      return { png, facts, unfilmed: e instanceof Error ? e.message : String(e) };
+    }
     return { png, facts };
   } finally {
     await page.eval(GO);
@@ -439,6 +452,10 @@ export async function main(argv: readonly string[]): Promise<number> {
             kept.set(`${build.id}/${s.name}`, png);
             const seconds = Math.round((Date.now() - t0) / 1000);
             rows.push({ build: build.id, name: s.name, seconds, facts });
+            if (got.unfilmed) {
+              missed.push(`${build.id ? `${build.id}/` : ''}${s.name}: the still is taken and its film is not: ${got.unfilmed}`);
+              console.log(`MISSED ${missed.at(-1)}`);
+            }
             console.log(`${join(build.id, s.name)}.png  ${seconds} s`);
             save();
             t0 = Date.now();
