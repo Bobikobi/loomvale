@@ -29,6 +29,7 @@ async function setup() {
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', {
     body,
+    documentElement: { dataset: { motion: 'reduced' } }, // the notice is asked about here, not how a window moves
     createElement: () => new MiniElement(),
     createTextNode: (text: string) => new MiniNode(text),
   });

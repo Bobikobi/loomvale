@@ -18,14 +18,20 @@ const INK_REACH = 3;
 
 const rgb = (d: Uint8ClampedArray, i: number): number => (d[i * 4]! << 16) | (d[i * 4 + 1]! << 8) | d[i * 4 + 2]!;
 
-/** What the land made of the stone's own colours: the mean of the ground stone's pixels that the kit drew in each (`from` the kit's picture, `to` the land's), or undefined when one is not there. */
-export function carriedTones(from: Uint8ClampedArray, to: Uint8ClampedArray): Map<number, number> | undefined {
+/** What the land made of the stone's own colours: the mean of the ground stone's pixels that the kit drew in each (`from` the kit's picture, `to` the land's), or undefined when one is not there. The ground's picture wears a
+ * thin edge of its own colour in place of the ink (tools/src/kit/own-edge.ts), so the ink's tone is then read off its edge: the opaque pixels beside a clear one or the picture's border. `w` is its width. */
+export function carriedTones(from: Uint8ClampedArray, to: Uint8ClampedArray, w: number): Map<number, number> | undefined {
   const out = new Map<number, number>();
+  const clear = (i: number): boolean => i < 0 || i >= from.length / 4 || from[i * 4 + 3]! < 128;
+  const onEdge = (i: number): boolean => i % w === 0 || i % w === w - 1 || clear(i - 1) || clear(i + 1) || clear(i - w) || clear(i + w);
+  let inked = false;
+  for (let i = 0; i < from.length / 4 && !inked; i++) inked = !clear(i) && onEdge(i) && rgb(from, i) === INK;
   for (const c of [...GREYS, INK]) {
     const sum = [0, 0, 0];
     let n = 0;
+    const byEdge = c === INK && !inked;
     for (let i = 0; i < from.length / 4; i++) {
-      if (from[i * 4 + 3]! < 128 || rgb(from, i) !== c) continue;
+      if (clear(i) || (byEdge ? !onEdge(i) : rgb(from, i) !== c)) continue;
       for (let k = 0; k < 3; k++) sum[k]! += to[i * 4 + k]!;
       n++;
     }
