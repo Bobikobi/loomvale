@@ -1,4 +1,4 @@
-import { type RoomBox, type RoomGlow, type RoomLight, glowUnder, shadeUnder } from './room-shade';
+import { type RoomBox, type RoomGlow, type RoomLight, type Share, glowUnder, shadeUnder } from './room-shade';
 
 /**
  * A person by a room's fire at night. The fire's glow lies over everything in the room and multiplies it, with no limit at white: wood and stone are dark enough to take it, but skin is
@@ -48,3 +48,6 @@ export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: re
 
 /** The same as a sprite's tint: one grey, so the colour stays. */
 export const shareTint = (share: number): number => Math.floor(share * 255) * 0x010101;
+
+/** That tint on one side of a person, brought down channel by channel to what this side keeps (room-air.ts `sideShare`). */
+export const sideTint = (share: number, side: Share): number => side.reduce((n, c) => n * 256 + Math.floor(share * c * 255), 0);

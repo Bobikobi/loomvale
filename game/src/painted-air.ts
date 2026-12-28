@@ -1,5 +1,5 @@
 /**
- * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
+ * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly (the day's specks: one hard pixel), and
  * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
  * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
  * it (a measure's before). The bodies (a falling leaf, a butterfly) are the exception: kit sprites in art px, never smooth, from the grove's and the
@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SPECK_PX, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { butterflyHour, type ButterflyNow } from './butterflies';
 import { PaintedButterflies } from './painted-butterflies';
@@ -19,6 +19,7 @@ import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS, SUN_DUST } from './light';
+import { frameNow } from './view';
 
 /** art px to a world px */
 const ART = 4;
@@ -283,6 +284,7 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
   if (scene.textures.exists(spec.key)) return;
   if (spec.glow.ring !== undefined) return bakeRing(scene, spec, spec.glow.ring);
+  if (spec.glow.pixel) return bakeSpeck(scene, spec);
   const size = Math.round((spec.glow.across * TEXELS) / ART);
   const tex = scene.textures.createCanvas(spec.key, size, size);
   if (!tex) return;
@@ -341,6 +343,17 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   }
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
+/** A speck: one texel of one colour, sampled hard. */
+function bakeSpeck(scene: Phaser.Scene, spec: AirSpec): void {
+  const tex = scene.textures.createCanvas(spec.key, 1, 1);
+  if (!tex) return;
+  const g = tex.getContext();
+  g.fillStyle = `#${spec.glow.ink[0].toString(16).padStart(6, '0')}`;
+  g.fillRect(0, 0, 1, 1);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
 /** The ring of a kind that lies on water: a soft pale line over a wider, fainter one. */
@@ -586,6 +599,8 @@ export class PaintedAir {
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
     const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
+    // a speck keeps its pixels whatever the camera's zoom. Under the D frame the drawing has `scale` pixels to a canvas pixel: whole drawing pixels, never more than the speck's canvas pixels, so it does not change size as it moves
+    const speck = spec.glow.pixel ? Math.max(1, Math.floor(SPECK_PX * frameNow().scale)) / this.scene.cameras.main.zoom : 0;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -596,15 +611,15 @@ export class PaintedAir {
       }
       if (!img) {
         img = imgs[i] = this.scene.add.image(0, 0, spec.key);
-        // a medium moves by the screen's pixels: never rounded to a coarser grid
-        img.vertexRoundMode = 'off';
+        // a medium moves by the screen's pixels: never rounded to a coarser grid; a speck's corners are put on whole pixels, so its size holds
+        img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
       if (piece.tint !== undefined) img.setTint(piece.tint);
       else if (dusk) img.setTint(dusk.tint);
       img
         .setPosition(now.x, now.y)
-        .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), now.scale / TEXELS)
+        .setScale(speck || (now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), speck || now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
         .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));

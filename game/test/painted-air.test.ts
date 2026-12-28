@@ -5,13 +5,17 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 
+/** the frame's rule as the specks read it: 1 drawing px to a canvas px, or the D frame's more (view.ts) */
+const frame = vi.hoisted(() => ({ scale: 1 }));
+vi.mock('../src/view', async (real) => ({ ...(await real<typeof import('../src/view')>()), frameNow: () => frame }));
+
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { GLINT } = await import('../src/air-core');
+const { GLINT, SPECK_PX } = await import('../src/air-core');
 const { BUTTERFLY } = await import('../src/butterflies');
 const { MARK_DEPTH } = await import('../src/painted-rain');
 
@@ -28,7 +32,7 @@ function fakeImage(frame = -1) {
     x: 0,
     y: 0,
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
-    setScale: (sx: number) => ((img.scaleX = sx), img),
+    setScale: (sx: number, _sy?: number) => ((img.scaleX = sx), img),
     alpha: 1,
     setAlpha: (a: number) => ((img.alpha = a), img),
     setDepth: (d: number) => ((img.depth = d), img),
@@ -47,7 +51,7 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
     time: { now: 0 },
-    cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+    cameras: { main: { zoom: 12, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
     children: { list },
     textures: { exists: () => true },
     events: { emit: () => true },
@@ -273,5 +277,50 @@ describe('pollen and fireflies in the rain', () => {
     const half = top(a.images.filter((i) => i.visible));
     expect(half).toBeGreaterThan(0);
     expect(half).toBeLessThan(top(dry) * 0.6);
+  });
+});
+
+describe("a speck of the day's air", () => {
+  // the drawing's scale over the canvas, and the whole drawing pixels a speck of one canvas pixel then takes: straight, D at p 3 and D at p 2
+  test.each([[1, SPECK_PX], [4 / 3, SPECK_PX], [2, 2 * SPECK_PX]])('keeps its size at every zoom (frame scale %f): pollen, the morning haze and the sun dust', (scale, pixels) => {
+    frame.scale = scale;
+    for (const zoom of [12, 16, 24]) {
+      const wide = new Map<string, number>();
+      const drawn = new Map<string, number[]>();
+      const g = { fillRect: () => undefined, createRadialGradient: () => ({ addColorStop: () => undefined }) };
+      const scene = {
+        time: { now: 0 },
+        cameras: { main: { zoom, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+        children: { list: [] },
+        textures: {
+          exists: (key: string) => wide.has(key),
+          createCanvas: (key: string, w: number) => (wide.set(key, w), { getContext: () => g, refresh: () => undefined, setFilter: () => undefined }),
+        },
+        add: {
+          image: (_x: number, _y: number, key: string) => {
+            const img = fakeImage();
+            const set = img.setScale;
+            img.setScale = (sx: number, sy = sx) => {
+              (drawn.get(key) ?? drawn.set(key, []).get(key)!).push(wide.get(key)! * sx * zoom, wide.get(key)! * sy * zoom);
+              return set(sx);
+            };
+            return img;
+          },
+        },
+      };
+      const a = new PaintedAir(scene as never, () => false);
+      // the pollen first, then the haze's own specks and the sun dust: the pollen and the haze wear one texture, so the haze is seen in the count
+      const run = (from: number, haze: number) => {
+        for (let t = from; t < from + 3000; t += 100) a.step({ time: t, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], haze, shaft: { x1: 0, y1: 0, x2: 160, y2: 90 } as never });
+      };
+      run(0, 0);
+      const pollen = drawn.get('fx-air-mote')!.length / 30;
+      drawn.get('fx-air-mote')!.length = 0;
+      run(3000, 1);
+      expect(drawn.get('fx-air-mote')!.length / 30).toBeGreaterThan(pollen * 2);
+      expect([...drawn.keys()].sort()).toEqual(['fx-air-dust', 'fx-air-mote']);
+      for (const sides of drawn.values()) for (const side of sides) expect(side).toBeCloseTo(pixels, 6);
+    }
+    frame.scale = 1;
   });
 });

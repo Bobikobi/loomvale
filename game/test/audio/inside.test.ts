@@ -94,7 +94,7 @@ function bird(tiles: number, sheltered: (i: number) => boolean, others: { x: num
   const node = () => ({ gain: param(), pan: param(), frequency: param(), connect: (to: unknown) => to, disconnect() {} });
   const context = { currentTime: 0, sampleRate: 48_000, createGain: node, createStereoPanner: node, createBiquadFilter: node };
   let i = 0;
-  const woods = [{ x: 20, y: 10 }, ...others];
+  const woods = [{ x: 20, y: 10 }, ...others].map((tree) => ({ ...tree, area: 'wood' as const }));
   const recordings = {
     voice: () => ({
       near() {},
