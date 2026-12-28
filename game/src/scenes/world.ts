@@ -74,7 +74,7 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch } from '../lain';
-import { GroundHalos, type HaloThing, coverPoints, letsHaloThrough } from '../ground-halo';
+import { GroundHalos, HaloPlants, type HaloThing, coverPoints, letsHaloThrough } from '../ground-halo';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -2587,7 +2587,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
-    this.haloPlants = undefined;
+    this.haloPlants = new HaloPlants();
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
@@ -6017,7 +6017,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
 
-  private haloPlants?: { of: number; list: Phaser.GameObjects.Sprite[]; set: ReadonlySet<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> };
+  private haloPlants = new HaloPlants<Phaser.GameObjects.Sprite>();
 
   /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
   private placeHalos(s: GameSession): void {
@@ -6038,14 +6038,10 @@ export class WorldScene extends Phaser.Scene {
       anyAt: (x, y) => poolLevelAt(x, y, lights, this.night, POOL_ART),
       now: this.time.now,
       cover: (image) => {
-        // the kit's trees and gathered plants; a felled or picked one is the same sprite in another picture, so the list holds until a node is added
-        if (this.haloPlants?.of !== this.nodes.size) {
-          const list = [...this.nodes].flatMap(([id, spr]) => (letsHaloThrough(resourceOf(this.b, id)) ? [spr] : []));
-          this.haloPlants = { of: this.nodes.size, list, set: new Set(list) };
-        }
         const plants = this.haloPlants;
+        if (plants.relist(this.nodes, (id) => letsHaloThrough(resourceOf(this.b, id)))) return 'unread';
         // whatever else stands and could lie under a halo lifted over the night's pool: the same bodies `unlitBodies` lists, and the sign boards, which the pool's list leaves out
-        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.set.has(g) && !LYING_PIECES.test(g.texture.key))];
+        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.has(g) && !LYING_PIECES.test(g.texture.key))];
         return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, plants.list, bodies);
       },
     });
