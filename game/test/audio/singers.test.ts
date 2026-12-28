@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { DISTANCES } from '../../src/audio/distance';
 import { NaturePlayer } from '../../src/audio/nature-player';
-import { birdSchedule, type NatureFrame, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
+import { birdSchedule, livesIn, type NatureFrame, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
 import type { Recordings } from '../../src/audio/recorded';
 import { OWLS, SONGBIRDS, type Singer, Singers, type SingersLook, spellAt, UNDER } from '../../src/audio/singers';
 import { seeded } from '../../src/flicker';
@@ -84,6 +84,15 @@ describe('who is heard', () => {
     expect(listen(new Singers(SONGBIRDS), 0, 60_000, { trees: [] })).toEqual([]);
   });
 
+  test('a tree where none of these birds lives is never sung from, so at a border the birds change with the trees', () => {
+    const border = wood.map((tree): Spot => ({ ...tree, area: tree.x < 30 ? 'wood' : 'town' }));
+    const heard = listen(new Singers(SONGBIRDS, seeded(3), ({ area }) => livesIn('songbird', area)), 0, 1_200_000, { trees: border });
+    expect(heard.length).toBeGreaterThan(5);
+    for (const { tree } of heard) expect(tree.area).toBe('wood');
+    expect(livesIn('dove', 'town')).toBe(true);
+    expect(livesIn('songbird', undefined)).toBe(false);
+  });
+
   test('a tree is picked as a spell begins and at no other look', () => {
     let reads = 0;
     const trees = new Proxy([...wood], { get: (own, key) => { reads += 1; return Reflect.get(own, key) as unknown; } });
@@ -117,7 +126,7 @@ function rig() {
 }
 
 test('she walks 12 tiles to a singing tree and past it: it rises, is loudest beside it, and falls, and its side turns over', () => {
-  const trees = [{ x: 20, y: 10 }];
+  const trees: Spot[] = [{ x: 20, y: 10, area: 'wood' }];
   const frame = (tick: number, x: number): NatureFrame => ({
     seed: 7, tick, minute: SUNRISE + 30, sunrise: SUNRISE, cover: 0, meadow: { distance: Infinity, pan: 0 }, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 },
     trees, at: [x, 12.5], hunter: Infinity,

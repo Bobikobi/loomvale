@@ -1,3 +1,5 @@
+import type { Area } from './audio/areas';
+import type { Spot } from './audio/nature-schedule';
 import { FACE_DISC_RADIUS } from './walking';
 
 /**
@@ -134,9 +136,9 @@ export interface Crown {
   lean?: readonly [number, number];
 }
 
-/** The places a bird that is not drawn sings from, by the crowns of the land's trees: one on the tile of a tree that can be felled (`felled`, map tiles) is left out, so none sings from a stump. */
-export function perches(crowns: ReadonlyMap<number, Crown>, felled: ReadonlySet<number>): { x: number; y: number }[] {
-  return [...crowns].filter(([at]) => !felled.has(at)).map(([, { x, y }]) => ({ x: x - 0.5, y: y - 0.5 }));
+/** The places a bird that is not drawn sings from, by the crowns of the land's trees: one on the tile of a tree that can be felled (`felled`, map tiles) is left out, so none sings from a stump. `area`: whose birds live in the tree that stands on a tile. */
+export function perches(crowns: ReadonlyMap<number, Crown>, felled: ReadonlySet<number>, area: (at: number) => Area | undefined): Spot[] {
+  return [...crowns].filter(([at]) => !felled.has(at)).map(([at, { x, y }]) => ({ x: x - 0.5, y: y - 0.5, area: area(at) }));
 }
 
 /** The trees of a land's shelter file by their map tile (y * width + x), the scene lying at (x0, y0); none for a land without the file or with another's: its animals live in the rain as on a dry day. */
