@@ -413,7 +413,7 @@ export class PaintedThreads {
   private skirtSig = '';
   private used = 0;
   private shown = true;
-  /** the frame and the camera whose shared shader settings are already on the program (the lean draw) */
+  /** the drawing context and camera whose shared shader settings are on the program in this picture (the lean draw); `forget` empties it */
   private drawn?: { context: object; camera: object };
   /** a new picture: the first thread layer drawn in it is set up whole again */
   private readonly forget = (): void => {
