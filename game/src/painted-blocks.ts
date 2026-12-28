@@ -76,11 +76,23 @@ export function blockFeet(file: BlocksFile | undefined): [number, number, number
 
 type Feet = readonly (readonly [number, number, number])[];
 
+const WOOD_FEET = new Set(['barrel', 'branch', 'crate', 'fence', 'log', 'logs', 'planks', 'post', 'sign', 'stump', 'table', 'trunk']);
+const STONE_FEET = new Set(['heap', 'parapet', 'pillar', 'rock', 'ruin wall', 'terrace wall', 'town wall', 'well']);
+
 /** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge, a wall painted into the ground), no jump goes over it, or the row it sorts by. A piece sorts by the row under its lowest. */
-const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'ground' | 'high' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.ground ? { ground: true as const } : {}), ...(line.jump === false ? { high: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
+function marks(line: BlockLine, y0: number): Pick<Disc, 'flat' | 'ground' | 'high' | 'front' | 'material'> {
+  const material = WOOD_FEET.has(line.kind) ? 'wood' : STONE_FEET.has(line.kind) ? 'stone' : undefined;
+  return {
+    ...(material ? { material } : {}),
+    ...(line.height === 0 ? { flat: true } : {}),
+    ...(line.ground ? { ground: true } : {}),
+    ...(line.jump === false ? { high: true } : {}),
+    ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }),
+  };
+}
 
 /** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. */
-const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 1 });
+const trunkRow = (d: Disc): Pick<Disc, 'front' | 'material'> => ({ front: d.y + FOOT_DRAWN + 1, material: 'wood' });
 
 /**
  * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
@@ -88,7 +100,7 @@ const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 
  */
 export function landDiscs(x0: number, y0: number) {
   const made = new WeakMap<object, readonly Disc[]>();
-  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'ground' | 'high' | 'front'>): readonly Disc[] => {
+  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'ground' | 'high' | 'front' | 'material'>): readonly Disc[] => {
     let discs = made.get(source);
     if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more(d) }))));
     return discs;

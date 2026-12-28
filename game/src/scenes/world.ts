@@ -15,6 +15,7 @@ import {
   type Action,
   type Bundle,
   type FightOutcome,
+  FULL_POWER,
   type GameEvent,
   type Hazard,
   type Slot,
@@ -60,7 +61,7 @@ import {
   settled,
 } from '@game/kernel';
 import { app } from '../app';
-import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
+import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
@@ -150,7 +151,7 @@ import { hitstopMs } from '../feel';
 import { frameTime } from '../frame-time';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
-import { JUMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
+import { LEFT_OUTSIDE, homeClockJumped, homeFootfalls, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -830,6 +831,7 @@ export class WorldScene extends Phaser.Scene {
   private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
   /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
   private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number; gait?: Gait } | undefined;
+  private impactProps = new Map<string, ImpactSurface>();
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -1845,7 +1847,14 @@ export class WorldScene extends Phaser.Scene {
 
   private buildProps(): void {
     this.signBoards.clear();
+    this.impactProps.clear();
     for (const p of this.b.map.props) {
+      const material = p.solid && !p.hazard ? propImpactSurface(p.sprite) : undefined;
+      if (material) {
+        for (let y = p.y; y < p.y + p.h; y++) {
+          for (let x = p.x; x < p.x + p.w; x++) this.impactProps.set(key(x, y), material);
+        }
+      }
       const unit = unitOf(p.sprite);
       if (!unit) continue;
       const bottom = (p.y + p.h) * T;
@@ -2763,13 +2772,14 @@ export class WorldScene extends Phaser.Scene {
   private tendHomes(delta: number): void {
     const s = this.session;
     if (!s?.started || this.homes.length === 0) return;
-    if (this.homeDoor) this.walkHomes(delta);
+    const walkJumped = this.homeDoor !== undefined && homeClockJumped(this.homesTick, s.tick);
+    if (this.homeDoor && !walkJumped) this.walkHomes(delta, s.state.player.restored);
     this.shutHomes(delta);
     const minute = minuteOfDay(this.b, s.tick);
     // while she is in a room or on her way into one nobody moves, and the look after it finds a clock that jumped
-    if (minute === this.homesMinute || this.room || this.entering) return;
+    if ((minute === this.homesMinute && !walkJumped) || this.room || this.entering) return;
     const first = this.homesTick === undefined;
-    const jumped = this.homesTick === undefined || Math.abs(s.tick - this.homesTick) > JUMP_MS;
+    const jumped = walkJumped || homeClockJumped(this.homesTick, s.tick);
     // a talk holds them too, but its minutes are no jump: he walks home after it and does not vanish as the box closes. A jump under a box (a night slept) waits for the box to close
     const held = !first && app.ui.boxed;
     if (held && jumped) return;
@@ -2847,7 +2857,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** One frame of a character's walk to or from their door, at their own pace with the pose locked to the ground (townwalk.ts); they stop while she stands in the way. */
-  private walkHomes(delta: number): void {
+  private walkHomes(delta: number, restored: readonly string[]): void {
     if (this.room || this.entering || app.ui.boxed) return;
     const dt = Math.min(100, delta);
     for (const h of this.homes) {
@@ -2860,7 +2870,15 @@ export class WorldScene extends Phaser.Scene {
       }
       const step = (dt * w.pace.paceArtPxS * T) / (TILE_ART_PX * 1000);
       const ahead = onWay(w.way, [this.player.x, this.player.y], T * 0.6, w.walked + step);
-      if (!ahead) w.walked += step;
+      if (!ahead && step > 0) {
+        const before = w.walked;
+        w.walked += step;
+        if (h.img.visible) homeFootfalls(w.way, w.pace, before, w.walked, T, (at, foot) => {
+          const view = this.cameras.main.worldView;
+          const shown = view.contains(at.x, at.y) || view.contains(at.x, at.y - T);
+          if (shown) sound.townStep(this.b, restored, Math.floor(at.x / T), Math.floor((at.y - 1) / T), h.id, foot, this.heardAt(at.x, at.y, 'world'));
+        });
+      }
       const at = wayAt(w.way, w.walked);
       this.speakOnWay(h, ahead ? key(Math.floor(at.x / T), Math.floor((at.y - 1) / T)) : undefined);
       if (at.done) {
@@ -8453,6 +8471,7 @@ export class WorldScene extends Phaser.Scene {
       sound.plopsNear();
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
+      const impact = stoneImpact(size, thrown.at && !struck ? this.thrownSurface(s, thrown, aim, power) : undefined);
       const verb = size === 'large' ? 'push' : 'throw';
       const played = this.playClip(verb, undefined);
       // the stone is in the hand from the first frame of the clip, and follows the drawn hand to the release (the clip's `hand` points)
@@ -8482,7 +8501,7 @@ export class WorldScene extends Phaser.Scene {
             else sound.sfx('stoneplop', { heard: this.heardOnTile(tile) });
             this.splashAt(tile);
           } else {
-            sound.sfx('step');
+            sound.sfx(impact.id, { gain: impact.gain, heard: this.heardOnTile(tile, impact.row) });
             if (RICH.motion) this.dustAt(tile[0], tile[1]);
           }
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
@@ -8497,9 +8516,25 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** How something of the player's own that falls into the water of a tile is heard from where the player stands. */
-  private heardOnTile(tile: Tile): Heard {
-    return this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self');
+  private thrownSurface(s: GameSession, thrown: Extract<GameEvent, { e: 'stone_thrown' }>, aim: Tile, power: number): ImpactSurface | undefined {
+    const entry = this.b.params.liftables[thrown.kind];
+    if (!entry) return;
+    const stop = stoneStop(thrown, aim, Math.floor(entry.throw_range * power / FULL_POWER), Math.floor(entry.roll * power / FULL_POWER));
+    if (!stop) return;
+    const [x, y] = stop;
+    const ground = this.b.map.legend[this.b.map.ground[y]?.[x] ?? ''];
+    if (!ground) return;
+    const tile = key(x, y);
+    const nodeId = this.nodeAt.get(tile);
+    const tool = nodeId === undefined ? undefined : resourceOf(this.b, nodeId)?.tool;
+    if (tool === 'axe') return 'wood';
+    if (tool === 'pick' || (ground.solid && ground.tag === 'ruin')) return 'stone';
+    return this.impactProps.get(tile) ?? stoneStopSurface(stop, thrown.touch, this.landingGround(s).discs);
+  }
+
+  /** How something of the player's own falling at a tile is heard from where the player stands. */
+  private heardOnTile(tile: Tile, as?: DistanceId): Heard {
+    return this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self', as);
   }
 
   /** Rings spreading and fading on the water where a stone went under (the timeline is ring.ts's, drawn by the layer). */
