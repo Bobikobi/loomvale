@@ -1255,7 +1255,7 @@ export class PaintedThreads {
       this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
       this.own[i] = per * late;
     });
-    this.windNow.set([on ? w.k : 0, (now * pace) % 3600]);
+    this.windNow.set([on ? w.k : 0, t % 3600]);
     this.bend.fill(0);
     let n = 0;
     const put = (ax: number, ay: number, k: number): void => {
