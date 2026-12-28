@@ -1415,11 +1415,14 @@ export class PaintedMount {
   private blocksWhole?: BlocksFile;
   private restored: readonly string[] = [];
   private cleared: ReadonlySet<string> = new Set();
+  private heapPieces: ReadonlySet<string> = new Set();
 
   private layBlocks(): void {
     const file = standingBlocks(this.blocksWhole, this.restored);
     this.cleared = new Set(clearedPieces(this.blocksWhole, this.restored));
     this.blocksFile = file;
+    this.heapPieces = new Set(file?.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines)
+      ? file.lines.flatMap((line) => line.kind === 'heap' ? line.pieces ?? [] : []) : []);
     this.discs = undefined;
     this.blockRings = closedRings(file);
     this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
@@ -2648,6 +2651,14 @@ export class PaintedMount {
   pieceIsBuilt(i: number): boolean {
     const o = this.spriteObj[i];
     return o !== undefined && !GROWN.has(o.kind);
+  }
+
+  /** Whether a painted block line names this piece as a heap. */
+  pieceIsHeap(i: number): boolean {
+    if (!this.heapPieces.size) return false;
+    const o = this.spriteObj[i];
+    const id = o && pieceOf(this.pictureIds, o.i);
+    return id !== undefined && this.heapPieces.has(id);
   }
 
   /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
