@@ -13,7 +13,7 @@ export const MIST_INK = [0.65, 0.66, 0.705] as const;
 /** How far it goes along the sill from a corner, and up the pane, in art pixels. */
 const SPREAD = { along: 6, up: 9 } as const;
 
-/** How thick the mist lies on a pixel of pane `n`, 0 to 1: whole in its two lower corners, a thin line of it along the sill, and none on the pane's own rim. */
+/** How thick the mist lies on a pixel of pane `n`, 0 to 1: whole in its two lower corners, a thin line of it along the sill, and none on the pane's rim at its sides and top. */
 export function mistAt(panes: readonly Pane[], m: Pick<WindowMist, 'runs'>, n: number, x: number, y: number): number {
   const [, , w, h] = panes[n]!;
   if (x < 1 || y < 1 || x > w - 2 || y > h - 1) return 0;
