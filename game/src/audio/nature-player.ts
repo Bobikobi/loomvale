@@ -1,7 +1,8 @@
 import { seeded } from '../flicker';
+import type { Area } from './areas';
 import { intoHouse, rowInto, type DistanceId, type SoundId } from './distance';
 import { heardBy } from './heard';
-import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, thunderDelayMs } from './nature-schedule';
+import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, livesIn, owlAt, thunderDelayMs } from './nature-schedule';
 import type { Bird, NatureFrame, Spot, ThunderStrike } from './nature-schedule';
 import { steadyOn } from './steady-on';
 import { renderNatureVoice } from './nature-voices';
@@ -44,6 +45,8 @@ const MADE: readonly string[] = ['owl', 'frog'] satisfies NatureVoice[];
 const isMade = (voice: VoiceId): voice is VoiceId & NatureVoice => MADE.includes(voice);
 /** The birds of the trees that have a recording. */
 const BIRDS = (Object.keys(BIRD_ROW) as Bird[]).filter((bird) => VOICES[bird]);
+/** Those of them that live in an area. */
+const birdsOf = (area: Area | undefined): Bird[] => BIRDS.filter((bird) => livesIn(BIRD_ROW[bird], area));
 /** How a call under way is heard now, from where she stands. */
 type Hears = (frame: NatureFrame) => { level: number; pan: number; highs?: number };
 const FADE = 0.05;
@@ -68,8 +71,8 @@ export class NaturePlayer {
   private readonly thunderWalls: BiquadFilterNode;
   private readonly buffers = new Map<NatureVoice, AudioBuffer>();
   private readonly loops = new Map<'insects' | 'leaves', PlayingVoice>();
-  private readonly birds = new Singers(SONGBIRDS);
-  private readonly owls = new Singers(OWLS);
+  private readonly birds = new Singers(SONGBIRDS, undefined, ({ area }) => birdsOf(area).length > 0);
+  private readonly owls = new Singers(OWLS, undefined, ({ area }) => livesIn('owl', area));
   private readonly frogs = new CallClock();
   /** the calls under way that follow her walk */
   private calling: { playing: Playing; hears: Hears }[] = [];
@@ -180,7 +183,8 @@ export class NaturePlayer {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
       for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
-        const voice = BIRDS[Math.floor(kind * BIRDS.length)]!;
+        const own = birdsOf(tree.area);
+        const voice = own[Math.floor(kind * own.length)]!;
         this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.outdoors);
       }
     }

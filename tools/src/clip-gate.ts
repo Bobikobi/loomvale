@@ -34,10 +34,11 @@
  *                                "as the day gives it: rain at 12:00"), or `studio`, a few words, for a clip with no game page in it.
  *                                A `query` or `url` beside it must agree: sky "clear" needs sky=clear there.
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
- *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), a townsperson on their own stroll
+ *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), its walk under an object held in both hands (`figure-carry`, with `load`), a townsperson on their own stroll
  *                                (`townsperson-<person>`: pace and ground speed held to WALK_PACE in game/src/townwalk.ts, steps a second to the measured walk band), or `none` for a
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
+ *   load                         owed by `figure-carry`: { carries, weight, might, race? }, what made the walk heavy (clip-gate-load.ts)
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
@@ -89,6 +90,7 @@ import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
+import { CARRY, type CarryLoad, carryStepMs, checkCarryLoad } from './clip-gate-load.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
@@ -158,6 +160,8 @@ export interface ClipMeta extends SeenMeta {
   url?: string;
   hold?: string | string[];
   body?: string;
+  /** What a `figure-carry` carried: the object, the whole weight and the figure's might. */
+  load?: CarryLoad;
   elev_deg?: number;
   art_px_scale?: number;
   pace_ms_per_tile?: number;
@@ -319,6 +323,7 @@ export function gamePace(body: string | undefined): { ms: number; source: string
       ? { ms: (TILE_PX * 1000) / stroller.paceArtPxS, source: `${at('game/src/townwalk.ts', 'export const WALK_PACE')}, the person's own stroll` }
       : { why: `no townsperson "${body.slice(TOWNSPERSON.length)}" in ${at('game/src/townwalk.ts', 'export const WALK_PACE')}` };
   }
+  if (body === CARRY) return { ms: carryStepMs(), source: at('content/core/params.json', '"heavy_step_ms"') };
   const gait = gaits[body];
   if (gait !== undefined) return { ms: (TILE_PX * 1000) / gait, source: `content/core/params.json, read as ${at('tools/src/standards/clip-score.ts', 'function pacesFromParams')}` };
   const all = creatures();
@@ -414,6 +419,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     add('ground-speed', positive(meta.ground_speed_art_px_per_s) && near(meta.ground_speed_art_px_per_s, speed, PACE_TOLERANCE), meta.ground_speed_art_px_per_s,
       `${Number(speed.toFixed(2))} art px a second, within ${PACE_TOLERANCE * 100}%`, game.source);
   }
+
+  if (body === CARRY) checks.push(checkCarryLoad(meta.load));
 
   const { poses, cycle_ms: cycle, ground_speed_art_px_per_s: ground } = meta;
   const posesPerS = positive(poses) && positive(cycle) ? (poses * 1000) / cycle : undefined;

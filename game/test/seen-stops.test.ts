@@ -8,6 +8,7 @@
  * The map's shut tiles are held to the drawing at her lowest sole, 44 px under the body's point (SOLE_DRAWN): where a walk from the first waking place comes to stand against one, the arch
  * shut, something drawn lies within 16 px of that sole. A cut thing, a wall, a crown, the drawn water and every foot that stops her are drawn things here; what is painted into the ground
  * picture is not measured. A tile that stops her further from anything is named in STOPS with what holds her there: a tile mended comes off the list, a new one is red.
+ * The step between two open tiles that the map's levels refuse is held to the same bar, and named in STEPS: nothing is shut there, so a walk that looked at shut tiles alone went past it.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,7 +27,7 @@ import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } f
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 import named from '../src/body-ground.json';
-import { bodyGroundOf, denShut } from '../src/body-ground';
+import { type Names, bodyGroundOf, denShut } from '../src/body-ground';
 import { FIGURE_ART_H } from '../src/contact';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
@@ -57,7 +58,7 @@ const PAINTED_IN: readonly string[] = [
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
   'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
   'knoll-cliff', 'knoll-lip', 'terr-slab-north', 'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
-  'west-bank-low', 'west-bank-high',
+  'west-bank-low', 'west-bank-high', 'hall-north-ledge',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -77,6 +78,10 @@ const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.wid
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159). The furthest stop from anything drawn, by tile: 23,13 16.8 px, 24,13 16.8, 23,14 26.2, 24,14 35.9 (27.12)': ['23,13', '24,13', '23,14', '24,14'],
   'the sand past the end of the west bank: the map\'s height step is met there, up to 19 px from the water and further from the bank\'s tip (27.12)': ['8,6'],
+};
+/** Steps between two open tiles (x,y>x,y, the smaller first) the levels refuse further than that from anything measured, by what is drawn there. A step mended comes off. */
+const STEPS: Readonly<Record<string, readonly string[]>> = {
+  'the sand past the end of the west bank, the place of the shut tile 8,6 in STOPS: the same step, met from the open tile over it (28.12)': ['8,6>8,7'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
@@ -145,9 +150,10 @@ test('a line on bare grass is found, and the three heaps as they were are too', 
 });
 
 /**
- * The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within `SEEN` px of her lowest sole.
+ * The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile, and every step between two open tiles, it comes to stand against there with nothing drawn within
+ * `SEEN` px of her lowest sole. `only`: a walk from another place, inside a box (art px).
  */
-function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
+function walked(file: BlocksFile = blocks, names: Names = named, only?: { from: readonly [number, number]; box: readonly [number, number, number, number] }): { bare: string[]; steps: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
   // core content alone: a creator's townsperson is drawn, so the stop at them is seen, and the pinned list does not grow with them
   const b: Bundle = loadCoreBundle();
   const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -155,7 +161,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
   const walkable = makeWalkable(b, true);
   const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
-  const ground = bodyGroundOf(b, walkable);
+  const ground = bodyGroundOf(b, walkable, names);
   const open: Open = (x, y, from) => ground.open(land, x, y, from);
   const footIn = (ref: string): Foot => {
     const info = b.sprites[ref]!;
@@ -166,7 +172,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     return footOf(data, info.w, info.h, 4 / info.density!)!;
   };
   const trees = painted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
+  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(file, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
   const near = new Map<number, Disc[]>();
   const cell = (tx: number, ty: number): number => ty * 1000 + tx;
   for (const d of discs) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
@@ -195,15 +201,17 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   const [W, H] = [b.map.width * 64 / STEP, b.map.height * 64 / STEP];
   const reached = new Uint8Array(W * H);
   const queue: number[] = [];
+  const within = ([x0, y0, x1, y1]: readonly number[], x: number, y: number): boolean => x >= x0! && y >= y0! && x < x1! && y < y1!;
   const visit = (k: number): void => {
-    if (k < 0 || k >= W * H || reached[k] || !free((k % W) * STEP, Math.floor(k / W) * STEP)) return;
+    if (k < 0 || k >= W * H || reached[k] || (only && !within(only.box, (k % W) * STEP, Math.floor(k / W) * STEP)) || !free((k % W) * STEP, Math.floor(k / W) * STEP)) return;
     reached[k] = 1;
     queue.push(k);
   };
-  const { x: sx, y: sy } = b.map.spawn;
-  visit(((sy * 64 + 32) / STEP) * W + (sx * 64 + 32) / STEP);
+  const [sx, sy] = only?.from ?? [b.map.spawn.x * 64 + 32, b.map.spawn.y * 64 + 32];
+  visit((sy / STEP) * W + sx / STEP);
   expect(queue.length, 'the waking place stands free').toBe(1);
   const bare = new Set<string>();
+  const steps = new Set<string>();
   for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
     for (const n of [k - 1, k + 1, k - W, k + W]) visit(n);
     const [x, y] = [(k % W) * STEP, Math.floor(k / W) * STEP];
@@ -211,6 +219,13 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
       const [nx, ny] = [x + dx * STEP, y + dy * STEP];
       if (boxFree(nx, ny, open, [])) continue;
       const span = (at: number, half: number): number[] => [...new Set([Math.floor((at - half + 0.01) / 64), Math.floor((at + half - 0.01) / 64)])];
+      // the step her box would lie over: both tiles open to her, and no way from the one to the other
+      for (const tx of span(nx, BODY_BOX.w / 2)) for (const ty of span(ny, BODY_BOX.h / 2)) for (const [bx, above] of [[tx - 1, ty], [tx, ty - 1]] as const) {
+        const id = `${bx},${above}>${tx},${ty}`;
+        if (steps.has(id) || !span(nx, BODY_BOX.w / 2).includes(bx) || !span(ny, BODY_BOX.h / 2).includes(above)) continue;
+        if (!open(tx, ty, [tx, ty]) || !open(bx, above, [bx, above]) || open(tx, ty, [bx, above])) continue;
+        if (!seen(x, y)) steps.add(id);
+      }
       for (const tx of span(nx, BODY_BOX.w / 2)) for (const ty of span(ny, BODY_BOX.h / 2)) {
         const id = `${tx},${ty}`;
         if (walkable(tx, ty, state.player) || things.has(id) || bare.has(id)) continue;
@@ -224,7 +239,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     }
   }
   const at = (id: string): number => { const [x, y] = id.split(',').map(Number); return y! * 1000 + x!; };
-  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, open, discs };
+  return { bare: [...bare].sort((p, q) => at(p) - at(q)), steps: [...steps].sort(), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, open, discs };
 }
 let ground: ReturnType<typeof walked>;
 beforeAll(() => { ground = walked(); }, 240_000);
@@ -234,6 +249,18 @@ test('no shut tile stops a walk with nothing drawn at the soles but the ones nam
   const named = Object.values(STOPS).flat();
   expect(new Set(named).size, 'a tile is named once').toBe(named.length);
   expect({ bare: now.filter((id) => !named.includes(id)), mended: named.filter((id) => !now.includes(id)) }, 'bare: draw what stops there, or open the tile; mended: take the tile off the list').toEqual({ bare: [], mended: [] });
+});
+
+test('no step between two open tiles stops a walk with nothing drawn at the soles but the ones named, and that list only shrinks', () => {
+  const named = Object.values(STEPS).flat();
+  expect({ bare: ground.steps.filter((id) => !named.includes(id)), mended: named.filter((id) => !ground.steps.includes(id)) }, 'bare: draw what stops there, or give it a line; mended: take the step off the list').toEqual({ bare: [], mended: [] });
+});
+
+test('the south hall\'s north ledge as it was, a step of the map a row of slabs south of the drawn ledge, is found', () => {
+  const was = walked({ ...blocks, lines: lines.filter((l) => l.id !== 'hall-north-ledge') }, { ...named, tiles: [...named.tiles, [13, 29]], cut: named.cut.filter(([x, y]) => !(y === 28 && x! >= 13 && x! <= 18) && !(x === 13 && y === 29)) },
+    { from: [16 * 64 + 32, 27 * 64 + 32], box: [12 * 64, 26 * 64, 22 * 64, 32 * 64] });
+  expect(was.steps.length, was.steps.join(' ')).toBeGreaterThan(2);
+  expect(was.steps.every((id) => /^1[3-8],28>1[3-8],29$/.test(id)), was.steps.join(' ')).toBe(true);
 });
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
@@ -307,7 +334,8 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['35,29', [2216, 1888], [['right', 2288, '35,29'], ['left', 2216, '34,29']]],
   ['35,29', [2272, 1944], [['up', 1872, '35,29'], ['down', 1944, '35,30']]],
   ['13,29', [808, 1888], [['right', 880, '13,29'], ['left', 808, '12,29']]],
-  ['13,29', [868, 1832], [['down', 1904, '13,29'], ['up', 1832, '13,28']]],
+  // up to the foot of the hall's north ledge
+  ['13,29', [881, 1912], [['up', 1870, '13,29'], ['down', 1912, '13,29'], ['left', 824, '12,29']]],
   ['1,10', [152, 672], [['left', 80, '1,10'], ['right', 152, '2,10']]],
   ['1,10', [88, 616], [['down', 688, '1,10'], ['up', 616, '1,9']]],
   ['14,20', [872, 1312], [['right', 944, '14,20'], ['left', 872, '13,20']]],

@@ -16,6 +16,8 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import { beforePiece, behindTrunk } from '../src/contact';
+import { T } from '../src/config';
+import { FIRE_LOOKS } from '../src/fires';
 import { drawingAt, emptyOf } from '../src/nodedrawing';
 import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
@@ -144,9 +146,11 @@ function kitThings(b: Bundle): Thing[] {
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
-    const bottom = (p.y + (p.h ?? 1)) * ART_PX - TOP;
+    const look = FIRE_LOOKS[p.sprite];
+    const bottom = (p.y + (p.h ?? 1)) * ART_PX - TOP + (look?.dy ?? 0) * (ART_PX / T);
+    const cx = (p.x + (p.w ?? 1) / 2 - 1) * ART_PX + (look?.dx ?? 0) * (ART_PX / T);
     return [{
-      id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round((p.x + (p.w ?? 1) / 2 - 1) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
+      id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round(cx - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
       footAt: () => undefined,
       solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor(px / f.scale)) * 4 + 3]! >= 128,
       row: () => bottom,

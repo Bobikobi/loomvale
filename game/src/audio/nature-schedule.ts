@@ -1,11 +1,17 @@
+import type { Area } from './areas';
 import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
 import { FULL_RAIN } from '../air';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
-/** The birds in the trees, and how far each carries. A kind sings once it has an approved recording (recorded.ts `VOICES`). */
+/** The birds in the trees, and the row that says how far each carries and in which areas it lives. A kind sings once it has an approved recording (recorded.ts `VOICES`); an area where none has is still. */
 export const BIRD_ROW = { songbird: 'songbird', dove: 'dove', woodpecker: 'woodpecker' } as const satisfies Record<string, DistanceId>;
 export type Bird = keyof typeof BIRD_ROW;
+/** Whether what sounds by this row lives in the area. */
+export const livesIn = (id: DistanceId, area: Area | undefined): boolean => {
+  const { areas }: SoundRow = DISTANCES[id];
+  return area !== undefined && (areas === undefined || areas.includes(area));
+};
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
@@ -39,6 +45,8 @@ export interface NearbyGround {
 export interface Spot {
   x: number;
   y: number;
+  /** the area it stands in, for a tree: which birds live there */
+  area?: Area;
 }
 
 export interface NatureFrame {

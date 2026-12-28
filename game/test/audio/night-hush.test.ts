@@ -13,7 +13,7 @@ import { nearestHunter, telegraphOf, type Threat } from '../../src/telegraph';
 const LOOK = 250;
 
 /** The land's one tree, one list as in the game: a new list is a new land, and its owl would wait afresh at every look. */
-const TREES = [{ x: FROG_SHY + 6, y: 5 }];
+const TREES = [{ x: FROG_SHY + 6, y: 5, area: 'wood' as const }];
 /** A look at the night, `x` tiles from the water on a straight bank. */
 const look = (tick: number, x: number, hunter = Infinity): NatureFrame => ({
   seed: 7, tick, minute: 22 * 60, sunrise: SUNRISE, cover: 0, meadow: { distance: 0, pan: 0 }, trees: TREES,
