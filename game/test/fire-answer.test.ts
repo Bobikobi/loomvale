@@ -6,7 +6,7 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
-import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadPiece, stepSmokeThread } from '../src/fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadInk, smokeThreadPiece, stepSmokeThread } from '../src/fire-answer';
 import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
@@ -587,6 +587,12 @@ describe('the scene’s fire response', () => {
     expect(draw(10300).length).toBeLessThanOrEqual(cold.rate.cap);
     expect(step(10600)?.thread).toMatchObject({ gain: 0, hot: 1 });
     expect(fire.smoke.maxAliveParticles).toBe(cold.rate.cap);
+  });
+
+  it('stays dark at night, when no fire is left to light it', () => {
+    const grey = (ink: number) => ((ink >> 16) + ((ink >> 8) & 255) + (ink & 255)) / 3;
+    for (let darkness = 0; darkness <= 1; darkness += 0.05) expect(grey(smokeThreadInk(darkness)), `darkness ${darkness.toFixed(2)}`).toBeLessThan(128);
+    expect(grey(smokeThreadInk(1))).toBeGreaterThanOrEqual(grey(smokeThreadInk(0)));
   });
 
   it('bends from the ring without jumping when the wind changes', () => {

@@ -134,9 +134,10 @@ const SMOKE_THREAD_LOOK = {
   // Rain shortens and narrows the thread at full strength.
   rainHeight: 0.28,
   rainWidth: 0.19,
-  // Cool ink in daylight and the texture's pale grey at night.
+  // Cool ink in daylight, a little paler at night: the fire is out, so nothing lights the thread, and the texture's own pale grey stood there like a lamp
+  // (29.12: 146 of 255 over ground at 28).
   dayInk: 0x535c69,
-  nightInk: 0xffffff,
+  nightInk: 0x636b78,
   // Sway period in ms, phase lag up the thread, and reach in world px.
   swayMs: 4200,
   swayLag: 1.7,
