@@ -37,7 +37,10 @@ import {
   makeWalkable,
   minuteOfDay,
   npcTile,
+  clearedKeys,
+  nextStage,
   placedAt,
+  stageRect,
   predatorAt,
   resourceKind,
   resourceOf,
@@ -168,6 +171,7 @@ import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
+import { onUnfinishedWay } from '../unfinished-way';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -189,7 +193,7 @@ import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, besideNow, besideStand, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
-import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame } from '../work';
+import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP } from '../work';
 import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -299,6 +303,8 @@ interface Auto {
   /** the thing is on the player's own tile, so any direction held is a step away */
   underfoot: boolean;
   onDone?: () => void;
+  /** the place this work opens (`restore.work`); `node` is then its restore id, and `spot` the tile of the thing being broken now */
+  place?: { id: string; spot: { x: number; y: number } };
 }
 
 interface SignSpot {
@@ -1055,6 +1061,8 @@ export class WorldScene extends Phaser.Scene {
   private swing?: { key: string; at: number; stopMs: number; colour: number };
   private streakGfx?: Phaser.GameObjects.Graphics;
   private readonly fists = new Map<string, number>();
+  /** until when a blow that moves nothing plays (`tryInVain`) */
+  private tryingUntil = 0;
   /** the ground a drawn wolf runs on, and the mends and camp it was worked out for */
   private wolfGround: { key: string; walk: (x: number, y: number) => boolean } | undefined;
   /** the music's state asked for last (audio/state.ts) */
@@ -1106,7 +1114,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
-    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
+    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround, undefined, () => this.session?.state.player) : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -3730,7 +3738,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.setVisible(true);
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
-    app.painted?.placesRestored(session.state.player.restored);
+    app.painted?.placesRestored(clearedKeys(this.b.restores, session.state.player));
     // the walker's outline of the land's round feet is made here, before the waking fade, never in a walking frame: tens of milliseconds, once for a land's feet
     if (this.kitFeet) this.body.learn(this.kitFeet(session, app.painted?.trunkDiscs));
     this.stepOutOfBlocks(session);
@@ -4447,7 +4455,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
-    app.painted?.placesRestored(p.restored);
+    app.painted?.placesRestored(clearedKeys(this.b.restores, p));
     app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire' && !this.ringFires.has(id)));
     const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, img] of this.campArt) {
@@ -5707,8 +5715,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const entered = !this.inside.has(slot.id);
       this.inside.add(slot.id);
-      // an area counts once; a slot an open riddle names is tried on every entry, by day or by night (P-2)
-      if ((slot.kind === 'area' && !s.state.player.visited.includes(slot.id)) || (entered && riddles.has(slot.id))) {
+      // an area counts once, and one on a way the player still clears only when that way is open; a slot an open riddle names is tried on every entry, by day or by night (P-2)
+      if ((slot.kind === 'area' && !s.state.player.visited.includes(slot.id) && !onUnfinishedWay(this.b, s.state.player, slot)) || (entered && riddles.has(slot.id))) {
         s.act({ t: 'visit', slot: slot.id, at: [x, y] });
       }
       if (slot.kind === 'ruin' && !this.hinted.has(slot.id)) {
@@ -6384,9 +6392,12 @@ export class WorldScene extends Phaser.Scene {
 
   private faceNode(s: GameSession, nodeId: string): void {
     const inst = placedAt(this.b, nodeId);
-    if (!inst) return;
-    const dx = inst.x - s.pos[0];
-    const dy = inst.y - s.pos[1];
+    if (inst) this.faceTile(s, inst);
+  }
+
+  private faceTile(s: GameSession, at: { x: number; y: number }): void {
+    const dx = at.x - s.pos[0];
+    const dy = at.y - s.pos[1];
     if (dx === 0 && dy === 0) return;
     const dir: Dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
     s.facing = dir;
@@ -6865,7 +6876,7 @@ export class WorldScene extends Phaser.Scene {
   /** The ground a drawn wolf runs on (`huntGround`), worked out again only when a mend or the camp changes it. */
   private huntWalk(s: GameSession): (x: number, y: number) => boolean {
     const p = s.state.player;
-    const key = `${p.restored.join()}|${p.camp.join()}`;
+    const key = `${p.restored.join()}|${p.camp.join()}|${p.quarried ? Object.entries(p.quarried).join() : ''}`;
     if (this.wolfGround?.key !== key) this.wolfGround = { key, walk: huntGround(this.b, s.state, this.walkable) };
     return this.wolfGround.walk;
   }
@@ -7833,6 +7844,99 @@ export class WorldScene extends Phaser.Scene {
     this.beginUnit(this.auto, busy.tool);
   }
 
+  /**
+   * Work that opens a place (`restore.work`): one press, then the same loop as a node's, a unit for each thing in the way.
+   * At the hour it does not give, the figure tries once, nothing moves, and the place's own line says why.
+   */
+  async startClearing(id: string): Promise<void> {
+    const s = this.session;
+    const work = this.b.restores[id]?.work;
+    if (!s || !work) return;
+    if (this.auto) {
+      if (this.auto.node === id) return;
+      this.dropWork();
+    }
+    const spot = this.clearingSpot(s, id);
+    if (!spot) return;
+    const action: Action = { t: 'restore', restore: id, at: s.pos };
+    const unit = work.stages.length - this.stonesLeft(s, id);
+    const res = await s.act(action);
+    if (!res.ok) return res.error === work.when?.shut ? this.tryInVain(s, spot, res.error) : app.ui.toast(res.error, 'bad');
+    const busy = res.events.find((e) => e.e === 'busy');
+    if (!busy || busy.e !== 'busy') return;
+    this.faceTile(s, spot);
+    this.auto = { node: id, kind: work.kind, action, start: s.tick, ms: busy.ms, hits: 0, unit, units: work.stages.length, facing: s.facing, underfoot: false, pending: false, place: { id, spot } };
+    this.beginUnit(this.auto, busy.tool);
+  }
+
+  /** How many things still stand in the way of a place opened by work. */
+  private stonesLeft(s: GameSession, id: string): number {
+    const { restored, quarried } = s.state.player;
+    if (restored.includes(id)) return 0;
+    const [first, last] = quarried?.[id] ?? [0, 0];
+    return (this.b.restores[id]?.work?.stages.length ?? 0) - first - last;
+  }
+
+  /** The tile of the thing that goes next for a player standing here, the kernel's own choice: the one of its tiles nearest them. Undefined when nothing stands. */
+  private clearingSpot(s: GameSession, id: string): { x: number; y: number } | undefined {
+    const r = this.b.restores[id];
+    const slot = r && findSlot(this.b.map, r.place.slot);
+    const next = slot && nextStage(r, slot, s.state.player.quarried?.[id], s.pos);
+    if (!next || s.state.player.restored.includes(id)) return undefined;
+    const at = stageRect(slot, next.stage);
+    return { x: Math.min(Math.max(s.pos[0], at.x), at.x + at.w - 1), y: Math.min(Math.max(s.pos[1], at.y), at.y + at.h - 1) };
+  }
+
+  /** One blow that moves nothing: the arm lands, the stone sounds dull, a little dust falls, and the line says why. A second press while it plays is the same try. */
+  private tryInVain(s: GameSession, spot: { x: number; y: number }, why: string): void {
+    if (this.time.now < this.tryingUntil) return;
+    this.tryingUntil = this.time.now + SWING_MS;
+    sound.near('pick');
+    this.faceTile(s, spot);
+    if (!this.playClip(VERB_OF_AUTO.mine, SWING_MS)) this.faceFrame();
+    this.time.delayedCall(Math.round(SWING_MS * WIND_UP), () => {
+      if (this.session !== s) return;
+      const x = (spot.x + 0.5) * T;
+      const y = (spot.y + 0.6) * T;
+      sound.sfx('pick', { heard: this.heardAt(x, y, 'self') });
+      this.burst('fx-dust', x, y, 3);
+      app.ui.toast(why);
+    });
+  }
+
+  /** Whether a step onto the ground already opened in a place brings the player nearer to what goes next. Never beside it, and never where the stones between them still shut the ground. */
+  private nearerInside(s: GameSession, id: string, spot: { x: number; y: number }): boolean {
+    const slot = findSlot(this.b.map, this.b.restores[id]!.place.slot);
+    const far = (x: number, y: number): number => Math.max(Math.abs(spot.x - x), Math.abs(spot.y - y));
+    const [px, py] = s.pos;
+    if (!slot || far(px, py) <= 1) return false;
+    for (let y = py - 1; y <= py + 1; y++) {
+      for (let x = px - 1; x <= px + 1; x++) {
+        if (inRect(x, y, slot) && far(x, y) < far(px, py) && this.walkGround(x, y, s.state.player)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether the work under way has more of its thing left to take. */
+  private workLeft(s: GameSession, w: Auto): boolean {
+    return w.place ? this.stonesLeft(s, w.place.id) > 0 : this.ready(s, w.node);
+  }
+
+  /** Where the work lands: the thing being broken in a place, else the node or spot itself. */
+  private workSpot(w: Auto): { x: number; y: number } | undefined {
+    return w.place?.spot ?? placedAt(this.b, w.node);
+  }
+
+  /** What a place says on the first blow ever struck there, once (`restore.work.start`). */
+  private firstBlow(s: GameSession, id: string): void {
+    const line = this.b.restores[id]?.work?.start;
+    const said = `${id}!start`;
+    if (line === undefined || s.heard.has(said)) return;
+    s.hear(said);
+    app.ui.toast(line);
+  }
+
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
@@ -7883,6 +7987,7 @@ export class WorldScene extends Phaser.Scene {
     const beat = beatAt(elapsed, w.ms);
     this.workFrame(beat.down);
     if (blowsDue(beat) > w.hits) {
+      if (w.place && w.unit === 0 && w.hits === 0) this.firstBlow(s, w.place.id);
       w.hits = blowsDue(beat);
       this.blow(w, (w.unit + beat.progress) / w.units);
     }
@@ -7902,8 +8007,16 @@ export class WorldScene extends Phaser.Scene {
       const spot = placedAt(this.b, w.node);
       if (spot) this.playMoment({ id: 'fish-catch', at: { on: 'tile', tile: [spot.x, spot.y] } });
     }
+    // a thing broken out of a place's way goes from the picture here, as its unit ends and before the next begins
+    if (w.place) {
+      this.breakStone(w.place.spot);
+      this.refresh();
+    }
+    const spot = w.place && this.clearingSpot(s, w.place.id);
+    // where the ground opened behind what went, the next thing is reached by a step and a press, never from afar
+    const beyond = w.place !== undefined && spot !== undefined && this.nearerInside(s, w.place.id, spot);
     w.pending = true;
-    const next = await nextUnit({ ready: () => this.ready(s, w.node), act: (a) => s.act(a) }, w.action, leaving);
+    const next = await nextUnit({ ready: () => this.workLeft(s, w), act: (a) => s.act(a) }, w.action, leaving || beyond);
     w.pending = false;
     // the work was dropped or the player fell while the answer was on its way
     if (this.auto !== w) return;
@@ -7912,6 +8025,7 @@ export class WorldScene extends Phaser.Scene {
       return this.finishWork(s, w, next.kind === 'out');
     }
     w.unit += 1;
+    if (w.place && spot) w.place.spot = spot;
     w.start = s.tick;
     w.ms = next.ms;
     w.hits = 0;
@@ -7921,7 +8035,8 @@ export class WorldScene extends Phaser.Scene {
   /** Walked away, or something opened: the unit under way is dropped as if it had not begun; the ones before it stay. */
   private stopWork(s: GameSession, w: Auto): void {
     this.endWork(w);
-    s.cancelWork();
+    // with an account the server has made the step already: what went is gone from the picture too
+    if (!s.cancelWork() && w.place) this.refresh();
     this.faceFrame();
   }
 
@@ -7952,10 +8067,11 @@ export class WorldScene extends Phaser.Scene {
     // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
     if (img) ghost?.setDepth(Math.max(row, img.depth) + 0.01);
     this.faceFrame();
-    if (!out) return;
+    // a place's last thing broke as its unit ended (`nextUnit`)
+    if (!out || w.place) return;
     const inst = placedAt(this.b, w.node)!;
     if (ghost) this.fall(ghost, w.facing, w.node);
-    else if (w.kind === 'mine') this.breakStone(w.node);
+    else if (w.kind === 'mine') this.breakStone(inst);
     else if (w.kind === 'dig') this.burst('fx-dirt', (inst.x + 0.5) * T, (inst.y + 0.6) * T, 8);
     else if (w.kind === 'pick') this.burst('fx-leaf', (inst.x + 0.5) * T, (inst.y + 0.5) * T, 5);
     w.onDone?.();
@@ -7963,7 +8079,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** One blow: the arm lands, the thing sounds, shakes and throws bits; a tree leans a little more each time. */
   private blow(w: Auto, progress: number): void {
-    const inst = placedAt(this.b, w.node);
+    const inst = this.workSpot(w);
     if (!inst) return;
     const x = inst.x * T + T / 2;
     const y = inst.y * T + T * 0.6;
@@ -7999,8 +8115,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The last blow splits the stone: a sharp crack, chips and dust thrown wide, and a small jolt as a tree's fall has. */
-  private breakStone(id: string): void {
-    const inst = placedAt(this.b, id)!;
+  private breakStone(inst: { x: number; y: number }): void {
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
     sound.sfx('stone-split', { heard: this.heardAt(x, y, 'self') });
@@ -8939,6 +9054,11 @@ export class WorldScene extends Phaser.Scene {
       if (!slot || !inRect(x, y, slot) || p.restored.includes(id)) continue;
       // a restore with no inputs opens only as a quest's reward: nothing to mend by hand. The bridge is whole from the wake, so it offers nothing; the others (the arch) keep their hint
       if (id === 'core/old-bridge') continue;
+      if (r.work) {
+        // only the stones offer the work: the open ground before them, and the ground behind it, is walked
+        if (this.walkGround(x, y, p)) continue;
+        return { label: 'Clear the fallen stones', run: () => app.ui.restore(id), tile };
+      }
       return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile };
     }
     // a fire takes wood from beside it, where Build and Mend are offered

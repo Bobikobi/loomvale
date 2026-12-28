@@ -25,7 +25,7 @@ export interface BlockLine {
   front?: number;
   /** false for a wall no jump goes over, where the tiles on its two sides are joined by a stair and the kernel would let one pass */
   jump?: false;
-  /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
+  /** a restore's id, or one thing in the way of a place opened by work ("<restore id>#<stage id>", restore.work): the thing stands until that place is restored or that thing is gone, then the line and the painted pieces named in `pieces` go together */
   until?: string;
   /** the ids of the painted pieces (painted-pieces.ts) that are this thing's drawing, for a line with `until` */
   pieces?: string[];
@@ -40,16 +40,21 @@ export interface BlocksFile {
 
 export const BLOCK_RADIUS = 4;
 
+/** Whether a line's thing has gone: its place is restored, or it was broken out of the way of a place still shut. `gone` holds the ids of both (`clearedKeys`). */
+function wentWith(l: BlockLine, gone: readonly string[]): boolean {
+  return l.until !== undefined && (gone.includes(l.until) || gone.includes(l.until.split('#', 1)[0]!));
+}
+
 /** The file as it holds once these places are restored: a thing that stood only until one of them is gone from it. */
 export function standingBlocks(file: BlocksFile | undefined, restored: readonly string[]): BlocksFile | undefined {
-  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => l.until !== undefined && restored.includes(l.until))) return file;
-  return { ...file, lines: file.lines.filter((l) => l.until === undefined || !restored.includes(l.until)) };
+  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => wentWith(l, restored))) return file;
+  return { ...file, lines: file.lines.filter((l) => !wentWith(l, restored)) };
 }
 
 /** The ids of the painted pieces that went with the lines `standingBlocks` leaves out. */
 export function clearedPieces(file: BlocksFile | undefined, restored: readonly string[]): string[] {
   if (!file || !Array.isArray(file.lines)) return [];
-  return file.lines.flatMap((l) => (l.until !== undefined && restored.includes(l.until) ? (l.pieces ?? []) : []));
+  return file.lines.flatMap((l) => (wentWith(l, restored) ? (l.pieces ?? []) : []));
 }
 
 /** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */

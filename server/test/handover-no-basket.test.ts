@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { KERNEL_VERSION, NO_BASKET_KERNEL, widenSeed, type Bundle } from '@game/kernel';
+import { NO_BASKET_KERNEL, widenSeed, type Bundle } from '@game/kernel';
 import { takeOpening } from '../src/handover.js';
 import { crossesReplayBreak } from '../src/ledger.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -30,7 +30,7 @@ describe('a log from before the basket left', () => {
   });
 
   test('an account stored on the kernel before crosses a replay break', () => {
-    expect(crossesReplayBreak('0.66.0', KERNEL_VERSION)).toBe(true);
-    expect(crossesReplayBreak(NO_BASKET_KERNEL, KERNEL_VERSION)).toBe(false);
+    expect(crossesReplayBreak('0.66.0', NO_BASKET_KERNEL)).toBe(true);
+    expect(crossesReplayBreak(NO_BASKET_KERNEL, NO_BASKET_KERNEL)).toBe(false);
   });
 });

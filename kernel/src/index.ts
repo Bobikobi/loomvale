@@ -17,6 +17,7 @@ export * from './stones';
 export * from './load';
 export * from './num';
 export * from './patch';
+export * from './quarried';
 export * from './reactions';
 export * from './sky';
 export * from './relocate';

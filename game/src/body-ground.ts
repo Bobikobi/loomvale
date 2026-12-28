@@ -13,8 +13,11 @@
  *
  * `cut` may name an open tile too, one whose picture holds ground of two heights (a bank drawn on a slant): it belongs to its own height and to the height beside it, and the drawn feet
  * along the bank keep the two apart. Its own sides are split by the map's levels, since the stairs near by join the two by a few steps. A stair tile is stood on from it and is on no side.
+ *
+ * A named tile of a way the player clears (24,15 under the broken arch) is this ground only while the map shuts it: once its stones have gone she walks on it from every side, as on any
+ * open tile, and is told on it.
  */
-import { type Bundle, type Hazard, hazardsOf, isGap, levelAt, stepRuleFor, type makeWalkable, windowOpen } from '@game/kernel';
+import { type Bundle, type Hazard, type WorldView, hazardsOf, isGap, levelAt, stepRuleFor, type makeWalkable, windowOpen } from '@game/kernel';
 
 import named from './body-ground.json';
 import { ART_PX, BODY_BOX, type Disc, type Open, segmentFree } from './walking';
@@ -63,8 +66,11 @@ export interface Names {
 
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
 
-/** The body's ground of a land. The slot of a restored way (a bridge) is not beside any: from the water at its side the parapet stops her, or she slides along it. */
-export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, names: Names = named): BodyGround {
+/**
+ * The body's ground of a land. The slot of a restored way (a bridge) is not beside any: from the water at its side the parapet stops her, or she slides along it.
+ * `view`: the player as they stand now, asked for a named tile of such a way alone; without one no way is open.
+ */
+export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, names: Names = named, view?: () => WorldView | undefined): BodyGround {
   const { width, height } = b.map;
   const bare = { restored: [], camp: [] };
   const step = stepRuleFor(b);
@@ -227,15 +233,22 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     return both[0];
   };
+  /** the named tiles of a way the player opens, and whether one is open now: then the map's own rule holds there */
+  const onWays = new Set(ground.filter(([x, y]) => onWay(x, y)).map(([x, y]) => key(x, y)));
+  const opened = (x: number, y: number): boolean => {
+    if (!onWays.has(key(x, y))) return false;
+    const now = view?.();
+    return now !== undefined && walkable(x, y, now);
+  };
   return {
     beside: (x, y) => rings.get(key(x, y)),
     holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(leansFrom.get(key(x, y)) ?? [])].some((t) => same(t, at)),
     den: (x, y) => dens.get(key(x, y)),
     open: (walk, x, y, from) => {
-      const into = doors.get(key(x, y));
+      const into = opened(x, y) ? undefined : doors.get(key(x, y));
       const deck = over.get(key(x, y));
       if (into) return into.has(key(from[0], from[1])) && (!open2.has(key(x, y)) || walk(x, y, [x, y])) && (!deck || walk(deck[0], deck[1], deck));
-      const out = doors.get(key(from[0], from[1]));
+      const out = opened(from[0], from[1]) ? undefined : doors.get(key(from[0], from[1]));
       return out ? out.has(key(x, y)) && walk(x, y, [x, y]) : walk(x, y, from);
     },
     told: (x, y, at) => {
@@ -251,7 +264,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
         return same(to, at) || (deck.some((t) => same(t, at)) && off(x, y, at) <= off(x, y, to) + KEEP) ? [] : [to];
       }
       // open tiles with no way onto them: one who stands there by the kernel (a jump, an old save) walks among them as told
-      const own = land(tile[0], tile[1]) && !open2.has(key(tile[0], tile[1])) && way(at, tile, NEAR) !== undefined;
+      const own = opened(tile[0], tile[1]) || (land(tile[0], tile[1]) && !open2.has(key(tile[0], tile[1])) && way(at, tile, NEAR) !== undefined);
       const ring = own ? undefined : (sideOf(key(tile[0], tile[1]), at) ?? rings.get(key(tile[0], tile[1])));
       if (ring) {
         to = ring[0]!;
