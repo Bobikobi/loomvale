@@ -8,7 +8,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); BASE = os.path.join(HERE, '../../../../game/painted/valley-v1.woods')
 KIND = 'props/low_pine'      # its relief is leaves with no dome (tools/src/kit/normals.ts), as the painting's own pieces have
 # the drawing, where its foot stands (scene px) and the trunk's radius; one of each: a shape this plain to know stands once in the valley (the owner's rule of 07.12)
-SET = [('spreading', 432, 848, 12), ('layered', 1108, 1252, 12), ('narrow', 1576, 1304, 12)]
+SET = [('spreading', 360, 735, 12), ('layered', 1108, 1252, 12), ('narrow', 1576, 1304, 12)]
 SHEET_W = 1024
 
 data = json.load(open(BASE + '.json')); old = np.array(Image.open(BASE + '.png').convert('RGBA'))
