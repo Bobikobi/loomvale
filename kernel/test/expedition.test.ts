@@ -56,7 +56,9 @@ function world(): Bundle {
     { id: CLIMAX, kind: 'ruin', x: 8, y: 8, w: 1, h: 1 },
     { id: SPOT, kind: 'ruin', x: SPOT_TILE[0], y: SPOT_TILE[1], w: 1, h: 1 },
   ];
-  const source = b.quests['core/the-night-arch']!;
+  const arch = b.quests['core/the-night-arch']!;
+  // its riddle alone: the stones cleared after it lie outside the place
+  const source = { ...arch, steps: arch.steps.filter((st) => st.kind === 'riddle') };
   b.quests[QUESTS[0]] = {
     ...source,
     id: QUESTS[0],

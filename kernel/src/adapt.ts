@@ -101,6 +101,17 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   }
   p.tries = keepKeys(p.tries, bundle.recipes);
   p.restored = p.restored.filter((id) => id in bundle.restores);
+  // a place half opened by work keeps what is gone; one thing at least still stands, so the last blow is always the player's own
+  if (p.quarried) {
+    const kept = Object.entries(p.quarried).flatMap(([id, [first, last]]): [string, [number, number]][] => {
+      const stands = (bundle.restores[id]?.work?.stages.length ?? 0) - 1;
+      if (stands < 1 || p.restored.includes(id)) return [];
+      const head = Math.min(first, stands);
+      return [[id, [head, Math.min(last, stands - head)]]];
+    });
+    if (kept.length > 0) p.quarried = Object.fromEntries(kept);
+    else delete p.quarried;
+  }
   p.camp = p.camp.filter((id) => id in bundle.camps);
   p.visited = p.visited.filter((id) => bundle.map.slots.some((s) => s.id === id));
   // a place that left the map is no place any more: it is neither seen nor counted (G63, G66)

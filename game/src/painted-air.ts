@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SPECK_PX, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SPECK_PX, WIND_DRIFT, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -78,6 +78,8 @@ export interface AirNow {
   wet?: number;
   /** how much of the morning haze is in the air, 0 to 1 (morning-haze.ts): its specks fade with it */
   haze?: number;
+  /** the live wind's strength and side (wind.ts blowInto); the valley's own when left out */
+  push?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
 }
@@ -489,7 +491,7 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0 }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, push = 1 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
@@ -503,11 +505,11 @@ export class PaintedAir {
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
-    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
+    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet, push);
   }
 
   /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
-  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0): void {
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0, push = 1): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
     if (!zones) {
@@ -516,7 +518,7 @@ export class PaintedAir {
     }
     this.bodyZones = zones;
     // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
-    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
+    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick, spec === LEAF ? WIND_DRIFT.leaf * (push - 1) : 0);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = this.bodyNow;

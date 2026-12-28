@@ -11,6 +11,7 @@
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
+ * When `compare.about` proves the shipped walk, `foot-slip` reports a missing stride as INFO after `step-slip` passes, and `foot-hold` reports the byte-for-byte shipped sheet's reading as INFO held to today's game.
  * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
  * `drawing-blink` and `step-change` are read, and such a walk may show up to 60; without it, or seen from another side, 30 stays the most. See `clip-gate-many.ts`.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
@@ -389,7 +390,7 @@ const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: 
   body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
 
 /** The checks that read the meta alone. */
-export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}): Check[] {
+export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}, shippedStepsPassed = false): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => void checks.push({ id, pass, value: value ?? 'missing', bar, source });
@@ -475,6 +476,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else if (meta.stride_art_px === undefined && shippedStepsPassed && !viewError && (view === undefined || view === 'side')) {
+    checks.push({ id: 'foot-slip', pass: true, info: true, value: 'missing',
+      bar: 'The compare line proved the shipped walk and step-slip passed from the frames, so a missing stride is informational.',
+      source: 'the ruling of 2026-12-28 (DECISIONS)' });
+  }
   else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
@@ -1055,8 +1061,12 @@ export function main(argv: string[]): number {
   const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
+  const feet = !derived && (stepped || steps.sheet || body?.startsWith('figure-'))
+    ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : [];
+  const shippedStepsPassed = today !== undefined && feet.some((c) => c.id === 'step-slip' && c.pass);
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }, shippedStepsPassed),
+    ...feet, ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
     ...compared, ...checkClip(info, meta?.kind), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);

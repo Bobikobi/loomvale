@@ -1092,6 +1092,13 @@ export function confirmRestore(ui: UI, restoreId: string): void {
   const b = app.bundle;
   const r = b.restores[restoreId];
   if (!s || !r) return;
+  if (r.work) {
+    // a page with no work loop of its own (the 3D valley): one press takes one thing out of the way
+    void Promise.resolve(s.act({ t: 'restore', restore: restoreId, at: s.pos })).then((res) => {
+      if (!res.ok) ui.toast(res.error, 'bad');
+    });
+    return;
+  }
   if (r.inputs.length === 0) {
     // nothing to bring: it opens only as a quest's reward
     void say(ui, r.title, [restoreHint(b, shownOf(s), restoreId, s.tick)], []);

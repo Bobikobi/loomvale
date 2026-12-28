@@ -57,7 +57,7 @@ export function tallyStep(b: Bundle, before: State, after: State): void {
   const q = before.player;
   if (q.race === '') return;
   const found = [...fresh(p.journal, q.journal), ...fresh(p.explored, q.explored)];
-  // a place a quest's reward opens (no inputs: the whole bridge) is not something the day built
+  // a place with no inputs is not something the day built: a quest's reward opened it (the whole bridge), or the player cleared the stones out of its way (the arch)
   const built = [...fresh(p.restored, q.restored).filter((id) => (b.restores[id]?.inputs.length ?? 1) > 0), ...fresh(p.camp, q.camp)];
   const learned = [...fresh(p.recipes, q.recipes), ...fresh(p.nodes, q.nodes)];
   if (found.length + built.length + learned.length === 0) return;
