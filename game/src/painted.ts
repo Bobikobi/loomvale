@@ -1433,6 +1433,8 @@ export class PaintedMount {
   private bladesLoad?: BladesLoad;
   /** the wave of wind one can see over the meadow (grass-trial.ts, a trial): absent unless the address asks */
   grassWave?: GrassTrial['wave'];
+  /** the share of the wind's lean the meadow keeps (grass-trial.ts, a trial): absent unless the address asks */
+  grassLean?: GrassTrial['lean'];
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
@@ -1645,6 +1647,7 @@ export class PaintedMount {
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
       wind: () => this.wind,
       wave: this.grassWave,
+      lean: this.grassLean,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
     });
@@ -7712,6 +7715,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const trial = grassTrialOf(search);
   setDeep(trial.deep);
   mount.grassWave = trial.wave;
+  mount.grassLean = trial.lean;
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;

@@ -1,7 +1,7 @@
 /**
  * The valley's patches of deep grass, which hide a figure's feet (the owner's yes, 23.12: `decisions/2026-12-23-deep-grass-patches.md`; `?deepgrass=0` takes them out, `all` fills the whole meadow, a
  * measure's), and one trial, off unless the address asks: a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
- * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
+ * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still; `&grasslean=0.6` scales how far the wind leans a thread, with the wave or without). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
  */
 import { hash, vnoise } from './painted-blades-core';
 
@@ -18,6 +18,8 @@ export type Deep = 'off' | 'places' | 'all';
 export interface GrassTrial {
   deep: Deep;
   wave?: { rest: number; tone: number; at?: number };
+  /** the share of the wind's lean the threads keep, 0 to 1; absent, the whole of it */
+  lean?: number;
 }
 
 /** On the way of the first quests, in open meadow no tree's crown covers, clear of the road, the camp's slot and every item: from the axe down the west bank, from the camp to the road, and from the camp to the logs and herbs in the south-east. */
@@ -209,8 +211,10 @@ export function grassTrialOf(search: string): GrassTrial {
   const w = q.get('grasswave');
   const tone = Number(q.get('grasstone') ?? 0);
   const at = Number(q.get('grassat') ?? NaN);
+  const lean = Number(q.get('grasslean') || NaN);
   return {
     deep: d === '0' ? 'off' : d === 'all' ? 'all' : 'places',
+    ...(Number.isFinite(lean) ? { lean: Math.max(0, Math.min(1, lean)) } : {}),
     ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0, ...(Number.isFinite(at) ? { at } : {}) } } : {}),
   };
 }

@@ -15,6 +15,9 @@ describe('the deep patches are in the game, the wave is off unless the address a
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
     expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
     expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
+    expect(grassTrialOf('?grasslean=0.6').lean).toBe(0.6);
+    expect(grassTrialOf('?grasswave=rest&grasslean=3').lean).toBe(1);
+    for (const none of ['', '?grasslean=', '?grasslean=much']) expect(grassTrialOf(none)).not.toHaveProperty('lean');
   });
 
   it('off, no blade is taller than the tall grass and no place is deep', () => {
@@ -91,10 +94,10 @@ describe('the deep patches', () => {
 });
 
 /** The shader's sum of rows (VERT_LEAN) for a blade at (x, y) with its own number, in lean steps; then how well the meadow's lean, averaged over patches of 8 px as the clip was read, is one plane wave. */
-function steps(rows: readonly (readonly [number, number, number])[], speed: number, way: { x: number; y: number }, lag: number, sway: number, x: number, y: number, own: number, t: number): number {
+function steps(rows: readonly (readonly [number, number, number])[], speed: number, way: { x: number; y: number }, lag: number, sway: number, x: number, y: number, own: number, t: number, share = 1): number {
   const u = (x * way.x + y * way.y) / speed;
   const g = rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * (t - u - own * lag)) / period + phase), 0);
-  return Math.floor(Math.max(-2, Math.min(2, 2 * (0.3 + 0.62 * g + sway * Math.sin((2.1 + own) * t + own * 6.283)))) + 0.5);
+  return Math.floor(Math.max(-2, Math.min(2, 2 * share * (0.3 + 0.62 * g + sway * Math.sin((2.1 + own) * t + own * 6.283)))) + 0.5);
 }
 
 function planeFit(of: (x: number, y: number, own: number, t: number) => number, period: number): number {
@@ -240,6 +243,17 @@ describe('the wave of wind', () => {
     expect(most(-1.1, 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
     expect(most(WAVE_REST / 2 - 0.6, WAVE_REST / 2 + 0.6)).toBeLessThan(WAVE.amp * 0.08);
     expect(most(WAVE_REST - 1.1, WAVE_REST + 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
+  });
+
+  it('leans a thread as far as today\'s gust does, and at `grasslean=0.6` only between upright and one step', () => {
+    const reached = (rows: readonly (readonly [number, number, number])[], lag: number, sway: number, share: number): number[] => {
+      const seen = new Set<number>();
+      for (let t = 0; t < 40; t += 0.05) for (let k = 0; k < 20; k++) seen.add(steps(rows, speed, WAVE, lag, sway, 100, 100, k / 20, t, share));
+      return [...seen].sort((a, b) => a - b);
+    };
+    expect(reached(GUST_WAVES, 0.35, 0.2, 1)).toEqual([-1, 0, 1, 2]);
+    expect(reached(waveRows(WAVE_REST), WAVE_OWN.lag, WAVE_OWN.sway, 1)).toEqual([-1, 0, 1, 2]);
+    expect(reached(waveRows(WAVE_REST), WAVE_OWN.lag, WAVE_OWN.sway, 0.6)).toEqual([0, 1]);
   });
 
   it('keeps to the three rows the shader sums', () => {

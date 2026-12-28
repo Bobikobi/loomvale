@@ -94,6 +94,8 @@ export interface ThreadsHost {
   wind(): Wind;
   /** the wave one can see (a trial, absent by default) */
   wave?: GrassTrial['wave'];
+  /** the share of the wind's lean kept (a trial, absent by default) */
+  lean?: GrassTrial['lean'];
   /** the other people of the land */
   people(): readonly Phaser.GameObjects.GameObject[];
   /** a frame's alpha as a mask */
@@ -541,6 +543,12 @@ export class PaintedThreads {
     const wave = this.host.wave;
     swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
     swap('float frame = animate(inFrame);', wave ? waved(VERT_LEAN) : VERT_LEAN);
+    // the steady lean, the gust and each thread's own sway; the bend away from a walker stays whole
+    const share = this.host.lean;
+    if (share !== undefined) {
+      swap('void main ()', 'uniform float uLean;\nvoid main ()');
+      swap('  float push = 0.0;', '  signal *= uLean;\n  float push = 0.0;');
+    }
     if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
     swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
     node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
@@ -558,6 +566,7 @@ export class PaintedThreads {
       p.setUniform('uLand', this.land);
       p.setUniform('uWind', this.windNow);
       if (wave) p.setUniform('uOwnWave', this.ownWave);
+      if (share !== undefined) p.setUniform('uLean', share);
     };
     this.lean(layer, out);
     // own CPU time: what others have batched is flushed first, untimed, then this layer's draw is clocked
