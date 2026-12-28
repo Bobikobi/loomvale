@@ -5,7 +5,8 @@ import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
-import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
+import { PaintedAir } from '../src/painted-air';
+import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadPiece, stepSmokeThread } from '../src/fire-answer';
 import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
@@ -168,11 +169,14 @@ function image(x: number, y: number, key: string) {
     setDepth() { return this; },
     setBlendMode() { return this; },
     setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
+    setDisplaySize() { return this; },
+    setActive(active: boolean) { this.active = active; return this; },
     setScale(x: number, y = x) { this.scaleX = x; this.scaleY = y; return this; },
     setRotation(rotation: number) { this.rotation = rotation; return this; },
     setAlpha(alpha: number) { this.alpha = Math.min(1, alpha); return this; },
     setVisible(visible: boolean) { this.visible = visible; return this; },
     setTint() { return this; },
+    destroy() { this.visible = false; },
     clearTint() { return this; },
   };
 }
@@ -187,7 +191,13 @@ function scene() {
   const world = Object.assign(Object.create(WorldScene.prototype), {
     session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
-    add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
+    textures: { exists: () => true },
+    add: {
+      image,
+      particles(x: number, y: number, key: string, config: { alpha?: unknown; maxAliveParticles?: number }) {
+        return { ...image(x, y, key), config, maxAliveParticles: config.maxAliveParticles, getAliveParticleCount: () => 0, killAll() {}, emitParticle() {} };
+      },
+    },
     cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
     light: { add: () => ({}) },
     has: () => false, fireCasts: () => false, falling: true, burst: vi.fn(),
@@ -518,40 +528,89 @@ describe('the scene’s fire response', () => {
     return { world, session, fire, step };
   }
 
-  it('eases into the ember thread and keeps its gain, cadence and source across burnout', () => {
-    const { fire, step } = coolingFire();
-    const burning = step(9400)!;
-    const fullGain = burning.gain!;
+  it('puts a standing thread on the ring on its first ember frame and keeps it through burnout', () => {
+    const { world, fire, session, step } = coolingFire();
+    const burning = step(9599)!;
     const fullRate = burning.rate.every;
-    const cap = burning.rate.cap;
-    const beforeEmbers = step(9599)!.gain!;
-    const firstEmbers = step(9600)!.gain!;
+    expect(burning.thread?.gain).toBe(0);
+    const first = step(9600)!;
     expect(fire.stage).toBe('embers');
-    expect(Math.abs(firstEmbers - beforeEmbers)).toBeLessThan(0.003);
-    const thread = step(9999)!;
-    const thinGain = thread.gain!;
-    expect(thinGain).toBeGreaterThan(0);
-    expect(thinGain).toBeLessThan(fullGain);
-    expect(thread).toMatchObject({ emitting: true, rate: { cap, every: expect.any(Number) } });
-    expect(thread.rate.every).toBeGreaterThan(fullRate);
-    const thinRate = thread.rate.every;
-    expect(step(10000)).toMatchObject({ gain: thinGain, emitting: true, rate: { every: thinRate, cap } });
+    expect(first.emitting).toBe(false);
+    expect(first.rate.every).toBe(fullRate);
+    expect(first.thread!.gain).toBeGreaterThan(0);
+    const piece = smokeThreadPiece(first.thread!, 0, smokeThreadCount(first.rate.cap), first.x, first.ground, 9600);
+    expect([piece.x, piece.y]).toEqual([fire.spr.x, fire.spr.y]);
+    expect(piece.alpha).toBeGreaterThan(0);
+    expect(fire.threadImages[0]).toMatchObject({ x: fire.spr.x, y: fire.spr.y, visible: true });
+    const thinGain = step(9999)!.thread!.gain;
+    expect(step(10000)?.thread?.gain).toBeCloseTo(thinGain);
     expect(fire.answer.flameHeight).toBe(0);
     expect(fire.answer.hiss).toBe(0);
-    expect(step(20000)?.gain).toBeLessThan(thinGain);
-    expect(step(40000)?.gain).toBeCloseTo(thinGain / 2);
-    expect(step(69999)?.gain).toBeGreaterThan(0);
+    RICH.motion = false;
+    world.refreshFires(session);
+    expect(fire.threadImages[0].visible).toBe(false);
+    RICH.motion = true;
+    expect(step(20000)?.thread?.gain).toBeLessThan(thinGain);
+    expect(step(40000)?.thread?.gain).toBeCloseTo(thinGain / 2);
+    expect(step(69999)?.thread?.gain).toBeGreaterThan(0);
     expect(step(70000)).toBeUndefined();
+    expect(fire.threadImages.every((img: { visible: boolean }) => !img.visible)).toBe(true);
+  });
+
+  it.each([false, true])('shares the smoke cap with the hot plume on motionFull=%s', (motionFull) => {
+    RICH.motionFull = motionFull;
+    const { world, fire, step, session } = coolingFire();
+    world.rainNow = 1;
+    const cold = step(10000)!;
+    const count = smokeThreadCount(cold.rate.cap);
+    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourceRng: () => 0.5 });
+    const draw = (time: number, view = { x: 0, y: 0, width: 64, height: 64 }) => {
+      painted.stepSources(time, view, 0, [cold]);
+      const imgs = painted.sourced.get(cold.key)?.imgs ?? [];
+      return imgs.filter((img: { visible: boolean }) => img.visible);
+    };
+    expect(count).toBeLessThanOrEqual(3);
+    expect(draw(10000)).toHaveLength(count);
+    expect(draw(10000, { x: 100, y: 0, width: 64, height: 64 })).toHaveLength(0);
+    expect(fire.smoke.maxAliveParticles + count).toBe(cold.rate.cap);
+    expect(fire.smoke.emitting).toBe(false);
+    expect(smokeThreadPiece(cold.thread!, 0, count, cold.x, cold.ground, 10000).alpha).toBeGreaterThan(0.2);
+    const gain = cold.thread!.gain;
+    session.state.player.fires[hearth] = { lit: 10000, until: 20000 };
+    expect(step(10000)?.thread).toMatchObject({ gain, hot: 0 });
+    expect(fire.smoke.emitting).toBe(true);
+    expect(draw(10000).length).toBeLessThanOrEqual(cold.rate.cap);
+    const halfway = step(10300)!;
+    expect(halfway.thread?.gain).toBeCloseTo(gain / 2);
+    expect(halfway.thread?.hot).toBeCloseTo(0.5);
+    expect(draw(10300).length).toBeGreaterThan(count);
+    expect(draw(10300).length).toBeLessThanOrEqual(cold.rate.cap);
+    expect(step(10600)?.thread).toMatchObject({ gain: 0, hot: 1 });
+    expect(fire.smoke.maxAliveParticles).toBe(cold.rate.cap);
+  });
+
+  it('bends from the ring without jumping when the wind changes', () => {
+    const thread = newSmokeThread();
+    stepSmokeThread(thread, 0.5, 7, 0, 0);
+    const tip = () => smokeThreadPiece(thread, 2, 3, 32, 32, 0);
+    const before = tip();
+    stepSmokeThread(thread, 0.5, -7, 0, 0);
+    expect(tip()).toEqual(before);
+    stepSmokeThread(thread, 0.5, -7, 0, 16);
+    expect(Math.abs(tip().x - before.x)).toBeLessThan(0.5);
+    stepSmokeThread(thread, 0.5, -7, 0, 600);
+    expect(tip().x).toBeLessThan(32);
+    expect(smokeThreadPiece(thread, 0, 3, 32, 32, 600).x).toBe(32);
   });
 
   it('damps a thread even when rain arrives late and stays out when the rain clears', () => {
     const { world, step } = coolingFire();
-    const dry = step(20000)!.gain!;
+    const dry = step(20000)!.thread!.gain;
     expect(dry).toBeGreaterThan(0);
     world.rainNow = 1;
-    expect(step(20000)?.gain).toBe(dry);
+    expect(step(20000)?.thread?.gain).toBe(dry);
     for (let tick = 20200; tick < 21000; tick += 200) step(tick);
-    expect(step(21000)?.gain).toBeLessThan(dry);
+    expect(step(21000)?.thread?.gain).toBeLessThan(dry);
     for (let tick = 21200; tick < 24000; tick += 200) step(tick);
     expect(step(24000)).toBeUndefined();
     world.rainNow = 0;
@@ -561,7 +620,7 @@ describe('the scene’s fire response', () => {
   it('a rain just begun does not take a thread at once in a loaded game, and takes it in a few seconds', () => {
     const { world, step } = coolingFire();
     world.rainNow = 1;
-    expect(step(20000)?.gain).toBeGreaterThan(0);
+    expect(step(20000)?.thread?.gain).toBeGreaterThan(0);
     for (let tick = 20200; tick < 24000; tick += 200) step(tick);
     expect(step(24000)).toBeUndefined();
   });
@@ -569,7 +628,7 @@ describe('the scene’s fire response', () => {
   it('a fire lit again while its thread rises has its whole flame and light at once', () => {
     const { fire, session, step } = coolingFire();
     step(12000);
-    expect(step(12016)?.gain).toBeGreaterThan(0);
+    expect(step(12016)?.thread?.gain).toBeGreaterThan(0);
     session.state.player.fires[hearth] = { lit: 12016, until: 22016 };
     step(12032);
     expect(fire.stage).not.toBe('out');
@@ -584,16 +643,16 @@ describe('the scene’s fire response', () => {
     expect(step(12000)).toBeUndefined();
     fire.spr.x = 32;
     const recent = step(12000)!;
-    expect(recent.gain).toBeGreaterThan(0);
-    expect(recent.emitting).toBe(true);
+    expect(recent.thread?.gain).toBeGreaterThan(0);
+    expect(recent.emitting).toBe(false);
     RICH.motion = false;
     expect(smokeOf(world)).toBeUndefined();
     RICH.motion = true;
     const oldLand = coolingFire();
     expect(oldLand.step(71000)).toBeUndefined();
-    session.state.player.fires[hearth] = { lit: 12000, until: 13000 };
+    session.state.player.fires[hearth] = { lit: 12000, until: 14000 };
     expect(step(12001)).toMatchObject({ emitting: true, rate: { every: 550 } });
-    expect(step(12490)?.gain).toBe(1);
+    expect(step(12601)?.gain).toBe(1);
   });
 
   it('shares one eased rain gain across the painted chimneys', () => {

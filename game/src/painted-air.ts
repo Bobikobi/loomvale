@@ -14,7 +14,7 @@ import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
-import { FIRE_ANSWER_LOOK } from './fire-answer';
+import { FIRE_ANSWER_LOOK, newSmokeThreadPiece, smokeThreadCount, smokeThreadInk, smokeThreadPiece, type SmokeThread } from './fire-answer';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS, SUN_DUST } from './light';
 import { frameNow } from './view';
@@ -82,6 +82,23 @@ export interface AirNow {
   push?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
+}
+
+const threadPiece = newSmokeThreadPiece();
+
+export function drawSmokeThread(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], thread: SmokeThread, first: number, count: number, x: number, y: number, depth: number, darkness: number, time: number): void {
+  const tint = smokeThreadInk(darkness);
+  for (let i = 0; i < count; i++) {
+    let img = imgs[first + i];
+    if (!img) {
+      bake(scene, SMOKE);
+      img = imgs[first + i] = scene.add.image(0, 0, SMOKE.key);
+      img.vertexRoundMode = 'off';
+    }
+    const p = smokeThreadPiece(thread, i, count, x, y, time, threadPiece);
+    img.setOrigin(0.5, p.origin).setPosition(p.x, p.y).setDisplaySize(p.width, p.height).setRotation(p.rotation)
+      .setTint(tint).setAlpha(p.alpha).setDepth(depth).setVisible(true);
+  }
 }
 
 /** A body's pool: its flight and the images it is drawn on. */
@@ -562,20 +579,31 @@ export class PaintedAir {
         kind.seq = s.burst.seq;
         kind.flight.burst(time, s.burst.n, spot);
       }
-      this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam);
+      const count = s.thread && s.thread.gain > 0 && s.x >= view.x && s.x <= view.x + view.width
+        && s.ground >= view.y && s.ground <= view.y + view.height ? smokeThreadCount(s.rate.cap) : 0;
+      if (s.thread?.relightAt === time) kind.flight.resume();
+      const hotCap = s.rate.cap - count;
+      this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam, count ? hotCap : undefined);
+      if (count) {
+        const depth = darkness > 0.15 ? LIT_SOURCE_DEPTH : s.ground + 0.005;
+        drawSmokeThread(this.scene, kind.imgs, s.thread!, hotCap, count, s.x, s.ground, depth, darkness, time);
+      }
     }
     // a source gone or out of view lets what it sent up live out, then its images go
     for (const [key, kind] of this.sourced) {
       if (here.has(key)) continue;
-      this.draw(kind, time, false, () => [0, 0, 0], darkness, RICH.motion ? kind.smoke?.gain : 0);
-      if (kind.flight.alive(time)) continue;
+      if (!kind.smoke?.thread?.gain) {
+        this.draw(kind, time, false, () => [0, 0, 0], darkness, RICH.motion ? kind.smoke?.gain : 0);
+        if (kind.flight.alive(time)) continue;
+      }
       for (const img of kind.imgs) img?.destroy();
       this.sourced.delete(key);
     }
   }
 
-  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {
-    flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise);
+  private draw({ spec, flight, imgs, falls, smoke }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0, hotCap?: number): void {
+    flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise, hotCap);
+    for (let i = flight.slots.length; i < imgs.length; i++) imgs[i]?.setVisible(false);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
@@ -584,8 +612,7 @@ export class PaintedAir {
     const speck = spec.glow.pixel ? Math.max(1, Math.floor(SPECK_PX * frameNow().scale)) / this.scene.cameras.main.zoom : 0;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
-      const own = piece?.look;
-      const now = piece && pieceAt(piece, own ?? spec, time);
+      const now = piece && pieceAt(piece, spec, time);
       let img = imgs[i];
       if (!now || (falls && now.y > piece.ground)) {
         img?.setVisible(false);
@@ -597,13 +624,13 @@ export class PaintedAir {
         img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
-      const shade = own?.dusk ? duskShade(own.dusk, darkness ?? 0, own.ink) : dusk;
+      if (smoke?.thread && (img.originY !== 0.5 || img.rotation !== 0)) img.setOrigin(0.5).setRotation(0);
       if (piece.tint !== undefined) img.setTint(piece.tint);
-      else if (shade) img.setTint(shade.tint);
+      else if (dusk) img.setTint(dusk.tint);
       img
         .setPosition(now.x, now.y)
         .setScale(speck || (now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), speck || now.scale / TEXELS)
-        .setAlpha(now.alpha * (shade?.alpha ?? 1) * fade)
+        .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
         .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }

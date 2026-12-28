@@ -28,9 +28,8 @@ export const FIRE_ANSWER_LOOK = {
   steamWidth: 0.3,
   // Proposal: rain takes up to a third of the plume's opacity.
   rainSmoke: 0.33,
-  // Proposal: the last embers leave a thread at half the hot plume's gain, a puff every 0.65 s so each touches the next (air-core.ts THREAD_SMOKE).
+  // Cooling smoke starts at half the hot plume's gain.
   threadSmoke: 0.5,
-  threadEveryMs: 650,
   // Proposal: after the fire goes out, the thread fades to nothing in 60 s dry or 4 s in full rain.
   smokeOutMs: 60_000,
   smokeOutRainMs: 4000,
@@ -124,4 +123,82 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
   out.steam = toward(out.steam, wet * look.steam[stage], step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
   out.hiss = hissOf(out.steam);
+}
+
+const SMOKE_THREAD_LOOK = {
+  // World px at 12 screen px per world px.
+  height: 14.5,
+  // Bottom, top, width in world px, opacity. Overlap keeps the soft edges joined.
+  lite: [[0, 0.75, 3.1, 0.93], [0.43, 1, 5.9, 0.52]],
+  full: [[0, 0.55, 3.1, 0.93], [0.23, 0.80, 3.3, 0.79], [0.51, 1, 5.9, 0.52]],
+  // Rain shortens and narrows the thread at full strength.
+  rainHeight: 0.28,
+  rainWidth: 0.19,
+  // Cool ink in daylight and the texture's pale grey at night.
+  dayInk: 0x535c69,
+  nightInk: 0xffffff,
+  // Sway period in ms, phase lag up the thread, and reach in world px.
+  swayMs: 4200,
+  swayLag: 1.7,
+  swayReach: 1.1,
+  // Seconds of drift at the tip.
+  leanReach: 0.64,
+  // The soft edge sits just inside the ring.
+  footOrigin: 0.86,
+  // Handoff to hot smoke, in ms.
+  crossfadeMs: 600,
+} as const;
+
+export const newSmokeThread = () => ({ gain: 0, hot: 1, lean: 0, rain: 0, at: -Infinity, relightAt: -Infinity, relightGain: 0 });
+export type SmokeThread = ReturnType<typeof newSmokeThread>;
+
+export function stepSmokeThread(thread: SmokeThread, gain: number, lean: number, rain: number, time: number, burning = false): void {
+  const elapsed = Math.max(0, time - thread.at);
+  thread.at = time;
+  thread.lean = toward(thread.lean, lean, elapsed * 2 * FIRE_ANSWER_LOOK.smokeLean / FIRE_ANSWER_LOOK.easeMs);
+  thread.rain = toward(thread.rain, rain, elapsed / FIRE_ANSWER_LOOK.easeMs);
+  if (burning) {
+    if (thread.gain > 0 && thread.relightAt === -Infinity) {
+      thread.relightAt = time;
+      thread.relightGain = thread.gain;
+    }
+    thread.hot = thread.relightAt === -Infinity ? 1 : smooth((time - thread.relightAt) / SMOKE_THREAD_LOOK.crossfadeMs);
+    thread.gain = thread.relightGain * (1 - thread.hot);
+  } else {
+    thread.relightAt = -Infinity;
+    thread.gain = gain * (1 - FIRE_ANSWER_LOOK.rainSmoke * thread.rain);
+    thread.hot = toward(thread.hot, 0, elapsed / SMOKE_THREAD_LOOK.crossfadeMs);
+  }
+}
+
+export const smokeThreadCount = (cap: number): number => cap > SMOKE_THREAD_LOOK.full.length ? SMOKE_THREAD_LOOK.full.length : SMOKE_THREAD_LOOK.lite.length;
+
+export const newSmokeThreadPiece = () => ({ x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, origin: 1 });
+
+export function smokeThreadPiece(thread: SmokeThread, index: number, count: number, x: number, y: number, time: number, out = newSmokeThreadPiece()): ReturnType<typeof newSmokeThreadPiece> {
+  const look = SMOKE_THREAD_LOOK;
+  const [bottom, top, width, opacity] = (count === look.full.length ? look.full : look.lite)[index]!;
+  const height = look.height * (1 - thread.rain * look.rainHeight);
+  const phase = time / look.swayMs * 2 * Math.PI;
+  const lean = thread.lean * look.leanReach;
+  const from = bottom * (lean * bottom + look.swayReach * Math.sin(phase - bottom * look.swayLag));
+  const side = top * (lean * top + look.swayReach * Math.sin(phase - top * look.swayLag)) - from;
+  const rise = (top - bottom) * height;
+  out.x = x + from;
+  out.y = y - bottom * height;
+  out.width = width * (1 - thread.rain * look.rainWidth);
+  out.origin = index === 0 ? look.footOrigin : 1;
+  out.height = Math.hypot(rise, side) / out.origin;
+  out.rotation = Math.atan2(side, rise);
+  out.alpha = Math.min(1, thread.gain / FIRE_ANSWER_LOOK.threadSmoke) * opacity;
+  return out;
+}
+
+export function smokeThreadInk(darkness: number): number {
+  const { dayInk, nightInk } = SMOKE_THREAD_LOOK;
+  const k = smooth((darkness - 0.15) / 0.35);
+  const r = Math.round((dayInk >> 16) + ((nightInk >> 16) - (dayInk >> 16)) * k);
+  const g = Math.round(((dayInk >> 8) & 255) + (((nightInk >> 8) & 255) - ((dayInk >> 8) & 255)) * k);
+  const b = Math.round((dayInk & 255) + ((nightInk & 255) - (dayInk & 255)) * k);
+  return (r << 16) | (g << 8) | b;
 }

@@ -112,7 +112,7 @@ import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
-import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, fireSmokeShare, newFireAnswer, newSmokeThread, smokeThreadCount, stepSmokeThread, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
@@ -142,8 +142,8 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { FIRE_SMOKE_EVERY, THREAD_SMOKE, campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
-import { AIR_SOURCE_PAD } from '../painted-air';
+import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { AIR_SOURCE_PAD, drawSmokeThread } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
@@ -372,6 +372,7 @@ interface Fire extends LoopFlame {
   /** saved expiry of the last burn, and the extra cooling time rain has added since */
   smokeOutAt: number;
   smokeWetAge: number;
+  threadImages?: Phaser.GameObjects.Image[];
   /** the stage's size, before the flicker of animate() */
   baseX: number;
   baseY: number;
@@ -2002,6 +2003,7 @@ export class WorldScene extends Phaser.Scene {
     const look = FIRE_LOOKS[unlit];
     const rise = look?.rise ?? FIRE_RISE;
     const answer = newFireAnswer();
+    const thread = this.fireAnswers ? newSmokeThread() : undefined;
     let cycle: Cycle | undefined;
     if (RICH.motion && !look) {
       cycle = this.flameCycle(spr, seed, false);
@@ -2079,7 +2081,7 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -3, max: 3 },
         lifespan: { min: 2200, max: 3800 },
         scale: { start: 1, end: 2.5 },
-        alpha: this.fireAnswers ? fireParticleAlpha(0.7, () => answer.smokeAmount) : { values: [0.7, 0.35, 0] },
+        alpha: this.fireAnswers ? fireParticleAlpha(0.7, () => answer.smokeAmount * (thread?.hot ?? 1)) : { values: [0.7, 0.35, 0] },
         frequency: CLASSIC_FIRE_SMOKE_EVERY,
         maxAliveParticles: ambientOf(RICH).fireSmoke,
         ...(this.fireAnswers && {
@@ -2090,6 +2092,8 @@ export class WorldScene extends Phaser.Scene {
     }
     spr.setDepth(depth);
     const amb = ambientOf(RICH);
+    const air = fireAir({ id, x: spr.x, y: spr.y, rise, smokes: false, sparks: false, emberEvery: 0, lean: 0, popSeq: 0, popN: 0 }, { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks });
+    air[0].thread = thread;
     return {
       spr,
       cycle,
@@ -2122,7 +2126,7 @@ export class WorldScene extends Phaser.Scene {
       emberEvery: 0,
       breath: this.flicker ? new FireFlicker(seed, this.flicker) : undefined,
       rng: seeded(seed ^ 0x5bd1e995),
-      air: fireAir({ id, x: spr.x, y: spr.y, rise, smokes: false, sparks: false, emberEvery: 0, lean: 0, popSeq: 0, popN: 0 }, { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks }),
+      air,
       answer,
       answerAt: -Infinity,
       fedAt: -Infinity,
@@ -2382,10 +2386,9 @@ export class WorldScene extends Phaser.Scene {
       }
       f.pop?.setDepth(night ? over + 0.95 : f.baseDepth + 0.03);
       if (f.smoke) {
-        if (stage !== 'out' || !this.fireAnswers || !RICH.motion) {
-          f.smoke.emitting = RICH.motion && stage !== 'out' && (this.fireAnswers || stage !== 'embers');
-        }
+        f.smoke.emitting = RICH.motion && stage !== 'out' && stage !== 'embers';
         f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
+        if (!RICH.motion && f.threadImages) for (const img of f.threadImages) img.setVisible(false);
       }
       if (stage === 'out') {
         const outAt = fireOf(shownOf(s), id)?.until ?? -Infinity;
@@ -2403,12 +2406,6 @@ export class WorldScene extends Phaser.Scene {
         const burn = fireOf(shownOf(s), id);
         // A kindle can replace a fed fire before the busy action delivers its event.
         if (burn && burn.until - burn.lit === logMsOf(this.b, shownOf(s), id)) f.answerAt = f.fedAt = -Infinity;
-      }
-      if (this.fireAnswers && (stage !== f.stage || stage === 'out')) {
-        const thread = stage === 'embers' || stage === 'out';
-        f.air[0].rate.every = thread ? FIRE_ANSWER_LOOK.threadEveryMs : FIRE_SMOKE_EVERY;
-        f.air[0].rate.look = thread ? THREAD_SMOKE : undefined;
-        if (f.smoke) f.smoke.frequency = thread ? FIRE_ANSWER_LOOK.threadEveryMs : CLASSIC_FIRE_SMOKE_EVERY;
       }
       if (stage !== 'out') {
         f.smokeOutAt = -Infinity;
@@ -3673,7 +3670,10 @@ export class WorldScene extends Phaser.Scene {
   private resetFireAnswerClocks(resuming = false): void {
     for (const f of this.fires.values()) {
       if (!resuming || f.stage !== 'out') f.answerAt = f.fedAt = -Infinity;
-      if (!resuming) f.smokeOutAt = -Infinity;
+      if (!resuming) {
+        f.smokeOutAt = -Infinity;
+        if (f.air[0].thread) Object.assign(f.air[0].thread, newSmokeThread());
+      }
     }
     for (const camp of this.campFireAir.values()) camp.answerAt = -Infinity;
     this.fireAnswersPaused = false;
@@ -4643,8 +4643,7 @@ export class WorldScene extends Phaser.Scene {
       smoke.emitting = burning;
       if (this.fireAnswers) {
         smoke.drift = f.answer.smokeLean;
-        smoke.gain = f.answer.smokeAmount;
-        smoke.emitting = burning || smoke.gain > 0;
+        smoke.gain = f.answer.smokeAmount * (smoke.thread?.hot ?? 1);
         smoke.steam = f.answer.steam;
         ember.gain = f.answer.embers;
       }
@@ -4654,7 +4653,7 @@ export class WorldScene extends Phaser.Scene {
       ember.rate.every = f.emberEvery;
       pop.burst.seq = f.popSeq;
       pop.burst.n = f.popN;
-      if (f.stage !== 'out' || smoke.emitting) out.push(smoke);
+      if (f.stage !== 'out' || smoke.thread?.gain) out.push(smoke);
       out.push(ember, pop);
     }
     for (const id of this.campLit) {
@@ -4908,13 +4907,18 @@ export class WorldScene extends Phaser.Scene {
           fireAnswer(f.answer, 'out', wind, rain, Infinity, elapsed, age + f.smokeWetAge);
           f.answerAt = tick;
         }
-        if (!painted && f.smoke) f.smoke.emitting = f.answer.smokeAmount > 0;
+        const share = fireSmokeShare('out', age + f.smokeWetAge, 0);
+        this.answerSmokeThread(f, rain, time, share);
         continue;
       }
-      if (!near) continue;
+      if (!near) {
+        this.answerSmokeThread(f, rain, time, 0);
+        continue;
+      }
       const a = f.answer;
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
+      this.answerSmokeThread(f, rain, time, f.stage === 'embers' ? FIRE_ANSWER_LOOK.threadSmoke : 0);
       // the weather's share of the stage's height, then the fed log's flare on it
       const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
       this.bendFlame(f, f.stage, a, seconds);
@@ -4944,6 +4948,39 @@ export class WorldScene extends Phaser.Scene {
       const ring = this.ringFires.get(id);
       if (ring) this.bendFlame(ring, 'full', a, seconds);
     }
+  }
+
+  private answerSmokeThread(f: Fire, rain: number, time: number, share: number): void {
+    const thread = f.air[0].thread;
+    if (!thread) return;
+    const burning = f.stage !== 'out' && f.stage !== 'embers';
+    if (share > 0 || thread.gain > 0 || (burning ? thread.hot < 1 : thread.hot > 0)) {
+      stepSmokeThread(thread, share, f.answer.smokeLean, rain, time, burning);
+    } else if (burning) {
+      thread.at = time;
+      thread.lean = f.answer.smokeLean;
+      thread.rain = rain;
+    }
+    if (app.painted || !f.smoke) return;
+    const cap = ambientOf(RICH).fireSmoke;
+    const count = thread.gain > 0 && this.fireInView(f.spr.x, f.spr.y, 0) ? smokeThreadCount(cap) : 0;
+    const hotCap = cap - count;
+    if (f.smoke.maxAliveParticles !== hotCap) {
+      f.smoke.maxAliveParticles = hotCap;
+      if (f.smoke.getAliveParticleCount() > hotCap) {
+        let keep = hotCap;
+        f.smoke.forEachAlive((p) => {
+          if (keep-- > 0) return;
+          p.lifeCurrent = p.alpha = 0;
+        }, this);
+      }
+    }
+    if (count) {
+      if (thread.relightAt === time) f.smoke.emitParticle(1);
+      const depth = this.night > 0.15 ? this.fireNightDepth() + 0.7 : f.baseDepth + 0.005;
+      drawSmokeThread(this, f.threadImages ??= [], thread, 0, count, f.spr.x, f.spr.y, depth, this.night, time);
+    }
+    for (let i = count; i < (f.threadImages?.length ?? 0); i++) f.threadImages![i]?.setVisible(false);
   }
 
   /**

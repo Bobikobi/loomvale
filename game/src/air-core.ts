@@ -1,3 +1,4 @@
+import type { SmokeThread } from './fire-answer';
 /**
  * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
  * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
@@ -176,12 +177,6 @@ export const SMOKE: AirSpec = {
 
 export const CAMP_SMOKE: AirSpec = { ...SMOKE, alpha: [0, 0.45, 0.3, 0], size: 0.85 };
 
-/**
- * The thread over a fire that has ended (embers and out), in a tended fire's flight: born on the ring (`lift` over its ground), one column that widens upward, each puff touching the
- * next at FIRE_ANSWER_LOOK.threadEveryMs, at most six in the air; darker than the grass by day, paler than the ground at night.
- */
-export const THREAD_SMOKE: AirSpec = { ...SMOKE, life: [3800, 3900], vx: [-0.6, 0.6], vy: [-9, -8], lift: [5, 5], alpha: [0, 0.9, 0.7, 0], size: 1.3, grow: 1.7, ink: RAMPS[0]![2]!, dusk: { tint: GREY_PALE, alpha: 0.75 } };
-
 /** A chimney's thread: the classic door's slower rise, drifting one way. */
 export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3], vy: [-7, -3], alpha: [0, 0.65, 0.45, 0], size: 0.7, grow: 2.2 };
 
@@ -296,14 +291,11 @@ export const BUTTERFLY: BodySpec = {
 };
 
 /** One thing something rises from: where, over which ground row, which kind and how often. */
-/** A source's rate; `look`: pieces born now take it, born `lift` over their ground and carried by half the wind's drift. */
-export type SourceRate = Rate & { look?: AirSpec };
-
 export interface AirSource {
   /** its own for as long as it stands, so its pieces stay with it */
   key: string;
   spec: AirSpec;
-  rate: SourceRate;
+  rate: Rate;
   x: number;
   y: number;
   ground: number;
@@ -315,6 +307,7 @@ export interface AirSource {
   drift?: number;
   gain?: number;
   steam?: number;
+  thread?: SmokeThread;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
@@ -389,8 +382,6 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
-  /** the look it was born with, where its flight's rate named one: it keeps it for its life */
-  look?: AirSpec;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -518,19 +509,23 @@ export class AirFlight {
 
   constructor(
     private readonly spec: FlightSpec,
-    public rate: SourceRate,
+    public rate: Rate,
     private readonly rng: () => number,
     /** whether a piece just born may live, read once from its whole way: one that may not is not there; left out, all may */
     private readonly keep?: (p: AirPiece) => boolean,
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1): void {
-    this.sweep(now);
-    if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1, reservedCap?: number): void {
+    this.sweep(now, reservedCap);
+    if (!emitting || now < this.next || this.alive_ >= (reservedCap ?? this.rate.cap)) return;
     this.next = now + this.rate.every;
     const at = spot();
     if (at) this.put(this.free_, now, at, drift, riseScale);
+  }
+
+  resume(): void {
+    this.next = 0;
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
@@ -550,7 +545,8 @@ export class AirFlight {
   private free_ = -1;
   private alive_ = 0;
 
-  private sweep(now: number): void {
+  private sweep(now: number, cap = Infinity): void {
+    if (this.slots.length > cap) this.slots.length = cap;
     let free = -1;
     let alive = 0;
     for (let i = 0; i < this.slots.length; i++) {
@@ -566,9 +562,7 @@ export class AirFlight {
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    const look = ground === undefined ? undefined : this.rate.look;
-    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, look ?? this.spec, x, look ? ground - look.lift[0] : y, ground, now, look ? (drift ?? 0) / 2 : drift, riseScale);
-    if (look) piece.look = look;
+    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
     if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

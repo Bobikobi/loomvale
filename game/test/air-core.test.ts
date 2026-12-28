@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, THREAD_SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -348,21 +348,5 @@ describe('a speck of the haze', () => {
     const none = new AirFlight(HAZE_MOTE, { every: 10, cap: 5 }, seeded(1), () => false);
     for (let t = 0; t < 200; t += 10) none.step(t, true, () => [0, 0]);
     expect(none.alive(200)).toBe(false);
-  });
-});
-
-describe('the thread over an ended fire', () => {
-  test('is born on the ring, holds at most six puffs that touch, and keeps its look when the fire is lit again', () => {
-    const [smoke] = fireAir({ id: 'f', x: 0, y: 100, smokes: true, sparks: false, lean: 0, emberEvery: 800, popSeq: 0, popN: 0 }, { fireSmoke: 6, fireEmbers: 4 });
-    const rate = { every: 650, cap: 6, look: THREAD_SMOKE };
-    const flight = new AirFlight(SMOKE, rate, () => 0.5);
-    for (let t = 0; t <= 8000; t += 50) flight.step(t, true, () => [smoke!.x, smoke!.y, smoke!.ground], 0);
-    const alive = flight.slots.filter((p) => p && 8000 - p.born < p.life).map((p) => pieceAt(p!, p!.look!, 8000)!);
-    expect(alive.length).toBeLessThanOrEqual(6);
-    const ys = alive.map((p) => p.y).sort((a, b) => b - a);
-    expect(ys[0]).toBeGreaterThan(100 - 5 - 7);
-    for (let i = 1; i < ys.length; i++) expect(ys[i - 1]! - ys[i]!).toBeLessThan(SMOKE.glow.across * 0.6);
-    rate.look = undefined as never;
-    expect(flight.slots.find((p) => p)!.look).toBe(THREAD_SMOKE);
   });
 });
