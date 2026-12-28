@@ -452,7 +452,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     }
     expect(bad).toEqual([]);
     // 27.12: narrow ends of the ground a named tile holds behind its wall, where no walk comes; by name (west-hut-stones: its top foot shuts the narrow end between the stones and the fence)
-    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-stones', 'west-hut-walls']);
+    // 28.12: the fall before the arch and the stone beside it (ruin-frag-sw) leave the list: its middle line is gone, each tile's stones have a line of their own
+    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-corner-beam', 'west-hut-stones', 'west-hut-walls']);
     // Measured 23.12: 4,125 starts, 349 of them shut in one of eight closed lines, 3,776 judged. The count of each ring is the measured one, each way: a new ring, a ring
     // that grew or one that opened moves its number, and the new number is written down with its reason, not retried.
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall

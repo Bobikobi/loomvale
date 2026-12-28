@@ -128,11 +128,15 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
     expect([...new Set(g.stand.map((l) => l.until!))].sort()).toEqual([...left].sort());
   });
 
-  test.each(SIDES)('from the $from: no standing line is crossed, and she comes to stand at the next thing', ({ y0, way }) => {
+  // the last thing standing lies on one tile of a row of two: the tile beside it is open, and the way goes on past it to the far side
+  const besideLast = first + last === stages.length - 1 && stages[first]!.w < slot.w;
+
+  test.each(SIDES)('from the $from: no standing line is crossed, and she comes to stand at the next thing, or walks out past the last one', ({ from, y0, way }) => {
     const crossed: string[] = [];
     const lost: string[] = [];
     let walks = 0;
     let reached = 0;
+    let through = 0;
     for (let x = slot.x * ART_PX + 8; x < (slot.x + slot.w) * ART_PX; x += 8) for (let y = y0 * ART_PX + 4; y < (y0 + 1) * ART_PX; y += 12) {
       if (!g.free(x, y)) continue;
       for (const dir of way) {
@@ -151,6 +155,8 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
         const next = nextStage(def, slot, [first, last], at)!;
         const inReach = near(at, stageRect(slot, next.stage));
         if (inReach) reached++;
+        const out = from === 'north' ? at[1] >= slot.y + slot.h : at[1] < slot.y;
+        if (out && besideLast) { through++; continue; }
         // out of reach only where another thing's drawn line holds her: the arch's own posts
         if (!inReach && !g.lines.some((l) => sides(l).some((q) => apart(prev, q) <= HELD))) lost.push(`${x},${y} stands at ${at} (feet ${prev.map(Math.round)}), ${next.stage.id} next`);
       }
@@ -159,6 +165,7 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
     expect(reached).toBeGreaterThan(5);
     expect(crossed).toEqual([]);
     expect(lost).toEqual([]);
+    expect(through > 0).toBe(besideLast);
   });
 
   test.each(SIDES)('from the $from: a tile still shut stops her with something drawn within 8 px of her drawn feet', ({ from, start }) => {
