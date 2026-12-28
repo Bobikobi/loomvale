@@ -104,6 +104,12 @@ export const VOICES: Partial<Record<VoiceId, TakeSet>> = {
   purr: { file: 'sounds/purr.mp3', gain: 0.5071, pace: 0, takes: [[0.1, 2.401], [2.65, 2.401]] },
 };
 
+/** The seconds of a kind's longest take, at its slowest. */
+export function longestOf(id: RecordedId): number {
+  const { takes, pace }: TakeSet = RECORDED[id];
+  return Math.max(...takes.map(([, seconds]) => seconds)) / (1 - pace);
+}
+
 const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };
 
 /** One player a kind, made when the kind is first asked for. */

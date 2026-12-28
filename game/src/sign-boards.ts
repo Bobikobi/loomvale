@@ -28,13 +28,8 @@ export class SignBoards {
   readonly restAt = new Map<BoardImage, readonly [number, number]>();
 
   clear(): void {
-    if (!this.empty) sound.prepareSignCreaks(0);
     this.boards.length = 0;
     this.restAt.clear();
-  }
-
-  prepareSound(): void {
-    sound.prepareSignCreaks(this.boards.length);
   }
 
   add(image: BoardImage, pivot: readonly [number, number], id: string): void {
@@ -105,9 +100,9 @@ export class SignBoards {
       const dx = (image.x - playerX) / T;
       const dy = (image.y - playerY) / T;
       const far = Math.hypot(dx, dy);
-      // the creak has no highs for the way to take: its voice ends at 600 Hz
-      const gain = 0.45 * strength * carried(DISTANCES.sign, far).level;
-      if (gain > 0) sound.signCreak(i, gain, sideOf(dx, far, DISTANCES.sign.whole), b.tuning.cents);
+      // heard within a few tiles only: the way takes none of its highs yet
+      const gain = strength * carried(DISTANCES.sign, far).level;
+      if (gain > 0) sound.signCreak(gain, sideOf(dx, far, DISTANCES.sign.whole));
     }
   }
 }

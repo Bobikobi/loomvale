@@ -8,6 +8,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
 import type { SoundRow, SoundsFile } from '@game/schema';
+import { IN_CELLAR, type InCellar } from '../../../game/src/audio/cellar';
+import { RECORDED } from '../../../game/src/audio/recorded';
+import { RECORDED_ONLY, SFX_IDS } from '../../../game/src/audio/sfx';
 import { GROUND_COVER, LEANS } from '../../../game/src/painted-wind';
 import type { Assembled } from '../assemble';
 import { REPO_ROOT, toRepoPath, type Issue, type Loaded } from '../load';
@@ -232,11 +235,21 @@ export function tableProblems(files: readonly Loaded[], kits: readonly string[])
   return issues;
 }
 
+const CELLAR_FILE = 'game/src/audio/cellar.ts';
+/** Every effect and every recording says how it is heard in a cellar: with the room's echo, or dry and why. */
+export function cellarProblems(table: Readonly<Partial<Record<string, InCellar>>> = IN_CELLAR, ids: readonly string[] = [...SFX_IDS, ...RECORDED_ONLY, ...Object.keys(RECORDED)]): Issue[] {
+  return [...new Set(ids)].flatMap((id): Issue[] => {
+    const row = table[id];
+    if (row === 'echo' || (row && row.dry.trim() !== '')) return [];
+    return [{ file: CELLAR_FILE, where: `IN_CELLAR.${id}`, message: `${id} does not say how it sounds in a cellar: 'echo' when it is made in the room, or { dry: '<why>' }`, level: 'error' }];
+  });
+}
+
 /** The check as `pnpm check` runs it. */
 export function checkSound(files: readonly Loaded[], a: Assembled, whole: boolean, repo = REPO_ROOT): Issue[] {
   if (!a.bundle) return [];
   const { input, lost } = soundInput(files, a, whole, repo);
-  const issues = [...soundProblems(input), ...tableProblems(files, Object.keys(a.kits))];
+  const issues = [...soundProblems(input), ...tableProblems(files, Object.keys(a.kits)), ...(whole ? cellarProblems() : [])];
   for (const site of lost) {
     issues.push({ file: 'tools/src/sound/heard.ts', where: `SITES.${site}`, message: 'the line of the game that played this sound is gone or moved: name the line that plays it now, or take the way out', level: 'error' });
   }

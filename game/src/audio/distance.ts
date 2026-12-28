@@ -111,7 +111,7 @@ export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   axe: 'work', branch: 'fall', shovel: 'dig', treebreak: 'fall', treehit: 'fall',
   hammer: 'work', 'hammer-light': 'work', mallet: 'work', pick: 'work', blow: 'work', 'stone-split': 'fall', 'log-drop': 'fall',
   snap: 'bite', wings: 'wings', fishout: 'fish', 'fire-lit': 'smallFire', douse: 'smallFire',
-  'lamp-light': 'body', 'lamp-out': 'body', bed: 'body', drawer: 'body', papers: 'body', gather: 'body', 'eat-soft': 'body', 'eat-crisp': 'body', drop: 'body', bag: 'body', 'tool-break': 'body', tug: 'body', swing: 'body',
+  'lamp-light': 'body', 'lamp-out': 'body', bed: 'body', drawer: 'body', papers: 'body', stairs: 'body', gather: 'body', 'eat-soft': 'body', 'eat-crisp': 'body', drop: 'body', bag: 'body', 'tool-break': 'body', tug: 'body', swing: 'body',
   map: null, coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
 };
 

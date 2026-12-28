@@ -91,6 +91,7 @@ export const SITES = {
   signCreak: line('game/src/sign-boards.ts', `sound\\.signCreak\\(`),
   unlit: line(WORLD, `FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit'`),
   roomLeave: line('game/src/scenes/room.ts', `leave\\(\\): void \\{[\\s\\S]{0,120}?sound\\.sfx\\('latch'\\)`),
+  stairs: line('game/src/scenes/room.ts', `private stairs\\(down: boolean\\)[\\s\\S]{0,120}?${sfx('stairs')}`),
   // the painted rooms and the plain ones share the scene that plays these three
   bed: line('game/src/scenes/room.ts', `if \\(slept\\) ${sfx('bed')}`),
   papers: line('game/src/scenes/room.ts', `piece\\.act\\.by\\) ${sfx('papers')}`),
@@ -218,6 +219,9 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     if (call && VOICES[call.voice]) add(BASE_KIT, creature, 'lives', `voice:${call.voice}`, 'wild');
     for (const id of [flee.voice, flee.alarm]) if (id && VOICES[id]) add(BASE_KIT, creature, 'moves', `voice:${id}`, 'wild');
   }
+  // the stairs to a cellar, in the plain room and in the painted house
+  add(BASE_KIT, 'props/maru_stairs', 'acted', 'sfx:stairs', 'stairs');
+  add(BASE_KIT, 'rooms/stair_rail', 'acted', 'sfx:stairs', 'stairs');
   if (VOICES.purr) add(BASE_KIT, 'rooms/sleeping_cat', 'lives', 'voice:purr', 'purr');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:howl', 'howl');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:growl', 'seen');

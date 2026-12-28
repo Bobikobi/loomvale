@@ -21,7 +21,6 @@ export interface SignTuning {
   spring: number;
   lag: number;
   peak: number;
-  cents: number;
 }
 
 export function signTuning(seed: number): SignTuning {
@@ -33,7 +32,6 @@ export function signTuning(seed: number): SignTuning {
     spring: omega * omega,
     lag: SIGN_SWING.lag + SIGN_SWING.lagSpread * share,
     peak: 0.68 + 0.10 * share,
-    cents: -240 + 160 * share,
   };
 }
 

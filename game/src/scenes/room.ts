@@ -272,6 +272,9 @@ export class RoomScene extends Phaser.Scene {
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
     this.cameras.main.setBackgroundColor(INK);
+    sound.near('board-creak');
+    // behind the fade: the room's echo is made ready here, and never on a step
+    if (this.cellar) sound.cellar(true);
     // a character's home is a room with no counter; a shop is its keeper's painted house, and where its picture did not come, the plain room of its `interior`
     if (npc.home) {
       this.home = true;
@@ -306,6 +309,7 @@ export class RoomScene extends Phaser.Scene {
       // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
       this.ready = false;
       this.ear?.end();
+      if (this.cellar) sound.cellar(false);
       this.strike = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');
@@ -880,6 +884,10 @@ export class RoomScene extends Phaser.Scene {
     if (label !== this.prompt) {
       this.prompt = label;
       app.ui.setPrompt(label);
+      if (piece?.act.kind === 'stairs') {
+        sound.near('stairs');
+        sound.cellarNear();
+      }
     }
     // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
@@ -958,6 +966,7 @@ export class RoomScene extends Phaser.Scene {
   private stairs(down: boolean): void {
     if (this.leaving) return;
     this.leaving = true;
+    sound.sfx('stairs');
     app.ui.setPrompt('');
     const data: RoomData = { npc: this.npcId, world: this.world, onLeave: this.onLeave, cellar: down, up: !down };
     const go = () => this.scene.restart(data);

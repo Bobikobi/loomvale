@@ -1136,10 +1136,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildGround();
     yield;
     this.buildProps();
-    if (!this.signBoards.empty) {
-      this.signBoards.prepareSound();
-      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.signBoards.clear());
-    }
+    if (!this.signBoards.empty) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.signBoards.clear());
     yield;
     this.buildNodes();
     this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => {
