@@ -14,6 +14,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { GAITS } from '@game/kernel';
 
+import { CARRY } from './clip-gate-load.js';
 import type { StepsToday } from './clip-gate-steps.js';
 import { git } from './git.js';
 
@@ -36,6 +37,8 @@ export const DEVELOP = 'origin/develop';
 /** The clips' verbs a figure travels by: the jog is the game's walk, and a carry is laid by the distance walked. */
 const TRAVEL = new Set<string>([...GAITS, 'jog', 'carry']);
 const GAIT_WORD = /\b(?:walk|jog|run|sprint|sneak|creep|gait|stride|step|footstep|cadence|pace|foot|feet|leg)(?:s|d|ing|ning|ped|ping|ged|ging)?\b|\b(?:strode|striding|pacing|ran)\b/i;
+/** What a carry is about when it is about the carry: asked of `figure-carry` alone, a walking figure may well hold something. */
+const CARRY_WORD = /\b(?:carr(?:y|ies|ied|ying)|haul(?:s|ed|ing)?|lug(?:s|ged|ging)?|load(?:s|ed|ing)?|lift(?:s|ed|ing)?)\b/i;
 /** How far two takes of one walk may read apart, as a share: the pace line's own tolerance. */
 const SAME_WALK = 0.02;
 const SAME_WALK_NUMBERS = ['pace_ms_per_tile', 'cycle_ms', 'ground_speed_art_px_per_s'] as const;
@@ -188,7 +191,7 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
   const problems: string[] = [];
   const read: Record<string, unknown> = {};
   if (!about) problems.push('compare.about must say what the clip is about');
-  else if (GAIT_WORD.test(about)) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks (if it is not about that, say it in other words)`);
+  else if (GAIT_WORD.test(about) || (body === CARRY && CARRY_WORD.test(about))) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks (if it is not about that, say it in other words)`);
   if (!body?.startsWith('figure-')) problems.push(`compare.about is for a clip in which the figure walks, not for body "${body}"`);
   if (block.refs !== undefined || block.ours !== undefined) problems.push('compare.about and a measured block do not go together');
   const here = dirname(resolve(clip));

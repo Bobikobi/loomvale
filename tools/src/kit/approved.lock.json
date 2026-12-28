@@ -3,7 +3,7 @@
  "core/chars/trader_blink": {"pixels": "4f349961807633a3", "record": "hub:people-town-0712b:pell2"},
  "core/creatures/crow_idle_back": {"pixels": "93ce45a1e5cc93af", "record": "hub:valley-animals-board:animals"},
  "core/creatures/crow_idle_front": {"pixels": "4f8edea41ae96c37", "record": "hub:valley-animals-board:animals"},
- "core/creatures/crow_idle_left": {"pixels": "ffb397812fa2b85e", "record": "hub:valley-animals-board:animals"},
+ "core/creatures/crow_idle_left": {"pixels": "52d99398c78be453", "record": "ruling:2026-12-28:9dc2dc9e3c"},
  "core/creatures/hare_idle_back": {"pixels": "a68ce3cd50c3a5f3", "record": "hub:valley-animals-board:animals"},
  "core/creatures/hare_idle_front": {"pixels": "f85d52bc0353a80b", "record": "hub:valley-animals-board:animals"},
  "core/creatures/hare_idle_left": {"pixels": "abba21d728749a94", "record": "hub:valley-animals-board:animals"},

@@ -421,8 +421,12 @@ export class PaintedThreads {
   private skirtSig = '';
   private used = 0;
   private shown = true;
-  /** the frame and the camera whose shared shader settings are already on the program (the lean draw) */
-  private drawn?: { frame: number; context: object; camera: object };
+  /** the drawing context and camera whose shared shader settings are on the program in this picture (the lean draw); `forget` empties it */
+  private drawn?: { context: object; camera: object };
+  /** a new picture: the first thread layer drawn in it is set up whole again */
+  private readonly forget = (): void => {
+    this.drawn = undefined;
+  };
   /** counts each time the threads that can cut a body were made anew (grass-rise.ts reads a standing body's cut again only then) */
   cutV = 0;
   /** the feet's edges already found, by body; emptied when the threads change */
@@ -486,6 +490,10 @@ export class PaintedThreads {
     const cam = world.cameras.main;
     cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
+    // the lean draw's shared settings hold for one picture: `loop.frame` alone does not say so, for only the loop's own clock moves it and a picture may be stepped by hand (`game.step`)
+    world.game.events.off(Phaser.Core.Events.PRE_RENDER, this.forget);
+    world.game.events.on(Phaser.Core.Events.PRE_RENDER, this.forget);
+    world.events.once(Phaser.Scenes.Events.SHUTDOWN, () => world.game.events.off(Phaser.Core.Events.PRE_RENDER, this.forget));
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
@@ -593,13 +601,12 @@ export class PaintedThreads {
   private lean(layer: Phaser.GameObjects.SpriteGPULayer, out: Sheet): void {
     const sub = layer.submitterNode as unknown as Submitter;
     const gpu = layer as unknown as { bufferUpdateSegments: number; frameDataTexture: unknown; frame: { source: { glTexture: unknown } }; memberCount: number };
-    const loop = this.world!.game.loop;
     const full = sub.run;
     let own: ReturnType<Submitter['programManager']['getCurrentProgramSuite']> = null;
     let textures: unknown[] = [];
     sub.run = (context) => {
       const was = this.drawn;
-      if (own && was && was.frame === loop.frame && was.context === context && was.camera === context.camera && !gpu.bufferUpdateSegments) {
+      if (own && was && was.context === context && was.camera === context.camera && !gpu.bufferUpdateSegments) {
         sub.manager.startStandAloneRender();
         own.program.setUniform('uBox', out.box);
         own.program.setUniform('uMover[0]', out.movers);
@@ -610,7 +617,7 @@ export class PaintedThreads {
       full.call(sub, context);
       own = sub.programManager.getCurrentProgramSuite();
       textures = [gpu.frame.source.glTexture, gpu.frameDataTexture, sub.manager.renderer.normalTexture];
-      if (own) this.drawn = { frame: loop.frame, context, camera: context.camera };
+      if (own) this.drawn = { context, camera: context.camera };
     };
   }
 

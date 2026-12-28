@@ -54,7 +54,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -144,7 +144,7 @@ export function runCheck(root?: string): CheckResult {
     // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
     issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
@@ -1407,6 +1407,28 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
 }
 
+/** The longer side a drawn item must pass: the smallest item of the core at 64 px spans 28, a drawing shrunk by mistake about 10. */
+const SPECK_PX = 20;
+
+/** An item picture at 64 px whose whole drawing is a speck, or undefined. */
+export function speckProblem(name: string, s: { w: number; h: number; density?: number; frames: number }, png: PNG): string | undefined {
+  if (!name.startsWith('items/') || s.density !== 4 || s.frames !== 1) return undefined;
+  let left = png.width, right = -1, top = png.height, bottom = -1;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      if ((png.data[(y * png.width + x) * 4 + 3] ?? 0) === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  if (right < 0 || Math.max(w, h) > SPECK_PX) return undefined;
+  return `the drawing fills only ${w}x${h} pixels of its ${s.w}x${s.h} picture, so in the bag it is a speck. If "pnpm kit:import" shrank a drawing made at its own size, import it again with --blocks=1.`;
+}
+
 /**
  * V-1: every sprite exists, has the published size, and uses the core palette and its own declared ramps;
  * and it is drawn rich at 64 px per tile unless the core kit still waits to redraw it (DECISIONS.md, 2026-10-23).
@@ -1536,6 +1558,9 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       }
+      // A bag picture of a few pixels is what an import that shrank a drawing leaves behind, and every other line passes it (27.12).
+      const speck = speckProblem(name, s, png);
+      if (speck) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: speck, level: 'warning' });
       // A see-through speck inside the drawing at density 4 is the importer's, not the drawing's (tools/src/kit/holes.ts).
       for (const message of holeProblems(s, png, `${kit.rel}/${s.file}`)) issues.push({ file: `${kit.rel}/${s.file}`, where, message, level: 'error' });
       // A ground tile is its ramp plus at most two accents (STYLE section 9).

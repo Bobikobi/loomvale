@@ -5,7 +5,7 @@ export const SFX_IDS = [
   'strike', 'crack', 'pluck', 'dig', 'thud',
   'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
   'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'plop',
-  'journal', 'howl', 'snarl', 'latch',
+  'journal', 'howl', 'snarl',
   'stoneplop', 'boulderplop', 'fishrise', 'floatplop',
   // recordings (recorded.ts); the made sound here stands in until the file has come
   'axe', 'branch', 'shovel', 'treebreak', 'treehit',
@@ -15,7 +15,7 @@ export type MadeId = (typeof SFX_IDS)[number];
 export const RECORDED_ONLY = [
   'lamp-light', 'lamp-out', 'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag',
   'hammer', 'hammer-light', 'mallet', 'pick', 'stone-split', 'log-drop', 'tool-break', 'fire-lit', 'douse',
-  'wings', 'tug', 'fishout', 'swing', 'blow', 'snap',
+  'wings', 'tug', 'fishout', 'swing', 'blow', 'snap', 'latch', 'cloth',
 ] as const;
 export type SfxId = MadeId | (typeof RECORDED_ONLY)[number];
 
@@ -101,38 +101,7 @@ export function playSfx(
     case 'fishrise':
     case 'floatplop':
     case 'plop': return plop(context, output, when, detune);
-    case 'latch': return latch(context, output, when, detune);
   }
-}
-
-export const LATCH_SECONDS = 0.12;
-const latchBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
-
-/** Two damped contacts: the catch clicks up and the wood knocks against the stop. */
-export function renderLatch(samples: Float32Array, rate: number): void {
-  for (let i = 0; i < samples.length; i += 1) {
-    const time = i / rate;
-    const catchClick = Math.exp(-135 * time) * (Math.sin(2 * Math.PI * 830 * time) + 0.4 * Math.sin(2 * Math.PI * 1420 * time));
-    const woodTime = Math.max(0, time - 0.037);
-    const woodKnock = Math.exp(-68 * woodTime) * Math.sin(2 * Math.PI * 235 * woodTime);
-    const release = Math.min(1, (samples.length - 1 - i) / (0.008 * rate));
-    samples[i] = release * (0.10 * catchClick + 0.12 * woodKnock);
-  }
-}
-
-function latch(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
-  let buffer = latchBuffers.get(context);
-  if (!buffer) {
-    buffer = context.createBuffer(1, Math.ceil(context.sampleRate * LATCH_SECONDS), context.sampleRate);
-    renderLatch(buffer.getChannelData(0), context.sampleRate);
-    latchBuffers.set(context, buffer);
-  }
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.detune.value = detune;
-  source.connect(out);
-  source.start(at);
-  return LATCH_SECONDS / 2 ** (detune / 1200);
 }
 
 /** A boat's way, and what falls into water while its recording is still on its way: a small drop into still water, a falling note and a breath of splash. */

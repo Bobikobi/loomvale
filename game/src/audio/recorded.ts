@@ -77,6 +77,10 @@ export const RECORDED = {
   snap: { file: 'sounds/bite.mp3', gain: 0.1562, pace: 0.1, swell: 0.15, takes: [[0.1, 0.4]] },
   /** the bag is full: a leather bag, then a packed backpack */
   bag: { file: 'sounds/bag.mp3', gain: 0.75, pace: 0.05, takes: [[0.1, 1.513], [1.75, 1.589], [3.45, 1.705], [5.3, 1.513], [6.95, 1.749], [8.8, 1.589]] },
+  /** a piece of clothing goes on or comes off */
+  cloth: { file: 'sounds/cloth.mp3', gain: 0.2013, pace: 0.05, takes: [[0.1, 1.2], [1.45, 1.199], [2.75, 1.135]] },
+  /** a house door: three that shut, and two long creaks of a slow old door that come seldom */
+  latch: { file: 'sounds/latch.mp3', gain: 0.2677, pace: 0.04, seldom: 2, takes: [[0.1, 0.7], [0.9, 0.89], [1.9, 0.854], [2.9, 3.179], [6.2, 3.974]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
