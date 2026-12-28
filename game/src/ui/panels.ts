@@ -28,7 +28,7 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { BuildingCard } from '../building-names';
-import { CONTROLS } from './controls-list';
+import { controlsFor } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsStorage } from '../settings';
@@ -85,7 +85,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined };
+  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -1502,6 +1502,7 @@ export function openSettings(ui: UI): void {
     perf, game, storage: settingsStorage(), root: document.documentElement,
     richFromUrl: new URLSearchParams(location.search).has('rich'),
     applyGraphics: (effective) => app.world?.applyGraphics?.(effective),
+    ...(app.controls.walkPace === undefined ? {} : { walk: { set: (pace) => app.controls.setWalkPace(pace), canCalm: () => app.controls.canCalm } }),
   });
   p.body.replaceChildren(settingsBody(apply, app.sound, p.close));
 }
@@ -1512,9 +1513,9 @@ function openControls(ui: UI): void {
     h(
       'table',
       { class: 'keys' },
-      CONTROLS.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
-    h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
+    h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );
 }
 

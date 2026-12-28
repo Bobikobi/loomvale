@@ -44,7 +44,6 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/lantern_post_stone_c': 'foreign: its foot is drawn corner-on and its shaft is all fine cracks; the painted columns stand square-on',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',
   'core/base-kit:props/rock_stones': 'foreign: flat grey, a dark ring',
-  'core/base-kit:props/hazard_pit': 'foreign, and the painting holds no pit',
   'core/base-kit:props/grass_tall': 'foreign: dark hard blades',
   'core/base-kit:props/mushroom_patch': 'foreign: a coarser grid',
   'core/base-kit:props/dig_spot': 'foreign: dark, a hard edge',
@@ -54,7 +53,6 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/log_mossy': 'foreign, milder: a black ring',
   'core/base-kit:props/herb_plant': 'foreign: grey-violet, a dark ring',
   'core/base-kit:props/fallen_branches': 'foreign: jagged black',
-  'core/base-kit:props/campfire_unlit': 'foreign: blue-grey stones; the painting holds a ring of pale ones',
   'core/base-kit:props/crossing_mark': 'nothing of it is seen at noon; not judged by night',
   'core/base-kit:props/hazard_wolf': 'not judged yet',
 };

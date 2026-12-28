@@ -9,8 +9,10 @@ import type { Dir } from '../src/input';
 import { Bites } from '../src/telegraph';
 import { MomentLight } from '../src/moment-light';
 import type { PoolCaster } from '../src/painted-pool';
+import { StrikeWatch } from '../src/room-strike';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
+import { LampSound } from '../src/work-sounds';
 
 // Use the scene's update and walking methods, with stand-ins for Phaser's rendering objects.
 vi.mock('phaser', () => {
@@ -106,7 +108,7 @@ function harness({ omitAltSide = false } = {}) {
     houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
-    'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
+    'animate', 'placeLabels', 'drawMist', 'placeToolStars', 'placeSmoke', 'placePredators',
     'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
@@ -121,13 +123,13 @@ function harness({ omitAltSide = false } = {}) {
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
     bobEnds: new BobEnds(), falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
-    auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(),
+    auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(), risingFires: new Set(),
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
+    strikeWatch: new StrikeWatch(), fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
-    momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    momentGlow: new MomentLight(), lamp: new LampSound(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})), ahead: () => undefined, awaited: () => false, pump: () => undefined },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here

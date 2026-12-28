@@ -4,6 +4,7 @@
  */
 import { type Bundle, resourceKind, resourceOf } from '@game/kernel';
 import { beforeAll, expect, test, vi } from 'vitest';
+import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -35,7 +36,7 @@ function scene(): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
   const heard: unknown[][] = [];
   const tweens: Tween[] = [];
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, session: { tick: 4_000 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
+    b, session: { tick: 4_000 }, player: { x: 0, y: 0 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
     wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
     tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
     worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(),
@@ -69,6 +70,25 @@ test.each(['left', 'up'])('a trunk felled facing %s is heard when it lands, not 
   expect(heard).toEqual([]);
   tweens[0]!.onComplete!();
   expect(heard).toEqual([['crash', tile, 4_000]]);
+});
+
+/** a lying log: worked with the axe as a tree is, but it never grew up from a sapling */
+const LYING = 'core/fallen-logs';
+
+test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at the start and its hit sounds on the frame the trunk lands; a lying log only cracks and drops', (dir) => {
+  const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
+  const of = (tree: boolean) => Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && (tree ? b.resources[i.source]!.growth !== undefined : i.source === LYING))![0];
+  for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'log-drop']] as const) {
+    sfx.mockClear();
+    const { w, tweens } = scene();
+    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+    expect(sfx.mock.calls.map(([made]) => made)).toEqual([start]);
+    // the landing is the end of the fall's own tween, and the hit is in the same call as its dust and its shake
+    expect(tweens).toHaveLength(1);
+    tweens[0]!.onComplete!();
+    expect(sfx.mock.calls.map(([made]) => made)).toEqual([start, hit]);
+  }
+  sfx.mockRestore();
 });
 
 test('a rock is heard as it splits', () => {

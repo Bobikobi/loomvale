@@ -17,7 +17,7 @@ let b: Bundle;
 let rainy: Seed;
 
 beforeAll(() => {
-  // the valley's rain mushrooms, open to a hand with no basket and no level, so an opening reaches them
+  // the valley's rain mushrooms, open to a bare hand with no level, so an opening reaches them
   b = structuredClone(loadBundle());
   const node = (b.reactions['core/mushrooms-after-rain']!.then as { appear: { level?: number; tool?: string } }).appear;
   node.level = 1;

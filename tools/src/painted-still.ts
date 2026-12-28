@@ -16,6 +16,7 @@ import { PNG } from 'pngjs';
 import { fieldPixels, labelComponents, waterFieldOf } from '../../game/src/waterfield';
 import { fadeTone, growToShore, SHALLOWS } from '../../game/src/waterseam';
 import type { StreamUnitMeta } from '../../game/src/painted-stream';
+import { replaceFile } from './blob-store';
 import { readLayer } from './painted-plate';
 
 /** scene pixels to a texel of the field */
@@ -35,6 +36,9 @@ export async function wholeOf(units: readonly StreamUnitMeta[], width: number, h
   }
   return out;
 }
+
+/** The out folder may be a placed land, whose files are links into the machine's store: a new file takes the name. */
+const writeNew = (path: string, buf: Uint8Array): void => replaceFile(path, (temp) => writeFileSync(temp, buf));
 
 const png = (rgba: Uint8ClampedArray, w: number, h: number): Buffer => {
   const p = new PNG({ width: w, height: h });
@@ -158,8 +162,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const plate = await wholeOf(index.units, scene.width, scene.height, (u) => readLayer(async (f) => readFileSync(join(dir, f)), u.layers.find((l) => l.name === 'ground')!));
   const r = regrow(field, ramp, plate, scene.width, scene.height);
   mkdirSync(join(resolve(out), 'tiles'), { recursive: true });
-  writeFileSync(join(resolve(out), 'tiles', 'still-field.png'), png(r.field, field.width, field.height));
-  writeFileSync(join(resolve(out), 'tiles', 'still-ramp.png'), png(r.ramp, ramp.width, ramp.height));
+  writeNew(join(resolve(out), 'tiles', 'still-field.png'), png(r.field, field.width, field.height));
+  writeNew(join(resolve(out), 'tiles', 'still-ramp.png'), png(r.ramp, ramp.width, ramp.height));
   const files = index.still?.tone ?? [];
   const old = files.map((f) => PNG.sync.read(readFileSync(join(dir, f))));
   if (old.length) {
@@ -168,7 +172,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const [k, u] of index.units.entries()) {
       const was = Buffer.from(old[k]!.data);
       for (let y = 0; y < u.h; y++) old[k]!.data.set(tone.subarray(((u.y + y) * scene.width + u.x) * 4, ((u.y + y) * scene.width + u.x + u.w) * 4), y * old[k]!.width * 4);
-      if (!was.equals(old[k]!.data)) writeFileSync(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
+      if (!was.equals(old[k]!.data)) writeNew(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
     }
   }
   console.log(`${r.added} scene pixels of painted shallows joined the water, ${r.wood} of them wood or stone that stands in it`);

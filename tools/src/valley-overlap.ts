@@ -1,12 +1,12 @@
 /**
  * What `pnpm check` says about two standing trees drawn on one footprint in the painted valley, and about a prop that stands on water: a `!`
  * line (a warning, never an error) per finding, from DATA and not from a screen (the manager's ruling of 2026-12-07, after a dead tree was
- * seen drawn over a green tree's trunk below the town wall: `dead_tree` 18,8 one tile under the oak slot `core/lone-oak-8` 18,7).
+ * seen drawn over a green tree's trunk below the town wall: `dead_tree` 18,13 one tile under the oak slot `core/lone-oak-8` 18,12).
  *
  * Read: the scene's object index (`objects`: the plate's baked oaks, pines and snags, with their picture boxes, and `cells`, '~' water),
  * the woods (`game/painted/valley-v1.woods.json`) and the map (`content/core/map.json`: tree props, and the single-tile oak slots, where the
- * game plants an oak). The valley's map sits one solid ring tile inside the scene, so a thing on map tile (x, y) stands on scene tile
- * (x - 1, y - 1), its foot on the tile's bottom edge (64 scene px a tile).
+ * game plants an oak). The valley's map has reserved rows above one solid ring tile, so a thing on map tile (x, y) stands on scene tile
+ * (x - 1, y - 1 - PAINTED_TOP_ROWS), its foot on the tile's bottom edge (64 scene px a tile).
  *
  * Every tree has a picture box (a kit tree is a square, `KIT_BOX`; a baked or woods tree has its own). Two trees overlap when the shared
  * part of the boxes is `SHARE` or more of the smaller box. Two trees of the baked plate are one picture and are not compared with each other.
@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import type { Issue } from './load';
 
 export const SCENE = 'valley-v1';
@@ -68,7 +69,7 @@ const nameOf = (p: MapProp): string => p.sprite.split('/').pop()!;
 
 /** A thing's foot in scene px: centred over its width, on the bottom edge of its tile row. */
 export function footOf(x: number, y: number, w = 1, h = 1): [number, number] {
-  return [(x - 1) * CELL + (w * CELL) / 2, (y - 1 + h) * CELL];
+  return [(x - 1) * CELL + (w * CELL) / 2, (y - 1 - PAINTED_TOP_ROWS + h) * CELL];
 }
 
 export function treeBoxes(scene: SceneData, woods: WoodsData, props: MapProp[], slots: MapSlot[]): Box[] {

@@ -15,7 +15,7 @@ const { DROPS_MAX, MARKS_MAX, RAIN_LOOK } = await import('../src/rain-core');
 const { liftOf, litAt, litBy, streakAlpha } = await import('../src/painted-rain');
 const { FULL, LIGHT, RAIN_SCALE, scaleAt } = await import('../src/rain-scale');
 const { MARK_FRAMES } = await import('../src/painted-rain-marks');
-const { rainGainOf, RAIN_FEED_GLIDE } = await import('../src/audio/beds');
+const { RAIN_FEED_GLIDE } = await import('../src/audio/rain');
 type RainLight = import('../src/painted-rain').RainLight;
 
 interface Fake {
@@ -386,13 +386,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
     expect(rain.wet).toBeCloseTo(0.5, 2);
   });
 
-  test('the bed\'s gain is zero at no rain, rises with the level, and is a third as loud sheltered', () => {
-    expect(rainGainOf(0, false)).toBe(0);
-    expect(rainGainOf(0.25, false)).toBeLessThan(rainGainOf(0.5, false));
-    expect(rainGainOf(0.5, false)).toBeLessThan(rainGainOf(1, false));
-    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) * 0.6);
-    expect(rainGainOf(2, false)).toBe(rainGainOf(1, false));
-    // the glide of a per-frame feed is about one frame, so the gain starts and stops with the drops, not a half second after
+  test('the sound starts and stops with the drops: the glide of a level fed every frame is about one frame', () => {
     expect(RAIN_FEED_GLIDE).toBeLessThanOrEqual(0.05);
   });
 });

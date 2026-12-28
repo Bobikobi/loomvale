@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { PNG } from 'pngjs';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift.js';
 import { checkOccluders, checkProp, checkProps, readLand, spritePath, type Prop, type Rect } from '../src/occluder-gate.js';
 
 /**
@@ -19,8 +20,8 @@ function sprite(w: number, h: number): PNG {
 }
 
 describe('a solid prop is drawn under the wall in front of it, or the gate says so', () => {
-  // a 20 x 20 prop standing at tile (3, 3): its middle is art x 160, its bottom row 191 (the foot), its top 172
-  const prop: Prop = { sprite: 'core/base-kit:props/x', x: 3, y: 3, w: 1, h: 1, solid: true };
+  // a 20 x 20 prop standing at tile (3, 3) under the shut rows: its middle is art x 160, its bottom row 191 (the foot), its top 172
+  const prop: Prop = { sprite: 'core/base-kit:props/x', x: 3, y: 3 + PAINTED_TOP_ROWS, w: 1, h: 1, solid: true };
   const wallFront: Rect = [140, 150, 60, 60, 220];   // a wall whose ground is row 220: in front of the prop's foot
   const wallBehind: Rect = [140, 150, 60, 60, 160];  // a wall whose ground is row 160: behind it
 
@@ -54,7 +55,7 @@ describe('a solid prop is drawn under the wall in front of it, or the gate says 
       writeFileSync(strips, JSON.stringify({ rects: [] }));
       expect(checkOccluders(repo)).toEqual([{
         file: 'game/painted/fixture.standing.json',
-        where: 'x@3,3',
+        where: `x@3,${3 + PAINTED_TOP_ROWS}`,
         message: '400 prop pixels cover a wall in front of the prop\'s foot',
         level: 'warning',
       }]);
@@ -71,14 +72,14 @@ describe('the valley\'s solid props', () => {
   const rows = checkProps(land.props, land.strips, land.standing);
 
   test('the props the baseline names are read, not skipped', () => {
-    for (const name of ['dead_tree@25,6', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
+    for (const name of ['dead_tree@25,11', 'dead_tree@18,13', 'rubble@19,17']) expect(rows.map((r) => r.name), name).toContain(name);
   });
-  test('a dead tree set beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
-    // the valley's own tree stood here until 22.12, when it moved to mark the opened stair (now at 25, 6); the wall and its strips are the valley's still
-    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 25 && p.y === 6)!;
-    const there = [{ ...moved, x: 27, y: 3 }];
+  test('a dead tree set beside the town wall (27, 8) has plate pixels in front of it and the strips cover them', () => {
+    // the valley's own tree stood here until 22.12, when it moved to mark the opened stair (now at 25, 11); the wall and its strips are the valley's still
+    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 25 && p.y === 11)!;
+    const there = [{ ...moved, x: 27, y: 8 }];
     const tree = checkProps(there, land.strips, land.standing)[0]!;
-    expect(tree.name).toBe('dead_tree@27,3');
+    expect(tree.name).toBe('dead_tree@27,8');
     expect(tree.covered).toBeGreaterThan(100);
     // and with the strips gone (what the page drew before), every one of them would be drawn over by the tree
     const old = checkProps(there, [], [...land.standing, ...land.strips])[0]!;

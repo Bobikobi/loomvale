@@ -49,6 +49,13 @@ export class KeptPress {
     if (p?.button === button && p.heldMs === undefined) p.heldMs = now - p.at;
   }
 
+  /** Takes back a throw that waits; true when there was one. */
+  dropThrow(): boolean {
+    if (this.press?.button !== 'b' && this.press?.button !== 'mouse') return false;
+    this.drop();
+    return true;
+  }
+
   drop(): void {
     this.press = undefined;
   }

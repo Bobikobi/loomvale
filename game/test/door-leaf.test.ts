@@ -5,6 +5,7 @@ import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OP
 import { ROOM_DOORS } from '../src/room-door';
 import { HOME_COLS as COLS } from '../src/room-home';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const W = 20;
 const H = 31;
@@ -379,17 +380,17 @@ describe('the valley doors', () => {
 
   it("only the door nearest a room's door tile (within a tile) is marked room, and its leaf answers to the room's own tile", () => {
     const objects = Object.keys(file.openings).map((id, i) => ({ i, ...(FOOT[id] ?? { fx: 4000, fy: 800 }), id }));
-    // the plate lies one tile in from the map's corner (origin 16, 16 world px); Pell's slot is (18, 1), the tile above the step her door is drawn at (18, 2)
-    const out = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[18, 1]]);
+    // the plate lies one tile in from the map's corner (16 world px, and lower by the rows that wait for their paint); Pell's slot is (18, 6), the tile above the step her door is drawn at (18, 7)
+    const out = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16 * (1 + PAINTED_TOP_ROWS)], [[18, 6]]);
     const rooms = out.filter((d) => d.room);
     expect(rooms.map((d) => d.house)).toEqual(['c5cffaa0109c']);
-    expect(rooms[0]!.tile).toEqual([18, 1]);
-    // with Maru's house door (13, 1) listed beside Pell's, his drawn door answers to it too, and the other two houses stay shut
-    const both = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[18, 1], [13, 1]]).filter((d) => d.room);
+    expect(rooms[0]!.tile).toEqual([18, 6]);
+    // with Maru's house door (13, 6) listed beside Pell's, his drawn door answers to it too, and the other two houses stay shut
+    const both = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16 * (1 + PAINTED_TOP_ROWS)], [[18, 6], [13, 6]]).filter((d) => d.room);
     expect(both.map((d) => d.house).sort()).toEqual(['6d8881128304', 'c5cffaa0109c']);
-    expect(both.find((d) => d.house === '6d8881128304')!.tile).toEqual([13, 1]);
+    expect(both.find((d) => d.house === '6d8881128304')!.tile).toEqual([13, 6]);
     // a room with no door drawn within a tile marks none
-    expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[3, 20]]).some((d) => d.room)).toBe(false);
+    expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16 * (1 + PAINTED_TOP_ROWS)], [[3, 20]]).some((d) => d.room)).toBe(false);
   });
 });
 
@@ -413,7 +414,7 @@ describe("a room's way in stands where its house's door stands outside", () => {
       if (!look) continue;
       const slot = bundle.map.slots.find((s) => s.id === npc.place.slot);
       const tile = npc.home?.door ?? (slot && ([slot.x, slot.y] as const));
-      const door = tile && closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [tile]).find((d) => d.room);
+      const door = tile && closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16 * (1 + PAINTED_TOP_ROWS)], [tile]).find((d) => d.room);
       if (!door) continue; // no house is painted there: nothing outside to agree with
       const front = FRONT[door.house];
       expect(front, `${id}: measure the front wall of its house, piece ${door.house}`).toBeDefined();

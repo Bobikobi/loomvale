@@ -96,7 +96,7 @@ interface StateRow {
  * state's own purse. A state a client wrote for itself, a log with a hole in it and a grant with no action
  * behind it are each refused before the transaction opens, and the board is left as it was.
  *
- * An account that crossed a kernel a replay cannot cross (`REPLAY_BREAKS`) is proved from its crossing row, not from its start: the rows before
+ * An account that crossed a kernel a replay cannot cross (`REPLAY_BREAKS`), or a frame of the map, is proved from its crossing row, not from its start: the rows before
  * it were accepted live by the server and are kept in the log, but are not played again. Its score is posted all the same, and `onProof`, when
  * given, is handed the proof before anything is ranked, so the caller can see (`proof.provedFrom`) that this was a proof from the crossing.
  */

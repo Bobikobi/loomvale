@@ -10,6 +10,18 @@
  },
  "ground": [
   {
+   "at": [785, 230],
+   "line": "town-wall-west"
+  },
+  {
+   "at": [1250, 286],
+   "line": "town-wall-mid"
+  },
+  {
+   "at": [1536, 288],
+   "line": "town-wall-east"
+  },
+  {
    "at": [1890, 546],
    "line": "water-3"
   },
@@ -118,8 +130,208 @@
    "line": "ruin-ring"
   },
   {
-   "at": [768, 225],
-   "reason": "a low ledge, the way from the meadow into the town: stepped over"
+   "at": [399, 411],
+   "line": "bridge-south"
+  },
+  {
+   "at": [2395, 523],
+   "line": "terr-back"
+  },
+  {
+   "at": [2400, 630],
+   "line": "terr-front"
+  },
+  {
+   "at": [2428, 750],
+   "line": "terr-encl"
+  },
+  {
+   "at": [2408, 824],
+   "line": "terr-L"
+  },
+  {
+   "at": [1999, 816],
+   "line": "scarecrow-ring"
+  },
+  {
+   "at": [2020, 834],
+   "line": "ring-barrel"
+  },
+  {
+   "at": [2010, 641],
+   "line": "hut-table"
+  },
+  {
+   "at": [1974, 648],
+   "line": "hut-rail"
+  },
+  {
+   "at": [1786, 503],
+   "line": "ruin-n-wall"
+  },
+  {
+   "at": [1506, 702],
+   "line": "ruin-frag-sw"
+  },
+  {
+   "at": [1579, 645],
+   "line": "ruin-col-1578"
+  },
+  {
+   "at": [1386, 1397],
+   "line": "ruin-gate-w"
+  },
+  {
+   "at": [1482, 1396],
+   "line": "ruin-gate-e"
+  },
+  {
+   "at": [2142, 1152],
+   "line": "yard-stone"
+  },
+  {
+   "at": [2156, 1190],
+   "line": "boulder-moor-wall"
+  },
+  {
+   "at": [2440, 826],
+   "line": "terr-L-top"
+  },
+  {
+   "at": [2225, 1100],
+   "line": "moor-wall-north"
+  },
+  {
+   "at": [1822, 846],
+   "line": "ruin-stub-east"
+  },
+  {
+   "at": [1704, 1398],
+   "line": "ruin-north-break"
+  },
+  {
+   "at": [1322, 630],
+   "line": "ruin-fall-mid"
+  },
+  {
+   "at": [1398, 560],
+   "line": "ruin-stones-west"
+  },
+  {
+   "at": [1144, 1739],
+   "line": "boulder-fall-south"
+  },
+  {
+   "at": [2376, 1024],
+   "line": "moor-wall-one"
+  },
+  {
+   "at": [2349, 1058],
+   "line": "moor-fall"
+  },
+  {
+   "at": [2281, 1098],
+   "line": "moor-wall-two"
+  },
+  {
+   "at": [2292, 1082],
+   "line": "moor-wall-two-top"
+  },
+  {
+   "at": [2172, 1172],
+   "line": "moor-wall-mid"
+  },
+  {
+   "at": [2281, 1133],
+   "line": "moor-wall-join"
+  },
+  {
+   "at": [2384, 1328],
+   "line": "moor-wall-south"
+  },
+  {
+   "at": [2230, 1513],
+   "line": "terr-fall"
+  },
+  {
+   "at": [2382, 1630],
+   "line": "terr-low-east"
+  },
+  {
+   "at": [2298, 1475],
+   "line": "terr-mid-east"
+  },
+  {
+   "at": [2255, 492],
+   "line": "terr-rim"
+  },
+  {
+   "at": [2267, 382],
+   "line": "terr-rim-bend"
+  },
+  {
+   "at": [2328, 182],
+   "line": "terr-rim-top"
+  },
+  {
+   "at": [2038, 618],
+   "line": "hut-walls"
+  },
+  {
+   "at": [2030, 1030],
+   "line": "yard-hut-walls"
+  },
+  {
+   "at": [1962, 1152],
+   "line": "yard-rock-back"
+  },
+  {
+   "at": [134, 1020],
+   "line": "west-hut-walls"
+  },
+  {
+   "at": [102, 1042],
+   "line": "west-hut-stones"
+  },
+  {
+   "at": [183, 1028],
+   "line": "west-hut-lamp"
+  },
+  {
+   "at": [172, 992],
+   "line": "west-hut-fence"
+  },
+  {
+   "at": [405, 440],
+   "line": "bridge-end-south-west"
+  },
+  {
+   "at": [588, 424],
+   "line": "bridge-end-south-east"
+  },
+  {
+   "at": [400, 340],
+   "line": "bridge-wing-north-west"
+  },
+  {
+   "at": [580, 348],
+   "line": "bridge-wing-north-east"
+  },
+  {
+   "at": [460, 725],
+   "line": "knoll-cliff"
+  },
+  {
+   "at": [530, 680],
+   "line": "knoll-lip"
+  },
+  {
+   "at": [1060, 1490],
+   "line": "hall-north-ledge"
+  },
+  {
+   "at": [1200, 1791],
+   "line": "land-end-south"
   },
   {
    "at": [870, 1497],
