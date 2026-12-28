@@ -144,7 +144,10 @@ describe('the stone in the hands keeps the land\'s colours when the ground\'s st
       const out = dressCarried(px, sheet.width, sheet.height, 192, zones['elf_carry_front']!, tones);
       let sum = 0;
       let n = 0;
-      for (let i = 0; i < px.length / 4; i++) if (light(px as unknown as Uint8Array, i) !== light(out as unknown as Uint8Array, i)) (sum += out[i * 4]! - out[i * 4 + 2]!), n++;
+      for (let i = 0; i < px.length / 4; i++) if (light(px as unknown as Uint8Array, i) !== light(out as unknown as Uint8Array, i)) {
+        sum += out[i * 4]! - out[i * 4 + 2]!;
+        n++;
+      }
       expect(n).toBeGreaterThan(5000);
       return sum / n;
     };
