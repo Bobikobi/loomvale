@@ -11,7 +11,7 @@ vi.mock('phaser', () => {
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { GLINT } = await import('../src/air-core');
+const { GLINT, SPECK_PX } = await import('../src/air-core');
 
 function fakeImage() {
   const img = {
@@ -44,7 +44,7 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
     time: { now: 0 },
-    cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+    cameras: { main: { zoom: 12, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
     children: { list },
     textures: { exists: () => true },
     add: {
@@ -265,5 +265,36 @@ describe('pollen and fireflies in the rain', () => {
     const half = top(a.images.filter((i) => i.visible));
     expect(half).toBeGreaterThan(0);
     expect(half).toBeLessThan(top(dry) * 0.6);
+  });
+});
+
+describe("a speck of the day's air", () => {
+  test('is drawn a speck wide in canvas pixels at every zoom: pollen, the morning haze and the sun dust', () => {
+    for (const zoom of [12, 16, 24]) {
+      const wide = new Map<string, number>();
+      const sides: number[] = [];
+      const g = { fillRect: () => undefined, createRadialGradient: () => ({ addColorStop: () => undefined }) };
+      const scene = {
+        time: { now: 0 },
+        cameras: { main: { zoom, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+        children: { list: [] },
+        textures: {
+          exists: (key: string) => wide.has(key),
+          createCanvas: (key: string, w: number) => (wide.set(key, w), { getContext: () => g, refresh: () => undefined, setFilter: () => undefined }),
+        },
+        add: {
+          image: (_x: number, _y: number, key: string) => {
+            const img = fakeImage();
+            const set = img.setScale;
+            img.setScale = (sx: number) => (sides.push(wide.get(key)! * sx * zoom), set(sx));
+            return img;
+          },
+        },
+      };
+      const a = new PaintedAir(scene as never, () => false);
+      for (let t = 0; t < 20_000; t += 100) a.step({ time: t, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], haze: 1, shaft: { x1: 0, y1: 0, x2: 160, y2: 90 } as never });
+      expect(sides.length).toBeGreaterThan(100);
+      for (const side of sides) expect(side).toBeCloseTo(SPECK_PX, 6);
+    }
   });
 });
