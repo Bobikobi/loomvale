@@ -162,7 +162,7 @@ import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
-import { type BodyGround, bodyGroundOf } from '../body-ground';
+import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -172,7 +172,7 @@ import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { HAZE, morningHaze } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
-import { gloomShare, rainAnswer } from '../air';
+import { gloomShare, rainAnswer, sunOf } from '../air';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
 import { RealDate } from '../real-date';
@@ -5649,13 +5649,13 @@ export class WorldScene extends Phaser.Scene {
   private bodyWalk(s: GameSession): Open {
     const { bodyGround } = this;
     const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
-    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) && !denShut(this.b, bodyGround, x, y, s.tick, this.body) : land;
   }
 
   /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
   private besideTold(s: GameSession): boolean {
     const [x, y] = this.body.tile();
-    return this.bodyGround?.beside(x, y)?.some(([tx, ty]) => tx === s.pos[0] && ty === s.pos[1]) ?? false;
+    return this.bodyGround?.holds(x, y, [s.pos[0], s.pos[1]]) ?? false;
   }
 
   private arrive(s: GameSession): void {
@@ -6248,7 +6248,10 @@ export class WorldScene extends Phaser.Scene {
     const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
+    // in fiftieths: under a hundredth of the panes' light a step
+    const misted = Math.round(this.air.misted(s, sunOf(lightRowsOf({ id: '' }), minute), seasonOf(date.at(s.tick)), this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
+    return { minute, night: nightAt(minute), misted, light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
@@ -8075,7 +8078,7 @@ export class WorldScene extends Phaser.Scene {
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     const discs = this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [];
     return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || (this.bodyGround?.beside(x, y) !== undefined && !denShut(this.b, this.bodyGround, x, y, s.tick, this.body)),
       walk: this.bodyWalk(s),
       shut: (x, y) => (app.painted?.inBlock(x, y) ?? false) || this.bodyGround?.lands(x, y, discs) === false,
       discs,

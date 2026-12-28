@@ -5,7 +5,7 @@
   "scene.json": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b",
   "tiles/index.json": "976fa2f7cf52e6e9ed829a26dc1208442bee9633cf3f6532047d70a543faef91",
   "tiles/objects-0-0.webp": "0201855754ae807e66a1d60efaeba755eaadc06b4052e62d601dabb8f93d3f4c",
-  "tiles/objects-1-0.webp": "36a5d5c6291ac05e97c74bac782d49a634d1f22a7673ce432f6c5f034139de64",
+  "tiles/objects-1-0.webp": "d3d17964fc7d304fe0c3a75101e9bae97b8840ca378f9057879e97f986533db9",
   "tiles/objects-0-1.webp": "92619feecbf46aff41504d518691acc43996f34fa69d57dbc62aeaea34747d08",
   "tiles/objects-1-1.webp": "f0c2aa1604992e684d2440f7f78ab4af0c5899ecd81ab6981d986a0551fef044"
  },
@@ -62,7 +62,7 @@
   ["rock #49",208,115,21,13,127,"zv8A"],
   ["bush #50",1833,124,12,5,128,"Pw=="],
   ["bush #51",1867,119,18,10,128,"7lk="],
-  ["stall #52",1435,58,67,72,129,"8AD4B/g/8P/z/+////8//3/+//z/+P/x/+P/z/8//z/wHwA/ACAA"],
+  ["stall #52",1435,58,67,72,129,"MADwA/Af8P/h/+//v/8/+3/2v/w7+H/w/+P/z/8f/B/AHwAcACAA"],
   ["bush #53",260,100,18,31,130,"YgxjzKM="],
   ["bush #54",2180,96,32,38,133,"IHx+PD/iIBwcCA=="],
   ["rock #55",1512,108,8,27,134,"/z8="],
