@@ -659,6 +659,10 @@ export class WorldScene extends Phaser.Scene {
   private cutout: Phaser.GameObjects.Sprite | undefined;
   private hazeCut: Phaser.GameObjects.Stencil | undefined;
   private workTool: WorkToolView | undefined;
+  /** The tool drawn in her hand now (painted-threads.ts keeps the grass off it). */
+  get heldTool(): Phaser.GameObjects.Sprite | undefined {
+    return this.workTool?.shown;
+  }
   /** where the cut ends while no lantern burns; with the lantern lit it runs on through the night and the glow */
   private uncut: Phaser.GameObjects.Stencil | undefined;
   /** the night outside the lantern's light, around a hole the size of the light */
@@ -8347,6 +8351,7 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       sound.sfx('pickup');
+      sound.near('stone-wood', 'stone-stone', 'stone-ground');
       // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
       this.redrawStones();
       // the figure plays the lift clip across the lift's own time (the kernel's `lift_ms`, the one number); the carry clip takes over once it is out
@@ -8542,6 +8547,8 @@ export class WorldScene extends Phaser.Scene {
       const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
       sound.plopsNear();
+      // a stone kept in hand since before the game was opened was never lifted in it
+      sound.near('stone-wood', 'stone-stone', 'stone-ground');
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
       const impact = stoneImpact(size, thrown.at && !struck ? this.thrownSurface(s, thrown, aim, power) : undefined);

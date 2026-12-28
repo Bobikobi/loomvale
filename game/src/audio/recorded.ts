@@ -60,6 +60,10 @@ export const RECORDED = {
   douse: { file: 'sounds/fire-out.mp3', gain: 0.1475, pace: 0.1, swell: 0.15, takes: [[0.1, 1.1]] },
   pick: { file: 'sounds/pick.mp3', gain: 0.133, pace: 0.05, takes: [[0.1, 0.4], [0.6, 0.4], [1.1, 0.4]] },
   'stone-split': { file: 'sounds/stone-split.mp3', gain: 0.1581, pace: 0.06, swell: 0.1, takes: [[0.1, 0.85], [1.05, 0.8]] },
+  /** a thrown stone comes down on wood, on stone, on soft ground: a large one's level, unvaried in pace and level as the owner heard them (28.12); a small one's is in throw-charge.ts */
+  'stone-wood': { file: 'sounds/stone-wood.mp3', gain: 0.2535, pace: 0, takes: [[0.1, 0.32], [0.55, 0.35], [1, 0.35], [1.45, 0.4]] },
+  'stone-stone': { file: 'sounds/stone-stone.mp3', gain: 0.3002, pace: 0, takes: [[0.1, 0.32], [0.55, 0.32], [1, 0.32], [1.45, 0.32]] },
+  'stone-ground': { file: 'sounds/stone-ground.mp3', gain: 0.3034, pace: 0, takes: [[0.1, 0.4], [0.6, 0.35], [1.05, 0.32], [1.5, 0.32]] },
   /** the map unfolds */
   map: { file: 'sounds/map.mp3', gain: 0.102, pace: 0.05, takes: [[0.1, 0.45], [0.65, 0.3], [1.05, 0.35]] },
   'tool-break': { file: 'sounds/tool-break.mp3', gain: 0.05, pace: 0.06, swell: 0.1, takes: [[0.1, 0.5], [0.7, 0.45]] },

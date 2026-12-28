@@ -34,7 +34,8 @@ export class WorkToolView {
     const { point, rest_deg } = info.grip;
     const at = toolPlacement(body, hand, rest_deg, this.placement);
     // The same pictured pixels at the same scale as a find lying out in this world (#874).
-    const picture = (this.picture ??= layOnGround(kitSprite(this.scene, 0, 0, ref, frame)));
+    // Held: it is part of the body that holds it, so the grass sorts no thread against it (painted-threads.ts lookRound).
+    const picture = (this.picture ??= layOnGround(kitSprite(this.scene, 0, 0, ref, frame)).setData('held', true));
     if (picture.texture.key !== ref) retex(picture, ref, frame);
     if (Math.sign(picture.scaleX) !== at.mirror) setRel(picture, at.mirror, 1);
     if (picture.depth !== at.depth) picture.setDepth(at.depth);
