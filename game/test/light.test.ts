@@ -265,7 +265,8 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
     const from = src.indexOf('private buildCasters(): void {');
     const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
-    expect(calls).toHaveLength(2);
+    // the kit's things, one of them lying on the ground (no person), and the figure
+    expect(calls).toHaveLength(3);
     for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
   });
 

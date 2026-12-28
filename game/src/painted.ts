@@ -344,6 +344,8 @@ interface WorldShape extends Phaser.Scene {
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
   readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
+  /** a sheet's alpha that lies in memory already (world.ts sheetAlpha); absent on a scene that reads none */
+  sheetAlpha?(key: string): { alpha: Uint8Array; aw: number; ah: number } | undefined;
   /** the trees one can fell among `nodes`; absent on a scene without them */
   readonly fellTrees?: ReadonlySet<Phaser.GameObjects.Sprite>;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
@@ -352,6 +354,8 @@ interface WorldShape extends Phaser.Scene {
   readonly footCut?: number | undefined;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
+  /** the tool drawn in her hand now (world.ts). Absent on a scene without one. */
+  readonly heldTool?: Phaser.GameObjects.Sprite;
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
@@ -1310,6 +1314,10 @@ export class PaintedMount {
   private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
   /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
   private mist?: PaintedMist;
+  /** whether the valley's mist lies on this land (mist-form.ts `mistOver`) */
+  get mistOn(): boolean {
+    return this.mist !== undefined;
+  }
   private mistFed = false;
   private mistKitAt = -Infinity;
   /** the kit's trees at every stage they can stand at: a stump grows into an oak again */
@@ -1791,8 +1799,15 @@ export class PaintedMount {
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
   private readonly hidden = new HiddenBody();
   /** the masks of the kit's frames, one store for the grass and the window: a land without blades has them too */
-  private readonly masks = new FrameMasks();
+  private readonly masks = new FrameMasks((key) => this.world?.sheetAlpha?.(key));
   private readonly readMask = (f: Phaser.Textures.Frame) => this.masks.of(f);
+  /** a halo's question reads no picture: one with a body whose picture nobody has read yet has no answer until the worker has read it */
+  private readonly maskSoon = (f: Phaser.Textures.Frame) => {
+    const mask = this.masks.soon(f);
+    if (mask === undefined) this.unread = true;
+    return mask;
+  };
+  private unread = false;
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -1988,7 +2003,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] }, this.masks);
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[], tool: () => w.heldTool }, this.masks);
       this.blades.build(w, x, y);
       if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }
@@ -6779,6 +6794,62 @@ export class PaintedMount {
   private setPieceDepth(spr: Phaser.GameObjects.Sprite, d: number): void {
     spr.setDepth(d);
     this.meshes.get(spr)?.setDepth(d);
+  }
+
+  /**
+   * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
+   * third of the points; `leaves` where walls and stones alone (no grown kind, bushes and crowns are leaves) hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall). 'unread': a body's picture is being read (maskSoon).
+   */
+  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[], bodies: Iterable<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> = []): { depth: number; leaves: boolean } | 'unread' | undefined {
+    this.unread = false;
+    const under = new Set<number>();
+    const solid = new Set<number>();
+    let front = -Infinity;
+    const mark = (k: number, at: number): void => {
+      under.add(k);
+      front = Math.max(front, at);
+    };
+    const box = pointBox(pts);
+    for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.maskSoon);
+    // what stands and is no leaves (a rock, a house, a lamp's post, a person, an animal) hides as a wall does
+    for (const spr of bodies) markStanding({ mark: (k: number) => { mark(k, spr.depth); solid.add(k); }, marked: () => false }, pts, box, depth, [spr], this.maskSoon);
+    if (this.unread) return 'unread';
+    // a piece drawn row by row (painted-stand-draw.ts) keeps its own sprite under her: what stands in front are its rectangles, asked for on their own
+    const [ox, oy] = this.origin;
+    const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
+    for (const { o, spr } of this.stand?.shown() ?? []) {
+      if (!spr.visible || spr.alpha <= 0) continue;
+      const at = this.stand!.depthOf(o.i) ?? spr.depth;
+      const grown = GROWN.has((spr.getData('kind') as string | undefined) ?? '');
+      this.stand!.covered(o.i, land, depth, {
+        mark: (k) => {
+          mark(k, at);
+          if (!grown) solid.add(k);
+        },
+      });
+    }
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < this.sprites.length + woods.length; k++) {
+      const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;
+      const s = o ? this.sprites[k]! : woods[k - this.sprites.length]!;
+      if (!s.visible || s.alpha <= 0 || s.depth <= depth) continue;
+      const [ow, oh] = o ? [o.w, o.h] : this.woods!.sizeOf(s);
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
+      if (!boxReaches(box, left, top, ow, oh, ART)) continue;
+      // the woods' sprites are trees and fallen stones: a stone is solid
+      const hard = o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite);
+      pts.forEach(([px, py], q) => {
+        const across = Math.floor((px - left) * ART);
+        const down = Math.floor((py - top) * ART);
+        if (across < 0 || down < 0 || across >= ow || down >= oh) return;
+        const lx = s.flipX ? ow - 1 - across : across;
+        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
+        mark(q, s.depth);
+        if (hard) solid.add(q);
+      });
+    }
+    return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
   }
 
   private stepSeeThrough(delta: number): void {

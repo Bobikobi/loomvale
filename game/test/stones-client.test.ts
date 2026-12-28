@@ -10,6 +10,7 @@ import { FACE_DISC_RADIUS, THROW_AIM_TILES, type Facing8, throwAim } from '../sr
 import { HEAP_SCALE, SMALL_STONE_SCALE, STONE_SCALE, drawnCount, pileLayout, pileLook, stoneMotion } from '../src/stone-art';
 import * as stone from '../src/throw-charge';
 import { hearing } from '../src/audio/heard';
+import { RECORDED } from '../src/audio/recorded';
 import { landDiscs } from '../src/painted-blocks';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -210,7 +211,7 @@ describe('a thrown stone is never flat', () => {
 
 describe('what the thrown stone sounds like', () => {
   test.each([
-    [undefined, 'step'], ['wood', 'treehit'], ['stone', 'strike'],
+    [undefined, 'stone-ground'], ['wood', 'stone-wood'], ['stone', 'stone-stone'],
   ] as const)('a small stone against %s has a positional %s', (surface, id) => {
     // Look up the new entry point at runtime so this test also compiles before the change.
     const impact = Reflect.get(stone, 'stoneImpact');
@@ -218,9 +219,23 @@ describe('what the thrown stone sounds like', () => {
     const effect = impact('small', surface);
     expect(effect.id).toBe(id);
     expect(hearing(effect.id, { owner: 'self', tiles: 1, dx: 1, as: effect.row })?.pan).toBeGreaterThan(0);
-    expect(hearing(effect.id, { owner: 'self', tiles: 5, dx: 5, as: effect.row })).toBeNull();
-    expect(hearing(effect.id, { owner: 'self', tiles: 5, dx: 5, as: impact('large', surface).row })?.gain).toBeGreaterThan(0);
-    if (surface) expect(effect.gain).toBeLessThan(impact('large', surface).gain);
+    const large = impact('large', surface);
+    expect(large.id).toBe(id);
+    const gone = (row: typeof effect.row, tiles: number) => hearing(effect.id, { owner: 'self', tiles, dx: tiles, as: row }) === null;
+    expect([gone(effect.row, 9), gone(effect.row, 10), gone(large.row, 13), gone(large.row, 14)]).toEqual([false, true, false, true]);
+  });
+
+  test('the levels are the ones the owner approved (28.12): the three recordings, unvaried, and a small stone 3 dB under a large one', () => {
+    const heard = (['stone-wood', 'stone-stone', 'stone-ground'] as const).map((id) => {
+      const { gain, pace, takes } = RECORDED[id];
+      expect('swell' in RECORDED[id], id).toBe(false);
+      return [id, gain, pace, takes.length];
+    });
+    expect(heard).toEqual([['stone-wood', 0.2535, 0, 4], ['stone-stone', 0.3002, 0, 4], ['stone-ground', 0.3034, 0, 4]]);
+    for (const surface of [undefined, 'wood', 'stone'] as const) {
+      expect(stone.stoneImpact('large', surface).gain).toBe(1);
+      expect(20 * Math.log10(stone.stoneImpact('small', surface).gain)).toBeCloseTo(-3, 1);
+    }
   });
 
   test('only the next tile inside the air range could have stopped the stone', () => {

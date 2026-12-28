@@ -9,8 +9,9 @@
  */
 import type * as Phaser from 'phaser';
 
+import { CoverAlphaAhead, type CoverTextures, type NearCover } from './cover-alpha-ahead';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
-import { keepAlpha, WHOLE_PX } from './sheet-alpha';
+import { alphaKnown, alphaOfRgba, keepAlpha, sheetAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -393,24 +394,46 @@ export class NormalMaps {
  */
 export class FrameAlpha {
   private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
-  /** the whole sheet's alpha where it is read already (NormalMaps.alphaOf): a frame is then cut from it, not read through a canvas again (a read of a sheet on the graphics card waits for the card) */
-  private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined;
+  private ahead?: CoverAlphaAhead;
 
-  constructor(sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined) {
-    this.sheets = sheets;
+  constructor(
+    private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined,
+    private readonly counts?: { readNow: number; plainImages: number },
+  ) {}
+
+  askNear(list: readonly NearCover[], textures: CoverTextures, skip?: (o: object) => unknown): void {
+    (this.ahead ??= new CoverAlphaAhead()).askNear(list, textures, skip, (frame) => this.normalOf(frame) !== undefined);
+  }
+
+  stopAhead(): void {
+    this.ahead?.stop();
+  }
+
+  private normalOf(frame: Phaser.Textures.Frame) {
+    if (frame.source !== frame.texture.source[0]) return undefined;
+    const sheet = this.sheets?.(frame.texture.key);
+    const src = frame.source.image as unknown as { width: number; height: number } | undefined;
+    return sheet && src && sheet.aw === src.width && sheet.ah === src.height ? sheet : undefined;
   }
 
   of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
     const key = `${frame.texture.key}#${frame.name}`;
     if (this.seen.has(key)) return this.seen.get(key);
     let got: { alpha: Uint8Array; w: number; h: number } | undefined;
-    const src = frame.source.image as unknown as { width: number; height: number };
+    const src = frame.source.image as unknown as CanvasImageSource & { width: number; height: number };
     const w = frame.cutWidth;
     const h = frame.cutHeight;
-    const sheet = this.sheets?.(frame.texture.key);
-    if (sheet && w > 0 && h > 0 && frame.source === frame.texture.source[0] && sheet.aw === src.width && sheet.ah === src.height && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.aw && frame.cutY + h <= sheet.ah) {
+    let sheet = (alphaKnown(src) ? sheetAlpha(src) : null) ?? this.ahead?.canvasOf(src);
+    if (!sheet || sheet.w !== src.width || sheet.h !== src.height) {
+      const normal = this.normalOf(frame);
+      sheet = normal && { alpha: normal.alpha, w: normal.aw, h: normal.ah };
+    }
+    if (sheet && w > 0 && h > 0 && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.w && frame.cutY + h <= sheet.h) {
       const alpha = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) alpha.set(sheet.alpha.subarray((frame.cutY + y) * sheet.aw + frame.cutX, (frame.cutY + y) * sheet.aw + frame.cutX + w), y * w);
+      for (let y = 0; y < h; y++) {
+        const start = (frame.cutY + y) * sheet.w + frame.cutX;
+        alpha.set(sheet.alpha.subarray(start, start + w), y * w);
+      }
       got = { alpha, w, h };
     } else if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
       const c = document.createElement('canvas');
@@ -420,10 +443,11 @@ export class FrameAlpha {
       if (ctx) {
         ctx.drawImage(src, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
         try {
-          const d = ctx.getImageData(0, 0, w, h).data;
-          const alpha = new Uint8Array(w * h);
-          for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!;
-          got = { alpha, w, h };
+          if (this.counts) {
+            this.counts.readNow++;
+            if (src instanceof HTMLImageElement) this.counts.plainImages++;
+          }
+          got = { alpha: alphaOfRgba(ctx.getImageData(0, 0, w, h).data, w * h), w, h };
         } catch {
           got = undefined;
         }
