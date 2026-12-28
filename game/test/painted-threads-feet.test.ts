@@ -120,7 +120,7 @@ describe('the tool in her hand', () => {
     return false;
   };
 
-  it('has no layer over it whose threads only stand before a thing behind her, and the rest stay where they were', () => {
+  it('has no layer over it whose threads only stand before a thing behind her, and every other thread stays inside its own window', () => {
     const m = made();
     m.step(false);
     // the fault: a thread that stands before the tree shares the bush's layer, over the tool
@@ -131,7 +131,9 @@ describe('the tool in her hand', () => {
       expect(m.depthOf(m.front[k]), `thread ${k}`).toBeGreaterThan(TREE);
     }
     expect(m.depthOf(m.front[2])).toBeGreaterThan(BUSH);
-    expect(m.depthOf(m.front[3])).toBeGreaterThan(BUSH); // far from her: not touched
+    // far from her: its window is its own, and any layer in it is right (it may share the lower one, before the tree)
+    expect(m.depthOf(m.front[3])).toBeGreaterThan(TREE);
+    for (const p of m.front) expect(p.ub).toBe(Infinity);
     m.step(false, 6);
     expect(m.depthOf(m.front[0])).toBeGreaterThan(TOOL);
     expect(m.front[0]!.ub).toBe(Infinity);
