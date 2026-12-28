@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "scene": "valley-v1",
+ "why": "What is drawn over the still water and has no waterline where it is drawn: the water goes on under it, so no foam, no shallows and no wet band along it (water-overhang.ts). Points in scene px, round the dry texels of the thing alone; what stands in the water, a foot or a post, is left out and stays a shore.",
+ "hangs": [
+  {
+   "id": "bridge",
+   "why": "The river bridge: its deck and both parapets, and the arch down to the feet, whose lowest texels from y432 stand in the water.",
+   "pts": [[360, 344], [424, 321], [535, 321], [619, 354], [619, 424], [547, 424], [547, 432], [360, 432]]
+  },
+  {
+   "id": "broken-jetty",
+   "why": "The planks of the broken jetty at the lake's south-east corner, and the dark gap between them. The posts beside them stand in the water.",
+   "pts": [[574, 1540], [600, 1545], [640, 1568], [632, 1580], [600, 1582], [562, 1566], [564, 1556], [575, 1554]]
+  }
+ ]
+}

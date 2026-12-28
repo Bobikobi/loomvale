@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { distanceTo, fieldPixels, rampPixels, waterFieldOf } from '../src/waterfield';
+import { openUnder, overhangsOf } from '../src/water-overhang';
+import { STILL, STILL_FS } from '../src/waterstill';
+
+const read = (p: string): unknown => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')) as unknown;
+/** the valley's own field, from the outline of its water (the fixture of water-rects.test.ts, held to the shipped file there) */
+const fix = read('./fixtures/valley-still-water-alpha.json') as { w: number; h: number; rows: number[][] };
+const { w, h } = fix;
+const wet = new Uint8Array(w * h);
+fix.rows.forEach((runs, y) => {
+  let x = 0;
+  runs.forEach((n, i) => {
+    if (i % 2 === 1) wet.fill(1, y * w + x, y * w + x + n);
+    x += n;
+  });
+});
+const ART = 4;
+const hangs = overhangsOf(read('../painted/valley-v1.overhangs.json'), 'valley-v1');
+const baked = (): { field: Uint8ClampedArray; ramp: Uint8ClampedArray } => {
+  const f = waterFieldOf(wet, w, h, 1, []);
+  return { field: fieldPixels(f), ramp: rampPixels(f) };
+};
+/** water texels of a box (scene px) whose shore is within the foam's widest reach */
+const foamy = (field: Uint8ClampedArray, [x0, y0, x1, y1]: readonly [number, number, number, number]): number => {
+  let n = 0;
+  for (let y = y0 / ART; y < y1 / ART; y++) for (let x = x0 / ART; x < x1 / ART; x++) if (field[(y * w + x) * 4 + 3] && field[(y * w + x) * 4]! / 4 < STILL.foam.hi + 1) n++;
+  return n;
+};
+/** under the crown of the arch, and along the north parapet, clear of the banks and the feet */
+const CROWN = [444, 400, 516, 420] as const;
+const NORTH = [444, 300, 516, 324] as const;
+
+describe('the water goes on under what hangs over it', () => {
+  it('has no shore along the arch and the parapet, where the baked field has one', () => {
+    const { field, ramp } = baked();
+    expect(foamy(field, CROWN)).toBeGreaterThan(20);
+    expect(foamy(field, NORTH)).toBeGreaterThan(20);
+    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, ART);
+    expect(foamy(field, CROWN)).toBe(0);
+    expect(foamy(field, NORTH)).toBe(0);
+  });
+
+  it('names the two of the valley, the bridge and the broken jetty, and each frees some water', () => {
+    expect(hangs.map((o) => o.id)).toEqual(['bridge', 'broken-jetty']);
+    const { field, ramp } = baked();
+    for (const o of hangs) expect(openUnder(field, ramp, w, h, o.pts, ART), o.id).toBeGreaterThan(20);
+  });
+
+  it('gives the distance the whole land gives with the overhangs left out of the shore, and touches nothing else', () => {
+    const was = baked();
+    const now = baked();
+    for (const o of hangs) openUnder(now.field, now.ramp, w, h, o.pts, ART);
+    const shore = new Uint8Array(w * h);
+    const inside = (pts: readonly (readonly [number, number])[], x: number, y: number): boolean => pts.reduce((odd, [ax, ay], i) => {
+      const [bx, by] = pts[(i + 1) % pts.length]!;
+      return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+    }, false);
+    for (let i = 0; i < shore.length; i++) shore[i] = !wet[i] && was.field[i * 4] === 0 && !hangs.some((o) => inside(o.pts, ((i % w) + 0.5) * ART, (Math.floor(i / w) + 0.5) * ART)) ? 1 : 0;
+    const d = distanceTo(shore, w, h);
+    let off = 0;
+    let other = 0;
+    let shallower = 0;
+    let far = 0;
+    for (let i = 0; i < shore.length; i++) {
+      const k = i * 4;
+      if (wet[i] && now.field[k] !== Math.min(255, Math.round(d[i]! * 4))) off++;
+      if (now.field[k + 1] !== was.field[k + 1] || now.field[k + 2] !== was.field[k + 2] || now.field[k + 3] !== was.field[k + 3] || now.ramp[k + 1] !== was.ramp[k + 1] || now.ramp[k + 3] !== was.ramp[k + 3]) other++;
+      if (now.ramp[k]! < was.ramp[k]!) shallower++;
+      // the change stays by the overhangs: the bridge's reach of the river and the jetty's corner
+      const [x, y] = [(i % w) * ART, Math.floor(i / w) * ART];
+      const by = (x > 380 && x < 620 && y > 200 && y < 540) || (x > 500 && x < 660 && y > 1480 && y < 1620);
+      if (!by && (now.ramp[k] !== was.ramp[k] || now.ramp[k + 2] !== was.ramp[k + 2] || now.field[k] !== was.field[k])) far++;
+    }
+    expect({ off, other, shallower, far }).toEqual({ off: 0, other: 0, shallower: 0, far: 0 });
+  });
+
+  it('keeps the foam at the banks and at the feet of the arch', () => {
+    const { field, ramp } = baked();
+    const bank = foamy(field, [400, 444, 560, 520]);
+    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, ART);
+    expect(foamy(field, [400, 444, 560, 520])).toBe(bank);
+    expect(foamy(field, [412, 424, 432, 440])).toBeGreaterThan(3);
+  });
+
+  it('takes no file but the land\'s own', () => {
+    expect(overhangsOf(undefined, 'valley-v1')).toEqual([]);
+    expect(overhangsOf({ format: 1, scene: 'other', hangs: [{ id: 'a', pts: [[0, 0], [1, 0], [1, 1]] }] }, 'valley-v1')).toEqual([]);
+    expect(overhangsOf({ format: 1, scene: 'valley-v1', hangs: [{ id: 'a', pts: [[0, 0], [1, 0]] }] }, 'valley-v1')).toEqual([]);
+  });
+
+  it('lets the shader end the water on the drawn stone there, by the ramp\'s blue', () => {
+    expect(STILL_FS).toContain('bool hang = texture2D(uBody, uvA).b > 0.5;');
+    expect(STILL_FS).toContain('dA = min(dS, dT);');
+  });
+});
