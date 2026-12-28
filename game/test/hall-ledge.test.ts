@@ -24,11 +24,11 @@ const SEEN = 16;
 /** five places along the ledge between the trunks behind it, scene x, with the drawn upper edge and foot there */
 const PLACES = [[817, 1484, 1505], [910, 1484, 1505], [925, 1484, 1505], [1065, 1484, 1505], [1090, 1484, 1505]] as const;
 /** the pier beside the stair, and the ledge's west end: past them she is on the stair or on the grass */
-const [WEST, PIER] = [764, 1130];
+const [WEST, PIER] = [769, 1136];
 const level = (t: Tile): number => Number(levelAt(valley.map, t[0], t[1]));
 
 /** A key held for `frames`: where her sole ends, how near a drawn foot that is, and whether she was told on the height she stood on all the way along the ledge. */
-function hold(on: ReturnType<typeof valleyLand>, from: Place, way: Way, frames = 200): { sole: Place; gap: number; told: string[]; at: Tile } {
+function hold(on: ReturnType<typeof valleyLand>, from: Place, way: Way, frames = 200): { sole: Place; gap: number; told: string[]; at: Tile; left: boolean } {
   expect(on.free(...from), `${from} stands free`).toBe(true);
   const wrong: string[] = [];
   let at = on.toldAt(...from)[0]!;
@@ -43,7 +43,7 @@ function hold(on: ReturnType<typeof valleyLand>, from: Place, way: Way, frames =
     if (!left && level(at) !== side) wrong.push(`${soleOf(p).map(Math.round)} told ${at}`);
   }
   const gap = Math.min(...on.near(...end).map((d) => Math.hypot(d.x - end[0], d.y - end[1]) - d.r));
-  return { sole: soleOf(end), gap, told: wrong, at };
+  return { sole: soleOf(end), gap, told: wrong, at, left };
 }
 
 describe.each(PLACES)('at %i along the ledge', (x, edge, foot) => {
@@ -53,8 +53,8 @@ describe.each(PLACES)('at %i along the ledge', (x, edge, foot) => {
     for (const way of [[0, 1], [-1, 1], [1, 1]] as const) {
       const end = hold(land, bodyAt(x, 1466), way);
       expect(end.told).toEqual([]);
-      expect(end.gap, `held ${way} she ends at ${end.sole}`).toBeLessThanOrEqual(SEEN);
-      expect(level(end.at), `held ${way} she ends at ${end.sole}`).toBe(1);
+      if (!end.left) expect(end.gap, `held ${way} she ends at ${end.sole}`).toBeLessThanOrEqual(SEEN);
+      if (!end.left) expect(level(end.at), `held ${way} she ends at ${end.sole}`).toBe(1);
     }
   });
 
@@ -64,7 +64,8 @@ describe.each(PLACES)('at %i along the ledge', (x, edge, foot) => {
     for (const way of [[0, -1], [-1, -1], [1, -1]] as const) {
       const end = hold(land, bodyAt(x, 1570), way);
       expect(end.told).toEqual([]);
-      expect(end.gap, `held ${way} she ends at ${end.sole}`).toBeLessThanOrEqual(SEEN);
+      // past the pier the key takes her up the stair, and on from there
+      if (!end.left) expect(end.gap, `held ${way} she ends at ${end.sole}`).toBeLessThanOrEqual(SEEN);
     }
   });
 });

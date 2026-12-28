@@ -11,8 +11,8 @@ import { ART_PX, segmentFree } from '../../src/walking';
 import { type Place, WAYS, stands, tileAt, valley, valleyBlocks, valleyLand } from './valley-jumps';
 
 export const land = valleyLand();
-/** the drawn gap of the west meadow's bank, where its stairs go up (west-bank.test.ts), walled off: the stairs are the one way between its heights */
-const walled = valleyLand({ ...valleyBlocks, lines: [...valleyBlocks.lines, { id: 'gap', kind: 'heap', height: 24, pts: [[249, 211], [313, 168]] }] }, land.ground);
+/** the drawn gap of the west meadow's bank, where its stairs go up (west-bank.test.ts), and the stair beside the hall's north ledge, walled off: they are the ways between the heights there */
+const walled = valleyLand({ ...valleyBlocks, lines: [...valleyBlocks.lines, { id: 'gap', kind: 'heap', height: 24, pts: [[249, 211], [313, 168]] }, { id: 'stair', kind: 'heap', height: 24, pts: [[1136, 1484], [1284, 1484]] }] }, land.ground);
 /** the open tiles a wall runs through */
 export const cut = named.cut.map(([x, y]): Tile => [x!, y!]).filter(([x, y]) => stands(x, y) && land.ground.beside(x, y));
 const stairs = valley.map.props.filter((p) => p.crossing === true);

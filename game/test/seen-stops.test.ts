@@ -80,7 +80,9 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the sand past the end of the west bank: the map\'s height step is met there, up to 19 px from the water and further from the bank\'s tip (27.12)': ['8,6'],
 };
 /** Steps between two open tiles (x,y>x,y, the smaller first) the levels refuse further than that from anything measured, by what is drawn there. A step mended comes off. */
-const STEPS: Readonly<Record<string, readonly string[]>> = {};
+const STEPS: Readonly<Record<string, readonly string[]>> = {
+  'the sand past the end of the west bank, the place of the shut tile 8,6 in STOPS: the same step, met from the open tile over it (28.12)': ['8,6>8,7'],
+};
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
 
@@ -333,7 +335,7 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['35,29', [2272, 1944], [['up', 1872, '35,29'], ['down', 1944, '35,30']]],
   ['13,29', [808, 1888], [['right', 880, '13,29'], ['left', 808, '12,29']]],
   // up to the foot of the hall's north ledge
-  ['13,29', [868, 1950], [['up', 1866, '13,29'], ['down', 1944, '13,30']]],
+  ['13,29', [881, 1912], [['up', 1870, '13,29'], ['down', 1912, '13,29'], ['left', 824, '12,29']]],
   ['1,10', [152, 672], [['left', 80, '1,10'], ['right', 152, '2,10']]],
   ['1,10', [88, 616], [['down', 688, '1,10'], ['up', 616, '1,9']]],
   ['14,20', [872, 1312], [['right', 944, '14,20'], ['left', 872, '13,20']]],
