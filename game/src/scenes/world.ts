@@ -216,7 +216,7 @@ import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
 import { doorOpensFor, doorTileOf, nearDoor } from '../room-doors';
-import { Townspeople, type Homebody } from './townspeople';
+import { Townspeople, type Homebody, type TownspeopleWorld } from './townspeople';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -2602,11 +2602,14 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  // Read the current scene values both on restart and in rigs that supply a scene prototype.
   private get townspeople(): Townspeople {
-    const world = this;
-    return this.town ??= new Townspeople({
-      scene: this,
+    return this.town ??= new Townspeople(WorldScene.townWorld(this));
+  }
+
+  // Read the current scene values both on restart and in rigs that supply a scene prototype.
+  private static townWorld(world: WorldScene): TownspeopleWorld {
+    return {
+      scene: world,
       get b() { return world.b; },
       get session() { return world.session; },
       get player() { return world.player; },
@@ -2623,11 +2626,11 @@ export class WorldScene extends Phaser.Scene {
       get npcAt() { return world.npcAt; },
       get tops() { return world.tops; },
       key,
-      has: (ref) => this.has(ref),
-      heardAt: (x, y, owner) => this.heardAt(x, y, owner),
-      refreshGlints: (session) => this.refreshGlints(session),
-      sheetsOf: (spec, prefix) => this.sheetsOf(spec, prefix),
-    });
+      has: (ref) => world.has(ref),
+      heardAt: (x, y, owner) => world.heardAt(x, y, owner),
+      refreshGlints: (session) => world.refreshGlints(session),
+      sheetsOf: (spec, prefix) => world.sheetsOf(spec, prefix),
+    };
   }
 
   private get walker(): Townspeople['walker'] { return this.townspeople.walker; }

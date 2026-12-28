@@ -55,7 +55,7 @@ export interface Homebody {
   shuts: number;
 }
 
-interface TownspeopleWorld {
+export interface TownspeopleWorld {
   readonly scene: Phaser.Scene;
   readonly b: Bundle;
   readonly session: GameSession | undefined;
