@@ -5,4 +5,4 @@
 - **Result:** the same 80 parts are spread over 12.6 world px (`game/test/pool-turned-light.test.ts`, in both directions and held mid-step).
 - **Price:** no texel, probe, pass or fill more; two small tables of 4 KB in all.
 - **Retry when:** a heap still jumps on a walk: then it is the turn of its fill (`STEADY_WAIT`), not the falloff.
-- Model: gpt-5 (Codex), reviewed by claude-opus-5-6.
+- Model: gpt-6.2-sol (Codex), reviewed by claude-opus-5-6.
