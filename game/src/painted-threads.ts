@@ -5,9 +5,8 @@
  * shader's, so a swaying meadow costs the CPU nothing. One atlas of thread shapes is drawn once at load.
  */
 import Phaser from 'phaser';
-import { WAVE, WAVE_OWN, waveRows, type GrassTrial } from './grass-trial';
-import { GUST_WAVES } from './look';
-import { TILE_PX, type Wind } from './wind';
+import { grassWindOf, threadLeanShader, writeGrassWind, type GrassTrial } from './grass-trial';
+import type { Wind } from './wind';
 import { FOOT_BAND, restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
 import type { CasterCover } from './pool-casters';
@@ -285,35 +284,6 @@ uniform vec3 uLand;
 uniform vec2 uWind;
 void main ()`;
 
-const VERT_LEAN = `float frame = animate(inFrame);
-{
-  vec2 root = vec2(positionX, positionY);
-  vec2 art = (root - uLand.xy) * uLand.z;
-  float own = fract(sin(dot(floor(art), vec2(12.9898, 78.233))) * 43758.5453);
-  float g = 0.0;
-  g += uWave[0].x * sin(uWave[0].y - dot(art, uWave[0].zw) - own * uOwn.x);
-  g += uWave[1].x * sin(uWave[1].y - dot(art, uWave[1].zw) - own * uOwn.y);
-  g += uWave[2].x * sin(uWave[2].y - dot(art, uWave[2].zw) - own * uOwn.z);
-  float signal = (0.3 + 0.62 * g) * uWind.x + 0.2 * sin((2.1 + own) * uWind.y + own * 6.283);
-  float push = 0.0;
-  for (int i = 0; i < ${MAX_BENDS}; i++) {
-    vec4 b = uBend[i];
-    if (b.z <= 0.0) continue;
-    vec2 d = root - b.xy;
-    float q = 1.0 - length(d / uReach);
-    if (q <= 0.0) continue;
-    float to = (d.x >= 0.0 ? 2.0 : -2.0) * min(1.0, q * 1.5) * b.z;
-    if (abs(to) > abs(push)) push = to;
-  }
-  frame += floor(clamp(2.0 * signal + push, -2.0, 2.0) + 0.5);
-}`;
-
-/** The trial's wave in the same three rows: the blade's own sway and the tone's share come from outside, and the tone moves with the front. The shader is today's own, word for word, without it. */
-const waved = (lean: string): string =>
-  lean
-    .replace('float frame = animate(inFrame);', 'float frame = animate(inFrame);\nfloat front = 0.0;')
-    .replace('+ 0.2 * sin(', '+ uOwnWave.x * sin(')
-    .replace('  float push = 0.0;', '  front = g * uWind.x;\n  float push = 0.0;');
 const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
 
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
@@ -453,7 +423,7 @@ export class PaintedThreads {
   private readonly own = new Float32Array(3);
   private readonly windNow = new Float32Array(2);
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
-  private readonly gusts: readonly (readonly [number, number, number])[];
+  private readonly grassWind: ReturnType<typeof grassWindOf>;
   private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
   private readonly reach: Float32Array;
@@ -462,8 +432,8 @@ export class PaintedThreads {
 
   constructor(private readonly art: number, private readonly host: ThreadsHost) {
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
-    this.gusts = host.wave ? waveRows(host.wave.rest) : GUST_WAVES;
-    if (host.wave) this.ownWave.set([WAVE_OWN.sway, host.wave.tone]);
+    this.grassWind = grassWindOf(host);
+    if (host.wave) this.ownWave.set([this.grassWind.sway, host.wave.tone]);
   }
 
   /** (x, y) is the land's origin in world px. */
@@ -544,7 +514,7 @@ export class PaintedThreads {
     };
     const wave = this.host.wave;
     swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
-    swap('float frame = animate(inFrame);', wave ? waved(VERT_LEAN) : VERT_LEAN);
+    swap('float frame = animate(inFrame);', threadLeanShader(MAX_BENDS, wave));
     // the steady lean, the gust and each thread's own sway; the bend away from a walker stays whole
     const share = this.host.lean;
     if (share !== undefined) {
@@ -1239,23 +1209,8 @@ export class PaintedThreads {
   }
 
   private uniforms(frame: ThreadFrame): void {
-    const w = this.host.wind();
-    const on = w.k !== 0 && w.speed > 0;
-    const wave = this.host.wave;
     const now = frame.time / 1000;
-    const pace = this.host.pace ?? 1;
-    const t = (wave?.at ?? now) * pace;
-    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
-    const way = wave ? WAVE : w;
-    // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
-    const late = wave ? WAVE_OWN.lag : 0.35;
-    this.gusts.forEach(([amp, period, phase], i) => {
-      const per = (2 * Math.PI) / period;
-      const px = on ? per / speed : 0;
-      this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
-      this.own[i] = per * late;
-    });
-    this.windNow.set([on ? w.k : 0, t % 3600]);
+    writeGrassWind(this.grassWind, this.host.wind(), now, this.waves, this.own, this.windNow);
     this.bend.fill(0);
     let n = 0;
     const put = (ax: number, ay: number, k: number): void => {

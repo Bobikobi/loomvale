@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutRims, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_REST, bladeOwn, cutCrumbs, cutFoot, cutRims, cutStrips, deepAt, deepTip, grassLeanAt, grassTrialOf, setDeep, threadLeanShader, tipRows, waveRows, type GrassTrial } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -15,6 +16,9 @@ describe('the deep patches are in the game, the wave is off unless the address a
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
     expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
     expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
+    expect(grassTrialOf('?grasswave=band&grasspace=0.6&grasstone=0.06&grassat=20&grasslean=0.6')).toMatchObject({
+      wave: { band: expect.any(Object), at: 20, tone: 0.06 }, lean: 0.6, pace: 0.6,
+    });
     expect(grassTrialOf('?grasslean=0.6').lean).toBe(0.6);
     expect(grassTrialOf('?grasswave=rest&grasslean=3').lean).toBe(1);
     expect(grassTrialOf('?grasspace=0.6').pace).toBe(0.6);
@@ -96,11 +100,58 @@ describe('the deep patches', () => {
   });
 });
 
-/** The shader's sum of rows (VERT_LEAN) for a blade at (x, y) with its own number, in lean steps; then how well the meadow's lean, averaged over patches of 8 px as the clip was read, is one plane wave. */
-function steps(rows: readonly (readonly [number, number, number])[], speed: number, way: { x: number; y: number }, lag: number, sway: number, x: number, y: number, own: number, t: number, share = 1): number {
-  const u = (x * way.x + y * way.y) / speed;
-  const g = rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * (t - u - own * lag)) / period + phase), 0);
-  return Math.floor(Math.max(-2, Math.min(2, 2 * share * (0.3 + 0.62 * g + sway * Math.sin((2.1 + own) * t + own * 6.283)))) + 0.5);
+/** Like together.py, with blade step changes in place of changed green pixels. */
+function meadowMotion(trial: GrassTrial): { change: number; together: number } {
+  const width = 1560;
+  const height = 600;
+  const size = 30;
+  const cols = width / size;
+  const patches = cols * height / size;
+  const counts = new Uint32Array(patches);
+  const blades: { x: number; y: number; own: number; patch: number; previous: number }[] = [];
+  for (let cy = 0; cy < height / CELL.h; cy++) {
+    for (let cx = 0; cx < width / CELL.w; cx++) {
+      const blade = seedAt(cx, cy);
+      if (!blade) continue;
+      const { x, y } = blade;
+      const patch = Math.floor(y / size) * cols + Math.floor(x / size);
+      counts[patch]!++;
+      blades.push({ x, y, own: bladeOwn(x, y), patch, previous: 0 });
+    }
+  }
+
+  const frames = 300;
+  const trim = 3;
+  const bucket = 15;
+  const bins = Array.from({ length: Math.floor((frames - 1 - 2 * trim) / bucket) }, () => new Float64Array(patches));
+  let changes = 0;
+  for (let frame = 0; frame < frames; frame++) {
+    const bin = bins[Math.floor((frame - 1 - trim) / bucket)];
+    const stepAt = grassLeanAt(frame / 60, trial);
+    for (const blade of blades) {
+      const step = stepAt(blade.x, blade.y, blade.own);
+      if (frame > 0 && step !== blade.previous) {
+        changes++;
+        if (bin) bin[blade.patch]!++;
+      }
+      blade.previous = step;
+    }
+  }
+
+  for (let p = 0; p < patches; p++) {
+    const scale = bucket * counts[p]!;
+    const mean = bins.reduce((sum, bin) => sum + bin[p]! / scale, 0) / bins.length;
+    const std = Math.sqrt(bins.reduce((sum, bin) => sum + (bin[p]! / scale - mean) ** 2, 0) / bins.length);
+    for (const bin of bins) bin[p] = (bin[p]! / scale - mean) / (std + 1e-6);
+  }
+  const gap = 180 / size;
+  let products = 0;
+  for (const bin of bins) {
+    for (let p = 0; p < patches; p++) {
+      if (p % cols >= gap) products += bin[p]! * bin[p - gap]!;
+    }
+  }
+  return { change: changes / (blades.length * (frames - 1)), together: products / (bins.length * (cols - gap) * height / size) };
 }
 
 function planeFit(of: (x: number, y: number, own: number, t: number) => number, period: number): number {
@@ -229,13 +280,12 @@ describe("the tips on a frame's cut", () => {
 });
 
 describe('the wave of wind', () => {
-  const speed = WAVE.length / WAVE.period;
-
   it('goes over the meadow as one wave, and still leaves each blade some of its own', () => {
-    const fit = planeFit((x, y, own, t) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, x, y, own, t), WAVE.period);
+    const trial = grassTrialOf('?grasswave=1');
+    const fit = planeFit((x, y, own, t) => grassLeanAt(t, trial)(x, y, own), WAVE.period);
     console.info(`the wave's lean fits one plane wave by ${fit.toFixed(2)} (1 = all of it)`);
     expect(fit).toBeGreaterThan(0.8);
-    const beside = Array.from({ length: 40 }, (_, k) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, 100, 100, k / 40, 1.3));
+    const beside = Array.from({ length: 40 }, (_, k) => grassLeanAt(1.3, trial)(100, 100, k / 40));
     expect(new Set(beside).size).toBeGreaterThan(1);
   });
 
@@ -249,15 +299,53 @@ describe('the wave of wind', () => {
   });
 
   it('leans a thread as far as today\'s gust does, and at `grasslean=0.6` only between upright and one step', () => {
-    const reached = (rows: readonly (readonly [number, number, number])[], lag: number, sway: number, share: number): number[] => {
+    const reached = (query: string): number[] => {
+      const trial = grassTrialOf(query);
       const seen = new Set<number>();
-      for (let t = 0; t < 40; t += 0.05) for (let k = 0; k < 20; k++) seen.add(steps(rows, speed, WAVE, lag, sway, 100, 100, k / 20, t, share));
+      for (let t = 0; t < 40; t += 0.05) {
+        const lean = grassLeanAt(t, trial);
+        for (let k = 0; k < 20; k++) seen.add(lean(100, 100, k / 20));
+      }
       return [...seen].sort((a, b) => a - b);
     };
-    expect(reached(GUST_WAVES, 0.35, 0.2, 1)).toEqual([-1, 0, 1, 2]);
-    expect(reached(waveRows(WAVE_REST), WAVE_OWN.lag, WAVE_OWN.sway, 1)).toEqual([-1, 0, 1, 2]);
-    expect(reached(waveRows(WAVE_REST), WAVE_OWN.lag, WAVE_OWN.sway, 0.6)).toEqual([0, 1]);
+    expect(reached('')).toEqual([-1, 0, 1, 2]);
+    expect(reached('?grasswave=rest')).toEqual([-1, 0, 1, 2]);
+    expect(reached('?grasswave=rest&grasslean=0.6')).toEqual([0, 1]);
   });
+
+  it('emits the same lean shader bytes without a wave choice', () => {
+    const shader = threadLeanShader(12, grassTrialOf('').wave);
+    // VERT_LEAN before the band trial, with MAX_BENDS substituted.
+    expect(createHash('sha256').update(shader).digest('hex')).toBe('6d8d935be683d25a384af073fade8837882ae7aad3e9b65ac06ae6bed6ac54d1');
+  });
+
+  it('takes the front curvature from the same choice in the pure lean and the shader', () => {
+    const trial = grassTrialOf('?grasswave=band');
+    const wave = trial.wave!;
+    const curved = { ...wave, band: { ...wave.band!, warp: Math.PI, ripple: 0.005 } };
+    expect(threadLeanShader(12, curved)).toContain(`${curved.band.warp} * sin(art.x * ${curved.band.ripple})`);
+    expect(grassLeanAt(0, trial)(314, 0, 0.5)).toBe(2);
+    expect(grassLeanAt(0, { ...trial, wave: curved })(314, 0, 0.5)).toBe(0);
+  });
+
+  it('rolls through steps 0, 1, 2, 1 and 0, and reads the pace, still time and lean', () => {
+    const trial = grassTrialOf('?grasswave=band');
+    const lean = grassLeanAt(5, trial);
+    expect([100, 250, 425, 600, 750].map((y) => lean(0, y, 0.5))).toEqual([0, 1, 2, 1, 0]);
+    const still = grassLeanAt(100, grassTrialOf('?grasswave=band&grassat=10&grasspace=0.5'));
+    const slowed = grassLeanAt(10, grassTrialOf('?grasswave=band&grasspace=0.5'));
+    expect([100, 250, 425, 600, 750].map((y) => [still(0, y, 0.5), slowed(0, y, 0.5)])).toEqual(
+      [100, 250, 425, 600, 750].map((y) => [lean(0, y, 0.5), lean(0, y, 0.5)]),
+    );
+    expect(grassLeanAt(5, grassTrialOf('?grasswave=band&grasslean=0.6'))(0, 425, 0.5)).toBe(1);
+  });
+
+  it('holds the meadow steadier and makes patches 180 px apart move together', () => {
+    const today = meadowMotion(grassTrialOf(''));
+    const band = meadowMotion(grassTrialOf('?grasswave=band'));
+    expect.soft(band.change).toBeLessThanOrEqual(0.7 * today.change);
+    expect.soft(band.together).toBeGreaterThanOrEqual(0.4);
+  }, 20_000);
 
   it('keeps to the three rows the shader sums', () => {
     expect(waveRows(0)).toHaveLength(GUST_WAVES.length);
