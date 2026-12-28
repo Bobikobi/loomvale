@@ -41,7 +41,8 @@ describe('a frame\'s alpha for the covers', () => {
   function stubRead() {
     let rgba: Uint8ClampedArray;
     const read = vi.fn(() => ({ data: rgba }));
-    vi.stubGlobal('HTMLImageElement', class extends Bitmap {});
+    // a page's image is no ImageBitmap, so its stand-in may not come from Bitmap
+    vi.stubGlobal('HTMLImageElement', class { width = W; height = H; drawnWidth = W; });
     vi.stubGlobal('HTMLCanvasElement', Canvas);
     vi.stubGlobal('ImageBitmap', Bitmap);
     vi.stubGlobal('document', {
