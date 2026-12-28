@@ -148,7 +148,7 @@ import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
 import { areaAt } from '../audio/areas';
-import { type NatureFrame, type Spot as TileSpot, WOLF_NEAR } from '../audio/nature-schedule';
+import { type NatureFrame, type Spot as TileSpot, type ThunderStrike, WOLF_NEAR } from '../audio/nature-schedule';
 import { WILD_CARDS, WildCalls, wildReach } from '../audio/wild-calls';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
@@ -752,6 +752,8 @@ export class WorldScene extends Phaser.Scene {
   private skyForce: WeatherName | null = null;
   /** a dark storm held by a still, a test or a measure by `?debug&sky=rain&gloom=0..1`; a measure moves it from 0 to 1 by this field; unset in play */
   private gloomForce: number | null = null;
+  /** the drawn wind's strength and side, held by `?push=` on the debug door */
+  private pushForce: number | null = null;
   /** the rain (issue 581): its streaks, each landing's marks over the tiles it answers, the cool light, and how heavy it falls now */
   private rainDrops: Emitter | undefined;
   private rainMarks: { kind: Landing; zone: TileZone; emitter: Emitter }[] = [];
@@ -826,6 +828,9 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
+  private readonly hearThunder = (strike: ThunderStrike): void => {
+    if (this.session) this.wild?.thunder(strike.distanceMetres, this.session.tick);
+  };
   /** tells whether a thunder is a near strike's */
   private readonly strikeWatch = new StrikeWatch();
   private talkingTo: string | undefined;
@@ -3297,6 +3302,8 @@ export class WorldScene extends Phaser.Scene {
       if (sky === 'clear' || sky === 'rain' || sky === 'fog') this.skyForce = sky;
       const gloom = new URLSearchParams(location.search).get('gloom');
       if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
+      const push = new URLSearchParams(location.search).get('push');
+      if (push !== null && Math.abs(Number(push)) <= 3) this.pushForce = Number(push);
     }
     // three by three copies of one patch: a tile sprite drew its overlapping edge twice and doubled the shade
     for (let j = 0; j < 3; j++) {
@@ -4749,7 +4756,7 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
       this.hearWild(nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings, s.paused ? undefined : this.hearThunder);
     this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
@@ -6150,6 +6157,7 @@ export class WorldScene extends Phaser.Scene {
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night));
+    app.painted?.setWind(this.pushForce ?? this.air.windPush);
     this.stormLamps = stormShare(air.gloom, this.night);
     this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
     if (this.light) this.light.storm = this.stormLamps;

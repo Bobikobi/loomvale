@@ -523,6 +523,33 @@ describe('no allocation while it rains', () => {
   });
 });
 
+describe('the wind\'s push leans the rain', () => {
+  const degrees = (push: number): number => {
+    let sum = 0;
+    for (let t = 0; t < 600; t += 0.1) sum += leanOf(WIND_NONE[0], gustStrengthAt(0, 0, t, { x: 0.97, y: 0.24, speed: 2.8, k: 1 }), push);
+    return (Math.atan(sum / 6000) * 180) / Math.PI;
+  };
+
+  test('at 1 it is today\'s lean, about 14 degrees in a light rain and 35 in a storm, the same to the left, upright where the wind turns', () => {
+    expect(leanOf(WIND_NONE[0], 0.4, 1)).toBe(leanOf(WIND_NONE[0], 0.4));
+    expect(degrees(1.2)).toBeGreaterThan(11);
+    expect(degrees(1.2)).toBeLessThan(17);
+    expect(degrees(2.5)).toBeGreaterThan(32);
+    expect(degrees(2.5)).toBeLessThan(38);
+    expect(leanOf(WIND_NONE[0], 0.5, -2.5)).toBeCloseTo(-leanOf(WIND_NONE[0], 0.5, 2.5), 12);
+    expect(Math.abs(leanOf(WIND_NONE[0], 0.5, 1e-4))).toBeLessThan(1e-3);
+  });
+
+  test('as many drops are alive at every slant', () => {
+    const alive = (push: number): number => {
+      const f = new RainField(seeded(9), kindAt, () => false);
+      run(f, 0, 6000, { push });
+      return liveDrops(f).length;
+    };
+    for (const push of [1.6, 2.5, -2.5]) expect(alive(push)).toBe(alive(1));
+  });
+});
+
 describe('one wind: the lean reads the gust the grass bends by, at the same frame', () => {
   const wind = { x: 0.97, y: 0.24, speed: 2.8, k: 1 };
 

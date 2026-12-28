@@ -154,7 +154,7 @@ export function installMotion(game: Phaser.Game): boolean {
           p.setUniform('scale', GUST.scale);
           p.setUniform('table', c.wind ? 1 : 0);
           p.setUniform('dir', c.wind ? [c.wind.x, c.wind.y] : [0, 0]);
-          p.setUniform('span', c.wind ? c.wind.speed * TILE_PX * SWAY.period : 1);
+          p.setUniform('span', c.wind ? c.wind.speed * TILE_PX * SWAY.period * (c.wind.way ?? 1) : 1); // under 0 the front runs the other way, as frontArrival has it
           p.setUniform('phase', (c.time / SWAY.period) % 1);
           p.setUniform('strength', c.wind ? c.wind.k : 1);
         }
