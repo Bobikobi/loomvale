@@ -166,6 +166,7 @@ import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
+import { onUnfinishedWay } from '../unfinished-way';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -5676,8 +5677,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const entered = !this.inside.has(slot.id);
       this.inside.add(slot.id);
-      // an area counts once; a slot an open riddle names is tried on every entry, by day or by night (P-2)
-      if ((slot.kind === 'area' && !s.state.player.visited.includes(slot.id)) || (entered && riddles.has(slot.id))) {
+      // an area counts once, and one on a way the player still clears only when that way is open; a slot an open riddle names is tried on every entry, by day or by night (P-2)
+      if ((slot.kind === 'area' && !s.state.player.visited.includes(slot.id) && !onUnfinishedWay(this.b, s.state.player, slot)) || (entered && riddles.has(slot.id))) {
         s.act({ t: 'visit', slot: slot.id, at: [x, y] });
       }
       if (slot.kind === 'ruin' && !this.hinted.has(slot.id)) {
