@@ -222,9 +222,10 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   });
 
   test('no image is made in flight: a body and a shadow for each butterfly there may be, all at the start', () => {
-    const start = fly(meadow, false, 1).images.length;
-    expect(start).toBeGreaterThan(0);
-    expect(fly(meadow, false, 30000).images.length).toBe(start);
+    // the pollen's images have no cell
+    const made = (ms: number) => fly(meadow, false, ms).images.filter((i) => i.frame >= 0).length;
+    expect(made(1)).toBeGreaterThan(0);
+    expect(made(30000)).toBe(made(1));
   });
 
   test('none is born in the rain, a leaf falls on, and what flies fades with it and loses its shadow', () => {
@@ -257,7 +258,8 @@ describe('pollen and fireflies in the rain', () => {
   function drift(night: boolean, wet: number, ms: number) {
     const a = air(() => false);
     for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
-    return a.images;
+    // the butterflies' own images, made at the start and hidden, are left out
+    return a.images.filter((i) => i.frame < 0);
   }
 
   test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {

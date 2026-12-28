@@ -1,6 +1,6 @@
 /** The butterflies (butterflies.ts) on the painted page: their one sheet, baked from the two kit sprites as the land loads, and a body and a ground shadow for each. */
 import * as Phaser from 'phaser';
-import { AIR_PREFIX } from './air-core';
+import { AIR_PREFIX } from './idle-air';
 import { Butterflies, BUTTERFLY, BUTTERFLY_ON_HER, BUTTERFLY_SHELTER, type ButterflyNow } from './butterflies';
 import { MARK_DEPTH } from './painted-rain';
 
