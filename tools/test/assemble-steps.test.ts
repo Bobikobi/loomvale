@@ -3,7 +3,7 @@
  * (GRUNT P-2): a prop id that is not on the map, a dig spot or slot that does
  * not exist, a find of something sold or grown in more than one place, and a
  * prop id used twice. A place reward (reward.opens) must name a restore, and a
- * restore with no inputs must be opened by some quest. A giver's line for a
+ * restore with no inputs and no work must be opened by some quest. A giver's line for a
  * bitten hand-in (talk.done_bitten) needs the plain line (talk.done) too.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -97,11 +97,26 @@ describe('place rewards', () => {
     expect(read()).toEqual([]);
   });
 
-  it('refuses an opens that names no restore, and a restore with no inputs that nothing opens', () => {
+  it('refuses an opens that names no restore, and a restore with no inputs and no work that nothing opens', () => {
     const questPath = join(root, 'core', 'quests', 'the-night-arch.json');
     const quest = JSON.parse(readFileSync(questPath, 'utf8')) as { quest: { reward: { opens?: string[] } } };
     quest.quest.reward.opens = ['core/nowhere'];
     writeFileSync(questPath, JSON.stringify(quest, null, 2));
+    // the arch opens by the player's work, so no quest has to open it
+    expect(read()).not.toContainEqual('restore.inputs: no inputs and no quest opens it: it could never open');
+    const wayPath = join(root, 'core', 'restores', 'arch-way.json');
+    const way = JSON.parse(readFileSync(wayPath, 'utf8')) as { restore: { inputs: unknown[]; work?: { stages: { id: string; x: number; y: number; w: number; h: number }[] } } };
+    const work = structuredClone(way.restore.work!);
+    way.restore.work = { ...work, stages: [work.stages[0]!, { ...work.stages[0]!, y: 40 }] };
+    way.restore.inputs = [{ item: 'core/stone', qty: 1 }];
+    writeFileSync(wayPath, JSON.stringify(way, null, 2));
+    const bad = read();
+    expect(bad).toContainEqual('restore.work: a place opened by work asks for nothing: take out its inputs, or the work');
+    expect(bad).toContainEqual('restore.work.stages.1.id: "old-heap" is named twice');
+    expect(bad).toContainEqual('restore.work.stages.1: "old-heap" lies outside the slot "core/arch-way" (2 by 5 tiles)');
+    way.restore.inputs = [];
+    delete way.restore.work;
+    writeFileSync(wayPath, JSON.stringify(way, null, 2));
     const messages = read();
     expect(messages).toContainEqual('quest.reward.opens.0: no restore "core/nowhere"');
     expect(messages).toContainEqual('restore.inputs: no inputs and no quest opens it: it could never open');

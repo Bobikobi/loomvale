@@ -54,7 +54,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import type { Body, PaintedThreads } from './painted-threads';
+import type { Body, PaintedThreads, ThreadFrame } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -122,6 +122,8 @@ export interface BladesHost {
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
   people?(): readonly Phaser.GameObjects.Sprite[];
+  /** the tool in her hand now: the thread grass keeps off it */
+  tool?(): Phaser.GameObjects.Sprite | undefined;
 }
 
 type World = Phaser.Scene & {
@@ -225,6 +227,8 @@ export class PaintedBlades {
 
   /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
   private threads?: PaintedThreads;
+  private readonly toolRect = new Phaser.Geom.Rectangle();
+  private readonly toolAt = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
@@ -915,6 +919,19 @@ export class PaintedBlades {
     if (this.sown) this.threadsStep(time, ft, near);
   }
 
+  /** The box of the tool in her hand, art px: one object, written again each picture. */
+  private toolBox(): ThreadFrame['tool'] {
+    const tool = this.host.tool?.();
+    if (!tool) return undefined;
+    const b = tool.getBounds(this.toolRect);
+    const at = this.toolAt;
+    at.x0 = (b.x - this.x) * this.art;
+    at.y0 = (b.y - this.y) * this.art;
+    at.x1 = (b.right - this.x) * this.art;
+    at.y1 = (b.bottom - this.y) * this.art;
+    return at;
+  }
+
   /** What the threads need to know of the walker, the creatures, the people and the logs. */
   private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
     const p = this.world!.player;
@@ -931,6 +948,7 @@ export class PaintedBlades {
     this.threads!.step({
       time,
       figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      tool: this.toolBox(),
       bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
       movers,
       logs: [...this.logFeet],

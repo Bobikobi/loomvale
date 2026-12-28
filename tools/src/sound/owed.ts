@@ -4,7 +4,7 @@
  * a new drawing answers in its row, with a sound or with `silent` and why. `pnpm check` refuses a name that has its answer.
  */
 export const SOUND_OWED: readonly string[] = [
-  // townspeople who walk in silence (footsteps are the player's only): a real gap nobody has, so first on the list
+  // townspeople who walk in silence: a town step has its approved level (`TOWN_STEP_LEVEL`, audio/steps.ts) and waits for a townsperson with walk drawings
   'bodies/ketil:moves', 'bodies/pell:moves', 'bodies/wenna:moves',
   // crow and sparrow call; their wings wait for a recording
   'creatures/crow:moves', 'creatures/sparrow:moves',

@@ -5,7 +5,7 @@
 import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { airCard, calmWindAt, FULL_RAIN, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type SkyDay, type Spell, type SteadyAir, type SteadyCard } from './air';
+import { airCard, calmWindAt, coldOf, FULL_RAIN, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
@@ -16,16 +16,25 @@ export interface UnderSky {
   readonly state: Pick<State, 'sky'>;
 }
 
+/** How many looks back over the last hour a window's mist is read from. */
+const LOOKS = 8;
+
 export class DayAir {
   /** the air as the last `read` left it */
   readonly now: SteadyAir = newSteadyAir();
   /**
-   * The day's wind strength as the last `read` left it (0 still, 1 the valley's gust as drawn): the day's own wind, or a storm's as far as its dark
-   * has come. 0 on a map whose cards write no `air`. Only the wind's sound reads it; what is drawn leans by the light table's one wind.
+   * The day's wind strength as the last `read` left it (0 still, 1 the valley's gust as drawn): the day's own wind, its rain's, or a storm's as far as its
+   * dark has come. 0 on a map whose cards write no `air`. The wind's sound reads it.
    */
   windStrength = 0;
+  /**
+   * The same wind for what is drawn, one number with its side: over 0 it blows the valley's way (to the right), under 0 to the left. It is 1 on every day without rain, so a dry day is drawn as it
+   * always was, never under that strength in a rain but where it passes through 0 to change side, and a storm's whole strength at its darkest.
+   */
+  windPush = 1;
+  private readonly rainWind: RainWind = { strength: 0, turn: 0 };
   /** today's and tomorrow's words and draws, kept for the day */
-  private winds?: { day: number; sky: number | undefined; word: WeatherName | undefined; today: SkyDay; tomorrow: SkyDay };
+  private winds?: { day: number; sky: number | undefined; word: WeatherName | undefined; region: RegionCardDef | undefined; today: SkyDay; tomorrow: SkyDay; card: AirCard; ahead: readonly Spell[] };
   /** the region card the player stands under */
   region: RegionCardDef | undefined;
   /** the day's word, the picked one when a still or a test holds it */
@@ -37,6 +46,8 @@ export class DayAir {
   private readonly airs = new Map<RegionCardDef | undefined, AirCard | undefined>();
   /** the plan of the last rain day read, and what it was made from */
   private plan?: { day: number; sky: number | undefined; card: AirCard; draw: number; spells: readonly Spell[] };
+
+  private readonly before: SteadyAir = newSteadyAir();
 
   constructor(private readonly b: Bundle) {}
 
@@ -54,8 +65,31 @@ export class DayAir {
       this.now.gloom = gloom;
       this.now.rain = card['look.rain'] * (FULL_RAIN + (1 - FULL_RAIN) * gloom);
     }
-    this.windStrength = this.windOf(s, day);
+    this.readWind(s, day, sky == null);
     return this.now;
+  }
+
+  /**
+   * How much mist a window with a fire behind it has now, 0 to 1, after `read` for the same moment: how cold it is outside, by how hard it rained over the last hour of the valley's clock. A rain that
+   * comes gathers it over an hour and one that leaves lets it go over an hour; nothing is kept, so a reload finds the same window. The hour is a measured one (decisions/2026-12-28-mist-on-a-warm-rooms-window.md).
+   * `sun`: the sun's height (air.ts `sunOf`); `held`: a still or a test holds the rain, and the mist is whole under it.
+   */
+  misted(s: UnderSky, sun: number, season: number, held: boolean): number {
+    const card = this.airOf(this.region);
+    if (this.word !== 'rain' || !card) return 0;
+    // each look weighs the cold its own rain brought: by the rain of this moment alone, a spring night's mist would go with the last drops and not over its hour
+    const wet = (rain: number) => coldOf(warmOf(card, sun, this.now.light, rain), season) * rainAnswer(rain);
+    if (wet(1) <= 0) return 0;
+    if (held || !this.plan) return wet(this.now.rain);
+    const length = this.b.params.day_length_ms;
+    const at = s.tick - this.plan.day * length;
+    let fell = 0;
+    for (let i = 0; i < LOOKS; i++) {
+      this.before.rain = 0;
+      rainNow(this.plan.spells, card, this.plan.draw, at - ((i + 0.5) / LOOKS) * (length / 24), length, this.before);
+      fell += wet(this.before.rain) / LOOKS;
+    }
+    return fell;
   }
 
   private moveRain(s: UnderSky, day: number): void {
@@ -72,18 +106,33 @@ export class DayAir {
     rainNow(plan.spells, card, plan.draw, s.tick - day * length, length, this.now);
   }
 
-  private windOf(s: UnderSky, day: number): number {
+  /** `moving`: the day's own rain and not a held one, which stands without a front, so a still of it is drawn as it was. */
+  private readWind(s: UnderSky, day: number, moving: boolean): void {
+    this.windStrength = 0;
+    this.windPush = 1;
     const card = this.airOf(this.region);
-    if (!card) return 0;
+    if (!card) return;
     const { sky } = s.state;
     let kept = this.winds;
-    if (!kept || kept.day !== day || kept.sky !== sky || kept.word !== this.word) {
+    if (!kept || kept.day !== day || kept.sky !== sky || kept.word !== this.word || kept.card !== card || kept.region !== this.region) {
       const today = worldSky(this.b, s.state, 0, 0, day);
-      const tomorrow = worldSky(this.b, s.state, 0, 0, day + 1);
-      this.winds = kept = { day, sky, word: this.word, today: { word: this.word ?? today.word, draw: today.draw }, tomorrow: { word: tomorrow.word, draw: tomorrow.draw } };
+      const [x = 0, y = 0] = s.pos;
+      // the word is her own region's, the rain she will stand in; the draw is the map's, as today's plan has it
+      const tomorrow = { word: worldSky(this.b, s.state, x, y, day + 1).word, draw: worldSky(this.b, s.state, 0, 0, day + 1).draw };
+      this.winds = kept = { day, sky, region: this.region, word: this.word, today: { word: this.word ?? today.word, draw: today.draw }, tomorrow: { word: tomorrow.word, draw: tomorrow.draw }, card, ahead: spellsOf(tomorrow, card, this.b.params.day_length_ms) };
     }
     const length = this.b.params.day_length_ms;
-    return Math.max(calmWindAt(card, kept.today, kept.tomorrow, s.tick - day * length, length), card['wind.storm'] * this.now.gloom);
+    const at = s.tick - day * length;
+    const rain = this.rainWind;
+    rain.strength = rain.turn = 0;
+    if (moving) {
+      if (this.word === 'rain' && this.plan) rainWindInto(rain, this.plan.spells, this.plan.draw, card, at, length);
+      // the wind of a rain that begins as the day turns is up before it
+      rainWindInto(rain, kept.ahead, kept.tomorrow.draw, card, at - length, length);
+    }
+    const blown = Math.max(rain.strength, card['wind.storm'] * this.now.gloom);
+    this.windStrength = Math.max(calmWindAt(card, kept.today, kept.tomorrow, at, length), blown);
+    this.windPush = Math.max(1, blown) * (1 - 2 * rain.turn);
   }
 
   private airOf(own: RegionCardDef | undefined): AirCard | undefined {

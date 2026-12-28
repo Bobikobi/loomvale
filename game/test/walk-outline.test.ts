@@ -73,7 +73,7 @@ describe("the walker's outline of the round feet", () => {
 
   test('the arch way restored, and forty other thinnings, patch to the outline made afresh', () => {
     // a restore takes a whole chain of neighbours at once: the case where the leaving feet are each other's neighbours
-    const arch = new Set(trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => l.until === 'core/arch-way') }), 1, 1).map((d) => `${d.x},${d.y},${d.r}`));
+    const arch = new Set(trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => l.until?.split('#')[0] === 'core/arch-way') }), 1, 1).map((d) => `${d.x},${d.y},${d.r}`));
     expect(arch.size).toBeGreaterThan(50);
     const lists = [all.filter((d) => !arch.has(`${d.x},${d.y},${d.r}`)), ...Array.from({ length: 40 }, (_, i) => all.filter((_d, j) => (j * 7919 + i * 13) % 101 >= 8))];
     expect(lists[0]!.length).toBeLessThan(all.length);

@@ -1,0 +1,4 @@
+## 2026-12-28 ✅ In a cold rain a warm room's window mists over in the lower corners of its panes, over one hour of the valley's clock
+
+Maru's window has a pale mist in its panes' lower corners, the middle clear, by how cold it is outside (the air's warmth and season) times how hard it rained over the last hour; a stroke lights it from behind (`game/src/room-mist.ts`, `DayAir.misted`), and record `card:window-mist-1227` holds the picture it follows. The hour is measured: on a cooled pane by a room at 45 to 50% humidity the mist's edge was seen at 30 minutes and clear at 60 (V. Kansal, University of Waterloo, 2006, sections 5.5 and 5.6); no time for its clearing was found, so it goes as it came.
+**Retry when** the owner has seen its pace on film, or a second room's window should have it. Model: Claude Opus 5.6.

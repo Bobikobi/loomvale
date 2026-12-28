@@ -5,7 +5,9 @@
 import { type Bundle, resourceKind, resourceOf } from '@game/kernel';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { sound } from '../src/audio';
+import { T } from '../src/config';
 import { WorldScene } from '../src/scenes/world';
+import { type Mind, newMind } from '../src/townsfolk';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -28,18 +30,21 @@ beforeAll(() => {
 interface Tween { duration: number; onComplete?: () => void }
 interface Scene {
   blow(w: { node: string; kind: string; facing: string }, progress: number): void;
-  breakStone(id: string): void;
+  breakStone(at: { x: number; y: number }): void;
   fall(ghost: object, dir: string, id: string): void;
 }
 
-function scene(): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
+/** Somebody of the town as the scene keeps them, their feet at the foot of a tile. */
+interface Person { mind: Mind; x: number; y: number; walking: boolean; img: { visible: boolean } }
+
+function scene(alive: Person[] = [], talkingTo?: string): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
   const heard: unknown[][] = [];
   const tweens: Tween[] = [];
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session: { tick: 4_000 }, player: { x: 0, y: 0 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
     wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
     tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
-    worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(),
+    worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(), alive, talkingTo, time: { now: 10_000 },
   }) as unknown as Scene;
   return { w, heard, tweens };
 }
@@ -92,8 +97,36 @@ test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at th
 });
 
 test('a rock is heard as it splits', () => {
-  const { id, tile } = worked('mine');
+  const { tile } = worked('mine');
   const { w, heard } = scene();
-  w.breakStone(id);
+  w.breakStone({ x: tile[0], y: tile[1] });
   expect(heard).toEqual([['crash', tile, 4_000]]);
+});
+
+test('a tree and a rock that come down are told to whoever stands near, with the side they came from; a lying log is not', () => {
+  const beside = (id: string, over: Partial<Person> = {}): Person => {
+    const { x, y } = b.instances[id]!;
+    return { mind: newMind('maru', 0), x: (x - 2 + 0.5) * T, y: (y + 1) * T, walking: false, img: { visible: true }, ...over };
+  };
+  const fell = (id: string, person: Person, talkingTo?: string): unknown => {
+    const { w, tweens } = scene([person], talkingTo);
+    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, 'left', id);
+    expect(person.mind.fall, 'not before it lands').toBeUndefined();
+    tweens[0]!.onComplete!();
+    return person.mind.fall?.noise;
+  };
+  const of = (tree: boolean) => Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && (tree ? b.resources[i.source]!.growth !== undefined : i.source === LYING))![0];
+  const tree = of(true);
+  const east = { at: 10_000, dx: 2, dy: 0 };
+  expect(fell(tree, beside(tree))).toEqual(east);
+  expect(fell(tree, beside(tree, { walking: true }))).toBeUndefined();
+  expect(fell(tree, beside(tree, { img: { visible: false } }))).toBeUndefined();
+  expect(fell(tree, beside(tree), 'maru')).toBeUndefined();
+  const log = of(false);
+  expect(fell(log, beside(log))).toBeUndefined();
+
+  const rock = worked('mine').id;
+  const person = beside(rock);
+  scene([person]).w.breakStone(b.instances[rock]!);
+  expect(person.mind.fall?.noise).toEqual(east);
 });

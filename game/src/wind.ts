@@ -22,8 +22,33 @@ export interface Wind {
   y: number;
   /** the front's speed across the ground, tiles a second */
   speed: number;
-  /** how hard it leans, 1 as the valley's gust was drawn */
+  /** how hard it leans, 1 as the valley's gust was drawn; under 0 it leans to the other side. The side stands here alone: x and y stay the table's */
   k: number;
+  /** -1 when the gust's front crosses the ground against (x, y), as it does while `k` is under 0; 1 when left out */
+  way?: 1 | -1;
+}
+
+/** the least the live wind's `k` comes to: at 0 itself a reader takes the wind for held and drops its own small sway for a frame */
+const K_LEAST = 1e-4;
+/** how fast the live wind follows the air's, strengths a second: over the fastest the air itself moves, so it only holds a jump (a sleep, a held sky) */
+export const PUSH_RATE = 0.6;
+
+/**
+ * The live wind, written into `out`: the hour's wind of the light table, blown `push` hard (day-air.ts windPush: strength times side). The front keeps its line over the ground and runs the other way
+ * once the push is under 0: it turns where nothing leans by it, so no piece jumps.
+ */
+export function blowInto(out: Wind, table: Wind, push: number): void {
+  out.x = table.x;
+  out.y = table.y;
+  out.speed = table.speed;
+  out.way = push < 0 ? -1 : 1;
+  out.k = table.k * (Math.abs(push) < K_LEAST ? K_LEAST * out.way : push);
+}
+
+/** `now` moved toward `goal` over `dtMs`, at PUSH_RATE. */
+export function easeWind(now: number, goal: number, dtMs: number): number {
+  const step = (PUSH_RATE * Math.max(0, dtMs)) / 1000;
+  return Math.abs(goal - now) <= step ? goal : now + Math.sign(goal - now) * step;
 }
 
 export const DEFAULT_WIND: Wind = { x: WIND_NONE[0], y: WIND_NONE[1], speed: WIND_NONE[2], k: WIND_NONE[3] };
@@ -39,7 +64,7 @@ export function windBetween(a: WindColumn | undefined, b: WindColumn | undefined
 
 /** Seconds the gust's front takes to reach a place (px from the picture's corner, in the door's own pixels): the lag of the swing there. */
 export function frontArrival(w: Wind, x: number, y: number): number {
-  return (x * w.x + y * w.y) / (w.speed * TILE_PX);
+  return ((x * w.x + y * w.y) / (w.speed * TILE_PX)) * (w.way ?? 1);
 }
 
 const hashOf = (n: number): number => {

@@ -136,6 +136,7 @@ describe('a clip that is about something else than the walk in it', () => {
 
   test('fails with no subject, no build, no clip of today, or a measured block beside it', () => {
     expect(problems(mist(' '))).toEqual([expect.stringContaining('must say what the clip is about')]);
+    expect(problems({ ...mist(), compare: { ...(mist().compare as object), beside: undefined } } as unknown as ClipMeta)).toEqual([expect.stringContaining('compare.beside must name')]);
     expect(problems({ ...mist(), compare: { about: 'the mist', beside: 'day-today.mp4' } } as unknown as ClipMeta)).toEqual([expect.stringContaining('must name the two builds')]);
     expect(problems({ ...mist(), compare: { about: 'the mist', beside: 'gone.mp4', builds: { today: '../dist-today', ours: '../gone' } } })).toEqual([expect.stringContaining('gone.mp4'), expect.stringContaining('the build of ours is not there')]);
     expect(problems({ ...mist(), compare: { ...(mist().compare as object), refs: [] } } as unknown as ClipMeta)).toEqual([expect.stringContaining('do not go together')]);
@@ -218,5 +219,17 @@ describe('the step log of the clip beside it', () => {
     // develop's picture now, but the builds were made with the one before it
     build('dist-mist', { ...PICTURES, 'chars/human_jog_left': 'the jog before' });
     expect(read(undefined, { sheet }).shipped(JOG_REF)).toBe(false);
+  });
+
+  test('checks the shown sheet and its actual cell width for foot-hold without a step log', () => {
+    const sheet = Buffer.from(PICTURES['chars/human_jog_left']);
+    const hold = (meta: ClipMeta, width = 128, picture = sheet) =>
+      stepsBeside(meta, join(root, 'clips/day-mist.mp4'), root, { sheet: picture }, 'develop').shippedHold?.(width);
+    expect(judge(showing(JOG_REF)).pass).toBe(true);
+    expect(hold(showing(JOG_REF))).toBe(true);
+    expect(hold(showing(JOG_REF), 64)).toBe(false);
+    expect(hold(showing(JOG_REF), 128, Buffer.from('drawn again'))).toBe(false);
+    expect(hold(showing('core/base-kit:chars/elf_jog_left'))).toBe(false);
+    expect(hold(mist())).toBe(true);
   });
 });

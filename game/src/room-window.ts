@@ -11,6 +11,7 @@ import { isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
+import { MIST_INK } from './room-mist';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
 export interface Outside {
@@ -29,6 +30,8 @@ export interface Outside {
   cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
   gloom?: number;
+  /** how much mist a cold rain leaves on a window with a fire behind it, 0 to 1 (day-air.ts `misted`); left out, none */
+  misted?: number;
 }
 
 export interface WindowLook {
@@ -40,6 +43,9 @@ export interface WindowLook {
   /** streaks of rain on the glass now, and their colour */
   drops: number;
   dropTint: number;
+  /** the mist on the inside of the glass: how much of it shows, and its colour */
+  mist: number;
+  mistTint: number;
   /** the sun's patch on the floor and on the window's own wood, 0 to 1: none at night, under an overcast sky or in thick mist */
   sun: number;
 }
@@ -107,6 +113,9 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
     drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
+    mist: o.misted ?? 0,
+    // it lies on the room's side of the glass, so the room's light is on it and not the hour's
+    mistTint: hex(MIST_INK.map((v, c) => v * back[c]!)),
     sun: Math.round(sunPatch(rows, o) * 100) / 100,
   };
 }

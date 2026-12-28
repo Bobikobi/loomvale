@@ -33,7 +33,7 @@ function scene(list: unknown[]) {
     gatherNo: 0,
     inGather: false,
     oldCovers: false,
-    frameAlpha: { of: () => alpha },
+    frameAlpha: { of: () => alpha, askNear: () => {} },
     time: { now: 0 },
   });
   return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; oldCovers: boolean; nearRecs: WeakMap<object, object> };

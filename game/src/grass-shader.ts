@@ -37,17 +37,17 @@ vec2 meadowCoord(vec2 tc) {
   vec2 px = floor(tc * uSize);
   float rowB = uFlip > 0.5 ? px.y : uSize.y - 1.0 - px.y;
   float inside = maskAt(px.x, rowB);
-  if (uAmp <= 0.0 || inside < 0.5) return tc;
+  if (uAmp == 0.0 || inside < 0.5) return tc;
   vec2 sc = uAt + vec2(px.x, uSize.y - 1.0 - rowB);
   float band = floor(sc.y / ${GRASS.band}.0);
   float u = (sc.x * uWind.x + sc.y * uWind.y) / uWind.z + (h1(band) - 0.5) * ${GRASS.lag.toFixed(2)};
   float t = uTime - u;
   float g = wave(uWave0, t) + wave(uWave1, t) + wave(uWave2, t);
-  float shift = (0.3 + 0.62 * g) * ${GRASS.lean}.0;
+  float shift = (0.3 + 0.62 * g) * ${GRASS.lean}.0 * uAmp; // the wind's strength and side; the bend away from her is her own
   vec2 d = (sc - uFig.xy) / uBend.xy;
   float q = 1.0 - length(d);
   if (q > 0.0 && uFig.z > 0.5) shift += (d.x >= 0.0 ? 1.0 : -1.0) * ${GRASS.lean}.0 * min(1.0, q * 1.5) * uBend.z;
-  shift = floor(clamp(shift, -${GRASS.lean + 1}.0, ${GRASS.lean + 1}.0) * uAmp + 0.5);
+  shift = floor(clamp(shift, -${GRASS.lean + 1}.0, ${GRASS.lean + 1}.0) + 0.5);
   vec2 from = tc - vec2(shift / uSize.x, 0.0);
   if (shift == 0.0 || maskAt(px.x - shift, rowB) < 0.5) return tc;
   return from;
