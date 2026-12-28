@@ -15,9 +15,10 @@ import { MIST, MIST_CLEAR } from './mist-form';
 /**
  * `wide`: the band, art px. `alpha`: at the outline, at its strongest. `full` and `gone`: tiles from her, centre to centre; the key takes a thing from any of the eight tiles round
  * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
- * whole up to `full` and gone `leaves` tiles past it.
+ * whole up to `full` and gone `leaves` tiles past it. `throughNight`: that share in the dark, where the leaves are dark too: the band is about three times as bright as they are by day
+ * and by night, so it reads as lying behind them.
  */
-export const HALO = { wide: HALO_ART, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, dark: 0.45, past: 0.25 } as const;
+export const HALO = { wide: HALO_ART, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, throughNight: 0.34, leaves: 0.5, dark: 0.45, past: 0.25 } as const;
 
 /** where the mark needs another ink than the rarity's text colour: lighter than grass, and a yellow her torch's orange is not (a mark in the world, not the UI's palette) */
 const HALO_INK: Readonly<Record<string, string>> = { uncommon: '#86ff9e', rare: '#55aaff', legendary: '#ffe83a' };
@@ -99,8 +100,12 @@ export function howFar(thing: Spot, her: Spot, reach?: Spot): number {
   return reach ? Math.min(to, Math.hypot(reach.x - her.x, reach.y - her.y)) : to;
 }
 
-/** How much of the halo shows through leaves that hide its thing, at `tiles` from her: soft when she is close, none from a little farther on. */
-export const throughShare = (tiles: number): number => HALO.through * (1 - smooth(HALO.full, HALO.full + HALO.leaves, tiles));
+/** How the dark takes over from the day, 0 to 1. */
+const darkness = (night: number): number => smooth(0.25, 0.75, night);
+
+/** How much of the halo shows through leaves that hide its thing, at `tiles` from her: soft when she is close, none from a little farther on, and weaker with the dark. */
+export const throughShare = (tiles: number, night: number): number =>
+  (HALO.through + (HALO.throughNight - HALO.through) * darkness(night)) * (1 - smooth(HALO.full, HALO.full + HALO.leaves, tiles));
 
 /** The points asked whether a tree hides a thing: three rows of five over the middle of its picture, world px. */
 export function coverPoints(x: number, y: number, w: number, h: number): [number, number][] {
@@ -114,7 +119,7 @@ export function coverPoints(x: number, y: number, w: number, h: number): [number
 export function liftShare(thing: Spot, her: Spot, night: number): number {
   const north = her.y - thing.y;
   const covered = (1 - smooth(0.45, 0.75, Math.abs(thing.x - her.x))) * smooth(-0.95, -0.7, north) * (1 - smooth(0.25, 0.55, north));
-  return smooth(0.25, 0.75, night) * (1 - covered);
+  return darkness(night) * (1 - covered);
 }
 
 /**
@@ -209,9 +214,9 @@ export class GroundHalos {
       const cover = entry.cover;
       // By night the pool lifts whatever lies under it until every ink reads yellow, so there the under layer goes out: the halo shows over the pool or not at all. It is
       // lifted only once it has been asked about.
-      const dark = smooth(0.25, 0.75, sky.night);
+      const dark = darkness(sky.night);
       const lift = cover || (sky.cover && !entry.answered) ? 0 : up;
-      const top = cover ? (cover.leaves ? full * throughShare(far) : 0) : full * lift;
+      const top = cover ? (cover.leaves ? full * throughShare(far, sky.night) : 0) : full * lift;
       this.show(entry.under, full * (1 - dark), image, image.depth - 0.05);
       if (top > 0) entry.over ??= this.layer(image, entry.key, entry.ink);
       if (entry.over) this.show(entry.over, top, image, cover && up < 0.5 ? cover.depth + 0.01 : OVER_NIGHT);
