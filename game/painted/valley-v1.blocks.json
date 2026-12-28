@@ -120,7 +120,7 @@
       "kind": "heap",
       "height": 16,
       "until": "core/arch-way#east",
-      "pieces": ["arch-fall-east", "arch-fall-seam", "arch-loose-corner"],
+      "pieces": ["arch-fall-east","arch-fall-seam","arch-loose-corner"],
       "why": "The stones that fell from the arch over the end of the red road, those on its east tile (map 24,15: x1452-1545, y615-692; the land's own stones laid again, valley-v1.woods.json), the first of the arch's stones from the south: the tile is shut while they lie there. The line lies just inside them, and at the short standing stone it dips, so no wedge between two feet holds a player. The loose corner stone reaches the tile's head, where a player from the north is stopped. It goes, drawing and line, when the player breaks it.",
       "pts": [[1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
     },
@@ -138,7 +138,7 @@
       "kind": "heap",
       "height": 16,
       "until": "core/arch-way#north",
-      "pieces": ["arch-fall-north", "arch-loose-head", "arch-loose-west", "arch-loose-east"],
+      "pieces": ["arch-fall-north","arch-loose-head","arch-loose-west","arch-loose-east"],
       "why": "The north part of the fall (x1414-1535, y552-618), right before the old heap, on the tiles 23,14 and 24,14: a few stones and three loose ones, at the head and at the foot of the two tiles, where a player is stopped while they are shut. The line lies inside the stones. It goes, drawing and line, when the player breaks it.",
       "pts": [[1456, 606], [1478, 602], [1504, 610]]
     },
