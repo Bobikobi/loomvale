@@ -5,6 +5,7 @@
  */
 import { seeded } from '../flicker';
 import { NEAREST, STRIKE_DISTANCE, thunderDelayMs, type ThunderStrike } from './nature-schedule';
+import { INDOOR_CUTOFF } from './beds';
 import { falloff } from './spatial';
 
 /** What a strike is from here: right on the player, close by, near, or far off. */
@@ -18,36 +19,45 @@ export interface ThunderTake {
   file: string;
   /** How often a strike of each reach draws it, against the other takes of that reach; a reach not named never does, while it has another. */
   weight: Partial<Record<ThunderReach, number>>;
-  /** Its own level, so the takes of a reach strike equally hard: the loudest tenth of a second of the file, brought to -11.5 dB (nearest), -15 (close; the short clap of close-3 -18), -16 (near) and -18 (far). close-1, close-2 and close-3 have their tallest spikes held lower in the file (1.6, 4 and 3 dB), so none clips at `BLOW_TOP`; close-1 and close-2 are then raised until they clear very heavy rain, measured in the built game. */
+  /** Its own level. With `clear` it is set so that the take stands over the heaviest rain at every distance it is drawn for and never clips: `thunder-over-rain.test.ts` holds both. close-1, close-2 and close-3 have their tallest spikes held lower in the file (1.6, 4 and 3 dB). */
   gain: number;
+  /** How much its part over `CLEAR_FROM` is raised, dB: a take that is nearly all rumble is silent on a laptop's small speaker, and drowns in the rain. */
+  clear?: number;
   /** How long it crackles before its blow, s: the blow comes when the sound of the strike does, and the crackle leads up to it. */
   lead?: number;
 }
 
 /** Every take the owner has approved. A new one is one more row here, its file (an mp3: every browser decodes it), and its line in `sounds/LICENSE.txt` and in the credits. */
 export const THUNDER_TAKES: readonly ThunderTake[] = [
-  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, lead: 1.3 },
-  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.9 },
-  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1.32 },
-  // too short a clap to stand over very heavy rain at its nearest
-  { file: 'sounds/thunder-close-3.mp3', weight: { close: 3, near: 1 }, gain: 1 },
-  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 0.97 },
-  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.68 },
-  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1.05 },
-  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 0.68 },
+  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.56, clear: 1, lead: 1.3 },
+  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.7 },
+  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.9, clear: 2 },
+  // too short a clap for a nearest strike
+  { file: 'sounds/thunder-close-3.mp3', weight: { close: 3, near: 1 }, gain: 0.66, clear: 6.5 },
+  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 0.78, clear: 5 },
+  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.62, clear: 13 },
+  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 0.95, clear: 5 },
+  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 0.63, clear: 9.5 },
 ];
 
-/** The level of the nearest strike: the ambience bus (0.5) and the master (0.8) taken back, so it is as loud as the file the owner heard. The farthest keeps a share of it. */
-export const THUNDER_TOP = 2.5;
-export const FAR_SHARE = 0.55;
-/** The highs the air leaves of the farthest strike and of the nearest, Hz: a near take that stands in for a far one rolls low. */
+/** The level of the nearest strike, as loud as its takes go without clipping; the ambience bus (0.5) and the master (0.8) are taken back in it. The farthest keeps a share of it: every thunder is heard while the heaviest rain falls (the owner, 27.12). */
+export const THUNDER_TOP = 5;
+export const FAR_SHARE = 0.67;
+/** The highs the air leaves of the farthest strike and of the nearest, Hz, and never fewer than `AIR_LEAST`: under that a far roll is lost in the rain. */
 export const AIR_CUTOFF = [900, 14_000] as const;
-/** A blow this near is far louder than any rain: up to `whole` metres all of it holds, from `gone` on nothing does. */
+export const AIR_LEAST = 1_600;
+/** From here up a take's `clear` raises it, Hz. */
+export const CLEAR_FROM = 300;
+/** What a house's walls leave of a thunder, of the farthest and of the nearest: the share of its level, and its highs, Hz. A near clap is still one clap in the room, a far one a dull roll. */
+export const THROUGH_WALLS = { share: [0.65, 0.85], cutoff: [INDOOR_CUTOFF, 3_000] } as const;
+/** Under a blow this near the rain gives way: up to `whole` metres all of it holds, from `gone` on nothing does, and the rain only dips. */
 export const BLOW_NEAR = { whole: 150, gone: 800 } as const;
-/** How many times louder the nearest blow is than its take beside the others (6 dB). */
-export const BLOW_TOP = 2;
+/** Under ground only a near strike is heard, up to `metres`: its low roll, the share of its level and the highs that are left, Hz. */
+export const CELLAR = { metres: BLOW_NEAR.gone, share: 0.5, cutoff: 400 } as const;
 /** The rain under the nearest blow: the share of it left (-9 dB), how fast it gives way, how long it stays down, and how slowly it comes back (time constants, s), so nobody hears it pump. */
 export const RAIN_UNDER = { left: 0.355, fall: 0.03, hold: 0.7, back: 0.8 } as const;
+/** And under every other thunder: a little (-2.5 dB) and slowly, while its loud part lasts, for the two are heard together. */
+export const RAIN_DIP = { left: 0.75, fall: 0.3, hold: 3, back: 1.2 } as const;
 /** How far a take's pace may wander (its pitch and its length together), and the share of it after which its roll dies away. */
 export const PACE = [0.88, 1.12] as const;
 export const ROLL_SHARE = [0.6, 1] as const;
@@ -76,7 +86,20 @@ export function thunderShape(strike: ThunderStrike): { level: number; cutoff: nu
   const within = ([from, to]: readonly [number, number]) => from + draw() * (to - from);
   const [dull, bright] = AIR_CUTOFF;
   const blow = falloff(strike.distanceMetres, BLOW_NEAR.whole, BLOW_NEAR.gone);
-  return { level: THUNDER_TOP * (FAR_SHARE + (1 - FAR_SHARE) * near) * BLOW_TOP ** blow, rain: RAIN_UNDER.left ** blow, cutoff: dull * (bright / dull) ** near, rate: within(PACE), roll: within(ROLL_SHARE) };
+  return { level: THUNDER_TOP * (FAR_SHARE + (1 - FAR_SHARE) * near), rain: RAIN_DIP.left * (RAIN_UNDER.left / RAIN_DIP.left) ** blow, cutoff: Math.max(AIR_LEAST, dull * (bright / dull) ** near), rate: within(PACE), roll: within(ROLL_SHARE) };
+}
+
+/** How the rain gives way under a thunder this far off, s: as under a blow up to `BLOW_NEAR.whole` metres, as under a roll from `gone` on, and little by little between, as its depth does. */
+export function rainWay(metres: number): { fall: number; hold: number; back: number } {
+  const blow = falloff(metres, BLOW_NEAR.whole, BLOW_NEAR.gone);
+  const between = (key: 'fall' | 'hold' | 'back') => RAIN_UNDER[key] * blow + RAIN_DIP[key] * (1 - blow);
+  return { fall: between('fall'), hold: between('hold'), back: between('back') };
+}
+
+/** How a thunder this far off comes into a house: the share of its level and the highs that are left, Hz. */
+export function throughWalls(metres: number): { share: number; cutoff: number } {
+  const { share: [low, high], cutoff: [dull, bright] } = THROUGH_WALLS;
+  return { share: low + (high - low) * falloff(metres, ...STRIKE_DISTANCE), cutoff: dull * (bright / dull) ** falloff(metres, REACH_METRES.nearest, REACH_METRES.near) };
 }
 
 interface Loaded extends ThunderTake {
@@ -89,7 +112,7 @@ export class ThunderSound {
   private readonly waiting = new Map<AudioBufferSourceNode, number>();
   private heard: readonly Loaded[] = [];
 
-  /** `rain`: the level of the way the rain takes, which gives way under a near blow. */
+  /** `rain`: the level of the way the rain takes, which gives way under a near blow and dips under the others. */
   constructor(
     private readonly context: BaseAudioContext,
     private readonly destination: AudioNode,
@@ -130,10 +153,16 @@ export class ThunderSound {
     air.frequency.value = cutoff;
     gain.gain.value = level * take.gain;
     pan.pan.value = strike.pan;
-    source.connect(air).connect(gain).connect(pan).connect(this.destination);
+    const clear = take.clear === undefined ? undefined : this.context.createBiquadFilter();
+    if (clear) {
+      clear.type = 'highshelf';
+      clear.frequency.value = CLEAR_FROM;
+      clear.gain.value = take.clear!;
+    }
+    (clear ? source.connect(clear) : source).connect(air).connect(gain).connect(pan).connect(this.destination);
     source.onended = () => {
       this.waiting.delete(source);
-      for (const node of [source, air, gain, pan]) node.disconnect();
+      for (const node of [source, clear, air, gain, pan]) node?.disconnect();
     };
     const crackle = (take.lead ?? 0) / rate;
     const at = this.context.currentTime + Math.max(0, (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000 - crackle);
@@ -142,10 +171,9 @@ export class ThunderSound {
     this.waiting.set(source, at);
     source.start(at);
     source.stop(fade + ROLL_FADE * 6);
-    if (rain < 1) {
-      this.rain?.setTargetAtTime(rain, at + crackle, RAIN_UNDER.fall);
-      this.rain?.setTargetAtTime(1, at + crackle + RAIN_UNDER.hold, RAIN_UNDER.back);
-    }
+    const { fall, hold, back } = rainWay(strike.distanceMetres);
+    this.rain?.setTargetAtTime(rain, at + crackle, fall);
+    this.rain?.setTargetAtTime(1, at + crackle + hold, back);
   }
 
   /** The storm is left (a reset, a mute): a thunder still on its way does not come, and the rain does not give way to it. */

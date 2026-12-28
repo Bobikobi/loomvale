@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 2 measured (2 of 267 placements), 0 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 2 measured (2 of 266 placements), 0 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -12,7 +12,7 @@
  },
  "total": {
   "sprites": 55,
-  "placed": 267
+  "placed": 266
  },
  "by_class": {
   "figure-or-animal": {
@@ -45,7 +45,7 @@
   },
   "flat-ground": {
    "sprites": 2,
-   "placed": 27
+   "placed": 26
   },
   "effect": {
    "sprites": 1,
@@ -315,7 +315,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 26,
+   "placed": 25,
    "class": "flat-ground",
    "pitch": null,
    "band": null,

@@ -3,15 +3,15 @@
 //
 //   DIST=<a game build with painted/valley-v1 and the walker> OUT=<dir> WHO=wenna|ketil|pell [DIR=ew|ns] [AX=12 AY=4 LEN=4] [SECS=12] [FPS=30] E2E_GPU=1 tsx game/e2e/townsfolk-walk-clip.ts
 //
-// Writes OUT/frames/NNNNN.jpg, OUT/clip.mp4 (ffmpeg), OUT/take.json (a row every 15 frames: the time, the walker's place, the pose), OUT/feet.json, the walker's feet in clip pixels,
+// Writes OUT/frames/NNNNN.jpg (gone once the clip holds them all; KEEP_FRAMES=1 leaves them), OUT/clip.mp4 (ffmpeg), OUT/take.json (a row every 15 frames: the time, the walker's place, the pose), OUT/feet.json, the walker's feet in clip pixels,
 // at each sampled frame (the gate's subject_feet_px). The render meta is built by the lane's script from the sheet's own numbers (footspeed.py), not here.
 // Needs the browser slot (one browser at a time, E2E_GPU=1) and ffmpeg. Closes its own browser, by the pid it started (OUT/pid).
-import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { moveExpression } from './teleport';
+import { filmOf } from '../../tools/src/film-pictures';
 
 const env = process.env;
 const dist = env.DIST ? resolve(env.DIST) : '';
@@ -112,6 +112,7 @@ try {
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, pace_override: env.PACE ? Number(env.PACE) : null, who: WHO, dir: DIR, at: [AX, AY, LEN], frames: n, rows }));
   writeFileSync(join(out, 'feet.json'), JSON.stringify(feet));
   if (PLAYER) writeFileSync(join(out, 'player.json'), JSON.stringify(player));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

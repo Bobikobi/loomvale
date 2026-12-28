@@ -19,7 +19,7 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
-import type { Bundle, QuestDef, RecipeDef, ResourceDef, SearchDef, TreasureDef, Verb } from './bundle';
+import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
@@ -35,6 +35,7 @@ import {
   huntGoods, huntGoodsExpiry, huntOf, placeCarcass, preyKey, recordHuntBatches, snareAt, snareGround, snareKind, snarePrey,
   flightHits, stonePrey, takeHuntBatches,
 } from './hunt';
+import { nextStage } from './quarried';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
@@ -1478,7 +1479,8 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   const slot = findSlot(b.map, r.place.slot);
   if (!slot) refuse('Its place is missing from the map.');
   checkAt(ctx, at, slot);
-  // a restore with no inputs opens only as a quest's reward (reward.opens)
+  if (r.work) return quarry(ctx, r, slot, at);
+  // a restore with no inputs and no work opens only as a quest's reward (reward.opens)
   if (r.inputs.length === 0) refuse('This does not open by hand.');
   for (const input of r.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
@@ -1488,6 +1490,39 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   s.player.restored = [...s.player.restored, restoreId].sort();
   ctx.events.push({ e: 'restore', restore: restoreId });
   busy(ctx, 'restore', ms);
+}
+
+/**
+ * One thing out of the way of a place opened by work: the end nearest the player goes, and it stays gone. The time, the
+ * tool and the experience follow a mined node's rules (`gather`), split evenly over the things; the last one opens the place.
+ */
+function quarry(ctx: Ctx, r: RestoreDef, slot: Rect, at: Tile): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  const work = r.work!;
+  if (work.when && work.when.at !== (isNight(b, ctx.tick) ? 'night' : 'day')) refuse(work.when.shut);
+  const gone = p.quarried?.[r.id];
+  const next = nextStage(r, slot, gone, at);
+  if (!next) refuse('There is nothing left to break here.');
+  const parts = work.stages.length;
+  const helper = bestTool(ctx, MINE_TOOLS);
+  const speed = speedPermille(ctx, (helper ? 150 * toolTier(ctx, helper) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'gather_speed_pct'));
+  const ms = unitShare(duration(ctx, r.active_ms, speed), parts, next.done);
+  const book = { ...p.quarried };
+  if (next.done + 1 >= parts) {
+    // the way is open: the place is restored like any other, and the tool wears once for the whole of it
+    if (helper) wearTool(ctx, helper);
+    delete book[r.id];
+    p.restored = [...p.restored, r.id].sort();
+    ctx.events.push({ e: 'restore', restore: r.id });
+  } else {
+    const [first, last] = gone ?? [0, 0];
+    book[r.id] = next.from === 'first' ? [first + 1, last] : [first, last + 1];
+  }
+  if (Object.keys(book).length > 0) p.quarried = book;
+  else delete p.quarried;
+  busy(ctx, 'restore', ms, helper);
+  gainXp(ctx, 'dig', unitShare(r.active_ms, parts, next.done));
 }
 
 function build(ctx: Ctx, campId: string, at: Tile): void {
@@ -1556,7 +1591,7 @@ export function questSatisfied(bundle: Bundle, state: PublicState, questId: stri
         } else bring[st.item] = (bring[st.item] ?? 0) + 1;
         break;
       case 'riddle':
-        if (!p.solved.includes(riddleKey(questId, i))) return false;
+        if (!riddleAnswered(bundle, state, questId, i)) return false;
         break;
       case 'make':
         if ((p.made[st.recipe] ?? 0) < 1) return false;
@@ -1799,6 +1834,16 @@ export function riddleKey(questId: string, step: number): string {
   return `${questId}#${step}`;
 }
 
+/**
+ * Whether a riddle step is answered: it was solved, or the step after it is a place opened by work and that work is done.
+ * The work is what the riddle leads to, so whoever already did it, from the far side or before the quest was offered, is never sent back to be told where it is.
+ */
+export function riddleAnswered(bundle: Bundle, state: PublicState, questId: string, step: number): boolean {
+  if (state.player.solved.includes(riddleKey(questId, step))) return true;
+  const next = bundle.quests[questId]?.steps[step + 1];
+  return next?.kind === 'restore' && bundle.restores[next.restore]?.work !== undefined && state.player.restored.includes(next.restore);
+}
+
 type RiddleHit = { kind: 'dig'; treasure: string } | { kind: 'visit'; slot: string; at: 'day' | 'night' };
 
 /** A riddle completes on its answer's event and on nothing else (GRUNT P-2). */
@@ -1830,7 +1875,7 @@ export function riddleSlots(bundle: Bundle, state: PublicState): Set<string> {
   for (const id of Object.keys(state.player.quests)) {
     if (state.player.quests[id] !== 'active') continue;
     bundle.quests[id]?.steps.forEach((st, i) => {
-      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !state.player.solved.includes(riddleKey(id, i))) out.add(st.answer.slot);
+      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !riddleAnswered(bundle, state, id, i)) out.add(st.answer.slot);
     });
   }
   return out;

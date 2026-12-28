@@ -148,7 +148,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
         void asked.then((joined) => {
           if (!joined) return;
           remote = joined;
-          if (screen === 'home' && joined.started) askFigure(joined.state.player);
+          if (probeRedraws(screen, el.isConnected) && joined.started) askFigure(joined.state.player);
           if (probeRedraws(screen, el.isConnected)) render({ server: true, hasSave: Session.hasSave(), signedIn: true, started: joined.started });
         });
       }

@@ -86,6 +86,17 @@ describe('the opening recut B', () => {
     expect(questSteps(bundle, s, 'core/glint-by-the-bridge')[0]).toMatchObject({ done: true, text: 'Axe: found' });
   });
 
+  test('a way opened by work says its own step, and the riddle before it is answered once the work is done', () => {
+    const s = inTown();
+    s.player.quests['core/the-night-arch'] = 'active';
+    const steps = () => questSteps(bundle, s, 'core/the-night-arch').map((st) => [st.text, st.done]);
+    const clue = 'Clear the fallen stones from under the broken arch.';
+    expect(steps()[1]).toEqual([clue, false]);
+    expect(steps()[0]![1]).toBe(false);
+    s.player.restored = ['core/arch-way'];
+    expect(steps().map(([, done]) => done)).toEqual([true, true]);
+  });
+
   test('a way no hand opens points at the quest that opens it, and opens as a way', () => {
     const s = inTown();
     expect(restoreHint(bundle, s, 'core/arch-way')).toBe('It does not open by hand.');

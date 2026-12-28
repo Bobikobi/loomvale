@@ -1558,6 +1558,19 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // 11. the first night: the broken arch shows a way, and it leads to the threshold of the night ruins
       const mouth = await page.eval<Rect>(`__e2e.slot('core/arch-mouth')`);
       const threshold = await page.eval<Rect>(`__e2e.slot('core/night-threshold')`);
+      const way = await page.eval<Rect>(`__e2e.slot('core/arch-way')`);
+      // what lies on the arch's far side from the threshold: the first row of the stones that no foot stands on
+      const stones = { x: way.x, y: way.y + 1, w: way.w, h: 1 };
+      // by day the stones answer a try with a reason, and nothing moves
+      const toasted = (words: string) => page.waitFor(`(document.querySelector('.toasts')?.textContent ?? '').includes(${JSON.stringify(words)})`, `the words "${words}"`, 5000);
+      if (await page.eval<boolean>('__e2e.hour() >= 5 && __e2e.hour() < 19')) {
+        await me.walkTo(stones, 'the fallen stones by day');
+        await me.expectPrompt(/^Clear the fallen stones/, 'the fallen stones by day');
+        await me.a();
+        await toasted('Nothing gives');
+        if (await page.eval<boolean>(`!!__e2e.player().quarried || __e2e.player().restored.includes('core/arch-way')`)) throw new Error('the stones gave by day');
+        await me.snap('arch-by-day');
+      }
       // a walk to a place stops beside it, never through it, so the arch is entered only by the step below
       await me.walkTo(mouth, 'the broken arch');
       // no foot stands on the threshold before the arch opens (on the painted valley open ground runs up beside it, so a walk can face it)
@@ -1571,6 +1584,22 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await page.waitFor(`__e2e.glint(${lit.x}, ${lit.y})`, 'the arch to show its way at night', 5000);
       await me.snap('arch');
       await me.step((await me.state()).facing);
+      // standing there answers the riddle and opens nothing: the way is the player's own work
+      await page.waitFor(`__e2e.player().solved.includes('core/the-night-arch#0')`, 'the riddle of the arch', 5000);
+      if (await page.eval<boolean>(`__e2e.player().restored.includes('core/arch-way')`)) throw new Error('the arch opened by itself');
+      // a row that opens behind the work wants a step and a press more: the old heap, the north stones, and the last two from one place
+      for (let row = 1; row <= 3; row++) {
+        const what = `row ${row} of the fallen stones by night`;
+        await me.walkTo({ ...stones, y: way.y + row }, what);
+        await me.expectPrompt(/^Clear the fallen stones/, what);
+        await me.a();
+        if (row === 1) {
+          await toasted('One shifts under your hand');
+          await me.snap('arch-work');
+        }
+        const gone = row === 3 ? `__e2e.player().restored.includes('core/arch-way')` : `__e2e.player().quarried?.['core/arch-way']?.[0] === ${row}`;
+        await page.waitFor(`${gone} && !__game.session.busy && !__game.world.working`, `${what} to go`, 40_000);
+      }
       const opened = await me.talkThrough();
       await me.idle('the arch opening');
       if (!opened.some((l) => l.includes('way runs under the broken arch'))) throw new Error(`no word of the way under the arch: ${opened.join(' / ')}`);

@@ -268,6 +268,13 @@ export function createPgAuthStore(pool: Pool): AuthStore {
           await client.query('delete from boards where account_id = any($1::uuid[])', [ids]);
           await client.query('delete from player_state where account_id = any($1::uuid[])', [ids]);
           await client.query('update accounts set email = null, name = null, erased_at = $2 where id = any($1::uuid[])', [ids, at(now)]);
+          for (const table of ['action_log', 'gold_ledger']) {
+            await client.query(
+              `update ${table} set action = book_action_without_name(action)
+               where account_id = any($1::uuid[]) and action is distinct from book_action_without_name(action)`,
+              [ids],
+            );
+          }
         }
         await client.query('commit');
         return ids.length;

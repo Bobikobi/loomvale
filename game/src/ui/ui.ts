@@ -75,7 +75,9 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
-import { sound, UI_CUE_GAIN } from '../audio';
+import { windowClosed, windowOpened } from './window-motion';
+import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
+import { DESK_SPOT } from '../work-sounds';
 
 export interface Layer {
   el: HTMLElement;
@@ -83,6 +85,8 @@ export interface Layer {
   /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
   behind?: HTMLElement;
   windowSound?: boolean;
+  /** the sound it opens with in place of the window's own */
+  opens?: SfxId;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -263,7 +267,9 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
-    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    windowOpened(layer);
+    if (layer.opens) sound.sfx(layer.opens);
+    else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -275,7 +281,8 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    // a window closed under another goes at once: its leftover would fade out over the one that stays
+    if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
@@ -1118,6 +1125,7 @@ export class UI {
     if (!s) return;
     const r = await s.act({ t: 'search', spot: spotId, at: s.pos });
     if (!r.ok) return this.toast(r.error, 'bad');
+    if (spotId === DESK_SPOT) sound.sfx('drawer');
     openSearch(this, spotId);
   }
 
@@ -1186,6 +1194,7 @@ export class UI {
   }
 
   restore(restoreId: string): void {
+    if (app.bundle.restores[restoreId]?.work && app.world?.startClearing) return void app.world.startClearing(restoreId);
     confirmRestore(this, restoreId);
   }
 

@@ -22,6 +22,9 @@ class El {
   setAttribute(name: string, value: string): void {
     this.attrs[name] = value;
   }
+  removeAttribute(name: string): void {
+    delete this.attrs[name];
+  }
   addEventListener(type: string, fn: () => void): void {
     if (type === 'click') this.click.push(fn);
   }
@@ -102,6 +105,12 @@ describe('the account script', () => {
     const other = page('?signin=<b>', { signedIn: false, open: [] });
     await other.run();
     for (const n of ['soon', 'declined', 'failed']) expect(other.get(`note-${n}`).hidden).toBe(true);
+  });
+  it('signed in: the bar\'s "Sign in" stops being a door to the sign-in window and leads to the account', async () => {
+    const p = page('', { signedIn: true, name: 'A', provider: 'github', open: [] });
+    for (const n of ['who-link', 'join-tab']) p.get(n).attrs['data-dev-door'] = '/developers/me/';
+    await p.run();
+    for (const n of ['who-link', 'join-tab']) expect(p.get(n).attrs, n).toEqual({ href: '/developers/me/' });
   });
   it('signed in: no note about a sign-in that did not happen stays on the page', async () => {
     const p = page('?signin=failed', { signedIn: true, name: 'A', provider: 'github', open: [] });

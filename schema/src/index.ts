@@ -1131,6 +1131,42 @@ export const PassageBody = Type.Object(
   },
 );
 
+/** One thing that stands in the way of a place opened by work: it leaves whole, and stays gone for that player. */
+export const WorkStage = Type.Object(
+  {
+    id: Type.String({ pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 32, description: 'Its name inside this place. A drawing that goes with it names "<restore id>#<this id>".' }),
+    x: Int(0, 63, 'Tiles from the left edge of the place\'s slot to where it lies.'),
+    y: Int(0, 63, 'Tiles from the top edge of the place\'s slot to where it lies.'),
+    w: Int(1, 64, 'How many tiles wide it lies.'),
+    h: Int(1, 64, 'How many tiles tall it lies.'),
+  },
+  { additionalProperties: false },
+);
+
+export const RestoreWork = Type.Object(
+  {
+    kind: Type.Literal('mine', { description: 'Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.' }),
+    when: Type.Optional(
+      Type.Object(
+        {
+          at: Type.Union([Type.Literal('day'), Type.Literal('night')]),
+          shut: { ...Text, description: 'What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1).' },
+        },
+        { additionalProperties: false, description: 'The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.' },
+      ),
+    ),
+    start: Type.Optional({ ...Text, description: 'What the narrator says on the first blow at this place, once and never again.' }),
+    clue: { ...Text, description: 'The step in the journal of the quest that asks for it.' },
+    stages: Type.Array(WorkStage, {
+      minItems: 1,
+      maxItems: 8,
+      description:
+        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.',
+    }),
+  },
+  { additionalProperties: false, description: 'The place is opened by the player\'s own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest\'s reward.' },
+);
+
 export const RestoreBody = Type.Object(
   {
     place: Place,
@@ -1138,9 +1174,10 @@ export const RestoreBody = Type.Object(
     after: SpriteRef,
     inputs: Type.Array(Stack, {
       maxItems: 6,
-      description: 'What the player brings to restore it. Empty: it does not open by hand, only as a quest\'s reward.opens.',
+      description: 'What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest\'s reward.opens.',
     }),
-    active_ms: Ms('Time the player is busy restoring it.'),
+    work: Type.Optional(RestoreWork),
+    active_ms: Ms('Time the player is busy restoring it: all of it, for a place opened by work.'),
     passable: Type.Boolean({ description: 'Whether the restored thing can be walked over (a bridge).' }),
     sign: Type.Optional(Name),
     mist: Type.Optional(

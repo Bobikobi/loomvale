@@ -7,10 +7,11 @@ import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
 import { rainAnswer, type SteadyAir } from './air';
-import { isOvercast } from './painted-sun';
+import { isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
+import { MIST_INK } from './room-mist';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
 export interface Outside {
@@ -25,8 +26,12 @@ export interface Outside {
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
   mist: number;
+  /** how deep a passing cloud's shade lies over the house, 0 to 1 (painted-cloud-shade.ts depthAt); left out, none */
+  cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
   gloom?: number;
+  /** how much mist a cold rain leaves on a window with a fire behind it, 0 to 1 (day-air.ts `misted`); left out, none */
+  misted?: number;
 }
 
 export interface WindowLook {
@@ -38,6 +43,9 @@ export interface WindowLook {
   /** streaks of rain on the glass now, and their colour */
   drops: number;
   dropTint: number;
+  /** the mist on the inside of the glass: how much of it shows, and its colour */
+  mist: number;
+  mistTint: number;
   /** the sun's patch on the floor and on the window's own wood, 0 to 1: none at night, under an overcast sky or in thick mist */
   sun: number;
 }
@@ -81,11 +89,11 @@ export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
   return VEIL_MOST * Math.min(1, Math.max(0, thick));
 }
 
-/** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist. */
+/** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist, and dimmed by a passing cloud as the shadows outside are. */
 export function sunPatch(rows: readonly LightRow[], o: Outside): number {
   if (isOvercast(o.light)) return 0;
   const most = Math.max(...rows.map((r) => r.al));
-  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST)) : 0;
+  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0)) : 0;
 }
 
 /**
@@ -105,6 +113,9 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
     drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
+    mist: o.misted ?? 0,
+    // it lies on the room's side of the glass, so the room's light is on it and not the hour's
+    mistTint: hex(MIST_INK.map((v, c) => v * back[c]!)),
     sun: Math.round(sunPatch(rows, o) * 100) / 100,
   };
 }

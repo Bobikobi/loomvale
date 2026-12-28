@@ -1,7 +1,7 @@
 /**
  * She slides along a painted thing she meets at a slant: past its face, round its end and round its corner, she never stops dead there. Every drawn line is walked at in the eight
  * directions, 4 px apart across its whole breadth, on the real land. A stop is a fault when the held direction leans 30 degrees or more off the straight way into the thing and nothing else
- * holds her: no shut tile and no other foot within 6 px beside her, and no second side of the same thing (the inside of a bend, where a body rests).
+ * holds her: no shut tile and no other foot within 6 px beside her (10 px for the picture's end), and no second side of the same thing (the inside of a bend, where a body rests).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,6 +12,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import bodyGround from '../src/body-ground.json';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 /** the world row the scene's first row lies on, px */
@@ -23,7 +24,9 @@ const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'v
 const woods = read<{ trees: { x: number; y: number; r: number }[] }>('painted', 'valley-v1.woods.json').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
 const blocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
 const walkable = makeWalkable(loadBundle(), true);
-const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] });
+/** the shut tiles her body walks on all the same: most of what stands in the town is walked up to over them */
+const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(String));
+const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] }) || bodyTiles.has(`${x},${y}`);
 type P = [number, number];
 const DIRS: P[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...woods, ...blockFeet({ ...blocks, lines })], 1, 1 + PAINTED_TOP_ROWS);
@@ -41,6 +44,8 @@ const walkerOn = (discs: readonly Disc[]): Walker => {
 /** her body's point for feet drawn at scene px (x, y) */
 const body = (x: number, y: number): P => [x + ART_PX, y - FOOT_DRAWN + TOP];
 const all = land(blocks.lines);
+/** the picture's end, which holds her as the edge of her screen: she comes to rest up to 7 px off the corner a line makes with it */
+const pictureEnd = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => l.id.startsWith('land-end-')) }), 1, 1 + PAINTED_TOP_ROWS);
 
 /** Where a held walk from body (x, y) stands still, as drawn feet, or undefined when it comes `far` px on in its direction. */
 function stop(discs: readonly Disc[], x: number, y: number, dir: P, far: number, free: Open): P | undefined {
@@ -90,7 +95,7 @@ function slants(id: string, lines: BlocksFile['lines'], free: Open, all: readonl
       const [nx, ny] = [first.nx / first.q, first.ny / first.q];
       if (-(nx * ux + ny * uy) >= Math.cos(Math.PI / 6)) continue; // straight into it: she may stop
       const [bx, by] = body(...at);
-      const beside = !boxFree(bx + ux * 3, by + uy * 3, free, []) || [6, -6].some((s) => !boxFree(bx - ny * s, by + nx * s, free, rest));
+      const beside = !boxFree(bx + ux * 3, by + uy * 3, free, []) || [6, -6].some((s) => !boxFree(bx - ny * s, by + nx * s, free, rest)) || [10, -10].some((s) => !boxFree(bx - ny * s, by + nx * s, () => true, pictureEnd));
       const bend = near.some((n) => n.q < 15.8 && (n.nx * nx + n.ny * ny) / n.q < 0.77);
       if (!beside && !bend) dead.push(`${dir} at ${at.map(Math.round)}`);
     }
@@ -105,18 +110,19 @@ test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
 }, 60_000);
 
 /** The fall before the broken arch as it can be taken from the south, a part at a time, with the tiles of the arch way open. */
-const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
+const FALL = ['ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north'];
 const way = loadBundle().map.slots.find((sl) => sl.id === 'core/arch-way')!;
 const wayOpen: Open = (x, y, from) => open(x, y, from) || (x >= way.x && x < way.x + way.w && y >= way.y && y < way.y + way.h);
-test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
+test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'], [2, 'the east and the west part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
   const lines = blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id));
   const { walks, dead } = slants(FALL[gone]!, lines, wayOpen, land(lines));
   expect(walks).toBeGreaterThan(0);
   expect(dead).toEqual([]);
 }, 60_000);
 
-test('only the seven named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
-  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north'].includes(id))).toEqual([]);
+// west-hut-yard-front: the path before it is narrower than a start lies off; body-ground.test.ts walks at it from close by
+test('only the nine named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
+  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north', 'west-hut-lamp', 'west-hut-yard-front'].includes(id))).toEqual([]);
 });
 
 test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {

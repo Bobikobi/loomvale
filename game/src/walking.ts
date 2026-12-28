@@ -184,12 +184,18 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** Impact material when the drawing names one. */
+  material?: 'wood' | 'stone';
   /** On the first circle of a small plant's foot: the x of its last one, in the same row. A walk that would meet that foot leans aside a little before (`leanAside`). */
   lean?: number;
-  /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted thing has it where its line names one (painted-blocks.ts `front`), a painted trunk has none */
+  /** the row the piece it belongs to sorts by, art px (its tile's lower edge, for a tree to fell its drawn foot), for a kit piece; a painted thing has it where its line names one, and a painted trunk at its drawn foot (painted-blocks.ts `front`, `trunkRow`) */
   front?: number;
   /** the edge of something that lies flat (the water): it stops a body, and nobody stands behind it (contact.ts `behindTrunk`) */
   flat?: true;
+  /** a foot of a wall no jump goes over (painted-blocks.ts `jump`) */
+  high?: true;
+  /** the foot of a wall or a house painted into the ground picture: it stops a body and a jump, and nobody stands behind it, since no piece of it is drawn over her (`behindTrunk`) */
+  ground?: true;
   /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
   sill?: Sill;
 }

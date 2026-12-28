@@ -80,6 +80,106 @@ describe('tall grass that hides a leg', () => {
   });
 });
 
+describe('the tool in her hand', () => {
+  /** her depth and the tool's just behind it (clips.ts toolPlacement), a tree behind her, a bush well before her */
+  const HER = 306.315;
+  const TOOL = HER - 0.001;
+  const TREE = 300;
+  const BUSH = 322;
+  /** the axe low beside her at the foot of a swing, its box in art px: the blade lies below her soles */
+  const AXE = { x0: 1250, y0: 505, x1: 1270, y1: 538 };
+  const at = (x: number, y: number, lb: number, ub = Infinity) => ({ t: thread(x, y, 12), lb, ub, tint: [0, 0] });
+  const sheet = (size: number, depth: number) => {
+    const layer = { depth, setDepth: (d: number) => { layer.depth = d; }, setVisible: () => undefined };
+    return { size, filled: 0, reach: [0, 0, 0, 0], movers: new Float32Array(32), marks: new Float32Array(16), layer };
+  };
+  type Sheet = ReturnType<typeof sheet>;
+  const made = () => {
+    const front = [at(1240, 530, TREE), at(1262, 528, TREE), at(1262, 575, BUSH), at(1500, 530, TREE)];
+    let written = 0;
+    /** the layer over her feet, as overFeet leaves it */
+    const feet = sheet(0, HER + 0.001);
+    const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
+      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER, art: ART,
+    }) as unknown as { layers(f: unknown): void; cuts(f: unknown): void };
+    const step = (held: boolean, n = 1, ax = FEET.ax, depth = HER): void => {
+      const f = { time: 0, figure: { ...FEET, ax, h: 40, depth }, movers: [], ...(held ? { tool: AXE } : {}) };
+      for (let k = 0; k < n; k++) { grass.layers(f); grass.cuts(f); }
+    };
+    const depthOf = (p: unknown): number => (p as { sheet: Sheet }).sheet.layer.depth;
+    /** whether the layers were made since the last asking */
+    const makes = (): boolean => { const n = written; written = 0; return n > 0; };
+    return { front, feet, step, depthOf, makes };
+  };
+  /** whether a layer leaves a thread out: VERT_CUT's rule for its movers, in the land's art px (a scale of one art px) */
+  const cut = (s: Sheet, x: number, y: number, h: number): boolean => {
+    for (let k = 0; k < s.movers.length; k += 4) {
+      const [mx, my, hw, mh] = [(s.movers[k]! - CORNER) * ART, (s.movers[k + 1]! - CORNER) * ART, s.movers[k + 2]! * ART, s.movers[k + 3]! * ART];
+      if (hw > 0 && y <= my + 0.5 && y > my - mh && Math.abs(x - mx) < hw + 3 && y - h < my) return true;
+    }
+    return false;
+  };
+
+  it('has no layer over it whose threads only stand before a thing behind her, and every other thread stays inside its own window', () => {
+    const m = made();
+    m.step(false);
+    // the fault: a thread that stands before the tree shares the bush's layer, over the tool
+    expect(m.depthOf(m.front[0])).toBeGreaterThan(TOOL);
+    m.step(true, 6);
+    for (const k of [0, 1]) {
+      expect(m.depthOf(m.front[k]), `thread ${k}`).toBeLessThan(TOOL);
+      expect(m.depthOf(m.front[k]), `thread ${k}`).toBeGreaterThan(TREE);
+    }
+    expect(m.depthOf(m.front[2])).toBeGreaterThan(BUSH);
+    // far from her: its window is its own, and any layer in it is right (it may share the lower one, before the tree)
+    expect(m.depthOf(m.front[3])).toBeGreaterThan(TREE);
+    for (const p of m.front) expect(p.ub).toBe(Infinity);
+    m.step(false, 6);
+    expect(m.depthOf(m.front[0])).toBeGreaterThan(TOOL);
+    expect(m.front[0]!.ub).toBe(Infinity);
+  });
+
+  it('has none of the grass over her feet on its blade, and her feet keep all of theirs', () => {
+    const m = made();
+    const blade = [[1262, 527], [1265, 533], [1269, 538], [1264, 545]] as const;
+    const feet = [[1239, 527], [1244, 530], [1250, 527], [1254, 533], [1257, 536]] as const;
+    m.step(false);
+    for (const [x, y] of [...blade, ...feet]) expect(cut(m.feet, x, y, 12), `${x},${y} with empty hands`).toBe(false);
+    m.step(true);
+    for (const [x, y] of blade) expect(cut(m.feet, x, y, 12), `${x},${y} by the blade`).toBe(true);
+    for (const [x, y] of feet) expect(cut(m.feet, x, y, 12), `${x},${y} by her feet`).toBe(false);
+    m.step(false);
+    for (const [x, y] of blade) expect(cut(m.feet, x, y, 12), `${x},${y} after the work`).toBe(false);
+  });
+
+  it('makes the layers again once as the work starts and once as it ends, not for a swing nor for work broken off at once', () => {
+    const m = made();
+    m.step(false);
+    m.makes();
+    m.step(true, 2);
+    m.step(false, 6);
+    expect(m.makes()).toBe(false);
+    m.step(true, 4);
+    expect(m.makes()).toBe(true);
+    for (let k = 0; k < 40; k++) m.step(true, 1, FEET.ax + (k % 5));
+    expect(m.makes()).toBe(false);
+    m.step(false, 4);
+    expect(m.makes()).toBe(true);
+    m.step(false, 20);
+    expect(m.makes()).toBe(false);
+  });
+
+  it('waits until her depth stands still when she steps to the work', () => {
+    const m = made();
+    m.step(false);
+    m.makes();
+    for (let k = 0; k < 30; k++) m.step(true, 1, FEET.ax, HER - 3 + k / 10);
+    expect(m.makes()).toBe(false);
+    m.step(true, 5);
+    expect(m.makes()).toBe(true);
+  });
+});
+
 describe('the grass that cuts a body at its feet', () => {
   it('cuts a leg before a wall no higher than the ground of the stone (tile 20,8)', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));

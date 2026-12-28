@@ -40,7 +40,7 @@ it('text selected with a drag that ends outside the window does not close it and
   expect(text.isConnected).toBe(true);
   layer.fire('pointerdown');
   layer.fire('click');
-  expect(text.isConnected).toBe(false);
+  expect(page.root.contains(text)).toBe(false); // it may still fade out beside the page's windows, as no window
 });
 
 it('A still answers a dialogue whose options lost the focus to a tap beside them', async () => {

@@ -8,7 +8,7 @@
 import { mulDiv } from '../num';
 import { type Seed, draw } from '../rng';
 
-/** ROOST: a bird in the rain, on the wing up to a tree, out of sight in its crown (`under`) or on the wing down again. */
+/** ROOST: a bird in the rain, on the wing up to a tree, out of sight in its crown (`under`) or on the wing down again; on a dry day, on the wing up to a roof, sitting there in sight, and down again. */
 export type WildState = 'SLEEP' | 'IDLE' | 'GRAZE' | 'WANDER' | 'DRINK' | 'ALERT' | 'FLEE' | 'DEFEND' | 'STALK' | 'CHASE' | 'RETURN' | 'ROOST';
 /** How FLEE runs and ends (BEHAVIOUR 1: G F S C B). Swim and climb run as ground until a kind needs them. */
 export type Flight = 'ground' | 'fly' | 'swim' | 'climb' | 'burrow';
@@ -85,6 +85,8 @@ export interface Creature {
   back?: boolean;
   /** ALERT entered at a work blow, another's call or a raised head in its group: it senses no threat itself, so it makes no call and its group does not copy it. Gone, and the call made, once it does sense one. */
   glance?: boolean;
+  /** Game ms when a head raised at thunder comes back down, with its quiet beat still to finish. */
+  thunderUp?: number;
   /** the trees and rocks it knows are being worked, each until a game ms: a blow there before then lifts its head no more and moves that time on */
   knownWork?: { at: [number, number]; until: number }[];
   /** the bolt is a flier's way to open ground after its flight: `capped` as that flight ended */
@@ -105,6 +107,8 @@ export interface Creature {
   under?: boolean;
   /** the tree tile it shelters at from the rain, or is on its way to: no other animal that shelters the same way takes it */
   cover?: Tile;
+  /** `cover` is a roof it sits on, or is on its way up to, on a dry day: it stays `left` think steps, in sight */
+  roof?: true;
   /** game ms before which it does not look for a tree again: there was none for it */
   coverAfter?: number;
   /** the rest of its way to the tree it shelters at, or of a bird's down from it, in reverse order for stepping */
@@ -144,6 +148,8 @@ export interface WildView {
   rain?: boolean;
   /** A tree tile free for this animal to shelter at. */
   shelter?(x: number, y: number): boolean;
+  /** A roof tile free for this bird to sit on. */
+  roof?(x: number, y: number): boolean;
   /** Water tiles and the game day counted from midnight, for a scheduled drink. */
   water?: { day: number; at(x: number, y: number): boolean };
   /** the player; `noise` is the radius of its gait (HUNTING 4) */
@@ -152,6 +158,8 @@ export interface WildView {
   threats: readonly Tile[];
   /** sounds besides the player's gait */
   noises: readonly Noise[];
+  /** A roll heard across the valley in this round of thinks. The tick is shared by every animal that hears it. */
+  thunder?: { near: boolean; tick: number };
   /** the anchor's tile */
   anchorAt: Tile;
   /** the group's leader; undefined when this animal leads or is alone */
@@ -236,6 +244,11 @@ export const WILD = {
   coverAgain: 30,
   /** a bird flies at least this far to its tree when it has the choice, in tiles: a shorter flight does not read as one */
   roostFlight: 3,
+  /** a bird with a roof in its roam flies up to it at the end of one idle beat in this many */
+  roofOneIn: 6,
+  /** think steps a bird sits on a roof: at least `roofStay` (20 s), and up to `roofMore` - 1 more (40 s in all) */
+  roofStay: 25,
+  roofMore: 26,
   /** STALK holds when the player faces it within this many tiles for 2 steps */
   stalkFaced: 4,
   /** STALK turns to CHASE this close */
@@ -274,5 +287,6 @@ export function inHours([from, to]: Tile, hour: number): boolean {
 
 /** The quiet poses that lower the animal's head. */
 export function wildHeadDown(c: Creature): boolean {
-  return (c.state === 'GRAZE' && !c.up) || (c.state === 'DRINK' && c.drink?.water !== undefined && !c.drink.path.length);
+  return c.thunderUp === undefined &&
+    ((c.state === 'GRAZE' && !c.up) || (c.state === 'DRINK' && c.drink?.water !== undefined && !c.drink.path.length));
 }

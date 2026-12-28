@@ -4,7 +4,7 @@
  * from the player's own character. Pure: no audio graph, so the rules are tested on their own.
  */
 import { INDOOR_CUTOFF, INDOOR_SHARE } from './beds';
-import { DISTANCES, ROW_OF, carried, sideOf, type DistanceId } from './distance';
+import { DISTANCES, ROW_OF, carried, intoHouse, sideOf, type DistanceId } from './distance';
 import type { SfxId } from './sfx';
 
 export type JingleId = 'level' | 'quest' | 'found';
@@ -31,7 +31,7 @@ export interface Heard {
 const JINGLE_RANK: readonly JingleId[] = ['level', 'found', 'quest'];
 
 /** Without a jingle, at most two small cues speak for the batch: danger first (seen, a fall, hurt), then the earned cues in this order; any other effect comes after. */
-const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'journal', 'coin', 'ui', 'perfect', 'pickup'];
+const SMALL_RANK: readonly SfxId[] = ['growl', 'bell', 'thud', 'drop', 'journal', 'coin', 'ui', 'perfect', 'pickup'];
 export const SMALL_PER_BATCH = 2;
 
 const smallRank = (id: SfxId): number => {
@@ -60,7 +60,7 @@ export function planBatch(cues: readonly Cue[]): Cue[] {
 }
 
 /** A blow of the work is quieter than the work's end: the tree's landing and the stone's split keep their whole level. */
-export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7, hammer: 0.7 } as const;
+export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7 } as const;
 
 /** The least time between two of the same effect, in ms: a cause that repeats inside it shares one sound. */
 export const MIN_GAP_MS: Partial<Record<SfxId, number>> = { wings: 1_500, bag: 1_000 };
@@ -75,20 +75,26 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  * Effects that belong to the one who caused them: a coin, a pickup, a page of the journal, a press. Another
  * player's are never heard (CR-113): their chop is in the world, their purse is not.
  */
-export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag']);
+export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'cloth', 'map', 'papers', 'drawer']);
 
 /**
  * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world
- * or another player does outside comes through its walls.
+ * or another player does outside comes in as its row says.
  */
 export function hearing(id: SfxId, heard: Heard = {}, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
-  const name = heard.as ?? ROW_OF[id];
+  return heardBy(heard.as ?? ROW_OF[id], heard, indoors);
+}
+
+/** The same for a sound that is no effect, by the name of its row; with none, no distance changes it. */
+export function heardBy(name: DistanceId | null, heard: Heard, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   const row = name === null ? undefined : DISTANCES[name];
   const tiles = heard.tiles ?? 0;
   const { level, highs } = row ? carried(row, tiles) : { level: 1, highs: undefined };
   if (level <= 0) return null;
-  const walled = indoors && heard.owner !== undefined && heard.owner !== 'self';
+  const way = indoors && heard.owner !== undefined && heard.owner !== 'self' ? intoHouse(name, tiles) : 'same';
+  if (!way) return null;
+  const walled = way === 'dull';
   const lowpass = walled ? Math.min(INDOOR_CUTOFF, highs ?? INDOOR_CUTOFF) : highs;
   return {
     gain: walled ? level * INDOOR_SHARE : level,
