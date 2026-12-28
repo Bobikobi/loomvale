@@ -129,7 +129,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a brook, up to 2 tiles wide | 1.5 | 8 | narrow water over stones |
 | a fire the player kindles | 1.5 | 8 | a few sticks burning |
 | a trowel | 1.5 | 8 | a trowel in earth |
-| a house door | 1.5 | 8 | a latch, one click |
+| a house door | 1.5 | 8 | a house door shutting |
 | the ruin's whisper | 1.5 | 8 | a secret, found close |
 | a fish rising, a small stone into water | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
@@ -182,7 +182,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 **What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight and about 6 dB louder than the small (27.12), a fish that rises three; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
 
-**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): six grounds, water among them, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: the grounds of the map one after the other once the entry has settled, or 10 s into play (`steps-ahead.ts`), and a ground at the first step on it if that comes sooner, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come the axe, the shovel, a branch and a tree are the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops.
+**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): six grounds, water among them, the axe, a breaking branch, a falling tree, the shovel, a house door and clothes, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: the grounds of the map one after the other once the entry has settled, or 10 s into play (`steps-ahead.ts`), and a ground at the first step on it if that comes sooner, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins, a door when its label shows, clothes when the gear window opens. A door and clothes are silent until their file has come, or wait a breath for it. Of a door's five takes three shut and two creak long, a slow old door: one of the two comes about one time in ten, never two running. Until it has come the axe, the shovel, a branch and a tree are the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops.
 
 **The house, the work, the food and the fight are recordings too** (27.12; `RECORDED_ONLY` in `game/src/audio/sfx.ts`, their rows in `recorded.ts`, which moment asks for which in `game/src/work-sounds.ts`). No sound made by code stands behind them: a moment waits up to 0.6 s for its file and is silent after that. A kind of one or two takes wanders wider in pace and level.
 
@@ -210,10 +210,11 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 |---|---|---|
 | Gear, Skills, Journal, Map or Settings opens; a tab changes; a button or a race card of the title | `ui` | gain 0.3 |
 | One of those windows closes | `back` | gain 0.3 |
-| A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
+| A house door, in and out | `latch`, five recordings of a door, in place of `step` | as approved |
 | A blow of a build or a mend, on the beat of the felling | `hammer`, `hammer-light` or `mallet` (1.4) | as recorded |
 | The float goes under | `tug`, then the catch's `fishout` | whole |
 | The bag becomes full, or something finds no room in it | `bag`: a leather bag or a packed backpack, six takes, in place of `back`; once per filling, never at a step | as loud as the made one before it |
+| She puts a piece of clothing on or takes one off | `cloth`, three recordings of a jacket; a jewel and what a hand holds are silent | as approved |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `step-water`, one take whose pace and level wander wide | as recorded |
 
