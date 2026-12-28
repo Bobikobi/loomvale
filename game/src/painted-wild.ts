@@ -1,3 +1,5 @@
+import type { Area } from './audio/areas';
+import type { Spot } from './audio/nature-schedule';
 import { FACE_DISC_RADIUS } from './walking';
 
 /**
@@ -118,12 +120,22 @@ export interface ShelterTree {
   piece: string;
 }
 
+/** A place on a roof of the land a bird sits at on a dry day, in scene px: the land's own tile (the house's front row under it), the point its feet stand on and the row the house is drawn by. */
+export interface RoofSeat {
+  cell: readonly [number, number];
+  top: readonly [number, number];
+  foot: number;
+  /** the drawn piece it is, for whoever reads the file */
+  piece: string;
+}
+
 /** The land's file of them (`game/painted/<scene>.shelter.json`, written by `pnpm painted:shelter` from the shapes of its drawing). */
 export interface ShelterFile {
   format: 1;
   scene: string;
   from: Record<string, string>;
   trees: ShelterTree[];
+  roofs?: RoofSeat[];
 }
 
 /** A tree over a tile, in map tiles: the middle of the crown a bird goes up into, the row the tree's foot stands on (its own depth), and how far from the tile's own point an animal stands under it. */
@@ -134,9 +146,16 @@ export interface Crown {
   lean?: readonly [number, number];
 }
 
-/** The places a bird that is not drawn sings from, by the crowns of the land's trees: one on the tile of a tree that can be felled (`felled`, map tiles) is left out, so none sings from a stump. */
-export function perches(crowns: ReadonlyMap<number, Crown>, felled: ReadonlySet<number>): { x: number; y: number }[] {
-  return [...crowns].filter(([at]) => !felled.has(at)).map(([, { x, y }]) => ({ x: x - 0.5, y: y - 0.5 }));
+/** The places a bird that is not drawn sings from, by the crowns of the land's trees: one on the tile of a tree that can be felled (`felled`, map tiles) is left out, so none sings from a stump. `area`: whose birds live in the tree that stands on a tile. */
+export function perches(crowns: ReadonlyMap<number, Crown>, felled: ReadonlySet<number>, area: (at: number) => Area | undefined): Spot[] {
+  return [...crowns].filter(([at]) => !felled.has(at)).map(([at, { x, y }]) => ({ x: x - 0.5, y: y - 0.5, area: area(at) }));
+}
+
+/** The roof seats of a land's shelter file by their map tile, in map tiles, the scene lying at (x0, y0): the point a bird's feet stand on and the row the house is drawn by. None for a land without the file or with another's. */
+export function roofTiles(data: unknown, sceneId: string, cell: number, x0: number, y0: number, width: number): Map<number, Crown> {
+  const file = data as Partial<ShelterFile> | undefined;
+  if (file?.format !== 1 || file.scene !== sceneId || !Array.isArray(file.roofs)) return new Map();
+  return new Map(file.roofs.map((r) => [(r.cell[1] + y0) * width + r.cell[0] + x0, { x: x0 + r.top[0] / cell, y: y0 + r.top[1] / cell, foot: y0 + r.foot / cell }]));
 }
 
 /** The trees of a land's shelter file by their map tile (y * width + x), the scene lying at (x0, y0); none for a land without the file or with another's: its animals live in the rain as on a dry day. */
