@@ -49,7 +49,8 @@ import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
-import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, keepOut, maskRows } from './painted-blades-core';
+import type { HerPerch, Perch } from './butterflies';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
@@ -140,6 +141,10 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
+/** the tallest bush and rock a butterfly sits on, art px */
+const PERCH_ART_H = { bush: 72, rock: 48 } as const;
+/** where one sits on her: her shoulder, art px over her soles and to the side */
+const PERCH_ON_HER = { up: 38, aside: 5 } as const;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
@@ -358,6 +363,8 @@ interface WorldShape extends Phaser.Scene {
   readonly darkness: number;
   /** how much of the morning haze there is now, 0 to 1 (morning-haze.ts) */
   readonly hazeShare: number;
+  /** since when she has stood still and done nothing, ms on the scene's clock (world.ts idle); absent on a scene that does not say */
+  readonly stillSince?: number;
   /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
   readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
@@ -5860,7 +5867,37 @@ export class PaintedMount {
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
       haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
+      perches: (this.perches ??= this.perchesOf()),
+      her: this.herPerch(),
+      wind: this.wind.k,
     });
+  }
+
+  private perches?: readonly Perch[];
+  /** she as a perch, one for all frames: a butterfly on its way to her follows it */
+  private readonly her: HerPerch = { x: 0, y: 0, ground: 0, facing: '', stillSince: 0 };
+
+  /** Where a butterfly may sit on this land, read once: the painted flower clumps, and the low bushes and rocks. */
+  private perchesOf(): Perch[] {
+    const at = (ax: number, ay: number, foot: number): Perch => ({ x: this.x0 * T + ax / ART, y: this.y0 * T + ay / ART, ground: this.y0 * T + foot / ART });
+    const clumps = (this.bladesLoad?.data.keep ?? []).map((e) => keepOut(e)).filter((o) => o !== null);
+    return [
+      ...clumps.map((o) => at(o.x + o.w / 2, o.y + o.h * 0.4, o.y + o.h)),
+      ...this.scene.objects.filter((o) => !o.masspart && !o.river && ((o.kind === 'bush' && o.h <= PERCH_ART_H.bush) || (o.kind === 'rock' && o.h <= PERCH_ART_H.rock))).map((o) => at(o.x0 + o.w / 2, o.y0 + o.h * 0.35, o.fy + 1)),
+    ];
+  }
+
+  /** She as a perch: her shoulder; none in a room, in a fall, or on a scene that does not say how long she has stood. */
+  private herPerch(): HerPerch | undefined {
+    const { player: p, stillSince, room, falling } = this.world;
+    if (!p.visible || !this.session || room || falling || stillSince === undefined) return undefined;
+    const [x, sole] = this.drawnSole(p);
+    this.her.x = x + PERCH_ON_HER.aside / ART;
+    this.her.y = sole - PERCH_ON_HER.up / ART;
+    this.her.ground = p.depth;
+    this.her.facing = this.session.facing;
+    this.her.stillSince = stillSince;
+    return this.her;
   }
 
   private rain?: PaintedRain;

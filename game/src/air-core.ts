@@ -4,7 +4,7 @@
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
  * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
  *
- * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
+ * A body (a falling leaf: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
  *
  * A piece flies over one point of the ground, chosen at birth: its ground row, which it sorts by under the one depth rule (what stands on a
  * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
@@ -223,17 +223,10 @@ export interface BodySpec extends FlightSpec {
   ref: string;
   frames: number;
   cell: readonly [number, number];
-  /** where it is born: the grove's tiles or the meadow's, and whether only by day (the classic door's emitters) */
+  /** the tiles it is born over */
   zone: 'meadow' | 'grove';
-  day: boolean;
-  /** none is born once the darkness is at this (a butterfly rests before dusk) */
-  restDarkness?: number;
   /** a leaf turns over as it falls: the frames in turn `hz` times a second, the last of four turns the second one over */
   tumble?: { hz: number };
-  /** a butterfly's wings: its width goes from full to `min` and back `hz` times a second */
-  flap?: { hz: number; min: number };
-  /** it rises and sinks about its path by `amp` world px, `hz` times a second */
-  bob?: { amp: number; hz: number };
 }
 
 /**
@@ -246,7 +239,6 @@ export const LEAF: BodySpec = {
   frames: 3,
   cell: [8, 8],
   zone: 'grove',
-  day: false,
   life: [3000, 5000],
   vx: [-5, 5],
   vy: [5, 11],
@@ -254,28 +246,6 @@ export const LEAF: BodySpec = {
   lift: [14, 40],
   alpha: [0, 1, 1, 0],
   tumble: { hz: 4 },
-};
-
-/**
- * A butterfly over the meadow by day: 4 to 7 s, no more than 6 of them. Nine art px wide (the manager's pick after the owner's word "giant", 19.12; it was 24), so its numbers went down with it: it wanders about 8 px a second (it was 12,
- * five of its own widths a second at the new size), bobs 0.6 px (it was 1.5, a third of its old height) and its wings close to 0.3 (3 of 9 art px).
- */
-export const BUTTERFLY: BodySpec = {
-  key: 'fx-air-butterfly',
-  ref: 'core/base-kit:props/air_butterfly',
-  frames: 1,
-  cell: [9, 8],
-  zone: 'meadow',
-  day: true,
-  restDarkness: BUTTERFLY_REST_DARKNESS,
-  life: [4000, 7000],
-  vx: [-8, 8],
-  vy: [-5, 5],
-  ax: [-4, 4],
-  lift: [6, 20],
-  alpha: [0, 1, 1, 1, 0],
-  flap: { hz: 4, min: 0.3 },
-  bob: { amp: 0.6, hz: 1.1 },
 };
 
 /** One thing something rises from: where, over which ground row, which kind and how often. */
@@ -411,20 +381,18 @@ export interface BodyNow {
   scale: number;
   frame: number;
   flip: boolean;
-  wide: number;
 }
 
-export const newBodyNow = (): BodyNow => ({ x: 0, y: 0, alpha: 0, scale: 1, frame: 0, flip: false, wide: 1 });
+export const newBodyNow = (): BodyNow => ({ x: 0, y: 0, alpha: 0, scale: 1, frame: 0, flip: false });
 
 /**
- * Where a body is at `now` and which frame it shows: the flight's own place, a bob about it, the frame its turn or its wings are at. Each piece
+ * Where a body is at `now` and which frame it shows: the flight's own place, the frame its turn is at. Each piece
  * keeps its own phase, taken from when it was born. False once its life is over. Written into `out`, nothing allocated: it runs for every live body in every frame.
  */
 export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number): boolean {
   if (!pieceInto(out, p, spec, now)) return false;
   const t = (now - p.born) / 1000;
   const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
-  if (spec.bob) out.y += spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2);
   out.frame = 0;
   out.flip = false;
   if (spec.tumble) {
@@ -432,7 +400,6 @@ export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number)
     out.frame = turn[0];
     out.flip = turn[1];
   }
-  out.wide = spec.flap ? spec.flap.min + (1 - spec.flap.min) * Math.abs(Math.cos((t * spec.flap.hz + phase) * Math.PI)) : 1;
   return true;
 }
 

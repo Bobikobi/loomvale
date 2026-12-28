@@ -893,6 +893,10 @@ export class WorldScene extends Phaser.Scene {
   private zoneIn = 0;
   private nextBird = 0;
   private idleSince = 0;
+  /** since when she has stood still and done nothing, ms on the scene's clock: now, while she does anything (a butterfly comes to rest on her: butterflies.ts) */
+  get stillSince(): number {
+    return this.idleSince;
+  }
   /** When the standing figure next plays a drawn idle clip (0: not set yet); the figure's moves, public #929. */
   private nextIdleClip = 0;
   private nextBlink = 0;

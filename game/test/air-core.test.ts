@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -55,13 +55,13 @@ describe('the kinds', () => {
   test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
     // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
     const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
-    expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);
+    expect(bodies.map(([name]) => name).sort()).toEqual(['LEAF']);
     for (const [name, spec] of bodies) {
       const wide = Math.max(...spec.cell);
       expect(wide / FIGURE_ART_H, `${name} is ${wide} art px against her ${FIGURE_ART_H}`).toBeLessThanOrEqual(BODY_MAX_SHARE);
     }
-    // the owner's pick: the butterfly 9 art px wide (it was 24), the leaf 7 (it was 16); the kit schema's cell is at least 8 x 8, so the sheets carry a clear margin round the drawing
-    expect([BUTTERFLY.cell[0], LEAF.cell[0]]).toEqual([9, 8]);
+    // the owner's pick: the leaf 7 art px wide (it was 16); the kit schema's cell is at least 8 x 8, so the sheet carries a clear margin round the drawing (the butterfly's 9: butterflies.test.ts)
+    expect(LEAF.cell[0]).toBe(8);
   });
 
   test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, 8 screen px and under (the owner, 19.12: "fireflies by day")', () => {
@@ -96,19 +96,6 @@ describe('the kinds', () => {
     for (let minute = dawn + 1; minute < evening; minute++) expect(nightAt(minute)).toBeLessThan(FIREFLY_DARKNESS);
     // the wired rule is the same constant (painted.ts hands the air `night: darkness >= FIREFLY_DARKNESS`)
     expect(readFileSync(join(REPO_ROOT, 'game/src/painted.ts'), 'utf8')).toContain('night: w.darkness >= FIREFLY_DARKNESS');
-  });
-
-  test('a butterfly rests before dusk: over a whole day no minute can birth both a butterfly and a firefly', () => {
-    expect(BUTTERFLY.restDarkness).toBe(BUTTERFLY_REST_DARKNESS);
-    expect(BUTTERFLY_REST_DARKNESS).toBeLessThan(FIREFLY_DARKNESS);
-    for (let minute = 0; minute < 1440; minute++) {
-      const d = nightAt(minute);
-      const butterfly = d < BUTTERFLY_REST_DARKNESS;
-      const firefly = d >= FIREFLY_DARKNESS;
-      expect(butterfly && firefly).toBe(false);
-    }
-    // the wired rule: the air's body step reads restDarkness
-    expect(readFileSync(join(REPO_ROOT, 'game/src/painted-air.ts'), 'utf8')).toContain('spec.restDarkness !== undefined && darkness >= spec.restDarkness');
   });
 
   test('only the firefly gives light of its own', () => {
@@ -251,11 +238,11 @@ describe('smoke takes the night', () => {
   });
 });
 
-describe('the bodies: a leaf and a butterfly', () => {
+describe('the bodies: a leaf', () => {
   // the game's texture key of a kit sprite is the kit's id, a colon and the sprite's name: a bare name finds no texture and nothing is ever born
   test('their refs are the texture keys of sprites of the core kit, the size and frame count the spec cuts', () => {
     const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'kit.json'), 'utf8')) as { id: string; kit: { sprites: Record<string, { w: number; h: number; frames?: number }> } };
-    for (const spec of [LEAF, BUTTERFLY]) {
+    for (const spec of [LEAF]) {
       const [id, name] = spec.ref.split(':');
       expect(id).toBe(kit.id);
       const sprite = kit.kit.sprites[name!]!;
@@ -267,15 +254,10 @@ describe('the bodies: a leaf and a butterfly', () => {
 
   test('keep the classic door\'s flight and its rate and cap, and are drawn from kit sprites, not baked glows', () => {
     expect(LEAF.ref).toBe('core/base-kit:props/air_leaf');
-    expect(BUTTERFLY.ref).toBe('core/base-kit:props/air_butterfly');
     expect(LEAF.zone).toBe('grove');
-    expect(BUTTERFLY.zone).toBe('meadow');
-    expect(BUTTERFLY.day).toBe(true);
-    expect(LEAF.day).toBe(false);
     expect(FULL.leaves).toEqual({ every: 600, cap: 10 });
     expect(FULL.butterflies).toEqual({ every: 900, cap: 6 });
     expect(LEAF.key.startsWith(AIR_PREFIX)).toBe(true);
-    expect(BUTTERFLY.key.startsWith(AIR_PREFIX)).toBe(true);
   });
 
   test('a leaf falls, and turns through the poses of its sheet, the fourth the second turned over', () => {
@@ -291,42 +273,10 @@ describe('the bodies: a leaf and a butterfly', () => {
     expect(bodyAt(p, LEAF, p.born + p.life - 1)!.y).toBeGreaterThan(bodyAt(p, LEAF, p.born + 1)!.y);
   });
 
-  test('a butterfly beats its wings between full width and its narrowest, on one frame', () => {
-    const p = born(BUTTERFLY, 5);
-    let lo = 1;
-    let hi = 0;
-    for (let ms = 0; ms < 1000; ms += 5) {
-      const at = bodyAt(p, BUTTERFLY, p.born + ms)!;
-      expect(at.frame).toBe(0);
-      lo = Math.min(lo, at.wide);
-      hi = Math.max(hi, at.wide);
-    }
-    expect(lo).toBeGreaterThanOrEqual(BUTTERFLY.flap!.min - 1e-9);
-    expect(lo).toBeLessThan(BUTTERFLY.flap!.min + 0.05);
-    expect(hi).toBeGreaterThan(0.95);
-    expect(hi).toBeLessThanOrEqual(1);
-  });
-
-  test('a butterfly bobs about its path by no more than its amplitude', () => {
-    const p = born(BUTTERFLY, 7);
-    for (let ms = 1; ms < p.life; ms += 37) {
-      const at = bodyAt(p, BUTTERFLY, p.born + ms)!;
-      const line = pieceAt(p, BUTTERFLY, p.born + ms)!;
-      expect(Math.abs(at.y - line.y)).toBeLessThanOrEqual(BUTTERFLY.bob!.amp + 1e-9);
-      expect(at.x).toBe(line.x);
-    }
-  });
-
   test('are gone when their life is over, and have no frame before they are born', () => {
     const p = born(LEAF);
     expect(bodyAt(p, LEAF, p.born + p.life)).toBeUndefined();
     expect(bodyAt(p, LEAF, p.born - 1)).toBeUndefined();
-  });
-
-  test('two pieces born at different moments do not flap or turn in step', () => {
-    const a = born(BUTTERFLY, 1, 1000);
-    const b = born(BUTTERFLY, 1, 1333);
-    expect(bodyAt(a, BUTTERFLY, a.born + 100)!.wide).not.toBeCloseTo(bodyAt(b, BUTTERFLY, b.born + 100)!.wide, 3);
   });
 });
 

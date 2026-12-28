@@ -12,14 +12,17 @@ vi.mock('phaser', () => {
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { GLINT } = await import('../src/air-core');
+const { BUTTERFLY } = await import('../src/butterflies');
+const { MARK_DEPTH } = await import('../src/painted-rain');
 
-function fakeImage() {
+function fakeImage(frame = -1) {
   const img = {
+    depth: 0,
     visible: true,
     setTint: () => img,
     setFrame: (f: number) => ((img.frame = f), img),
     setFlipX: () => img,
-    frame: -1,
+    frame,
     width: 24,
     scaleX: 1,
     x: 0,
@@ -28,7 +31,7 @@ function fakeImage() {
     setScale: (sx: number) => ((img.scaleX = sx), img),
     alpha: 1,
     setAlpha: (a: number) => ((img.alpha = a), img),
-    setDepth: () => img,
+    setDepth: (d: number) => ((img.depth = d), img),
     setBlendMode: () => img,
     destroy: () => undefined,
     setVisible: (v: boolean) => ((img.visible = v), img),
@@ -47,9 +50,10 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
     cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
     children: { list },
     textures: { exists: () => true },
+    events: { emit: () => true },
     add: {
-      image: () => {
-        const img = fakeImage();
+      image: (_x: number, _y: number, _key: string, frame?: number) => {
+        const img = fakeImage(frame);
         images.push(img);
         return img;
       },
@@ -194,36 +198,40 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(off.length).toBeGreaterThan(0);
   });
 
-  test('a butterfly flies by day only, a leaf at night too', () => {
-    const day = fly({ meadow: zone(5), grove: zone(0) }, false, 4000);
-    const night = fly({ meadow: zone(5), grove: zone(0) }, true, 4000);
-    expect(shown(day).length).toBeGreaterThan(0);
-    expect(shown(night).length).toBe(0);
-    const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
-    expect(shown(leaves).length).toBeGreaterThan(0);
+  const SHADOW = BUTTERFLY.kinds * 3;
+  const meadow = { meadow: zone(5), grove: zone(0) };
+  const shadows = (a: ReturnType<typeof fly>) => shown(a).filter((i) => i.frame === SHADOW);
+  const insects = (a: ReturnType<typeof fly>) => shown(a).filter((i) => i.frame < SHADOW);
+
+  test('a butterfly flies by day only, each over a shadow of its own, and no shadow is left by night; a leaf falls at night too', () => {
+    const day = fly(meadow, false, 4000);
+    expect(insects(day).length).toBeGreaterThan(0);
+    expect(shadows(day).length).toBe(insects(day).length);
+    expect(shown(fly(meadow, true, 4000)).length).toBe(0);
+    expect(shown(fly({ meadow: zone(0), grove: zone(5) }, true, 4000)).length).toBeGreaterThan(0);
   });
 
-  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
-    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
+  test('every shadow lies at the one depth of the ground\'s marks, so all share one draw', () => {
+    const day = fly(meadow, false, 6000);
+    expect(shadows(day).length).toBeGreaterThan(1);
+    for (const s of shadows(day)) expect(s.depth).toBe(MARK_DEPTH);
+  });
+
+  test('no image is made in flight: a body and a shadow for each butterfly there may be, all at the start', () => {
+    const start = fly(meadow, false, 1).images.length;
+    expect(start).toBeGreaterThan(0);
+    expect(fly(meadow, false, 30000).images.length).toBe(start);
+  });
+
+  test('none is born in the rain, a leaf falls on, and what flies fades with it and loses its shadow', () => {
+    expect(shown(fly(meadow, false, 4000, 0.6)).length).toBe(0);
     expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
-    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);
-  });
-
-  test('a butterfly already flying fades with the rain', () => {
-    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0);
-    const t = 4000;
-    a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], zones: { meadow: zone(5), grove: zone(0) }, wet: 0.4 });
-    const top = Math.max(0, ...shown(a).map((i) => i.alpha));
+    const a = fly(meadow, false, 4000);
+    a.air.step({ time: 4000, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], zones: meadow, wet: 0.4 });
+    const top = Math.max(0, ...insects(a).map((i) => i.alpha));
     expect(top).toBeGreaterThan(0);
     expect(top).toBeLessThanOrEqual(0.6 + 1e-9);
-  });
-
-  test('a wing-beat narrows a butterfly to whole art px only', () => {
-    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 6000);
-    const widths = new Set<number>();
-    for (const i of a.images) widths.add(Math.round(i.scaleX * 4 * 24 * 1e6) / 1e6);
-    expect(widths.size).toBeGreaterThan(1);
-    for (const w of widths) expect(w).toBeCloseTo(Math.round(w), 5);
+    expect(shadows(a).length).toBe(0);
   });
 
   test('with no zones (motion off) what still flies is hidden at once', () => {

@@ -7,8 +7,10 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
+import { butterflyHour, type ButterflyNow } from './butterflies';
+import { PaintedButterflies } from './painted-butterflies';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
@@ -79,6 +81,10 @@ export interface AirNow {
   haze?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
+  /** where a butterfly may sit, her among them, and how hard the wind leans (wind.ts `k`) */
+  perches?: ButterflyNow['perches'];
+  her?: ButterflyNow['her'];
+  wind?: number;
 }
 
 /** A body's pool: its flight and the images it is drawn on. */
@@ -373,6 +379,11 @@ export class PaintedAir {
   private readonly dust: Kind;
   private readonly fly: Kind;
   private readonly bodies: BodyKind[];
+  private readonly butterflies: PaintedButterflies;
+  /** the one place each frame's word to the butterflies is written into */
+  private readonly butterfliesNow: ButterflyNow = { time: 0, day: false, spot: undefined, perches: [], her: undefined, wet: 0, wind: 0, view: { x: 0, y: 0, width: 0, height: 0 } };
+  private readonly meadowSpot = (): readonly [number, number] => this.bodyZones!.meadow.pick(this.butterflyRng);
+  private readonly butterflyRng = seeded(2812);
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
   private bodyZones: AirNow['zones'];
   private readonly bodyNow = newBodyNow();
@@ -398,10 +409,12 @@ export class PaintedAir {
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
-    this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
+    this.bodies = [body(LEAF, amb.leaves)];
+    this.butterflies = new PaintedButterflies(scene, amb.butterflies, this.butterflyRng);
   }
 
   hide(): void {
+    this.butterflies.hide();
     for (const k of [this.mote, this.hazeMote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
@@ -476,7 +489,7 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0 }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, perches = [], her, wind = 0 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
@@ -490,11 +503,23 @@ export class PaintedAir {
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
-    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
+    for (const b of this.bodies) this.drawBody(b, time, zones);
+    // motion off: the scene gives no zones, and none flies
+    if (!zones) return this.butterflies.hide();
+    const now = this.butterfliesNow;
+    now.time = time;
+    now.day = butterflyHour(darkness);
+    now.spot = zones.meadow.count > 0 ? this.meadowSpot : undefined;
+    now.perches = perches;
+    now.her = her;
+    now.wet = wet;
+    now.wind = wind;
+    now.view = view;
+    this.butterflies.step(now);
   }
 
   /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
-  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0): void {
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, zones: AirNow['zones']): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
     if (!zones) {
@@ -502,8 +527,7 @@ export class PaintedAir {
       return;
     }
     this.bodyZones = zones;
-    // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
-    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
+    flight.step(time, !!zone && zone.count > 0 && bakeBody(this.scene, spec), pick);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = this.bodyNow;
@@ -518,9 +542,8 @@ export class PaintedAir {
         .setFlipX(now.flip)
         // free of the art grid: the picture is drawn in art px, but its place moves at the screen's pixel (3 on the valley), the owner's rule of 15.12
         .setPosition(now.x, now.y)
-        // a wing-beat narrows the body to whole art px, never to a fraction of one
-        .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
-        .setAlpha(now.alpha * (spec.day ? 1 - wet : 1))
+        .setScale(1 / ART)
+        .setAlpha(now.alpha)
         .setDepth(piece.ground + 0.005)
         .setVisible(true);
     }
