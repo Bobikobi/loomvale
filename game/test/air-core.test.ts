@@ -219,6 +219,13 @@ describe('what rises from a source', () => {
     expect(chimney).toMatchObject({ gain: 0, emitting: false });
   });
 
+  test('a thinner chimney keeps the dry cadence and puff cap', () => {
+    const chimney = chimneyAir(10, 20, 90, 10);
+    const dryRate = { ...chimney.rate };
+    smokeChimney(chimney, 0.67);
+    expect(chimney).toMatchObject({ gain: 0.67, emitting: true, rate: dryRate });
+  });
+
   test('smoke grows and rises, a popped spark falls back', () => {
     const rng = seeded(3);
     const puff = rise(rng, SMOKE, 0, 0, 10, 0);

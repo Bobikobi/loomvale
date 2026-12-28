@@ -42,7 +42,8 @@ describe('the visible fire’s answer', () => {
       expect(burning.embers).toBeGreaterThan(0);
       expect(burning.lightStrength).toBeGreaterThan(0);
     }
-    expect(embers.smokeAmount).toBe(0);
+    expect(embers.smokeAmount).toBeGreaterThan(0);
+    expect(embers.smokeAmount).toBeLessThan(low.smokeAmount);
     expect(embers.embers).toBe(0);
     expect(embers.lightStrength).toBeGreaterThan(0);
   });
@@ -117,7 +118,7 @@ describe('the visible fire’s answer', () => {
     expect(at('embers', 0, 1).hiss).toBe(0);
   });
 
-  it('zeros every field when a fire goes out, including in rain and just after a log', () => {
+  it('zeros every field when a fire is out without a cooling time', () => {
     const answer = at('full', 1, 1, 200);
     fireAnswer(answer, 'out', 1, 1, 201, 1);
     expect(answer).toEqual(newFireAnswer());
@@ -500,17 +501,103 @@ describe('the scene’s fire response', () => {
     expect(fire.fedAt).toBe(-Infinity);
   });
 
-  it('clears an extinguished fire and its air even outside the view', () => {
-    const { world, fire, session } = scene();
-    fire.fedAt = 400;
-    world.answerFires(600, 600);
-    expect(fire.answer.smokeAmount).toBeGreaterThan(0);
+  function smokeOf(world: WorldScene): AirSource | undefined {
+    return world.airSources().find((source) => source.key === `smoke:${hearth}`);
+  }
+
+  function coolingFire() {
+    const { world, session, fire } = scene();
+    world.b.params.fire.warn_min = 4;
+    session.state.player.fires[hearth] = { lit: 0, until: 10000 };
+    function step(tick: number) {
+      session.tick = tick;
+      world.refreshFires(session);
+      world.answerFires(tick, tick);
+      return smokeOf(world);
+    }
+    return { world, session, fire, step };
+  }
+
+  it('eases into the ember thread and keeps its gain, cadence and source across burnout', () => {
+    const { fire, step } = coolingFire();
+    const burning = step(9400)!;
+    const fullGain = burning.gain!;
+    const fullRate = burning.rate.every;
+    const cap = burning.rate.cap;
+    const beforeEmbers = step(9599)!.gain!;
+    const firstEmbers = step(9600)!.gain!;
+    expect(fire.stage).toBe('embers');
+    expect(Math.abs(firstEmbers - beforeEmbers)).toBeLessThan(0.003);
+    const thread = step(9999)!;
+    const thinGain = thread.gain!;
+    expect(thinGain).toBeGreaterThan(0);
+    expect(thinGain).toBeLessThan(fullGain);
+    expect(thread).toMatchObject({ emitting: true, rate: { cap, every: expect.any(Number) } });
+    expect(thread.rate.every).toBeGreaterThan(fullRate);
+    const thinRate = thread.rate.every;
+    expect(step(10000)).toMatchObject({ gain: thinGain, emitting: true, rate: { every: thinRate, cap } });
+    expect(fire.answer.flameHeight).toBe(0);
+    expect(fire.answer.hiss).toBe(0);
+    expect(step(20000)?.gain).toBeLessThan(thinGain);
+    expect(step(40000)?.gain).toBeCloseTo(thinGain / 2);
+    expect(step(69999)?.gain).toBeGreaterThan(0);
+    expect(step(70000)).toBeUndefined();
+  });
+
+  it('damps a thread even when rain arrives late and stays out when the rain clears', () => {
+    const { world, step } = coolingFire();
+    const dry = step(20000)!.gain!;
+    expect(dry).toBeGreaterThan(0);
+    world.rainNow = 1;
+    expect(step(20000)?.gain).toBe(dry);
+    expect(step(21000)?.gain).toBeLessThan(dry);
+    expect(step(24000)).toBeUndefined();
+    world.rainNow = 0;
+    expect(step(25000)).toBeUndefined();
+  });
+
+  it('uses the saved expiry on entry and restores the burning smoke after relighting', () => {
+    const { world, fire, session, step } = coolingFire();
+    app.painted = { hold: new Set() } as unknown as PaintedMount;
     fire.spr.x = 1000;
-    session.tick = 1000;
-    world.refreshFires(session);
-    expect(fire.answer).toEqual(newFireAnswer());
-    expect(fire.fedAt).toBe(-Infinity);
+    expect(step(12000)).toBeUndefined();
     fire.spr.x = 32;
-    expect(world.airSources().slice(0, 2).map((source: { emitting: boolean; gain: number }) => [source.emitting, source.gain])).toEqual([[false, 0], [false, 0]]);
+    const recent = step(12000)!;
+    expect(recent.gain).toBeGreaterThan(0);
+    expect(recent.emitting).toBe(true);
+    RICH.motion = false;
+    expect(smokeOf(world)).toBeUndefined();
+    RICH.motion = true;
+    const oldLand = coolingFire();
+    expect(oldLand.step(71000)).toBeUndefined();
+    session.state.player.fires[hearth] = { lit: 12000, until: 13000 };
+    expect(step(12001)).toMatchObject({ emitting: true, rate: { every: 550 } });
+    expect(step(12490)?.gain).toBe(1);
+  });
+
+  it('shares one eased rain gain across the painted chimneys', () => {
+    scene();
+    const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
+    const painted = Object.assign(Object.create(PaintedMount.prototype), {
+      hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0,
+      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
+      chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
+      minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
+      airOf: () => ({ step: draw, hide: vi.fn() }),
+    });
+    function frame(time: number, heard: number) {
+      painted.rain.heard = heard;
+      painted.stepAir(time);
+      return draw.mock.lastCall![0].sources.map(({ gain }) => gain);
+    }
+    const { rainSmoke, easeMs } = FIRE_ANSWER_LOOK;
+    expect(frame(0, 0)).toEqual([1, 0.5]);
+    expect(frame(easeMs / 2, 1)).toEqual([1 - rainSmoke / 2, (1 - rainSmoke / 2) / 2]);
+    expect(frame(easeMs, 1)).toEqual([1 - rainSmoke, (1 - rainSmoke) / 2]);
+    expect(frame(easeMs * 1.5, 0)).toEqual([1 - rainSmoke / 2, (1 - rainSmoke / 2) / 2]);
+    expect(frame(easeMs * 2, 0)).toEqual([1, 0.5]);
+    RICH.motion = false;
+    painted.stepAir(easeMs * 3);
+    expect(draw.mock.lastCall![0].sources).toEqual([]);
   });
 });
