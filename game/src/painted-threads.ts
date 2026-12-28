@@ -34,6 +34,7 @@ import {
   shapes,
   skirtSeeds,
   spanOf,
+  overHeld,
   stabLayers,
   threadEdge,
   tints,
@@ -67,6 +68,10 @@ const MAX_BENDS = 12;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
+/** a tool is drawn this much before or behind the body that holds it (clips.ts toolPlacement) */
+const HELD_STEP = 0.001;
+/** the pictures a tool must have come or gone for before the front layers are made again: work broken off at once makes none */
+const HELD_WAIT = 3;
 /** the time a frame may give to the chunks made ahead of the view, ms: a share of the frame, within these; one stage runs whatever it costs */
 const AHEAD = { share: 0.012, least: 0.3, most: 1 } as const;
 /** the time a frame gives to the look round for standing things, ms: walked whole it took 3 to 4 ms of one frame */
@@ -113,6 +118,8 @@ export interface Body {
 export interface ThreadFrame {
   time: number;
   figure?: Body;
+  /** she has a tool in her hand: no thread that stands before a thing behind her is laid over it */
+  held?: boolean;
   /** the large creatures near the walker: they bend the grass too */
   bodies: readonly Body[];
   /** every creature round the walker, nearest first */
@@ -434,6 +441,10 @@ export class PaintedThreads {
   private waiting = false;
   private skirt: Placed[] = [];
   private dirty = true;
+  /** where she stood and at what depth when the front layers were made for the tool in her hand */
+  private held?: { ax: number; ay: number; depth: number };
+  /** the pictures in a row in which the tool in her hand was not what the layers were made for */
+  private heldFor = 0;
   private shadeSeen = -1;
   private shadeAt = -1e9;
   /** the retints so far: a kept chunk tinted before the last one is tinted again when it is taken */
@@ -999,13 +1010,30 @@ export class PaintedThreads {
     this.skirtSig = placed;
   }
 
+  /** The front layers are asked for again when a tool comes into her hand and when it leaves it. By her depth alone: a swing moves her drawn feet, and asks for nothing. */
+  private hold(frame: ThreadFrame): void {
+    const f = frame.held ? frame.figure : undefined;
+    if (f?.depth === this.held?.depth) this.heldFor = 0;
+    else if (++this.heldFor > HELD_WAIT) {
+      this.heldFor = 0;
+      this.held = f && { ax: f.ax, ay: f.ay, depth: f.depth };
+      this.dirty = true;
+    }
+  }
+
   /** The layers of the threads that stand in front of something. */
-  private layers(): void {
+  private layers(frame?: ThreadFrame): void {
+    if (frame) this.hold(frame);
     if (!this.dirty) return;
     this.dirty = false;
     const items: Placed[] = [...this.skirt];
     for (const c of this.slots) if (c) items.push(...c.front);
+    // for the making only: the thread keeps its window, which is right again when the tool is gone
+    const under = this.held ? overHeld(items, { ...this.held, depth: this.held.depth - HELD_STEP }) : [];
+    const ubs = under.map((p) => p.ub);
+    for (const p of under) p.ub = this.held!.depth - HELD_STEP;
     const groups = stabLayers(items, EPS);
+    under.forEach((p, k) => (p.ub = ubs[k]!));
     for (let n = 0; n < groups.length; n++) {
       const g = groups[n]!;
       g.items.sort((a, b) => a.t.y - b.t.y);
@@ -1316,7 +1344,7 @@ export class PaintedThreads {
     this.manage(frame);
     this.shade(frame.time);
     this.skirts(frame);
-    this.layers();
+    this.layers(frame);
     this.overFeet(frame);
     this.uniforms(frame);
     this.sight();

@@ -581,6 +581,17 @@ export function stabLayers<T extends Window>(items: readonly T[], eps = 1e-4): {
   return out;
 }
 
+/** how far from her feet a tool in the hand reaches, art px either way: one tile */
+export const HELD_REACH = 64;
+
+/**
+ * The threads that may not be laid over the tool in her hand: they stand in front of a thing behind her (their window opens below `depth` and closes over it) and reach her or the tool. Any place in a
+ * window is right for the thread, but the layer they share takes the depth of the foremost thing one of them needs, which is over the tool.
+ */
+export function overHeld<T extends Window & { t: Pick<Seed, 'x' | 'y' | 'h'> }>(items: readonly T[], held: { ax: number; ay: number; depth: number }): T[] {
+  return items.filter(({ lb, ub, t }) => lb < held.depth && ub > held.depth && Math.abs(t.x - held.ax) <= HELD_REACH + HALF && t.y >= held.ay - HELD_REACH && t.y - t.h <= held.ay + HELD_REACH);
+}
+
 /** The thread's lit column at its tip, from its foot's. */
 const tipDx = (shape: number): number => {
   const dx = shapes().list[shape]!.dx;

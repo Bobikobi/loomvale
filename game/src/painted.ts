@@ -1985,7 +1985,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] }, this.masks);
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[], toolHeld: () => w.toolHeld }, this.masks);
       this.blades.build(w, x, y);
       if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }

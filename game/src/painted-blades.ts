@@ -122,6 +122,8 @@ export interface BladesHost {
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
   people?(): readonly Phaser.GameObjects.Sprite[];
+  /** whether she has a tool in her hand now: the thread grass keeps off it */
+  toolHeld?(): boolean;
 }
 
 type World = Phaser.Scene & {
@@ -931,6 +933,7 @@ export class PaintedBlades {
     this.threads!.step({
       time,
       figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      held: this.host.toolHeld?.() ?? false,
       bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
       movers,
       logs: [...this.logFeet],
