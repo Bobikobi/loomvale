@@ -290,6 +290,17 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   }
 }
 
+/** Tries packs of one thing, by their number, until the game's own scatter lays one within 0.05 tiles of the point. */
+const DROP = (things: NonNullable<Still['dropped']>): string => `(() => { const g = window.__game, s = g.session, w = g.world, kept = [];
+  s.state.player.packs = []; w.packs.refresh(s.state, s.tick);
+  for (const [k, t] of ${JSON.stringify(things)}.entries()) { let found = false;
+    for (let n = 1; n <= 8000 && !found; n++) { const id = (k + 1) * 100000 + n; s.state.player.packs = [...kept, { id, at: t.from, until: 1e15, items: { [t.item]: 1 } }]; w.packs.refresh(s.state, s.tick);
+      const d = w.packs.items.find((i) => i.pack === id); if (d && Math.hypot(d.x - t.on[0], d.y - t.on[1]) < 0.05) { found = true; kept.push(s.state.player.packs.at(-1)); } }
+    if (!found) return 'nothing falls on ' + t.on.join(','); }
+  s.state.player.packs = kept; w.packs.refresh(s.state, s.tick); return null; })()`;
+const HALOS_IN = `(() => { const w = window.__game.world, H = w.halos; if (!H || !H.shown) return true; const of = w.packs.lying().map((t) => H.shown.get(t.image)); return of.length > 0 && of.every((e) => e && e.under && e.answered); })()`;
+const HALOS = `(() => { const w = window.__game.world, H = w.halos; if (!w.packs.lying) return 'a build with no halos: ' + w.packs.items.map((i) => i.x.toFixed(2) + ',' + i.y.toFixed(2)).join(' '); const S = (n) => Math.round(n * 100) / 100; return w.packs.lying().map(({ image }) => { const e = H && H.shown && H.shown.get(image); return { at: [S(image.x / 16), S(image.y / 16)], size: [S(image.displayWidth / 16), S(image.displayHeight / 16)], halo: e ? { key: e.key, under: e.under ? S(e.under.alpha) : null, over: e.over ? S(e.over.alpha) : null, cover: e.cover ?? null } : null }; }); })()`;
+
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
@@ -321,11 +332,21 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     // the game keeps her tile; only the drawn body goes off the tile's middle, as free walking leaves it
     ${s.body ? `w.body.x = ${s.body[0] * ART_PX}; w.body.y = ${s.body[1] * ART_PX}; w.drawBody(); window.__offMiddle = true;` : `if (window.__offMiddle) { w.placePlayer(${s.at[0]}, ${s.at[1]}); window.__offMiddle = false; }`}
     return 1; })()`);
+  const lost = await page.eval<string | null>(DROP(s.dropped ?? []));
+  if (lost) throw new NotTaken(`${s.name} did not take: ${lost}`);
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   if (s.inside) return takeInside(page, s, s.inside, before);
   const pieces = await settle(page, s, before);
+  if (s.dropped?.length) {
+    const end = Date.now() + SETTLE_MS;
+    while (!(await page.eval<boolean>(HALOS_IN))) {
+      if (Date.now() > end) throw new NotTaken(`${s.name} did not take: a halo has no answer yet`);
+      await frames(page, 1, before);
+    }
+    console.log(`${s.name}: ${JSON.stringify(await page.eval(HALOS))}`);
+  }
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);

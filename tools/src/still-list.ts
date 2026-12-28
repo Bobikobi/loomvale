@@ -34,6 +34,8 @@ export interface Still {
   done: boolean;
   /** items she carries besides what a new game gives, one of each, by id */
   bag: string[];
+  /** things that lie on the ground: the item, the tile it fell from and the point it lies at, in tiles */
+  dropped?: { item: string; from: [number, number]; on: [number, number] }[];
   /** she holds a large stone over her head, in both hands */
   carry: boolean;
   /** a trial's own words in the page's address, like "racefx=2" or "nocuts" */
@@ -48,7 +50,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside', 'dropped'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -109,6 +111,8 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
+    const dropped = s.dropped as Still['dropped'];
+    if (dropped !== undefined && !(Array.isArray(dropped) && dropped.every((d) => ids([d.item]) && tile(d.from) && Array.isArray(d.on) && d.on.length === 2 && d.on.every((n) => typeof n === 'number')))) throw bad('`dropped` is a list of { item, from, on }');
     const room = s.inside as { house?: unknown; cell?: unknown; strike?: unknown } | undefined;
     const strike = room?.strike ?? 0;
     if (room !== undefined && (!room || !ids([room.house]) || !tile(room.cell) || typeof strike !== 'number' || !(strike >= 0 && strike <= 1) || Object.keys(room).some((k) => !['house', 'cell', 'strike'].includes(k)))) throw bad('`inside` is { "house": "core/elder", "cell": [x, y], "strike": 0 to 1 }');
@@ -118,7 +122,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
       const [cx, cy] = room.cell as [number, number];
       if (cx >= house.cols || cy >= house.rows || houseBlocked(house).has(`${cx},${cy}`)) throw bad(`nobody can stand on the cell ${cx},${cy} of that house`);
     }
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(room ? { inside: { ...room, strike } } : {}) } as Still;
+    return { ...(dropped ? { dropped } : {}), name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(room ? { inside: { ...room, strike } } : {}) } as Still;
   });
 }
 
