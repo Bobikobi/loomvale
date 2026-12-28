@@ -83,6 +83,8 @@ const FACING: readonly (readonly [Facing, number, number])[] = [['right', 1, 0],
 const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   // the bridge's south tile: its middle is in the drawn river since the water has an edge (24.12)
   [8, 12, 'water-1'],
+  // the west corner of the cliff under the knoll (27.12)
+  [8, 16, 'knoll-cliff'],
   [14, 8, 'house-85'],
   [15, 32, 'rock-603'],
   [22, 15, 'ruin-ring-pocket'],
@@ -241,7 +243,7 @@ const undrawn = (file: BlocksFile, found: readonly Refusal[]): string[] => {
 };
 
 describe('a jump from standing comes down on free ground', () => {
-  test('the tiles she can stand on whose middle lies inside a closed line are these nine', () => {
+  test('the tiles she can stand on whose middle lies inside a closed line are these ten', () => {
     const inside = blocked.flatMap(([x, y]) => { const line = ringOf(x, y); return line === undefined ? [] : [[x, y, line] as const]; });
     expect(inside.sort((a, b) => a[0] - b[0])).toEqual(INSIDE);
     // the rest lie on the feet of a fence, a wall or a heap: 32 tiles in all by the map's ground and props on 23.12
@@ -336,13 +338,15 @@ describe('a jump from standing comes down on free ground', () => {
     beforeAll(() => { found = wholeLand(); }, 120_000);
     const unseen = (all: readonly Refusal[]) => all.filter((r) => !r.lines.length && !r.others.length);
 
-    test('with nothing drawn on the way at five places and no more; past a log, a rock, a wall or a trunk it is right play, and only counted', () => {
+    test('with nothing drawn on the way at seven places and no more, all up to two tiles of the terrace; past a log, a rock, a wall or a trunk it is right play, and only counted', () => {
       const by = new Map<string, number>();
       for (const r of found) for (const id of [...r.lines, ...(r.others.length ? ['a trunk or a post'] : [])]) by.set(id, (by.get(id) ?? 0) + 1);
       console.log(`${found.length} jumps refused, ${unseen(found).length} with nothing drawn on the way: ${unseen(found).map((r) => `${r.press} to tile ${r.aimed.join()}`).join('; ')}`);
       console.log(`what stands on the way of the others: ${[...by].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(', ')}`);
-      // each of the five aims at a tile one level up (24,27, 36,14 and 38,15) whose middle is drawn on: with that tile a level lower none of them is refused (measured 26.12). The number only goes down
-      expect(unseen(found).length).toBeLessThanOrEqual(5);
+      // each aims at a tile one level up (36,14 and 38,15) whose middle is drawn on. The two at 24,27 went when the hall's floor came to one level (27.12). Four of the seven were refused before as
+      // well: the terrace's front wall stood on the ground a tile ahead, and since its line went up to the stones (27.12) that ground is free. The number only goes down
+      expect(unseen(found).filter((r) => !['36,14', '38,15'].includes(r.aimed.join()))).toEqual([]);
+      expect(unseen(found).length).toBeLessThanOrEqual(7);
     });
 
     test('a line that refuses a jump lies at the drawing of its own piece, or is named as painted into the ground', () => {
@@ -437,7 +441,9 @@ describe('a jump on the run obeys the same map as a step', () => {
         if (crossed) expect(far, `${said} over a line`).toBeLessThanOrEqual(ART_PX + 2 * FOOT_RADIUS + 1e-6);
       }
     }
-    expect(made).toBeGreaterThan(1000);
+    // 27.12: 990, where there were 1,039: 43 from the last row downwards came down with her soles under the picture's end (land-end-south), 5 lie over the town's west wall, a hut's and two
+    // terrace walls that have their lines since, and one crossed the west corner of the knoll's cliff
+    expect(made).toBeGreaterThan(980);
     // measured 0.557 over the whole valley, its woods with it
     expect(whole / made).toBeGreaterThan(0.5);
   });

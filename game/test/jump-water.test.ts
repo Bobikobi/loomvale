@@ -137,7 +137,8 @@ test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s, a
   expect(now.filter((to) => inBlock(...to) || !getsOut(to)), said).toEqual([]);
 });
 
-test('over the whole valley, eight ways at both paces: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and never shuts her in', () => {
+// a test for each pace: both in one took 110.9 s on GitHub's machine (27.12, 792f9013d) and ran out of its 120 s on a slower one
+test.each(['walk', 'run'] as const)('over the whole valley, eight ways at a %s: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and never shuts her in', (gait) => {
   const diag = Math.SQRT1_2;
   let presses = 0;
   const changed: string[] = [];
@@ -149,7 +150,7 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
     const by = near(x, y);
     // with no water's edge about, nothing can have changed
     if (!by.some((d) => d.flat)) continue;
-    for (const gait of ['walk', 'run'] as const) for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
+    for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
       presses++;
       const now = planFlight(groundOf(by), [x, y], way, PACES[gait], air);
       const was = planFlight(groundOf(nearWalled(x, y)), [x, y], way, PACES[gait], air);

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { runCheck } from '../src/check';
+import { assembleCore } from '../src/check';
 import { CLASSES, buildAngles, renderJson, renderMarkdown, verdictOf } from '../src/angles/valley-angles';
 
 describe('valley angles index', () => {
-  const r = runCheck();
-  const x = buildAngles(r.assembled);
+  const x = buildAngles(assembleCore());
 
   it('names every sprite the valley shows', () => {
     expect(x.unclassified).toEqual([]);

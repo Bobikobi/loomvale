@@ -212,8 +212,13 @@ test('thunder comes into a house through its walls: quieter and dull, and whole 
   expect(walls.frequency.value).toBe(context.sampleRate / 2);
   nature.updateThunder(undefined, false);
   nature.updateThunder(undefined, true);
-  expect(thunder.gain.targets.at(-1)!.value).toBeLessThan(0.5);
+  expect(thunder.gain.targets.at(-1)!.value).toBeLessThan(0.7);
   expect(walls.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
+  // a near strike comes in louder and brighter, and still through a wall
+  nature.updateThunder({ atMs: 0, soundAtMs: 0, seed: 1, distanceMetres: 60, leadMs: 0, pan: 0 }, true);
+  expect(thunder.gain.targets.at(-1)!.value).toBeGreaterThan(0.8);
+  expect(thunder.gain.targets.at(-1)!.value).toBeLessThan(1);
+  expect(walls.frequency.targets.at(-1)!.value).toBeGreaterThan(2 * INDOOR_CUTOFF);
   nature.updateThunder(undefined, false);
   expect(thunder.gain.targets.at(-1)!.value).toBe(1);
   expect(walls.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
@@ -252,8 +257,8 @@ test('the rain is the recording for its strength, follows the drops, and is hear
   sound.weather(0.5, 0, false);
   const voice = context.gains.at(-1)!;
   expect(context.sources.at(-1)!.loop).toBe(true);
-  // first the way that gives way under a near blow (thunder.ts), then the walls
-  const calls = (voice.outputs[0] as FakeGain).outputs[0] as FakeGain;
+  // first the way that gives way under a growl (threat.ts), then the one under a near blow (thunder.ts), then the walls
+  const calls = ((voice.outputs[0] as FakeGain).outputs[0] as FakeGain).outputs[0] as FakeGain;
   expect((calls.outputs[0] as FakeFilter).outputs).toEqual(windOut.outputs);
   // the drops ease off: the day's level, asked every 250 ms, does not pull the sound back up
   context.currentTime += 5;

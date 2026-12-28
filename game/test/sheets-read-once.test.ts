@@ -55,6 +55,7 @@ describe('a small sheet is read once', () => {
     const maps = new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, { roe: { url: 'roe.png', normal: true } });
     maps.of('roe');
     land();
+    maps.pump(2);
     return { got: maps.of('roe')!, sheet };
   };
 

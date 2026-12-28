@@ -1,8 +1,10 @@
 /**
  * Place and weather beds share the ambience bus. Their loops start once, and only those whose switch is on (steady-on.ts).
  */
+import { intoHouse, type SoundId } from './distance';
 import { steadyOn } from './steady-on';
 import { noiseBuffer } from './synth';
+import type { TakePlayer } from './takes';
 
 export type BedId = 'fire' | 'stream' | 'prowl';
 /** The beds made here; the fire's is a recording, played by the valley's one fire voice (fire.ts). */
@@ -13,17 +15,17 @@ export const BED_IDS: readonly MadeBed[] = ['stream', 'prowl'];
 const TOP: Record<MadeBed, number> = { stream: 0.45, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
+/** The prowl's level under which no wolf is near enough to be heard. */
+const PROWL_FLOOR = 0.02;
 /** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
 export const INDOOR_CUTOFF = 1_300;
-/** The share of the thunder heard inside a house. */
-export const INDOOR_THUNDER = 0.4;
 
 /** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
 export const INDOOR_SHARE = 0.5;
 
 /**
  * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
- * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ * heard in a room, where it was taken for wind. `calls` is what is loud enough for any wall (the bell, the rain on the roof): it comes through the walls quieter and without its highs.
  */
 export class Walls {
   readonly steady: GainNode;
@@ -31,7 +33,7 @@ export class Walls {
   private readonly tone: BiquadFilterNode;
   private sheltered = false;
 
-  constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
+  constructor(private readonly context: BaseAudioContext, private readonly destination: AudioNode) {
     this.steady = context.createGain();
     this.calls = context.createGain();
     this.tone = context.createBiquadFilter();
@@ -41,6 +43,12 @@ export class Walls {
     this.tone.frequency.value = context.sampleRate / 2;
     this.steady.connect(destination);
     this.calls.connect(this.tone).connect(destination);
+  }
+
+  /** The way of a sound that lasts or has no one place, by its row (distance.ts `inside`). */
+  way(id: SoundId): AudioNode {
+    const into = intoHouse(id, Infinity);
+    return into === 'same' ? this.destination : into ? this.calls : this.steady;
   }
 
   set(sheltered: boolean): void {
@@ -79,19 +87,21 @@ export class BedPlayer {
   private readonly windGain: AudioParam;
   private readonly windBand: AudioParam;
   private windBed = { gain: 0, band: 260 };
+  private twigs: ReturnType<typeof setTimeout> | undefined;
   private level: Record<MadeBed, number> = { stream: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. */
+  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. `twig`: what breaks under a wolf that is near, none in a muted game. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
-    place: AudioNode = destination,
+    place: (id: 'brook' | 'prowl') => AudioNode = () => destination,
+    private readonly twig: () => TakePlayer | undefined = () => undefined,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
       const pan = context.createStereoPanner();
       gain.gain.value = 0;
-      gain.connect(pan).connect(place);
+      gain.connect(pan).connect(place(id === 'stream' ? 'brook' : id));
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
@@ -113,6 +123,7 @@ export class BedPlayer {
   set(id: MadeBed, level: number, pan = 0): void {
     const clamped = Math.max(0, Math.min(1, level));
     this.level[id] = clamped;
+    if (id === 'prowl') this.wolf(clamped >= PROWL_FLOOR);
     const now = this.context.currentTime;
     this.gains.get(id)!.gain.setTargetAtTime(clamped * TOP[id], now, 0.25);
     this.pans.get(id)!.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.25);
@@ -165,6 +176,22 @@ export class BedPlayer {
     const source = this.noise();
     source.connect(low).connect(body).connect(out);
     source.connect(bubbles).connect(sparkle).connect(out);
+  }
+
+  /** A wolf is near, or has gone: while it is, a twig breaks under it now and then. A recording, silent until it has come; its paws make no sound, no recording of one is at hand. */
+  private wolf(near: boolean): void {
+    if (near === (this.twigs !== undefined)) return;
+    clearTimeout(this.twigs);
+    this.twigs = undefined;
+    if (!near) return;
+    this.twig()?.near();
+    const wait = (): void => {
+      this.twigs = setTimeout(() => {
+        if (this.context.state === 'running') this.twig()?.play(this.gains.get('prowl')!);
+        wait();
+      }, 2_500 + Math.random() * 5_000);
+    };
+    wait();
   }
 
   /** A slow breath: dark noise through a low band, swelling and easing about every three seconds. */

@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 61 sprites, 2 measured (2 of 273 placements), 0 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 2 measured (2 of 266 placements), 0 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,14 +11,10 @@
   "placed": 2
  },
  "total": {
-  "sprites": 61,
-  "placed": 273
+  "sprites": 55,
+  "placed": 266
  },
  "by_class": {
-  "upright-organic": {
-   "sprites": 21,
-   "placed": 100
-  },
   "figure-or-animal": {
    "sprites": 8,
    "placed": 48
@@ -35,6 +31,10 @@
    "sprites": 10,
    "placed": 14
   },
+  "upright-organic": {
+   "sprites": 15,
+   "placed": 94
+  },
   "flat-round": {
    "sprites": 2,
    "placed": 2
@@ -45,7 +45,7 @@
   },
   "flat-ground": {
    "sprites": 2,
-   "placed": 27
+   "placed": 26
   },
   "effect": {
    "sprites": 1,
@@ -54,96 +54,6 @@
  },
  "unclassified": [],
  "rows": [
-  {
-   "sprite": "ceosisrael/props/fig_tree",
-   "sheet": "content/kit/ceosisrael/props/fig_tree.png",
-   "kinds": [
-    "node"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
-  {
-   "sprite": "ceosisrael/props/fig_tree_b",
-   "sheet": "content/kit/ceosisrael/props/fig_tree_b.png",
-   "kinds": [
-    "node"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
-  {
-   "sprite": "ceosisrael/props/fig_tree_c",
-   "sheet": "content/kit/ceosisrael/props/fig_tree_c.png",
-   "kinds": [
-    "node"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
-  {
-   "sprite": "ceosisrael/props/fig_tree_empty",
-   "sheet": "content/kit/ceosisrael/props/fig_tree_empty.png",
-   "kinds": [
-    "node stage"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
-  {
-   "sprite": "ceosisrael/props/fig_tree_empty_b",
-   "sheet": "content/kit/ceosisrael/props/fig_tree_empty_b.png",
-   "kinds": [
-    "node stage"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
-  {
-   "sprite": "ceosisrael/props/fig_tree_empty_c",
-   "sheet": "content/kit/ceosisrael/props/fig_tree_empty_c.png",
-   "kinds": [
-    "node stage"
-   ],
-   "placed": 1,
-   "class": "upright-organic",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "glade-fig-trees.json"
-  },
   {
    "sprite": "core/chars/elder",
    "sheet": "content/kit/core/chars/elder.png",
@@ -405,7 +315,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 26,
+   "placed": 25,
    "class": "flat-ground",
    "pitch": null,
    "band": null,

@@ -2,7 +2,7 @@
  * pnpm valley:inventory - one row per thing a player meets in the valley, and the state of its art as the repo says it
  * (Track #899: the valley stage exits when everything a player meets is built at final quality; this turns "not done" into a count).
  *
- * Rows come from the content and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
+ * Rows come from the core content (no creator's extension, so a creator's file asks its author to regenerate nothing) and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
  * of the valley map (`content/core/map.json`, `core/world`), every NPC, camp, restore and passage, every item that something
  * gives, makes or sells, every quest, every clip the figure and the creatures can play, and every sound the game makes.
  * Nothing here judges quality: a state is what the repo says.
