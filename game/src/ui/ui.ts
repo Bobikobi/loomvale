@@ -75,7 +75,8 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
-import { sound, UI_CUE_GAIN } from '../audio';
+import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
+import { DESK_SPOT } from '../work-sounds';
 
 export interface Layer {
   el: HTMLElement;
@@ -83,6 +84,8 @@ export interface Layer {
   /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
   behind?: HTMLElement;
   windowSound?: boolean;
+  /** the sound it opens with in place of the window's own */
+  opens?: SfxId;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -206,6 +209,7 @@ export class UI {
       h('span', { class: 'levelup-key', 'aria-hidden': 'true' }, 'P'),
     );
     this.promptEl = h('div', { class: 'prompt', hidden: true });
+    app.controls.onHandChange(() => this.nameKey());
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
     this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
@@ -223,16 +227,6 @@ export class UI {
       this.clearTouchControls();
       if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
     });
-    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.code !== 'Escape' || this.hudMap.hidden || this.layers.length > 0) return;
-        e.stopImmediatePropagation();
-        this.closeMinimap();
-      },
-      true,
-    );
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -272,7 +266,8 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
-    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    if (layer.opens) sound.sfx(layer.opens);
+    else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -372,9 +367,11 @@ export class UI {
   }
 
   /** Buttons from keyboard and touch arrive here first. */
-  handle(b: Button): boolean {
+  handle(pressed: Button): boolean {
     if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
+    // in a window Esc is B
+    const b = top && pressed === 'esc' ? 'b' : pressed;
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
@@ -403,7 +400,15 @@ export class UI {
     else if (b === 'bag') this.panel(() => openBag(this));
     else if (b === 'journal') this.panel(() => openJournal(this));
     else if (b === 'menu') this.panel(() => openMenu(this));
+    else if (b === 'esc') this.escape();
     return true;
+  }
+
+  /** Esc with no window open, one thing a press: it takes back a throw under way, else closes an open pocket chart, else opens the menu. */
+  private escape(): void {
+    if (app.world?.throwCancel?.()) return;
+    if (!this.hudMap.hidden) this.closeMinimap();
+    else this.panel(() => openMenu(this));
   }
 
   /** A button's key or touch rose: only the throw's charge reads it (B released throws at the power reached). */
@@ -835,9 +840,20 @@ export class UI {
 
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
-    this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    this.promptEl.replaceChildren(h('b', null, app.controls.actKey), ' ', label);
+    if (label) this.placePrompt();
+  }
+
+  /** The player went from the keys to the screen or back: the line that stands names the other key. */
+  private nameKey(): void {
+    const key = this.promptEl.querySelector('b');
+    if (key) key.textContent = app.controls.actKey;
+    if (!this.promptEl.hidden) this.placePrompt();
+  }
+
+  private placePrompt(): void {
     // after a frame: the camera of a room just entered writes its view when it first draws
-    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
@@ -1106,6 +1122,7 @@ export class UI {
     if (!s) return;
     const r = await s.act({ t: 'search', spot: spotId, at: s.pos });
     if (!r.ok) return this.toast(r.error, 'bad');
+    if (spotId === DESK_SPOT) sound.sfx('drawer');
     openSearch(this, spotId);
   }
 

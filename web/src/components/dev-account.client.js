@@ -77,9 +77,11 @@
         // signed in, the place that was the sign-in is the personal area: the account and the tasks taken
         all('who-link').forEach(function (a) {
           a.setAttribute('href', '/developers/me/');
+          a.removeAttribute('data-dev-door');
         });
         all('join-tab').forEach(function (a) {
           a.setAttribute('href', '/developers/me/');
+          a.removeAttribute('data-dev-door');
           if (a.lastElementChild) a.lastElementChild.textContent = 'Account';
         });
         show('signin', false);

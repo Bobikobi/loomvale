@@ -399,12 +399,26 @@ const Place = Type.Object(
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
 );
 
+export const SideFind = Type.Object(
+  {
+    item: Id,
+    chance_bp: Int(1, 10_000, 'Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.'),
+    share_pct: Int(1, 50, 'Part of the unit\'s cost this find carries in the value table; the node\'s output carries the rest.'),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe\'s page. No quest, recipe or camp part may ask for an item only such a find gives.',
+  },
+);
+
 export const ResourceBody = Type.Object(
   {
     output: Id,
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
     sprite_more: Type.Optional(
@@ -1818,6 +1832,14 @@ export const ParamsBody = Type.Object(
       { additionalProperties: false },
     ),
     drift_budget_permille: Bounded,
+    find_chance_max_bp: Type.Optional({
+      ...Bounded,
+      description: 'The highest chance a node\'s rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000.',
+    }),
+    first_find_acts: Type.Optional({
+      ...Bounded,
+      description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
+    }),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
@@ -3585,6 +3607,26 @@ export const SchoolFile = record('school', 'school', SchoolBody);
 /** A story file is core-only: the generator's input, never in the bundle (the chunks it writes are). */
 export const StoryFile = record('story', 'story', StoryBody);
 
+/**
+ * What each drawn kind of a kit sounds like (docs/creators/SOUNDS.md). A kind is `<family>/<name>` with its drawings' variant and facing suffixes left off. A moment holds the name of a
+ * sound the game plays for the kind, or `silent: <why>`; `silent` alone says it for the whole kind; `same` takes another kind's row. `pnpm check` holds every drawn kind to it.
+ */
+const SoundWord = Type.String({ minLength: 1, maxLength: 200, description: 'A sound the game plays for this kind (for example "sfx:pluck" or "fire"), or "silent: <why>".' });
+const SoundKindKey = '^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$';
+export const SoundRow = Type.Object(
+  {
+    lives: Type.Optional(SoundWord),
+    moves: Type.Optional(SoundWord),
+    acted: Type.Optional(SoundWord),
+    falls: Type.Optional(SoundWord),
+    silent: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: 'Why nothing about this kind makes a sound.' })),
+    same: Type.Optional(Type.String({ pattern: SoundKindKey, description: 'Another kind whose row this one takes.' })),
+  },
+  { additionalProperties: false },
+);
+const SoundsBody = Type.Record(Type.String({ pattern: SoundKindKey }), SoundRow, { additionalProperties: false });
+export const SoundsFile = record('sounds', 'sounds', SoundsBody);
+
 export const CREATOR_TYPES = ['resource', 'treasure', 'recipe', 'template', 'npc', 'quest', 'expedition', 'passage', 'restore', 'camp', 'race', 'items', 'creator', 'reaction', 'set'] as const;
 export const CORE_ONLY_TYPES = ['shop', 'profession', 'params', 'kit', 'map', 'pocket', 'school', 'story'] as const;
 
@@ -3611,6 +3653,7 @@ export const ExtensionFile = Type.Union([
   PocketFile,
   SchoolFile,
   StoryFile,
+  SoundsFile,
 ]);
 
 export type ClipInfo = Static<typeof ClipBody>;
@@ -3677,6 +3720,8 @@ export type TreeTint = (typeof TREE_TINTS)[number];
 export type SchoolFile = Static<typeof SchoolFile>;
 export type Story = Static<typeof StoryBody>;
 export type StoryFile = Static<typeof StoryFile>;
+export type SoundRow = Static<typeof SoundRow>;
+export type SoundsFile = Static<typeof SoundsFile>;
 export type StoryWorld = (typeof STORY_WORLDS)[number];
 export type Side = (typeof SIDES)[number];
 export type Profession = Static<typeof ProfessionBody>;
@@ -3739,6 +3784,7 @@ export const SCHEMAS = {
   pocket: PocketFile,
   school: SchoolFile,
   story: StoryFile,
+  sounds: SoundsFile,
 } as const;
 
 export { validateFile, type SchemaIssue } from './validate';

@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import { sound } from '../src/audio';
-import { BLOW_GAIN } from '../src/audio/heard';
 import { RICH } from '../src/config';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
@@ -79,7 +78,7 @@ test.each(['build', 'restore', 'craft'])('the %s busy pose asks for the appropri
     expect(sfx).toHaveBeenCalledTimes((swing + 1) * hammer);
   }
   world.drawBusy({ tick: 100 + ms, busy: false });
-  expect(sfx.mock.calls).toEqual(Array.from({ length: count * hammer }, () => ['hammer', { gain: BLOW_GAIN.hammer }]));
+  expect(sfx.mock.calls).toEqual(Array.from({ length: count * hammer }, () => ['hammer']));
 });
 
 test('a bite sounds once as the float dips, before the plop, and again on a new cast', async () => {
@@ -109,7 +108,7 @@ test('a bite sounds once as the float dips, before the plop, and again on a new 
   s.tick = 3000;
   world.workTick(s);
   await vi.waitFor(() => expect(world.fishing.phase).toHaveBeenLastCalledWith('pool', 'cast', 0));
-  expect(sfx.mock.calls).toEqual([['tug'], ['plop', { gain: 0.8 }]]);
+  expect(sfx.mock.calls).toEqual([['tug'], ['fishout']]);
   s.tick += 3000 - FISH_REEL_MS;
   world.workTick(s);
   expect(sfx).toHaveBeenLastCalledWith('tug');

@@ -169,13 +169,16 @@ test('volume adjusts the master and survives a mute change, including an explici
   expect(JSON.parse(store.get('openfold.sound.1')!)).toEqual({ muted: false, volume: 0 });
 });
 
-test('a footfall entering water starts a water contact', async () => {
+test('a footfall entering water is a water contact: made by code for a caller that names no walk, and never under the recording', async () => {
   const { sound, context } = await page();
   sound.unlock();
   const makeBuffer = vi.spyOn(context, 'createBuffer');
   const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as unknown as StepGround;
   sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
   expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
+  // laid by the round of the walk on screen, a foot at 50 of 100: the recording's, silent until its file has come
+  sound.footsteps(ground, [], { x: 72, y: 32, walked: 40 }, { x: 86, y: 32, walked: 54 }, 64, false, { id: 'player', race: 'core/human' }, 100);
+  expect(makeBuffer).toHaveBeenCalledTimes(1);
 });
 
 describe('the files and play', () => {

@@ -260,6 +260,17 @@ export function isShownGait(info: ClipSprite | undefined): boolean {
   return info?.clip !== undefined && SHOWN_GAITS.has(info.clip.verb);
 }
 
+/** What must answer in her first moments, in this order: the run, the jump, and a blow she takes, which nobody presses and so nothing would bring forward. */
+const FIRST: readonly ClipVerb[] = ['run', 'jump', 'hit'];
+
+/** A race's clip sheets in the order they are fetched while she plays: `FIRST`, the other gaits, the `rest`, its last the gait sheets nothing is drawn from (`GAIT_VERB`). */
+export function clipsInTurn(clips: readonly [string, ClipSprite][]): Record<'first' | 'gaits' | 'rest', [string, ClipSprite][]> {
+  const first = FIRST.flatMap((verb) => clips.filter(([, info]) => info.clip?.verb === verb));
+  const later = clips.filter(([, info]) => !info.clip || !FIRST.includes(info.clip.verb));
+  const work = later.filter(([, info]) => !isGaitSheet(info));
+  return { first, gaits: later.filter(([, info]) => isShownGait(info)), rest: [...work, ...later.filter(([, info]) => isGaitSheet(info) && !isShownGait(info))] };
+}
+
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
  * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
@@ -294,8 +305,9 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
+ * `cycle`: the art px walked while the sheet goes round once, two steps of the drawn legs, the first foot down at its start.
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number }) | undefined {
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number; cycle: number }) | undefined {
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
   const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!base) return undefined;
@@ -303,11 +315,14 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   const walks = gait === 'walk' || (gait === 'slow_walk' && sprites[base.key]?.clip?.verb === GAIT_VERB.walk);
   const found = walks && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
-  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
+  if (found.poseTravel !== undefined) {
+    const cycle = (found.poseTravel * found.frames) / (own || gait !== 'run' ? 1 : JOG_RATE_IN_RUN);
+    return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
+  }
   if (gait !== 'run' && gait !== 'sneak') return undefined;
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
-  return { ...found, frame: runFrame(walked, cycle, found.frames) };
+  return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
 }
 
 /** Whether a race goes the calm way: it has a slow walk drawn from every side, also while that sheet is not the one shown (`GAIT_VERB`). */

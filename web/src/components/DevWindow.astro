@@ -1,0 +1,27 @@
+---
+// The developers' window (the owner, 27.12): over the home page, sign in or look around first; over a page of the area,
+// what a press that needs an account opens. A native modal dialog, so
+// focus moves into it and stays, and Escape closes it; components/dev-window.client.js opens it. Without script it
+// stays closed and the doors are plain links to the landing.
+import DevSignin from './DevSignin.astro';
+
+interface Props {
+  /** `home`: over the home page, with a way to look around first; `area`: over a page of the area itself */
+  from: 'home' | 'area';
+}
+const { from } = Astro.props;
+---
+
+<dialog class="dev-window" data-dev-window data-from={from} aria-labelledby="dev-window-h">
+  <div class="dev-window-in">
+    <p class="dev-window-top">
+      <span>Developer area</span>
+      <button class="btn" type="button" data-dev-close>Close</button>
+    </p>
+    <DevSignin heading="h2" headingId="dev-window-h" from={from} />
+    <p class="dev-window-foot">
+      {from === 'home' && <a class="go look" href="/developers/">Look around first</a>}
+      <span><a class="look" href="/privacy/">Privacy</a> <a class="look" href="/terms/">Terms</a></span>
+    </p>
+  </div>
+</dialog>

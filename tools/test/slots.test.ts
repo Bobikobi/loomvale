@@ -1,11 +1,11 @@
 /** pnpm slots: the map's slots, one per line, from the same listing the MCP `slots` tool answers (tools/src/hub/content.ts). */
 import { describe, expect, it } from 'vitest';
-import { assemble } from '../src/assemble';
-import { loadAll } from '../src/load';
+import { assembleCore } from '../src/check';
 import { mapSlots } from '../src/hub/content';
 import { makeWalkable, npcTile } from '@game/kernel';
 
-const bundle = assemble(loadAll().files).bundle;
+// the lists below are pinned, so they are read from core content alone: a creator who fills a place turns no test red
+const bundle = assembleCore().bundle;
 
 describe('mapSlots', () => {
   it('lists the free townsperson places', () => {
@@ -24,6 +24,14 @@ describe('mapSlots', () => {
       'core/elder-house': 'core/elder',
       'core/trader-stall': 'core/trader',
     });
+  });
+
+  it('counts every place a scattered kind takes as filled, so no free place is refused by the check', () => {
+    const slots = new Map(mapSlots(bundle!).map((s) => [s.id, s.filled_by]));
+    expect(slots.get('core/lone-oak-1')).toBe('core/oak-trees');
+    const taken = Object.values(bundle!.resources).flatMap((r) => [r.place.slot, ...(r.place.scatter ?? [])]);
+    expect(taken.length).toBeGreaterThan(Object.keys(bundle!.resources).length);
+    expect(taken.filter((s) => slots.get(s) === null)).toEqual([]);
   });
 
   it('marks the two decided slots reserved, not free', () => {
@@ -52,7 +60,9 @@ describe('mapSlots', () => {
     expect(Math.abs(maru[0] - 13) + Math.abs(maru[1] - 7)).toBe(1);
     expect(walkable(maru[0], maru[1], view)).toBe(false);
     expect(walkable(13, 7, view)).toBe(true);
-    expect(walkable(13, 8, view)).toBe(true);
+    // come to from the side: the tile under the step is the town wall's (DECISIONS 2026-12-27)
+    expect(walkable(14, 7, view)).toBe(true);
+    expect(walkable(13, 8, view)).toBe(false);
     expect(walkable(13, 6, view)).toBe(false);
   });
 });

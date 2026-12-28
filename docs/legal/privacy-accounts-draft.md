@@ -27,9 +27,9 @@ Each sentence ends with the inventory row it rests on, in `[brackets]`. The brac
 **How long.**
 - The email link and the sign-in steps last minutes. [SV-4]
 - A signed-in session lasts 30 days. [SV-3]
-- When you close your account you have 30 days to change your mind. After that, your email address, your sign-in identities, your game state, your session and your board entries are removed. A bare record of the account stays, with its number, the country and the dates. [SV-1, SV-2, SV-6, SV-8]
-- **The action record and the gold record are not deleted** when you leave. They carry your account number, and the first action of a character carries the character name. The copies of your game kept in the action record stay with it. [SV-7] *(This is gap F3. Do not publish this sentence until the manager has ruled on it: it is the sentence the law will test.)*
-- A nightly copy of the database is kept for 14 days; a copy made before you left still holds you until it ages out. [SV-11]
+- When you close your account you have 30 days to change your mind. After that, your email address, your character's name, your sign-in identities and your game state are removed. Your sessions and your board entries go at once, when you close it. A bare record of the account stays, with its number, the country and the dates. [SV-1, SV-2, SV-6, SV-8]
+- **The action record and the gold record are not deleted** when you leave. They stay under your account number, and your character's name is taken out of them. The copies of your game kept in the action record stay with it, without your name. [SV-7]
+- A nightly copy of the database is kept for 14 days; a copy made before your details were removed still holds them, your name included, until it ages out. [SV-11]
 - The web server's log of sign-in requests (your address, the time, the page, your browser) is kept as long as the host's own rotation keeps it. [SV-12] *(Gap F5: the figure is `OPEN, the manager supplies`; do not publish until it is set.)*
 
 **Your rights.** You can ask to see what we hold about you, to correct it, or to delete it. Write to `OPEN, the manager supplies` (the contact form, #996). [SV-1 to SV-8]

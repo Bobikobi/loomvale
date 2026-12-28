@@ -326,7 +326,6 @@
 /* ------------------------------------------------------------ the card and the keys */
 
 .tree-card {
-  max-height: calc(100% - 16px);
   overflow: auto;
   pointer-events: auto;
   touch-action: pan-y;

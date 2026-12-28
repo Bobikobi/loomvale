@@ -2,7 +2,7 @@
  * The threat telegraph (NEXT.md 12 c): the pattern a threat that acts plays before and while it acts, so a
  * player hears and sees it coming. Four beats, each with its visible twin (G24, G27):
  *   1. far: after dark a howl now and then, heard from far off, and the first one a night says so in the toast band;
- *   2. near: a layer of strange noises (breath, a twig, a padding) that grows as the player comes closer, while
+ *   2. near: a bed that grows as the player comes closer (silent until a recording of it is approved, SOUND.md 1.6), while
  *      the threat's eyes already show in the dark;
  *   3. the alert on `seen`, as the stealth cues built it and kept there (`bangAt` in predator.ts, the growl, the flare);
  *   4. the act: the drawn threat stands beside the player by the bite, and each bite is drawn once, a lunge,
