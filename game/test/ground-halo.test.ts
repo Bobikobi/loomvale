@@ -78,11 +78,22 @@ describe('the strength', () => {
 
 describe('behind a tree', () => {
   test('the halo shows through the leaves only when she is close, and never whole', () => {
-    expect(throughShare(1)).toBe(HALO.through);
+    expect(throughShare(1, 0)).toBe(HALO.through);
     expect(HALO.through).toBeLessThan(1);
-    expect(throughShare(HALO.full + HALO.leaves)).toBe(0);
-    expect(throughShare(3.5)).toBe(0);
+    expect(throughShare(HALO.full + HALO.leaves, 0)).toBe(0);
+    expect([throughShare(3.5, 0), throughShare(3.5, 1)]).toEqual([0, 0]);
     expect(howFar(at(2.9), her, at(1))).toBeCloseTo(1, 5);
+  });
+
+  test('it is weaker through the leaves by night, and gets there evenly with the dark', () => {
+    expect([throughShare(1, 0), throughShare(1, 1)]).toEqual([0.55, expect.closeTo(0.34, 9)]);
+    let last = throughShare(1, 0);
+    for (let night = 0.01; night <= 1; night += 0.01) {
+      const now = throughShare(1, night);
+      expect(now).toBeLessThanOrEqual(last);
+      expect(last - now).toBeLessThan(0.01);
+      last = now;
+    }
   });
 
   test('the tree is asked about the middle of the picture', () => {
@@ -156,11 +167,13 @@ describe('the second halo over a tree', () => {
     night(1);
     expect(made[1]!.depth).toBeGreaterThan(9600);
     expect(made[1]!.depth).toBeLessThan(9600.5);
-    expect(made[1]!.alpha).toBeCloseTo(HALO.alpha * HALO.through, 1);
+    // a layer's strength moves by 1/32
+    expect(Math.abs(made[1]!.alpha - HALO.alpha * HALO.throughNight)).toBeLessThanOrEqual(1 / 64);
     tree = undefined;
     night(30);
     expect([made[0]!.alpha, made[1]!.depth > 9600]).toEqual([0, true]);
-    expect(made[1]!.alpha).toBeCloseTo(HALO.alpha, 1);
+    // in plain sight the dark takes nothing from it
+    expect(Math.abs(made[1]!.alpha - HALO.alpha)).toBeLessThanOrEqual(1 / 64);
     run(1);
     expect([made[0]!.alpha > 0, made[1]!.alpha]).toEqual([true, 0]);
     // a wall or a stone lets nothing through, by day or by night
