@@ -5,6 +5,7 @@ import { factorOf } from '../../tools/src/kit/cast-scale';
 import { TOWN_PEOPLE, townPersonFactor } from '../../tools/src/kit/object-sizes';
 import { readPng } from '../../tools/src/pngcache';
 import { TOWN_PERSON_HANDLES } from '../src/contact';
+import * as townsfolk from '../src/townsfolk';
 import { ALONE, FRAME_MS, THUNDER, TURN, aliveWith, newMind, personOf, sheetPath, step, viewToward, PEOPLE, type Look, type Mind, type Sheets, type View } from '../src/townsfolk';
 
 /** A kit that holds the named sheets (`idle_front`, `shift_front` ...), each of `frames` frames. */
@@ -295,5 +296,107 @@ describe('a thunder over a person who stands outside', () => {
     expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
     expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);
     expect(run(newMind('maru', 0), AT, 20_000, () => ({ sheets: kit(['idle_front', 'beard_front']) }))).toEqual([]);
+  });
+});
+
+describe('a tree or rock comes down nearby', () => {
+  // On the baseline the event has no listener, so the same pose assertions can run there.
+  const notice = Reflect.get(townsfolk, 'noticeFall') as ((m: Mind, at: number, dx: number, dy: number) => void) | undefined;
+  const at = 1000;
+  const due = 1250;
+  const ready = (): Mind => {
+    const m = newMind('maru', 0);
+    m.nextAlone = Infinity;
+    return m;
+  };
+  const pose = (m: Mind, now: number, over: Partial<Look> = {}) => {
+    step(MARU, m, look({ now, ...over }));
+    return [m.move, m.view, m.flip];
+  };
+  const front = ['idle', 'front', false];
+  const east = ['idle', 'left', true];
+  const west = ['idle', 'left', false];
+
+  it.each([
+    ['east', 2, 0, east], ['west', -2, 0, west],
+    ['north', 0, -2, ['idle', 'back', false]], ['south', 0, 2, front],
+  ] as const)('looks %s once, then resumes looking at the player', (_side, dx, dy, toward) => {
+    const m = ready();
+    // Start from the opposite side so that even a turn to the front is visible.
+    const player = { dx: dx < 0 ? 2 : -2, dy: 0 };
+    const before = dx < 0 ? east : west;
+    pose(m, 0, player);
+    expect(pose(m, at, player)).toEqual(before);
+    notice?.(m, at, dx, dy);
+    expect(pose(m, due - 1, player)).toEqual(before);
+    expect(pose(m, due, player)).toEqual(toward);
+    expect(pose(m, due + 1199, player)).toEqual(toward);
+    expect(pose(m, due + 1200, player)).toEqual(before);
+  });
+
+  it('lets a fall during a talk pass even after the talk ends', () => {
+    const m = ready();
+    notice?.(m, at, 2, 0);
+    expect(pose(m, at, { talking: true })).toEqual(front);
+    expect(pose(m, due)).toEqual(front);
+  });
+
+  it('finishes the action it was doing and only turns if there is still time', () => {
+    for (const [ends, want] of [[at + 600, east], [at + 2001, front]] as const) {
+      const m = ready();
+      Object.assign(m, { action: 'beard', since: ends - 10 * FRAME_MS });
+      notice?.(m, at, 2, 0);
+      expect(pose(m, due)).toEqual(['beard', 'front', false]);
+      expect(pose(m, ends)).toEqual(want);
+    }
+  });
+
+  it('lets the noise pass if the person is first updated too late', () => {
+    const m = ready();
+    notice?.(m, at, 2, 0);
+    expect(pose(m, at + 2001)).toEqual(front);
+  });
+
+  it('hears five tiles away and lets a fall beyond earshot pass', () => {
+    const m = ready();
+    notice?.(m, at, 5, 2);
+    expect(pose(m, due)).toEqual(front);
+    notice?.(m, due, 5, 0);
+    expect(pose(m, due + 250)).toEqual(east);
+  });
+
+  it('lets a second fall pass during the pause and can turn to a later one', () => {
+    const m = ready();
+    notice?.(m, at, 2, 0);
+    expect(pose(m, due)).toEqual(east);
+    notice?.(m, due + 1300, -2, 0);
+    expect(pose(m, due + 1550)).toEqual(front);
+    expect(pose(m, due + 4000)).toEqual(front);
+    notice?.(m, due + 4000, -2, 0);
+    expect(pose(m, due + 4250)).toEqual(west);
+  });
+
+  it('keeps looking at the player when the fall needs a missing sheet', () => {
+    const m = ready();
+    const player = { dx: 0, dy: -2, sheets: kit(['idle_front', 'idle_back']) };
+    pose(m, 0, player);
+    notice?.(m, at, 2, 0);
+    expect(pose(m, due, player)).toEqual(['idle', 'back', false]);
+  });
+
+  it('keeps the usual poses and the idle clock through a day without a fall', () => {
+    const m = newMind('maru', 0);
+    const actions = ['shift', 'beard', 'sky'];
+    // A day alternates between a player who stands west and one far away.
+    for (let hour = 0; hour < 24; hour++) {
+      const now = hour * 60 * 60 * 1000;
+      const near = hour % 2 === 0;
+      const player = { dx: near ? -2 : -20, dy: 0 };
+      const action = [actions[Math.floor(hour / 2) % actions.length], 'front', false];
+      expect(pose(m, now, player)).toEqual(near ? front : action);
+      expect(pose(m, now + 365, player)).toEqual(near ? west : action);
+      expect(m.frame).toBe(3);
+      expect(pose(m, now + 1200, player)).toEqual(near ? west : front);
+    }
   });
 });

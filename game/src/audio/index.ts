@@ -17,7 +17,7 @@ import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
-import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, townStepLevel, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { StepsAhead, stepFilesOf } from './steps-ahead';
 import type { DistanceId } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
@@ -127,6 +127,7 @@ export interface SoundApi {
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
   footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number): void;
+  townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void;
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
@@ -508,6 +509,16 @@ function footsteps(
   }
 }
 
+function townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void {
+  if (!context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
+  const how = townStepLevel(heard);
+  if (!how) return;
+  const voice = stepVoiceAt(ground, restored, x, y);
+  if (voice === 'none') return;
+  const seed = Number.parseInt(hashText(id).slice(-8), 16) + foot;
+  playStep(context, graph.effects, voice, seed, false, context.currentTime, { id, race: 'core/human', ...how }, stepRecording(voice));
+}
+
 function boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void {
   if (!contacts.length || !context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -725,6 +736,7 @@ export const sound: SoundApi = {
   prepareSignCreaks,
   signCreak,
   footsteps,
+  townStep,
   boards,
   ambience,
   bed,

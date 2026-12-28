@@ -33,11 +33,11 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
       });
       return self;
     };
-    const room = new HouseRoom({ textures: { get: () => ({ has: () => true }) }, add: { image } } as unknown as Phaser.Scene, d, 1);
+    const room = new HouseRoom({ textures: { get: () => ({ has: () => true }), exists: () => false, createCanvas: (_k: string, w: number, h: number) => ({ getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() { /* kept nowhere */ } }), refresh() { /* no card */ } }) }, add: { image } } as unknown as Phaser.Scene, d, 1);
     const of = (frame: string) => made.find((m) => m.frame === frame)!;
     return { room, made, of };
   };
-  const look = (sun: number, veil: number): WindowLook => ({ glass: 0x8090a0, veil, veilTint: 0x405060, drops: 8, dropTint: 0, sun });
+  const look = (sun: number, veil: number): WindowLook => ({ glass: 0x8090a0, veil, veilTint: 0x405060, drops: 8, dropTint: 0, mist: 0, mistTint: 0, sun });
 
   const rgb = (tint: number): number[] => [16, 8, 0].map((n) => ((tint >> n) & 255) / 255);
   /** the mean of a place of the room's picture (art px, a box), as the night's shade and a stroke leave it; `pane`: the glass itself, under the same two */

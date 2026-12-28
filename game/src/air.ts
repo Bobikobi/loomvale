@@ -252,6 +252,12 @@ export function moonFace(dateMs: number): number {
   return (1 - Math.cos((2 * Math.PI * age) / MONTH_MS)) / 2;
 }
 
+/** The warmth of the air, -1 to 1: the sun brings it, less through a deck, and the rain takes some. */
+export const warmOf = (card: Pick<AirCard, 'warm.day'>, sun: number, light: number, rain: number): number => clamp(-0.3 + card['warm.day'] * sun * (0.4 + 0.6 * light) - 0.25 * rain, -1, 1);
+
+/** How cold it is against a window, 0 to 1, from the air's warmth and its season: whole on a wet winter's night, little of it at a winter's noon, and none on any summer's night. */
+export const coldOf = (warm: number, season: number): number => ramp(0.35 * Math.cos((season * Math.PI) / 2) - warm, 0.2, 0.6);
+
 /** The air at a moment. Every number is 0 to 1 unless its line says otherwise. */
 export interface Air {
   /** the sun's height, 0 below the rim */
@@ -370,7 +376,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.charge = charge;
   out.gloom = gloomOf(charge);
   out.wet = wet;
-  out.warm = clamp(-0.3 + card['warm.day'] * sun * (0.4 + 0.6 * light) - 0.25 * rain, -1, 1);
+  out.warm = warmOf(card, sun, light, rain);
   out.moon = moonFace(dateMs) * (1 - ramp(sun, 0, 0.15)) * (1 - cloud);
   out.light = light;
   out.dark = night + (1 - night / Math.max(0.001, card['night.dark'])) * dim;

@@ -184,6 +184,8 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** Impact material when the drawing names one. */
+  material?: 'wood' | 'stone';
   /** On the first circle of a small plant's foot: the x of its last one, in the same row. A walk that would meet that foot leans aside a little before (`leanAside`). */
   lean?: number;
   /** the row the piece it belongs to sorts by, art px (its tile's lower edge, for a tree to fell its drawn foot), for a kit piece; a painted thing has it where its line names one, and a painted trunk at its drawn foot (painted-blocks.ts `front`, `trunkRow`) */
