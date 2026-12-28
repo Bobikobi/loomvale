@@ -102,8 +102,8 @@ describe('the tool in her hand', () => {
     const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
       slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER, art: ART,
     }) as unknown as { layers(f: unknown): void; cuts(f: unknown): void };
-    const step = (held: boolean, n = 1, ax = FEET.ax): void => {
-      const f = { time: 0, figure: { ...FEET, ax, h: 40, depth: HER }, movers: [], ...(held ? { tool: AXE } : {}) };
+    const step = (held: boolean, n = 1, ax = FEET.ax, depth = HER): void => {
+      const f = { time: 0, figure: { ...FEET, ax, h: 40, depth }, movers: [], ...(held ? { tool: AXE } : {}) };
       for (let k = 0; k < n; k++) { grass.layers(f); grass.cuts(f); }
     };
     const depthOf = (p: unknown): number => (p as { sheet: Sheet }).sheet.layer.depth;
@@ -165,6 +165,16 @@ describe('the tool in her hand', () => {
     expect(m.makes()).toBe(true);
     m.step(false, 20);
     expect(m.makes()).toBe(false);
+  });
+
+  it('waits until her depth stands still when she steps to the work', () => {
+    const m = made();
+    m.step(false);
+    m.makes();
+    for (let k = 0; k < 30; k++) m.step(true, 1, FEET.ax, HER - 3 + k / 10);
+    expect(m.makes()).toBe(false);
+    m.step(true, 5);
+    expect(m.makes()).toBe(true);
   });
 });
 

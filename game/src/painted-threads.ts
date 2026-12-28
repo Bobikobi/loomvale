@@ -446,6 +446,8 @@ export class PaintedThreads {
   private held?: { ax: number; ay: number; depth: number };
   /** the pictures in a row in which the tool in her hand was not what the layers were made for */
   private heldFor = 0;
+  /** her depth in the last picture with a tool in her hand */
+  private heldSeen?: number;
   private shadeSeen = -1;
   private shadeAt = -1e9;
   /** the retints so far: a kept chunk tinted before the last one is tinted again when it is taken */
@@ -1014,8 +1016,10 @@ export class PaintedThreads {
   /** The front layers are asked for again when a tool comes into her hand and when it leaves it. By her depth alone: a swing moves her drawn feet, and asks for nothing. */
   private hold(frame: ThreadFrame): void {
     const f = frame.tool ? frame.figure : undefined;
-    if (f?.depth === this.held?.depth) this.heldFor = 0;
-    else if (++this.heldFor > HELD_WAIT) {
+    // while her depth moves (she steps to the work, or is pushed) the wait begins again
+    if (f?.depth === this.held?.depth || f?.depth !== this.heldSeen) this.heldFor = 0;
+    this.heldSeen = f?.depth;
+    if (f?.depth !== this.held?.depth && ++this.heldFor > HELD_WAIT) {
       this.heldFor = 0;
       this.held = f && { ax: f.ax, ay: f.ay, depth: f.depth };
       this.dirty = true;
