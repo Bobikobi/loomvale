@@ -18,6 +18,7 @@ import { assembleCore, formatIssues, runCheck, runRepoCheck } from './check';
 import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
+import { edgeCopies } from './kit/own-edge';
 import { buildCast, type CastSprite } from './kit/cast-scale';
 import { familyOf } from '../../game/src/nodedrawing';
 import { formatMaking, makingReport } from './making';
@@ -110,6 +111,8 @@ switch (command) {
     for (const [kitId, kit] of Object.entries(result.assembled.kits)) {
       cpSync(kit.dir, join(kitOut, kitId), { recursive: true, filter: (src) => !src.endsWith('.json') });
     }
+    // the things on the ground wear a thin edge of their own colour, made on the copies before anything reads them (tools/src/kit/own-edge.ts)
+    const edged = edgeCopies(b.sprites, join(REPO_ROOT, 'game', 'public'));
     // the boot's sprites in a few sheets beside the loose files (tools/src/kit/atlas.ts)
     const publicDir = join(REPO_ROOT, 'game', 'public');
     const atlas = writeAtlas(b.sprites, publicDir);
@@ -118,6 +121,7 @@ switch (command) {
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir, (ref) => familyOf(b, ref));
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
+    console.log(`own edge: ${edged.pixels} line pixels in ${edged.pictures} pictures`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);
     console.log(`cast scale: ${cast.report.sprites} sprites at their native sheets, ${Object.keys(cast.report.cut).length} hand-cut`);
     // the painted lands' pictures beside the page, each verified against its manifest (tools/src/painted-store.ts); a byte that does not match stops the bundle
@@ -232,6 +236,7 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '- A falling tree, its break: built from recordings by [Department64](https://freesound.org/people/Department64/sounds/95264/), [Bini_trns](https://freesound.org/people/Bini_trns/sounds/354104/) and [Diramus](https://freesound.org/people/Diramus/sounds/351422/) - CC0 1.0.',
     '- A falling tree, its landing: cut, mixed, its level set, from [Thud-dry](https://freesound.org/people/juskiddink/sounds/108617/) by juskiddink and [Falling logs 01](https://freesound.org/people/Jagadamba/sounds/258042/) by Jagadamba - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); and from the USC Sound Effect Archive ([falling trees](https://archive.org/details/Red_Library_Nature_Rain), [a falling structure](https://archive.org/details/Red_Library_Crashes), [tree crashes](https://archive.org/details/GOLD_TAPE_26_Crashes)), maker unknown - CC0 1.0.',
     '- The shovel: built from a thump on soil by [kessir](https://freesound.org/people/kessir/sounds/386007/) and steps on gravel by [monte32](https://freesound.org/people/monte32/sounds/353799/) - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- Doors and clothes: cut from recordings by [Hotlavaman](https://freesound.org/people/Hotlavaman/sounds/108671/), [peridactyloptrix](https://freesound.org/people/peridactyloptrix/sounds/195849/), [j1987](https://freesound.org/people/j1987/sounds/72676/), [jameswrowles](https://freesound.org/people/jameswrowles/sounds/323553/), [evsecrets](https://freesound.org/people/evsecrets/sounds/337153/) and [Ryding](https://freesound.org/people/Ryding/sounds/97171/) - CC0 1.0.',
     '- The wolf: its warning cut, faded, its level set, from [Audio S3 (large dog, food guarding), PLoS ONE 5(12): e15175](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0015175) by Tamás Faragó, Péter Pongrácz, Ádám Miklósi, Ludwig Huber, Zsófia Virányi and Friederike Range - [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/); its howl from [Howl_Echo](https://freesound.org/people/taure/sounds/380156/) by taure and [dog howling](https://freesound.org/people/simcotter/sounds/115357/) by simcotter, its snarl from dogs by [klangfabrik](https://freesound.org/people/klangfabrik/sounds/434049/), [vollkornbrot](https://freesound.org/people/vollkornbrot/sounds/256646/), [strongbot](https://freesound.org/people/strongbot/sounds/341090/) and [ThaisMontanariCabral](https://freesound.org/people/ThaisMontanariCabral/sounds/266394/) - CC0 1.0.',
     '- The animals, each cut, faded, its level set: crows from [Carrion Crows](https://freesound.org/people/Benboncan/sounds/96950/) by Benboncan and [crows](https://freesound.org/people/soundbytez/sounds/108766/) by soundbytez, sparrows from [sparrows.in.the.open](https://freesound.org/people/dobroide/sounds/4221/) by dobroide and [sparrows](https://freesound.org/people/ERH/sounds/30338/) by ERH, a fawn from [young roe deer](https://archive.org/details/aporee_51253_58493) by david m, a cat from [catpurr_hatzebi](https://freesound.org/people/arndklotz/sounds/42959/) by arndklotz - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); crows by [cfrooos](https://freesound.org/people/cfrooos/sounds/181088/), [16coreyn](https://freesound.org/people/16coreyn/sounds/389609/) and [trouxel](https://freesound.org/people/trouxel/sounds/250094/), and a hare from a rabbit by [kessir](https://freesound.org/people/kessir/sounds/386007/) - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '- The voices of the land: owls by [nigelcoop](https://freesound.org/people/nigelcoop/sounds/72718/), [Anthousai](https://freesound.org/people/Anthousai/sounds/398734/) and [howebzar](https://freesound.org/people/howebzar/sounds/415153/); songbirds by [urupin](https://freesound.org/people/urupin/sounds/122618/), [mariona sagarra](https://freesound.org/people/mariona%20sagarra/sounds/394780/) and [swiftoid](https://freesound.org/people/swiftoid/sounds/182501/); frogs by [kayceemixer](https://freesound.org/people/kayceemixer/sounds/251495/) and [olliehahn12](https://freesound.org/people/olliehahn12/sounds/262001/); crickets by [kvgarlic](https://freesound.org/people/kvgarlic/sounds/134772/) and [alyceobvious](https://freesound.org/people/alyceobvious/sounds/112339/) - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',

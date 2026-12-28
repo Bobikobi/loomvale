@@ -79,7 +79,7 @@ test('the scene lays every prop a body can cross at that depth, by the name it r
   app.bundle = bundle;
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { ...bundle, map: { ...bundle.map, props: crossed } }, signBoards: new SignBoards(), noCast: new Set(), hazards: [], cycles: [], lampPosts: [],
-    signs: new Map(), notes: new Map(), searches: new Map(), litBy: new Map(), fireAt: new Map(), tops: new Map(),
+    signs: new Map(), notes: new Map(), searches: new Map(), litBy: new Map(), fireAt: new Map(), tops: new Map(), impactProps: new Map(),
     drawnCreature: () => undefined, addLamp: () => undefined,
     add: { image: () => thing(), sprite: next },
     standing: next,

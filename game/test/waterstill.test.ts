@@ -274,7 +274,8 @@ describe('the outline at the waterline', () => {
     expect(STILL_FS).toContain(`bool rim = fd.a >= 0.5 ? fd.b * 255.0 / 4.0 < ${RIM.toFixed(1)}`);
     expect(STILL_FS).toContain('if (rim) {');
     expect(STILL_FS).toContain('float wk = bspline(kx, ff.x) * bspline(ky, ff.y);');
-    expect(STILL_FS).toContain('if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+    // half the coverage, but for the stone of what hangs over the water, where the plate's own pixels end it (water-overhang.ts)
+    expect(STILL_FS).toContain('if (cov < 0.5 && (cov < 0.05 || texture2D(uBody, uvA).b < 0.5)) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
     expect(STILL_FS).toContain('} else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
   });
 

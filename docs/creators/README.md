@@ -203,7 +203,25 @@ Run `pnpm check`. It passes with the core's reed picture, and a warning says tha
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
 ```
 
-Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`. Then paint the dark edge every sprite wears, and check again:
+A picture you drew at 64x64 needs no enlarging: the importer keeps it pixel for pixel, and takes a plain background off. A larger picture, from an AI tool or enlarged, is brought down to the grid; put it on a plain white or magenta background, as a dark edge on a clear one can be lost. The importer prints what it took yours for when that was not certain; `--blocks=1` says it is drawn at its own size, `--blocks=8` that it is enlarged and each of its blocks is 8 pixels wide.
+
+Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`.
+
+Every drawing also says what it sounds like, in `content/kit/<your-handle>/sounds.json` ([SOUNDS.md](SOUNDS.md)). This one is ready to use:
+
+```json
+{
+  "$schema": "../../../schema/json/sounds.schema.json",
+  "format": 1,
+  "type": "sounds",
+  "id": "<your-handle>/sounds",
+  "title": "What the whistle sounds like",
+  "creator": "<your-handle>",
+  "sounds": { "items/reed-whistle": { "acted": "sfx:pickup", "falls": "sfx:drop" } }
+}
+```
+
+Then paint the dark edge every sprite wears, and check again:
 
 ```bash
 pnpm kit:ink content/kit/<your-handle>
@@ -405,7 +423,7 @@ Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next 
 - A picture that is a light says so in its kit entry: `"emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }]` puts a lamp in the night pool wherever the sprite stands (`at` is the light on the glass and `foot` the row its pool falls on, in pixels of the frame). Where a prop's own pixels glow (a flame, a lit glass, drawn in the core `fire` ramp), `pnpm kit:emissive <sprite name>` writes the mask `<name>_e.png` beside it. A piece with a mask keeps its own colours at night as a whole, so give one to a thing that is a light (a lamp, a flame), not to a house with one lit window.
 - A generated sprite may name where it came from: `"source": {"spec": "tools/kit-gen/<spec>.json", "manifest": "<path>/manifest.jsonl:<line>"}`.
 - Only the 32 colors of the core palette, and every pixel fully clear or fully solid.
-- Every sprite at density 4, except ground tiles and animals, wears a one-pixel edge of the ink colour `#1b1a2e`. `pnpm kit:ink content/kit/<your-handle>` paints it onto your own sprites; always name your folder: with none it stops and changes nothing.
+- Every sprite at density 4, except ground tiles and animals, wears a one-pixel edge of the ink colour `#1b1a2e`. `pnpm kit:ink content/kit/<your-handle>` paints it onto your own sprites; always name your folder: with none it stops and changes nothing. In the game a prop or an item wears that edge as one thin line of its own colour; `pnpm bundle` makes it and your file is not touched, so draw the ink line as before, one pixel wide.
 - How the world looks (grounds, light and shadow, height): [docs/design/STYLE.md](../design/STYLE.md). Never draw a shadow into a sprite; the game casts it.
 - AI images are welcome. Run any image through the importer and it snaps to the grid and the palette: `pnpm kit:import my-plum.png content/kit/<your-handle>/items/plum.png 64 64`.
 - Frames, sheets and a prompt-to-sprite path: the `um` tool of universal-modder (free sprite commands; the drawing recipes on your own fal.ai key). The recipe and its limits: [docs/design/ASSET_PATH.md](../design/ASSET_PATH.md) section 2. List it in `ai_tools` like any other tool.

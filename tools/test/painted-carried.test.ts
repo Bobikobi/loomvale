@@ -23,7 +23,7 @@ const sheets = readdirSync(join(KIT, 'chars')).filter((f) => f.endsWith('.png') 
 
 const stone = load('items/stone.png');
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
-const tones = carriedTones(stone.px, recolour(stone.px, stone.w, stone.h, 'stone', set).data)!;
+const tones = carriedTones(stone.px, recolour(stone.px, stone.w, stone.h, 'stone', set).data, stone.w)!;
 
 /** Each sheet as its boxes were read off it: the picture's own hash (its pixels), and how many grey pixels the figure keeps (her clothes; the skeleton wears none). */
 const READ: Readonly<Record<string, readonly [string, number]>> = {

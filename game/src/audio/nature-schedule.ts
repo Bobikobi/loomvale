@@ -1,10 +1,17 @@
+import type { Area } from './areas';
 import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
+import { FULL_RAIN } from '../air';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
-/** The birds in the trees, and how far each carries. A kind sings once it has an approved recording (recorded.ts `VOICES`). */
+/** The birds in the trees, and the row that says how far each carries and in which areas it lives. A kind sings once it has an approved recording (recorded.ts `VOICES`); an area where none has is still. */
 export const BIRD_ROW = { songbird: 'songbird', dove: 'dove', woodpecker: 'woodpecker' } as const satisfies Record<string, DistanceId>;
 export type Bird = keyof typeof BIRD_ROW;
+/** Whether what sounds by this row lives in the area. */
+export const livesIn = (id: DistanceId, area: Area | undefined): boolean => {
+  const { areas }: SoundRow = DISTANCES[id];
+  return area !== undefined && (areas === undefined || areas.includes(area));
+};
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
@@ -20,6 +27,12 @@ export const WOLF_GONE_MS = 4_000;
 /** The night's voices fall silent in about 1 s and come back in about 2.5 s (three time constants each). */
 export const HUSH_FADE = 0.35;
 export const RETURN_FADE = 0.8;
+/** After the sound of a near blow the night is silent for so long, in ms; then one voice dares, and so much later the rest. */
+export const BLOW_SILENT_MS = 8_000;
+export const BLOW_FIRST_MS = 8_000;
+/** A pouring rain, in which the crickets and the owl rest and the frogs go on: from this much of the drawn rain (rain-scale.ts) until it is under the second, so a rain that wavers switches nothing. */
+export const POUR_FROM = 0.6 / FULL_RAIN;
+export const POUR_UNDER = 0.5 / FULL_RAIN;
 /** A smaller move than this between two looks, in tiles, is no step. */
 const STEP = 0.05;
 
@@ -32,6 +45,8 @@ export interface NearbyGround {
 export interface Spot {
   x: number;
   y: number;
+  /** the area it stands in, for a tree: which birds live there */
+  area?: Area;
 }
 
 export interface NatureFrame {
@@ -54,27 +69,57 @@ export interface NatureFrame {
 
 /**
  * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
- * and a wolf near hushes everything that calls at night. Sound only: the wolf's eyes are its visible twin (G27).
+ * a wolf near hushes everything that calls at night, a near blow of thunder does too until one voice dares and then the rest,
+ * and in a pouring rain the crickets and the owl rest. Sound only: the wolf's eyes are its visible twin (G27).
  */
 export class NightHush {
   private at: readonly [number, number] | undefined;
   private frogsUntil = -Infinity;
   private wolfUntil = -Infinity;
+  /** when the sound of each near blow arrives */
+  private blows: number[] = [];
+  private pouring = false;
 
   /** Forgets what it saw: after a loaded save or a jump of the clock she has taken no step yet. */
   reset(): void {
     this.at = undefined;
     this.frogsUntil = -Infinity;
     this.wolfUntil = -Infinity;
+    this.blows = [];
+    this.pouring = false;
   }
 
-  look(frame: NatureFrame): { frogs: boolean; wolf: boolean } {
+  /** The sound of a near blow arrives at `tick`. */
+  blow(tick: number): void {
+    this.blows.push(tick);
+  }
+
+  /** The thunder still on its way after `tick` will not be heard. */
+  dropBlows(tick: number): void {
+    this.blows = this.blows.filter((at) => at <= tick);
+  }
+
+  /** `rain`: as it is answered (air.ts `rainAnswer`). `wolf` holds them all; the others say which voice is silent. */
+  look(frame: NatureFrame, rain = 0): { frogs: boolean; crickets: boolean; owl: boolean; wolf: boolean } {
     const { at, tick } = frame;
     const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
     this.at = at;
     if (stepped && frame.water.distance < FROG_SHY) this.frogsUntil = tick + STILL_MS;
     if (frame.hunter < WOLF_NEAR) this.wolfUntil = tick + WOLF_GONE_MS;
-    return { frogs: tick < this.frogsUntil, wolf: tick < this.wolfUntil };
+    this.pouring = rain >= (this.pouring ? POUR_UNDER : POUR_FROM);
+    this.blows = this.blows.filter((blow) => tick < blow + BLOW_SILENT_MS + BLOW_FIRST_MS);
+    const since = this.blows.map((blow) => tick - blow).filter((ms) => ms >= 0);
+    const silent = since.some((ms) => ms < BLOW_SILENT_MS);
+    const daring = !silent && since.length > 0;
+    // the first to dare is heard by someone: the frogs where their water is near, else the crickets
+    const frogsFirst = daring && frogLevel(frame.minute, frame.water.distance) > 0;
+    const wolf = tick < this.wolfUntil;
+    return {
+      frogs: tick < this.frogsUntil || silent || (daring && !frogsFirst),
+      crickets: wolf || silent || frogsFirst || this.pouring,
+      owl: wolf || silent || daring || this.pouring,
+      wolf,
+    };
   }
 }
 

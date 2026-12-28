@@ -62,9 +62,11 @@ describe('the shop room is laid out for the sheets as drawn', () => {
 
   test('every core shop with a room has a keeper whose rows are written down', () => {
     const shops = bundle.shops as unknown as Record<string, { interior?: string }>;
-    const keepers = Object.values(bundle.npcs as unknown as Record<string, { shop?: string; sprite: string }>).filter((n) => n.shop && shops[n.shop]?.interior);
+    // Only core keepers need recorded rows because contributor sprites use their own sheet size.
+    const keepers = Object.entries(bundle.npcs as unknown as Record<string, { shop?: string; sprite: string }>)
+      .filter(([id, n]) => id.startsWith('core/') && n.shop && shops[n.shop]?.interior);
     expect(keepers.length).toBeGreaterThan(0);
-    for (const n of keepers) expect(Object.keys(KEEPER_ROWS)).toContain(n.sprite);
+    for (const [, n] of keepers) expect(Object.keys(KEEPER_ROWS)).toContain(n.sprite);
   });
 
   test('on the pixel ground nothing was reduced and nothing is loaded', () => {

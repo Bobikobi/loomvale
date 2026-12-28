@@ -72,7 +72,8 @@ export class Singers {
   private seed: number | undefined;
   private grounds: Ground[] = [];
 
-  constructor(private readonly card: SingerCard, private readonly draw: () => number = Math.random) {}
+  /** `lives`: whether a bird of this kind is at home in a tree; the others are left out as the trees are shared out. */
+  constructor(private readonly card: SingerCard, private readonly draw: () => number = Math.random, private readonly lives: (tree: Spot) => boolean = () => true) {}
 
   /** A load, a jump of the clock, or the end of their hours: every bird waits afresh. The trees they sing from stay the clock's. */
   reset(): void {
@@ -112,6 +113,7 @@ export class Singers {
     this.seed = seed;
     const grounds = new Map<number, Ground>();
     for (const tree of trees) {
+      if (!this.lives(tree)) continue;
       const id = Math.floor(tree.y / this.card.ground) * 4_096 + Math.floor(tree.x / this.card.ground);
       let g = grounds.get(id);
       if (!g) grounds.set(id, (g = { id, trees: [], spell: undefined, singer: { tree, kind: 0 }, wake: 1, wait: undefined }));

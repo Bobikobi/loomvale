@@ -62,6 +62,13 @@ describe('a clip that is about something else than the walk in it', () => {
     expect(problems(mist())).toEqual([]);
   });
 
+  test('a carry is not about something else when its words are the carry; a walk past a carried torch may be', () => {
+    const about = 'carrying the large stone';
+    expect(problems({ ...mist(about), body: 'figure-carry' })).toEqual(expect.arrayContaining([expect.stringContaining('names a gait')]));
+    expect(problems({ ...mist(), body: 'figure-carry' }).join()).not.toContain('names a gait');
+    expect(problems(mist('the light of the torch she is carrying')).join()).not.toContain('names a gait');
+  });
+
   test('never passes alone: the clip itself is not the one beside it', () => {
     expect(checkSubject(mist(), join(root, 'clips/day-today.mp4'), root, 'figure-walk', 'develop').value).toMatchObject({ problems: ['compare.beside is the clip itself'] });
     // nor is a copy of it
