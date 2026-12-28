@@ -37,7 +37,7 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
-  /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no fade, no halo, and `across` is only what that is at the game's own zoom */
+  /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no soft edge, no halo, and `across` is only what that is at the game's own zoom */
   pixel?: boolean;
   /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
   ring?: number;
@@ -87,8 +87,8 @@ const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
 /**
- * The side of a speck of the day's air in canvas pixels, the smallest the screen can draw (the owner, 28.12: "the white circles are too big, they must be the smallest possible"). At 8 screen px with a
- * soft edge they read as white circles floating in the air. Two is the most it may be; a test holds every speck drawn by day to it.
+ * The side of a speck of the day's air in canvas pixels, the smallest the screen can draw (the owner's order of 28.12: at 8 screen px
+ * with a soft edge they read as white circles floating in the air). Two is the most it may be; a test holds every speck drawn by day to it.
  */
 export const SPECK_PX = 1;
 const SPECK: Glow = { across: SPECK_PX / PAINTED_SCREEN_PX_PER_ART_PX, core: 1, ink: [PAPER, CREAM], add: false, pixel: true };
@@ -109,7 +109,7 @@ export const MOTE: AirSpec = {
 };
 
 /**
- * The soft specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
+ * The specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
  * strong, sorted by the tile row so they draw together. They are born where light falls and drift to where light falls (bothEndsLit), none in a piece's, a crown's or a cloud's shade, as in that picture.
  */
 export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };

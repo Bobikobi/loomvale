@@ -576,8 +576,8 @@ export class PaintedAir {
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
     const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
-    // a speck keeps its canvas pixels whatever the camera's zoom; under the D frame the drawing has `scale` pixels to a canvas pixel
-    const speck = spec.glow.pixel ? (SPECK_PX * frameNow().scale) / this.scene.cameras.main.zoom : 0;
+    // a speck keeps its pixels whatever the camera's zoom. Under the D frame the drawing has `scale` pixels to a canvas pixel: whole drawing pixels, never more than the speck's canvas pixels, so it does not change size as it moves
+    const speck = spec.glow.pixel ? Math.max(1, Math.floor(SPECK_PX * frameNow().scale)) / this.scene.cameras.main.zoom : 0;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -588,7 +588,7 @@ export class PaintedAir {
       }
       if (!img) {
         img = imgs[i] = this.scene.add.image(0, 0, spec.key);
-        // a medium moves by the screen's pixels: never rounded to a coarser grid; a speck's corners are put on whole pixels, so it covers exactly its own
+        // a medium moves by the screen's pixels: never rounded to a coarser grid; a speck's corners are put on whole pixels, so its size holds
         img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
