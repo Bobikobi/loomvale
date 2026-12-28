@@ -11,6 +11,7 @@ import { describe, expect, test } from 'vitest';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { bodyGroundOf } from '../src/body-ground';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, clearedPieces, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, Walker, boxFree, canEnter } from '../src/walking';
@@ -94,12 +95,15 @@ function drawnWithout(left: ReadonlySet<string>): Uint8Array {
 }
 
 /** The ground about the arch with this much gone from each end. */
-function ground(gone: [number, number]) {
-  const player = { ...newcomer.player, restored: ['core/old-bridge'], ...(gone[0] + gone[1] > 0 ? { quarried: { [WAY]: gone } } : {}) };
+function ground(gone: [number, number], whole = false) {
+  const player = { ...newcomer.player, restored: ['core/old-bridge', ...(whole ? [WAY] : [])], ...(gone[0] + gone[1] > 0 ? { quarried: { [WAY]: gone } } : {}) };
   const state = { ...newcomer, player };
   const walkable = makeWalkable(b, true);
   const s = { tick: 0, pos: [23, 12] as [number, number], state };
-  const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), s, x, y, from, true);
+  const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), s, x, y, from, true);
+  // what the game's walk is held to (world.ts bodyWalk): the map's rule with the bare ground her body alone walks on
+  const bare = bodyGroundOf(b, walkable, undefined, () => player);
+  const open: Open = (x, y, from) => bare.open(land, x, y, from);
   const lines = standingBlocks(blocks, clearedKeys(b.restores, player))!;
   const all = kitFeetOf(b, footIn, {}, feet)({ tick: 0, state } as never, landDiscs(1, OY)(lines, [scene, () => scene.feet], [trees, () => trees]));
   const discs = all.filter((d) => d.x > 1200 && d.x < 1800 && d.y > 600 && d.y < 1300);
@@ -111,7 +115,7 @@ function ground(gone: [number, number]) {
     [w.x, w.y] = [x, y];
     return w;
   };
-  return { open, discs, body, player, walkable, gone: new Set(clearedPieces(blocks, clearedKeys(b.restores, player))), free: (x: number, y: number) => boxFree(x, y, open, discs), lines: lines.lines, stand: lines.lines.filter((l) => l.until?.startsWith(`${WAY}#`)) };
+  return { open, discs, body, player, walkable, gone: new Set(clearedPieces(blocks, clearedKeys(b.restores, player))), free: (x: number, y: number) => boxFree(x, y, land, discs), bare, lines: lines.lines, stand: lines.lines.filter((l) => l.until?.startsWith(`${WAY}#`)) };
 }
 
 const STATES = Array.from({ length: stages.length }, (_, first) => Array.from({ length: stages.length - first }, (_, last): [number, number] => [first, last])).flat();
@@ -204,6 +208,38 @@ describe.each(STATES)('%i gone from the north and %i from the south', (first, la
     console.log(`STOPS ${from} ${first}/${last} ${Object.entries(worst).map(([id, { px, at }]) => `${id} ${px.toFixed(1)} at ${at}`).join(' | ')}`);
     expect(Object.entries(worst).filter(([, { px }]) => px > FAR).map(([id, { px, at }]) => `${id}: ${px.toFixed(1)} px at ${at}`)).toEqual([]);
   });
+});
+
+// 24,15 is bare ground her body walks on from the east while the map shuts it (body-ground.json); its own stones gone, it is a tile of the way like the others
+describe.each([['the last thing on it has gone', [0, 1], false], ['the way is open', [0, 0], true]] as [string, [number, number], boolean][])('24,15 once %s', (_, gone, whole) => {
+  const g = ground(gone, whole);
+  const T: Tile = [24, 15];
+  const sides: [string, P, P, Tile][] = [['south', [1568, 1120], [0, -1], [24, 17]], ['east', [1608, 968], [-1, 0], [25, 15]], ...(whole ? [['north', [1568, 950], [0, 1], [24, 14]], ['west', [1504, 1000], [1, 0], [23, 15]]] as [string, P, P, Tile][] : [])];
+
+  test.each(sides)('she walks on it from the %s and is told on it, one tile at a time', (_side, at, dir, from) => {
+    expect(g.free(at[0], at[1]), 'the start stands free').toBe(true);
+    const w = g.body(at[0], at[1]);
+    let told: Tile = from;
+    for (let f = 0; f < 90 && !(told[0] === T[0] && told[1] === T[1]); f++) {
+      w.frame(dir, 1000 / 60, PACE, g.open, g.discs);
+      for (const t of g.bare.told(w.x, w.y, told)) {
+        expect(g.walkable(t[0], t[1], g.player), `${t} is open to the kernel`).toBe(true);
+        told = [t[0], t[1]];
+      }
+    }
+    expect(told).toEqual(T);
+  });
+
+  test('told on the east side while its stones leave, she is told on it at her next step and is not moved', () => {
+    expect(g.bare.holds(24, 15, [25, 15])).toBe(true);
+    expect(g.bare.told(1590, 1000, [25, 15])).toEqual([T]);
+  });
+});
+
+test('24,15 with its stones standing is met from the east alone', () => {
+  const g = ground([3, 0]);
+  expect(g.open(24, 15, [25, 15])).toBe(true);
+  for (const from of [[24, 14], [24, 16], [23, 15]] as Tile[]) expect(g.open(24, 15, from), `${from}`).toBe(false);
 });
 
 test('one thing leaves: its own feet go, and every other foot of the land is the same object as before', () => {

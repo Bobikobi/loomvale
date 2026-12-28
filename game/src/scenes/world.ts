@@ -1103,7 +1103,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
-    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
+    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround, undefined, () => this.session?.state.player) : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
