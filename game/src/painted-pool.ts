@@ -167,7 +167,7 @@ export interface PoolCaster {
   post?: boolean;
   /** a thing of the painting that is built or lies there, no plant: it takes the pool's light whole, as the ground and the walls do (light.ts CASTER_LIGHT.built); left out, a living body's share */
   built?: boolean;
-  /** A painted heap keeps its contact shade in the held lantern's pool. */
+  /** a painted heap: it throws no shadow from a light in the hand (her-shadow.ts herSuns) */
   heap?: boolean;
   /** a tree on spread roots: its shadow starts from an oval foot; left out, from its whole foot, so a straight front keeps its corners dark (pool-casters.ts herShade `oval`) */
   roots?: boolean;
@@ -805,7 +805,6 @@ export class PaintedPool {
     const wide = cs.view.bw * ART;
     const small = wide < HER_SHADOW.depth && !cs.built;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
-    // A painted heap has a broad base on several rows. Projecting its whole cut from one foot lays a false ledge over the ground near the held lantern.
     const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART, wide, cs.heap);
     return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', cs.rise ? -cs.rise : 0, cs.roots, small);
   }

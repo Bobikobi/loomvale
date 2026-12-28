@@ -80,7 +80,7 @@ export const HER_SHADOW = {
  * The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. Every other standing thing takes the same: given its `height` (world px,
  * feet to top), a shadow's length comes from the light's height (heightLength), and the lights she holds cast it too; without it, her table (`HER_SHADOW.length`), and her torch's length (HELD_TORCH.shadow).
  * `wide`: the thing's width in art px: a footprint is no deeper than the thing is wide, so a bush of 8 px lays no block of 10.
- * A heap keeps its contact shade under the held lantern, whose box cannot project all the heap's foot rows from a single point.
+ * `heap`: a heap throws none from a light in the hand and keeps its contact shade: it stands on many foot rows, and its cut thrown from one lies on the ground before it until HER_SHADOW.post drops it whole.
  */
 export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number, height?: number, wide: number = HER_SHADOW.depth, heap = false): HerSun[] {
   if (night <= 0) return [];
@@ -89,7 +89,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
   for (const [k, l] of lights.entries()) {
     // of what she holds, only the torch casts her own shadow (the owner, 14.12)
     const own = height === undefined && l.held === true;
-    if (l.radius <= 0 || (own && l.kind !== 'torch') || (heap && l.held && l.kind === 'lantern')) continue;
+    if (l.radius <= 0 || (own && l.kind !== 'torch')) continue;
     // hers from the torch is turned from her sole as the light was laid, so it turns with the hand and never with the sprite's anchor
     const [fx, fy] = own && l.hand ? l.hand.sole : [x, y];
     const dx = fx - l.x;
@@ -116,6 +116,8 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     if (alpha <= 0) continue;
     const [lo, hi] = HER_SHADOW.length;
     const from = lights[l.k]!;
+    // left out here and not above: the light in the hand still weakens the shadow a fire or a lamp throws off the heap
+    if (heap && from.held) continue;
     const up = from.hand ? from.hand.high / 4 : (from.high ?? NIGHT_LIGHT_HIGH);
     const length = height !== undefined ? heightLength(l.d, l.r, up, height) : from.held ? HELD_TORCH.shadow : Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10;
     if (length <= 0) continue;
