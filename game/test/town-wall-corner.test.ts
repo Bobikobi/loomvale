@@ -311,20 +311,25 @@ describe('the town wall at its west corner', () => {
     const people: string[] = [];
     // Pell's door, in the shop's front (18,6); the homes' doors are read from the townspeople
     const doors: (readonly [number, number])[] = [[18, 6]];
+    let coreDoors = doors.length;
     for (const { id, home } of Object.values(b.npcs)) {
       const at = npcTile(b, id);
       if (at && inIt(at)) {
         people.push(id);
         if (![[0, 1], [1, 0], [-1, 0], [0, -1]].some(([dx, dy]) => stood.has(String([at[0] + dx!, at[1] + dy!])))) missed.push(`${id} at ${at}`);
       }
-      if (home && inIt(home.door as [number, number])) doors.push([home.door[0], home.door[1]]);
+      if (home && inIt(home.door as [number, number])) {
+        doors.push([home.door[0], home.door[1]]);
+        if (id.startsWith('core/')) coreDoors++;
+      }
     }
     // up to the threshold: her box touches the door's own tile
     for (const [x, y] of doors) if ((stood.get(String([x, y + 1])) ?? Infinity) > GRID + 8) missed.push(`the door at ${x},${y}`);
     console.log(`${people.join(', ')} and ${doors.length} doors in the town, ${seen.size} places stood on`);
     expect(missed).toEqual([]);
-    expect(people.length).toBe(2);
-    expect(doors.length).toBe(2);
+    // Count the core town so contributors can add people and homes while every route is still checked.
+    expect(people.filter((id) => id.startsWith('core/'))).toHaveLength(2);
+    expect(coreDoors).toBe(2);
   });
 
   test('nobody walks into Maru: his tile is her body\'s ground, and his feet hold her on every side, a sole\'s width off his figure', () => {
