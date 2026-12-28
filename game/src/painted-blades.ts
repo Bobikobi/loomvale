@@ -228,6 +228,7 @@ export class PaintedBlades {
   /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
   private threads?: PaintedThreads;
   private readonly toolRect = new Phaser.Geom.Rectangle();
+  private readonly toolAt = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
@@ -918,12 +919,17 @@ export class PaintedBlades {
     if (this.sown) this.threadsStep(time, ft, near);
   }
 
-  /** The box of the tool in her hand, art px. */
+  /** The box of the tool in her hand, art px: one object, written again each picture. */
   private toolBox(): ThreadFrame['tool'] {
     const tool = this.host.tool?.();
     if (!tool) return undefined;
     const b = tool.getBounds(this.toolRect);
-    return { x0: (b.x - this.x) * this.art, y0: (b.y - this.y) * this.art, x1: (b.right - this.x) * this.art, y1: (b.bottom - this.y) * this.art };
+    const at = this.toolAt;
+    at.x0 = (b.x - this.x) * this.art;
+    at.y0 = (b.y - this.y) * this.art;
+    at.x1 = (b.right - this.x) * this.art;
+    at.y1 = (b.bottom - this.y) * this.art;
+    return at;
   }
 
   /** What the threads need to know of the walker, the creatures, the people and the logs. */

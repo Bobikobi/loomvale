@@ -36,6 +36,7 @@ import {
   spanOf,
   overHeld,
   toolCuts,
+  type ToolBox,
   stabLayers,
   threadEdge,
   tints,
@@ -120,7 +121,7 @@ export interface ThreadFrame {
   time: number;
   figure?: Body;
   /** the box of the tool in her hand, art px: no thread is laid over it but what stands before a thing before her */
-  tool?: { x0: number; y0: number; x1: number; y1: number };
+  tool?: ToolBox;
   /** the large creatures near the walker: they bend the grass too */
   bodies: readonly Body[];
   /** every creature round the walker, nearest first */
@@ -1304,7 +1305,7 @@ export class PaintedThreads {
       s.movers.fill(0);
       let n = 0;
       // the layer over her feet, drawn after her and so after the tool in her hand
-      if (!figure && frame.tool && frame.figure) for (const [ax, ay, hw, h] of toolCuts(frame.tool, frame.figure)) s.movers.set([this.x + ax / this.art, this.y + ay / this.art, hw / this.art, h / this.art], 4 * n++);
+      if (!figure && frame.tool && frame.figure) n = toolCuts(s.movers, frame.tool, frame.figure, this.x, this.y, this.art);
       for (const b of near) {
         if (n >= MAX_MOVERS) break;
         if (b.depth >= depth || (!figure && b === frame.figure)) continue;

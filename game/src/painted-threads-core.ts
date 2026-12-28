@@ -595,14 +595,27 @@ export function overHeld<T extends Window & { t: Pick<Seed, 'x' | 'y' | 'h'> }>(
 /** how far past a mover's half width the shader looks for a thread's root, art px (VERT_CUT in painted-threads.ts) */
 export const CUT_SIDE = 3;
 
+/** The box of the tool in her hand, art px. */
+export interface ToolBox { x0: number; y0: number; x1: number; y1: number }
+
 /**
- * The boxes (middle, lower edge, half width, height, art px, as the shader's movers) whose threads the layer over her feet leaves out while a tool is in her hand: every thread that can reach the tool, in the
- * columns beside her body alone. In her own columns the grass goes on covering her feet, and a tool is drawn behind her there.
+ * Writes into `movers` the boxes whose threads the layer over her feet leaves out while a tool is in her hand, and returns how many: every thread that can reach the tool, in the columns beside her body
+ * alone. In her own columns the grass goes on covering her feet, and a tool is drawn behind her there. Each is the shader's mover, in world px from the land's corner `x`, `y` (`art` art px a world px).
  */
-export function toolCuts(tool: { x0: number; y0: number; x1: number; y1: number }, body: { ax: number; hw: number }): [number, number, number, number][] {
+export function toolCuts(movers: Float32Array, tool: ToolBox, body: { ax: number; hw: number }, x: number, y: number, art: number): number {
   const foot = tool.y1 + topH();
-  const sides: [number, number][] = [[tool.x0, Math.min(tool.x1, body.ax - body.hw - CUT_SIDE)], [Math.max(tool.x0, body.ax + body.hw + CUT_SIDE), tool.x1]];
-  return sides.filter(([a, b]) => b > a).map(([a, b]) => [(a + b) / 2, foot, (b - a) / 2, foot - tool.y0]);
+  let n = 0;
+  for (let side = 0; side < 2; side++) {
+    const a = side ? Math.max(tool.x0, body.ax + body.hw + CUT_SIDE) : tool.x0;
+    const b = side ? tool.x1 : Math.min(tool.x1, body.ax - body.hw - CUT_SIDE);
+    if (b <= a) continue;
+    movers[4 * n] = x + (a + b) / 2 / art;
+    movers[4 * n + 1] = y + foot / art;
+    movers[4 * n + 2] = (b - a) / 2 / art;
+    movers[4 * n + 3] = (foot - tool.y0) / art;
+    n++;
+  }
+  return n;
 }
 
 /** The thread's lit column at its tip, from its foot's. */
