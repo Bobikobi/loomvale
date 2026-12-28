@@ -6248,9 +6248,9 @@ export class WorldScene extends Phaser.Scene {
     const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    // in fiftieths: under a hundredth of the panes' light a step
     const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
-    const misted = Math.round(this.air.misted(s, sunOf(lightRowsOf({ id: '' }), minute), seasonOf(date.at(s.tick)), this.skyForce !== null) * 50) / 50;
+    // in fiftieths: under a hundredth of the panes' light a step
+    const misted = Math.round(this.air.misted(s, sunOf(lightRowsOf({ id: '' }), minute), seasonOf(date.at(s.tick)), this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
     return { minute, night: nightAt(minute), misted, light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 

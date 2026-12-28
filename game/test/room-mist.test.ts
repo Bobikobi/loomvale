@@ -89,6 +89,30 @@ describe('what brings it', () => {
     expect(air.misted(dry, 0, WINTER, false)).toBe(0);
   });
 
+  test('a rain that ends on a spring night leaves its mist for most of an hour, as a winter one does', () => {
+    const air = new DayAir(b);
+    const D = b.params.day_length_ms;
+    const hour = D / 24;
+    let seen = 0;
+    for (let n = 0; n < 200 && seen < 5; n++) {
+      const spells = spellsOf({ word: 'rain', draw: kernel.worldSky(b, {}, 0, 0, n).draw }, card(), D);
+      const end = (x: (typeof spells)[number]) => x.first + x.onset + x.body;
+      // a strong one that ends in the dark, with none after it for two hours
+      const it = spells.find((x) => x.peak >= 900 && x.body > 2 * hour && sunOf(rows, minuteAt(end(x))) === 0 && spells.every((y) => y.first <= x.first || y.first > end(x) + 2 * hour));
+      if (!it) continue;
+      seen++;
+      const share = (after: number) => {
+        const s = under('rain', n * D + end(it) + after);
+        air.read(s);
+        return air.misted(s, 0, SPRING, false);
+      };
+      const during = share(-hour);
+      expect(share(-hour / 4), `day ${n}`).toBeGreaterThan(during * 0.45);
+      expect(share(hour)).toBe(0);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   test('a rain that is held for a still has it whole', () => {
     const air = new DayAir(b);
     const s = under('clear', 0);

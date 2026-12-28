@@ -71,18 +71,19 @@ export class DayAir {
   misted(s: UnderSky, sun: number, season: number, held: boolean): number {
     const card = this.airOf(this.region);
     if (this.word !== 'rain' || !card) return 0;
-    const cold = coldOf(warmOf(card, sun, this.now.light, this.now.rain), season);
-    if (cold <= 0) return 0;
-    if (held || !this.plan) return cold * rainAnswer(this.now.rain);
+    // each look weighs the cold its own rain brought: by the rain of this moment alone, a spring night's mist would go with the last drops and not over its hour
+    const wet = (rain: number) => coldOf(warmOf(card, sun, this.now.light, rain), season) * rainAnswer(rain);
+    if (wet(1) <= 0) return 0;
+    if (held || !this.plan) return wet(this.now.rain);
     const length = this.b.params.day_length_ms;
     const at = s.tick - this.plan.day * length;
     let fell = 0;
     for (let i = 0; i < LOOKS; i++) {
       this.before.rain = 0;
       rainNow(this.plan.spells, card, this.plan.draw, at - ((i + 0.5) / LOOKS) * (length / 24), length, this.before);
-      fell += rainAnswer(this.before.rain) / LOOKS;
+      fell += wet(this.before.rain) / LOOKS;
     }
-    return cold * fell;
+    return fell;
   }
 
   private moveRain(s: UnderSky, day: number): void {
