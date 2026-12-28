@@ -659,6 +659,10 @@ export class WorldScene extends Phaser.Scene {
   private cutout: Phaser.GameObjects.Sprite | undefined;
   private hazeCut: Phaser.GameObjects.Stencil | undefined;
   private workTool: WorkToolView | undefined;
+  /** The tool drawn in her hand now (painted-threads.ts keeps the grass off it). */
+  get heldTool(): Phaser.GameObjects.Sprite | undefined {
+    return this.workTool?.shown;
+  }
   /** where the cut ends while no lantern burns; with the lantern lit it runs on through the night and the glow */
   private uncut: Phaser.GameObjects.Stencil | undefined;
   /** the night outside the lantern's light, around a hole the size of the light */
