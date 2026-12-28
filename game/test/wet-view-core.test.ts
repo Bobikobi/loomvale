@@ -169,16 +169,13 @@ describe('each region keeps its own sky', () => {
 });
 
 describe('the ground pictures worked out in pieces', () => {
-  test('the pieces cover every row once, a few rows first when the program is new', () => {
+  test('the pieces cover every row once', () => {
     for (const height of [5, 896, 1000]) {
-      for (const fresh of [true, false]) {
-        const rows: number[] = [];
-        for (let row = 0; row < height; row += rows.at(-1)!) rows.push(bakeRows(height, row, fresh && row === 0));
-        expect(rows.reduce((a, b) => a + b, 0)).toBe(height);
-        expect(Math.min(...rows)).toBeGreaterThan(0);
-        expect(Math.max(...rows)).toBeLessThanOrEqual(224);
-        if (fresh) expect(rows[0]).toBeLessThanOrEqual(8);
-      }
+      const rows: number[] = [];
+      for (let row = 0; row < height; row += rows.at(-1)!) rows.push(bakeRows(height, row));
+      expect(rows.reduce((a, b) => a + b, 0)).toBe(height);
+      expect(Math.min(...rows)).toBeGreaterThan(0);
+      expect(Math.max(...rows)).toBeLessThanOrEqual(224);
     }
   });
 

@@ -88,8 +88,8 @@ const mod = (v: number): number => ((v % WET_TEX) + WET_TEX) % WET_TEX;
 
 /** The most rows of a unit's ground picture worked out in one frame: a quarter of a unit of 896, some 15 million readings of the painting. */
 export const BAKE_ROWS = 224;
-/** The rows worked out next, from `row`: a few in the frame that also builds the program, then BAKE_ROWS at a time to the end. */
-export const bakeRows = (height: number, row: number, first: boolean): number => Math.min(height - row, first ? 8 : BAKE_ROWS);
+/** The rows worked out next, from `row`: BAKE_ROWS at a time to the end. */
+export const bakeRows = (height: number, row: number): number => Math.min(height - row, BAKE_ROWS);
 
 /** What the window reads of a field: one `WetField`, or the land's regions together. */
 export type WetRead = Pick<WetField, 'rect' | 'wetness' | 'puddle' | 'revision' | 'changedSince'>;

@@ -58,6 +58,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
+import { WetTargets } from './painted-wet-ground';
 import { LOOK, PaintedWet, WET_KIT, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
@@ -1948,6 +1949,7 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     this.wet = undefined;
+    this.wetTargets = undefined;
     this.wetStones = undefined;
     this.wetKit.clear();
     this.wetSeen = -1;
@@ -5820,6 +5822,8 @@ export class PaintedMount {
   /** the wet ground (`?wet=1`, painted-wet.ts) */
   wetOn = false;
   private wet?: PaintedWet;
+  /** what the wet ground draws into, made with the first lit frame and kept to the land's end */
+  private wetTargets?: WetTargets;
   private wetForce?: { tick: number; strength: (day: number) => number };
 
   /** A picture rig's own clock and days of rain for the wet ground; undefined gives it back the game's. */
@@ -5896,6 +5900,7 @@ export class PaintedMount {
       w.b.params.day_length_ms,
       (day, x, y) => (this.wetForce ? wholeDay(this.wetForce.strength(day), w.b.params.day_length_ms) : undefined) ?? w.rainOn(day, tile(x, ox), tile(y, oy)),
       w.noCast,
+      (this.wetTargets ??= new WetTargets(w, this.tiles ? Math.max(...this.tiles.units.map((u) => u.w)) : this.scene.width)),
     );
     this.wet.pose = this.wetPose;
     const land = {

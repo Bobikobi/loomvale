@@ -5,13 +5,12 @@
  * The splashes and the prints share one small texture, so they batch. The mirror picture is made once and drawn again only when the pieces in it change, at most once in MIRROR_MS.
  */
 import * as Phaser from 'phaser';
-import { MIRROR, ROUND, groundHeights, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type MirrorCut, type Print, type Stander } from './puddle-core';
+import { ROUND, groundHeights, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type MirrorCut, type Print, type Stander } from './puddle-core';
 import { seeded } from './flicker';
 import { PATCH_ART } from './wet-view-core';
 
 const ART = 4;
 const MARKS_KEY = 'painted:puddle-marks';
-export const MIRROR_KEY = 'painted:puddle-mirror';
 /** texels an art px in the marks' texture */
 const TEXELS = 3;
 /** art px of a cell's side, and the splash's frames */
@@ -160,11 +159,14 @@ export class PuddleMirror {
   /** the lit windows in the picture: the middle and the half size of each, head down where the water shows it (art px), and how lit it is */
   readonly panes = new Float32Array(PANES * 4);
   readonly lit = new Float32Array(PANES);
-  private tex?: Phaser.Textures.DynamicTexture;
   private shown = '';
   private last = -Infinity;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  /** `tex`: its target, made with the land (painted-wet-ground.ts WetTargets) */
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly tex: Phaser.Textures.DynamicTexture | undefined,
+  ) {}
 
   get ready(): boolean {
     return !!this.tex && !!this.box && this.shown !== '';
@@ -176,17 +178,15 @@ export class PuddleMirror {
     this.last = -Infinity;
   }
 
-  /** `view`: patches, with a margin. Asked when the view or the water changed; draws only when the box or the pieces did. */
-  step(time: number, view: { x: number; y: number; w: number; h: number }, water: (x: number, y: number) => number, pieces: (box: MirrorBox) => Iterable<MirrorPiece>): void {
-    if (time - this.last < MIRROR_MS) return;
+  /** `view`: patches, with a margin. Asked when the view or the water changed; draws only when the box or the pieces did, and says so. */
+  step(time: number, view: { x: number; y: number; w: number; h: number }, water: (x: number, y: number) => number, pieces: (box: MirrorBox) => Iterable<MirrorPiece>): boolean {
+    if (time - this.last < MIRROR_MS) return false;
     this.last = time;
     const box = mirrorBox(water, view);
-    if (!box) return;
+    if (!box) return false;
     const found = mirrored(pieces(box), box, water);
     const id = `${box.x},${box.y},${box.side}:${found.map((f) => `${f.key}/${f.frame}/${f.x},${f.y}${(f.panes ?? []).map((p) => `+${p.key}*${Math.round(p.a * 8)}`).join('')}`).join(';')}`;
-    if (id === this.shown) return;
-    this.tex ??= this.scene.textures.addDynamicTexture(MIRROR_KEY, MIRROR, MIRROR, false) ?? undefined;
-    if (!this.tex) return;
+    if (id === this.shown || !this.tex) return false;
     this.tex.clear();
     this.lit.fill(0);
     let n = 0;
@@ -218,6 +218,7 @@ export class PuddleMirror {
     this.draws++;
     this.box = box;
     this.shown = id;
+    return true;
   }
 
   /** the frame of a cut in its piece's own texture, named once; it goes with the texture */
@@ -232,8 +233,6 @@ export class PuddleMirror {
   }
 
   destroy(): void {
-    if (this.tex) this.scene.textures.remove(MIRROR_KEY);
-    this.tex = undefined;
     this.box = undefined;
     this.shown = '';
   }

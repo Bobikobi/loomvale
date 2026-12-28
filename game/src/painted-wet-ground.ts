@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
-import { BAKED_GLSL, COLOUR_WIDE, GROUND_GLSL, NOISE_GLSL } from './puddle-core';
-import { bakeRows } from './wet-view-core';
+import { BAKED_GLSL, COLOUR_WIDE, GROUND_GLSL, MIRROR, NOISE_GLSL } from './puddle-core';
+import { BAKE_ROWS, bakeRows } from './wet-view-core';
 
 /** rectangles of ground that take no puddle, at most (wet-view-core.ts NO_PUDDLE) */
 const RECTS = 8;
@@ -53,26 +53,152 @@ interface Unit {
 type Rects = readonly (readonly [number, number, number, number])[];
 /** `plate`: the ground picture it was read from; a unit streamed out and back in has a new one under the old name */
 interface Made {
-  tex: Phaser.Textures.DynamicTexture;
+  tex: Phaser.Textures.Texture;
   plate: Phaser.Textures.Texture;
+}
+type Store = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper & { update: (...a: unknown[]) => void };
+interface CopyGL {
+  gl: WebGLRenderingContext;
+  glTextureUnits: { bind(t: unknown, unit: number): void };
+  glWrapper: { updateBindingsFramebuffer(s: { bindings: { framebuffer: unknown } }): void };
+  createTextureFromSource(source: null, w: number, h: number, scaleMode: number, forceClamp: boolean, flipY: boolean): Store;
+}
+/** What is drawn into the band now: rows of a unit, from its ground picture. */
+interface Rows {
+  unit: Unit;
+  from: number;
+  rows: number;
+  flip: boolean;
+  dry: readonly number[];
+}
+
+const BAND_KEY = 'painted:wet-band';
+export const MIRROR_KEY = 'painted:puddle-mirror';
+
+/** A target that holds colour alone: with a stencil, which nothing here uses, the page would wait for the card's word that the pair is whole. */
+export function colourTarget(scene: Phaser.Scene, key: string, w: number, h: number): Phaser.Textures.DynamicTexture | undefined {
+  const { config } = scene.game.renderer as unknown as { config: { stencil: boolean } };
+  const was = config.stencil;
+  config.stencil = false;
+  try {
+    return scene.textures.addDynamicTexture(key, w, h, false) ?? undefined;
+  } finally {
+    config.stencil = was;
+  }
+}
+
+/**
+ * What the wet ground draws into, made once as the land loads (`?wet=1` only) and kept to its end: a target's framebuffer makes the page wait for the card, and so does a program's first draw,
+ * tens of ms when the card is busy, so neither is left for the first rain. A unit's picture is a plain storage, and a band drawn here is copied into it on the card.
+ */
+export class WetTargets {
+  readonly mirror?: Phaser.Textures.DynamicTexture;
+  private readonly band?: Phaser.Textures.DynamicTexture;
+  private readonly maker: Phaser.GameObjects.Shader;
+  private now: Rows = { unit: { key: '', x: 0, y: 0, w: 1, h: 1 }, from: 0, rows: 1, flip: false, dry: new Array<number>(RECTS * 4).fill(-1e4) };
+
+  /** `width`: the widest ground unit's */
+  constructor(
+    private readonly scene: Phaser.Scene,
+    width: number,
+  ) {
+    this.mirror = colourTarget(scene, MIRROR_KEY, MIRROR, MIRROR);
+    this.band = colourTarget(scene, BAND_KEY, width, BAKE_ROWS);
+    this.maker = this.program();
+    this.draw(this.now, '__WHITE');
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+  }
+
+  /** An empty picture of w x h under `key`, its bytes numbers: read as they are, never a colour between two. */
+  storage(key: string, w: number, h: number): Phaser.Textures.Texture | undefined {
+    const { gl, renderer } = this.card();
+    if (!gl || !this.band || w > this.band.width) return undefined;
+    const store = renderer.createTextureFromSource(null, w, h, Phaser.ScaleModes.NEAREST, true, false);
+    // a new texture sets its filter, which would lay the empty storage a second time: it was made with that filter
+    const up = store.update;
+    store.update = () => undefined;
+    try {
+      const tex = this.scene.textures.addGLTexture(key, store);
+      if (!tex) store.destroy();
+      return tex ?? undefined;
+    } finally {
+      store.update = up;
+    }
+  }
+
+  /** A few rows of a unit worked out and copied to their place in its picture. */
+  lay(into: Phaser.Textures.Texture, now: Rows): void {
+    const { gl, renderer } = this.card();
+    if (!gl || !this.band) return;
+    this.draw(now, now.unit.key);
+    const { unit, from, rows } = now;
+    renderer.glTextureUnits.bind(into.source[0]!.glTexture, 0);
+    renderer.glWrapper.updateBindingsFramebuffer({ bindings: { framebuffer: (this.band.drawingContext as unknown as { framebuffer: unknown }).framebuffer } });
+    // both are stored bottom row first
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, unit.h - from - rows, 0, this.band.height - rows, unit.w, rows);
+  }
+
+  private card(): { gl?: WebGLRenderingContext; renderer: CopyGL } {
+    const renderer = this.scene.game.renderer as unknown as CopyGL;
+    return { gl: renderer.gl, renderer };
+  }
+
+  private draw(now: Rows, plate: string): void {
+    if (!this.band) return;
+    this.now = now;
+    this.maker.setSize(now.unit.w, now.rows).setTextures([plate]);
+    // over nothing the usual blend writes a texel as it is, its alpha too
+    this.band.clear();
+    this.band.draw(this.maker);
+    this.band.render();
+  }
+
+  private program(): Phaser.GameObjects.Shader {
+    return new Phaser.GameObjects.Shader(
+      this.scene,
+      {
+        name: 'painted-wet-ground',
+        fragmentSource: BAKE_FS,
+        setupUniforms: (set: (name: string, value: unknown) => void) => {
+          const { unit, from, rows, flip, dry } = this.now;
+          set('uPlate', 0);
+          set('uUnit', [unit.x, unit.y, unit.w, unit.h]);
+          set('uRows', [from, rows]);
+          set('uFlip', flip ? 1 : 0);
+          set('uDry[0]', dry);
+        },
+      } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
+      0,
+      0,
+      1,
+      1,
+      ['__WHITE'],
+    ).setOrigin(0);
+  }
+
+  destroy(): void {
+    this.maker.destroy();
+    for (const t of [this.mirror, this.band]) if (t) this.scene.textures.remove(t);
+  }
 }
 
 /**
  * The ground units' fixed pictures for the wet ground, a texel an art px (4.6 MB for a unit of 1280 x 896), made on the GPU and let go with the unit or once the land is dry. The work is
- * spread, one piece a frame: the empty picture (its framebuffer alone costs ms), a few rows with the program, then the rest in bands. A unit's key is given out when its picture is whole.
+ * spread, one piece a frame: the empty picture, then its rows in bands. A unit's key is given out when its picture is whole.
  */
 export class WetGround {
   private readonly made = new Map<string, Made>();
-  private maker?: Phaser.GameObjects.Shader;
   private job?: Made & { unit: Unit; row: number; flip: boolean };
-  private rows: [number, number] = [0, 1];
   private dry: number[] = [];
   private left = 1;
   /** pictures finished, and the most bytes held at once, for a counter */
   bakes = 0;
   mostBytes = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly targets: WetTargets,
+  ) {}
 
   /** Before a frame's units are asked for: one piece of work may be done, and the pictures of units that streamed out go. */
   frame(): void {
@@ -113,57 +239,26 @@ export class WetGround {
   private work(u: Unit, dry: Rects): void {
     const job = this.job;
     if (!job) {
-      const tex = this.scene.textures.addDynamicTexture(keyOf(u.key), u.w, u.h, false);
+      const tex = this.targets.storage(keyOf(u.key), u.w, u.h);
       if (!tex) return;
       this.left--;
-      // its bytes are numbers, never a colour between two
-      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      tex.clear();
-      tex.render();
       const plate = this.scene.textures.get(u.key);
       this.dry = Array.from({ length: RECTS }, (_, i) => [...(dry[i] ?? [-1e4, -1e4, -1e4, -1e4])]).flat();
       this.job = { unit: { ...u }, tex, plate, row: 0, flip: !!(plate.source[0]!.glTexture as unknown as { flipY?: boolean }).flipY };
       let bytes = u.w * u.h * 4;
-      for (const m of this.made.values()) bytes += m.tex.width * m.tex.height * 4;
+      for (const m of this.made.values()) bytes += m.tex.source[0]!.width * m.tex.source[0]!.height * 4;
       this.mostBytes = Math.max(this.mostBytes, bytes);
       return;
     }
     this.left--;
-    const { key: name, w, h } = job.unit;
-    this.rows = [job.row, bakeRows(h, job.row, !this.maker)];
-    this.maker ??= this.program(name);
-    this.maker.setSize(w, this.rows[1]).setPosition(0, job.row).setTextures([name]);
-    // over nothing the usual blend writes a texel as it is, its alpha too
-    job.tex.draw(this.maker);
-    job.tex.render();
-    job.row += this.rows[1];
+    const { key: name, h } = job.unit;
+    const rows = bakeRows(h, job.row);
+    this.targets.lay(job.tex, { unit: job.unit, from: job.row, rows, flip: job.flip, dry: this.dry });
+    job.row += rows;
     if (job.row < h) return;
     this.made.set(name, { tex: job.tex, plate: job.plate });
     this.bakes++;
     this.job = undefined;
-  }
-
-  private program(first: string): Phaser.GameObjects.Shader {
-    return new Phaser.GameObjects.Shader(
-      this.scene,
-      {
-        name: 'painted-wet-ground',
-        fragmentSource: BAKE_FS,
-        setupUniforms: (set: (name: string, value: unknown) => void) => {
-          const { unit, flip } = this.job!;
-          set('uPlate', 0);
-          set('uUnit', [unit.x, unit.y, unit.w, unit.h]);
-          set('uRows', this.rows);
-          set('uFlip', flip ? 1 : 0);
-          set('uDry[0]', this.dry);
-        },
-      } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
-      0,
-      0,
-      1,
-      1,
-      [first],
-    ).setOrigin(0);
   }
 
   drop(name: string): void {
@@ -184,7 +279,5 @@ export class WetGround {
 
   destroy(): void {
     this.clear();
-    this.maker?.destroy();
-    this.maker = undefined;
   }
 }

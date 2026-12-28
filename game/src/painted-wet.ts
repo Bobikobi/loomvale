@@ -12,8 +12,8 @@ import * as Phaser from 'phaser';
 import { RICH } from './config';
 import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type Fall, type RainDays } from './wet-core';
-import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
-import { WetGround } from './painted-wet-ground';
+import { GroundRead, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
+import { MIRROR_KEY, WetGround, type WetTargets } from './painted-wet-ground';
 import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, openBeside, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, darkUnder, patchKind, patchRegions, patchView, type WetWrite } from './wet-view-core';
@@ -330,9 +330,10 @@ export class PaintedWet {
     /** the day's rain over a painting point (art px), undefined where and when nobody knows it */
     private readonly fallsOn: (day: number, x: number, y: number) => readonly Fall[] | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
+    targets: WetTargets,
   ) {
-    this.plates = new WetGround(scene);
-    this.mirror = new PuddleMirror(scene);
+    this.plates = new WetGround(scene, targets);
+    this.mirror = new PuddleMirror(scene, targets.mirror);
     this.marks = new PuddleMarks(scene, origin, WET_DEPTH + 0.005, noCast);
     scene.game.renderer.on('restorewebgl', this.restored);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
@@ -554,11 +555,12 @@ export class PaintedWet {
   /** What stands by the water and what touches it, this frame. */
   private touches(now: WetNow, view: { x: number; y: number; w: number; h: number }, busy: boolean): void {
     this.time = now.time;
-    this.ground.frame(busy);
     this.hour = now.light;
     this.hers = now.her;
     // what stands past the view's edge is still in the water
-    if (!busy) this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
+    const drew = !busy && this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
+    // the ground's height is read in a frame of its own
+    this.ground.frame(busy || drew);
     const her = now.her;
     if (her) this.soles.step(...her.ground, her.walked, her.stride, now.time, (x, y) => this.pooled(x, y), (x, y) => this.wave(x, y, 'step'));
     const prints = her && this.pose !== undefined ? this.strike(her, this.pose) : this.soles.prints;
