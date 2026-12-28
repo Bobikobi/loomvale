@@ -94,8 +94,11 @@ export function preyOf(bundle: Bundle, state: PublicState, tick: number, kind: s
   return best;
 }
 
-/** Sound to audition: a thrown stone puts less force into a hard surface than a tool. */
-const STONE_BLOW_GAIN: Readonly<Record<StoneSize, number>> = { small: 0.18, large: 0.34 };
+/**
+ * Sound to audition: beside her, a small stone's hit is about 6 dB under the tool's blow on the same thing (axe, pick) and a large one's about 3 dB. The two sounds differ in
+ * their own level, the landing trunk's being the louder by 7 dB, so each surface has its own pair.
+ */
+const STONE_BLOW_GAIN = { wood: { small: 0.08, large: 0.12 }, stone: { small: 0.18, large: 0.26 } } as const satisfies Record<ImpactSurface, Record<StoneSize, number>>;
 export type ImpactSurface = 'wood' | 'stone';
 
 const WOOD_PROP = /^(?:sign|log|fallen_branches|dead_tree|lantern_post|fence|barrel|crate)(?:_|$)/;
@@ -111,7 +114,7 @@ export function stoneImpact(size: StoneSize, surface?: ImpactSurface): { id: Sfx
   return {
     id: surface === 'wood' ? 'treehit' : surface === 'stone' ? 'strike' : 'step',
     row: size === 'large' ? 'bigStone' : 'body',
-    gain: surface ? STONE_BLOW_GAIN[size] : 1,
+    gain: surface ? STONE_BLOW_GAIN[surface][size] : 1,
   };
 }
 
