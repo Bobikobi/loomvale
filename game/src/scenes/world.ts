@@ -107,7 +107,7 @@ import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
-import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, ownFlameTilt, type FireAnswer } from '../fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
@@ -4840,7 +4840,6 @@ export class WorldScene extends Phaser.Scene {
       // the weather's share of the stage's height, then the fed log's flare on it
       const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
       this.bendFlame(f, f.stage, a, seconds);
-      if (f.own) f.own.tongue.setRotation(ownFlameTilt(a.flameLean, painted?.pushNow ?? 1));
       if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
       }

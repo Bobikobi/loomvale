@@ -18,9 +18,6 @@ export const FIRE_ANSWER_LOOK = {
   flameLean: 0.42,
   // Proposal: the flame bends from its logs (flame-bend.ts): a band's shift grows with its height to this power (1 is a straight lean), the tip reaching height x sin(flameLean).
   bendPower: 1.3,
-  // Proposal: the fire the player kindled is a drawn tongue with no bend. In a storm it tilts from its foot by this share of the answer's lean (about 10 px at the tip of a flame of 185), whole once the air's push is this far over the valley's calm of 1.
-  ownLean: 0.2,
-  ownLeanFullAt: 0.6,
   // Proposal: a gust gives new smoke up to 7 world px/s of sideways drift.
   smokeLean: 7,
   // Proposal: a full rain turns the hot plume to steam. Cooler stages give less steam.
@@ -79,12 +76,6 @@ function smooth(u: number): number {
 
 /** The gain of the rain's hiss on a fire that steams by `steam` (0 to 1): brought in between 0.4 and 0.6 of steam, so a shower never switches it on with a click. */
 export const hissOf = (steam: number): number => FIRE_ANSWER_LOOK.rainHiss * steam * smooth((steam - FIRE_ANSWER_LOOK.rainHissFrom) / 0.2);
-
-/** The own fire's tilt, radians: none in calm (push 1), to the answer's side in a storm, and to the other once the wind has turned (push under 0). Continuous through the turn. */
-export function ownFlameTilt(lean: number, push: number): number {
-  const storm = push < 0 ? Math.min(1, -push) : Math.max(0, Math.min(1, (push - 1) / FIRE_ANSWER_LOOK.ownLeanFullAt));
-  return lean * FIRE_ANSWER_LOOK.ownLean * storm;
-}
 
 /** Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies both times. */
 export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
