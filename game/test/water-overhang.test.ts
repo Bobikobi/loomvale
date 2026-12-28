@@ -69,14 +69,16 @@ describe('the water goes on under what hangs over it', () => {
     }
     const dt = distanceTo(thing, w, h);
     const d = distanceTo(shore, w, h);
-    let off = 0;
+    /** the texels that differ: x, y, was, now, the whole land's */
+    const off: number[][] = [];
     let thingOff = 0;
     let other = 0;
     let shallower = 0;
     let far = 0;
     for (let i = 0; i < shore.length; i++) {
       const k = i * 4;
-      if (wet[i] && now.field[k] !== Math.min(255, Math.round(d[i]! * 4))) off++;
+      const exact = Math.min(255, Math.round(d[i]! * 4));
+      if (wet[i] && now.field[k] !== exact) off.push([i % w, Math.floor(i / w), was.field[k]!, now.field[k]!, exact]);
       if (wet[i] && now.field[k + 1] !== Math.min(255, Math.round(dt[i]! * 4))) thingOff++;
       if (now.field[k + 2] !== was.field[k + 2] || now.field[k + 3] !== was.field[k + 3] || now.ramp[k + 1] !== was.ramp[k + 1] || now.ramp[k + 3] !== was.ramp[k + 3]) other++;
       if (now.ramp[k]! < was.ramp[k]!) shallower++;
@@ -85,7 +87,7 @@ describe('the water goes on under what hangs over it', () => {
       const by = (x > 380 && x < 620 && y > 200 && y < 540) || (x > 500 && x < 660 && y > 1480 && y < 1620);
       if (!by && (now.ramp[k] !== was.ramp[k] || now.ramp[k + 2] !== was.ramp[k + 2] || now.field[k] !== was.field[k])) far++;
     }
-    expect({ off, thingOff, other, shallower, far }).toEqual({ off: 0, thingOff: 0, other: 0, shallower: 0, far: 0 });
+    expect({ off, thingOff, other, shallower, far }).toEqual({ off: [], thingOff: 0, other: 0, shallower: 0, far: 0 });
   });
 
   it('keeps the foam at the banks and at the feet of the arch', () => {
