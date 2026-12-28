@@ -36,6 +36,18 @@ export function daySun(s: Sun, w: number): Sun {
   return { ...s, sx: s.sx * k, sy: s.sy * k, length: s.length * k };
 }
 
+/** From when to when the shade crosses from the left to the right (minutes of the day), and the step its lean takes there: twice the usual 1/64, so the layer is painted half as often. */
+export const NOON_CROSSING = { from: 660, to: 780, step: 32 } as const;
+
+/** The sun on the crossing's coarser step: the shade's shapes and the key they are kept by come from the same numbers. */
+export function noonStep(s: Sun, minute: number): Sun {
+  if (!s.up || minute < NOON_CROSSING.from || minute >= NOON_CROSSING.to) return s;
+  const on = (v: number): number => Math.round(v * NOON_CROSSING.step) / NOON_CROSSING.step;
+  const sx = on(s.sx);
+  const sy = on(s.sy);
+  return { ...s, sx, sy, length: Math.hypot(sx, sy) };
+}
+
 /** The row's light at weight `w`; the relief's sun turns toward straight opposite the cast shadow `s`. */
 export function dayLit(l: Lit, s: Sun, w: number): Lit {
   if (!s.up || w <= 0) return l;
