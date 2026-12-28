@@ -11,6 +11,7 @@ import type { HeardAnimal } from '../audio/wild-calls';
 import type { Caster } from '../cast-layer';
 import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
+import { offTheGround } from '../idle-air';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
 import type { Crown } from '../painted-wild';
@@ -199,6 +200,9 @@ export class WildLife {
   private setFlightGround(d: Drawn, ground?: readonly [number, number], lift = 0): void {
     if (ground) this.grounds.set(d.spr, ground);
     else this.grounds.delete(d.spr);
+    // the grass that grows where a roof is drawn over it does not hide the feet of a bird up there
+    if (d.roof && ground && lift > 0) offTheGround.add(d.spr);
+    else offTheGround.delete(d.spr);
     if (d.caster) {
       d.caster.ground = ground;
       d.caster.lift = lift;

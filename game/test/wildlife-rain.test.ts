@@ -8,6 +8,7 @@ import { type Bundle, type PublicState, type WildAnimal, SHELTER_RAIN, newState,
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { app } from '../src/app';
+import { offTheGround } from '../src/idle-air';
 import type { Crown } from '../src/painted-wild';
 import { WildLife } from '../src/scenes/wildlife';
 
@@ -189,7 +190,7 @@ describe('a bird on a roof', () => {
     const roofs = new Map([seat(13, 9), seat(14, 9)]);
     const scene = { textures: { exists: () => true }, cameras: { main: { zoom: 3 } }, add: { sprite: (_x: number, _y: number, k: string) => new Spr(k) }, time: { now: 0 } };
     const wild = new WildLife(scene as never, b, () => undefined, true, undefined, undefined, undefined, undefined, roofs);
-    const drawn = (wild as unknown as { drawn: Map<number, { spr: Spr; flight?: unknown; ease?: unknown }> }).drawn;
+    const drawn = (wild as unknown as { drawn: Map<number, { spr: Spr; flight?: unknown; ease?: unknown; roof?: unknown }> }).drawn;
     const here = { ...state, player: { ...state.player, at: [20, 14] as [number, number] } };
     const was = new Map<number, { at: [number, number]; sat: boolean }>();
     let [sat, left] = [0, 0];
@@ -206,8 +207,11 @@ describe('a bird on a roof', () => {
           const r = roofs.get(a.c.at[1] * b.map.width + a.c.at[0])!;
           expect(Math.abs(d.spr.at[1] / T - r.y)).toBeLessThan(0.1);
           expect(d.spr.depth).toBeGreaterThan(r.foot * T);
+          // the grass under the drawn roof does not hide its feet, and does again once it is down
+          expect(offTheGround.has(d.spr)).toBe(true);
           if (!before?.sat) sat++;
         } else if (before?.sat && !a.c.roof) left++;
+        if (!a.c.roof && !d.flight && !d.roof) expect(offTheGround.has(d.spr)).toBe(false);
         was.set(a.spot, { at: [...d.spr.at], sat: sits });
       }
     }
