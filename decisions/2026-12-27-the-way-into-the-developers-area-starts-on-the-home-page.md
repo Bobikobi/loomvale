@@ -1,3 +1,0 @@
-## 2026-12-27 ✅ The way into the developers' area starts on the home page: one window with the two sign-ins and "Look around first"
-**What:** every developer door on the home page opens a window with the sign-in over it (signed in, it goes straight to `/developers/`), and the window and `/developers/join/` share one component. The owner's order, 27.12.
-**Result:** a stopped sign-in comes back to the window by a suffix of the existing state cookie, so no new stored value. The buttons follow the providers' own rules (`design/brand-signin.css`). **Retry when:** the window is in the way of someone who only wants to read. **Model:** Claude Sonnet 5.6. **Link:** #2219. Record: `chat:2026-12-27:0165826cbe`.
