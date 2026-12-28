@@ -20,8 +20,8 @@ export function overhangsOf(raw: unknown, scene: string): Overhangs['hangs'] {
   return f.hangs.filter((h) => Array.isArray(h?.pts) && h.pts.length > 2 && h.pts.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
 }
 
-/** texels round an overhang that are worked out again: the field's distances end at 63.75 */
-const ROUND = 64;
+/** texels round an overhang that are looked at first, and at most: the field's distances end at 63.75, so past twice that no shore can matter */
+const ROUND = { first: 32, most: 128 } as const;
 /** texels the depth's blur carries a change */
 const BLUR = 6;
 
@@ -40,17 +40,17 @@ const inside = (pts: readonly (readonly [number, number])[], x: number, y: numbe
  * distance to the nearest dry texel, which the smooth outline needs. The ramp's red takes the difference the open water makes, and its blue, which nothing used, is 255 where a texel's nearest shore was the
  * overhang: there the shader ends the water on the drawn stone and not on a bank. Returns the water texels it changed.
  */
-export function openUnder(field: Uint8ClampedArray, ramp: Uint8ClampedArray, w: number, h: number, pts: readonly (readonly [number, number])[], art: number): number {
+export function openUnder(field: Uint8ClampedArray, ramp: Uint8ClampedArray, w: number, h: number, pts: readonly (readonly [number, number])[], art: number, round: number = ROUND.first): number {
   const xs = pts.map((p) => p[0] / art);
   const ys = pts.map((p) => p[1] / art);
-  const x0 = Math.max(0, Math.floor(Math.min(...xs)) - ROUND);
-  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - ROUND);
-  const ww = Math.min(w, Math.ceil(Math.max(...xs)) + ROUND) - x0;
-  const hh = Math.min(h, Math.ceil(Math.max(...ys)) + ROUND) - y0;
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)) - round);
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - round);
+  const ww = Math.min(w, Math.ceil(Math.max(...xs)) + round) - x0;
+  const hh = Math.min(h, Math.ceil(Math.max(...ys)) + round) - y0;
   if (ww <= 0 || hh <= 0) return 0;
   const water = new Uint8Array(ww * hh);
   const shore = new Uint8Array(ww * hh);
-  const dry = new Uint8Array(ww * hh);
+  const under = new Uint8Array(ww * hh);
   const open = new Uint8Array(ww * hh);
   let hung = 0;
   for (let y = 0; y < hh; y++) {
@@ -63,26 +63,36 @@ export function openUnder(field: Uint8ClampedArray, ramp: Uint8ClampedArray, w: 
       }
       const hang = inside(pts, (x0 + x + 0.5) * art, (y0 + y + 0.5) * art);
       if (hang) hung++;
-      dry[i] = 1;
+      under[i] = hang ? 1 : 0;
       open[i] = hang ? 0 : 1;
       shore[i] = !hang && field[k] === 0 ? 1 : 0;
     }
   }
   if (!hung) return 0;
   const d = distanceTo(shore, ww, hh);
+  const dHang = distanceTo(under, ww, hh);
+  // only a texel whose shore was the overhang changes. One that lies nearer the window's edge than its new shore could have a nearer one outside: then a wider window is looked at
+  const mine = (i: number, k: number): boolean => water[i] === 1 && Math.round(dHang[i]! * 4) <= field[k]! && field[k]! < 255 && Math.round(d[i]! * 4) > field[k]!;
+  if (round < ROUND.most) {
+    for (let i = 0; i < water.length; i++) {
+      const x = i % ww;
+      const y = (i - x) / ww;
+      if (!mine(i, ((y0 + y) * w + x0 + x) * 4)) continue;
+      const edge = Math.min(x0 > 0 ? x : Infinity, y0 > 0 ? y : Infinity, x0 + ww < w ? ww - 1 - x : Infinity, y0 + hh < h ? hh - 1 - y : Infinity);
+      if (edge < Math.min(64, d[i]!)) return openUnder(field, ramp, w, h, pts, art, round * 2);
+    }
+  }
   let changed = 0;
   let bx0 = ww;
   let by0 = hh;
   let bx1 = -1;
   let by1 = -1;
   for (let i = 0; i < water.length; i++) {
-    if (!water[i]) continue;
     const x = i % ww;
     const y = (i - x) / ww;
     const k = ((y0 + y) * w + x0 + x) * 4;
-    const far = Math.min(255, Math.round(d[i]! * 4));
-    if (far <= field[k]!) continue;
-    field[k] = far;
+    if (!mine(i, k)) continue;
+    field[k] = Math.min(255, Math.round(d[i]! * 4));
     ramp[k + 2] = 255;
     changed++;
     bx0 = Math.min(bx0, x);
@@ -108,8 +118,9 @@ export function openUnder(field: Uint8ClampedArray, ramp: Uint8ClampedArray, w: 
     }
     return [raw, m];
   };
-  const was = blurDepth(...cut(distanceTo(dry, ww, hh), water), cw, ch);
-  const now = blurDepth(...cut(distanceTo(open, ww, hh), water), cw, ch);
+  const dOpen = distanceTo(open, ww, hh);
+  const was = blurDepth(...cut(dOpen.map((v, i) => Math.min(v, dHang[i]!)), water), cw, ch);
+  const now = blurDepth(...cut(dOpen, water), cw, ch);
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
       const c = y * cw + x;
