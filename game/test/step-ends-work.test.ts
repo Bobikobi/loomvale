@@ -49,7 +49,7 @@ beforeAll(() => {
   const [fx, fy] = CAMP_SPOTS.fire;
   const map = { ...base.map, width: 24, height: 24, ground: Array.from({ length: 24 }, () => '.'.repeat(24)), props: [], slots: [slot('camp', 'camp', 12 - fx, 13 - fy), slot('gap', 'restore', 11, 12)], spawn: { x: 12, y: 12 } };
   delete (map as { levels?: unknown }).levels;
-  const mend = { ...Object.values(base.restores)[0]!, id: 'test/mend', place: { slot: 'gap' }, inputs: [{ item: 'core/log', qty: 2 }], active_ms: 4000 };
+  const mend = { ...Object.values(base.restores)[0]!, id: 'test/mend', place: { slot: 'gap' }, inputs: [{ item: 'core/log', qty: 2 }], work: undefined, active_ms: 4000 };
   b = { ...base, map, instances: {}, npcs: {}, pockets: {}, restores: { 'test/mend': mend } } as unknown as Bundle;
 });
 beforeEach(() => {

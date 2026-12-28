@@ -52,6 +52,8 @@ export const CLEAR_FROM = 300;
 export const THROUGH_WALLS = { share: [0.65, 0.85], cutoff: [INDOOR_CUTOFF, 3_000] } as const;
 /** Under a blow this near the rain gives way: up to `whole` metres all of it holds, from `gone` on nothing does, and the rain only dips. */
 export const BLOW_NEAR = { whole: 150, gone: 800 } as const;
+/** Under ground only a near strike is heard, up to `metres`: its low roll, the share of its level and the highs that are left, Hz. */
+export const CELLAR = { metres: BLOW_NEAR.gone, share: 0.5, cutoff: 400 } as const;
 /** The rain under the nearest blow: the share of it left (-9 dB), how fast it gives way, how long it stays down, and how slowly it comes back (time constants, s), so nobody hears it pump. */
 export const RAIN_UNDER = { left: 0.355, fall: 0.03, hold: 0.7, back: 0.8 } as const;
 /** And under every other thunder: a little (-2.5 dB) and slowly, while its loud part lasts, for the two are heard together. */

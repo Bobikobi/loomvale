@@ -324,6 +324,8 @@ export interface StepsToday {
   problem?: string;
   /** whether the cells given by `--sheet` are the picture develop holds for this sheet of the log */
   shipped: (tex: string) => boolean;
+  /** whether the cells read for a front or back view are a shipped walk sheet at the width used */
+  shippedHold?: (width: number) => boolean;
 }
 
 /** What the clip's take is held to by today's: the most today's walk slides at any moment of its picture change. `problem` when the two takes cannot stand beside each other. */
@@ -360,7 +362,7 @@ const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFin
  * `foot-hold`, the front and back views of a figure's gait. A gait with a float must hold: the ground that passes under a sole on its row stays under the bar. A gait with a foot always down
  * cannot at a pace whose step is longer than the leg's reach as the picture shows it: its line prints the share of the step that must slide in any drawing, with no bar, until its pace is ruled on.
  */
-function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta): Check {
+function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta, today?: StepsToday): Check {
   const id = 'foot-hold';
   const source = 'the ruling of 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const floats = FLOATS.includes(body);
@@ -377,10 +379,14 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
     const pose = (speed * cycle) / 1000 / poses;
     const value = { slides_art_px: Number((held.passes * pose).toFixed(1)), poses_on_one_row: held.poses, pose_art_px: Number(pose.toFixed(2)) };
     if (held.poses === 0) return fail({ ...value, unread: 'no sole was found' });
-    if (floats) return { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
+    const shipped = today?.shippedHold?.(cellWidth ?? sheet.height);
+    const heldBar = "The reading is held to today's game because the walk sheet is develop's byte for byte.";
+    if (floats) return shipped
+      ? { id, pass: true, info: true, value, bar: heldBar, source: 'the ruling of 2026-12-28 (DECISIONS), tools/src/clip-gate-steps.ts' }
+      : { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
     const step = (pose * poses) / (over0(meta.steps_per_cycle) ? meta.steps_per_cycle : 2);
     const reach = REACH_SHARE * TOWARD_VIEWER * (over0(meta.standing_height_art_px) ? meta.standing_height_art_px : FIGURE_ART_H);
-    return { id, pass: true, info: true, value: { ...value, step_art_px: Number(step.toFixed(1)), must_slide: Number(Math.max(0, 1 - reach / step).toFixed(2)) }, bar, source };
+    return { id, pass: true, info: true, value: { ...value, step_art_px: Number(step.toFixed(1)), must_slide: Number(Math.max(0, 1 - reach / step).toFixed(2)) }, bar, source, ...(shipped ? { note: heldBar } : {}) };
   } catch (error) {
     return fail(why(error));
   }
@@ -440,7 +446,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
       }
     }
   }
-  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta));
+  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta, today));
   if (!cells) add('sheet-shadow', false, unread, shadowBar);
   else {
     const found = cells.flatMap((c, i) => (c.shadow > widest(c.width) ? [i] : []));

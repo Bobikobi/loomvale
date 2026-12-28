@@ -225,8 +225,8 @@ describe('a held direction never takes her feet across a line', () => {
   }, 120_000);
 
   /** The fall before the broken arch as it can be taken from the south, a part at a time (the tiles under it open, the old heap north of it standing). */
-  const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
-  test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
+  const FALL = ['ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north'];
+  test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'], [2, 'the east and the west part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
     const land = landOf(blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id)));
     const met = FALL.slice(gone).map((id) => ({ id, ...held(blocks.lines.find((l) => l.id === id)!, openedTiles, land) }));
     expect(met.flatMap((m) => m.crossed.map((c) => `${m.id}: ${c}`))).toEqual([]);
@@ -459,7 +459,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     }
     expect(bad).toEqual([]);
     // 27.12: narrow ends of the ground a named tile holds behind its wall, where no walk comes; by name (west-hut-stones: its top foot shuts the narrow end between the stones and the fence; west-hut-fence: the lake hut's yard, shut off by west-hut-yard-front)
-    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-arch-fall-middle', 'ruin-arch-fall-south', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-fence', 'west-hut-stones', 'west-hut-walls']);
+    // 28.12: the fall before the arch and the stone beside it (ruin-frag-sw) leave the list: its middle line is gone, each tile's stones have a line of their own
+    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-corner-beam', 'west-hut-fence', 'west-hut-stones', 'west-hut-walls']);
     // Measured 23.12: 4,125 starts, 349 of them shut in one of eight closed lines, 3,776 judged. The count of each ring is the measured one, each way: a new ring, a ring
     // that grew or one that opened moves its number, and the new number is written down with its reason, not retried.
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
@@ -952,7 +953,9 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     for (const l of blocks.lines) {
       if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
       else {
-        expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
+        const [place, stage] = l.until.split('#') as [string, string?];
+        expect(bundle.restores[place], `${l.id} waits for ${l.until}`).toBeDefined();
+        if (stage !== undefined) expect(bundle.restores[place]!.work?.stages.map((st) => st.id), `${l.id} waits for ${l.until}`).toContain(stage);
         // a new cut that lost the picture would leave the drawing standing in an open way
         for (const id of l.pieces ?? []) expect(drawn, `${l.id}: piece ${id}`).toContain(id);
       }
@@ -960,8 +963,14 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
-    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-south', 'arch-fall-middle', 'arch-fall-north']);
+    // broken out of a way still shut, each thing goes alone, its drawing and its line
+    for (const [stage, line] of [['old-heap', 'ruin-heap-nw'], ['north', 'ruin-arch-fall-north'], ['west', 'ruin-arch-fall-west'], ['east', 'ruin-arch-fall-east']] as const) {
+      const gone = [`${ARCH}#${stage}`];
+      expect(clearedPieces(blocks, gone)).toEqual(blocks.lines.find((l) => l.id === line)!.pieces);
+      expect(blocks.lines.filter((l) => !standingBlocks(blocks, gone)!.lines.includes(l)).map((l) => l.id)).toEqual([line]);
+    }
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-east', 'arch-fall-seam', 'arch-loose-corner', 'arch-fall-west', 'arch-fall-north', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
   });
 });
