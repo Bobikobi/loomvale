@@ -17,6 +17,9 @@ describe('the deep patches are in the game, the wave is off unless the address a
     expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
     expect(grassTrialOf('?grasslean=0.6').lean).toBe(0.6);
     expect(grassTrialOf('?grasswave=rest&grasslean=3').lean).toBe(1);
+    expect(grassTrialOf('?grasspace=0.6').pace).toBe(0.6);
+    expect(grassTrialOf('?grasspace=0').pace).toBe(0.1);
+    for (const none of ['', '?grasspace=', '?grasspace=slow']) expect(grassTrialOf(none)).not.toHaveProperty('pace');
     for (const none of ['', '?grasslean=', '?grasslean=much']) expect(grassTrialOf(none)).not.toHaveProperty('lean');
   });
 

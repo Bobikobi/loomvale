@@ -96,6 +96,8 @@ export interface ThreadsHost {
   wave?: GrassTrial['wave'];
   /** the share of the wind's lean kept (a trial, absent by default) */
   lean?: GrassTrial['lean'];
+  /** how fast the threads' wind runs (a trial, absent by default) */
+  pace?: GrassTrial['pace'];
   /** the other people of the land */
   people(): readonly Phaser.GameObjects.GameObject[];
   /** a frame's alpha as a mask */
@@ -1241,7 +1243,8 @@ export class PaintedThreads {
     const on = w.k !== 0 && w.speed > 0;
     const wave = this.host.wave;
     const now = frame.time / 1000;
-    const t = wave?.at ?? now;
+    const pace = this.host.pace ?? 1;
+    const t = (wave?.at ?? now) * pace;
     const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
     const way = wave ? WAVE : w;
     // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
@@ -1252,7 +1255,7 @@ export class PaintedThreads {
       this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
       this.own[i] = per * late;
     });
-    this.windNow.set([on ? w.k : 0, t % 3600]);
+    this.windNow.set([on ? w.k : 0, (now * pace) % 3600]);
     this.bend.fill(0);
     let n = 0;
     const put = (ax: number, ay: number, k: number): void => {
