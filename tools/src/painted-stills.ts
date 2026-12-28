@@ -315,7 +315,8 @@ async function film(page: Page, s: Still, ask: NonNullable<Still['film']>, folde
     if (i < 0) continue;
     // rig: the two rolls, by the call the strike's sound makes (scenes/world.ts hearThunder): far at 3 s, near at 9 s
     if (s.name.startsWith('thunder')) {
-      if (i === 3 * ask.fps || i === 9 * ask.fps) await page.eval(`(() => { window.__game.world.wild.thunder(${i === 9 * ask.fps ? 80 : 1500}, window.__game.session.tick); return 1; })()`);
+      if (i === 1 * ask.fps || i === 4 * ask.fps) await page.eval(`(() => { window.__game.world.wild.thunder(${i === 4 * ask.fps ? 80 : 1500}, window.__game.session.tick); return 1; })()`);
+      if (i === 0 || i === 45) console.log(`${s.name}: drawn at ${i / ask.fps} s: ${await page.eval<string>(`(() => { const w = window.__game.world, c = w.cameras.main; return JSON.stringify({ cam: [c.worldView.x, c.worldView.y, c.worldView.width, c.zoom], n: w.wild.drawn.size, some: [...w.wild.drawn.values()].filter((d) => d.spr.visible).map((d) => [d.spr.texture.key, Math.round(d.spr.x), Math.round(d.spr.y), d.spr.alpha, d.spr.renderFlags, d.spr.cameraFilter, d.spr.displayList ? 1 : 0, Math.round(d.spr.displayHeight)]) }); })()`)}`);
       if (i % Math.round(ask.fps / 2) === 0) console.log(`${s.name}: ${i / ask.fps} s: ${await page.eval<string>(`window.__game.world.wild.state.animals.filter((a) => a.stepped && a.c.at[0] < 17 && a.c.at[1] > 7 && a.c.at[1] < 18).map((a) => a.kind.split('/')[1] + a.spot + ' ' + a.c.at.join() + ' ' + a.c.state + (a.c.up ? ' up' + a.c.up : '')).join(' | ')`)}`);
     }
     if (i % (5 * ask.fps) === 0 && fires.length > 0) console.log(`${s.name}: ${i / ask.fps} s: ${await page.eval<string>(`JSON.stringify(${JSON.stringify(fires)}.map((id) => { const f = window.__game.world.fires.get(id); return [id, f.stage, f.answer && Math.round(f.answer.smokeAmount * 1000) / 1000]; }))`)}`);
