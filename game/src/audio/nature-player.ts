@@ -1,7 +1,7 @@
 import { seeded } from '../flicker';
 import { intoHouse, rowInto, type DistanceId, type SoundId } from './distance';
 import { heardBy } from './heard';
-import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt } from './nature-schedule';
+import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, thunderDelayMs } from './nature-schedule';
 import type { Bird, NatureFrame, Spot, ThunderStrike } from './nature-schedule';
 import { steadyOn } from './steady-on';
 import { renderNatureVoice } from './nature-voices';
@@ -9,7 +9,7 @@ import type { NatureVoice } from './nature-voices';
 import { VOICES, type Recordings, type VoiceId } from './recorded';
 import { OWLS, SONGBIRDS, Singers } from './singers';
 import type { Playing } from './takes';
-import { ThunderSound, throughWalls } from './thunder';
+import { BLOW_NEAR, CELLAR, ThunderSound, throughWalls } from './thunder';
 
 class CallClock {
   private remaining: number | undefined;
@@ -60,7 +60,7 @@ export class NaturePlayer {
   /** the frogs, which a step beside the water silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
-  private hushed = { frogs: false, wolf: false };
+  private hushed = { frogs: false, crickets: false, owl: false, wolf: false };
   /** the way the rain takes into the mix, and into a house: it gives way under a near blow (thunder.ts) */
   readonly rainWay: GainNode;
   private readonly thunder: GainNode;
@@ -77,7 +77,7 @@ export class NaturePlayer {
   private readonly thunderTakes: ThunderSound;
   private frogDraw = seeded(0);
   private sheltered = false;
-  private thunderSheltered: boolean | undefined;
+  private thunderRoom: 'open' | 'house' | 'cellar' | undefined;
   /** how far off the last strike was: it says what the walls leave of its thunder */
   private strikeMetres: number = STRIKE_DISTANCE[1];
   private active = false;
@@ -118,7 +118,7 @@ export class NaturePlayer {
       this.frogDraw = seeded(seed ^ 0x9c67fe17);
     }
     this.previous = frame;
-    this.setHush(this.hush.look(frame));
+    this.setHush(this.hush.look(frame, rain));
     this.sheltered = sheltered;
     if (!this.active) {
       this.active = true;
@@ -128,28 +128,33 @@ export class NaturePlayer {
     this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
   }
 
-  /** Whether a wolf near holds the night silent: the night bed's crickets follow it. */
-  get wolfNear(): boolean {
-    return this.hushed.wolf;
+  /** Whether the crickets are silent: the night bed's follow it. */
+  get cricketsRest(): boolean {
+    return this.hushed.crickets;
   }
 
-  private setHush(next: { frogs: boolean; wolf: boolean }): void {
+  private setHush(next: NaturePlayer['hushed']): void {
     const was = this.hushed;
     this.hushed = next;
-    if (next.wolf !== was.wolf) for (const voice of [this.nightVoices, this.owlVoice]) this.glide(voice.gain, next.wolf ? 0 : 1, next.wolf ? HUSH_FADE : RETURN_FADE);
-    if (next.frogs !== was.frogs) this.glide(this.frogVoices.gain, next.frogs ? 0 : 1, next.frogs ? HUSH_FADE : RETURN_FADE);
+    if (next.wolf !== was.wolf) this.hushVoice(this.nightVoices, next.wolf);
+    if (next.owl !== was.owl) this.hushVoice(this.owlVoice, next.owl);
+    if (next.frogs !== was.frogs) this.hushVoice(this.frogVoices, next.frogs);
     if ((was.frogs || was.wolf) && !next.frogs && !next.wolf) this.frogs.in(this.frogDraw() * FIRST_FROG_S);
   }
 
+  private hushVoice(voice: GainNode, silent: boolean): void {
+    this.glide(voice.gain, silent ? 0 : 1, silent ? HUSH_FADE : RETURN_FADE);
+  }
+
   reset(): void {
-    this.thunderSheltered = undefined;
+    this.thunderRoom = undefined;
     this.thunderTakes.drop();
     this.glide(this.thunder.gain, 0);
     if (!this.active) return;
     this.active = false;
     this.previous = undefined;
     this.hush.reset();
-    this.setHush({ frogs: false, wolf: false });
+    this.setHush({ frogs: false, crickets: false, owl: false, wolf: false });
     this.clearSchedule();
     this.glide(this.outdoors.gain, 0);
     this.loop('insects', 0, 0);
@@ -179,7 +184,7 @@ export class NaturePlayer {
     else {
       this.recordings?.voice('owl')?.near();
       for (const { tree } of this.owls.look({ trees, at, seed, tick, seconds, row: rowInto('owl', this.sheltered), ...OWL_CALLS })) {
-        if (!this.hushed.wolf) this.callFrom(tree, 'owl', 'owl', OWL_CALLS.level, frame, this.owlVoice);
+        if (!this.hushed.owl) this.callFrom(tree, 'owl', 'owl', OWL_CALLS.level, frame, this.owlVoice);
       }
     }
 
@@ -229,21 +234,28 @@ export class NaturePlayer {
     for (const { playing, hears } of this.calling) playing.move(hears(frame));
   }
 
-  /** The walls between the thunder and the player, and the strike that flashes in this frame. */
-  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {
-    if (strike) this.strikeMetres = strike.distanceMetres;
-    if (sheltered !== this.thunderSheltered || (strike && sheltered)) {
-      this.thunderSheltered = sheltered;
-      const { share, cutoff } = sheltered ? throughWalls(this.strikeMetres) : { share: 1, cutoff: this.context.sampleRate / 2 };
+  /** The walls between the thunder and the player, and the strike that flashes in this frame. A cellar hears only a near one, as a low roll. */
+  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean, cellar = false): void {
+    if (strike && strike.distanceMetres <= BLOW_NEAR.gone && this.previous) this.hush.blow(this.previous.tick + strike.leadMs + thunderDelayMs(strike.distanceMetres));
+    // a far strike is not heard under ground, and leaves a roll that still sounds as it is
+    const heard = cellar && strike && strike.distanceMetres > CELLAR.metres ? undefined : strike;
+    if (heard) this.strikeMetres = heard.distanceMetres;
+    const room = cellar ? 'cellar' : sheltered ? 'house' : 'open';
+    if (room !== this.thunderRoom || (heard && room !== 'open')) {
+      this.thunderRoom = room;
+      const { share, cutoff } = room === 'open' ? { share: 1, cutoff: this.context.sampleRate / 2 }
+        : room === 'house' ? throughWalls(this.strikeMetres)
+          : { share: this.strikeMetres <= CELLAR.metres ? CELLAR.share : 0, cutoff: CELLAR.cutoff };
       this.glide(this.thunder.gain, share);
       this.glide(this.thunderWalls.frequency, cutoff);
     }
-    if (strike) this.thunderTakes.strike(strike);
+    if (heard) this.thunderTakes.strike(heard);
   }
 
   /** The clock jumped: a thunder still on its way does not come. */
   dropThunder(): void {
     this.thunderTakes.drop();
+    this.hush.dropBlows(this.previous?.tick ?? 0);
   }
 
   /** A storm is charged: its thunder's files are asked for before the first strike. */
