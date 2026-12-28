@@ -29,7 +29,7 @@ import { inViews, spriteInViews } from './in-view';
 import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
-import { daySun, noonStep, warmEdge, warmPixel } from './day-light';
+import { daySun, warmEdge, warmPixel } from './day-light';
 import { readsWhole, sheetAlpha, solidOfAlpha } from './sheet-alpha';
 import { type HerSun, composeShadows } from './her-shadow';
 
@@ -381,7 +381,7 @@ export class CastLayer {
    */
   update(minute: number, view?: Phaser.Geom.Rectangle): void {
     const weight = this.multiply?.day?.(minute) ?? 0;
-    const day = noonStep(daySun(sunAt(this.sun, minute), weight), minute);
+    const day = daySun(sunAt(this.sun, minute), weight);
     this.warm = day.up ? warmEdge(weight) : undefined;
     if (!day.up && !this.night && !this.casters.some((c) => c.suns)) {
       this.hide();
