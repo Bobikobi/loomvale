@@ -1,9 +1,11 @@
 ---
 // The home page (docs/team/GRUNT.md, item 5, with the structure the owner approved on 2026-10-10, DECISIONS.md):
-// the headline, the doors into the game, the builders board, and the way in for developers. No script.
+// the headline, the doors into the game, the builders board, and the way in for developers. Its two developer doors
+// open a window (DevWindow.astro) through the key art's script; without script they are links to the landing.
 import Site from '../layouts/Site.astro';
 import ComingSoon from '../components/ComingSoon.astro';
 import KeyArt from '../components/KeyArt.astro';
+import DevWindow from '../components/DevWindow.astro';
 import '../styles/scene.css';
 import '../styles/home.css';
 import '../styles/keyart.css';
@@ -132,7 +134,7 @@ const signs = bridgeBuilder ? `. The bridge carries the name of its builder, ${b
             Places, quests and items are data. Write them in your editor or with your AI; when a record enters the game
             it carries your signature and earns points.
           </p>
-          <a class="btn primary" href="/hub/">Developer area</a>
+          <a class="btn primary" href="/developers/join/" data-dev-door>Developer area</a>
         </div>
         <dl class="links">
           <div>
@@ -166,4 +168,5 @@ const signs = bridgeBuilder ? `. The bridge carries the name of its builder, ${b
       </div>
     </section>
   </div>
+  <DevWindow from="home" />
 </Site>

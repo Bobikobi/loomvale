@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "727 rows (699 with art, 28 n/a): 1 16px, 293 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "726 rows (698 with art, 28 n/a): 1 16px, 292 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 293,
+    "rich": 292,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 58,
+      "rich": 57,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6722,7 +6722,7 @@
     {
       "id": "core/valley-steps-23-23",
       "kind": "prop",
-      "where": "23,28",
+      "where": "23,27",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6743,16 +6743,6 @@
       "id": "core/valley-steps-24-20",
       "kind": "prop",
       "where": "24,25",
-      "state": "rich",
-      "frames": null,
-      "note": "crossing; core/base-kit:props/crossing_mark",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/crossing_mark.png"
-    },
-    {
-      "id": "core/valley-steps-24-23",
-      "kind": "prop",
-      "where": "24,28",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
