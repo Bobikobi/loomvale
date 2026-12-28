@@ -41,6 +41,8 @@ export const FAR_SIDE: Share = [0.8, 0.81, 0.87];
 /** How wide a standing body is, and how wide the shadow it throws begins, as shares of its height. */
 const BODY_WIDE = 0.42;
 const CAST_WIDE = 0.27;
+/** How much of the far side's dark stays on one who faces the player: the face is what is looked at, and it stays within 6% of the night's own light. */
+const FACED = 0.35;
 /** The steam's colour, under a night that is already lit warm by the fire. */
 const STEAM = { ink: 0xabaac2, puffs: 3, ms: 5200, rise: 9.5, most: 0.46 } as const;
 /** One speck's colour: a mote in the firelight. */
@@ -92,12 +94,21 @@ export function hazeBox(a: RoomHaze, box: RoomBox): RoomBox {
 /** A shadow on the floor: where it begins, which way it falls (radians on the floor, before the slant), how long it is in units and how dark (0 to 1). */
 export interface Cast { x: number; y: number; turn: number; long: number; most: number }
 
-/** The shadow of a thing `tall` units high that stands at (x, y), thrown by a fire on the floor at `fire`: away from it, longer and fainter the farther it stands. */
-export function castOf(fire: Spot, reach: number, x: number, y: number, tall: number): Cast {
+/** How far a shadow may fall from (x, y) before it leaves `room`, along (dx, dy) on the floor before the slant, its soft end `side` units wide to each hand. */
+export function fallIn(room: RoomBox, x: number, y: number, dx: number, dy: number, side: number): number {
+  const far = Math.hypot(dx, dy) || 1;
+  const [u, v] = [dx / far, (dy / far) * SLANT];
+  const [across, along] = [side * Math.abs(dy / far), side * Math.abs(dx / far) * SLANT];
+  const to = (at: number, go: number, low: number, high: number, wide: number) => (Math.abs(go) < 1e-6 ? Infinity : Math.max(0, (go > 0 ? high - wide - at : at - low - wide) / Math.abs(go)));
+  return Math.min(to(x, u, room.x, room.x + room.w, across), to(y, v, room.y, room.y + room.h, along));
+}
+
+/** The shadow of a thing `tall` units high that stands at (x, y), thrown by a fire on the floor at `fire`: away from it, longer and fainter the farther it stands, and never out of the room. */
+export function castOf(fire: Spot, reach: number, x: number, y: number, tall: number, room?: RoomBox, side = 0): Cast {
   const dx = x - fire[0];
   const dy = (y - fire[1]) / SLANT;
   const far = Math.hypot(dx, dy);
-  return { x, y, turn: Math.atan2(dy, dx), long: Math.min(tall * (0.55 + far / 32.5), tall * 1.3), most: near(far / (reach * 1.35)) ** 0.35 };
+  return { x, y, turn: Math.atan2(dy, dx), long: Math.min(tall * (0.55 + far / 32.5), tall * 1.3, room ? fallIn(room, x, y, dx, dy, side) : Infinity), most: near(far / (reach * 1.35)) ** 0.35 };
 }
 
 /** The shape of every shadow, `a` along it (0 at the foot, 1 at its end) and `b` across it in widths of the thing: narrow and sharp at the foot, wide and soft where it ends. */
@@ -134,7 +145,7 @@ interface Piece { name: string; w: number; h: number; at: (x: number, y: number)
 
 function picture(scene: Phaser.Scene, key: string, pieces: readonly Piece[]): boolean {
   if (scene.textures.exists(key)) return true;
-  const wide = 128;
+  const wide = Math.max(128, ...pieces.map((p) => p.w + 2));
   const spots: Spot[] = [];
   let [x, y, row] = [1, 1, 0];
   for (const p of pieces) {
@@ -173,6 +184,8 @@ export class RoomAir {
   private readonly thrown: readonly [Thrown, Thrown];
   private readonly fire: Spot;
   private readonly reach: number;
+  /** the whole picture of the room, its walls with it: outside it is no floor for a shadow */
+  private readonly whole: RoomBox;
   private night = 0;
   private tick = -1;
   private readonly at = { x: 0, y: 0, a: 0 };
@@ -181,9 +194,9 @@ export class RoomAir {
   /** `screen`: Phaser's own SCREEN blend mode: the haze lifts what is dark, hardly what is lit, and nothing past white. `sheetKey`: the house's own texture. */
   static make(scene: Phaser.Scene, d: RoomSheet, sheetKey: string, hazes: readonly RoomHaze[], reach: number, box: RoomBox, screen: number): RoomAir | undefined {
     const key = `room-air:${d.id}`;
-    const spare = d.pot?.spare.map(([x, y, rx, ry]) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px, rx / d.px, ry / d.px] as const) ?? [];
-    // the pot stands before the haze that is behind it: it keeps the night's own dark, and the steam alone passes over it
-    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry]) => Math.min(k, 1 - near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
+    const spare = d.pot?.spare.map(([x, y, rx, ry, own]) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px, rx / d.px, ry / d.px, own ?? d.pot?.keeps ?? 1] as const) ?? [];
+    // the pot stands before most of the haze that is by it: it keeps so much of the night's own dark, and the steam passes over it
+    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry, keeps]) => Math.min(k, 1 - keeps * near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
     const boxes = hazes.map((h) => hazeBox(h, box));
     const made = picture(scene, key, [
       ...hazes.map((h, i): Piece => {
@@ -203,6 +216,7 @@ export class RoomAir {
   private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly key: string, sheetKey: string, hazes: readonly RoomHaze[], reach: number, boxes: readonly RoomBox[], screen: number) {
     this.reach = reach;
     this.fire = this.unit(d.fire.floor);
+    this.whole = { x: -d.inside[0] / d.px, y: -d.inside[1] / d.px, w: d.size[0] / d.px, h: d.size[1] / d.px };
     boxes.forEach((b, i) => this.haze.push(scene.add.image(b.x, b.y, key, `haze${i}`).setOrigin(0).setBlendMode(screen).setDepth(HAZE_DEPTH).setVisible(false)));
     for (const at of d.specks ?? []) {
       const [x, y] = this.unit(at);
@@ -238,19 +252,19 @@ export class RoomAir {
 
   /** Lays a shadow from (x, y), and says how dark it is there. */
   private lay({ floor, shape }: Thrown, x: number, y: number, wide: number, tall: number): number {
-    const c = castOf(this.fire, this.reach, x, y, tall);
+    const c = castOf(this.fire, this.reach, x, y, tall, this.whole, wide);
     floor.setPosition(c.x, c.y);
     shape.setRotation(c.turn).setDisplaySize(c.long * (1 + SHAPE.before), 2 * SHAPE.side * wide);
     return c.most;
   }
 
-  /** A person who moved, or a night that did: their shadow, and what the two edges of their picture (`frame` units wide) keep of their colour. `who`: 0 the player, 1 whoever lives here. */
-  person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number): { left: Share; right: Share } {
+  /** A person who moved, or a night that did: their shadow, and what the two edges of their picture (`frame` units wide) keep of their colour. `who`: 0 the player, 1 whoever lives here; `faces`: their face is turned to the one who looks at the screen. */
+  person(who: 0 | 1, x: number, soles: number, tall: number, frame: number, night: number, faces: boolean): { left: Share; right: Share } {
     // it begins under the soles, inside the patch the feet have
     const most = this.lay(this.thrown[who], x, soles - tall / 32, CAST_WIDE * tall, tall * 0.96);
     this.people[who].setAlpha(night * most);
     const side = Math.max(-1, Math.min(1, (this.fire[0] - x) / (tall / 3)));
-    return sideShare(side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
+    return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
   }
 
   /** One frame. `night`: how far the night is laid while the flames are lit, 0 by day. Without motion everything hangs where it is. */
@@ -280,7 +294,7 @@ export class RoomAir {
       puffAt(i, now, this.puff);
       const { t, a } = this.puff;
       const r = 1.8 + 1.7 * t;
-      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(night * a);
+      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(night * a * (pot.steam ?? 1));
     }
   }
 }

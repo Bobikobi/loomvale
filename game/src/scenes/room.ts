@@ -75,7 +75,7 @@ const HOME_WINDOW = windowPool(13.4, 23);
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
 /** Where someone stood, and how dark it was, when their share of the fire's light was last worked out. */
-interface Held { x: number; y: number; dark: number; flip: boolean; wide: number }
+interface Held { x: number; y: number; dark: number; flip: boolean; wide: number; faces: boolean }
 /** What a person's skin is held under white in: the room's lights and glows, and where the player and the character stood last. */
 interface Burns { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean; held: readonly [Held, Held] }
 /** How often a room's window looks outside, ms. */
@@ -599,7 +599,7 @@ export class RoomScene extends Phaser.Scene {
     const soft = roomGlowPicture(this, `room-glow:${look}`, glows, part);
     if (!soft) return;
     this.glowMost = gain === undefined ? GLOW_ADDED : GLOW_GAIN;
-    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0 }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0 }] };
+    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
     this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -687,10 +687,12 @@ export class RoomScene extends Phaser.Scene {
   private holdOne(by: Burns, who: 0 | 1, spr: Phaser.GameObjects.Sprite): void {
     const dark = this.world.darkness;
     const was = by.held[who];
-    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
+    const faces = who === 0 ? this.facing === 'down' : (this.hostLife?.mind.view ?? 'front') === 'front';
+    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
     was.x = spr.x;
     was.y = spr.y;
     was.dark = dark;
+    was.faces = faces;
     was.flip = spr.flipX;
     was.wide = spr.displayWidth;
     // in a room of kit pieces the player's soles stand above the sprite's foot, and the keeper is as tall as a human there
@@ -700,7 +702,7 @@ export class RoomScene extends Phaser.Scene {
     const red = who === 0 ? skinRed(app.session?.state.player.race ?? 'core/human') : SKIN_RED;
     const share = skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red);
     // the side turned from the fire goes down from that share, and no corner is ever over it: this is the one place a person's tint is written
-    const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, night.glow > 0 ? dark : 0);
+    const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, night.glow > 0 ? dark : 0, faces);
     const [left, right] = sides ? [sideTint(share, sides.left), sideTint(share, sides.right)] : [shareTint(share), shareTint(share)];
     // a picture that is turned over takes its corners with it
     const [l, r] = spr.flipX ? [right, left] : [left, right];

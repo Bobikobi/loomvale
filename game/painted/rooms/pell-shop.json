@@ -23,7 +23,7 @@
  ],
  "window": {"on": "shop_window", "at": [38, 64], "panes": [[0, 0, 14, 14], [18, 0, 14, 14], [0, 18, 14, 13], [18, 18, 14, 13]], "glass": [412, 219, 32, 31], "veil": [445, 219, 32, 31], "drop": [478, 219, 1, 5]},
  "shaft": {"frame": [450, 1, 65, 179], "at": [35, 96], "mote": [480, 219, 3, 3], "beam": {"x0": 38, "x1": 70, "y0": 95, "y1": 276, "lean": 0.16}},
- "lantern": {"on": "counter_lantern", "stand": "counter_lantern", "at": [146, 174], "lit": [713, 219, 12, 29], "light": {"at": [156, 182], "heart": 14, "reach": 44}, "glow": [{"at": [160, 172], "r": 46, "strength": 0.74}, {"at": [152, 194], "r": 6, "strength": 1.1, "of": [1, 0.65, 0.27]}], "air": {"wide": 16, "up": 16, "down": 12, "strength": 0.3, "of": [1, 0.66, 0.28]}},
+ "lantern": {"on": "counter_lantern", "stand": "counter_lantern", "at": [146, 174], "lit": [713, 219, 12, 29], "light": {"at": [156, 182], "heart": 14, "reach": 44}, "glow": [{"at": [160, 172], "r": 46, "strength": 0.74}, {"at": [152, 194], "r": 6, "strength": 1.1, "of": [1, 0.65, 0.27]}], "air": {"wide": 16, "up": 16, "down": 12, "strength": 0.24, "of": [1, 0.66, 0.28]}},
  "candles": [],
  "fire": {
   "on": "iron_stove",
@@ -38,7 +38,7 @@
   "air": {"wide": 18, "up": 20, "down": 9, "lift": 4, "strength": 0.26, "of": [1, 0.6, 0.27]},
   "note": "the stove burns day and night"
  },
- "pot": {"at": [136, 114], "spare": [[136, 122, 14, 11]]},
+ "pot": {"at": [136, 114], "spare": [[136, 122, 14, 11], [189.5, 160, 19, 36], [152, 188.5, 7.5, 16, 0.5]]},
  "throws": [
   {"id": "grain_sack", "at": [60, 191], "wide": 26, "tall": 34, "most": 0.7},
   {"id": "potted_herb", "at": [34, 187], "wide": 24, "tall": 34, "most": 0.7},

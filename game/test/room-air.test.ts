@@ -118,6 +118,42 @@ describe('a shadow of the fire', () => {
     expect(castOf(fire, 68, 100 - 95, 60, 24).most).toBe(0);
   });
 
+  test.each(Object.values(HOUSES).map((h) => h.sheet))('ends inside the picture of %s, whoever throws it and wherever they stand', (name) => {
+    const d = sheetOf(name);
+    const at = (x: number, y: number) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px] as const;
+    const [low, high] = [at(0, 0), at(...d.size)];
+    const room = { x: low[0], y: low[1], w: high[0] - low[0], h: high[1] - low[1] };
+    const all = d.throws!.map((t) => ({ spot: at(...t.at), wide: t.wide / d.px, tall: t.tall / d.px }));
+    for (let x = 30; x < d.size[0] - 30; x += 20) for (let y = 200; y < 360; y += 20) all.push({ spot: at(x, y), wide: 0.27 * BODY, tall: BODY });
+    for (const { spot, wide, tall } of all) {
+      const c = castOf(at(...d.fire.floor) as [number, number], 68, spot[0], spot[1], tall, room, wide);
+      for (let a = 0; a <= 1; a += 0.1) for (let b = -1.2; b <= 1.2; b += 0.2) {
+        if (castShape(a, b) < 0.12) continue;
+        const x = c.x + Math.cos(c.turn) * a * c.long - Math.sin(c.turn) * b * wide;
+        const y = c.y + (Math.sin(c.turn) * a * c.long + Math.cos(c.turn) * b * wide) * 0.62;
+        expect(Math.max(low[0] - x, x - high[0], low[1] - y, y - high[1])).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  test.each(Object.values(HOUSES).map((h) => h.sheet))('of each thing in %s is seen: what covers the shadows leaves more than half of it', (name) => {
+    const d = sheetOf(name);
+    const at = (x: number, y: number): [number, number] => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px];
+    const room = pictureBox(d);
+    for (const t of d.throws!) {
+      const c = castOf(at(...d.fire.floor), 68, ...at(...t.at), t.tall / d.px, room, t.wide / d.px);
+      let [all, seen] = [0, 0];
+      for (let a = 0; a <= 1; a += 0.05) for (let b = -1.2; b <= 1.2; b += 0.1) {
+        const dark = castShape(a, b);
+        const x = (c.x + Math.cos(c.turn) * a * c.long) * d.px - Math.sin(c.turn) * b * t.wide + d.inside[0];
+        const y = c.y * d.px + (Math.sin(c.turn) * a * c.long * d.px + Math.cos(c.turn) * b * t.wide) * 0.62 + d.inside[1];
+        all += dark;
+        if (!d.cover!.some(([cx, cy, w, h]) => x >= cx && x < cx + w && y >= cy && y < cy + h)) seen += dark;
+      }
+      expect(seen / all, t.id).toBeGreaterThan(0.5);
+    }
+  });
+
   test('is whole at the foot, softer and wider toward its end, and gone there', () => {
     expect(castShape(0.1, 0)).toBeGreaterThan(0.75);
     expect(castShape(1, 0)).toBe(0);
@@ -128,12 +164,12 @@ describe('a shadow of the fire', () => {
 
   test('goes with the night, and one that is hidden from outside stays hidden', () => {
     const { air } = build('maru-house');
-    air.person(0, 95, 56, BODY, 32, 0);
+    air.person(0, 95, 56, BODY, 32, 0, false);
     expect(air.people[0].alpha).toBe(0);
-    air.person(0, 95, 56, BODY, 32, 1);
+    air.person(0, 95, 56, BODY, 32, 1, false);
     expect(air.people[0].alpha).toBeGreaterThan(0.6);
     air.people[0].setVisible(false);
-    air.person(0, 90, 56, BODY, 32, 1);
+    air.person(0, 90, 56, BODY, 32, 1, false);
     air.step(100, 1, true);
     expect(air.people[0].visible).toBe(false);
   });
@@ -147,6 +183,19 @@ describe('the two sides of a person by the fire', () => {
     left.forEach((c, i) => expect(c + (1 - c) * 0.25).toBeCloseTo(FAR_SIDE[i]!, 5));
     expect(sideShare(-1, 10, 20)).toEqual({ left: right, right: left });
     expect(sideShare(0, 10, 20).right).toEqual([1, 1, 1]);
+  });
+
+  test('one who faces the player keeps the face within 6% of the light they stand in, and is still darker on the far side', () => {
+    for (const [name, x, y, frame] of [['pell-shop', 44, 47, 32], ['maru-house', 62, 55, 32]] as const) {
+      const { air } = build(name);
+      const [faced, turned] = [air.person(1, x, y, BODY, frame, 1, true), air.person(1, x, y, BODY, frame, 1, false)];
+      for (let c = 0; c < 3; c++) {
+        // the face is the middle of the picture
+        expect((faced.left[c]! + faced.right[c]!) / 2).toBeGreaterThanOrEqual(0.94);
+        expect(Math.min(faced.left[c]!, faced.right[c]!)).toBeLessThan(1);
+        expect(turned.left[c]! + turned.right[c]!).toBeLessThan(faced.left[c]! + faced.right[c]!);
+      }
+    }
   });
 
   test('no corner is ever brighter than the share that holds the skin under white', () => {
