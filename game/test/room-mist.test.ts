@@ -20,13 +20,18 @@ const [WINTER, SPRING, SUMMER, AUTUMN] = [0, 1, 2, 3];
 
 describe('where it lies', () => {
   test('in the lower corners of each pane and along its sill; the middle and the upper half are clear', () => {
-    panes.forEach(([, , w, h], n) => {
+    panes.forEach(([, py, w, h], n) => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const a = mistAt(panes, mist!, n, x, y);
         expect(a).toBeLessThanOrEqual(1);
         if (y < h / 2 - 2 || (Math.abs(x - (w - 1) / 2) < 2 && y < h - 5)) expect(a, `pane ${n} ${x},${y}`).toBeLessThan(0.15);
       }
-      expect(mistAt(panes, { runs: [] }, n, 1, h - 1)).toBe(1);
+      // the upper panes stand on the window's bar: their lowest row is its rim
+      const sill = mistAt(panes, { runs: [] }, n, 1, h - 1);
+      if (py === 0) {
+        expect(sill).toBe(0);
+        expect(mistAt(panes, { runs: [] }, n, 1, h - 2)).toBeGreaterThan(0.9);
+      } else expect(sill).toBe(1);
     });
   });
 
