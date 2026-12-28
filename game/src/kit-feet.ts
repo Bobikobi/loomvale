@@ -1,5 +1,7 @@
 /** Ground contact for standing kit sprites on the painted walk. */
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
+import { T } from './config';
+import { FIRE_LOOKS, type FireLook } from './fires';
 import { nodeLook } from './growth';
 import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
@@ -125,13 +127,16 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
-  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
+  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, look?: FireLook) => {
     const foot = measure(ref);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y - firstRow(b.map)), 2) : [];
+    const cx = (x + w / 2) * ART_PX + (look?.dx ?? 0) * (ART_PX / T);
+    const front = (y + h) * ART_PX + (look?.dy ?? 0) * (ART_PX / T);
+    const flip = !look && mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y - firstRow(b.map));
+    return foot ? upright(foot, cx, front, 0, flip, 2) : [];
   };
   const props = b.map.props
     .filter((p) => isKitFootProp(p) || (p.id !== undefined && footed.includes(p.id)))
-    .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
+    .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h, p.sprite, FIRE_LOOKS[p.sprite]));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
     if (!resource) return [];
