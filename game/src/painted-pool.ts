@@ -31,6 +31,7 @@ import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
+import { sunsAt } from './town-bodies';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -187,6 +188,8 @@ export interface PoolCaster {
   lift?: number;
   /** the world's thing it stands for: once the pool lays its night shadow (`PaintedPool.laid`), the cast layer lays none of its own (contact step 3, #1204) */
   by?: object;
+  /** the share of its own light it takes, over the ground's under it (town-bodies.ts: a body walking out of the town); left out, all of it. Only the stamps and its shadows read it: its texels are filled as ever */
+  share?: number;
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -461,6 +464,8 @@ export class PaintedPool {
   noHerShade = false;
   /** the pool laid her night shadows in its last drawing (her body lit by it, the lever off): the cast layer then lays none of its own (world.ts her.suns) */
   herShadow = false;
+  /** the share of her shadow and contact the last drawing laid (PoolCaster.share): the cast layer and her day's patch lay the rest */
+  herShare = 1;
   /** a measure's lever (`hold=nopiecepool`): every standing thing but her casts by night in the cast layer's one plane, the before of contact step 3 */
   noPieceShade = false;
   /** a measure's lever (`hold=norim`): a painted piece's rim takes the body's light as before the lamp line (pool-casters.ts rimOf), the before of its pairs */
@@ -508,6 +513,8 @@ export class PaintedPool {
   private boxesLaid = 0;
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
+  /** the share of its shadow the pool laid of a body on its way out of the town (PoolCaster.share); whatever is not here was laid whole */
+  readonly laidShare = new Map<object, number>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
   private herTex: ({ tex: Phaser.Textures.CanvasTexture | Phaser.Textures.DynamicTexture; key: string; w: number; h: number; shown: string; at: [number, number] } | undefined)[] = [];
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
@@ -803,7 +810,7 @@ export class PaintedPool {
     const wide = cs.view.bw * ART;
     const small = wide < HER_SHADOW.depth && !cs.built;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
-    const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART, wide);
+    const ps = sunsAt(herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART, wide), cs.share ?? 1);
     return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', cs.rise ? -cs.rise : 0, cs.roots, small);
   }
 
@@ -941,6 +948,7 @@ export class PaintedPool {
       this.herContact = false;
       this.herShadow = false;
       this.laid.clear();
+    this.laidShare.clear();
       return;
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
@@ -979,8 +987,9 @@ export class PaintedPool {
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
     // past the early return every light left lays its pool (a lamp's in the evening before the night is down too), so her shadows are cast from them (herSuns reads the night as a gate only)
     const dark = 1;
-    const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark) : [];
+    const suns: readonly HerSun[] = her >= 0 ? sunsAt(herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark), casters[her]!.share ?? 1) : [];
     const lifts = casters.some((c) => c.lift && c.lift !== 1) ? `;l${casters.map((c) => c.lift ?? 1).join(',')}` : '';
+    const townKey = casters.some((c) => c.share !== undefined) ? `;t${casters.map((c) => c.share ?? 1).join(',')}` : '';
     const roomsKey = rooms.map((r) => `;r${r.x},${r.y},${r.w},${r.h},${Math.round(r.share * 255)}`).join('');
     const b0 = lasting.length;
     const unlit = b0 < lights.length ? (world.unlit ?? []) : [];
@@ -988,7 +997,7 @@ export class PaintedPool {
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const key = `${casterKeys.join('|')}${lifts}${townKey}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
     // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into
@@ -1037,6 +1046,7 @@ export class PaintedPool {
     this.herContact = false;
     this.herShadow = false;
     this.laid.clear();
+    this.laidShare.clear();
     const t0 = performance.now();
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
@@ -1053,7 +1063,10 @@ export class PaintedPool {
         const made = this.pieceShades(ct, cs, pl, world.shadowBlur ?? 0);
         for (const e of made) shades.push({ ...e, of: c });
         // the cast layer leaves it to the pool only when the pool made it a shadow: a piece lit by her held light alone, or a post at its own lamp, keeps the layer's
-        if (cs.by && made.length) this.laid.add(cs.by);
+        if (cs.by && made.length) {
+          this.laid.add(cs.by);
+          if (cs.share !== undefined) this.laidShare.set(cs.by, cs.share);
+        }
       }
     }
     const tA = performance.now();
@@ -1322,9 +1335,12 @@ export class PaintedPool {
       // stamped back to front, as the list came
       if (steady) laid.sort((a, b) => a.c - b.c);
       const bodies = laid.map((e) => e.ct);
+      // a body on its way out of the town is laid over the ground's light by its share
+      const shares = new Map(laid.filter((e) => e.cs.share !== undefined).map((e) => [e.ct, { alpha: e.cs.share! }]));
       // the shadows over the boxes, before every contact and body: a body in front keeps its own light. Hers only while her body is lit by the pool
       const mine = laid.find((e) => e.c === her);
       if (mine) this.herShadow = true;
+      this.herShare = mine?.cs.share ?? 1;
       const lay = mine ? shades.filter((e) => e.of === her) : [];
       const tl = performance.now();
       this.boxGl?.over(faceOn ? world.standing?.data : undefined);
@@ -1341,7 +1357,7 @@ export class PaintedPool {
           bc[3]! += performance.now() - tc;
         }
         if (cn && cs.her) this.herContact = true;
-        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (c === her ? herDrop : 0) - (cs.rise ?? 0) + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
+        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (c === her ? herDrop : 0) - (cs.rise ?? 0) + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY, ...(cs.share === undefined ? {} : { alpha: cs.share }) });
       }
       takeOut();
       const last = laid.find((e) => e.cs.over)?.ct;
@@ -1354,9 +1370,9 @@ export class PaintedPool {
         const y = (ct.raster!.y + (landOy - oy) * ART) * up;
         const dim = grey(Math.min(1, ct.turn ?? 1));
         const more = grey(Math.max(0, (ct.turn ?? 1) - 1));
-        map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, ...(dim === 0xffffff ? {} : { tint: dim }) });
+        map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, ...shares.get(ct), ...(dim === 0xffffff ? {} : { tint: dim }) });
         // brighter than it was filled: the same texels once more over themselves, before any nearer body is laid
-        if (more) map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, tint: more, blendMode: Phaser.BlendModes.ADD });
+        if (more) map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, ...shares.get(ct), tint: more, blendMode: Phaser.BlendModes.ADD });
         if (dim !== 0xffffff || more) this.counters.steadyTurned++;
         if (!rooms.length) continue;
         const by = laid.find((e) => e.ct === ct)?.cs.by;

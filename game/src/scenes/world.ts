@@ -86,11 +86,12 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
+import { NO_TOWN, TOWN_STILL, type TownTiles, bodyShare, smallThing, sunsAt, takenTint, townTiles } from '../town-bodies';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
-import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
+import { PAINTED_LIGHT_KINDS, PAINTED_POOL, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { BOWL_CRACKLE, type BurningBowl, bowlHiss, burnBowl, stepBowl } from '../bowl-flames';
 import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, sunDustAt, tableOf, wearsBodyLight } from '../light';
@@ -590,6 +591,9 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/** The animals of the scene now, asked once a frame for the pool's bodies and the town's tints. */
+type Beasts = ReadonlySet<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>;
+
 /** What a walked frame hands to the sound of her steps, kept and written over: it makes no object of its own. */
 const STEPS = { from: { x: 0, y: 0, walked: 0 }, to: { x: 0, y: 0, walked: 0 }, body: { id: 'player', race: '', level: 1 } };
 
@@ -995,8 +999,8 @@ export class WorldScene extends Phaser.Scene {
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
   /** the night pool laid her contact shade in its last drawing: her day's patch is off then (painted.ts stepContact) */
-  get herPoolContact(): boolean {
-    return this.pool?.herContact === true;
+  get herPoolContact(): number {
+    return this.pool?.herContact ? this.pool.herShare : 0;
   }
   /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
   private normals: NormalMaps | undefined;
@@ -1101,6 +1105,9 @@ export class WorldScene extends Phaser.Scene {
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
     this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
+    // made here, behind the loading bar, and not at the first lit body of a played frame
+    this.town = app.painted ? this.readTown() : undefined;
+    this.plateSmall = new Set(app.painted?.smallPieces());
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -1128,6 +1135,7 @@ export class WorldScene extends Phaser.Scene {
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
     this.lampPosts.length = 0;
+    this.kitSmall = new Set();
     this.bowls.length = 0;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
@@ -1915,6 +1923,7 @@ export class WorldScene extends Phaser.Scene {
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
+        if (smallThing(name, img.displayWidth * POOL_ART)) this.kitSmall?.add(img);
         const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
         if (bowl) this.bowls.push(bowl);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
@@ -2543,10 +2552,11 @@ export class WorldScene extends Phaser.Scene {
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
       // while the pool lays them in its own light (ruling A of 12.12, painted-pool.ts layHer) the cast layer lays none of its own
-      her.suns = (x, y) => (this.pool && !this.pool.herShadow ? herSuns(x, y, this.pool.lastLights, this.night) : []);
+      her.suns = (x, y) => (this.pool ? sunsAt(herSuns(x, y, this.pool.lastLights, this.night), this.pool.herShadow ? 1 - this.pool.herShare : 1) : []);
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
-      this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
+      this.cast.pooled = (img) => this.pool?.laid.has(img) === true || this.townShadeless?.has(img) === true;
+      this.cast.pooledShare = (img) => this.pool?.laidShare.get(img) ?? 1;
       // `hold=nopooledalpha` is a measure's lever: the plane's alpha from the shadows it still draws alone, as before the woods' pool (#1342)
       this.cast.pooledAlpha = !app.painted.hold.has('nopooledalpha');
     }
@@ -7055,7 +7065,10 @@ export class WorldScene extends Phaser.Scene {
         return { x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr };
       });
     const reached = bodiesInReach(near, [brief], POOL_ART);
-    const lit = new Set(bodiesInReach(reached, lasting, POOL_ART));
+    // a body of the town is no caster (bodyShare): it takes the ground's light, so without this a level's light would show on it
+    const wild = new Set<Phaser.GameObjects.GameObject>(this.wild?.sprites() ?? []);
+    const still = this.townStill() ? new Set<object>([...this.kitCasters(), ...(app.painted?.woodsCasters()?.sprites ?? [])]) : this.kitSmall;
+    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0 || still?.has(b.spr) === true), lasting, POOL_ART));
     return reached
       .filter((b) => !lit.has(b))
       // a flip turns the frame about its middle, a negative scale about the origin
@@ -7066,35 +7079,101 @@ export class WorldScene extends Phaser.Scene {
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
    */
-  private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
+  private poolCasters(lights: readonly PoolLight[], wild: Beasts = new Set(this.wild?.sprites())): PoolCaster[] {
     this.beginCovers();
     try {
-      return this.poolCastersIn(lights);
+      return this.poolCastersIn(lights, wild);
     } finally {
       this.endCovers(); // a throw inside the gather must not leave it open: the records would serve every later call
     }
   }
 
-  private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
+  /** the town's tiles, read once from the map (town-bodies.ts) */
+  private town: TownTiles | undefined;
+  /** the small still things (town-bodies.ts smallThing), listed as the scene is built: the kit's sprites and the painted land's pieces by their place. In the town they and she are lit in the pool: a lamp's post for its glass, a sign and a crate for their shadow */
+  private kitSmall: Set<object> | undefined;
+  private plateSmall: ReadonlySet<number> | undefined;
+
+  private readTown(): TownTiles {
+    const b = this.b as Bundle | undefined;
+    return b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : NO_TOWN;
+  }
+
+  /** The town's large still things are lit too (town-bodies.ts TOWN_STILL). */
+  private townStill(): boolean {
+    return TOWN_STILL || app.painted?.hold.has('townwhole') === true;
+  }
+
+  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She is lit whole everywhere; the animals (`wild`, asked once by the caller) and a trial's walker walk; the town's people and every thing stand. */
+  private bodyShare(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, wild: ReadonlySet<Phaser.GameObjects.GameObject>): number {
+    if (spr === this.player) return 1;
+    const walks = spr === this.walker?.img || wild.has(spr);
+    const [x, y] = this.wild?.flightGround(spr) ?? [spr.x, spr.y];
+    return this.shareAt(x, y, !walks);
+  }
+
+  private townTinted = false;
+  /**
+   * The large still things of the town the pool gives no light (a house, a stall, the fire's bowl): by night they throw no shadow from a lamp. The plane's shadow takes the lamp's whole light
+   * away at one tint, past the pool's edge too, and lay darker than the night on the ground (a patch by the bowl, a band before a house).
+   */
+  private townShadeless: Set<object> | undefined;
+
+  /** The town's people and animals take a part of the lamps' light, by a tint each (town-bodies.ts takenTint): no map, no drawing of its own. */
+  private tintTown(lights: readonly PoolLight[], base: readonly number[] | undefined, wild: Beasts): void {
+    // with no light burning (all day) nothing is asked after the one frame that takes the tints off
+    if (!lights.length && !this.townTinted) return;
+    this.townTinted = lights.length > 0;
+    for (const p of [...this.townCasters(), ...wild]) {
+      const share = base ? this.bodyShare(p, wild) : 1;
+      if (share >= 1) {
+        p.clearTint();
+        continue;
+      }
+      // each end of the drawing by the light on the ground under it: the feet may stand in a lamp's light and the head over dark stones, which stay as light as the night leaves them
+      const at = (y: number): number => takenTint(base!, PAINTED_POOL.lamp, poolLevelAt(p.x, y, lights, this.night, POOL_ART), share);
+      const top = at(p.y - p.displayHeight * p.originY);
+      const foot = at(p.y);
+      p.setTint(top, top, foot, foot);
+    }
+  }
+
+  /** The share of its own light a body standing at a world point takes from the pool (town-bodies.ts): none in the town, all of it outside; `?hold=townbodies` lights them all, the before. */
+  private shareAt(x: number, y: number, still: boolean): number {
+    if (app.painted?.hold.has('townbodies')) return 1;
+    return bodyShare((this.town ??= this.readTown()), x / 16, y / 16, still);
+  }
+
+  private poolCastersIn(lights: readonly PoolLight[], wild: Beasts): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    (this.townShadeless ??= new Set()).clear();
+    const allStill = this.townStill();
     const view = this.cameras.main.worldView;
-    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
+    const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number; small: boolean })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
     // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
     const people = this.townCasters();
-    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people]);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...wild, ...people]);
+    for (const spr of [this.player, ...wild, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
+      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; she stays, and a small still thing (every still thing with townStill), filled once and kept
+      const own = this.bodyShare(spr, wild);
+      const small = own <= 0 && (this.kitSmall?.has(spr) === true || (allStill && !figures.has(spr)));
+      if (own <= 0 && !small) {
+        if (!figures.has(spr)) this.townShadeless?.add(spr);
+        continue;
+      }
+      const share = small ? 1 : own;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
-      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
+      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share, small });
     }
-    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
+    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share, small }) => {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
@@ -7102,8 +7181,8 @@ export class WorldScene extends Phaser.Scene {
       // the player's gait stands on its own ground row; every other sheet on its standing frame's
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
-      const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      const covers = trees.has(p) || small ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(share < 1 ? { share } : {}), ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) || small ? { steady: true } : {}), roots: (trees.has(p) && !woods!.lies(p)) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -7123,7 +7202,13 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
-    const pieces = painted.pieceCasters(this.cameras.main.worldView);
+    const allStill = this.townStill();
+    const pieces = painted.pieceCasters(this.cameras.main.worldView)
+      .filter((p) => {
+        if (allStill || this.plateSmall?.has(p.i) === true || this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0) return true;
+        this.townShadeless?.add(p.spr);
+        return false;
+      });
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];
@@ -7628,9 +7713,12 @@ export class WorldScene extends Phaser.Scene {
         lift(this.player);
         for (const p of this.townCasters()) lift(p);
       }
+      // asked only while a light burns, and for the one frame after that takes the tints off
+      const beasts: Beasts = new Set(given.length > 0 || this.townTinted ? this.wild?.sprites() : undefined);
+      this.tintTown(given, ground, beasts);
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
-      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given, beasts);
       this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;

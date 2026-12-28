@@ -12,7 +12,7 @@ vi.mock('phaser', () => ({ default: { BlendModes: { ADD: 1 }, GameObjects: {} } 
 function sprite(): Record<string, unknown> {
   const s: Record<string, unknown> = { texture: { key: 'a' }, frame: { name: 0 }, alpha: 1, lighting: false, blend: 0 };
   const chain = (k: string) => (...a: unknown[]) => { s[k] = a.length === 1 ? a[0] : a; return s; };
-  for (const [m, k] of [['setPosition', 'pos'], ['setOrigin', 'origin'], ['setScale', 'scale'], ['setAngle', 'angle'], ['setFlip', 'flip'], ['setBlendMode', 'blend'], ['setLighting', 'lighting'], ['setAlpha', 'alpha']] as const) s[m] = chain(k);
+  for (const [m, k] of [['setPosition', 'pos'], ['setOrigin', 'origin'], ['setScale', 'scale'], ['setAngle', 'angle'], ['setFlip', 'flip'], ['setBlendMode', 'blend'], ['setLighting', 'lighting'], ['setAlpha', 'alpha'], ['setTint', 'tintTopLeft']] as const) s[m] = chain(k);
   s.setTexture = (key: string, f: string | number) => { s.texture = { key }; s.frame = { name: f }; return s; };
   return s;
 }
@@ -78,6 +78,16 @@ describe('a twin copies its person and adds its lift', () => {
     t.update(new Map([[p, 1.3]]));
     t.update(new Map());
     expect(t.count).toBe(0);
+  });
+  test('it wears its person\'s tint, and none once the person\'s is gone', () => {
+    const f = fake();
+    const t = new BodyTwins(f.scene);
+    const p = person({ tintTopLeft: 0x998877 });
+    t.update(new Map([[p, 1.3]]));
+    expect(f.made[0]!.tintTopLeft).toBe(0x998877);
+    p.tintTopLeft = 0xffffff;
+    t.update(new Map([[p, 1.3]]));
+    expect(f.made[0]!.tintTopLeft).toBe(0xffffff);
   });
   test('hidden while its person is', () => {
     const f = fake();

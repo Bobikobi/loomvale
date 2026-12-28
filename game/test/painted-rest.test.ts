@@ -87,6 +87,7 @@ function harness({ omitAltSide = false } = {}) {
     state: { player: { race, look: 0, worn: {}, restored: [], bag: {}, attrs: {} } },
   };
   const player = {
+    setTint() { return this; }, clearTint() { return this; },
     texture: { key: walk(base) },
     frame: { name: '1', cutX: 128, cutY: 0, cutWidth: 128, cutHeight: 128 },
     flipX: false, active: true, visible: true, alpha: 1, x: 20, y: 20, depth: 20,

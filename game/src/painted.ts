@@ -83,6 +83,7 @@ import { closedDoors } from './door-leaf';
 import { glassMask, paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
+import { smallThing } from './town-bodies';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitter, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
@@ -339,7 +340,7 @@ interface WorldShape extends Phaser.Scene {
   /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
-  readonly herPoolContact?: boolean;
+  readonly herPoolContact?: number;
   /** while a gait's sheet shows, and while a step's lift runs out after it: how far under her place the ground she stands on lies, world units (world.ts gaitBelow); undefined on every other sheet, absent on a scene without gaits */
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
@@ -2642,6 +2643,11 @@ export class PaintedMount {
 
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
+  }
+
+  /** Every scene piece small enough to stay lit in the town at night (town-bodies.ts smallThing), for a list made once. */
+  smallPieces(): number[] {
+    return this.scene.objects.flatMap((o, i) => (smallThing(o.kind, o.w) ? [i] : []));
   }
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
@@ -6617,9 +6623,10 @@ export class PaintedMount {
       }
       this.contactA = easeAlpha(this.contactA, this.contactTarget, delta);
     } else this.contactA = deep ? 0 : cfg.alpha!;
-    this.contact.setTint(cfg.tint).setAlpha(this.contactA);
+    // the night pool's own contact takes its place, by as much of it as the pool laid
+    this.contact.setTint(cfg.tint).setAlpha(this.contactA * (1 - (w.herPoolContact ?? 0)));
     // the patch's middle `dy` art pixels under the sole row, snapped to the art grid
-    this.contact.setPosition(ax / ART, (ay + cfg.dy!) / ART).setDepth(p.depth - 0.6).setVisible(this.contactOn && p.visible && this.contactA > 0.004 && !w.herPoolContact);
+    this.contact.setPosition(ax / ART, (ay + cfg.dy!) / ART).setDepth(p.depth - 0.6).setVisible(this.contactOn && p.visible && this.contactA > 0.004 && (w.herPoolContact ?? 0) < 1);
   }
 
   /** The picture of the ground circle for this look, made once per size (a canvas of art pixels, one texel one art pixel); returns its key. */

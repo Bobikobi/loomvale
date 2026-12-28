@@ -11,6 +11,8 @@ import Phaser from 'phaser';
 
 /** What a twin copies of the person it stands for. */
 export interface TwinSource {
+  /** the tint the person wears (a town's lamp light, town-bodies.ts takenTint), and its twin with it */
+  tintTopLeft?: number;
   texture: { key: string };
   frame: { name: string | number };
   x: number;
@@ -100,6 +102,8 @@ export class BodyTwins {
     const { spr, layer } = t;
     if (spr.texture.key !== src.texture.key || spr.frame.name !== src.frame.name) spr.setTexture(src.texture.key, src.frame.name);
     spr.setPosition(src.x, src.y).setOrigin(src.originX, src.originY).setScale(src.scaleX, src.scaleY).setAngle(src.angle).setFlip(src.flipX, src.flipY);
+    const tint = src.tintTopLeft ?? 0xffffff;
+    if (spr.tintTopLeft !== tint) spr.setTint(tint);
     const a = twinAlphaOf(lift, src.alpha);
     spr.setAlpha(a);
     layer.setDepth(src.depth + TWIN_STEP).setVisible(src.visible && a > 0);

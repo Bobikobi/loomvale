@@ -101,6 +101,7 @@
     "night:history": "tsx tools/src/night-history.ts",
     "feel:split": "tsx tools/src/feel-split.ts",
     "pixel:compare": "tsx tools/src/pixel-compare.ts",
+    "ground:check": "tsx tools/src/ground-darker-check.ts",
     "stills": "tsx tools/src/painted-stills.ts",
     "remote": "tsx tools/src/remote/cli.ts",
     "measure:queue": "tsx tools/src/measure-queue.ts",
