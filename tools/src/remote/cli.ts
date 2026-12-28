@@ -25,7 +25,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { placeBlob, putBlob, sha256, writableBlobStore } from '../blob-store';
-import { readSize, readStills } from '../still-list';
+import { filmsHome } from '../film-pictures';
+import { FILM_FPS, readSize, readStills } from '../still-list';
 import { KINDS, STAGES, TEST_STEPS, type Job, type Kind, type Result, type Stage, type TestStep } from './runner';
 
 /** There is no answer. Its own number, so it reads neither as a pass nor as a red test. */
@@ -405,7 +406,16 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
     }
   }
   if (built) console.log(`the painted build (${result?.painted} pictures): ${join(out, 'game-dist')}`);
-  if (existsSync(join(out, 'stills'))) console.log(`the stills: ${join(out, 'stills')}`);
+  if (existsSync(join(out, 'stills'))) {
+    console.log(`the stills: ${join(out, 'stills')}`);
+    // the machine there has no ffmpeg, so a film comes home as its pictures; a pair's lie in `a` and `b`
+    const scenes = existsSync(join(out, 'scenes.json')) ? (JSON.parse(readFileSync(join(out, 'scenes.json'), 'utf8')) as { name: string; film?: { fps?: number } }[]) : [];
+    const filmRate = (name: string) => {
+      const film = scenes.find((s) => s.name === name)?.film;
+      return film && (film.fps ?? FILM_FPS);
+    };
+    for (const side of ['', 'a', 'b']) for (const line of filmsHome(join(out, 'stills', side), filmRate)) console.log(line);
+  }
   const v = verdict(run, result);
   const bad = result?.steps.find((s) => s.exit !== 0);
   if (bad) {

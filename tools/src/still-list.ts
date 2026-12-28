@@ -2,6 +2,9 @@
 import { eveningShows } from '../../game/src/evening';
 import { HOUSES, houseBlocked } from '../../game/src/room-house';
 
+/** Pictures a second of a film whose scene names no rate. */
+export const FILM_FPS = 12;
+
 export interface Still {
   name: string;
   /** the tile she stands on */
@@ -125,7 +128,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     }
     const film = s.film as { seconds?: unknown; fps?: unknown; lead?: unknown; out?: unknown } | undefined;
     const within = (v: unknown, from: number, to: number) => typeof v === 'number' && v >= from && v <= to;
-    const fps = film?.fps ?? 12;
+    const fps = film?.fps ?? FILM_FPS;
     const lead = film?.lead ?? 5;
     if (film !== undefined) {
       if (!film || Object.keys(film).some((k) => !['seconds', 'fps', 'lead', 'out'].includes(k)) || !within(film.seconds, 1, 120) || !within(fps, 10, 30) || !within(lead, 0, 60) || (film.out !== undefined && !within(film.out, 0, 120))) throw bad('`film` is { "seconds": 1 to 120, "fps": 10 to 30, "lead": 0 to 60, "out": 0 to 120 }');
