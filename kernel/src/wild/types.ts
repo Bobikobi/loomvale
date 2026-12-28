@@ -85,6 +85,8 @@ export interface Creature {
   back?: boolean;
   /** ALERT entered at a work blow, another's call or a raised head in its group: it senses no threat itself, so it makes no call and its group does not copy it. Gone, and the call made, once it does sense one. */
   glance?: boolean;
+  /** Game ms when a head raised at thunder comes back down, with its quiet beat still to finish. */
+  thunderUp?: number;
   /** the trees and rocks it knows are being worked, each until a game ms: a blow there before then lifts its head no more and moves that time on */
   knownWork?: { at: [number, number]; until: number }[];
   /** the bolt is a flier's way to open ground after its flight: `capped` as that flight ended */
@@ -152,6 +154,8 @@ export interface WildView {
   threats: readonly Tile[];
   /** sounds besides the player's gait */
   noises: readonly Noise[];
+  /** A roll heard across the valley in this round of thinks. The tick is shared by every animal that hears it. */
+  thunder?: { near: boolean; tick: number };
   /** the anchor's tile */
   anchorAt: Tile;
   /** the group's leader; undefined when this animal leads or is alone */
@@ -274,5 +278,6 @@ export function inHours([from, to]: Tile, hour: number): boolean {
 
 /** The quiet poses that lower the animal's head. */
 export function wildHeadDown(c: Creature): boolean {
-  return (c.state === 'GRAZE' && !c.up) || (c.state === 'DRINK' && c.drink?.water !== undefined && !c.drink.path.length);
+  return c.thunderUp === undefined &&
+    ((c.state === 'GRAZE' && !c.up) || (c.state === 'DRINK' && c.drink?.water !== undefined && !c.drink.path.length));
 }

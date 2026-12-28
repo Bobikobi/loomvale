@@ -68,7 +68,7 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
   if (drawn.tiles > 0 && tick < a.last + THINK_MS) return { ...drawn, pose: 'walk' };
   const c = a.c;
   const standing = { at: drawn.at, heading: c.face, tiles: 0 };
-  if (c.state === 'ALERT') return { ...standing, pose: 'alert' };
+  if (c.state === 'ALERT' || c.thunderUp !== undefined) return { ...standing, pose: 'alert' };
   if (wildHeadDown(c)) return { ...standing, pose: 'lowered' };
   const beat = wildIdleBeat(c, tick);
   if (!beat) return { ...standing, pose: 'idle' };

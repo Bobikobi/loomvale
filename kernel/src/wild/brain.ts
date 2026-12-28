@@ -73,6 +73,7 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.beats;
   delete c.back;
   delete c.glance;
+  delete c.thunderUp;
   delete c.runLeft;
   delete c.bolt;
   delete c.landing;
@@ -140,7 +141,7 @@ function enterFlee(
   src: Tile,
   view: WildView,
   out: ThinkOut,
-  options?: { flushed?: true; kinTick?: number },
+  options?: { flushed?: true; scareTick?: number },
 ): void {
   enter(c, 'FLEE', view);
   c.count = 0;
@@ -148,7 +149,7 @@ function enterFlee(
   c.runLeft = WILD.fleeMax;
   delete c.fleeEnd;
   c.src = [src[0], src[1]];
-  c.scareTick = options?.kinTick ?? view.tick;
+  c.scareTick = options?.scareTick ?? view.tick;
   c.from = [c.at[0], c.at[1]];
   delete c.target;
   delete c.cover;
@@ -162,9 +163,9 @@ function enterFlee(
   flee(kind, c, view, out);
 }
 
-function goTier(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut): void {
+function goTier(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, options?: { scareTick: number }): void {
   const s = tierState(kind, view.fight);
-  if (s === 'FLEE') return enterFlee(kind, c, src, view, out);
+  if (s === 'FLEE') return enterFlee(kind, c, src, view, out, options);
   if (s === 'ALERT') {
     if (c.state === 'ALERT' && !c.back) {
       c.left = WILD.alertQuiet;
@@ -463,12 +464,45 @@ function thinkUnder(kind: WildKind, c: Creature, view: WildView, out: ThinkOut):
   enterQuiet(kind, c, 'WANDER', view);
 }
 
+/** A tileless scare leaves the animal's quiet beat, target and sense of the player in place. */
+function thunderGlance(c: Creature, view: WildView, out: ThinkOut): boolean {
+  if (view.thunder) {
+    c.thunderUp = view.tick + WILD.alertQuiet * THINK_MS;
+    // This animal heard the same scare as its fleeing kin and has already answered it.
+    if (view.thunder.near) c.scareTick = Math.max(c.scareTick ?? 0, view.thunder.tick);
+    out.events.push({ e: 'alert', id: c.id });
+  }
+  return c.thunderUp !== undefined;
+}
+
+function hearThunder(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n?: Notice, sound?: Noise): boolean {
+  if (c.state === 'FLEE' || c.state === 'STALK' || c.state === 'CHASE' || c.state === 'DEFEND') return false;
+  const sheltered = c.under || (!!c.cover && !!view.rain && same(c.at, c.cover));
+  const strike = view.thunder;
+  if (strike?.near && kind.tier !== 'hunt' && !sheltered && (c.state !== 'ROOST' || awake(kind, view.hour))) {
+    // Run away from the tile behind the animal, carrying its heading into the existing flight rules.
+    const behind: Tile = [c.at[0] - c.face[0], c.at[1] - c.face[1]];
+    goTier(kind, c, behind, view, out, { scareTick: strike.tick });
+    return true;
+  }
+  return c.state !== 'ALERT' && !n && !sound && thunderGlance(c, view, out);
+}
+
+/** A distant animal hears thunder without waking into the ordinary simulation. */
+export function thinkThunder(kind: WildKind, c: Creature, view: WildView): ThinkOut {
+  const out: ThinkOut = { events: [] };
+  delete c.trail;
+  hearThunder(kind, c, view, out);
+  return out;
+}
+
 /** One think step of one animal. Changes `c` only. */
 export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
   const out: ThinkOut = { events: [] };
   delete c.trail;
+  if (c.thunderUp !== undefined && view.tick >= c.thunderUp) delete c.thunderUp;
   if (c.under && c.state !== 'ROOST') {
-    thinkUnder(kind, c, view, out);
+    if (c.flushed || !thunderGlance(c, view, out)) thinkUnder(kind, c, view, out);
     return out;
   }
   const isAwake = awake(kind, view.hour);
@@ -481,6 +515,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
   const playerLoud = !!p && !p.asleep && p.noise >= WILD.loud && !!hearsNoise(kind, c, p.at, p.noise);
   const loud = !!view.hit || playerLoud || (!!sound && sound.r >= WILD.loud);
   const loudAt: Tile | undefined = view.hit || playerLoud ? p?.at : sound?.at;
+  if ((!loud || !loudAt) && (view.thunder || c.thunderUp !== undefined) && hearThunder(kind, c, view, out, n, sound)) return out;
 
   switch (c.state) {
     case 'SLEEP':
@@ -500,7 +535,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
       }
       const fleeFrom = kinThreat(kind, c, view);
       if (fleeFrom) {
-        enterFlee(kind, c, fleeFrom.at, view, out, { kinTick: fleeFrom.tick });
+        enterFlee(kind, c, fleeFrom.at, view, out, { scareTick: fleeFrom.tick });
         return out;
       }
       if (n) {
@@ -581,7 +616,7 @@ function react(
   const fleeFrom = kinThreat(kind, c, view);
   const alerted = kinIn(kind, c, view, 'ALERT');
   if (loudAt) goTier(kind, c, loudAt, view, out);
-  else if (fleeFrom) enterFlee(kind, c, fleeFrom.at, view, out, { kinTick: fleeFrom.tick });
+  else if (fleeFrom) enterFlee(kind, c, fleeFrom.at, view, out, { scareTick: fleeFrom.tick });
   else if (n && (c.state === 'SLEEP' || c.count >= threshold(n.dd, n.r))) enterAlert(kind, c, n.at, view, out);
   else if (sound) enterAlert(kind, c, sound.at, view, out, true);
   else if (alerted?.src) enterAlert(kind, c, alerted.src, view, out, true);
@@ -699,7 +734,7 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
   const from = isAwake ? loudAt ?? kin?.at ?? near : undefined;
   if (from) {
     c.under = false;
-    return enterFlee(kind, c, from, view, out, kin && { kinTick: kin.tick });
+    return enterFlee(kind, c, from, view, out, kin && { scareTick: kin.tick });
   }
   if (c.way?.length) {
     fly(c, view);

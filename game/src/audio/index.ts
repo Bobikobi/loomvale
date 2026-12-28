@@ -11,7 +11,7 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame, type ThunderStrike } from './nature-schedule';
 import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
@@ -137,8 +137,8 @@ export interface SoundApi {
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
-  /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
-  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
+  /** Advances the strike shared by lighting and thunder, calls `heard` on sound arrival, and returns this frame's extra light. */
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings, heard?: (strike: ThunderStrike) => void): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1, with its highs up to `highs` Hz; at 0 it stops and holds no node. */
@@ -568,17 +568,18 @@ function rain(level: number, sheltered: boolean): void {
   }
 }
 
-function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS, heard?: (strike: ThunderStrike) => void): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, struck, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
   if (cut) graph?.nature.dropThunder();
   audible?.updateThunder(struck, sheltered);
   if (charge >= THUNDER_CHARGE) audible?.stormNear();
+  if (rolled) heard?.(rolled);
   return lift;
 }
 

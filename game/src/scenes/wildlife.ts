@@ -6,7 +6,8 @@
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
+import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildThunder, wildWorld } from '@game/kernel';
+import { NEAREST } from '../audio/nature-schedule';
 import type { HeardAnimal } from '../audio/wild-calls';
 import type { Caster } from '../cast-layer';
 import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
@@ -114,6 +115,11 @@ export class WildLife {
   /** A stone, a trunk or a broken rock came down on `tile` at game ms `tick`: every animal near enough hears it at its next think (#923, #2009), a hare of them goes to ground. */
   noise(tile: readonly [number, number], tick: number): void {
     wildNoise(this.world, [tile[0], tile[1]], tick);
+  }
+
+  /** One roll reached the valley. */
+  thunder(distanceMetres: number, tick: number): void {
+    wildThunder(this.world, distanceMetres <= NEAREST.metres, tick);
   }
 
   /** Whether more than a second passed since the last step: a waking, a night slept through. The weather of now is wanted before the next one, which settles every animal at once. */
