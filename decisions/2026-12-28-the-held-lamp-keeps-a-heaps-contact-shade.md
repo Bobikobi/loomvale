@@ -1,5 +1,7 @@
-## 2026-12-28 The held lantern leaves a painted heap's contact shade
+## 2026-12-28 ✅ A painted heap casts no thrown shadow from the lantern in the hand, it keeps its contact shade
 
-A painted heap keeps its contact shade under the held lantern. Casting its whole cut from one foot row laid a dark band across the ground in front of the heap, then dropped it when the lantern entered the four-pixel exclusion radius.
-
-This reverses “The held lamp lights the woods' lying stones on a wider falloff, so a heap comes up over a tile of walking.” The wider falloff was tried and had no visible effect on the band in the repeat film.
+- **Rule:** a piece a block line names a `heap` throws no shadow from the held lantern. A torch, a standing lamp and the day keep theirs.
+- **Why:** a heap stands on many foot rows, and its whole cut was thrown from one. Close to the lamp part of it lay on the ground in front of the heap, and the 4 px rule of `herSuns` then dropped all of it in one frame: the ground there went from 39 to 188 of 255 in red between frames 326 and 327 of the night film at the quarry's arch. In the replay it now rises 91, 109, 137, 159, 188.
+- **Tried first, taken out:** a wider falloff of the lantern on the woods' lying stones. The film after it showed the same frames; those stones were not the band.
+- **Retry when:** a heap's shadow is thrown from each foot row by itself; then the lantern can cast it again.
+- Model: gpt-6.2-sol (Codex), reviewed by the manager.
