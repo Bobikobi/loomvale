@@ -1,6 +1,6 @@
 /**
  * A film rig cleans up after itself. The rigs write one picture a frame and put them together with ffmpeg; the pictures of a ten second film
- * weigh about forty times the film, and left behind they filled the machine's disk (28.12.2026: 60 GB of them). `filmOf` puts the pictures together
+ * weigh about twenty times the film, and left behind they filled the machine's disk (28.12.2026: 60 GB of them). `filmOf` puts the pictures together
  * and removes them once the film holds every one. A film that did not come out whole leaves the pictures where they are, and its line says why.
  */
 import { spawnSync } from 'node:child_process';
