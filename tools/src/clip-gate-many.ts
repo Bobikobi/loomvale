@@ -1,5 +1,5 @@
 /**
- * The two lines that let a front walk show more than 30 drawings a second (`CLIP_LIMITS.POSES_PER_S_MAX`), up to one a frame of a 60 Hz screen: `drawing-blink` and `step-change`.
+ * The two lines that let a front walk, and the slow walk from the side, show more than 30 drawings a second (`CLIP_LIMITS.POSES_PER_S_MAX`), up to one a frame of a 60 Hz screen: `drawing-blink` and `step-change`.
  *
  * Thirty a second keeps every drawing up for two frames of the screen, because a drawing seen for one frame between two that differ from it reads as a flicker. A walk of many close
  * drawings has no such drawing: each lies between its neighbours. So both lines ask for that on the sheet itself, in every drawing and over the join from the last to the first:
@@ -7,7 +7,9 @@
  * - `step-change`: how much the step of a hand or a foot differs from its step before, in pixels of the sheet. It sees a limb that jumps at a join, which the first line does not.
  *
  * The hands cannot be read from pixels, so the sheet brings its joints (`--joints`), bound to it by the picture's sha256. A number that cannot be read fails, it is never a notice.
- * Read on the front view alone: a figure seen from the side moves more a drawing (a good side jog blinks 20.7 %), so side and back sheets stay at 30 until their own number is measured.
+ * From the side the bars hold for the slow walk alone. Hers, 28 drawings with 2.7 px of ground a drawing, blinks 5.5 % with a step change of 2.3 px; a refused side sheet with about the same ground a drawing,
+ * whose head flashes out for one drawing, blinks 17.1 %. A good side jog of 28 drawings blinks 20.7 %: its limbs cross 7 px a drawing, more than their own width, so this number cannot tell it from a bad
+ * one. The side jog stays at 30, and so does every back sheet until one is measured.
  */
 import { createHash } from 'node:crypto';
 
@@ -22,14 +24,16 @@ export const MANY_POSES_PER_S_MAX = 60;
 export const BLINK_MAX = 0.1;
 /** The most a hand's or a foot's step may differ from its step before, in pixels of the sheet. */
 export const STEP_CHANGE_MAX_PX = 5;
-/** The bodies the two bars were measured on: her walks. A run or a sneak stays at 30. */
-const WALKS: ReadonlySet<string> = new Set(['figure-walk', 'figure-slow_walk']);
+/** The bodies the two bars were measured on, her walks, each with the views it was measured in (as a clip's meta names them). A run or a sneak stays at 30. */
+const WALKS: Readonly<Record<string, readonly string[]>> = { 'figure-walk': ['front'], 'figure-slow_walk': ['front', 'side'] };
+/** Whether a sheet of this body and view may show more than 30 drawings a second when both numbers hold. */
+export const mayShowMany = (body?: string, view?: string): boolean => view !== undefined && (WALKS[body ?? ''] ?? []).includes(view);
 /** Two pixels differ when one is drawn and the other is not, or their three channels differ by more than this together. */
 const COLOUR_STEP = 60;
 const DRAWN_ALPHA = 127;
 /** Fewer drawings than this have no neighbours to compare: the one before and the one after are the same. */
 const MIN_CELLS = 3;
-const SOURCE = 'tools/src/clip-gate-many.ts; DECISIONS 2026-12-24';
+const SOURCE = 'tools/src/clip-gate-many.ts; DECISIONS 2026-12-24 and 2026-12-28';
 
 export type Point = readonly [number, number];
 /** Where the hands and feet are in one cell, pixels of the sheet. The order of the points is the same in every cell. */
@@ -161,16 +165,16 @@ export function checkDrawings({ sheet, cellWidth, cellHeight, joints }: ManyInpu
   ];
 }
 
-/** `poses-per-second`, and over 30 on a front walk the two lines above: it passes there only when both hold. */
+/** `poses-per-second`, and over 30 on a walk that may show more (`mayShowMany`) the two lines above: it passes there only when both hold. */
 export function checkPosesPerSecond(posesPerS: number | undefined, { body, view, poses }: { body?: string; view?: string; poses?: number }, inputs: ManyInputs, source: string): Check[] {
   const id = 'poses-per-second';
   const value = posesPerS === undefined ? 'missing' : Number(posesPerS.toFixed(2));
   const plain = `at most ${CLIP_LIMITS.POSES_PER_S_MAX}`;
   const few = posesPerS !== undefined && posesPerS <= CLIP_LIMITS.POSES_PER_S_MAX + 1e-9;
-  if (few || posesPerS === undefined || view !== 'front' || !WALKS.has(body ?? '')) return [{ id, pass: few, value, bar: plain, source }];
+  if (few || posesPerS === undefined || !mayShowMany(body, view)) return [{ id, pass: few, value, bar: plain, source }];
   const read = checkDrawings(inputs, poses);
   return [
-    { id, pass: posesPerS <= MANY_POSES_PER_S_MAX + 1e-9 && read.every((c) => c.pass), value, bar: `${plain}; a front walk at most ${MANY_POSES_PER_S_MAX} when drawing-blink and step-change both hold`, source: `${source}; ${SOURCE}` },
+    { id, pass: posesPerS <= MANY_POSES_PER_S_MAX + 1e-9 && read.every((c) => c.pass), value, bar: `${plain}; a front walk or a side slow walk at most ${MANY_POSES_PER_S_MAX} when drawing-blink and step-change both hold`, source: `${source}; ${SOURCE}` },
     ...read,
   ];
 }
