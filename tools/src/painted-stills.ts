@@ -22,7 +22,6 @@
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -34,6 +33,7 @@ import { ARMS_STONE_KIND } from '../../game/src/stone-art';
 import { STRIKE_FULL } from '../../game/src/room-strike';
 import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
+import { filmOf } from './film-pictures';
 import { GO, SETTLED, STOP } from './painted-gate';
 import { RECORDER } from './feel-record';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
@@ -320,10 +320,9 @@ async function film(page: Page, s: Still, ask: NonNullable<Still['film']>, folde
   console.log(`${s.name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
   // the next scene of this page starts from the clock as this one found it
   await page.eval('(() => { window.__game.session.tick = window.__filmTick; if (window.__filmFrozen !== undefined) window.__painted.frozenTick = window.__filmFrozen; return 1; })()');
-  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(ask.fps), '-i', join(dir, '%04d.jpg'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
-  // no ffmpeg on the machine: its pictures come home instead
-  if (made.status === 0) rmSync(dir, { recursive: true });
-  else console.log(`${s.name}: no film was put together (${made.error?.message ?? made.stderr}); its pictures are kept`);
+  // no ffmpeg on the machine: its pictures come home instead, and `pnpm remote` puts them together there
+  const why = filmOf({ dir, fps: ask.fps, out: `${dir}.mp4` });
+  if (why !== undefined) console.log(`${s.name}: no film was put together (${why}); its pictures are kept`);
 }
 
 async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts; unfilmed?: string }> {
