@@ -139,6 +139,8 @@ export interface SoundApi {
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
+  /** She went down into a cellar, or came up: under ground no rain is heard and only the low roll of a near strike. */
+  underground(on: boolean): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
@@ -196,6 +198,8 @@ let rainRequest = 0;
 let windRequest = 0;
 let windStrengthRequest: number | undefined;
 let shelterRequest = false;
+/** she is under ground, in a home's cellar (scenes/room.ts) */
+let cellarRequest = false;
 /** which of the two fires is the one heard, and how much louder the other must be to take its place */
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
@@ -546,8 +550,8 @@ function setFire(audio: AudioGraph): void {
   audio.fire.set(level, pan, highs);
 }
 
-/** A muted game plays no rain, so it fetches none. */
-const rainPlayed = (): number => (isMuted ? 0 : rainRequest);
+/** A muted game plays no rain, so it fetches none; nor does a cellar, which has no roof for it to fall on. */
+const rainPlayed = (): number => (isMuted || cellarRequest ? 0 : rainRequest);
 
 /** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -561,7 +565,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
-    graph.ambiencePlayer.hush(graph.nature.wolfNear);
+    graph.ambiencePlayer.hush(graph.nature.cricketsRest);
     if (nature) graph.ambiencePlayer.crickets(nature.meadow);
   }
 }
@@ -570,6 +574,10 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
 function rainOff(day: number): void {
   rainRequest = Math.max(0, Math.min(1, day));
   graph?.rain.endFeed();
+}
+
+function underground(on: boolean): void {
+  cellarRequest = on;
 }
 
 function rain(level: number, sheltered: boolean): void {
@@ -590,7 +598,7 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
   const { lift, struck, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
   if (cut) graph?.nature.dropThunder();
-  audible?.updateThunder(struck, sheltered);
+  audible?.updateThunder(struck, sheltered, cellarRequest);
   if (charge >= THUNDER_CHARGE) audible?.stormNear();
   return lift;
 }
@@ -743,6 +751,7 @@ export const sound: SoundApi = {
   weather,
   rain,
   rainOff,
+  underground,
   storm,
   crackle,
   hiss,
