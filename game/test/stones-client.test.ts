@@ -226,7 +226,7 @@ describe('what the thrown stone sounds like', () => {
   test('only the next tile inside the air range could have stopped the stone', () => {
     const stop = Reflect.get(stone, 'stoneStop');
     expect(stop).toBeTypeOf('function');
-    const throwAt = { from: [0, 0], touch: [2, 1] };
+    const throwAt: { from: [number, number]; touch: [number, number] } = { from: [0, 0], touch: [2, 1] };
     expect(stop(throwAt, [4, 2], 4, 0)).toEqual([3, 2]);
     expect(stop({ ...throwAt, touch: [1, 1] }, [4, 2], 2, 0)).toBeUndefined();
   });

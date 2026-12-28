@@ -116,7 +116,7 @@ export function stoneImpact(size: StoneSize, surface?: ImpactSurface): { id: Sfx
 }
 
 /** The event names the last clear air tile. Recover the next tile on the kernel's line, without running its map search again. */
-export function stoneStop({ from, touch }: { from: Tile; touch: Tile }, aim: Tile, range: number, roll: number): Tile | undefined {
+export function stoneStop({ from, touch }: { from: Tile; touch: Tile }, aim: readonly [number, number], range: number, roll: number): Tile | undefined {
   const dx = aim[0] - from[0];
   const dy = aim[1] - from[1];
   const axis = Math.max(Math.abs(dx), Math.abs(dy));
