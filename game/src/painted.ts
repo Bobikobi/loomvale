@@ -112,7 +112,7 @@ import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings,
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
-import { openUnder, overhangsOf, type Overhangs } from './water-overhang';
+import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -1288,7 +1288,7 @@ export class PaintedMount {
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it (not under `hold=fullwater`), and a lamp lights the water in it by its own colours (standingSlices). Undefined while the field is not read: a unit then gets its whole rectangle, and a lamp lights the water as ground */
   private waterReach?: WaterReach;
   /** what hangs over the land's still water (`overhangs.json`), asked for with the land's other side files */
-  overhangs?: Promise<Overhangs['hangs']>;
+  overhangs?: Promise<Reopened | undefined>;
   /** the water the standing field was last marked with (standingSlices): a field made before the water was read is marked once when it is */
   private standingWater?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
@@ -3864,26 +3864,28 @@ export class PaintedMount {
     return this.fishFor.at.get(key);
   }
 
-  /** The still water's field and ramp with the water open under what hangs over it (water-overhang.ts), one overhang a task; as they came where the land names none or the read fails. */
-  private async openWater(imgs: [ImageBitmap, ImageBitmap][], hangs: Overhangs['hangs'], grid: { w: number; h: number }): Promise<[ImageBitmap, ImageBitmap][]> {
+  /** The still water's field and ramp with the water open under what hangs over it (water-overhang.ts), a picture a task; as they came where the land names none or the read fails. */
+  private async openWater(imgs: [ImageBitmap, ImageBitmap][], open: Reopened | undefined, grid: { w: number; h: number }): Promise<[ImageBitmap, ImageBitmap][]> {
     const [field, base, ramp] = imgs;
     const { w, h } = grid;
-    if (!hangs.length || !field || !base || !ramp || [field, ramp].some((p) => p[1].width !== w || p[1].height !== h)) return imgs;
+    if (!open || open.w !== w || open.h !== h || !field || !base || !ramp || [field, ramp].some((p) => p[1].width !== w || p[1].height !== h)) return imgs;
     const task = (name: string, fn: () => void): Promise<void> => new Promise((done, fail) => this.later(name, () => { fn(); done(); }, () => fail(new Error(`${name} failed`))));
     try {
       const laid: { ctx: CanvasRenderingContext2D; img: ImageData }[] = [];
-      await task('still-open', () => {
-        for (const p of [field, ramp]) {
+      for (const p of [field, ramp]) {
+        await task('still-open', () => {
           const c = document.createElement('canvas');
           c.width = w;
           c.height = h;
           const ctx = c.getContext('2d', { willReadFrequently: true })!;
           ctx.drawImage(p[1], 0, 0);
           laid.push({ ctx, img: ctx.getImageData(0, 0, w, h) });
-        }
+        });
+      }
+      await task('still-open', () => {
+        layReopened(laid[0]!.img.data, laid[1]!.img.data, open);
+        for (const l of laid) l.ctx.putImageData(l.img, 0, 0);
       });
-      for (const hang of hangs) await task('still-open', () => void openUnder(laid[0]!.img.data, laid[1]!.img.data, w, h, hang.pts, hangs.map((o) => o.pts), ART));
-      await task('still-open', () => { for (const l of laid) l.ctx.putImageData(l.img, 0, 0); });
       const [f, r] = await Promise.all(laid.map((l) => this.decodeBoth(l.ctx.canvas)));
       for (const p of [...field, ...ramp]) p.close();
       return [f!, base, r!];
@@ -3930,7 +3932,7 @@ export class PaintedMount {
       const keys = { fieldKey: 'painted:still-field', baseKey: 'painted:still-base', rampKey: 'painted:still-ramp' };
       const files = [still.field, still.base, still.ramp];
       Promise.all([this.overhangs, ...files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b)))] as const)
-        .then(([hangs, ...imgs]) => this.openWater(imgs, hangs ?? [], still.grid))
+        .then(([open, ...imgs]) => this.openWater(imgs, open, still.grid))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
           this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
@@ -7742,7 +7744,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setGround(await ground);
   mount.setWalls(await walls);
   mount.shelter = await shelter;
-  mount.overhangs = overhangs.then((o) => overhangsOf(o, scene.id));
+  mount.overhangs = overhangs.then((o) => reopenedIn(o, scene.id));
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);

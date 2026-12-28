@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { distanceTo, fieldPixels, rampPixels, waterFieldOf } from '../src/waterfield';
-import { openUnder, overhangsOf } from '../src/water-overhang';
+import { layReopened, reopenedIn, type Overhangs } from '../src/water-overhang';
+import { openUnder, reopenedOf } from '../src/water-overhang-bake';
 import { STILL, STILL_FS } from '../src/waterstill';
 
 const read = (p: string): unknown => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')) as unknown;
@@ -17,7 +19,8 @@ fix.rows.forEach((runs, y) => {
   });
 });
 const ART = 4;
-const hangs = overhangsOf(read('../painted/valley-v1.overhangs.json'), 'valley-v1');
+const land = read('../painted/valley-v1.overhangs.json') as Overhangs;
+const hangs = land.hangs;
 const all = hangs.map((o) => o.pts);
 /** as the game reads them: a canvas keeps no colour where the alpha is 0 */
 const canvas = (p: Uint8ClampedArray): Uint8ClampedArray => p.map((v, i) => (p[i - (i % 4) + 3] ? v : 0));
@@ -119,10 +122,31 @@ describe('the water goes on under what hangs over it', () => {
     expect(at(23, 14)).toEqual([13 * 4, 4]); // beside the post the shore is the pond's own, the bank above
   });
 
+  it('ships the texels worked out from the pictures and the outlines the land has now', () => {
+    const ships = read('../painted/valley-v1.json') as { files: { path: string; sha256: string }[] };
+    const sha = (path: string): string | undefined => ships.files.find((f) => f.path === path)?.sha256;
+    // red here: the still water was baked anew or an outline moved, run `pnpm painted:overhangs`
+    expect(land.from).toEqual({ field: sha('tiles/still-field.png'), ramp: sha('tiles/still-ramp.png'), pts: createHash('sha256').update(JSON.stringify(all)).digest('hex') });
+    const { field, ramp } = baked();
+    layReopened(field, ramp, land.open);
+    expect(foamy(field, CROWN)).toBe(0);
+    expect(foamy(field, NORTH)).toBe(0);
+  });
+
+  it('lays the list so that it gives what the work gives', () => {
+    const { field, ramp } = baked();
+    const laid = baked();
+    layReopened(laid.field, laid.ramp, reopenedOf(field, ramp, w, h, hangs, ART));
+    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, all, ART);
+    expect(laid.field).toEqual(field);
+    expect(laid.ramp).toEqual(ramp);
+  });
+
   it('takes no file but the land\'s own', () => {
-    expect(overhangsOf(undefined, 'valley-v1')).toEqual([]);
-    expect(overhangsOf({ format: 1, scene: 'other', hangs: [{ id: 'a', pts: [[0, 0], [1, 0], [1, 1]] }] }, 'valley-v1')).toEqual([]);
-    expect(overhangsOf({ format: 1, scene: 'valley-v1', hangs: [{ id: 'a', pts: [[0, 0], [1, 0]] }] }, 'valley-v1')).toEqual([]);
+    expect(reopenedIn(land, 'valley-v1')).toBe(land.open);
+    expect(reopenedIn(undefined, 'valley-v1')).toBeUndefined();
+    expect(reopenedIn(land, 'other')).toBeUndefined();
+    expect(reopenedIn({ ...land, open: { ...land.open, shore: [1] } }, 'valley-v1')).toBeUndefined();
   });
 
   it('lets the shader end the water on the drawn stone there, by the ramp\'s blue', () => {
