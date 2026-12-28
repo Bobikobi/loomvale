@@ -119,13 +119,13 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a dove | 2.5 | 17 | low and soft, carries |
 | an unseen songbird | 2.5 | 15 | small, but sings from height |
 | the camp's fire, the town's | 2 | 14 | logs, a camp around it |
-| a large stone into water | 2 | 14 | a heavy stone into water |
+| a large stone into water, or landing | 2 | 14 | a heavy stone comes down |
 | frogs | 2 | 13 | small but shrill, many |
 | a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
 | birds lifting | 2 | 12 | three birds at once |
 | a sparrow | 1.5 | 10 | a thin chirp, near ground |
 | the crickets of the night | 2 | 10 | tiny but shrill, many |
-| a wolf's landing | 2 | 10 | paws on soft ground |
+| a wolf's landing, a small stone's on land | 2 | 10 | paws, a small stone |
 | a brook, up to 2 tiles wide | 1.5 | 8 | narrow water over stones |
 | a fire the player kindles | 1.5 | 8 | a few sticks burning |
 | a trowel | 1.5 | 8 | a trowel in earth |
@@ -180,7 +180,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without the recording's rumble under 180 Hz, and without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
-**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight and about 6 dB louder than the small (27.12), a fish that rises three; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
+**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight and about 6 dB louder than the small (27.12), a fish that rises three; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no other sound under it; one that comes down on land has the recording of what it met (1.4, the table of recordings). The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
 
 **Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): six grounds, water among them, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: the grounds of the map one after the other once the entry has settled, or 10 s into play (`steps-ahead.ts`), and a ground at the first step on it if that comes sooner, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come the axe, the shovel, a branch and a tree are the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops.
 
@@ -197,6 +197,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | A build or a mend: boards; a chest or a campfire; stone | `hammer`, `hammer-light`, `mallet` |
 | Every blow on a rock, and its split | `pick`, `stone-split` |
 | A lying log drops | `log-drop` |
+| A thrown stone comes down on wood, on stone, on any other ground; a small one 3 dB under a large one | `stone-wood`, `stone-stone`, `stone-ground` |
 | A fire that was out takes (a log on a burning one keeps `sizzle`); a fire goes out | `fire-lit`, `douse` |
 | Small birds lift | `wings` |
 | A fish on the line, and drawn out | `tug`, `fishout` |

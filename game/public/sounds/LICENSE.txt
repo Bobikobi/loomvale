@@ -115,6 +115,14 @@ fire-lit.mp3: "R09-72-Lighting of Torch", USC Sound Effect Archive, maker unknow
 fire-out.mp3: "sizzle2-water-into-hot-pan.wav" by davidh4976, https://freesound.org/people/davidh4976/sounds/405755/
 pick.mp3: "R26-21-Metal Hand Tools on Stone", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Tools
 stone-split.mp3: "ROCKCrsh_Heavy stone falling onto stone_CS_USC", USC Sound Effect Archive, maker unknown, https://archive.org/details/SSE_Library_ROCKS
+stone-wood.mp3: a thrown stone on wood: "Clatter wood_05.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/349270/ - CC0 1.0
+  "Clatter wood_04.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/349263/ - CC0 1.0
+  "Clatter wood_01.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/349266/ - CC0 1.0
+  "Wood - Steel on Wood 1" by ldezem, https://freesound.org/people/ldezem/sounds/386226/ - CC0 1.0
+stone-stone.mp3: a thrown stone on stone: "Stone dropping to ground_northern87" by northern87, https://freesound.org/people/northern87/sounds/369981/ - CC0 1.0
+stone-ground.mp3: a thrown stone on soft ground: "Thump 2" by _stubb, https://freesound.org/people/_stubb/sounds/389630/ - CC0 1.0
+  "Grassy thud" by Coolshows101sound, https://freesound.org/people/Coolshows101sound/sounds/412125/ - CC BY 4.0
+  "Stone dropping to ground_northern87" by northern87, https://freesound.org/people/northern87/sounds/369981/ - CC0 1.0, the highs of its two takes softened
 map.mp3: "Old Heavy Parchment.wav" by Dredile, https://freesound.org/people/Dredile/sounds/112579/
 tool-break.mp3: "R29-30-Breaking Wooden Poles", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_5
 birds-lift.mp3: "wings.wav" by Godowan, https://freesound.org/people/Godowan/sounds/240476/

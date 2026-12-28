@@ -15,7 +15,7 @@ export type MadeId = (typeof SFX_IDS)[number];
 export const RECORDED_ONLY = [
   'lamp-light', 'lamp-out', 'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag',
   'hammer', 'hammer-light', 'mallet', 'pick', 'stone-split', 'log-drop', 'tool-break', 'fire-lit', 'douse',
-  'wings', 'tug', 'fishout', 'swing', 'blow', 'snap',
+  'wings', 'tug', 'fishout', 'swing', 'blow', 'snap', 'stone-wood', 'stone-stone', 'stone-ground',
 ] as const;
 export type SfxId = MadeId | (typeof RECORDED_ONLY)[number];
 
