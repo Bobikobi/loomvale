@@ -67,8 +67,8 @@ describe('one blow', () => {
     expect(blow.stopMs).toBeGreaterThanOrEqual(1000 / 60);
     expect(blow.flashMs).toBeGreaterThanOrEqual(1000 / 60);
     expect(blow.foe).toBe('core/bank-wolf');
-    expect(ids(outcome('hit', 'attack'))).toEqual(['rustle', 'thud']);
-    expect(ids(outcome('hit', 'critical'))).toEqual(['rustle', 'thud', 'crack']);
+    expect(ids(outcome('hit', 'attack'))).toEqual(['swing', 'blow']);
+    expect(ids(outcome('hit', 'critical'))).toEqual(['swing', 'blow', 'crack']);
     expect(blowOf(outcome('hit', 'critical'), true)!.stopMs).toBeGreaterThan(blow.stopMs);
   });
 
@@ -77,7 +77,7 @@ describe('one blow', () => {
       const blow = blowOf(outcome(e, e.slice(6)), true)!;
       expect(blow).toMatchObject({ stopMs: 0, flashMs: 0 });
       expect(blow.foe).toBeUndefined();
-      expect(blow.sounds.map((s) => s.id)).toEqual(['rustle']);
+      expect(blow.sounds.map((s) => s.id)).toEqual(['swing']);
     }
   });
 

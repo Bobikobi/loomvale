@@ -18,7 +18,8 @@
  * one row `{ kind: 'opening', seed, log }`. The replay plays it from `newState(bundle, seed)` under the
  * phone's seed, then gives the state the account's own seed, as the sign-up did, and goes on from there.
  * The row's log names the character as the account does: where the phone had another name, the sign-up wrote the
- * account's into the step that set it (`takeOpening`), before the row was stored.
+ * account's into the step that set it (`takeOpening`), before the row was stored. Erasing the account takes the name
+ * out of both books (migration 0008): such a log still replays, to a character with no name (`playLogged`).
  *
  * A state the server brought to new content (`adaptRecord` in api.ts) is one row `{ kind: 'adapt', from, to }`:
  * the replay adapts the state at that row as the server did. The replay runs under one bundle, today's, so an
@@ -27,7 +28,7 @@
  *
  * The crossing of kernel 0.53.0 (the bag's cells were halved, DECISIONS 2026-12-19) is such a row with `fromKernel`,
  * `toKernel` and the whole state the server held when it wrote the row (minus the secret seed, which has its own
- * column, and the character's name, which the log's first action already carries and an erased account must not keep twice). A replay under today's rules cannot walk the rows before it: a bag full in the old cells took less
+ * column, and the character's name, which the log's own start or carve carries until the account is erased). A replay under today's rules cannot walk the rows before it: a bag full in the old cells took less
  * than the new cells take, so a step cut short then plays longer now, and every step stored a layout laid out in
  * the old cells. So the proof restarts from that row: the rows before it stay in the log, are not played again,
  * and `proveAccount` names the row it proved from, so that an unproven part reads as unproven and never as clean.
@@ -232,8 +233,8 @@ export function crossesReplayBreak(saved: string | undefined, running: string, b
 
 /**
  * The name the log's own first action gave the character, read as the kernel sets it: `start` sets it (possibly to nothing), and `carve`
- * sets it once while it is nothing. The crossing row holds no name (a copy of it would stay when an account is erased and its log does not),
- * so the replay takes it from the rows before the row, an opening's steps included.
+ * sets it once while it is nothing. The crossing row holds no name (erasure takes it out of the two actions that set it, and a copy elsewhere
+ * would be one more place to clean), so the replay takes it from the rows before the row, an opening's steps included. After erasure it is ''.
  */
 function nameFromLog(rows: readonly LoggedAction[]): string {
   let name = '';
@@ -266,6 +267,16 @@ function checkpointOf(action: Record<string, unknown>, seed: Seed, tick: number,
   if (held.tick !== tick) return 'the adapt row holds a state of another tick than its own';
   if (held.player.name !== '') return 'the adapt row holds a name, which only the log\'s own first action may carry';
   return { ...(held as unknown as State), seed, player: { ...(held.player as unknown as State['player']), name: nameFromLog(before) } };
+}
+
+/**
+ * One logged step, played again. An erased account's `carve` holds no name (migration 0008): the kernel takes no carve without one, so it plays
+ * under a stand-in and leaves the character unnamed, as `nameFromLog` reads it. A `start` without a name is one the kernel takes as it is.
+ */
+function playLogged(bundle: Bundle, state: State, action: Action, tick: number): ReturnType<typeof step> {
+  const erased = action.t === 'carve' && action.name === undefined;
+  const result = step(bundle, state, erased ? { t: 'carve', name: 'erased' } : action, tick, { validateTravel: true, replay: true });
+  return erased && result.ok ? { ...result, state: { ...result.state, player: { ...result.state.player, name: '' } } } : result;
 }
 
 /**
@@ -302,7 +313,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
       state = { ...newState(bundle, opening.seed), ...(opening.sky === undefined ? {} : { sky: opening.sky }) };
       for (const one of opening.steps) {
-        const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
+        const result = playLogged(bundle, state, one.action, one.tick);
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
         ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
         state = result.state;
@@ -319,7 +330,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     const steps = stepsOf(row.action, row.tick);
     if (typeof steps === 'string') return { ok: false, problem: `seq ${row.seq}: ${steps}` };
     for (const one of steps) {
-      const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
+      const result = playLogged(bundle, state, one.action, one.tick);
       if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
       // the same rule the server books with, on the step rather than on the request (NEXT 18 f)
       ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));

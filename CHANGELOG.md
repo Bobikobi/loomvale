@@ -2,7 +2,7 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
-## v0.1.23 - 2026-12-25
+## v0.1.23 - 2026-12-28
 
 What players notice
 
@@ -23,17 +23,28 @@ Sound
 - The wind is heard only when it is strong.
 - The river is heard near the water, the fire bowls crackle, rooms have their own sounds and the weather is heard inside them. Frogs fall silent as you step by the water, and the night goes quiet when a wolf is near (#1895, #1984, #2006, #2011, #2055).
 - Windows, buttons, building, mending, fishing and wading now make a sound, a full bag rustles once, and a volume slider stands beside the Sound switch. The town sign swings and creaks in the wind (#1589, #1702, #2015).
+- The sounds are real recordings now: birds, owls, frogs, crickets, the cat and the wolf, fire, rain, thunder, steps, blows, work, food and what falls into water (#2124, #2126, #2127, #2151, #2186, #2187).
+- Every sound has a place. A bird sings from its own tree, louder as you walk to it, and a wolf's growl is heard through heavy rain (#2126, #2187).
+- Nothing hums under the sounds any more (#2119).
+- Thunder is heard over the heaviest rain, near and far, outside and in a house. A strike comes into a house by its window (#2195, #2198).
+- Inside a house it is quieter: what is loud or close to the door is heard dull, the river and far animals are not (#2208).
+- The first steps on a new ground are heard (#2188).
 
 Moving
 - A jump out of a walk or a run keeps her speed and is drawn as a jump. A standing jump lands on free ground ahead and clears a narrow stream (#2058, #2075, #2085).
 - A press of act, jump or throw made a moment early is kept and played when her hands are free. A step now stops any work, and what went into it comes back (#2060, #2063, #2087).
 - Walking turns are tighter, a slow walk and a sneak stop in their own step, and she leans round small plants instead of snagging (#1580, #1753, #1932, #1965, #1977).
 - More things are solid: the camp's built pieces, trees, stones and props stop her at their foot, and so do the arch's pillars, ruin walls and the water's edge. The bridge has side walls (#1901, #1919, #1955, #2048, #2057).
+- She walks calmly by herself. Shift, or a full push of the stick, is the faster pace, and a setting swaps the two (#2111).
+- She walks up to what is drawn. Of 148 places that stopped her with nothing to see, 4 are left, under the broken arch. The town, its wall, the valley's walls, ruins and huts, the water's edge, the bridge and the west meadow's bank hold her where they are drawn (#2128, #2170, #2192, #2209, #2213, #2214, #2215, #2221, #2227, #2232, #2233, #2238).
+- The doorway in the ruins' long wall is open, and stones you can see close the road before the broken arch (#2129, #2133).
+- A ripe plant or a ready stone no longer refuses a jump from standing (#2130).
 
 Seeing her
 - Behind the leaves of the painted crowns and bushes the figure is seen from the waist up, through leaves that stay in part (#2092, #2102).
 - Behind stone, houses, huts and stalls she is also seen from the waist up, and many places where a thing covered her wrongly, or she was drawn over it, are mended (#1842, #1877, #2077).
 - Soft curved grass grows from the ground, with a few deep patches that hide her feet (#1862, #1950).
+- At a tree's trunk she stands before it or behind it by where her feet are, and a tree you can fell opens its leaves over her as the others do (#2103, #2106, #2109, #2112, #2152).
 
 The town and its people
 - Maru has a house with a door that opens to his key. Inside are a desk, a map and a cellar with a bed; a night there takes you to dawn. With the key you also find him at home from 20:00 to 05:00 (#1640, #1738, #1837).
@@ -47,6 +58,8 @@ Animals
 - In rain the birds go up into the trees and deer and hares stand under them. The animals hear your axe (#2013, #2028).
 - Every wolf shows its red eye through the mist and looks at you before it acts. A wolf that keeps its den hunts only inside its reach, the opening's road at night is out of every wolf's sight, and a press beside a wolf always gives her blow (#1722, #1790, #2049, #2056).
 - Trout are seen from above in the painted water, and the water rings at a catch, a rising fish and a drinking animal (#1693, #1762).
+- A wolf beside her bites at the shoulder, not at the face, and its red eye no longer shows through a tree (#2155, #2163).
+- Two sparrows no longer keep each other in the air without end (#2178).
 
 Things, windows and phone
 - Twenty-four items have pictures of their own. A set snare now shows on the ground, the stone fire bowls burn, and the elf and the skeleton hold the axe while they fell (#1565, #1649, #1759, #1788, #1924).
@@ -54,27 +67,48 @@ Things, windows and phone
 - A find that comes once and is lost in a fall returns to its spot (#1876, #2029).
 - The figure you pick on the race card is the one that wakes (#1881).
 - On a phone on its side the shop opens on its goods and the map on its land, the talk box clears her, and the round buttons show on bright ground (#1888, #1889, #1983).
+- The basket is gone: plants are picked by hand, into the bag. A saved game drops its baskets and gets nothing for them (#2146).
+- Pell's satchel is hung on a bare back, so his bowl can be handed in with full hands (#2158).
+- The line beside a thing names your own key, Space on a keyboard and A on a touch screen, and Esc opens the menu (#2136).
+- The skills, journal, map and settings windows wear the carved frame (#2000).
+- A camp fire starts small when it is lit, and its light grows with the flame (#2191).
+- The pit is a part of the ground and is seen at night too. The second ring by the camp is gone (#2140, #2141, #2169).
+- On a phone the close button of Gear, the shop and the stall stands clear of the corner (#2193).
+- No star leads into the mist, and the waking place's own task comes first (#2120).
 
 Speed and safety
 - Two freezes are gone: at the first stop in each view, and when the sun moved over glass, iron and wet stone (#1863, #1931).
 - A browser that cannot draw the game says so. A file or a save that fails says so and is tried again, lost graphics load the page again with the game saved, and two tabs no longer write over each other (#1675, #1732, #1773, #2068).
 - A player whose name is taken at sign-up keeps the opening just played, and it also survives a new release (#1584, #1718).
+- The camp at night asks less of the computer: 293 drawings a frame, against 811 in v0.1.22, counted on one laptop (#2139, #2173).
+- A phone with a fast screen may run at its screen's own rate, and a capped frame no longer slows the game's clock (#2143, #2162).
+- When an account is erased, the character's name leaves the books of play and gold too (#2190).
 
 Known
-- There is still a pause when you enter the game.
+- There is still a pause when you enter the game, shorter than before in a new game (#2115).
 - The town at night still runs heavy on some machines.
 - At one spot by an oak near 19.7,19.8 the leaves cover the player's face.
-- Close beside some trunks the player is drawn behind the tree though they stand in front of it.
+- In a few places close beside a trunk the player is still drawn behind the tree though they stand in front of it.
 - A wolf's first bite can land while the wolf still looks a step away.
+
+The developers' area
+- The way in starts on the home page, in a window with sign-in by Google or GitHub, or a look around first (#2219).
+- Each place is a page of its own with one menu, and the guides and Start building stay inside it (#2222, #2226).
 
 What creators notice
 - The README alone now walks a newcomer through adding one item (#1834).
 - `pnpm check` refuses more: a new pair of the same drawing close together, a node or find mostly hidden, and an item that wears another item's picture (#1662, #1666, #1940).
+- Nothing drawn enters the game before it is asked what it sounds like: its row in `sounds.json`, a sound or `silent` with the reason (#2134).
+- A townsperson made by the guide no longer turns the tests red, and the list of free places counts what a scattered kind takes (#2153, #2154).
+- The guide, the check's messages and a link to a task tell a newcomer the way (#2156).
+- A gathered node may hold a rare find beside the sure thing. No content holds one yet (#2168, #2174).
 
 What changed underneath
-- `KERNEL_VERSION` moves from 0.53.0 to 0.66.0. An opening played before the jump change is still accepted at sign-up (#2072).
+- `KERNEL_VERSION` moves from 0.53.0 to 0.69.0. An opening played before the jump change is still accepted at sign-up (#2072). A log from before the basket left is not replayed across that change: the game crosses it as it stands, and the proof starts again there (#2146).
 - The 3D game at `/play3d/` is locked: the page stays as it is and no work is done on it (#2042).
 - A jump test stands on open ground, and idle townspeople cast a still shadow (#2100, #2101).
+- A save crosses any number of map changes, in order, and the map gets five shut rows at its top (#2137, #2145).
+- The builds of one machine share their pictures (#2184).
 
 ## v0.1.22 - 2026-12-20
 

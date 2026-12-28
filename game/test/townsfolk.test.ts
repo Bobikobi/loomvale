@@ -274,6 +274,23 @@ describe('a thunder over a person who stands outside', () => {
     Object.assign(m, { action: 'sky', since: AT - 300 });
     expect(run(m, AT, 20_000)).toEqual([]);
   });
+  it('in a room turns to the window for a moment instead, once, then back; not in a talk, and not whoever has no look up of their own', () => {
+    const window = { dx: -1.9, dy: -1.2 };
+    const views = (spec: typeof MARU, over: Partial<Look>): string[] => {
+      const m = newMind('maru', 0);
+      const seen: string[] = [];
+      for (let now = AT; now < AT + 20_000; now += 16) {
+        m.nextAlone = Infinity;
+        step(spec, m, look({ now, thunderAt: AT, window, dx: 20, dy: 20, ...over }));
+        const v = `${m.move}:${m.view}`;
+        if (seen.at(-1) !== v) seen.push(v);
+      }
+      return seen;
+    };
+    expect(views(MARU, {})).toEqual(['idle:front', 'idle:left', 'idle:front']);
+    expect(views(MARU, { talking: true })).toEqual(['idle:front']);
+    expect(views({ ...MARU, actions: ['beard'] }, {})).toEqual(['idle:front']);
+  });
   it('does not on coming back outside long after it, under reduced motion, or without the drawing', () => {
     expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
     expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);

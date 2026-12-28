@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData, type WoodsLoad } from '../src/painted-woods';
+import { windowSort } from '../src/see-waist';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -66,6 +67,57 @@ describe('the valley\'s woods file', () => {
     expect(by('mid')).toBeGreaterThan(0);
     expect(by('old')).toBeGreaterThan(0);
     expect(by('old')).toBeLessThan(by('mid'));
+  });
+});
+
+describe('the stones laid again from the plate', () => {
+  const stones = data.stones ?? [];
+
+  it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-middle', 'arch-fall-south', 'nook-w', 'nook-c', 'nook-e', 'moor-fall', 'terr-fall']);
+    // the last two are two of the nook's laid a second time, from the same frame
+    const again = stones.slice(6).map((s) => stones.findIndex((o) => o.sx === s.sx && o.sy === s.sy && o.w === s.w && o.h === s.h));
+    expect(again).toEqual([3, 4]);
+    const frames = [...data.trees, ...stones.slice(0, 6)];
+    for (const s of stones) {
+      expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
+      expect(s.sy + s.h).toBeLessThanOrEqual(data.sheet.h);
+      expect(s.fy).toBeLessThan(s.h);
+      for (const o of frames) if (o !== s && !(o.sx === s.sx && o.sy === s.sy)) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
+    }
+    // the sheet stays inside one 1024 x 128 texture
+    expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);
+  });
+
+  it('the fall is three parts, north to south, and no part\'s lowest row lies under a part north of it', () => {
+    const fall = stones.filter((s) => s.id.startsWith('arch-fall'));
+    const low = fall.map((s) => s.y - s.fy + s.h);
+    expect(low).toEqual([618, 658, 692]);
+    // the game draws them in the order of `y`: the nearer over the farther
+    expect(fall.map((s) => s.y)).toEqual([...fall.map((s) => s.y)].sort((a, b) => a - b));
+  });
+
+  it('stop nobody by a trunk of their own', () => {
+    expect(woodsFeet(data)).toHaveLength(data.trees.length);
+  });
+
+  it('leave the picture with the restore that clears them, and stay without it', () => {
+    const woods = new PaintedWoods({ data } as WoodsLoad, 4);
+    const shown: boolean[] = [];
+    const pieces = [...data.trees, ...stones];
+    // the sprites as build() makes them, without the engine
+    Object.assign(woods, { sprites: pieces.map((_, k) => ({ setVisible: (v: boolean) => void (shown[k] = v) })), feetOf: pieces });
+    const lit = (): boolean => true;
+    woods.step(lit, new Set());
+    expect(shown.every((v) => v)).toBe(true);
+    // a part of the fall goes alone, and the three go together
+    for (const gone of [['arch-fall-south'], ['arch-fall-north', 'arch-fall-middle', 'arch-fall-south']]) {
+      woods.step(lit, new Set(gone));
+      expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(gone);
+    }
+    // behind stones the window is stone's, behind a tree it is leaves'
+    expect(woods.sprites.map((s) => windowSort(woods.windowKind(s)))).toEqual(pieces.map((p) => (stones.includes(p as (typeof stones)[number]) ? 'waist' : 'leaves')));
+    expect(woods.sprites.map((s) => woods.lies(s))).toEqual(pieces.map((p) => stones.includes(p as (typeof stones)[number])));
   });
 });
 

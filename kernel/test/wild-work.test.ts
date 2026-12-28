@@ -250,6 +250,38 @@ describe('at every tree and rock of the valley', () => {
     for (let ms = from; ms < to; ms += 100) wildStep(b, world, s, ASLEEP, ms);
   }
 
+  test('the sparrows settle after the oak falls and stay quiet', () => {
+    const ground = [...b.map.ground];
+    const row = ground[7]!;
+    ground[7] = row.slice(0, 20) + '.' + row.slice(21);
+    const bundle = { ...b, map: { ...b.map, ground } };
+    const { x, y } = bundle.instances['core/oak-trees#8']!;
+    const at: Tile = [x, y];
+    expect(at).toEqual([29, 11]);
+    const s = started();
+    s.player.at = [x, y];
+    const world = wildWorld(bundle);
+    const flock = world.animals.filter((a) => a.spot === 3 || a.spot === 27);
+    expect(flock.map((a) => a.kind)).toEqual(['core/sparrow', 'core/sparrow']);
+    const crash = NOON_DAY + 12_000;
+    for (let ms = NOON_DAY; ms < crash; ms += 100) {
+      if (ms >= NOON_DAY + 3_000 && ms % 500 === 0) wildBlow(bundle, world, at, ms);
+      wildStep(bundle, world, s, ASLEEP, ms);
+    }
+    wildNoise(world, at, crash);
+    const tookFlight = new Set<number>();
+    const lateFlights = new Set<number>();
+    for (let ms = crash; ms <= crash + 120_000; ms += 100) {
+      for (const e of wildStep(bundle, world, s, ASLEEP, ms)) {
+        if (e.e === 'flee') tookFlight.add(e.id);
+      }
+      if (ms < crash + 12_000) continue;
+      for (const a of flock) if (a.c.state === 'FLEE' || a.c.state === 'ALERT') lateFlights.add(a.spot);
+    }
+    expect(flock.filter((a) => tookFlight.has(a.c.id))).toHaveLength(2);
+    expect([...lateFlights]).toEqual([]);
+  });
+
   test('blows lift a head once within earshot and change nothing beyond it; the crash sends off every animal that hears it; all come down on ground they can stand on, come home and are calm', () => {
     const s = started();
     const walk = walkableFor(b);

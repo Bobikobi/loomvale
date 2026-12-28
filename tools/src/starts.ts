@@ -173,6 +173,9 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
     if (isWood(b, r.output) && r.tool !== 'axe') {
       err(at(r.id), 'node.tool', `${r.output} is wood, and wood comes only from felling a tree: the node needs "tool": "axe"`);
     }
+    if (r.find && isWood(b, r.find.item) && r.tool !== 'axe') {
+      err(at(r.id), 'node.find.item', `${r.find.item} is wood, and wood comes only from felling a tree: a node without "tool": "axe" never holds it`);
+    }
   }
   for (const t of Object.values(b.treasures)) {
     t.finds.forEach((f, i) => {

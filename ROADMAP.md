@@ -17,7 +17,7 @@ What works today:
 - **The first maze:** the tangle south of the ruins.
 - **A living valley.** The same run of weather for every player, eight evenings, lit nights, and rooms in town to walk into.
 - **Crafting.** A workshop that climbs three tiers and tools that wear out or last. A craft can miss, and luck tilts it; a recipe above your level can be tried at a lower chance. The bag is squared paper of small cells in the Gear window, things at their own size, moved by drag, tap or keys, with Sort.
-- **Sound** of the land, weather and work, with a volume slider and a mute control, plus walk and work animations. The music is off for now.
+- **Sound** of the land, weather and work, from real recordings, each heard from its own place, with a volume slider and a mute control, plus walk and work animations. The music is off for now.
 - **The 3D client remains served at [/play3d/](https://loomvale.vercel.app/play3d/), but it is locked: it has no home-page door and no work is done on it.**
 - **For creators:** the template, `pnpm check` with readable errors, local play and checks (a fork's preview may need maintainer approval), a creators board with points, and a read-only MCP server so an AI tool can read the rules and check content from a clone.
 

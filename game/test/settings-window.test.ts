@@ -60,7 +60,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile', fast: true };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
@@ -171,13 +171,14 @@ const namedButton = (root: MiniNode, name: string) => elements(root).find((el) =
 describe('window and title cues', () => {
   it.each([
     ['Gear', openBag], ['Journal', openJournal], ['Map', openMap], ['Skills', openSkills], ['Settings', openSettings],
-  ] as const)('%s sounds at its shared open and close', (_name, open) => {
+  ] as const)('%s sounds at its shared open and close', (name, open) => {
     miniDom();
     const { ui, root } = mockWindows();
     const sfx = vi.spyOn(sound, 'sfx');
     open(ui);
     namedButton(root, 'Close').click();
-    expect(sfx.mock.calls).toEqual([cue('ui'), cue('back')]);
+    // the map is a sheet of paper: its own recording opens it
+    expect(sfx.mock.calls).toEqual([name === 'Map' ? ['map'] : cue('ui'), cue('back')]);
   });
 
   it('changing a journal tab or switching windows sounds once', () => {
@@ -278,7 +279,7 @@ describe('applied at once', () => {
     expect(root.dataset).toMatchObject({ motion: 'reduced', textSize: '18' });
     expect(readSettings(storage)).toMatchObject({ quality: 'medium', frameCap: 30 });
     apply.reset();
-    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 120 });
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 0 });
   });
 
   it('the quality groups and the page attributes follow the press', () => {

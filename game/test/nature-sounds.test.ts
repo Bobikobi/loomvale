@@ -3,51 +3,37 @@ import { tagAt } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { DISTANCES } from '../src/audio/distance';
 import {
-  BIRD_CALLS, DUSK, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
-  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs,
-  type BirdCall,
+  DUSK, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
+  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, thunderDelayMs,
 } from '../src/audio/nature-schedule';
 import { NATURE_PEAK, renderNatureVoice, type NatureVoice } from '../src/audio/nature-voices';
-import { seeded } from '../src/flicker';
 import { flashAt, lightningStrokes, LightningClock } from '../src/lightning';
 import { AUTO_SETTINGS, motionReduced } from '../src/settings';
 import { natureAt } from '../src/soundscape';
 
 describe('birds', () => {
   test('the first hour after sunrise is the fullest, followed by an evening rise and no night calls', () => {
-    const at = (minute: number) => birdSchedule(minute, SUNRISE, 0, false);
+    const at = (minute: number) => birdSchedule(minute, SUNRISE, 0);
     const dawn = at(SUNRISE);
     const noon = at(12 * 60);
     const evening = at(18 * 60);
-    expect(dawn.gap).toBeLessThan(evening.gap);
-    expect(evening.gap).toBeLessThan(noon.gap);
+    const calls = ({ share, gap }: typeof dawn) => share / (gap[0] + gap[1]);
+    expect(calls(dawn)).toBeGreaterThan(calls(evening));
+    expect(calls(evening)).toBeGreaterThan(calls(at(9 * 60)));
+    expect(calls(at(9 * 60))).toBeGreaterThan(calls(noon));
     expect(at(SUNRISE + 59)).toEqual(dawn);
-    expect(at(SUNRISE + 60).gap).toBeGreaterThan(dawn.gap);
+    expect(at(SUNRISE + 60).gap[0]).toBeGreaterThan(dawn.gap[0]);
     expect(at(SUNRISE - 1).level).toBe(0);
     expect(at(20 * 60).level).toBe(0);
     expect(at(0).level).toBe(0);
-    expect(birdSchedule(SUNRISE + 40, SUNRISE + 60, 0, false).level).toBe(0);
+    expect(birdSchedule(SUNRISE + 40, SUNRISE + 60, 0).level).toBe(0);
   });
 
-  test('rain lowers the level and stretches the interval, and shelter silences calls', () => {
-    const dry = birdSchedule(SUNRISE, SUNRISE, 0, false);
-    const wet = birdSchedule(SUNRISE, SUNRISE, 0.7, false);
+  test('rain lowers the level and stretches the interval', () => {
+    const dry = birdSchedule(SUNRISE, SUNRISE, 0);
+    const wet = birdSchedule(SUNRISE, SUNRISE, 0.7);
     expect(wet.level).toBeLessThan(dry.level);
-    expect(wet.gap).toBeGreaterThan(dry.gap);
-    expect(birdSchedule(SUNRISE, SUNRISE, 0, true)).toEqual({ gap: Infinity, level: 0 });
-  });
-
-  test('a seed plays all four calls without an immediate repeat', () => {
-    const sequence = (seed: number) => {
-      const draw = seeded(seed);
-      let last: BirdCall | undefined;
-      return Array.from({ length: 32 }, () => (last = pickBird(draw(), last)));
-    };
-    const calls = sequence(1318);
-    expect(calls).toEqual(sequence(1318));
-    expect(calls).not.toEqual(sequence(1319));
-    expect(new Set(calls)).toEqual(new Set(BIRD_CALLS));
-    expect(calls.slice(1).every((call, i) => call !== calls[i])).toBe(true);
+    expect(wet.gap[0]).toBeGreaterThan(dry.gap[0]);
   });
 });
 
@@ -60,38 +46,43 @@ describe('nature by place and hour', () => {
     const centre = natureAt(b, 0, x + 0.5, y + 0.5, 0);
     expect(centre.water).toEqual({ distance: 0, pan: 0 });
     const { whole: near, gone: far } = DISTANCES.frogs;
-    const loud = frogLevel(DUSK, centre.water.distance, false);
-    const closer = frogLevel(DUSK, near + 2, false);
-    const quieter = frogLevel(DUSK, far - 2, false);
+    const loud = frogLevel(DUSK, centre.water.distance);
+    const closer = frogLevel(DUSK, near + 2);
+    const quieter = frogLevel(DUSK, far - 2);
     expect(loud).toBe(1);
     expect(loud).toBeGreaterThan(closer);
     expect(closer).toBeGreaterThan(quieter);
     expect(quieter).toBeGreaterThan(0);
-    expect(frogLevel(DUSK, far, false)).toBe(0);
-    expect(frogLevel(DUSK, Infinity, false)).toBe(0);
-    expect(frogLevel(DUSK - 1, 0, false)).toBe(0);
-    expect(frogLevel(2 * 60 + 59, 0, false)).toBe(1);
-    expect(frogLevel(3 * 60, 0, false)).toBe(0);
-    expect(frogLevel(DUSK, 0, true)).toBe(0);
+    expect(frogLevel(DUSK, far)).toBe(0);
+    expect(frogLevel(DUSK, Infinity)).toBe(0);
+    expect(frogLevel(DUSK - 1, 0)).toBe(0);
+    expect(frogLevel(2 * 60 + 59, 0)).toBe(1);
+    expect(frogLevel(3 * 60, 0)).toBe(0);
   });
 
   test('the owl is nocturnal and the insect hum needs dry clear midday meadow', () => {
     expect(owlAt(0, SUNRISE)).toBe(true);
     expect(owlAt(SUNRISE, SUNRISE)).toBe(false);
     expect(owlAt(20 * 60, SUNRISE)).toBe(true);
-    expect(insectLevel(12 * 60, true, 0, 0, false)).toBeGreaterThan(0);
-    expect(insectLevel(16 * 60, true, 0, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, false, 0, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0.2, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0, 0.3, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0, 0, true)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0, 0)).toBeGreaterThan(0);
+    expect(insectLevel(16 * 60, 0, 0, 0)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0.2, 0)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0, 0.3)).toBe(0);
+    // out of the grass it fades, with no step at its edge
+    let was = insectLevel(12 * 60, 0, 0, 0);
+    for (let tiles = 0; tiles <= DISTANCES.insects.gone; tiles += 0.1) {
+      const now = insectLevel(12 * 60, tiles, 0, 0);
+      expect(was - now).toBeGreaterThanOrEqual(0);
+      expect(was - now).toBeLessThan(0.1);
+      was = now;
+    }
+    expect(was).toBeLessThan(0.01);
   });
 
   test('leaves grow louder with gust and proximity to the grove', () => {
-    expect(leafLevel(1, 0, false)).toBeGreaterThan(leafLevel(0.5, 0, false));
-    expect(leafLevel(1, 0, false)).toBeGreaterThan(leafLevel(1, 3, false));
-    expect(leafLevel(1, GROVE_RANGE[1], false)).toBe(0);
-    expect(leafLevel(1, 0, true)).toBe(0);
+    expect(leafLevel(1, 0)).toBeGreaterThan(leafLevel(0.5, 0));
+    expect(leafLevel(1, 0)).toBeGreaterThan(leafLevel(1, 3));
+    expect(leafLevel(1, GROVE_RANGE[1])).toBe(0);
   });
 });
 
