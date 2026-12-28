@@ -4,7 +4,7 @@ import lightTables from '../src/painted-light.json';
 import { litAt, windOfWorld } from '../src/painted-table.js';
 import { SWAY, gustAt, leanAt, swing } from '../src/richground.js';
 import { gust } from '../src/look.js';
-import { DEFAULT_WIND, TILE_PX, WIND_NONE, WIND_SEASON, frontArrival, leanNow, leanSignal, windBetween, type Wind } from '../src/wind.js';
+import { DEFAULT_WIND, PUSH_RATE, TILE_PX, WIND_NONE, WIND_SEASON, blowInto, easeWind, frontArrival, leanNow, leanSignal, windBetween, type Wind } from '../src/wind.js';
 import { GRASS_FS } from '../src/grass-shader.js';
 
 /**
@@ -108,5 +108,62 @@ describe('the classic door does not flicker in the shared front', () => {
       }
     }
     expect(worst).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('the live wind: the table\'s, blown by the air\'s push', () => {
+  const at = (push: number): Wind => {
+    const w: Wind = { ...DEFAULT_WIND };
+    blowInto(w, DEFAULT_WIND, push);
+    return w;
+  };
+
+  test('at a push of 1 every lean is the one of the table\'s wind to the last bit, so a dry day cannot change', () => {
+    for (const [x, y] of [[0, 0], [640, 640], [2000, 1500]] as const) for (const t of [0, 3.3, 17.77]) {
+      expect(leanSignal({ fx: x, fy: y }, t, at(1))).toBe(leanSignal({ fx: x, fy: y }, t, DEFAULT_WIND));
+      expect(leanNow({ i: 3, fx: x, fy: y }, 3, t, at(1))).toBe(leanNow({ i: 3, fx: x, fy: y }, 3, t, DEFAULT_WIND));
+    }
+  });
+
+  test('the side is in k alone; a push to the left runs the front the other way and leans the other way', () => {
+    const left = at(-2.5);
+    expect([left.x, left.y, left.speed]).toEqual([DEFAULT_WIND.x, DEFAULT_WIND.y, DEFAULT_WIND.speed]);
+    expect(left.k).toBe(-2.5);
+    expect(frontArrival(left, 500, 300)).toBeCloseTo(-frontArrival(DEFAULT_WIND, 500, 300), 12);
+    expect(leanSignal({ fx: 0, fy: 0 }, 3, left)).toBeCloseTo(-2.5 * leanSignal({ fx: 0, fy: 0 }, 3, DEFAULT_WIND), 12);
+  });
+
+  test('through 0 no place jumps, though the front turns there, and k is never 0, which a reader takes for a held wind', () => {
+    for (let push = 0.05; push > -0.05; push -= 0.001) {
+      expect(at(push).k).not.toBe(0);
+      for (const [x, y] of [[0, 0], [3000, 2500]] as const) expect(Math.abs(leanSignal({ fx: x, fy: y }, 7, at(push)) - leanSignal({ fx: x, fy: y }, 7, at(push - 0.001)))).toBeLessThan(0.003);
+    }
+  });
+
+  test('the gust the sound and the glints read lulls with it, so it does not jump where the front turns either', () => {
+    const gust = (push: number): Wind => {
+      const w: Wind = { ...DEFAULT_WIND };
+      blowInto(w, DEFAULT_WIND, Math.min(1, Math.abs(push)));
+      w.way = at(push).way!;
+      return w;
+    };
+    for (let push = 0.05; push > -0.05; push -= 0.001) {
+      for (const [x, y] of [[0, 0], [3000, 2500]] as const) expect(Math.abs(leanSignal({ fx: x, fy: y }, 7, gust(push)) - leanSignal({ fx: x, fy: y }, 7, gust(push - 0.001)))).toBeLessThan(0.003);
+    }
+    expect(gust(1)).toEqual({ ...DEFAULT_WIND, way: 1 });
+    expect(gust(-2.5).k).toBe(1);
+  });
+
+  test('the live wind follows a jump of the air at its own rate and ends on it exactly', () => {
+    let now = 1;
+    let ms = 0;
+    while (now !== -2.5 && ms < 20_000) {
+      const next = easeWind(now, -2.5, 16);
+      expect(Math.abs(next - now)).toBeLessThanOrEqual((PUSH_RATE * 16) / 1000 + 1e-12);
+      now = next;
+      ms += 16;
+    }
+    expect(now).toBe(-2.5);
+    expect(ms).toBeCloseTo((3.5 / PUSH_RATE) * 1000, -2);
   });
 });

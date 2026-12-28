@@ -40,6 +40,9 @@ export const DEN_HUNT_KERNEL = '0.64.0';
 /** The first kernel whose world has no basket: an older log picks one up off the west bank or buys one, and neither step plays today (a replay break). */
 export const NO_BASKET_KERNEL = '0.67.0';
 
+/** The first kernel where a place can be opened by the player's own work (`restore.work`): an older log walks through the broken arch that opened by itself, and that step does not play today (a replay break). */
+export const WORKED_WAY_KERNEL = '0.70.0';
+
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
 export type Attribute = (typeof ATTRIBUTES)[number];
@@ -286,6 +289,8 @@ export interface Player {
   /** places found and brought home, sorted (G63): the exploration board counts these. Absent until the first */
   explored?: string[];
   restored: string[];
+  /** what is gone of a place opened by work and still shut, by restore id: how many things went from the first end of its list and how many from the last (kernel 0.70). Absent until the first */
+  quarried?: Record<string, [number, number]>;
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;

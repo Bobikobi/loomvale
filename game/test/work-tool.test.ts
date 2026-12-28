@@ -7,6 +7,7 @@ import { loadAll } from '../../tools/src/load';
 import { app } from '../src/app';
 import { ClipPlayer, clipFor, toolHandAt, toolPlacement, type ClipSprites } from '../src/clips';
 import { WorldScene } from '../src/scenes/world';
+import { PaintedThreads } from '../src/painted-threads';
 import { LONGEST_FRAME_MS, Session } from '../src/session';
 import { SignBoards } from '../src/sign-boards';
 import { openBag } from '../src/ui/panels';
@@ -176,7 +177,7 @@ async function quarry() {
   }, {
     b: fixture, session: s, auto: null, figure: new ClipPlayer(), body: { moving: false }, player: body, time,
     children: { list: children },
-    signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 }, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, opened: [], openPieces: [], frameAlpha: { of: () => alpha },
+    signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 }, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, opened: [], openPieces: [], frameAlpha: { of: () => alpha, askNear: () => {} },
     held: new Set(), nodes: new Map(), digs: new Map(),
     workFrame: vi.fn(), faceFrame: vi.fn(), blow: vi.fn(),
     showPlayer: vi.fn((_key: string, _frame: number, flip: boolean) => { body.flipX = flip; }),
@@ -186,7 +187,7 @@ async function quarry() {
   const data = new Map<string, unknown>();
   const depth = vi.fn((n: number) => Object.assign(picture, { depth: n }));
   Object.assign(picture, {
-    texture: { key: ref }, frame: { name: '0' }, displayWidth: 16, displayHeight: 16, blendMode: 0, active: true,
+    texture: { key: ref }, frame: { name: '0' }, displayWidth: 16, displayHeight: 16, blendMode: 0, active: true, data,
     getData: (key: string) => data.get(key), setData: (key: string, value: unknown) => { data.set(key, value); return picture; },
     setDepth: depth,
     setScale: (scaleX: number, scaleY = scaleX) => Object.assign(picture, { scaleX, scaleY }),
@@ -235,6 +236,26 @@ test('a resumed quarry clip shows the selected tool at the work tick, then the b
   expect(openBag).toHaveBeenCalledWith(ui);
   expect(world.working).toBe(false);
   expect(picture.visible).toBe(false);
+});
+
+test('the grass passes by a tool in the hand, and still counts the same tool standing in the meadow', async () => {
+  const { picture } = await quarry();
+  /** what the grass sorts its threads against, of the sprites on the land */
+  const sorted = (...list: unknown[]): number[] => {
+    const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
+      world: { cameras: { main: { worldView: { x: 0, y: 0, right: 480, bottom: 270 } } }, children: { list } },
+      host: { people: () => [], mask: () => null }, art: 4, x: 0, y: 0, reads: 0, slots: [], statics: [], lies: [], staticSig: '',
+      looks: new WeakMap(), standing: new Map(),
+    }) as unknown as { statics: { depth: number }[]; lookRound(frame: { logs: [] }): Generator<void, void> };
+    for (const _ of grass.lookRound({ logs: [] }));
+    return grass.statics.map((s) => s.depth);
+  };
+  const frame = { name: '0', cutWidth: 16, cutHeight: 16 };
+  const seen = { scene: {}, frame, alpha: 1, isCropped: false, flipX: false, getBounds: () => ({ x: 20, y: 10, right: 36, bottom: 26, width: 16, height: 16 }) };
+  Object.assign(picture, seen);
+  const standing = { ...picture, ...seen, data: new Map(), depth: 40 };
+  expect(sorted(standing)).toEqual([40]);
+  expect(sorted(standing, picture)).toEqual([40]);
 });
 
 test('the tool stays in the hand between two pieces, and leaves it when the work ends', async () => {

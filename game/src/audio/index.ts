@@ -17,7 +17,7 @@ import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
-import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, townStepLevel, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { StepsAhead, stepFilesOf } from './steps-ahead';
 import type { DistanceId } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
@@ -127,6 +127,7 @@ export interface SoundApi {
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
   footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number): void;
+  townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void;
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
@@ -138,6 +139,8 @@ export interface SoundApi {
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
+  /** She went down into a cellar, or came up: under ground no rain is heard and only the low roll of a near strike. */
+  underground(on: boolean): void;
   /** Advances the strike shared by lighting and thunder, calls `heard` on sound arrival, and returns this frame's extra light. */
   storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings, heard?: (strike: ThunderStrike) => void): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
@@ -195,6 +198,8 @@ let rainRequest = 0;
 let windRequest = 0;
 let windStrengthRequest: number | undefined;
 let shelterRequest = false;
+/** she is under ground, in a home's cellar (scenes/room.ts) */
+let cellarRequest = false;
 /** which of the two fires is the one heard, and how much louder the other must be to take its place */
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
@@ -508,6 +513,16 @@ function footsteps(
   }
 }
 
+function townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void {
+  if (!context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
+  const how = townStepLevel(heard);
+  if (!how) return;
+  const voice = stepVoiceAt(ground, restored, x, y);
+  if (voice === 'none') return;
+  const seed = Number.parseInt(hashText(id).slice(-8), 16) + foot;
+  playStep(context, graph.effects, voice, seed, false, context.currentTime, { id, race: 'core/human', ...how }, stepRecording(voice));
+}
+
 function boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void {
   if (!contacts.length || !context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -535,8 +550,8 @@ function setFire(audio: AudioGraph): void {
   audio.fire.set(level, pan, highs);
 }
 
-/** A muted game plays no rain, so it fetches none. */
-const rainPlayed = (): number => (isMuted ? 0 : rainRequest);
+/** A muted game plays no rain, so it fetches none; nor does a cellar, which has no roof for it to fall on. */
+const rainPlayed = (): number => (isMuted || cellarRequest ? 0 : rainRequest);
 
 /** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -550,7 +565,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
-    graph.ambiencePlayer.hush(graph.nature.wolfNear);
+    graph.ambiencePlayer.hush(graph.nature.cricketsRest);
     if (nature) graph.ambiencePlayer.crickets(nature.meadow);
   }
 }
@@ -559,6 +574,10 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
 function rainOff(day: number): void {
   rainRequest = Math.max(0, Math.min(1, day));
   graph?.rain.endFeed();
+}
+
+function underground(on: boolean): void {
+  cellarRequest = on;
 }
 
 function rain(level: number, sheltered: boolean): void {
@@ -579,7 +598,7 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
   const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
   if (cut) graph?.nature.dropThunder();
-  audible?.updateThunder(struck, sheltered);
+  audible?.updateThunder(struck, sheltered, cellarRequest);
   if (charge >= THUNDER_CHARGE) audible?.stormNear();
   if (rolled) heard?.(rolled);
   return lift;
@@ -726,12 +745,14 @@ export const sound: SoundApi = {
   prepareSignCreaks,
   signCreak,
   footsteps,
+  townStep,
   boards,
   ambience,
   bed,
   weather,
   rain,
   rainOff,
+  underground,
   storm,
   crackle,
   hiss,

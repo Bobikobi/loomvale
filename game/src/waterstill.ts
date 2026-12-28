@@ -96,6 +96,9 @@ export const OUTLINE_LIFT = { lo: 0.28, hi: 0.36, reach: [2, 5, 8], clear: 4, ri
 /** within this many texels of the bank the outline and the distances are read smoothly (the foam's widest reach and a texel) */
 export const RIM = 5;
 
+/** texels from the stone of what hangs over the water within which a pixel is asked whether it is water at all: the outline's own spread */
+export const HANG_NEAR = 2.5;
+
 /** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
 export function stillFs(S: StillNumbers): string {
   const DARK = `    // round 16: what stands in the water does not light a ring round it. The depth counted things like the bank, so the open water was darkened and the water within 16 art px of a rock was not: that was the ring.
@@ -247,13 +250,23 @@ void main () {
         if (wk > top) { top = wk; uvA = uvk; }
       }
     }
-    if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
+    // at the stone of what hangs over the water the plate's own pixels say where the water ends (stone, below), so the outline there lets every pixel by that a water texel touches
+    if (cov < 0.5 && (cov < 0.05 || texture2D(uBody, uvA).b < 0.5)) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
     fd = acc / cov;
   } else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
   float dS = fd.r * 255.0 / 4.0;
   float dT = fd.g * 255.0 / 4.0;
   float dA = fd.b * 255.0 / 4.0;
-  float soft = smoothstep(${S.edge[0].toFixed(1)}, ${S.edge[1].toFixed(1)}, dS); // what the layer does fades out to the painting's own colour at the bank, so its outline draws no line
+  // under a bridge or a jetty (water-overhang.ts: the ramp's blue) the nearest dry texel is no bank: the marks run on to the drawn stone, and near it only the plate's blue pixels are water
+  bool hang = texture2D(uBody, uvA).b > 0.5;
+  float dDry = hang ? dA : min(dS, dT);
+  float stone = 1.0;
+  if (hang) {
+    vec3 hp = texture2D(uPlate, utc).rgb;
+    if (dA < ${HANG_NEAR.toFixed(1)}) stone = smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, hp.b - hp.r);
+    dA = min(dS, dT);
+  }
+  float soft = stone * smoothstep(${S.edge[0].toFixed(1)}, ${S.edge[1].toFixed(1)}, dS); // what the layer does fades out to the painting's own colour at the bank, so its outline draws no line
   float hour = mix(${S.night.k.toFixed(2)}, 1.0, smoothstep(${S.night.from.toFixed(2)}, ${S.night.to.toFixed(2)}, (uLight.x + uLight.y + uLight.z) / 3.0)); // the foam and the dashes give back less light than the water's own share once the day is gone
   float t = uTime;
   vec2 W = uWind;
@@ -264,7 +277,7 @@ void main () {
   float n1 = vnoise(vec2(u / ${S.streak.along.toFixed(1)} - t * ${(S.streak.speed / S.streak.along).toFixed(4)}, v / ${S.streak.across.toFixed(2)}) + 17.3);
   float n2 = vnoise(vec2(u / ${(S.streak.along * 0.55).toFixed(2)} - t * ${((S.streak.speed * 1.7) / (S.streak.along * 0.55)).toFixed(4)}, v / ${(S.streak.across * 0.6).toFixed(2)}) + 91.7);
   float n = 0.62 * n1 + 0.38 * n2;
-  float sMid = smoothstep(${S.streak.fromShore[0].toFixed(1)}, ${S.streak.fromShore[1].toFixed(1)}, dA);
+  float sMid = smoothstep(${S.streak.fromShore[0].toFixed(1)}, ${S.streak.fromShore[1].toFixed(1)}, dA) * stone;
   float darkS = (n < ${S.streak.dark.toFixed(2)} ? 1.0 : 0.0) * sMid;
   float lightS = (n > ${S.streak.light.toFixed(2)} ? 1.0 : 0.0) * sMid;
   // foam: the width breathes on a swell that rolls along the shore; broken by a noise along it
@@ -339,7 +352,7 @@ ${DARK}
         }
       }
       float meanY = sumY / nY;
-      if (darkN < ${OUTLINE_LIFT.lo.toFixed(2)} + 0.04 && yo > meanY + ${OUTLINE_LIFT.rim.toFixed(2)} && (bandN < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) darkOut *= clamp(meanY / max(yo, 0.01), 0.55, 1.0);
+      if (darkN < ${OUTLINE_LIFT.lo.toFixed(2)} + 0.04 && yo > meanY + ${OUTLINE_LIFT.rim.toFixed(2)} && (bandN < 0.99 || dDry > ${OUTLINE_LIFT.clear.toFixed(1)})) darkOut *= clamp(meanY / max(yo, 0.01), 0.55, 1.0);
     }
     gl_FragColor = vec4(darkOut, 1.0);
     return;
@@ -377,7 +390,7 @@ ${DARK}
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
-    float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
+    float wl = stone * (1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722))));
     if (wl > 0.0) {
       vec3 sum = vec3(0.0);
       float band = 1.0;
@@ -391,11 +404,12 @@ ${DARK}
           if (r > 0) band = min(band, min(tn.r, min(tn.g, tn.b)));
           vec3 pn = texture2D(uPlate, utc + o).rgb;
           float w = step(${OUTLINE_LIFT.hi.toFixed(2)}, dot(pn, vec3(0.2126, 0.7152, 0.0722))); // a neighbour on the outline itself does not count
+          if (hang) w *= step(${S.foam.clear[0].toFixed(2)}, pn.b - pn.r); // nor one on the stone over the water: its brown came off on the water as flecks
           sum += pn * tn * w;
           n += w;
         }
       }
-      if (n > 0.5 && (band < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) {
+      if (n > 0.5 && (band < 0.99 || dDry > ${OUTLINE_LIFT.clear.toFixed(1)})) {
         // the water round the line is dimmed by the darks pass as this pixel is, so what the line lacks is lacked in that dimmed light
         { ${DARK} }
         add += max(sum / n - p0 * texture2D(uTone, utc).rgb, vec3(0.0)) * darkOut * wl * uLight * dim * ${OUTLINE_LIFT.k.toFixed(2)};
