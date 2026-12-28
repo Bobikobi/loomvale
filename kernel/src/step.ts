@@ -1506,8 +1506,7 @@ function quarry(ctx: Ctx, r: RestoreDef, slot: Rect, at: Tile): void {
   if (!next) refuse('There is nothing left to break here.');
   const parts = work.stages.length;
   const helper = bestTool(ctx, MINE_TOOLS);
-  const speed = speedPermille(ctx, (helper ? 150 * toolTier(ctx, helper) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'gather_speed_pct'));
-  const ms = unitShare(duration(ctx, r.active_ms, speed), parts, next.done);
+  const ms = unitShare(gatherMs(b, s, { active_ms: r.active_ms }, helper), parts, next.done);
   const book = { ...p.quarried };
   if (next.done + 1 >= parts) {
     // the way is open: the place is restored like any other, and the tool wears once for the whole of it
