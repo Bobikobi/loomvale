@@ -59,7 +59,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
-import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
+import { chimneyAir, smokeChimney, WIND_DRIFT, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
@@ -68,7 +68,7 @@ import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
-import { DEFAULT_WIND, TILE_PX, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
+import { DEFAULT_WIND, TILE_PX, blowInto, easeWind, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
@@ -1118,18 +1118,38 @@ export class PaintedMount {
     at: (x: number, y: number): number => LIFT * (this.cloudShade?.depthAt(x, y) ?? 0),
   };
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
-  private wind: Wind = DEFAULT_WIND;
+  private readonly wind: Wind = { ...DEFAULT_WIND };
+  /** the same wind at the valley's own strength, for what asks for the gust alone: the flecks on the crowns, the wind's sound, the rain (which take the strength apart) */
+  private readonly gustWind: Wind = { ...DEFAULT_WIND };
+  /** the air's push (day-air.ts windPush), and the live one that follows it frame by frame; none until the air was read once */
+  private pushGoal = 1;
+  private push?: number;
+  /** The day's wind from the air the world scene read: strength times side. The first one is taken whole. */
+  setWind(push: number): void {
+    this.pushGoal = push;
+    if (this.push !== undefined) return;
+    this.push = push;
+    this.blow();
+  }
+  /** Lays the live push on the hour's wind of the table. */
+  private blow(): void {
+    const table = this.lit?.wind ?? DEFAULT_WIND;
+    blowInto(this.wind, table, this.push ?? 1);
+    // it lulls with the live wind while that changes side, so the front turns where the gust is nothing here too
+    blowInto(this.gustWind, table, Math.min(1, Math.abs(this.push ?? 1)));
+    if (this.wind.way !== undefined) this.gustWind.way = this.wind.way;
+  }
   get windNow(): Wind {
     return this.wind;
   }
-  /** The gust at the player's feet, on the same clock as the trees and grass. */
+  /** The gust at the player's feet at the valley's own strength, on the same clock as the trees and grass: the day's strength reaches the sound by itself. */
   gustAtPlayer(time: number): number {
     const { x, y } = this.world.body;
     return this.gustAtArt(x, y, time);
   }
   /** The one gust, at a point in the world's art px (64 a tile, the body's units): from the land's corner, on the clock the trees and grass bend by. The rain asks it at the view's centre. */
   private gustAtArt(x: number, y: number, time: number): number {
-    return gustStrengthAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind);
+    return gustStrengthAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.gustWind);
   }
   private litGraded?: readonly GradedRow[];
   private litMinute = -1;
@@ -1415,11 +1435,14 @@ export class PaintedMount {
   private blocksWhole?: BlocksFile;
   private restored: readonly string[] = [];
   private cleared: ReadonlySet<string> = new Set();
+  private heapPieces: ReadonlySet<string> = new Set();
 
   private layBlocks(): void {
     const file = standingBlocks(this.blocksWhole, this.restored);
     this.cleared = new Set(clearedPieces(this.blocksWhole, this.restored));
     this.blocksFile = file;
+    this.heapPieces = new Set(file?.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines)
+      ? file.lines.flatMap((line) => line.kind === 'heap' ? line.pieces ?? [] : []) : []);
     this.discs = undefined;
     this.blockRings = closedRings(file);
     this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
@@ -2650,6 +2673,14 @@ export class PaintedMount {
     return o !== undefined && !GROWN.has(o.kind);
   }
 
+  /** Whether a painted block line names this piece as a heap. */
+  pieceIsHeap(i: number): boolean {
+    if (!this.heapPieces.size) return false;
+    const o = this.spriteObj[i];
+    const id = o && pieceOf(this.pictureIds, o.i);
+    return id !== undefined && this.heapPieces.has(id);
+  }
+
   /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
   pieceIsRooted(i: number): boolean {
     return ROOTED.has(this.spriteObj[i]?.kind ?? '');
@@ -3045,7 +3076,7 @@ export class PaintedMount {
           at: [unit.x, unit.y],
           time: 0,
           amp: 0,
-          wind: [this.wind.x, this.wind.y, this.wind.speed * TILE_PX],
+          wind: [this.wind.x, this.wind.y, this.wind.speed * TILE_PX * (this.wind.way ?? 1)],
           fig: [0, 0, 0],
           bend: 0,
           on: true,
@@ -3091,7 +3122,7 @@ export class PaintedMount {
       mu.amp = held || this.hold.has('grassamp0') ? 0 : this.wind.k;
       mu.wind[0] = this.wind.x;
       mu.wind[1] = this.wind.y;
-      mu.wind[2] = this.wind.speed * TILE_PX;
+      mu.wind[2] = this.wind.speed * TILE_PX * (this.wind.way ?? 1);
       mu.fig[0] = fx;
       mu.fig[1] = fy;
       mu.fig[2] = near ? 1 : 0;
@@ -5347,7 +5378,7 @@ export class PaintedMount {
     this.followed = false;
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
-    this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+    this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.gustWind);
   }
 
   /**
@@ -5441,7 +5472,7 @@ export class PaintedMount {
     this.storm = this.stormNext;
     const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
     this.lit = l;
-    this.wind = l.wind;
+    this.blow();
     const w = this.world;
     // the standard's shaded side keeps more light than a plain lamp leaves it (a fir at 17:30: right half 47 against 45 here): the evening
     // moves a share of the sun into the ambient, in the sun's own colour, so the lit half stays, the shaded half rises and the warmth holds;
@@ -5833,7 +5864,12 @@ export class PaintedMount {
     this.water?.setVisible(!this.hold.has('nowater') && !this.still);
     this.still?.setVisible(!this.hold.has('nowater'));
     if (!this.hold.has('water')) this.waterTime += delta / 1000;
-    if (!this.hold.has('fog')) this.fogTime += delta / 1000;
+    if (this.push !== undefined && this.push !== this.pushGoal) {
+      this.push = easeWind(this.push, this.pushGoal, delta);
+      this.blow();
+    }
+    // the mist and the fog are carried by the wind: their clock is the wind's own path, so it slows, stands and runs back as the wind changes side
+    if (!this.hold.has('fog')) this.fogTime += (delta / 1000) * this.wind.k;
     this.copyShade();
     this.copyShadeUnits();
     this.askShade();
@@ -5898,7 +5934,10 @@ export class PaintedMount {
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
     this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house })) : [];
-    for (const c of this.chimneyRising) smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
+    for (const c of this.chimneyRising) {
+      smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
+      c.source.drift = WIND_DRIFT.smoke * (this.wind.k - 1);
+    }
     this.airOf().step({
       time,
       view: w.cameras.main.worldView,
@@ -5910,6 +5949,7 @@ export class PaintedMount {
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
       haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
+      push: this.wind.k,
     });
   }
 
@@ -5948,7 +5988,7 @@ export class PaintedMount {
     const view = w.cameras.main.worldView;
     // the one wind: the gust at the view's centre, on the clock and the value the grass bends by (gustAtPlayer, stepWind)
     const gust = this.gustAtArt(view.centerX * ART, view.centerY * ART, time);
-    this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
+    this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, push: this.wind.k, darkness: w.darkness, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
     // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
     if (RICH.motion) w.hearRain(this.rain.heard, this.rain.wet);

@@ -10504,7 +10504,7 @@
             },
             "inputs": {
               "maxItems": 6,
-              "description": "What the player brings to restore it. Empty: it does not open by hand, only as a quest's reward.opens.",
+              "description": "What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest's reward.opens.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -10528,10 +10528,117 @@
                 }
               }
             },
+            "work": {
+              "additionalProperties": false,
+              "description": "The place is opened by the player's own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest's reward.",
+              "type": "object",
+              "required": [
+                "kind",
+                "clue",
+                "stages"
+              ],
+              "properties": {
+                "kind": {
+                  "description": "Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.",
+                  "const": "mine",
+                  "type": "string"
+                },
+                "when": {
+                  "additionalProperties": false,
+                  "description": "The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.",
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "shut"
+                  ],
+                  "properties": {
+                    "at": {
+                      "anyOf": [
+                        {
+                          "const": "day",
+                          "type": "string"
+                        },
+                        {
+                          "const": "night",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "shut": {
+                      "minLength": 1,
+                      "maxLength": 240,
+                      "type": "string",
+                      "description": "What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1)."
+                    }
+                  }
+                },
+                "start": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "What the narrator says on the first blow at this place, once and never again."
+                },
+                "clue": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "The step in the journal of the quest that asks for it."
+                },
+                "stages": {
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "maxLength": 32,
+                        "description": "Its name inside this place. A drawing that goes with it names \"<restore id>#<this id>\".",
+                        "type": "string"
+                      },
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the left edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the top edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "w": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles wide it lies.",
+                        "type": "integer"
+                      },
+                      "h": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles tall it lies.",
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "active_ms": {
               "minimum": 0,
               "maximum": 3600000,
-              "description": "Time the player is busy restoring it.",
+              "description": "Time the player is busy restoring it: all of it, for a place opened by work.",
               "type": "integer"
             },
             "passable": {

@@ -174,7 +174,7 @@ describe('opening sequence', () => {
       expect(planner.state.player.rep['core/elder']).toBeGreaterThan(0);
       expect(planner.state.player.rep['core/trader']).toBeGreaterThan(0);
 
-      // the night discovery: rubble fills the broken arch by day, and a way runs under it after dark
+      // the night discovery: rubble fills the broken arch by day, and after dark the player clears it
       expect(planner.state.player.quests['core/the-night-arch']).toBe('active');
       const mouth = required(findSlot(bundle.map, 'core/arch-mouth'), 'The arch mouth is missing.');
       const threshold = required(findSlot(bundle.map, 'core/night-threshold'), 'The night threshold is missing.');
@@ -188,7 +188,11 @@ describe('opening sequence', () => {
       expect(night).toBeLessThan(bundle.params.day_length_ms / 2);
       const events = planner.visit(mouth, night);
       expect(events).toContainEqual({ e: 'riddle', quest: 'core/the-night-arch' });
-      expect(events).toContainEqual({ e: 'restore', restore: 'core/arch-way' });
+      // standing there answers the riddle and opens nothing: the way is the player's own work
+      expect(planner.state.player.restored).not.toContain('core/arch-way');
+      expect(planner.state.player.quests['core/the-night-arch']).toBe('active');
+      const way = required(findSlot(bundle.map, 'core/arch-way'), 'The arch way is missing.');
+      for (const _ of bundle.restores['core/arch-way']!.work!.stages) planner.actNear(way, (at) => ({ t: 'restore', restore: 'core/arch-way', at }));
       expect(planner.state.player.quests['core/the-night-arch']).toBe('done');
       expect(planner.state.player.restored).toContain('core/arch-way');
       planner.visit(threshold);

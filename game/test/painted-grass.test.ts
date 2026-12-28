@@ -31,7 +31,7 @@ describe('the meadow shader', () => {
   });
 
   test('a pixel is moved only from a pixel the mask names, and a pixel the mask does not name is returned as it is', () => {
-    expect(GRASS_FS).toMatch(/uAmp <= 0\.0 \|\| inside < 0\.5\) return tc;/);
+    expect(GRASS_FS).toMatch(/uAmp == 0\.0 \|\| inside < 0\.5\) return tc;/);
     expect(GRASS_FS).toMatch(/shift == 0\.0 \|\| maskAt\(px\.x - shift, rowB\) < 0\.5\) return tc;/);
     // the last line of the function is the only one that gives a coordinate from elsewhere, and it comes after both guards
     const last = GRASS_FS.lastIndexOf('return from;');

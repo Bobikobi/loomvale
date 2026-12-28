@@ -30,7 +30,9 @@ test('a recorded moment has its file and its licence row, a credit where the lic
 
 test('the scenes ask for the recording and no longer for the made sound it replaced', () => {
   const world = read('src/scenes/world.ts');
-  for (const id of ['pick', 'gather', 'stone-split', 'log-drop', 'fishout', 'tug']) expect(world.split(`sound.sfx('${id}'`).length, id).toBe(2);
+  for (const id of ['gather', 'stone-split', 'log-drop', 'fishout', 'tug']) expect(world.split(`sound.sfx('${id}'`).length, id).toBe(2);
+  // the pick sounds in two places: a blow of the work, and the one blow that moves nothing (`tryInVain`)
+  expect(world.split("sound.sfx('pick'").length, 'pick').toBe(3);
   for (const old of ['crack', 'strike', 'pluck']) expect(world, old).not.toContain(`sound.sfx('${old}'`);
 });
 

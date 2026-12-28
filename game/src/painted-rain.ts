@@ -166,6 +166,8 @@ export interface RainNow {
   windX: number;
   /** the gust's strength at the view's centre now (wind.ts gustStrengthAt: the grass's own reading) */
   gust: number;
+  /** the live wind's strength and side (wind.ts blowInto) */
+  push?: number;
   /** the hour's shade, 0 by day */
   darkness: number;
   /** the pool's lights now: a streak that falls near one is lit by it (no pass of its own: the pool's own curve at the streak's place) */
@@ -258,7 +260,7 @@ export class PaintedRain {
     return rainAnswer(this.wet);
   }
 
-  step({ time, view, rain, windX, gust, darkness, lights }: RainNow): void {
+  step({ time, view, rain, windX, gust, push, darkness, lights }: RainNow): void {
     const zoom = this.scene.cameras.main.zoom;
     if (rain > 0) {
       bakeStreak(this.scene);
@@ -269,7 +271,7 @@ export class PaintedRain {
     const f = this.field;
     // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: scaleAt('drops', s, night) / s });
+    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, push, more: scaleAt('drops', s, night) / s });
     const lift = liftOf(night);
     const wideK = scaleAt('width', s, night);
     const dark = scaleAt('streak', s, 1);
