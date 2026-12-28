@@ -1215,6 +1215,8 @@ export class WorldScene extends Phaser.Scene {
       this.twinLifts = undefined;
       this.figureMask?.destroy();
       this.figureMask = undefined;
+      this.frameAlpha?.stopAhead();
+      this.frameAlpha = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -7213,7 +7215,7 @@ export class WorldScene extends Phaser.Scene {
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
   private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
   /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
-  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 };
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0, readNow: 0, plainImages: 0 };
   /** a measure's record of the last covers each body was given, to count the calls that give the same ones again (coverCounts.same) */
   private readonly coverLast = new WeakMap<object, readonly object[]>();
   verifyCovers = false;
@@ -7395,7 +7397,7 @@ export class WorldScene extends Phaser.Scene {
     if (solo) this.beginCovers();
     const out: (CasterCover & { key: string })[] = [];
     if (p === this.player) this.opened.length = 0;
-    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k), this.coverCounts));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
@@ -7452,6 +7454,7 @@ export class WorldScene extends Phaser.Scene {
       for (const g of this.scanNear(p)) list.push(this.recOf(g));
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
+      if (p === this.player) this.frameAlpha?.askNear(list, this.textures, frontCutOf);
       this.coverCounts.relists++;
     }
     return near.list;
@@ -7478,7 +7481,7 @@ export class WorldScene extends Phaser.Scene {
     const pb = p.getBounds(this.figureBox);
     const lo = p.depth;
     const hi = Math.min(DEPTH.mist, lo + 8 * T);
-    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k), this.coverCounts));
     const list = this.nearOf(p);
     // the near list leaves her tool out (it casts nothing): it is drawn over her body
     const tool = this.workTool?.shown;
