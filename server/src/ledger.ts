@@ -38,7 +38,7 @@
  * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
  * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -212,11 +212,12 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one;
  * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
  * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting;
- * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none). A state saved before one of them, brought to a kernel that has
+ * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none;
+ * kernel 0.70.0: the broken arch opens by the player's own work, where it opened by itself). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {

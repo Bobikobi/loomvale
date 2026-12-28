@@ -79,7 +79,7 @@ describe("the player's covers behind an open thing (world.ts coversOf)", () => {
     const w = Object.assign(Object.create(WorldScene.prototype) as object, {
       children: { list: [player, other, ...arches] }, player, signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), steadyOf: new WeakMap(),
       coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 },
-      verifyCovers: true, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, frameAlpha: { of: () => alpha }, time: { now: 0 },
+      verifyCovers: true, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, frameAlpha: { of: () => alpha, askNear: () => {} }, time: { now: 0 },
       opened: [], openPieces: [], openRecs: new OpenCovers(),
     }) as unknown as { coversOf(p: unknown, pb: unknown): { key: string; open?: CoverOpening }[]; openRecs: { made: number }; coverCounts: { made: number; wrong: number } };
     return { w, player, other, state };

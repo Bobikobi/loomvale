@@ -80,6 +80,7 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.turn;
   delete c.drink;
   delete c.way;
+  delete c.roof;
 }
 
 function enterQuiet(kind: WildKind, c: Creature, s: WildState, view: WildView, regroup = false): void {
@@ -681,6 +682,24 @@ function treeless(c: Creature, view: WildView): false {
   return false;
 }
 
+/**
+ * A bird of a dry day goes up to sit on a roof in its roam, now and then. True when it set off. One with no roof draws nothing, so it lives as it did.
+ */
+function toRoof(kind: WildKind, c: Creature, view: WildView): boolean {
+  if (kind.flight !== 'fly' || !view.roof || view.rain) return false;
+  const roof = crownUp(kind, c, view, view.roof);
+  // from right beside the house it would rise straight up its wall: it goes from farther off, or another time
+  if (!roof || d2(roof, c.at) < WILD.roostFlight * WILD.roostFlight || roll(c, view, WILD.roofOneIn)) return false;
+  enter(c, 'ROOST', view);
+  delete c.target;
+  c.cover = roof;
+  c.roof = true;
+  c.left = WILD.roofStay + roll(c, view, WILD.roofMore);
+  c.way = airWay(c.at, roof, view.open);
+  fly(c, view);
+  return true;
+}
+
 /** Flies this think's part of a bird's way through the air. */
 function fly(c: Creature, view: WildView): void {
   for (let n = stepsToMove(c, view.pace.run); n > 0 && c.way?.length; n--) moveTo(c, c.way.pop()!);
@@ -689,12 +708,12 @@ function fly(c: Creature, view: WildView): void {
 /**
  * A bird in the rain. It flies to its tree and is in the crown, out of sight, from the think after it got there, so its last tiles are seen. On the wing and
  * in the crown it keeps its senses: what would have put it up from the ground, after the same count, sends it off. When the rain is over it flies down to
- * open ground near by.
+ * open ground near by. On a roof (`roof`) it sits in sight for its stay, and nobody on the ground below puts it up: only a loud noise does, or its kin in flight. Rain and its night end the stay.
  */
 function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: Notice | undefined, loudAt: Tile | undefined): void {
   // out of its hours it sleeps where it sits, as it does at its perch, and comes down in the morning
   const isAwake = awake(kind, view.hour);
-  const near = n && c.count >= threshold(n.dd, n.r) + WILD.alertMore && canFlee(c, n.at) ? n.at : undefined;
+  const near = !c.roof && n && c.count >= threshold(n.dd, n.r) + WILD.alertMore && canFlee(c, n.at) ? n.at : undefined;
   const kin = isAwake && !loudAt ? kinThreat(kind, c, view) : undefined;
   const from = isAwake ? loudAt ?? kin?.at ?? near : undefined;
   if (from) {
@@ -706,11 +725,16 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
     if (!c.way.length && !c.cover) enterQuiet(kind, c, 'IDLE', view);
     return;
   }
-  if (view.rain || !isAwake) {
+  if (c.roof && !view.rain && isAwake && c.left > 0) {
+    c.left -= 1;
+    return;
+  }
+  if (!c.roof && (view.rain || !isAwake)) {
     c.under = true;
     return;
   }
   delete c.cover;
+  delete c.roof;
   c.under = false;
   const lands = view.lands ?? view.open;
   const ground = ringTiles(c.at, WILD.roostFlight, 8).filter((t) => lands(t[0], t[1]) && d2(t, view.anchorAt) <= kind.roam * kind.roam && !avoids(c, view.tick, t));
@@ -742,7 +766,7 @@ function quiet(kind: WildKind, c: Creature, view: WildView, isAwake: boolean): v
   if (!c.cover && beginDrink(kind, c, view)) return;
   if (c.state === 'IDLE') {
     c.left -= 1;
-    if (c.left <= 0) enterQuiet(kind, c, nextQuiet(kind, c, view), view);
+    if (c.left <= 0 && !toRoof(kind, c, view)) enterQuiet(kind, c, nextQuiet(kind, c, view), view);
     return;
   }
   if (c.state === 'GRAZE') {

@@ -4,9 +4,11 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, hourOf, isNight, newState, npcTile, pickRemark, step } from '@game/kernel';
+import * as homes from '../src/home-hours';
 import { LAMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
 import { doorOpensFor } from '../src/room-doors';
 import type { Sheets } from '../src/townsfolk';
+import * as steps from '../src/audio/steps';
 import { WALK_PACE } from '../src/townwalk';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -197,5 +199,36 @@ describe('the way to his door', () => {
     expect(onWay(w, [w[0]![0] - T, w[0]![1]], reach)).toBe(false);
     // once he is past the step, she stands behind him
     expect(onWay(w, [w[0]![0], w[0]![1]], reach, T + 4)).toBe(false);
+  });
+});
+
+describe('hearing the way home', () => {
+  const way: readonly (readonly [number, number])[] = [[8, 16], [32, 16], [32, 0]];
+  test('both feet start once over a tile, and waiting starts neither', () => {
+    const footfalls = Reflect.get(homes, 'homeFootfalls');
+    expect(footfalls).toBeTypeOf('function');
+    const pace = { ...WALK_PACE.pell!, stepArtPx: 10 };
+    const calls: number[][] = [];
+    const visit = (at: { x: number; y: number }, foot: number) => calls.push([at.x, at.y, foot]);
+    footfalls(way, pace, 0, 8, 16, visit);
+    footfalls(way, pace, 8, 8, 16, visit);
+    footfalls(way, pace, 8, 16, 16, visit);
+    expect(calls).toEqual([[15.5, 16, 1], [23, 16, 2]]);
+  });
+
+  test('someone out of body range starts no sound', () => {
+    const level = Reflect.get(steps, 'townStepLevel');
+    expect(level).toBeTypeOf('function');
+    expect(level({ tiles: 1, dx: 1 })).toMatchObject({ level: 0.5, pan: expect.any(Number) });
+    expect(level({ tiles: 5, dx: 5 })).toBeUndefined();
+  });
+
+  test('a clock jump places an in-progress walker before the walk can advance', () => {
+    const jump = Reflect.get(homes, 'homeClockJumped');
+    expect(jump).toBeTypeOf('function');
+    expect(jump(1000, 1016)).toBe(false);
+    expect(jump(1000, 4001)).toBe(true);
+    expect(jump(4001, 1000)).toBe(true);
+    expect(jump(undefined, 1000)).toBe(true);
   });
 });

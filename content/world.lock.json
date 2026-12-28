@@ -44,7 +44,7 @@
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",
-      "to": "core/arch-mouth",
+      "to": "core/arch-way",
       "steps": 14
     }
   },

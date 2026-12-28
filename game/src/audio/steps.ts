@@ -1,5 +1,6 @@
 /** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), silent until their file has come; for a caller that names no walk, contacts made by code. */
 import { findSlot, inRect, type Bundle } from '@game/kernel';
+import { heardBy, type Heard } from './heard';
 import type { RecordedId } from './recorded';
 import type { TakePlayer } from './takes';
 
@@ -23,6 +24,15 @@ export interface StepEmitter {
   /** Listener-relative gain (0..1) and stereo pan (-1..1), by the `body` row of distance.ts. */
   level?: number;
   pan?: number;
+  lowpass?: number;
+}
+
+/** A townsperson's foot beside the player's own: 6 dB under it (the owner heard and approved it, 28.12). */
+const TOWN_STEP_LEVEL = 0.5;
+
+export function townStepLevel(heard: Heard): Pick<StepEmitter, 'level' | 'pan' | 'lowpass'> | undefined {
+  const how = heardBy('body', heard);
+  if (how) return { level: how.gain * TOWN_STEP_LEVEL, pan: how.pan, lowpass: how.lowpass };
 }
 
 interface StepBody {
@@ -172,7 +182,7 @@ export function playStep(
   const own = recordedStep(voice, running, body.race);
   // a step whose recording has not come yet is silent: the made step is another sound, and a walk that opened on it was heard to change
   if (recording) {
-    const heard = recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at });
+    const heard = recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, lowpass: body.lowpass, at });
     // the click of a skeleton's bones is a recording too, over the ground's
     if (heard && stepBody(body.race).click) bones?.play(destination, { gain: level * (running ? RUN_STEP_GAIN : 1), pan: body.pan, at });
     return;

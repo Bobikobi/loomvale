@@ -1,0 +1,53 @@
+# A weekly read of the code for known kinds of holes (CodeQL): a value from a request that reaches a
+# query, a page or a command, a check that can be stepped round, a script a workflow runs with too
+# many rights. Once a week and by hand, never on a pull request: it holds nobody's change. What it
+# finds waits in the repository's Security tab, which only the maintainers see.
+# A scheduled workflow is read from main: a change here takes effect with the release that carries it.
+name: Code scan
+
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-scan
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan ${{ matrix.language }}
+    # a copy of the repository has no Security tab of ours to write to
+    if: github.repository == 'Bobikobi/loomvale'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # the game, its server and site, and the tools; tests hold wrong input on purpose, and the
+          # 3D page is locked
+          config: |
+            paths-ignore:
+              - '**/test/**'
+              - '**/e2e/**'
+              - 'game/src/play3d/**'
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

@@ -66,5 +66,13 @@
   {"cell":[25,27],"stand":[1627,1792],"crown":[1635,1738],"foot":1775,"piece":"oak #616"},
   {"cell":[29,27],"stand":[1886,1791],"crown":[1862,1737],"foot":1778,"piece":"oak #619"},
   {"cell":[35,27],"stand":[2286,1797],"crown":[2316,1753],"foot":1790,"piece":"oak #651"}
+ ],
+ "roofs": [
+  {"cell":[24,2],"top":[1573,53],"foot":163,"piece":"house #67"},
+  {"cell":[12,3],"top":[826,147],"foot":230,"piece":"house #85"},
+  {"cell":[13,3],"top":[870,147],"foot":230,"piece":"house #85"},
+  {"cell":[31,8],"top":[1997,533],"foot":622,"piece":"house #162"},
+  {"cell":[2,15],"top":[137,939],"foot":1004,"piece":"house #359"},
+  {"cell":[31,17],"top":[1984,1008],"foot":1140,"piece":"house #403"}
  ]
 }

@@ -109,6 +109,23 @@ test('the cat on the counter purrs from where it lies, a while and then not, and
   expect(heardBy('purr', { tiles: 3 })).toBeNull();
 });
 
+test('nothing of a room is heard on the street: a purr under way ends as she leaves', () => {
+  vi.spyOn(sound, 'hearth').mockImplementation(() => undefined);
+  const levels: number[][] = [];
+  vi.spyOn(sound, 'voice').mockImplementation(() => {
+    const told: number[] = [1];
+    levels.push(told);
+    return { until: Infinity, move: ({ level }) => { told.push(level); } };
+  });
+  const shop = JSON.parse(readFileSync(join(__dirname, '../painted/rooms/pell-shop.json'), 'utf8')) as RoomSheet;
+  const cat = catAt(shop)!;
+  const ear = new RoomSound(shop, []);
+  for (let t = 1; levels.length < 3; t += 100) ear.listen(t, cat.x, cat.y);
+  expect(levels.at(-1)).toEqual([1]);
+  ear.end();
+  expect(levels.slice(-2).map((told) => told.at(-1))).toEqual([0, 0]);
+});
+
 test("the room's fire is heard while the scene runs, louder as the player walks up to it", () => {
   const hearth = vi.spyOn(sound, 'hearth').mockImplementation(() => undefined);
   Object.assign(app, { session: {} });

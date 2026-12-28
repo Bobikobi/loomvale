@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dateScript } from './fixed-date';
+import { LIVE_PAGE } from './live-page';
 
 const CHROME_NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 
@@ -209,6 +210,7 @@ export class Browser {
     const id = target.id ?? target.webSocketDebuggerUrl.split('/').pop();
     const page = await Page.connect(target.webSocketDebuggerUrl, id ? `http://127.0.0.1:${this.port}/json/close/${id}` : undefined);
     await page.init(viewport);
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: LIVE_PAGE });
     return page;
   }
 

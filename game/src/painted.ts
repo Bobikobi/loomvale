@@ -112,6 +112,7 @@ import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings,
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
+import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -343,6 +344,8 @@ interface WorldShape extends Phaser.Scene {
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
   readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
+  /** a sheet's alpha that lies in memory already (world.ts sheetAlpha); absent on a scene that reads none */
+  sheetAlpha?(key: string): { alpha: Uint8Array; aw: number; ah: number } | undefined;
   /** the trees one can fell among `nodes`; absent on a scene without them */
   readonly fellTrees?: ReadonlySet<Phaser.GameObjects.Sprite>;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
@@ -351,6 +354,8 @@ interface WorldShape extends Phaser.Scene {
   readonly footCut?: number | undefined;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
+  /** the tool drawn in her hand now (world.ts). Absent on a scene without one. */
+  readonly heldTool?: Phaser.GameObjects.Sprite;
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
@@ -1286,6 +1291,8 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it (not under `hold=fullwater`), and a lamp lights the water in it by its own colours (standingSlices). Undefined while the field is not read: a unit then gets its whole rectangle, and a lamp lights the water as ground */
   private waterReach?: WaterReach;
+  /** what hangs over the land's still water (`overhangs.json`), asked for with the land's other side files */
+  overhangs?: Promise<Reopened | undefined>;
   /** the water the standing field was last marked with (standingSlices): a field made before the water was read is marked once when it is */
   private standingWater?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
@@ -1307,6 +1314,10 @@ export class PaintedMount {
   private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
   /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
   private mist?: PaintedMist;
+  /** whether the valley's mist lies on this land (mist-form.ts `mistOver`) */
+  get mistOn(): boolean {
+    return this.mist !== undefined;
+  }
   private mistFed = false;
   private mistKitAt = -Infinity;
   /** the kit's trees at every stage they can stand at: a stump grows into an oak again */
@@ -1404,11 +1415,14 @@ export class PaintedMount {
   private blocksWhole?: BlocksFile;
   private restored: readonly string[] = [];
   private cleared: ReadonlySet<string> = new Set();
+  private heapPieces: ReadonlySet<string> = new Set();
 
   private layBlocks(): void {
     const file = standingBlocks(this.blocksWhole, this.restored);
     this.cleared = new Set(clearedPieces(this.blocksWhole, this.restored));
     this.blocksFile = file;
+    this.heapPieces = new Set(file?.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines)
+      ? file.lines.flatMap((line) => line.kind === 'heap' ? line.pieces ?? [] : []) : []);
     this.discs = undefined;
     this.blockRings = closedRings(file);
     this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
@@ -1788,8 +1802,15 @@ export class PaintedMount {
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
   private readonly hidden = new HiddenBody();
   /** the masks of the kit's frames, one store for the grass and the window: a land without blades has them too */
-  private readonly masks = new FrameMasks();
+  private readonly masks = new FrameMasks((key) => this.world?.sheetAlpha?.(key));
   private readonly readMask = (f: Phaser.Textures.Frame) => this.masks.of(f);
+  /** a halo's question reads no picture: one with a body whose picture nobody has read yet has no answer until the worker has read it */
+  private readonly maskSoon = (f: Phaser.Textures.Frame) => {
+    const mask = this.masks.soon(f);
+    if (mask === undefined) this.unread = true;
+    return mask;
+  };
+  private unread = false;
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -1985,7 +2006,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] }, this.masks);
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[], tool: () => w.heldTool }, this.masks);
       this.blades.build(w, x, y);
       if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }
@@ -2630,6 +2651,14 @@ export class PaintedMount {
   pieceIsBuilt(i: number): boolean {
     const o = this.spriteObj[i];
     return o !== undefined && !GROWN.has(o.kind);
+  }
+
+  /** Whether a painted block line names this piece as a heap. */
+  pieceIsHeap(i: number): boolean {
+    if (!this.heapPieces.size) return false;
+    const o = this.spriteObj[i];
+    const id = o && pieceOf(this.pictureIds, o.i);
+    return id !== undefined && this.heapPieces.has(id);
   }
 
   /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
@@ -3861,6 +3890,37 @@ export class PaintedMount {
     return this.fishFor.at.get(key);
   }
 
+  /** The still water's field and ramp with the water open under what hangs over it (water-overhang.ts), a picture a task; as they came where the land names none or the read fails. */
+  private async openWater(imgs: [ImageBitmap, ImageBitmap][], open: Reopened | undefined, grid: { w: number; h: number }): Promise<[ImageBitmap, ImageBitmap][]> {
+    const [field, base, ramp] = imgs;
+    const { w, h } = grid;
+    if (!open || open.w !== w || open.h !== h || !field || !base || !ramp || [field, ramp].some((p) => p[1].width !== w || p[1].height !== h)) return imgs;
+    const task = (name: string, fn: () => void): Promise<void> => new Promise((done, fail) => this.later(name, () => { fn(); done(); }, () => fail(new Error(`${name} failed`))));
+    try {
+      const laid: { ctx: CanvasRenderingContext2D; img: ImageData }[] = [];
+      for (const p of [field, ramp]) {
+        await task('still-open', () => {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true })!;
+          ctx.drawImage(p[1], 0, 0);
+          laid.push({ ctx, img: ctx.getImageData(0, 0, w, h) });
+        });
+      }
+      await task('still-open', () => {
+        layReopened(laid[0]!.img.data, laid[1]!.img.data, open);
+        for (const l of laid) l.ctx.putImageData(l.img, 0, 0);
+      });
+      const [f, r] = await Promise.all(laid.map((l) => this.decodeBoth(l.ctx.canvas)));
+      for (const p of [...field, ...ramp]) p.close();
+      return [f!, base, r!];
+    } catch (e) {
+      console.warn(`painted: the water under a bridge keeps its bank (${String(e)})`);
+      return imgs;
+    }
+  }
+
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
   private readWaterReach(field: ImageBitmap, grid: { w: number; h: number }): WaterReach | undefined {
     try {
@@ -3897,7 +3957,8 @@ export class PaintedMount {
       this.stillState = 'loading';
       const keys = { fieldKey: 'painted:still-field', baseKey: 'painted:still-base', rampKey: 'painted:still-ramp' };
       const files = [still.field, still.base, still.ramp];
-      Promise.all(files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b))))
+      Promise.all([this.overhangs, ...files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b)))] as const)
+        .then(([open, ...imgs]) => this.openWater(imgs, open, still.grid))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
           this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
@@ -6746,6 +6807,62 @@ export class PaintedMount {
     this.meshes.get(spr)?.setDepth(d);
   }
 
+  /**
+   * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
+   * third of the points; `leaves` where walls and stones alone (no grown kind, bushes and crowns are leaves) hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall). 'unread': a body's picture is being read (maskSoon).
+   */
+  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[], bodies: Iterable<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> = []): { depth: number; leaves: boolean } | 'unread' | undefined {
+    this.unread = false;
+    const under = new Set<number>();
+    const solid = new Set<number>();
+    let front = -Infinity;
+    const mark = (k: number, at: number): void => {
+      under.add(k);
+      front = Math.max(front, at);
+    };
+    const box = pointBox(pts);
+    for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.maskSoon);
+    // what stands and is no leaves (a rock, a house, a lamp's post, a person, an animal) hides as a wall does
+    for (const spr of bodies) markStanding({ mark: (k: number) => { mark(k, spr.depth); solid.add(k); }, marked: () => false }, pts, box, depth, [spr], this.maskSoon);
+    if (this.unread) return 'unread';
+    // a piece drawn row by row (painted-stand-draw.ts) keeps its own sprite under her: what stands in front are its rectangles, asked for on their own
+    const [ox, oy] = this.origin;
+    const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
+    for (const { o, spr } of this.stand?.shown() ?? []) {
+      if (!spr.visible || spr.alpha <= 0) continue;
+      const at = this.stand!.depthOf(o.i) ?? spr.depth;
+      const grown = GROWN.has((spr.getData('kind') as string | undefined) ?? '');
+      this.stand!.covered(o.i, land, depth, {
+        mark: (k) => {
+          mark(k, at);
+          if (!grown) solid.add(k);
+        },
+      });
+    }
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < this.sprites.length + woods.length; k++) {
+      const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;
+      const s = o ? this.sprites[k]! : woods[k - this.sprites.length]!;
+      if (!s.visible || s.alpha <= 0 || s.depth <= depth) continue;
+      const [ow, oh] = o ? [o.w, o.h] : this.woods!.sizeOf(s);
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
+      if (!boxReaches(box, left, top, ow, oh, ART)) continue;
+      // the woods' sprites are trees and fallen stones: a stone is solid
+      const hard = o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite);
+      pts.forEach(([px, py], q) => {
+        const across = Math.floor((px - left) * ART);
+        const down = Math.floor((py - top) * ART);
+        if (across < 0 || down < 0 || across >= ow || down >= oh) return;
+        const lx = s.flipX ? ow - 1 - across : across;
+        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
+        mark(q, s.depth);
+        if (hard) solid.add(q);
+      });
+    }
+    return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
+  }
+
   private stepSeeThrough(delta: number): void {
     this.seeAmount = 0;
     const sprites = this.sprites;
@@ -7684,6 +7801,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   const shelter = sideFile('shelter.json', 'no animal goes to a tree from the rain');
+  const overhangs = sideFile('overhangs.json', 'the water takes a bridge for its bank');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -7708,6 +7826,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setGround(await ground);
   mount.setWalls(await walls);
   mount.shelter = await shelter;
+  mount.overhangs = overhangs.then((o) => reopenedIn(o, scene.id));
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);

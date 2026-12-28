@@ -30,7 +30,9 @@ test('a recorded moment has its file and its licence row, a credit where the lic
 
 test('the scenes ask for the recording and no longer for the made sound it replaced', () => {
   const world = read('src/scenes/world.ts');
-  for (const id of ['pick', 'gather', 'stone-split', 'log-drop', 'fishout', 'tug']) expect(world.split(`sound.sfx('${id}'`).length, id).toBe(2);
+  for (const id of ['gather', 'stone-split', 'log-drop', 'fishout', 'tug']) expect(world.split(`sound.sfx('${id}'`).length, id).toBe(2);
+  // the pick sounds in two places: a blow of the work, and the one blow that moves nothing (`tryInVain`)
+  expect(world.split("sound.sfx('pick'").length, 'pick').toBe(3);
   for (const old of ['crack', 'strike', 'pluck']) expect(world, old).not.toContain(`sound.sfx('${old}'`);
 });
 
@@ -42,10 +44,14 @@ test('boards take the hammer, small things a light one, stone the mallet', () =>
 
 test('food sounds by its texture, and what is drunk or is no food keeps its sound', () => {
   const b = loadBundle();
-  const said = (sfx: string) => Object.keys(b.items).filter((id) => b.items[id]!.food && eatCue(b, id).sfx === sfx).sort();
+  const foods = Object.keys(b.items).filter((id) => b.items[id]!.food);
+  // Pin our foods' sounds so a contributor can add food without changing these lists.
+  const own = foods.filter((id) => id.startsWith('core/') || id.startsWith('ceosisrael/'));
+  const said = (sfx: string) => own.filter((id) => eatCue(b, id).sfx === sfx).sort();
   expect(said('eat-crisp')).toEqual(['ceosisrael/fig', 'core/bellberry', 'core/berry']);
   expect(said('pluck')).toEqual(['core/bandage', 'core/bellberry-broth', 'core/first-aid-kit', 'core/herb-stew', 'core/herb-tea']);
   expect(said('eat-soft')).toEqual(['ceosisrael/sunleaf-mushrooms', 'core/berry-mash', 'core/grilled-fish', 'core/hare-meat', 'core/mushroom', 'core/mushroom-skewer', 'core/roe-meat', 'core/wolf-meat']);
+  for (const id of foods) expect(['eat-crisp', 'pluck', 'eat-soft'], id).toContain(eatCue(b, id).sfx);
 });
 
 test('a fire that was out takes, and a log on a burning one does not', () => {
