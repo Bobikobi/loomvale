@@ -9,6 +9,7 @@
  * the same deployment's own ground and wall files: once as painted, once with every unit turned over in place (what v0.1.15 showed: the units' layers
  * were uploaded from a plain bitmap, which the browser does not flip). A still passes when it matches the painted ground at MIN_MATCH or more
  * and leads the turned-over one (above MIN_LEAD_EACH, and by MIN_LEAD_MEAN on average over the stills: the lead of a symmetric unit is thin on a right frame). The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
+ * The gate hides the valley's mist or lit fog for each still so the ground can be compared with the shipped painting.
  * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (CI, or E2E_SOFT=1) took 456-459 s.
  * After every production deploy `.github/workflows/post-deploy-gate.yml` runs it on the live page (tools/src/post-deploy-gate.ts), in software GL with 900 s.
  *
@@ -63,6 +64,19 @@ export const SETTLED = `(() => { const p = window.__game.painted; return !!p && 
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 
+/** In the page: hide the mist or fog quads, including any that are already hidden. */
+export const HIDE_MIST = `(() => {
+  const p = window.__game.painted;
+  let found = false;
+  p.fogQuads((quad) => { quad.setVisible(false); found = true; });
+  const mistExpected = p.scene?.id === 'valley-v1' && !p.hold?.has('nomist');
+  const fogExpected = p.tiles?.fog && (p.rows?.some((h) => h.fog) || p.hold?.has('fogland'));
+  if ((p.mist && !p.mist.quad) || (!found && (p.mist || mistExpected || fogExpected))) {
+    throw new Error('painted gate: expected mist or fog quad could not be found');
+  }
+  return found ? 'mist: taken off for the stills' : 'mist: none on this page';
+})()`;
+
 export const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
 export const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
 
@@ -71,7 +85,9 @@ async function still(page: Page, out: string, name: string, land: Land, plain: L
   await sleep(1500);
   // the loop is stopped for the capture, so the camera cannot move between the picture and the box it is compared with
   const file = join(out, `${name}.png`);
-  await page.eval(STOP);
+  // Lighting can show the quads again, so hide them in the same page call that stops and redraws the frame.
+  const mist = await page.eval<string>(`(() => { const mist = ${HIDE_MIST}; ${STOP}; return mist; })()`);
+  if (name === 'wake') console.log(mist);
   let box: PaintedView['box'];
   try {
     ({ box } = await page.eval<PaintedView>(PAINTED_VIEW));

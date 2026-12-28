@@ -271,6 +271,7 @@ export class RoomScene extends Phaser.Scene {
 
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
+    sound.underground(this.cellar);
     this.cameras.main.setBackgroundColor(INK);
     // a character's home is a room with no counter; a shop is its keeper's painted house, and where its picture did not come, the plain room of its `interior`
     if (npc.home) {
@@ -306,6 +307,7 @@ export class RoomScene extends Phaser.Scene {
       // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
       this.ready = false;
       this.ear?.end();
+      sound.underground(false);
       this.strike = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');

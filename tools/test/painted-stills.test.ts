@@ -35,6 +35,16 @@ describe('the list of scenes', () => {
   it('refuses a lever the game does not know, when it is told which it does', () => {
     expect(() => readStills([{ ...one, hold: ['nosuch'] }], new Set(['wind']))).toThrow(/nosuch/);
   });
+  it('takes a film of the moving land, and fills in its pace and its lead', () => {
+    const moving = { ...one, moving: true, fire: [18, 6] };
+    expect(readStills([{ ...moving, film: { seconds: 20, out: 3 } }])[0]!.film).toEqual({ seconds: 20, fps: 12, lead: 5, out: 3 });
+    expect(() => readStills([{ ...one, film: { seconds: 20 } }])).toThrow(/moving/);
+    expect(() => readStills([{ ...one, moving: true, film: { seconds: 20, out: 3 } }])).toThrow(/ends a fire/);
+    expect(() => readStills([{ ...moving, film: { seconds: 0 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, fps: 8 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, out: 5 } }])).toThrow(/inside the film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, speed: 2 } }])).toThrow(/film/);
+  });
   it('takes a body off the middle of its tile, and no other tile', () => {
     expect(readStills([{ ...one, body: [18.31, 3.81] }])[0]!.body).toEqual([18.31, 3.81]);
     expect(readStills([{ ...one, inside: { house: 'core/elder', cell: [12, 7] } }])[0]!.inside).toEqual({ house: 'core/elder', cell: [12, 7], strike: 0 });

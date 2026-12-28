@@ -48,7 +48,7 @@ export const DISTANCES = {
   brook: { whole: 1.5, gone: 8, why: 'narrow water over stones', inside: ['shut', 'the water stays outside'] },
   smallFire: { whole: 1.5, gone: 8, why: 'a few sticks burning', inside: ['shut', 'a fire outside stays there'] },
   dig: { whole: 1.5, gone: 8, why: 'a trowel in earth', inside: ['near', 'a trowel by the wall'] },
-  door: { whole: 1.5, gone: 8, why: 'a latch, one click', inside: ['near', 'a knock, a latch'] },
+  door: { whole: 1.5, gone: 8, why: 'a house door shutting', inside: ['near', 'a knock, a door'] },
   whisper: { whole: 1.5, gone: 8, why: 'a secret, found close', inside: ['shut', 'nothing haunts a house'] },
   fish: { whole: 1.5, gone: 7, why: 'one plop in water', inside: ['shut', 'the water stays outside'] },
   sign: { whole: 1.5, gone: 6, why: 'a board on its hook', inside: ['shut', 'the wind stays outside'] },
@@ -106,7 +106,7 @@ export function rowInto(id: DistanceId, indoors: boolean): SoundRow {
 /** The row of each effect when its caller names none; null for one that is no sound of a place: the menu's, the purse's, a talk's. A new effect without a row does not compile. */
 export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   strike: 'work', crack: 'work', thud: 'work', dig: 'dig', pluck: 'body', step: 'body',
-  sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', plop: 'fish', latch: 'door',
+  sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', plop: 'fish', latch: 'door', cloth: 'body',
   stoneplop: 'fish', boulderplop: 'bigStone', fishrise: 'fish', floatplop: 'float',
   axe: 'work', branch: 'fall', shovel: 'dig', treebreak: 'fall', treehit: 'fall',
   hammer: 'work', 'hammer-light': 'work', mallet: 'work', pick: 'work', blow: 'work', 'stone-split': 'fall', 'log-drop': 'fall',
