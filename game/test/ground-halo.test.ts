@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { GroundHalos, HALO, coverPoints, liftShare, tintOf, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, HaloPlants, coverPoints, liftShare, tintOf, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 const { haloBand } = await import('../src/halo-picture');
 
 const N = 31;
@@ -220,6 +220,43 @@ describe('the second halo over a tree', () => {
       seen.push(made[1]!.alpha > 0);
     }
     expect([seen.slice(0, 40).includes(true), seen.filter((on, k) => k > 0 && on !== seen[k - 1]).length, seen.at(-1)]).toEqual([false, 1, true]);
+    vi.unstubAllGlobals();
+  });
+
+  test('the frame that lists the plants asks nothing, the next ask has a true answer, and a thing beside her from the start gets its halo', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const made: ReturnType<typeof picture>[] = [];
+    const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const image = picture((her.x + 1) * 16, her.y * 16);
+    image.alpha = 1;
+    const plants = new HaloPlants<{ depth: number }>();
+    const nodes = new Map([['oak', { depth: 40 }], ['rock', { depth: 50 }]]);
+    const did: string[] = [];
+    let now = 0;
+    // as world.ts asks it
+    const cover = () => {
+      if (plants.relist(nodes, (id) => id !== 'rock')) return did.push('list'), 'unread' as const;
+      did.push('ask');
+      return plants.list[0] && { depth: plants.list[0].depth, leaves: true };
+    };
+    const run = (frames: number): void => {
+      for (let i = 0; i < frames; i++) halos.frame([{ image: image as never }], her, { ...sky(1, 1), now: (now += 20), cover });
+    };
+    run(31);
+    expect([did, made.length]).toEqual([['list'], 1]);
+    run(3);
+    expect(did).toEqual(['list', 'ask']);
+    run(1);
+    expect(Math.abs(made[1]!.alpha - HALO.alpha * HALO.throughNight)).toBeLessThanOrEqual(1 / 64);
+    expect([plants.has(nodes.get('oak')), plants.has(nodes.get('rock'))]).toEqual([true, false]);
+    // kept until a node is added; the halo holds its answer while they are listed again
+    run(60);
+    expect(did.filter((d) => d === 'list')).toHaveLength(1);
+    nodes.set('pine', { depth: 60 });
+    run(30);
+    expect([did.filter((d) => d === 'list').length, plants.list.length, made[1]!.alpha > 0]).toEqual([2, 2, true]);
     vi.unstubAllGlobals();
   });
 

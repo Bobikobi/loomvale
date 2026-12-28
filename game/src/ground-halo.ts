@@ -27,6 +27,26 @@ const GATHERED_PLANT = /props\/(bush|herb_plant|reeds)/;
 /** Whether a node's picture lets a halo through its leaves: what an axe fells, and a bush, a herb or a reed. A stone, and whatever is no plant, hides it whole. */
 export const letsHaloThrough = (node: { tool?: string; sprite: string } | undefined): boolean => node !== undefined && (node.tool === 'axe' || GATHERED_PLANT.test(node.sprite));
 
+/** The nodes a halo shows through, listed once and again when one is added: a felled or picked one is the same sprite in another picture. */
+export class HaloPlants<S> {
+  private of = -1;
+  private known: ReadonlySet<unknown> = new Set();
+  list: readonly S[] = [];
+
+  /** Lists them if they are not; true when it did. That goes over every node of the land, so its frame asks nothing else. */
+  relist(nodes: ReadonlyMap<string, S>, through: (id: string) => boolean): boolean {
+    if (this.of === nodes.size) return false;
+    this.of = nodes.size;
+    this.list = [...nodes].flatMap(([id, node]) => (through(id) ? [node] : []));
+    this.known = new Set(this.list);
+    return true;
+  }
+
+  has(node: unknown): boolean {
+    return this.known.has(node);
+  }
+}
+
 /** frames before the first halo is asked for or laid: the waking's own frames are full */
 const WAKING = 30;
 
@@ -73,7 +93,7 @@ export interface HaloSky {
   anyAt?(x: number, y: number): number;
   /** the clock, ms */
   now: number;
-  /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it, 'unread' where that waits for a picture somebody is reading */
+  /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it, 'unread' where that waits, for a picture somebody is reading or the plants just listed (HaloPlants) */
   cover?(image: Phaser.GameObjects.Image): Cover | 'unread' | undefined;
 }
 
