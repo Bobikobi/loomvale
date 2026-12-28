@@ -30,6 +30,8 @@ export class CoverAlphaAhead {
     for (const { o } of list) {
       if (!o.visible || !o.active || skip?.(o)) continue;
       const { texture, source: textureSource } = o.frame;
+      // The scene can draw more frames into a CanvasTexture after a snapshot.
+      if ('getContext' in texture) continue;
       const source = textureSource.image;
       if (!(source instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap))) continue;
       if (this.asked.has(source) || alphaKnown(source) || !readsWhole(source) || hasNormalAlpha(o.frame)) continue;
@@ -91,7 +93,7 @@ export class CoverAlphaAhead {
     this.current = undefined;
     if (ask && read && ask.live()) {
       if (ask.source instanceof HTMLCanvasElement) {
-        // A canvas can be drawn again. Keep this copy for FrameAlpha alone.
+        // Keep the canvas copy local to FrameAlpha.
         let sheets = this.canvases.get(ask.key);
         if (!sheets) this.canvases.set(ask.key, (sheets = new WeakMap()));
         sheets.set(ask.source, read);

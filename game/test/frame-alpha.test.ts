@@ -20,6 +20,7 @@ describe('a frame\'s alpha for the covers', () => {
   class Bitmap {
     width = W;
     height = H;
+    drawnWidth = W;
   }
 
   class Canvas extends Bitmap {
@@ -31,7 +32,7 @@ describe('a frame\'s alpha for the covers', () => {
       if (i % 4 !== 3) return 0;
       const x = cutX + (i >> 2) % w;
       const y = cutY + Math.floor((i >> 2) / w);
-      return x < image.width && y < image.height ? y * image.width + x : 0;
+      return x < image.drawnWidth && y < image.height ? y * image.width + x : 0;
     });
 
   function stubRead() {
@@ -129,6 +130,30 @@ describe('a frame\'s alpha for the covers', () => {
     expect(alphaKnown(source)).toBe(Source === Bitmap);
     expect(alphas.of(frame)?.alpha).toEqual(Uint8Array.of(3, 4, 5, 9, 10, 11, 15, 16, 17, 21, 22, 23));
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it('leaves a CanvasTexture on the frame read for panes drawn later', async () => {
+    const read = stubRead();
+    const { worker, snapshot } = stubWorker();
+    const source = new Canvas();
+    source.drawnWidth = 3;
+    const first = frameAt(0, 'painted:window:storm', source);
+    Object.assign(first.texture, { getContext: () => source.getContext() });
+    const textures = manager(first);
+    const alphas = new FrameAlpha();
+    alphas.askNear([near(first)], textures);
+    await Promise.resolve();
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+
+    source.drawnWidth = W;
+    const late = Object.assign(frameAt(3, first.texture.key, source), { texture: first.texture, source: first.source });
+    alphas.askNear([near(late)], textures);
+    await Promise.resolve();
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(alphas.of(late)?.alpha).toEqual(Uint8Array.of(3, 4, 5, 9, 10, 11, 15, 16, 17, 21, 22, 23));
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it.each(['removed', 'replaced'])('discards the answer when the texture is %s', async (change) => {
