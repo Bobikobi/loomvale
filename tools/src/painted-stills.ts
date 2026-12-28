@@ -283,6 +283,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   };
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
+  if (inside.date) await page.eval(`(() => { window.__realDate = ${Date.parse(inside.date)}; window.__game.world.realDate = undefined; return 1; })()`);
   await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} window.__made = {};
     const make = w.textures.createCanvas; w.textures.createCanvas = function (key, ...size) { const from = performance.now(), tex = make.call(this, key, ...size);
       if (tex) { const up = tex.refresh; tex.refresh = function () { window.__made[key] ??= Math.round((performance.now() - from) * 10) / 10; return up.call(this); }; } return tex; };
