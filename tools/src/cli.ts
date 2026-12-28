@@ -18,6 +18,7 @@ import { assembleCore, formatIssues, runCheck, runRepoCheck } from './check';
 import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
+import { edgeCopies } from './kit/own-edge';
 import { buildCast, type CastSprite } from './kit/cast-scale';
 import { familyOf } from '../../game/src/nodedrawing';
 import { formatMaking, makingReport } from './making';
@@ -110,6 +111,8 @@ switch (command) {
     for (const [kitId, kit] of Object.entries(result.assembled.kits)) {
       cpSync(kit.dir, join(kitOut, kitId), { recursive: true, filter: (src) => !src.endsWith('.json') });
     }
+    // the things on the ground wear a thin edge of their own colour, made on the copies before anything reads them (tools/src/kit/own-edge.ts)
+    const edged = edgeCopies(b.sprites, join(REPO_ROOT, 'game', 'public'));
     // the boot's sprites in a few sheets beside the loose files (tools/src/kit/atlas.ts)
     const publicDir = join(REPO_ROOT, 'game', 'public');
     const atlas = writeAtlas(b.sprites, publicDir);
@@ -118,6 +121,7 @@ switch (command) {
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir, (ref) => familyOf(b, ref));
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
+    console.log(`own edge: ${edged.pixels} line pixels in ${edged.pictures} pictures`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);
     console.log(`cast scale: ${cast.report.sprites} sprites at their native sheets, ${Object.keys(cast.report.cut).length} hand-cut`);
     // the painted lands' pictures beside the page, each verified against its manifest (tools/src/painted-store.ts); a byte that does not match stops the bundle

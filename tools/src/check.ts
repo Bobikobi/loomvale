@@ -54,7 +54,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -144,7 +144,7 @@ export function runCheck(root?: string): CheckResult {
     // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
     issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
