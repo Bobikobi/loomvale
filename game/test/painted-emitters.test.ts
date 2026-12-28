@@ -34,7 +34,7 @@ describe('the valley\'s emitters (objlib step 2)', () => {
   test('the lamp list the engine derives equals the recorded triples in order', () => {
     expect(lampHeads(emitters, pieces, PLACED)).toEqual(TYPED);
     // each lamp's pool row is the typed one, not the piece's own lowest row (foot_piece differs by 0 to 5 px: a finding for its own change, with a picture)
-    expect(Object.values(emitters.emitters).filter((l) => l[0]!.row === 'lamp').map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 5, 5]);
+    expect(Object.values(emitters.emitters).filter((l) => l[0]!.row === 'lamp').map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 5]);
   });
 
   test('the file carries each lamp id once in sheen order, which differs from scene-number order', () => {

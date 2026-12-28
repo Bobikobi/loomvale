@@ -1047,26 +1047,12 @@
       "pts": [[180, 1016], [186, 1016]]
     },
     {
-      "id": "west-hut-yard-edge",
-      "kind": "shut ground",
-      "height": 2,
-      "why": "The east and the north edge of the yard's grass by the lamp post. The hut, this grass and the post are one piece (scene x70-206, y905-1030), and it covers whoever stands behind its lowest row, so from the meadow she stops where her whole body shows, up to 34 px from the post. It goes when the piece is parted into hut, ground and post.",
-      "pts": [[190, 984], [210, 984], [210, 1018]]
-    },
-    {
       "id": "west-hut-fence",
       "kind": "fence",
       "height": 24,
       "ground": true,
-      "why": "The end of the fence between the hut by the lake and its lamp post, painted into the ground (scene x165-187, y969-995). The line lies about 12 px above its ground. Without it she dropped between the hut and the yard's edge and stood behind the post.",
+      "why": "The end of the fence between the hut by the lake and its lamp post, a part of the hut's piece (scene x165-187, y969-995). The line lies about 12 px above its ground.",
       "pts": [[168, 984], [187, 982]]
-    },
-    {
-      "id": "west-hut-yard-front",
-      "kind": "shut ground",
-      "height": 2,
-      "why": "The south edge of the same yard, between the table and the lamp post: north of it the hut's piece covers 60 to 90% of her. She stops on the path with her whole body seen, up to about 20 px from the table and the post. It goes with west-hut-yard-edge.",
-      "pts": [[138, 1009], [176, 1009]]
     },
     {
       "id": "rock-235",
