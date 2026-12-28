@@ -1,5 +1,5 @@
 // The thin edge of the things on the ground (the owner's pick of 28.12, record hub:object-lines-1227:edge): made by the bundle on the copies, refused by the check when dark or thick.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
@@ -34,6 +34,15 @@ describe('the bad cases: the line the owner turned down', () => {
     const s = core['props/counter']!;
     for (const p of edgePixels(png, s.w, s.h)) png.data.set([110, 70, 40], p * 4);
     expect(problemOf(png, s)).toMatch(/thick/);
+  });
+
+  it('a line that is near-black along four tenths of its length is refused, though its middle pixel is not dark', () => {
+    const png = load('items/satchel');
+    const s = core['items/satchel']!;
+    ownEdge(png, s.w, s.h);
+    const edge = edgePixels(png, s.w, s.h);
+    for (const p of edge.slice(0, Math.floor(edge.length * 0.4))) png.data.set([16, 16, 24], p * 4);
+    expect(problemOf(png, s)).toMatch(/dark in part/);
   });
 
   it('a near-black line that is not the ink is refused as dark', () => {
@@ -74,10 +83,10 @@ describe('the thin edge', () => {
 
   it('animals, flames, things of the air, figures, tiles and clips keep what they have', () => {
     const rich = { density: 4 };
-    for (const n of ['props/shop_cat', 'props/flame_licking_a', 'props/torch_flame_14', 'props/air_leaf', 'props/air_butterfly', 'chars/human_idle_front', 'creatures/crow_idle_left', 'tiles/grass']) expect(wearsOwnEdge(n, rich), n).toBe(false);
+    for (const n of ['props/shop_cat', 'props/flame_licking_a', 'props/torch_flame_14', 'props/air_leaf', 'props/air_butterfly', 'props/mira_flame_a', 'props/candle_flame', 'chars/human_idle_front', 'creatures/crow_idle_left', 'tiles/grass']) expect(wearsOwnEdge(n, rich), n).toBe(false);
     expect(wearsOwnEdge('props/hazard_wolf', { density: 1 })).toBe(false);
     expect(wearsOwnEdge('items/satchel', { density: 4, clip: {} })).toBe(false);
-    for (const n of ['props/campfire_lit', 'props/tree_oak', 'items/satchel', 'items/torch']) expect(wearsOwnEdge(n, rich), n).toBe(true);
+    for (const n of ['props/campfire_lit', 'props/tree_oak', 'items/satchel', 'items/torch', 'props/wolf_den', 'props/stairs']) expect(wearsOwnEdge(n, rich), n).toBe(true);
   });
 
   it('the check names a prop whose line the bundle cannot mend, and passes the same prop in ink', () => {
@@ -90,6 +99,17 @@ describe('the thin edge', () => {
     writeFileSync(join(dir, 'other.png'), PNG.sync.write(png));
     expect(checkOwnEdge(at('ink.png'))).toEqual([]);
     expect(checkOwnEdge(at('other.png')).map((i) => [i.level, i.where])).toEqual([['error', 'art.edge.t:props/x']]);
+    // the same drawing, its spec entry asking for no outline: it has no line to thin
+    const asked = at('other.png');
+    const kit = asked.kits.t as unknown as { dir: string; sprites: Record<string, { source?: unknown }> };
+    kit.dir = join(dir, 'content/kit/t');
+    mkdirSync(kit.dir, { recursive: true });
+    writeFileSync(join(kit.dir, 'other.png'), readFileSync(join(dir, 'other.png')));
+    writeFileSync(join(dir, 'spec.json'), JSON.stringify({ entries: [{ name: 'x', outline: false }] }));
+    writeFileSync(join(dir, 'made.jsonl'), `${JSON.stringify({ name: 'x', spec: 'spec.json' })}\n`);
+    expect(checkOwnEdge(asked)).toHaveLength(1);
+    kit.sprites['props/x']!.source = { spec: 'spec.json', manifest: 'made.jsonl:1' };
+    expect(checkOwnEdge(asked)).toEqual([]);
     rmSync(dir, { recursive: true });
   });
 });

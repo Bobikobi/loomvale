@@ -83,12 +83,15 @@ export function checkInk(a: Assembled): Issue[] {
 /**
  * The edge a thing on the ground wears in the game (the owner's pick of 28.12, record hub:object-lines-1227:edge): made here as `pnpm bundle` makes it, on a copy, and refused when it comes out dark or thick.
  * The kit's file keeps the ink edge `checkInk` asks for: the bundle turns that line into the thin one, and a line it does not know (another dark colour) is named here.
+ * A sprite whose spec entry asked for no outline has no line to thin and is passed by, as in `checkInk`.
  */
 export function checkOwnEdge(a: Assembled): Issue[] {
   const issues: Issue[] = [];
+  const inRepo = outlineReader(REPO_ROOT);
   for (const [kitId, kit] of Object.entries(a.kits)) {
+    const noOutline = outlineReader(kit.dir.endsWith(kit.rel) ? kit.dir.slice(0, kit.dir.length - kit.rel.length) : undefined);
     for (const [name, s] of Object.entries(kit.sprites)) {
-      if (!wearsOwnEdge(name, s)) continue;
+      if (!wearsOwnEdge(name, s) || (noOutline(s.source) ?? inRepo(s.source)) === true) continue;
       let problem: string | undefined;
       try {
         const png = readPng(join(kit.dir, s.file));

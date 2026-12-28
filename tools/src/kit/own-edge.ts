@@ -15,8 +15,9 @@ export const DEEP = 3;
 /** the edge pixel's colour is the colour inside it at this share: the picture the owner picked was made with it */
 export const OWN_SHARE = 0.5;
 
-/** What keeps its drawn edge though it lies among the props: an animal, a flame, a thing of the air (people and animals are not in the pick; the manager's ruling of 28.12). */
-const LEFT_OUT = /^props\/(shop_cat|hazard_wolf|fog|flame_\w+|torch_flame_\w+|air_\w+)$/;
+/** What keeps its drawn edge though it lies among the props: an animal, a flame, a thing of the air (people and animals are not in the pick; the manager's ruling of 28.12).
+ * A flame or a thing of the air is known by its name in any kit (`mira_flame_a`). Another kit's animal asks for no outline in its spec entry (`"outline": false`): it then has no ink line to thin, and the check passes it by. */
+const LEFT_OUT = /^props\/(shop_cat|hazard_wolf|(\w+_)?(flame|air|fog)(_\w+)?)$/;
 
 /** Whether a kit sprite (`props/oak_cut`, `items/axe`) wears the thin edge: a prop or an item at the rich density, no clip, not left out. */
 export function wearsOwnEdge(name: string, s: { density?: number; clip?: unknown }): boolean {
@@ -75,8 +76,9 @@ export function ownEdge(r: Raster, frameW: number, frameH: number): number {
   return line.size - left.size;
 }
 
-/** The bars of the edge, read off the picture the owner picked (28.12): no ink on the edge, one art pixel wide, and the edge at .43 (noon) and .50 (night) of the colour inside it, where the ink line it replaced stands near .25. */
-export const EDGE_BARS = { ink: 0.05, second: 0.05, share: 0.4 } as const;
+/** The bars of the edge, read off the picture the owner picked (28.12): no ink on the edge, one art pixel wide, and the edge at .43 (noon) and .50 (night) of the light inside it, with
+ * .21 and .20 of its pixels under .40. Today's ink line has .55 of them there in the middle picture of the kit; the thin edge at most .13. */
+export const EDGE_BARS = { ink: 0.05, second: 0.05, share: 0.4, under: 0.25 } as const;
 
 export interface EdgeMeasure {
   /** the share of the edge pixels that are ink */
@@ -85,6 +87,8 @@ export interface EdgeMeasure {
   second: number;
   /** the light of an edge pixel as a share of the light just inside it, the median: under the bar the line is dark */
   share: number;
+  /** the part of the edge pixels that stand under `EDGE_BARS.share`: over the bar a stretch of the line is dark though the middle of it is not */
+  under: number;
 }
 
 const light = (r: Raster, p: number): number => 0.2126 * r.data[p * 4]! + 0.7152 * r.data[p * 4 + 1]! + 0.0722 * r.data[p * 4 + 2]!;
@@ -104,7 +108,7 @@ export function measureEdge(r: Raster, frameW: number, frameH: number): EdgeMeas
   if (shares.length === 0) return undefined;
   shares.sort((a, b) => a - b);
   const inkOf = (ps: Iterable<number>, n: number): number => [...ps].filter((p) => isInk(r, p)).length / n;
-  return { ink: inkOf(edge, edge.length), second: inkOf(second, second.size), share: shares[shares.length >> 1]! };
+  return { ink: inkOf(edge, edge.length), second: inkOf(second, second.size), share: shares[shares.length >> 1]!, under: shares.filter((v) => v < EDGE_BARS.share).length / shares.length };
 }
 
 /** What is wrong with a finished edge, in words, or undefined when it is thin and of the thing's own colour. */
@@ -113,12 +117,14 @@ export function edgeProblem(m: EdgeMeasure): string | undefined {
   if (m.ink > EDGE_BARS.ink) return `${pct(m.ink)} of its edge is still the dark ink line, at most ${pct(EDGE_BARS.ink)} may be`;
   if (m.second > EDGE_BARS.second) return `its line is thick: ${pct(m.second)} of the pixels just inside the edge are ink, at most ${pct(EDGE_BARS.second)} may be`;
   if (m.share < EDGE_BARS.share) return `its line is dark: the edge has ${pct(m.share)} of the light just inside it, at least ${pct(EDGE_BARS.share)} is needed`;
+  if (m.under > EDGE_BARS.under) return `its line is dark in part: ${pct(m.under)} of the edge has under ${pct(EDGE_BARS.share)} of the light just inside it, at most ${pct(EDGE_BARS.under)} may`;
   return undefined;
 }
 
 /** `pnpm bundle`'s step: the copies under `publicDir` that wear the thin edge get it. `sprites` is the bundle's table (`<kit id>:<name>`). */
 export function edgeCopies(sprites: Record<string, { url: string; w: number; h: number; density?: number; clip?: unknown }>, publicDir: string): { pictures: number; pixels: number } {
   const done = new Set<string>();
+  let pictures = 0;
   let pixels = 0;
   for (const [ref, s] of Object.entries(sprites)) {
     if (done.has(s.url) || !wearsOwnEdge(ref.slice(ref.indexOf(':') + 1), s)) continue;
@@ -128,7 +134,8 @@ export function edgeCopies(sprites: Record<string, { url: string; w: number; h: 
     const n = ownEdge(png, s.w, s.h);
     if (n === 0) continue;
     writeFileSync(path, PNG.sync.write(png));
+    pictures++;
     pixels += n;
   }
-  return { pictures: done.size, pixels };
+  return { pictures, pixels };
 }
