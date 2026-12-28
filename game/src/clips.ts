@@ -210,7 +210,8 @@ export function toolPlacement(
   at.y = body.y + (hand.point[1] - body.originY * h) * Math.abs(body.scaleY);
   at.mirror = body.flipX ? -1 : 1;
   at.angle = (hand.angle - restAngle) * at.mirror;
-  at.depth = body.depth + (hand.layer === 'front' ? 0.001 : -0.001);
+  // in front it is over the grass that covers the feet too (painted-threads.ts overFeet, 0.001)
+  at.depth = body.depth + (hand.layer === 'front' ? 0.0015 : -0.001);
   return at;
 }
 

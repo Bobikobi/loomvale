@@ -592,6 +592,19 @@ export function overHeld<T extends Window & { t: Pick<Seed, 'x' | 'y' | 'h'> }>(
   return items.filter(({ lb, ub, t }) => lb < held.depth && ub > held.depth && Math.abs(t.x - held.ax) <= HELD_REACH + HALF && t.y >= held.ay - HELD_REACH && t.y - t.h <= held.ay + HELD_REACH);
 }
 
+/** how far past a mover's half width the shader looks for a thread's root, art px (VERT_CUT in painted-threads.ts) */
+export const CUT_SIDE = 3;
+
+/**
+ * The boxes (middle, lower edge, half width, height, art px, as the shader's movers) whose threads the layer over her feet leaves out while a tool is in her hand: every thread that can reach the tool, in the
+ * columns beside her body alone. In her own columns the grass goes on covering her feet, and a tool is drawn behind her there.
+ */
+export function toolCuts(tool: { x0: number; y0: number; x1: number; y1: number }, body: { ax: number; hw: number }): [number, number, number, number][] {
+  const foot = tool.y1 + topH();
+  const sides: [number, number][] = [[tool.x0, Math.min(tool.x1, body.ax - body.hw - CUT_SIDE)], [Math.max(tool.x0, body.ax + body.hw + CUT_SIDE), tool.x1]];
+  return sides.filter(([a, b]) => b > a).map(([a, b]) => [(a + b) / 2, foot, (b - a) / 2, foot - tool.y0]);
+}
+
 /** The thread's lit column at its tip, from its foot's. */
 const tipDx = (shape: number): number => {
   const dx = shapes().list[shape]!.dx;

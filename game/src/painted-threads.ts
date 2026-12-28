@@ -35,6 +35,7 @@ import {
   skirtSeeds,
   spanOf,
   overHeld,
+  toolCuts,
   stabLayers,
   threadEdge,
   tints,
@@ -118,8 +119,8 @@ export interface Body {
 export interface ThreadFrame {
   time: number;
   figure?: Body;
-  /** she has a tool in her hand: no thread that stands before a thing behind her is laid over it */
-  held?: boolean;
+  /** the box of the tool in her hand, art px: no thread is laid over it but what stands before a thing before her */
+  tool?: { x0: number; y0: number; x1: number; y1: number };
   /** the large creatures near the walker: they bend the grass too */
   bodies: readonly Body[];
   /** every creature round the walker, nearest first */
@@ -1012,7 +1013,7 @@ export class PaintedThreads {
 
   /** The front layers are asked for again when a tool comes into her hand and when it leaves it. By her depth alone: a swing moves her drawn feet, and asks for nothing. */
   private hold(frame: ThreadFrame): void {
-    const f = frame.held ? frame.figure : undefined;
+    const f = frame.tool ? frame.figure : undefined;
     if (f?.depth === this.held?.depth) this.heldFor = 0;
     else if (++this.heldFor > HELD_WAIT) {
       this.heldFor = 0;
@@ -1291,6 +1292,8 @@ export class PaintedThreads {
       const depth = s.layer.depth;
       s.movers.fill(0);
       let n = 0;
+      // the layer over her feet, drawn after her and so after the tool in her hand
+      if (!figure && frame.tool && frame.figure) for (const [ax, ay, hw, h] of toolCuts(frame.tool, frame.figure)) s.movers.set([this.x + ax / this.art, this.y + ay / this.art, hw / this.art, h / this.art], 4 * n++);
       for (const b of near) {
         if (n >= MAX_MOVERS) break;
         if (b.depth >= depth || (!figure && b === frame.figure)) continue;
