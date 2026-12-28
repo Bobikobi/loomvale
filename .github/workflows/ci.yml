@@ -172,7 +172,7 @@ jobs:
           retention-days: 1
 
   unit:
-    name: Test (shard ${{ matrix.shard }}/4)
+    name: Test (shard ${{ matrix.shard }}/6)
     needs: bundle
     # said out loud: the default condition reads the skipped `proven` behind the bundle and would skip this too
     if: ${{ !cancelled() && needs.bundle.result == 'success' }}
@@ -181,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       # the NEXT status test reads the whole history
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,7 +211,7 @@ jobs:
       - name: Root test shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm test --silent=false --shard="$SHARD/4"
+        run: pnpm test --silent=false --shard="$SHARD/6"
 
   build:
     name: Check types and build

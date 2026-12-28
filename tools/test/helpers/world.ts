@@ -69,6 +69,15 @@ function doorAsThen(data: Housed): boolean {
   return true;
 }
 
+type Worked = { type?: string; id?: string; restore?: { work?: { stages: { id: string; x: number; y: number; w: number; h: number }[] } } };
+/** The broken arch is one tile deep on the frozen map: what stands in its way there is one thing, over the whole of it. */
+function stonesAsThen(data: Worked): boolean {
+  const work = data.type === 'restore' && data.id === 'core/arch-way' ? data.restore?.work : undefined;
+  if (!work) return false;
+  work.stages = [{ id: work.stages[0]!.id, x: 0, y: 0, w: 2, h: 1 }];
+  return true;
+}
+
 /**
  * The first valley as it is drawn in pixels (the map and the three wake tiles of develop at ff32d25b, 28.11), frozen in
  * tools/test/fixtures/pixel-valley. A test of an ENGINE rule that borrows the valley as a world (a hazard's round, a
@@ -84,7 +93,7 @@ export function loadPixelBundle({ core = false } = {}): Bundle {
     const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
     if (f.rel === 'core/map.json') f.data = map as typeof f.data;
     else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
-    else if (!doorAsThen(data as Housed)) layAsThen(data as Placed);
+    else if (!doorAsThen(data as Housed) && !stonesAsThen(data as Worked)) layAsThen(data as Placed);
   }
   // the board as `runCheck` reads it, so the frozen bundle differs from the shipped one by the map and the wake tiles alone
   const bundle = assemble(files, readBoard()).bundle;
@@ -106,6 +115,9 @@ export function pinPixelValley(root: string): void {
     const data = JSON.parse(readFileSync(file, 'utf8')) as Housed;
     if (doorAsThen(data)) writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
   }
+  const arch = join(root, 'core', 'restores', 'arch-way.json');
+  const way = JSON.parse(readFileSync(arch, 'utf8')) as Worked;
+  if (stonesAsThen(way)) writeFileSync(arch, `${JSON.stringify(way, null, 2)}\n`);
   for (const id of Object.keys(PIXEL_PLACES)) {
     const file = join(root, 'core', 'resources', `${id.split('/')[1]}.json`);
     const data = JSON.parse(readFileSync(file, 'utf8')) as Placed;

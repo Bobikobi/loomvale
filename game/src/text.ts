@@ -24,7 +24,7 @@ import {
   powerCap,
   questSatisfied,
   recipeTier,
-  riddleKey,
+  riddleAnswered,
   rareFindPermille,
   searchDawn,
   searchStands,
@@ -37,6 +37,7 @@ import {
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
 import { isVacantPost } from './places';
+import { onWorkedWay } from './unfinished-way';
 
 /** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
 export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
@@ -232,7 +233,7 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
         return { text: done ? `${itemName(b, st.item)}: found` : st.clue, done, short: firstLine(st.clue) };
       }
       case 'riddle':
-        return { text: st.clue, done: p.solved.includes(riddleKey(questId, i)), short: firstLine(st.clue) };
+        return { text: st.clue, done: riddleAnswered(b, s, questId, i), short: firstLine(st.clue) };
       case 'bring': {
         const have = Math.min(st.qty, p.bag[st.item] ?? 0);
         return { text: `${itemName(b, st.item)} ${have}/${st.qty}`, done: have >= st.qty };
@@ -244,6 +245,8 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'restore': {
         const r = b.restores[st.restore];
         const done = p.restored.includes(st.restore);
+        // a place opened by the player's own work says it in the content's words
+        if (r?.work) return { text: r.work.clue, done };
         return { text: done ? `Mend the ${r?.title ?? st.restore}` : need(r?.inputs ?? [], `mend the ${r?.title ?? st.restore}`), done };
       }
       case 'build': {
@@ -323,7 +326,7 @@ export function digRiddleOpen(b: Bundle, s: PublicState, treasure: string): bool
   return Object.keys(s.player.quests).some((id) => {
     if (s.player.quests[id] !== 'active') return false;
     return (b.quests[id]?.steps ?? []).some(
-      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !s.player.solved.includes(riddleKey(id, i)),
+      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !riddleAnswered(b, s, id, i),
     );
   });
 }
@@ -481,9 +484,10 @@ export function nightCountdown(b: Bundle, s: PublicState, at: readonly [number, 
  * Which night the torch is lit for (G31): the tick that night ends,
  * while it is dark and the player stands outside a safe place in a world that
  * has hazards; undefined otherwise. The torch is lit once for each value.
+ * On a way opened by work it stays lit on the safe row too: the torch is a sign and no shield.
  */
 export function lanternNight(b: Bundle, s: PublicState, at: readonly [number, number], tick: number): number | undefined {
-  if (hazardsOf(b).length === 0 || !isNight(b, tick) || isSafe(b, s, [at[0], at[1]])) return undefined;
+  if (hazardsOf(b).length === 0 || !isNight(b, tick) || (isSafe(b, s, [at[0], at[1]]) && !onWorkedWay(b, at[0], at[1]))) return undefined;
   return nightEnds(b, tick);
 }
 

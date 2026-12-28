@@ -27,7 +27,7 @@ export interface StepEmitter {
   lowpass?: number;
 }
 
-/** Level to audition for a townsperson's foot, relative to the player's own contact. */
+/** A townsperson's foot beside the player's own: 6 dB under it (the owner heard and approved it, 28.12). */
 const TOWN_STEP_LEVEL = 0.5;
 
 export function townStepLevel(heard: Heard): Pick<StepEmitter, 'level' | 'pan' | 'lowpass'> | undefined {

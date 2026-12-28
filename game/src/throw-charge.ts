@@ -94,11 +94,8 @@ export function preyOf(bundle: Bundle, state: PublicState, tick: number, kind: s
   return best;
 }
 
-/**
- * Sound to audition: beside her, a small stone's hit is about 6 dB under the tool's blow on the same thing (axe, pick) and a large one's about 3 dB. The two sounds differ in
- * their own level, the landing trunk's being the louder by 7 dB, so each surface has its own pair.
- */
-const STONE_BLOW_GAIN = { wood: { small: 0.08, large: 0.12 }, stone: { small: 0.18, large: 0.26 } } as const satisfies Record<ImpactSurface, Record<StoneSize, number>>;
+/** A small stone's share of a large one's level, on every surface: 3 dB under (the owner heard and approved both, 28.12). */
+const SMALL_STONE_GAIN = 0.7079;
 export type ImpactSurface = 'wood' | 'stone';
 
 const WOOD_PROP = /^(?:sign|log|fallen_branches|dead_tree|lantern_post|fence|barrel|crate)(?:_|$)/;
@@ -110,11 +107,12 @@ export function propImpactSurface(ref: string): ImpactSurface | undefined {
   if (WOOD_PROP.test(name)) return 'wood';
 }
 
+/** What a stone sounds like where it comes down on land, by what it met; ground, when that is open or not known. A small one is heard to 10 tiles, a large one to 14 (distance.ts). */
 export function stoneImpact(size: StoneSize, surface?: ImpactSurface): { id: SfxId; row: DistanceId; gain: number } {
   return {
-    id: surface === 'wood' ? 'treehit' : surface === 'stone' ? 'strike' : 'step',
-    row: size === 'large' ? 'bigStone' : 'body',
-    gain: surface ? STONE_BLOW_GAIN[surface][size] : 1,
+    id: surface === 'wood' ? 'stone-wood' : surface === 'stone' ? 'stone-stone' : 'stone-ground',
+    row: size === 'large' ? 'bigStone' : 'landing',
+    gain: size === 'large' ? 1 : SMALL_STONE_GAIN,
   };
 }
 
