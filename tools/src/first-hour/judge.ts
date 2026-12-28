@@ -62,7 +62,7 @@ export function deaths(f: readonly Frame[]): number[] {
   return f.filter((x, i) => i > 0 && x.hp > f[i - 1]!.hp && Math.abs(x.at[0] - f[i - 1]!.at[0]) + Math.abs(x.at[1] - f[i - 1]!.at[1]) > 4).map((x) => x.t);
 }
 /** Words that already tell her why a press does nothing: pressed again under them, the screen has its answer up. */
-const TOLD = /You need |No room|It can only/;
+const TOLD = /You need |No room|It can only|Your bag is full/;
 
 export function judge(run: Run, bars: Bars): Line[] {
   const { frames: f, acts, keys } = run;

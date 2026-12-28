@@ -79,6 +79,7 @@ describe('judge', () => {
   });
   test('a press under the words that say why has its answer up; the same press with no words has not', () => {
     expect(reds(run(looks(100, () => ({ says: 'You need an axe for this.' })), [5_000]))).toEqual([]);
+    expect(reds(run(looks(100, () => ({ says: 'Your bag is full.' })), [5_000]))).toEqual([]);
     expect(judge(run(looks(100), [5_000]), bars).find((l) => l.red)!.at).toEqual([{ s: 5, tile: [50, 1], says: 'w50' }]);
   });
   test('no hunt met is no pass, and a run that never frees her has no verdict', () => {
