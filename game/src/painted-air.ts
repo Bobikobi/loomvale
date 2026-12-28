@@ -582,7 +582,8 @@ export class PaintedAir {
     const speck = spec.glow.pixel ? Math.max(1, Math.floor(SPECK_PX * frameNow().scale)) / this.scene.cameras.main.zoom : 0;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
-      const now = piece && pieceAt(piece, spec, time);
+      const own = piece?.look;
+      const now = piece && pieceAt(piece, own ?? spec, time);
       let img = imgs[i];
       if (!now || (falls && now.y > piece.ground)) {
         img?.setVisible(false);
@@ -594,12 +595,13 @@ export class PaintedAir {
         img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
+      const shade = own?.dusk ? duskShade(own.dusk, darkness ?? 0, own.ink) : dusk;
       if (piece.tint !== undefined) img.setTint(piece.tint);
-      else if (dusk) img.setTint(dusk.tint);
+      else if (shade) img.setTint(shade.tint);
       img
         .setPosition(now.x, now.y)
         .setScale(speck || (now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), speck || now.scale / TEXELS)
-        .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
+        .setAlpha(now.alpha * (shade?.alpha ?? 1) * fade)
         .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }

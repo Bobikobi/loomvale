@@ -69,6 +69,8 @@ export interface AirSpec {
   tints?: readonly number[];
   /** once the hour's shade is deep: a darker colour and this share of its opacity, so the night's pool does not light a puff into a lamp */
   dusk?: { tint: number; alpha: number };
+  /** its colour by day, where the baked one would not show against the ground */
+  ink?: number;
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
   /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
@@ -173,6 +175,12 @@ export const SMOKE: AirSpec = {
 };
 
 export const CAMP_SMOKE: AirSpec = { ...SMOKE, alpha: [0, 0.45, 0.3, 0], size: 0.85 };
+
+/**
+ * The thread over a fire that has ended (embers and out), in a tended fire's flight: born on the ring (`lift` over its ground), one column that widens upward, each puff touching the
+ * next at FIRE_ANSWER_LOOK.threadEveryMs, at most six in the air; darker than the grass by day, paler than the ground at night.
+ */
+export const THREAD_SMOKE: AirSpec = { ...SMOKE, life: [3800, 3900], vx: [-0.6, 0.6], vy: [-9, -8], lift: [5, 5], alpha: [0, 0.9, 0.7, 0], size: 1.3, grow: 1.7, ink: RAMPS[0]![2]!, dusk: { tint: GREY_PALE, alpha: 0.75 } };
 
 /** A chimney's thread: the classic door's slower rise, drifting one way. */
 export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3], vy: [-7, -3], alpha: [0, 0.65, 0.45, 0], size: 0.7, grow: 2.2 };
@@ -288,11 +296,14 @@ export const BUTTERFLY: BodySpec = {
 };
 
 /** One thing something rises from: where, over which ground row, which kind and how often. */
+/** A source's rate; `look`: pieces born now take it, born `lift` over their ground and carried by half the wind's drift. */
+export type SourceRate = Rate & { look?: AirSpec };
+
 export interface AirSource {
   /** its own for as long as it stands, so its pieces stay with it */
   key: string;
   spec: AirSpec;
-  rate: Rate;
+  rate: SourceRate;
   x: number;
   y: number;
   ground: number;
@@ -375,6 +386,8 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
+  /** the look it was born with, where its flight's rate named one: it keeps it for its life */
+  look?: AirSpec;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -405,9 +418,9 @@ export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, 
  * The tint and the share of its opacity a kind that takes the night shows at this darkness: none of it at 0.15, all of it from 0.5 up,
  * gradual between, so no puff changes at a step of the clock.
  */
-export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number): { tint: number; alpha: number } {
+export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number, day = 0xffffff): { tint: number; alpha: number } {
   const k = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
-  const channel = (shift: number): number => Math.round(0xff + (((dusk.tint >> shift) & 0xff) - 0xff) * k) << shift;
+  const channel = (shift: number): number => Math.round(((day >> shift) & 0xff) + (((dusk.tint >> shift) & 0xff) - ((day >> shift) & 0xff)) * k) << shift;
   return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
 }
 
@@ -502,7 +515,7 @@ export class AirFlight {
 
   constructor(
     private readonly spec: FlightSpec,
-    public rate: Rate,
+    public rate: SourceRate,
     private readonly rng: () => number,
     /** whether a piece just born may live, read once from its whole way: one that may not is not there; left out, all may */
     private readonly keep?: (p: AirPiece) => boolean,
@@ -550,7 +563,9 @@ export class AirFlight {
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+    const look = ground === undefined ? undefined : this.rate.look;
+    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, look ?? this.spec, x, look ? ground - look.lift[0] : y, ground, now, look ? (drift ?? 0) / 2 : drift, riseScale);
+    if (look) piece.look = look;
     if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

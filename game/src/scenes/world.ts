@@ -136,7 +136,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { FIRE_SMOKE_EVERY, campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { FIRE_SMOKE_EVERY, THREAD_SMOKE, campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
@@ -2380,6 +2380,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.fireAnswers && (stage !== f.stage || stage === 'out')) {
         const thread = stage === 'embers' || stage === 'out';
         f.air[0].rate.every = thread ? FIRE_ANSWER_LOOK.threadEveryMs : FIRE_SMOKE_EVERY;
+        f.air[0].rate.look = thread ? THREAD_SMOKE : undefined;
         if (f.smoke) f.smoke.frequency = thread ? FIRE_ANSWER_LOOK.threadEveryMs : CLASSIC_FIRE_SMOKE_EVERY;
       }
       if (stage !== 'out') {

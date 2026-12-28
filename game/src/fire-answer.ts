@@ -28,9 +28,9 @@ export const FIRE_ANSWER_LOOK = {
   steamWidth: 0.3,
   // Proposal: rain takes up to a third of the plume's opacity.
   rainSmoke: 0.33,
-  // Proposal: the last embers leave a thread at 22% of the hot plume's gain, with a puff every 1.8 s.
-  threadSmoke: 0.22,
-  threadEveryMs: 1800,
+  // Proposal: the last embers leave a thread at half the hot plume's gain, a puff every 0.65 s so each touches the next (air-core.ts THREAD_SMOKE).
+  threadSmoke: 0.5,
+  threadEveryMs: 650,
   // Proposal: after the fire goes out, the thread fades to nothing in 60 s dry or 4 s in full rain.
   smokeOutMs: 60_000,
   smokeOutRainMs: 4000,
