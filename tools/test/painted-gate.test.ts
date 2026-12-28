@@ -1,7 +1,40 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
+import { HIDE_MIST } from '../src/painted-gate.js';
 import { MIN_LEAD_EACH, MIN_LEAD_MEAN, MIN_MATCH, lumaGrid, match, meanLead, passes, passesTogether } from '../src/painted-match.js';
 import { blockCount, blockLapVars, dilate, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type Rgba } from '../src/painted-golden.js';
+
+describe('the painted gate hides the mist for its stills', () => {
+  const quad = (visible: boolean) => ({ visible, setVisible(on: boolean) { this.visible = on; } });
+  const run = (painted: object) => runInNewContext(HIDE_MIST, { window: { __game: { painted } } });
+
+  test.each([true, false])('a mist quad is found when visible is %s', (visible) => {
+    const mist = { quad: quad(visible) };
+    const fogQuads = (visit: (o: typeof mist.quad) => void) => visit(mist.quad);
+    expect(run({ mist, fogQuads })).toBe('mist: taken off for the stills');
+    expect(mist.quad.visible).toBe(false);
+  });
+
+  test('all lit fog quads are hidden when they stand in for the mist', () => {
+    const fog = [quad(true), quad(true)];
+    const fogQuads = (visit: (o: typeof fog[number]) => void) => fog.forEach(visit);
+    expect(run({ scene: { id: 'valley-v1' }, fogQuads })).toBe('mist: taken off for the stills');
+    expect(fog.map((o) => o.visible)).toEqual([false, false]);
+  });
+
+  test('a land with neither layer reports none', () => {
+    expect(run({ scene: { id: 'other' }, fogQuads() {} })).toBe('mist: none on this page');
+  });
+
+  test.each([
+    { scene: { id: 'valley-v1' } },
+    { mist: {} },
+    { tiles: { fog: {} }, rows: [{ fog: {} }] },
+  ])('a missing expected layer stops the run (%j)', (painted) => {
+    expect(() => run({ ...painted, fogQuads() {} })).toThrow('expected mist or fog');
+  });
+});
 
 /** a w x h picture whose pixel (x, y) is the grey `f(x, y)` */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Rgba {
