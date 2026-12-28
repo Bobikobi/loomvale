@@ -1,0 +1,101 @@
+/*
+ * The guide and Start building inside the developers' frame (the owner, 27.12): their words and their sheets (hub.css,
+ * doc.css) stay, and what they took from the site's own sheet is given here under `.in-frame`, in the area's day and
+ * night roles. The `.steps` and `.tools` rules of dev.css belong to other pages and are undone here. Tokens only.
+ */
+.in-frame {
+  --raise: var(--line);
+  --rule: var(--fg);
+  --frame: var(--px) solid var(--fg);
+  /* nothing a person reads in the area is below 16 px */
+  --text-s: var(--t-s);
+  padding-bottom: var(--s-12);
+}
+.in-frame h1,
+.in-frame h2,
+.in-frame h3 {
+  font-family: var(--font-display);
+  font-weight: var(--w-display2);
+}
+.in-frame h1 {
+  font-weight: var(--w-display);
+  font-size: 34px;
+  line-height: 40px;
+  text-wrap: balance;
+}
+.in-frame .hub-head,
+.in-frame.doc .doc-grid {
+  padding-top: var(--s-8);
+}
+.in-frame .go {
+  font-weight: 700;
+  text-decoration-thickness: var(--px);
+  text-underline-offset: 6px;
+}
+.in-frame .go:hover {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 4px;
+}
+.in-frame .tag {
+  display: inline-block;
+  padding: 0 var(--s-2);
+  background: var(--raise);
+  color: var(--fg);
+  font: 700 var(--text-s) / 24px var(--font-reading);
+  vertical-align: 0.2em;
+}
+.in-frame .btn {
+  text-decoration: none;
+}
+/* the steps are a ledger here, not the sign-in page's three cards */
+.in-frame .steps {
+  display: block;
+  padding-bottom: 0;
+}
+.in-frame .steps > li {
+  border: 0;
+  border-bottom: var(--px) solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+.in-frame .tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-8);
+}
+/* dev.css hides the sign-in cards' words on a short screen; the steps here keep theirs and their buttons */
+.in-frame .steps p {
+  display: block;
+}
+.in-frame .steps p.acts {
+  display: flex;
+}
+/* and its `.soon` is a line under the sign-in buttons: this one is a section, as tall a step down as the others */
+.in-frame .soon {
+  margin-top: var(--s-12);
+  max-width: none;
+  color: var(--fg);
+}
+/* the frame is narrower than the site's column: one column until there is room for two */
+.in-frame .hub-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.in-frame .prose {
+  padding: 0;
+}
+.in-frame .prose ol {
+  list-style: decimal;
+}
+@media (min-width: 1280px) {
+  .in-frame .hub-main {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    column-gap: var(--s-8);
+  }
+  .in-frame .tools {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--s-8);
+  }
+}

@@ -1,0 +1,35 @@
+---
+// The head of a page that moved into the developers' frame and is meant to be found: the same card and structured-data
+// tags the site's frame writes (web/src/layouts/Site.astro; web/test/seo.test.ts holds both). Goes into Dev's "head" slot.
+interface Props {
+  title: string;
+  description: string;
+  /** structured data for this page, besides the site's own; each object is one JSON-LD block (docs/team/SEO_GEO.md) */
+  jsonld?: object[];
+}
+const { title, description, jsonld = [] } = Astro.props;
+const site = Astro.site ?? new URL('https://loomvale.vercel.app');
+const canonical = new URL(Astro.url.pathname, site).href;
+// a card is a look the owner picks: the tags point at it only when the file is in web/public/og/
+const card = Object.keys(import.meta.glob('../../public/og/card.png')).length > 0 ? new URL('/og/card.png', site).href : undefined;
+const data = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Loomvale', url: new URL('/', site).href, description: 'A free pixel-art browser game that its players build together.', inLanguage: 'en' },
+  ...jsonld,
+];
+// "</" inside a JSON-LD block must not close it
+const block = (o: object) => JSON.stringify(o).replaceAll('<', '\\u003c');
+---
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Loomvale" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta name="twitter:card" content={card ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{card && <meta property="og:image" content={card} />}
+{card && <meta property="og:image:width" content="1200" />}
+{card && <meta property="og:image:height" content="630" />}
+{card && <meta name="twitter:image" content={card} />}
+{data.map((o) => <script type="application/ld+json" set:html={block(o)} />)}
