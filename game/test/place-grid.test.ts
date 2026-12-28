@@ -67,7 +67,7 @@ describe("the valley's own pieces and trees: the grid gives a point what the wal
   const asked = (x: number, y: number): number[] => grid.at(x, y).filter((k) => holds(k, x, y));
 
   test('all of them are there, and one is wider than a square', () => {
-    expect(objects.length).toBe(660);
+    expect(objects.length).toBe(663);
     expect(grid.size).toBe(objects.length + trees.length);
     expect(Math.max(...own.map(([l, , r]) => r - l))).toBeGreaterThan(64);
   });

@@ -11,11 +11,32 @@
       "pts": [[1903, 794], [1902.5, 819], [1917.5, 828], [1942.5, 842.5], [1966, 830], [1999, 816], [2015, 798], [2003, 793], [1984, 778], [1972, 772.5], [1926, 780]]
     },
     {
-      "id": "well-fence",
+      "id": "well-fence-656",
       "kind": "fence",
       "height": 17,
-      "why": "The L of rail fence round the well's north and east sides (scene x1852-1991, y1190-1294), open on the west and south. The line lies 12 px above the posts' ground: her soles are drawn 12 px under the feet that stop, so from inside they stay behind the rail and from the road they stay before it.",
-      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
+      "why": "Western rail of the well yard, piece 656. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1854, 1217], [1877, 1205], [1901, 1190]]
+    },
+    {
+      "id": "well-fence-657",
+      "kind": "fence",
+      "height": 17,
+      "why": "Long northern rail of the well yard, piece 657. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1901, 1190], [1971, 1232]]
+    },
+    {
+      "id": "well-fence-658",
+      "kind": "fence",
+      "height": 17,
+      "why": "Eastern corner rail of the well yard, piece 658. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1971, 1232], [1991, 1244], [1968, 1258]]
+    },
+    {
+      "id": "well-fence-659",
+      "kind": "fence",
+      "height": 17,
+      "why": "Southeastern rail of the well yard, piece 659. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1968, 1258], [1944, 1270], [1922, 1282]]
     },
     {
       "id": "well-ring",
@@ -164,8 +185,8 @@
       "kind": "pillar",
       "height": 60,
       "r": 8,
-      "why": "East pillar of the broken arch (x1500-1527), standing behind the rubble: its foot row is where the drawn stone ends (y 533). The way between the two pillars stays open (x1441-1500).",
-      "pts": [[1510, 527], [1518, 527]]
+      "why": "East pillar of the broken arch, standing behind the rubble. Its line follows the inner foot of the recut plinth from (x1497, y532), guiding the approach to 24,14 past the loose head stone.",
+      "pts": [[1497, 532], [1510, 527], [1518, 527]]
     },
     {
       "id": "ruin-block-loose",
