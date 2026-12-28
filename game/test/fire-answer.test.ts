@@ -5,7 +5,7 @@ import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
-import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, ownFlameTilt } from '../src/fire-answer';
 import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
@@ -512,5 +512,15 @@ describe('the scene’s fire response', () => {
     expect(fire.fedAt).toBe(-Infinity);
     fire.spr.x = 32;
     expect(world.airSources().slice(0, 2).map((source: { emitting: boolean; gain: number }) => [source.emitting, source.gain])).toEqual([[false, 0], [false, 0]]);
+  });
+});
+
+describe("the own fire's tilt", () => {
+  it('stands still in calm, tilts about 10 px of 185 to the wind in a storm, and to the other side after the turn', () => {
+    expect(ownFlameTilt(0.37, 1)).toBe(0);
+    expect(Math.sin(ownFlameTilt(0.3, 1.6)) * 185).toBeCloseTo(11, 0);
+    expect(ownFlameTilt(-0.3, -1.6)).toBeCloseTo(-ownFlameTilt(0.3, 1.6));
+    expect(Math.abs(ownFlameTilt(0.3, 1e-4))).toBeLessThan(1e-3);
+    expect(Math.abs(ownFlameTilt(-0.3, -1e-4))).toBeLessThan(1e-3);
   });
 });

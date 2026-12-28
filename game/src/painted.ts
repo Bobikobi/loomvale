@@ -1135,6 +1135,10 @@ export class PaintedMount {
     blowInto(this.gustWind, table, Math.min(1, Math.abs(this.push ?? 1)));
     if (this.wind.way !== undefined) this.gustWind.way = this.wind.way;
   }
+  /** the air's push as the live wind is blown by it: 1 is calm, under 0 the wind has turned */
+  get pushNow(): number {
+    return this.push ?? 1;
+  }
   get windNow(): Wind {
     return this.wind;
   }
