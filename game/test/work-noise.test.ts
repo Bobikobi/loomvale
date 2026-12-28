@@ -36,7 +36,7 @@ function scene(): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
   const heard: unknown[][] = [];
   const tweens: Tween[] = [];
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, session: { tick: 4_000 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
+    b, session: { tick: 4_000 }, player: { x: 0, y: 0 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
     wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
     tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
     worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(),
@@ -78,7 +78,7 @@ const LYING = 'core/fallen-logs';
 test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at the start and its hit sounds on the frame the trunk lands; a lying log only cracks and drops', (dir) => {
   const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
   const of = (tree: boolean) => Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && (tree ? b.resources[i.source]!.growth !== undefined : i.source === LYING))![0];
-  for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'thud']] as const) {
+  for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'log-drop']] as const) {
     sfx.mockClear();
     const { w, tweens } = scene();
     w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);

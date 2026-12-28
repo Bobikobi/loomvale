@@ -760,7 +760,7 @@ export function shadowBox(shadow: Shadow, drop = 0, flat = false): { x: number; 
  */
 export const FLAT_PROPS: ReadonlySet<string> = new Set([
   'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'berries_fallen', 'rubble', 'pebbles',
-  'dig_spot', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
+  'dig_spot', 'hazard_pit', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
 ]);
 
 /** "props/grass_tall_b" -> "grass_tall": a drawn variant (_b, _c, _d) follows its base prop's rule, not its own. */

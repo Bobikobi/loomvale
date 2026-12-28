@@ -14,18 +14,20 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } fro
 import type { Facing } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, segmentFree, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { feet: [number, number, number][] };
 const O = 1; // one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
+const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the land's own list, as the scene has it: the water's edge is marked flat in it */
-const land: Disc[] = landDiscs(O, O)(blocks, [scene, () => scene.feet]);
-const lineFeet = trunkDiscsOf(blockFeet(blocks), O, O);
+const land: Disc[] = landDiscs(O, OY)(blocks, [scene, () => scene.feet]);
+const lineFeet = trunkDiscsOf(blockFeet(blocks), O, OY);
 const rings = closedRings(blocks);
 /** painted.ts `inBlock` */
 const inBlock = (x: number, y: number): boolean =>
-  rings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || lineFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
+  rings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - OY * ART_PX, ring)) || lineFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
 
 const base = loadBundle();
 const begun = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -94,8 +96,8 @@ const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: numbe
 
 /** Of the 64 places of each bank's tile (8 art px apart) that are free to stand on, how many clear the stream: from standing, at a walk, at a run. No fewer may. */
 const CLEAR: Record<string, readonly [stand: number, walk: number, run: number]> = {
-  '7,4': [27, 26, 26], '7,6': [21, 21, 21], '9,11': [30, 30, 30], '11,11': [40, 28, 27], '2,17': [24, 24, 24],
-  '2,19': [33, 33, 33], '11,21': [24, 18, 18], '10,22': [17, 9, 9], '12,22': [15, 15, 14], '11,23': [14, 13, 13],
+  '7,9': [27, 26, 26], '7,11': [21, 21, 21], '9,16': [30, 30, 30], '11,16': [40, 28, 27], '2,22': [24, 24, 24],
+  '2,24': [33, 33, 33], '11,26': [24, 18, 18], '10,27': [17, 9, 9], '12,27': [15, 15, 14], '11,28': [14, 13, 13],
 };
 
 test('there are five streams one tile wide, each with two banks', () => {
@@ -135,7 +137,8 @@ test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s, a
   expect(now.filter((to) => inBlock(...to) || !getsOut(to)), said).toEqual([]);
 });
 
-test('over the whole valley, eight ways at both paces: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and never shuts her in', () => {
+// a test for each pace: both in one took 110.9 s on GitHub's machine (27.12, 792f9013d) and ran out of its 120 s on a slower one
+test.each(['walk', 'run'] as const)('over the whole valley, eight ways at a %s: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and never shuts her in', (gait) => {
   const diag = Math.SQRT1_2;
   let presses = 0;
   const changed: string[] = [];
@@ -147,7 +150,7 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
     const by = near(x, y);
     // with no water's edge about, nothing can have changed
     if (!by.some((d) => d.flat)) continue;
-    for (const gait of ['walk', 'run'] as const) for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
+    for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
       presses++;
       const now = planFlight(groundOf(by), [x, y], way, PACES[gait], air);
       const was = planFlight(groundOf(nearWalled(x, y)), [x, y], way, PACES[gait], air);

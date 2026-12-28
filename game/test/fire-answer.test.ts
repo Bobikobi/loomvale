@@ -6,11 +6,13 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
+import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
-import { FIRE_RANGE, soundscape } from '../src/soundscape';
+import { DISTANCES } from '../src/audio/distance';
+import { soundscape } from '../src/soundscape';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -182,7 +184,7 @@ function scene() {
   const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
   const session = { state, tick: 600 };
   const world = Object.assign(Object.create(WorldScene.prototype), {
-    session, fireAnswers: true, night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
+    session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
     add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
     cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
@@ -223,6 +225,78 @@ describe('the scene’s fire response', () => {
       world.refreshFires(session);
       expect(asked, `at ${minute}`).toHaveBeenLastCalledWith(fire.spr, lit);
     }
+  });
+
+  it('shows a fire burning at load at once, and raises one lit afterwards from the embers\' light, or lights the ground at once where her lantern goes out', () => {
+    const { world, fire, session } = scene();
+    const embers = 0.12 / 0.45;
+    expect(fire.stageRise.rising).toBe(false);
+    expect(fire.stageRise.shown.lit).toBe(1);
+    session.state.player.fires[hearth] = { lit: 0, until: 0 };
+    world.refreshFires(session);
+    expect(fire.stageRise.shown.glow).toBe(0);
+    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
+    world.refreshFires(session);
+    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.12, 0, embers]);
+    world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
+    expect(fire.light!.strength).toBe(1);
+    expect(world.risingFires.size).toBe(0);
+    // her lantern was lit in the last frame, and the ground is safe now: by day here, which puts it out as well
+    session.state.player.fires[hearth] = { lit: 0, until: 0 };
+    world.refreshFires(session);
+    Object.assign(world, { lanternLit: true, b: { ...world.b, hazards: {}, map: { props: [], slots: [] } } });
+    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
+    world.refreshFires(session);
+    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.45, 0, 1]);
+  });
+
+  it('raises the camp\'s built fire when it is built, and shows one built before the load at once', () => {
+    for (const before of [true, false]) {
+      const { world, session } = scene();
+      const glow: { lit: boolean; strength?: number } = { lit: false };
+      const light = { on: false, strength: 1 };
+      const camp = new Set(before ? ['camp'] : []);
+      Object.assign(world, {
+        b: { ...world.b, camps: { camp: { slot: 'fire' } } }, campArt: new Map([['camp', image(64, 64, 'camp')]]), campLit: camp, ringFires: new Map(),
+        campRises: new Map([['camp', newFireRise()]]), campGlows: new Map([['camp', glow]]), campLights: new Map([['camp', light]]), firesShown: false,
+      });
+      world.refreshFires(session);
+      expect(light.strength, 'at load').toBe(before ? 1 : 0);
+      if (before) {
+        expect(world.risingFires.size).toBe(0);
+        continue;
+      }
+      camp.add('camp');
+      world.refreshFires(session);
+      expect([glow.strength, light.strength]).toEqual([0.12 / 0.45, 0.12 / 0.45]);
+      world.riseFires(session.tick + FIRE_STAGE_RISE_MS / 2);
+      expect(light.strength).toBeCloseTo((1 + 0.12 / 0.45) / 2);
+      world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
+      expect([glow.strength, light.strength, world.risingFires.size]).toEqual([1, 1, 0]);
+    }
+  });
+
+  it('grows the loop\'s flame from its steady height to its full one, never under it', () => {
+    const { world, fire } = scene();
+    world.effects = { scale: 1 };
+    fire.pv = image(32, 32, 'fx-pvfx-campfire');
+    fire.pvOn = true;
+    setFireStage(fire.stageRise, 'steady', 0, true);
+    world.sizeLoop(fire, 'steady');
+    const from = fire.pv.scaleY;
+    setFireStage(fire.stageRise, 'full', 0);
+    let last = from;
+    for (let time = 0; time <= FIRE_STAGE_RISE_MS; time += 1000 / 60) {
+      stepFireRise(fire.stageRise, time);
+      world.sizeLoop(fire, 'full');
+      expect(fire.pv.scaleY).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(fire.pv.scaleY - last).toBeLessThanOrEqual(from / 0.9 / 12);
+      if (time === 0) expect(fire.pv.scaleY).toBeCloseTo(from);
+      last = fire.pv.scaleY;
+    }
+    stepFireRise(fire.stageRise, FIRE_STAGE_RISE_MS);
+    world.sizeLoop(fire, 'full');
+    expect(fire.pv.scaleY).toBeCloseTo(from / 0.9);
   });
 
   it('keeps an online relight quiet when only the client frame clock has advanced', () => {
@@ -285,11 +359,11 @@ describe('the scene’s fire response', () => {
     expect(hiss.mock.lastCall![1]).toBe(beside.fire.pan);
     expect(heard(0, 0)).toBe(0);
     // out of its earshot it adds nothing to what a stone bowl there says
-    const away = heard(FIRE_RANGE[1] + 1, 1);
+    const away = heard(DISTANCES.bigFire.gone + 1, 1);
     state.player.camp = [];
-    expect(heard(FIRE_RANGE[1] + 1, 1)).toBe(away);
+    expect(heard(DISTANCES.bigFire.gone + 1, 1)).toBe(away);
     // and there the side is the bowl's
-    const bowl = soundscape(b, state as never, 0, fx + 0.5 + FIRE_RANGE[1] + 1, fy + 0.5).crackle;
+    const bowl = soundscape(b, state as never, 0, fx + 0.5 + DISTANCES.bigFire.gone + 1, fy + 0.5).crackle;
     expect(bowl.bowl && away > 0).toBe(true);
     expect(hiss.mock.lastCall![1]).toBe(bowl.pan);
     // a fire nobody has built is silent

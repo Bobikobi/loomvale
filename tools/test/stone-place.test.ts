@@ -36,9 +36,9 @@ describe('the valley', () => {
     b.map.stones!.spots[17]!.x = 23;
     expect(stairs(b)).toEqual(['map.stones.spots.17']);
   });
-  test('the check catches the stone back on the narrow bank, 7,28', () => {
+  test('the check catches the stone back on the narrow bank, 7,33', () => {
     const b = read();
-    Object.assign(b.map.stones!.spots[13]!, { x: 7, y: 28 });
+    Object.assign(b.map.stones!.spots[13]!, { x: 7, y: 33 });
     expect(largeStoneProblems(b).map((p) => p.where)).toEqual(['map.stones.spots.13']);
   });
 });

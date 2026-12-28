@@ -28,6 +28,7 @@ This guide walks through adding someone to the valley: a named character who sta
 
 - A GitHub account.
 - Node 24 (the version in `.nvmrc`; with nvm, `nvm install` in the checkout reads it; without nvm, install Node 24 from nodejs.org. CI runs Node 24, so check with it) and pnpm 10 (`npm install -g pnpm@10`).
+- About 550 MB of download: the clone carries the game's whole history of art.
 - No drawing skills. Your character wears one of the core's figures and you can swap in your own later (see [Your own art](#your-own-art-optional)).
 
 ## 1. Run the game on your machine (2 minutes)
@@ -105,15 +106,18 @@ Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" app
 
 ## 6. Open a pull request (1 minute)
 
-Commit only your own folders (`content/extensions/<your-handle>/`, and `content/kit/<your-handle>/` when you added art), push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has many lines. A content pull request answers the five below and deletes the others (Privacy review, Code review, Security review, Ceiling, Fails on, Passes on, Kernel). A character's words are story text, so the answers differ from a fruit's:
+Commit only your own folders (`content/extensions/<your-handle>/`, and `content/kit/<your-handle>/` when you added art), push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has many lines. A content pull request answers the ones below and deletes the others (Code review, Security review, 3D door, Ceiling, Fails on, Passes on, Kernel). A character's words are story text, so the answers differ from a fruit's:
 
 - `Story review:` one line saying that every claim about the past in your character's lines has a speaker, and who it is. If your AI tool has the repository's story-keeper skill (`.claude/skills/story-keeper`), ask it to read your file and paste its verdict. "No story text changed" is refused for a character.
 - `Quest review:` "no quest changed", until you add the quest below.
 - `Source:` "no new picture" while you use the core's figures.
 - `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt --image <your picture>.png --role "<name>=an item"` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
 - `Tree:` `none:` and why, for example "none: a townsperson with words, nothing a player can grow in changes".
+- `Privacy review:` asked (a notice, not a failed check) when you add or change `profile.json`, because it puts a name on public pages. With the repository's privacy-keeper skill (`.claude/skills/privacy-keeper`), paste its verdict; without it, write `unsure - no privacy-keeper skill; profile.json holds the public name and signature I chose`. Delete the line if you added no profile.
 
-Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the tests your change touches): when every file you changed is under your own `content/` folders, that is the check and the tests that read the content, so a few tests that only play the rules on the whole valley are left to the pull request. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
+Before you push, run `pnpm check`: for a pull request that changes only your own `content/` folders that is all your machine needs to run. The tests and the whole of `pnpm verify` run on the pull request by themselves; run one yourself only to find out why it is red. The pull request template lists what reviewers look at.
+
+On a first pull request from a fork, waiting is normal: GitHub holds the workflow runs until a maintainer approves them, the agreement bot comments after the first run, and a preview of the game with your change is built only once a maintainer authorises it.
 
 ## Your next step
 
@@ -122,7 +126,25 @@ Read [the standards developers build against today](../STANDARDS.md) before movi
 Once the townsperson stands, the valley can start to need them. Each of these is a small pull request of its own, built on the files you have:
 
 1. **A quest your townsperson gives.** Copy `templates/extension/quests/a-coin-for-the-road.json` into `content/extensions/<your-handle>/quests/`, replace `your-handle`, and set `quest.giver` to your character (`<your-handle>/<name>`; the template already names Wren). It sends the player to dig an old coin out of the gate rubble (a `find` step: the journal shows a clue, never a count), and pays one mended cup, the item defined in the character's file. Rewrite `summary` and `clue` in your character's voice. A reward must give the player something new to do: an item, a recipe or a place opened. Gold and reputation alone fail the check. The check may also warn that your quest's `type` can be open together with a core quest of the same type (G17): choose another of the fourteen kinds in [GAME_RULES.md](../design/GAME_RULES.md) if it does. Step kinds that exist today: `bring`, `make`, `find`, `riddle`, `visit`, `restore`, `build` and `tend`. The quest brings a `Quest review:` into your pull request (the quest-designer skill, `.claude/skills/quest-designer`).
-2. **Words that follow the world.** The character's file also takes `remarks` (a line that appears once a quest is done, a place restored or a thing owned) and `topics` (a question the player can ask, which gives a clue). Add one remark that notices your quest being done: coming back should pay. The core's `content/core/npcs/trader.json` shows both.
+2. **Words that follow the world.** The character's file also takes `remarks` (a line that appears once a quest is done, a place restored or a thing owned) and `topics` (a question the player can ask, which gives a clue). Add one remark that notices your quest being done: coming back should pay. Both sit inside `npc`, beside `dialogue`:
+
+   ```json
+   "remarks": [
+     {
+       "when": { "done": ["<your-handle>/a-coin-for-the-road"] },
+       "say": ["A coin, after all that rubble. My gran would have laughed."],
+       "priority": 1
+     }
+   ],
+   "topics": [
+     {
+       "ask": "About your gran",
+       "lines": ["My gran mended cups. She said a cup remembers who held it."]
+     }
+   ]
+   ```
+
+   A remark has `when` and `say` (two boxes at most); `priority` decides which is said first when several hold. A topic has `ask` (40 characters at most) and `lines` (six boxes at most), and takes a `when` of its own if it should open later. `when` takes `done`, `active`, `not_done`, `restored`, `built`, `has`, `visited`, `race`, `time` and `day_min`. The core's `content/core/npcs/trader.json` shows both at work.
 3. **A tree, a plant or a herb for the valley.** A resource with `node.tool: "axe"` is a tree; it needs a free resource slot (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe) and the `slots` tool).
 4. **A camp part.** A thing a player builds at their camp, with the inputs it takes ([A camp part and its upgrade](#a-camp-part-and-its-upgrade)).
 5. **Your own art** for the character: [Your own art](#your-own-art-optional).
@@ -215,8 +237,9 @@ Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the fi
 - `node.active_ms` - how long the whole node takes to work to its end, from 1000 to 15000 ms (each unit takes its share). A better tool, a higher level and agility shorten it.
 - `node.respawn_ms` - how long before the same bush gives again. Waiting is never paid.
 - `node.count` - how many bushes grow in the slot, 1 to 12. Two copies of one drawing knee high or taller may not stand within 11.5 tiles of each other (`pnpm check` refuses the pair), and the copies the core already placed count too. So a bush or a tree has a count of 1, or as many drawings as its count (`sprite_more` below), and none that already stands near: the template's 4 `bush_berry` need both changed. Herbs, small flowers, mushrooms, tall grass and reeds are free.
+- `node.find` - optional, a rare find beside what the node surely gives: `{ "item": id, "chance_bp": 150, "share_pct": 8 }`. After each unit the game rolls for it, and the unit is never taken away. `chance_bp` is in basis points (100 is one in a hundred), at most the `find_chance_max_bp` param; `share_pct` is the part of the unit's cost the find carries in the value table. `pnpm check` refuses a find above the node's tier, one that a quest, recipe or camp part cannot do without, a recipe's page, wood on a node that is not felled, and one that raises the chance of finds.
 - `node.hours` - optional. `[18, 6]` makes a fruit that only ripens at night.
-- `node.tool` - optional. `basket`, `axe` or `rod`: the tool the player must carry to gather it. With `axe` the node is a tree: gathering it is felling, which trains Woodcutting (`core/woodcutting`) instead of Foraging, and `node.level` is the Woodcutting level it asks for. Wood comes only this way: the check refuses an item of class `wood` from any other node, and from a dig spot. With `rod` the node is a fishing spot: gathering it is fishing, which trains Fishing (`core/fishing`), and `node.level` is the Fishing level it asks for. A `pick`, a `hammer` or a `trowel` on a node also needs `node.work: "mine"`, or the check refuses it; and every tool a node asks for must be one a shop sells or a start-known recipe makes at tier 1, so no race is locked out of it.
+- `node.tool` - optional: without it the node is picked by hand. `axe` or `rod`: the tool the player must carry to gather it. With `axe` the node is a tree: gathering it is felling, which trains Woodcutting (`core/woodcutting`) instead of Foraging, and `node.level` is the Woodcutting level it asks for. Wood comes only this way: the check refuses an item of class `wood` from any other node, and from a dig spot. With `rod` the node is a fishing spot: gathering it is fishing, which trains Fishing (`core/fishing`), and `node.level` is the Fishing level it asks for. A `pick`, a `hammer` or a `trowel` on a node also needs `node.work: "mine"`, or the check refuses it; and every tool a node asks for must be one a shop sells or a start-known recipe makes at tier 1, so no race is locked out of it.
 - `node.work` - optional, `"mine"`: it is mined, broken with blows that run by themselves after one press, as a tree is felled. It trains Digging (`core/digging`), and `node.level` is the Digging level it asks for. With no `tool` bare hands mine, and a pick or a hammer in the bag makes it faster and wears a little each time; with a `pick`, `hammer` or `trowel` that tool is required. The river stones are mined.
 - `node.game` - retired: no minigame is played and no timing is read (every work is a click and a repeating animation, one unit each work interval). Still accepted, and ignored, so an older file loads. A node fished with `rod` shows the cast, the wait and the reel.
 - `node.solid` - optional. `true` keeps the tile blocked ready or not, as a tree does: the stump stays in the way until the tree is grown again. Left out, the player walks through it.
@@ -325,11 +348,11 @@ Worn items are work clothes. They help the work and never protect you from a haz
 
 `content/core/recipes/flint-trowel.json` makes a trowel that wears out, and `stone-trowel.json` one that lasts. A tool is an item of kind `tool` and class `tool`, with `tool`:
 
-- `tool.kind` - `basket`, `trowel`, `axe` or `rod`, the kinds the world uses today; `fishing-rod.json` makes the rod.
+- `tool.kind` - `trowel`, `axe` or `rod`, the kinds the world uses today; `fishing-rod.json` makes the rod.
 - `tool.tier` - the same as the item's `tier`. Each tier above 1 adds 15 percent to the speed of the work, and the best tool of its kind in your bag does it.
 - `tool.uses` - optional: the tool breaks after this many uses. Leave it out and the tool lasts. The core's tier 2 tools wear out and its tier 3 tools last.
 
-The trader buys a made tool for its share of the value. A tool you have been using sells last: only when you sell every unit you hold does it pay just for the share of its uses left. A lasting tool always sells in full. The shop's basket and trowel have no value, and the trader never buys them back.
+The trader buys a made tool for its share of the value. A tool you have been using sells last: only when you sell every unit you hold does it pay just for the share of its uses left. A lasting tool always sells in full. The shop's trowel and axe have no value, and the trader never buys them back.
 
 ### A camp part and its upgrade
 
@@ -374,7 +397,7 @@ The Creators menu shows points, records and commits for accepted content (`.gith
 
 ## Your own art (optional)
 
-Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it.
+Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it. What each drawing sounds like goes in `sounds.json` beside it ([SOUNDS.md](SOUNDS.md)): `pnpm check` asks.
 
 - Two grids. A new sprite is drawn at 64 art pixels per tile and says `"density": 4` in its kit entry: items and tiles 64x64, character frames 128x128 (the animation tool's frame, from `tools/anim/anim.json`), props up to 384x384 (six tiles a side). The 16 pixel grid (no `density`, or `"density": 1`: items and tiles 16x16, character frames 16x24, props up to 64x64) is closed to new art: the whole game is drawn rich (DECISIONS.md, 2026-10-23), `pnpm check` refuses a new sprite on it, and only the core kit's sprites still waiting for their redraw keep it, by name in `tools/src/kit/rich.ts`. A size that belongs to the other grid is an error: a 64x64 tile with no `density: 4` is refused, and the message says so.
 - Character work poses have two frames, tool raised, then tool down: 128x128 at density 4, 32x32 at density 1.
@@ -405,7 +428,7 @@ Then point your item at it: `"sprite": "<your-handle>/kit:items/plum"`.
 
 ## Tools and the first morning
 
-A tool is an item with a `tool` block: its `kind` (`basket`, `trowel`, `axe`, `staff`, `hammer` or `pick`), a `tier` and the `uses` it has before it wears out. Tools have no value of their own, so a shop prices them: Pell sells the basket, the trowel, the axe and the staff. A staff asks for no work: it is worn in the hand for what its `wear` block helps. A hammer and a pick are worn the same way, and in the bag they also break a mined node (`node.work`) faster; a mined node may also require one (`node.tool` with `node.work: "mine"`), but a dig spot never does.
+A tool is an item with a `tool` block: its `kind` (`trowel`, `axe`, `staff`, `hammer` or `pick`), a `tier` and the `uses` it has before it wears out. Tools have no value of their own, so a shop prices them: Pell sells the trowel, the axe and the staff. A staff asks for no work: it is worn in the hand for what its `wear` block helps. A hammer and a pick are worn the same way, and in the bag they also break a mined node (`node.work`) faster; a mined node may also require one (`node.tool` with `node.work: "mine"`), but a dig spot never does.
 
 A new game starts with two things. The player chooses a race; the world's seed draws the wake pocket, the same draw for every race. Every character meets the others at the bridge and the first fire.
 

@@ -40,8 +40,10 @@ export const LEAF_MARK = '+leaf2';
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
+  // a stone first: one that lies on a waiting sheet of trees is no crown of it
+  if (STONES.test(key)) return LEAF_RELIEF;
   if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
-  return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
+  return isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
 const INF = 1e20;
@@ -505,6 +507,7 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   const out = new PNG({ width: src.width, height: src.height });
   for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
   for (const r of rects) {
+    if (FLAT_PROPS.test(r.kind ?? '')) continue; // a pit is no dome: it is lit as the ground it is in
     const piece = pieceOf(src, r);
     const n = normalFrame(piece.data, r.w, r.h, key ? reliefOf(`${key}#${r.kind ?? ''}`, piece) : NORMALS);
     for (let y = 0; y < r.h; y++) {

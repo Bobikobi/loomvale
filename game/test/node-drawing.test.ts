@@ -7,6 +7,7 @@ import { app } from '../src/app';
 import { kitRest } from '../src/cast';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
+import { firstRow } from '../src/map-shift';
 import { TWIN_TILES2, drawingAt, drawingsOf, emptiesOf, emptyOf, familyOf, pickDrawings } from '../src/nodedrawing';
 import { nodeModel } from '../src/play3d/art';
 import { seatsOnStone } from '../src/tree-seat-core';
@@ -89,7 +90,7 @@ describe('the pick', () => {
 
   test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([52, 22, 11, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([52, 22, 11, 6, 3]);
   });
 });
 
@@ -154,6 +155,14 @@ describe('a further drawing is known by its family', () => {
     app.bundle = base;
     expect(bark.skin(MORE[0]!, 100, 100)).toBe(MORE[0]);
     app.bundle = b;
+  });
+
+  test('a tree keeps the tone it had before rows were put on top of the map', () => {
+    expect(firstRow(base.map)).toBe(5);
+    const bark = new PaintedBark({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, barkSetOf('valley-v1')!);
+    // where trees stand today, in world units, and the tone each had on the map without the five rows (the first two are the oaks the fault was found on)
+    const trees = [[296, 208, 8], [328, 208, 1], [104, 288, 3], [520, 368, 6], [56, 512, 8]] as const;
+    for (const [x, y, tone] of trees) expect(bark.skin(FIRST, x, y)).toBe(`bark${tone}:${FIRST}`);
   });
 
   test('it takes the seat of a tree on stone, before and after the recolour', () => {

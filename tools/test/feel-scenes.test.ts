@@ -169,7 +169,7 @@ describe('a scene that did not take is a failed run, never another scene under i
           return answers.shift() as T;
         }
         calls.push('eval');
-        return [14, 13] as T; // her place, read back as the home to return to
+        return [14, 18] as T; // her place, read back as the home to return to
       },
       waitFor: async <T>(_js: string, what: string): Promise<T> => (calls.push(`wait ${what}`), true as T),
     });
@@ -178,11 +178,11 @@ describe('a scene that did not take is a failed run, never another scene under i
     await settleScene(page(true), SCENES['camp-fire-night'], 10, put);
     expect(calls).toEqual(['kindle', ...waits]);
     calls.length = 0;
-    await settleScene(page('she stands on 14,13: A fire has no place here.', true), SCENES['camp-fire-night'], 10, put);
-    expect(calls).toEqual(['kindle', 'eval', `put ${FIRE_STAND.join(',')}`, 'kindle', 'put 14,13', ...waits]);
-    const err = await settleScene(page('she stands on 14,13: no place', 'she stands on 11,13: no place either'), SCENES['camp-fire-night'], 10, put).then(() => undefined, (e: unknown) => e);
+    await settleScene(page('she stands on 14,18: A fire has no place here.', true), SCENES['camp-fire-night'], 10, put);
+    expect(calls).toEqual(['kindle', 'eval', `put ${FIRE_STAND.join(',')}`, 'kindle', 'put 14,18', ...waits]);
+    const err = await settleScene(page('she stands on 14,18: no place', 'she stands on 11,18: no place either'), SCENES['camp-fire-night'], 10, put).then(() => undefined, (e: unknown) => e);
     expect(err).toBeInstanceOf(SceneFault);
-    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 14,13: no place.*from 11,13: she stands on 11,13: no place either/);
+    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 14,18: no place.*from 11,18: she stands on 11,18: no place either/);
   });
 
   test('the noon scene asks nothing of the page', async () => {

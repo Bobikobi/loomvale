@@ -18,7 +18,8 @@
  * one row `{ kind: 'opening', seed, log }`. The replay plays it from `newState(bundle, seed)` under the
  * phone's seed, then gives the state the account's own seed, as the sign-up did, and goes on from there.
  * The row's log names the character as the account does: where the phone had another name, the sign-up wrote the
- * account's into the step that set it (`takeOpening`), before the row was stored.
+ * account's into the step that set it (`takeOpening`), before the row was stored. Erasing the account takes the name
+ * out of both books (migration 0008): such a log still replays, to a character with no name (`playLogged`).
  *
  * A state the server brought to new content (`adaptRecord` in api.ts) is one row `{ kind: 'adapt', from, to }`:
  * the replay adapts the state at that row as the server did. The replay runs under one bundle, today's, so an
@@ -27,14 +28,17 @@
  *
  * The crossing of kernel 0.53.0 (the bag's cells were halved, DECISIONS 2026-12-19) is such a row with `fromKernel`,
  * `toKernel` and the whole state the server held when it wrote the row (minus the secret seed, which has its own
- * column, and the character's name, which the log's first action already carries and an erased account must not keep twice). A replay under today's rules cannot walk the rows before it: a bag full in the old cells took less
+ * column, and the character's name, which the log's own start or carve carries until the account is erased). A replay under today's rules cannot walk the rows before it: a bag full in the old cells took less
  * than the new cells take, so a step cut short then plays longer now, and every step stored a layout laid out in
  * the old cells. So the proof restarts from that row: the rows before it stay in the log, are not played again,
  * and `proveAccount` names the row it proved from, so that an unproven part reads as unproven and never as clean.
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
+ *
+ * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
+ * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -207,11 +211,12 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * cells were halved, so a bag full in the old cells took less than it takes now; kernel 0.54.0: a flame hurts on its own tile, so a stay on a lit tile
  * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one;
  * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
- * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting). A state saved before one of them, brought to a kernel that has
+ * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting;
+ * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
- * replay again adds one entry here, in the release that makes the break.
+ * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -228,8 +233,8 @@ export function crossesReplayBreak(saved: string | undefined, running: string, b
 
 /**
  * The name the log's own first action gave the character, read as the kernel sets it: `start` sets it (possibly to nothing), and `carve`
- * sets it once while it is nothing. The crossing row holds no name (a copy of it would stay when an account is erased and its log does not),
- * so the replay takes it from the rows before the row, an opening's steps included.
+ * sets it once while it is nothing. The crossing row holds no name (erasure takes it out of the two actions that set it, and a copy elsewhere
+ * would be one more place to clean), so the replay takes it from the rows before the row, an opening's steps included. After erasure it is ''.
  */
 function nameFromLog(rows: readonly LoggedAction[]): string {
   let name = '';
@@ -262,6 +267,16 @@ function checkpointOf(action: Record<string, unknown>, seed: Seed, tick: number,
   if (held.tick !== tick) return 'the adapt row holds a state of another tick than its own';
   if (held.player.name !== '') return 'the adapt row holds a name, which only the log\'s own first action may carry';
   return { ...(held as unknown as State), seed, player: { ...(held.player as unknown as State['player']), name: nameFromLog(before) } };
+}
+
+/**
+ * One logged step, played again. An erased account's `carve` holds no name (migration 0008): the kernel takes no carve without one, so it plays
+ * under a stand-in and leaves the character unnamed, as `nameFromLog` reads it. A `start` without a name is one the kernel takes as it is.
+ */
+function playLogged(bundle: Bundle, state: State, action: Action, tick: number): ReturnType<typeof step> {
+  const erased = action.t === 'carve' && action.name === undefined;
+  const result = step(bundle, state, erased ? { t: 'carve', name: 'erased' } : action, tick, { validateTravel: true, replay: true });
+  return erased && result.ok ? { ...result, state: { ...result.state, player: { ...result.state.player, name: '' } } } : result;
 }
 
 /**
@@ -298,7 +313,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
       state = { ...newState(bundle, opening.seed), ...(opening.sky === undefined ? {} : { sky: opening.sky }) };
       for (const one of opening.steps) {
-        const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
+        const result = playLogged(bundle, state, one.action, one.tick);
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
         ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
         state = result.state;
@@ -315,7 +330,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     const steps = stepsOf(row.action, row.tick);
     if (typeof steps === 'string') return { ok: false, problem: `seq ${row.seq}: ${steps}` };
     for (const one of steps) {
-      const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
+      const result = playLogged(bundle, state, one.action, one.tick);
       if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
       // the same rule the server books with, on the step rather than on the request (NEXT 18 f)
       ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
@@ -425,7 +440,7 @@ export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
             seq: provedFrom.seq,
             skipped: provedFrom.skipped,
             note:
-              `proved from seq ${provedFrom.seq}, the crossing of a kernel, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
+              `proved from seq ${provedFrom.seq}, the crossing of a kernel or of a map frame, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
               (beforeSums ? ', and the gold they paid sums, in total, to the gold the row holds (the rows one by one are not proved)' : ', and the gold they paid does NOT sum to the gold the row holds (see the problems)'),
           },
         }

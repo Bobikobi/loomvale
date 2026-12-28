@@ -1,6 +1,6 @@
 /**
  * The town's campfire leaves the map (owner's ruling, 20.12.2026: a campfire stands outside the town). The unlit ring of stones
- * `core/elder-hearth` (tile 13,3, placed in #120) is gone from content/core/map.json. This file answers what a game that already
+ * `core/elder-hearth` (tile 13,8, placed in #120 as 13,3) is gone from content/core/map.json. This file answers what a game that already
  * lit or fed it meets on the content without it, as a guest's opening log, a stored state and a quest in progress:
  *
  *  - a stored state is adapted: the bag, the quests and the character stay, and the fire's old row in `player.fires` is a ledger
@@ -31,7 +31,7 @@ let old: Bundle;
 beforeAll(() => {
   now = loadBundle();
   old = structuredClone(now);
-  const ring: Bundle['map']['props'][number] = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 };
+  const ring: Bundle['map']['props'][number] = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 8 };
   old.map.props.push(ring);
   delete old.map.retired_fires;
   old.tag = `${now.tag}+ring`;
@@ -54,7 +54,7 @@ describe('the ring is out of the new content', () => {
     expect(now.map.props.some((p) => p.id === RING)).toBe(false);
     // the one fire on the map now is the town's basket (#1602), under its own id; no ring came back
     expect(now.map.props.filter((p) => p.fire === true).map((p) => p.id)).toEqual(['core/town-fire']);
-    expect(now.map.retired_fires).toEqual([{ id: RING, x: 13, y: 3, last_content: '0.1.22' }]);
+    expect(now.map.retired_fires).toEqual([{ id: RING, x: 13, y: 8, last_content: '0.1.22' }]);
     // a retired id is never given to a prop again (the town fire planned in #1602 gets a new id)
     for (const r of now.map.retired_fires ?? []) expect(now.map.props.some((p) => p.id === r.id)).toBe(false);
   });
