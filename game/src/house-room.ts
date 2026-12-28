@@ -8,6 +8,7 @@ import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, room
 import { CELL, type House } from './room-house';
 import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
 import { type RoomStrike, STRIKE, laidOver } from './room-strike';
+import { type WindowMist, mistPicture } from './room-mist';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
 type Spot = readonly [x: number, y: number];
@@ -58,7 +59,8 @@ export interface RoomSheet {
   daylight: { frame: Rect; at: Spot };
   /** `flat`: it lies on the floor, under every foot */
   stand: { id: string; at: Spot; frame: Rect; foot: number; flat?: true }[];
-  window: { on: string; at: Spot; panes: Pane[]; glass: Rect; veil: Rect; drop: Rect };
+  /** `mist`: this window mists over in a cold rain while the fire burns (room-mist.ts) */
+  window: { on: string; at: Spot; panes: Pane[]; glass: Rect; veil: Rect; drop: Rect; mist?: WindowMist };
   /** the shaft of sun in the room's air, from the window down to its patch: one still picture, added, and one mote of the dust that hangs in it. Both show as far as the sun comes in */
   shaft?: { frame: Rect; at: Spot; mote: Rect; beam: Beam };
   /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
@@ -75,9 +77,11 @@ export const houseKey = (sheet: string): string => `house:${sheet}`;
 export const houseUrl = (sheet: string, ext: 'png' | 'json'): string => `painted/rooms/${sheet}.${ext}`;
 
 /** Under every piece: the picture, then the two added lights, then the glass. All of them lie behind whoever is in the room. */
-const DEPTH = { room: 0, flat: 0.5, day: 1, glass: 1.5, veil: 1.51, drop: 1.52, lantern: 1.6 } as const;
+const DEPTH = { room: 0, flat: 0.5, day: 1, glass: 1.5, veil: 1.51, mist: 1.515, drop: 1.52, lantern: 1.6 } as const;
 /** The shaft and its dust hang in the air before everything in the room, side by side so that they are one draw, under the night (room-shade.ts SHADE_DEPTH). */
 const AIR_DEPTH = { shaft: 4000, dust: 4000.1 } as const;
+/** How far a whole stroke in the panes lights the mist on them: a little of its own grey stays, so it is still seen. */
+const MIST_LIT = 0.7;
 /** The fire's own pace, as the camp fire's. */
 const FIRE_MS = 75;
 
@@ -139,6 +143,7 @@ export class HouseRoom {
   private readonly day: Phaser.GameObjects.Image;
   private readonly glass: Phaser.GameObjects.Image;
   private readonly veil: Phaser.GameObjects.Image;
+  private readonly mist?: Phaser.GameObjects.Image;
   private readonly lit?: Phaser.GameObjects.Image;
   private readonly shaft?: Phaser.GameObjects.Image;
   private readonly dust: Phaser.GameObjects.Image[] = [];
@@ -171,6 +176,12 @@ export class HouseRoom {
     this.day = this.put('day', d.daylight.at, DEPTH.day).setBlendMode(this.add);
     this.glass = this.put('glass', d.window.at, DEPTH.glass);
     this.veil = this.put('veil', d.window.at, DEPTH.veil).setVisible(false);
+    const { mist, glass, panes } = d.window;
+    const misted = mist && mistPicture(scene, `room-mist:${d.id}`, panes, mist, glass[2], glass[3]);
+    if (misted) {
+      const p = unit(d, ...d.window.at);
+      this.mist = scene.add.image(p.x, p.y, misted).setOrigin(0).setScale(1 / d.px).setDepth(DEPTH.mist).setVisible(false);
+    }
     // made once with the room and hidden while it is dry: moving them makes nothing
     for (let i = 0; i < DROPS; i++) this.drops.push(this.put('drop', d.window.at, DEPTH.drop).setAlpha(0.6).setVisible(false));
     this.rain(900, DROPS);
@@ -223,6 +234,9 @@ export class HouseRoom {
     const { pane, patch } = this.struck;
     const veil = laidOver(this.shown?.veilTint ?? 0xffffff, this.shown?.veil ?? 0, STRIKE.sky, pane);
     this.veil.setTint(veil.tint).setAlpha(veil.alpha).setVisible(veil.alpha > 0);
+    // a stroke outside is behind the mist: it lights it most of the way to the sky's own white
+    const mist = this.shown?.mist ?? 0;
+    this.mist?.setTint(laidOver(this.shown?.mistTint ?? 0xffffff, 1, STRIKE.sky, MIST_LIT * pane).tint).setAlpha(mist).setVisible(mist > 0);
     const lit = laidOver(0xffffff, this.shown?.sun ?? 0, STRIKE.patch, patch);
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
