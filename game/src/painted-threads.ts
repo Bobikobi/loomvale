@@ -908,7 +908,8 @@ export class PaintedThreads {
       const low = a.depth <= GROUND_DEPTH;
       let kind = this.standing.get(key);
       if (kind === undefined) this.standing.set(key, (kind = (STANDING.test(key) ? 1 : 0) + (LIES.test(key) ? 2 : 0)));
-      if (!(kind & (low ? 2 : 1)) || people.has(a)) continue;
+      // a tool in a hand has a thing's picture but stands nowhere: grass before it would cover the blade, and move with every swing
+      if (!(kind & (low ? 2 : 1)) || people.has(a) || a.data?.get('held')) continue;
       const log = feet.get(a);
       let look = this.looks.get(a);
       if (!look || !sameLook(look, a, log?.length ?? 0)) this.looks.set(a, (look = this.makeLook(a, low, log?.length ?? 0, look)));
