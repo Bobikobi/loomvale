@@ -59,17 +59,19 @@ const GREEN = /oak|pine|tree|bush|flower|reed|grass|fern|birch|willow|shrub|plan
 
 /** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. A painted thing is named by its picture's id (painted-pieces.ts), which stays when the land is cut again. */
 const KNOWN: readonly string[] = [
-  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'b496c80983de bush',
+  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b496c80983de bush',
   '2a86a1abd523 rock', 'e01231185d22 rock', 'fe96e6834095 bush',
-  '64f30154408a ruin', 'c094cf6226f7 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush',
-  '0dd395507a18 ruin', '5c9c54b21726 rock', '04bfb7f4c92f rock',
+  '64f30154408a ruin', 'fcf41da0b6f5 rock',
+  '0dd395507a18 ruin', '04bfb7f4c92f rock',
   '4ccd47cacfe1 ruin',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,31', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
   // the hall's east wall, over the arm of whoever stands behind the loose block beside it (26.12)
   'a10c0da12af2 ruin',
+  // cut whole (28.12), each covered her at the same place before: the stone by the log 25 px of her and 51 now, the ruin's stones 91 and 121, their foot 18 px lower
+  'ab51e77660d5 rock', '61cdf0a31e5b ruin',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 85;
+const PLACES = 64;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -416,8 +418,8 @@ test('the row held between the take-off and the landing mends what the feet alon
   expect(now.twice).toEqual([]);
 }, 240_000);
 
-/** Held there by a neighbour the trunk rule does not reach: a rock's drawn line (c9b0, 5345), or a kit oak or plant, whose row is its tile's lower edge and not its drawn foot. */
-const BY_A_NEIGHBOUR: readonly string[] = ['a915e8fd5744 bush', 'c9b080a6017e bush', '5345f076efef oak', 'f242fee9197b bush', '9d08d6b4f419 oak'];
+/** Held there by a neighbour the trunk rule does not reach: a drawn line (5345's rock, 4696's scarecrow fence, 3ffd's hut rail), or a kit oak or plant, whose row is its tile's lower edge and not its drawn foot. */
+const BY_A_NEIGHBOUR: readonly string[] = ['5345f076efef oak', '9d08d6b4f419 oak', '46965e905219 oak', '3ffdf8c06d95 bush'];
 /** the whole land walked with nothing left out, once for the two tests that read it */
 let whole: ReturnType<typeof pulled> | undefined;
 const wholeLand = (): ReturnType<typeof pulled> => (whole ??= pulled(bundle));
@@ -430,7 +432,7 @@ test('beside a painted trunk whoever has their soles past its foot is drawn befo
   console.log(`behind their own trunk with the soles past its foot: ${held.length} places at ${count.size} things; ${[...count].slice(0, 30).map(([id, n]) => `${id} ${n} ${held.find((f) => f.id === id)!.at}`).join('; ')}`);
   expect([...count.keys()].filter((id) => !BY_A_NEIGHBOUR.includes(id)), 'behind a tree by its own trunk').toEqual([]);
   expect(BY_A_NEIGHBOUR.filter((id) => !count.has(id)), 'mended: take the name off the list').toEqual([]);
-  expect(held.length).toBeLessThanOrEqual(20);
+  expect(held.length).toBeLessThanOrEqual(13);
 }, 120_000);
 
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {

@@ -1,5 +1,5 @@
 /** Audit the placed pictures again when the scene's cut changes. Lamp pictures have several different scene kinds. */
-export const LAMP_SCENE_SHA = '4e6f40f8a5d0f16f19b2e95864a4fb62d1099b8857dc134ef52359705edd5e2b';
+export const LAMP_SCENE_SHA = '9d2d3edf488fbfcaa26ebfa4d918b43b4962fd4427d247c408af149fd35ba0b7';
 export const LAMP_PICTURES: { i: number; id: string; x0: number; y0: number; darkReason?: string }[] = [
   { i: 8, id: 'dc65d22681c3', x0: 1293, y0: 6 },
   { i: 11, id: '767dc5367b80', x0: 997, y0: 10 },
@@ -10,12 +10,12 @@ export const LAMP_PICTURES: { i: number; id: string; x0: number; y0: number; dar
   { i: 94, id: '21d514131160', x0: 1523, y0: 168 },
   { i: 100, id: '89005ef206a7', x0: 991, y0: 212 },
   { i: 101, id: 'a7400decf582', x0: 1096, y0: 213 },
-  { i: 359, id: '9d202702e029', x0: 69, y0: 902, darkReason: 'the lamp shares the house cut and needs its own piece for bounded self-light' },
   { i: 652, id: '1a9f7ab146fa', x0: 2061, y0: 1071 },
+  { i: 660, id: '7ee5bc15d750', x0: 174, y0: 983 },
 ];
 export const PLACED = LAMP_PICTURES.filter((piece) => !piece.darkReason);
-/** Glass point and pool row in scene pixels, preserving the original sheen order and appending the wood hut lamp. */
-export const TYPED: [number, number, number][] = [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250], [1008, 27, 71], [2084, 1111, 1138]];
+/** Glass point and pool row in scene pixels, preserving the original sheen order and appending the wood hut lamp and the lake hut lamp. */
+export const TYPED: [number, number, number][] = [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250], [1008, 27, 71], [2084, 1111, 1138], [196, 1009, 1031]];
 
 /** The 6 houses of the valley that carry a glass pane, as the same scene.json places them: scene number, the piece's corner (the 9 panes are theirs: painted-openings.test.ts). */
 export const PLACED_HOUSES = [

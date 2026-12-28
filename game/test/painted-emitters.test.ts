@@ -143,7 +143,7 @@ describe('the valley\'s chimneys (objlib, the atmosphere step\'s smoke points)',
 
   test('the smoke points the engine derives are the four stacks\' tops in scene px, each with its house\'s own ground row (the scene\'s foot row of the piece), byte for byte', () => {
     expect(chimneyTops(emitters, pieces, STACKS)).toEqual(
-      [[1990, 529, 586], [127, 908, 1030], [2008, 990, 1139], [1615, 37, 162]].map((top, k) => [...top, pieces.pieces[String(STACKS[k]!.i)]]));
+      [[1990, 529, 586], [127, 908, 1003], [2008, 990, 1139], [1615, 37, 162]].map((top, k) => [...top, pieces.pieces[String(STACKS[k]!.i)]]));
     expect(chimneyTops(emitters, pieces, [...STACKS].reverse())).toHaveLength(4);
   });
 

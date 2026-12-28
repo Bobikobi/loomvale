@@ -4,8 +4,8 @@
  "why": "Every solid-looking thing with nothing of its own to stop a body: painted into the ground picture (ground) or a cut piece with no foot (pieces). Each names its line in valley-v1.blocks.json or the reason it has none. A changed ground picture or piece has to be looked over again: painted-solids.test.ts.",
  "groundRead": {
   "tiles/ground-0-0.webp": "d3c3dd4b9e3b",
-  "tiles/ground-0-1.webp": "c90d93f9cf06",
-  "tiles/ground-1-0.webp": "770186e888e5",
+  "tiles/ground-0-1.webp": "d5206f803418",
+  "tiles/ground-1-0.webp": "cc5bf236eb2b",
   "tiles/ground-1-1.webp": "e935324c013f"
  },
  "ground": [

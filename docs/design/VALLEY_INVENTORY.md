@@ -141,7 +141,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/sparrow@19,12 | creature | 19,12 | drawn clip, 8 frames | spot 4, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@25,9 | creature | 25,9 | drawn clip, 8 frames | spot 3, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@30,13 | creature | 30,13 | drawn clip, 8 frames | spot 26, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
-| core/sparrow@30,19 | creature | 30,19 | drawn clip, 8 frames | spot 36, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
+| core/sparrow@31,18 | creature | 31,18 | drawn clip, 8 frames | spot 36, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@6,17 | creature | 6,17 | drawn clip, 8 frames | spot 5, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@7,9 | creature | 7,9 | drawn clip, 8 frames | spot 0, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@8,18 | creature | 8,18 | drawn clip, 8 frames | spot 28, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
@@ -281,16 +281,16 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bank-axe#0 | dig spot | 4,13 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bank-axe.json |
 | core/bank-staff#0 | dig spot | 5,12 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/bank-staff.json |
 | core/bridge-glint#0 | dig spot | 5,14 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
-| core/lantern-foot#0 | dig spot | 29,20 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
+| core/lantern-foot#0 | dig spot | 30,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
 | core/meadow-staff#0 | dig spot | 4,8 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-deep#1 | dig spot | 29,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,17 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#1 | dig spot | 20,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#2 | dig spot | 24,17 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
-| core/ruins-hall#0 | dig spot | 27,21 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#0 | dig spot | 23,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#1 | dig spot | 25,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
-| core/ruins-hall#2 | dig spot | 28,21 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#2 | dig spot | 24,18 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#3 | dig spot | 27,22 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#4 | dig spot | 27,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#5 | dig spot | 28,19 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
@@ -622,7 +622,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/forest-mushrooms#4 | node | 20,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#5 | node | 10,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#6 | node | 12,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#7 | node | 22,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#7 | node | 23,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#8 | node | 28,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#9 | node | 20,28 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/moon-reeds#0 | node | 10,29 | rich | gives core/moonreed; core/base-kit:props/reeds | content/core/resources/moon-reeds.json |

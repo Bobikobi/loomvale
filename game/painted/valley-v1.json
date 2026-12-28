@@ -70,8 +70,8 @@
     },
     {
       "path": "scene.json",
-      "bytes": 91327,
-      "sha256": "4e6f40f8a5d0f16f19b2e95864a4fb62d1099b8857dc134ef52359705edd5e2b"
+      "bytes": 91682,
+      "sha256": "9d2d3edf488fbfcaa26ebfa4d918b43b4962fd4427d247c408af149fd35ba0b7"
     },
     {
       "path": "tiles/alpha-0-0.bin",
@@ -80,13 +80,13 @@
     },
     {
       "path": "tiles/alpha-0-1.bin",
-      "bytes": 22412,
-      "sha256": "2d8e9d21fc8b1ab1a56ecf209813fa9c13e7d461606f9b7268ad9890c8ee4fd3"
+      "bytes": 23499,
+      "sha256": "26b17839164c45de9bfd0c12a21facb8fbd4e05d1581ed7a5f20e86543a6e274"
     },
     {
       "path": "tiles/alpha-1-0.bin",
-      "bytes": 16063,
-      "sha256": "c6ab93ee89cf9c37e67c44a0287a303f1a18cda3a744b2bfdc7edb0d87e36b31"
+      "bytes": 16111,
+      "sha256": "51d17ea16a2c7a31a60d9ce5f0f964a1a98614589bd37e4eb0981297bfa8b15e"
     },
     {
       "path": "tiles/alpha-1-1.bin",
@@ -105,8 +105,8 @@
     },
     {
       "path": "tiles/fog-mask-0-1.png",
-      "bytes": 26653,
-      "sha256": "a0bcd17ea937bdd91f4055af5f03340f02cb6d123cc8dfe660dd49d966584754"
+      "bytes": 26290,
+      "sha256": "6366a09b6b765e43dd381bda2a45b697eedc8103f3823639b19173ce92a8dd50"
     },
     {
       "path": "tiles/fog-mask-1-0.png",
@@ -135,13 +135,13 @@
     },
     {
       "path": "tiles/grass-0-1.png",
-      "bytes": 17563,
-      "sha256": "1b2a908e0a86304bd6bade4890b86cff5057d73b4d0943d210aa24967d52c08c"
+      "bytes": 20599,
+      "sha256": "d32115f45e6cbaedd533c9a7a3721619a3bcb384ea0ab0211084bb8f29038181"
     },
     {
       "path": "tiles/grass-1-0.png",
-      "bytes": 21180,
-      "sha256": "78c59456d046e1a71d438f7df85338fbddf3fbadfcff41e6a3bcf237dcfa03fb"
+      "bytes": 25520,
+      "sha256": "7d8f0c10edde3e794c5591a4cd410e1b07deb71b7b4b54a4ed78494c2214d487"
     },
     {
       "path": "tiles/grass-1-1.png",
@@ -155,13 +155,13 @@
     },
     {
       "path": "tiles/ground-0-1.webp",
-      "bytes": 1890782,
-      "sha256": "c90d93f9cf06e72d3f78da4b71f36d75cdc82d4e46dac04c27b875868bbd9b92"
+      "bytes": 1891380,
+      "sha256": "d5206f8034187fc71020f4c8ce7b19d3cc9dcef51eb25927c76b20a365d91e7f"
     },
     {
       "path": "tiles/ground-1-0.webp",
-      "bytes": 2003636,
-      "sha256": "770186e888e5c6de6e262d9da1510ab10eff29bc5dd2132fd4aebb7fc97df26e"
+      "bytes": 2004124,
+      "sha256": "cc5bf236eb2b8af4352fb5a7605142ecabe6ebf7317b629b7f8c99f37b257ef6"
     },
     {
       "path": "tiles/ground-1-1.webp",
@@ -175,13 +175,13 @@
     },
     {
       "path": "tiles/ground-n-0-1.webp",
-      "bytes": 1738534,
-      "sha256": "6100bc0b1f8422642669d392a4f00b2da15452b39c9dbae193c4a85e57bebecf"
+      "bytes": 1740370,
+      "sha256": "fb89164e263449d581366bdc6d9adf48655133726b07912bf003b6007c8ed5fd"
     },
     {
       "path": "tiles/ground-n-1-0.webp",
-      "bytes": 1841132,
-      "sha256": "c4cd41a1d8517c59ce83a91c843e50281c4667830f1990fdc799ebe74afaa7a7"
+      "bytes": 1842004,
+      "sha256": "fee4cd01d0390f0d522e73c30d8405d8aa11c74df6ab159c9e1306015286c686"
     },
     {
       "path": "tiles/ground-n-1-1.webp",
@@ -190,8 +190,8 @@
     },
     {
       "path": "tiles/index.json",
-      "bytes": 11342,
-      "sha256": "868dea9f9f70d1c5b85f4c381b211f87a0106d6590c518050c5c34e5bcacfb01"
+      "bytes": 11372,
+      "sha256": "74706592a9a689cfc60428fd346b1d2acde18575e2b535c1817ea9ccac4a5d1e"
     },
     {
       "path": "tiles/objects-0-0.webp",
@@ -200,13 +200,13 @@
     },
     {
       "path": "tiles/objects-0-1.webp",
-      "bytes": 704616,
-      "sha256": "fbd87a195775c87d587c83979caccc1feb6793ff6c5bef47d6eceb5322e2d4cb"
+      "bytes": 704818,
+      "sha256": "3483a43427d7680063bf87277a92068bbd1a5bf26a14c503e12c8403337bf490"
     },
     {
       "path": "tiles/objects-1-0.webp",
-      "bytes": 582694,
-      "sha256": "9ae5410bb7c4a9df101db95a40d49c1670e96402c6f7b87582f089f4ba286f43"
+      "bytes": 582328,
+      "sha256": "92afdfff963867bbaf954cbe5b6b13a6ed041093db20e549fd48de843e72882b"
     },
     {
       "path": "tiles/objects-1-1.webp",
@@ -220,13 +220,13 @@
     },
     {
       "path": "tiles/objects-n-0-1.webp",
-      "bytes": 1114274,
-      "sha256": "824baa7fb45acf2ee9d250d58dcf99cadd19940bc3305eaacde78f35bae425d1"
+      "bytes": 1111352,
+      "sha256": "db3c6bd02e36e6b34936a7c0886d7f000d2c5215132316da85a7735a9d9df90f"
     },
     {
       "path": "tiles/objects-n-1-0.webp",
-      "bytes": 927600,
-      "sha256": "d7bbcf31eaddb94d834d890d0aa10f93ad9473a92c5b308939174452b50b30a9"
+      "bytes": 926998,
+      "sha256": "dc1f4c3ef54e917440a6592c73d580a5ffb79097c80bd0e7b575736e49d9e9c9"
     },
     {
       "path": "tiles/objects-n-1-1.webp",
@@ -235,8 +235,8 @@
     },
     {
       "path": "tiles/still-base.png",
-      "bytes": 284336,
-      "sha256": "57f576349cc716af87a4ac955ace3d6ab3b5b3b7e40f4b3bd6eec9aad4fa1617"
+      "bytes": 284329,
+      "sha256": "009b1bca581b959bf2290eb019b33eafdcce3cb1d71937e1ee80d70432651307"
     },
     {
       "path": "tiles/still-field.png",
@@ -280,13 +280,13 @@
     },
     {
       "path": "tiles/w-0-1-tall-c.webp",
-      "bytes": 704400,
-      "sha256": "a27a79c91810083b4dbc413ad4df9daa2ba2761b2ed375607afee138fc33454b"
+      "bytes": 703244,
+      "sha256": "43680ae90873c64800133780c1eeaf86514ca7547a88bc81d6a06a356164115d"
     },
     {
       "path": "tiles/w-0-1-tall-n.webp",
-      "bytes": 1004290,
-      "sha256": "2f2cd71b24aee9ea167b7e103605e3d39b588da7e03bc76a3a351150ab226daa"
+      "bytes": 1002742,
+      "sha256": "9776bcaa3b0cd53a674d0577ca5593d88508c4104e09bade047d7117f024bbd2"
     },
     {
       "path": "tiles/w-1-0-tall-c.webp",
@@ -355,13 +355,13 @@
     },
     {
       "path": "tiles/wind-0-1.json",
-      "bytes": 8160,
-      "sha256": "a1b083a45c374132a8b0fbdf18da9b8ebff78bee5367ca353ba41b2dd3d5d103"
+      "bytes": 8094,
+      "sha256": "61515fd397a49b769a8f8b4b2e80965cfe77999ed250c26d0e492bd73c87e42e"
     },
     {
       "path": "tiles/wind-1-0.json",
-      "bytes": 2896,
-      "sha256": "a9ecef65bf896f77f458790624f0f2c7b73864b8ca052adfd31326e1ecbaec90"
+      "bytes": 2895,
+      "sha256": "ea74e77b40e9c845a4090a5991969fa77968aacd8de3ad29cff15efc6cec4c40"
     },
     {
       "path": "tiles/wind-1-1.json",
