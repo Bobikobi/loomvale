@@ -30,6 +30,7 @@ import { steadyOn } from './steady-on';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
+import type { Playing } from './takes';
 import { giveWay, growlOver, isGrowl } from './threat';
 
 /** The music by state's pieces, by their song ids: the valley's tune is the routine, the chase is a fight (state.ts). */
@@ -118,8 +119,8 @@ export interface SoundApi {
   near(...ids: RecordedId[]): void;
   /** Four times a second in play: once `settled` says the entry is over, the step recordings of every ground of the map are asked for, one after the other. */
   stepsAhead(ground: StepGround, settled: () => boolean): void;
-  /** One call of an animal or a cat's purr from where it stands, by a row of distance.ts; silent while that voice has no recording. With `from`, its place in tiles, a long call follows her walk. */
-  voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void;
+  /** One call of an animal or a cat's purr from where it stands, by a row of distance.ts; silent while that voice has no recording. With `from`, its place in tiles, a long call follows her walk. What it gives back moves the call under way. */
+  voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): Playing | undefined;
   /** Asks for the files of voices that may soon be heard, those that have one; once each. */
   voicesNear(...ids: VoiceId[]): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
@@ -413,18 +414,19 @@ function voicesNear(...ids: VoiceId[]): void {
   for (const id of ids) graph?.recordings.voice(id)?.near();
 }
 
-function voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void {
+function voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): Playing | undefined {
   loadPreference();
-  if (!context || context.state !== 'running' || isMuted || !graph) return;
+  if (!context || context.state !== 'running' || isMuted || !graph) return undefined;
   const how = heardBy(row, heard, shelterRequest);
-  if (!how) return;
+  if (!how) return undefined;
   const playing = graph.recordings.voice(id)?.start(graph.effects, how, from !== undefined);
-  if (!playing || !from) return;
+  if (!playing || !from) return playing;
   graph.nature.followed(playing, ({ at }) => {
     const dx = from[0] - at[0];
     const now = heardBy(row, { ...heard, dx, tiles: Math.hypot(dx, from[1] - at[1]) }, shelterRequest);
     return { level: now?.gain ?? 0, pan: now?.pan ?? 0, highs: now?.lowpass };
   });
+  return playing;
 }
 
 function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {

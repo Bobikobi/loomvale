@@ -270,7 +270,7 @@ describe('the ground her body walks on that the map calls shut', () => {
   });
 
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {
-    const rims = (blocks as unknown as BlocksFile).lines.filter((l) => l.id.startsWith('terr-rim') || l.id.startsWith('west-bank')).flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i]!, q].map(([x, y]) => [x! + 64, y! - 32 + 64 * (1 + PAINTED_TOP_ROWS)] as const)));
+    const rims = (blocks as unknown as BlocksFile).lines.filter((l) => l.id.startsWith('terr-rim') || l.id.startsWith('west-bank') || l.id === 'hall-north-ledge').flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i]!, q].map(([x, y]) => [x! + 64, y! - 32 + 64 * (1 + PAINTED_TOP_ROWS)] as const)));
     const turn = (p: readonly number[], q: readonly number[], o: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (o[1]! - p[1]!) - (q[1]! - p[1]!) * (o[0]! - p[0]!));
     const over = (p: readonly number[], q: readonly number[]): boolean => rims.some(([c, d]) => turn(p, q, c!) !== turn(p, q, d!) && turn(c!, d!, p) !== turn(c!, d!, q));
     const rule = stepRuleFor(b);
@@ -278,8 +278,8 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    // the terraces' six, the south hall's two, the ten of the west meadow's bank and 37,14 of the terraces' front wall
-    expect(rimmed.length).toBe(19);
+    // the terraces' six, the south hall's two and the six of its north ledge, the ten of the west meadow's bank and 37,14 of the terraces' front wall
+    expect(rimmed.length).toBe(25);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {

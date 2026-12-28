@@ -78,7 +78,7 @@ function parts(textures: Set<string>, scale: Emitter) {
   const createCanvas = (key: string, w: number, h: number) => {
     if (textures.has(key)) throw new Error(`the texture ${key} is made twice`);
     textures.add(key);
-    return { getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), refresh() {}, setFilter() {} };
+    return { getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), refresh() {}, setFilter() {}, add() {} };
   };
   const add = new Proxy({}, { get: () => (_x: number, _y: number, key?: string) => { made++; return thing(typeof key === 'string' ? key : ''); } });
   return { cam, load, made: () => made, on: { cameras: { main: cam }, load, add, events: new Emitter(), scale, textures: { exists: (key: string) => textures.has(key), get: () => ({ has: () => true }), createCanvas }, renderer: {}, cache: { json: { exists: () => true, get: () => SHEET } }, tweens: { add() {} }, time: { now: 0 }, children: { list: [] } } };
