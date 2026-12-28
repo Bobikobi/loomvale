@@ -128,5 +128,6 @@ describe('the water goes on under what hangs over it', () => {
   it('lets the shader end the water on the drawn stone there, by the ramp\'s blue', () => {
     expect(STILL_FS).toContain('bool hang = texture2D(uBody, uvA).b > 0.5;');
     expect(STILL_FS).toContain('dA = min(dS, dT);');
+    expect(STILL_FS).toContain('if (hang) w *= step(0.02, pn.b - pn.r);');
   });
 });
