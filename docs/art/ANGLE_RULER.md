@@ -35,6 +35,16 @@ Words do not carry an angle (DECISIONS 2026-12-07, three entries). A render does
 3. Codex takes the shape in plain grey and gave the richer drawing. The Kaggle route starts from the picture's own pixels, so it keeps the grey as well: give it the shape with `tint`, in the sprite's own ramps.
 4. `"own_colours": true` and `"dither": false` import a small dark piece in its own ramps, without a checker.
 
+## An animal: paint over a grey model, then read its feet
+
+A body has no flat round part, so the ruler cannot read it. Its feet can be read. Seen from 30 degrees, the far feet stand higher in the picture than the near ones by half the distance between left and right feet; seen level, all four stand on one row. Six side views drawn from words ("a camera a little above") all came back level: 0 rows apart.
+
+1. `python3 tools/kit-gen/angle-ref/animals.py <folder>` makes the plain grey wolf and roe at their final size, seen at 30 degrees, and reads the disc under them (28 to 34 before any draw). A new animal is a new function there: its feet's distance and its parts.
+2. The drawer paints over `big-NAME.png`. Its order says that two feet stand lower and two higher, by how many blocks, and that the light band along the back is the back seen from above.
+3. `python3 tools/kit-gen/angle-ref/standing.py <drawing> <wolf|roe> <folder>/model.json` passes a drawing whose far feet stand higher by that half, within 1 pixel, front pair and hind pair each, and whose back's top is a band of its own. It reads side views facing left. It passed the two drawings picked on 2026-12-28 and failed the six level ones.
+
+**The trap: the drawer copies the pose of the picture given for the look.** With a whole level wolf as the look it returned that wolf, level feet and all, although the model lay first and the order said not to take the legs. With only the head and squares of the fur colours as the look, both next draws held the model's feet. The roe held with a whole look picture in two of two, so the trap is not certain, but the head and the colours are enough.
+
 ## What `pnpm check` says
 
 `pnpm check` prints one `!` line for every kit picture that is new or changed against the base, is classed `flat-round` in `classes.json` (a ring, a pit, a disc, a campfire) and reads outside the range with its band. It is a warning, never an error, and it runs the ruler only when such a picture changed (`tools/src/angles/outside.ts`). A new ring not yet classed is not judged: it shows as unclassified in the index until someone classes it. None of the valley's flat round pictures reads outside since 2026-12-22 (the pit 30.9 and inside; campfire_lit 23.4 and campfire_unlit 20.9, near); `tools/test/angles-outside.test.ts` pins them.
