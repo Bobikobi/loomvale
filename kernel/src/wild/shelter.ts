@@ -9,8 +9,8 @@ import { d2 } from './senses';
 import { type Creature, type Tile, type WildKind, type WildView, WILD } from './types';
 
 /** A tree tile this animal may take: inside its roam, free, and out of the ring it keeps clear of after a flight. */
-function free(kind: WildKind, c: Creature, view: WildView): (x: number, y: number) => boolean {
-  return (x, y) => d2([x, y], view.anchorAt) <= kind.roam * kind.roam && !!view.shelter?.(x, y) && !avoids(c, view.tick, [x, y]);
+function free(kind: WildKind, c: Creature, view: WildView, has = view.shelter): (x: number, y: number) => boolean {
+  return (x, y) => d2([x, y], view.anchorAt) <= kind.roam * kind.roam && !!has?.(x, y) && !avoids(c, view.tick, [x, y]);
 }
 
 /** The way a walking animal takes to its tree, the shortest walk away, in reverse order for stepping: its first tile is the tree's. Empty when it stands under one. */
@@ -21,8 +21,8 @@ export function coverUnder(kind: WildKind, c: Creature, view: WildView): Tile[] 
 }
 
 /** The tree tile a bird goes up into: the nearest at least a flight away, else the farthest of the nearer ones, the one it stands on last; ties by row, then column. */
-export function crownUp(kind: WildKind, c: Creature, view: WildView): Tile | undefined {
-  const tree = free(kind, c, view);
+export function crownUp(kind: WildKind, c: Creature, view: WildView, has = view.shelter): Tile | undefined {
+  const tree = free(kind, c, view, has);
   const flight = WILD.roostFlight * WILD.roostFlight;
   let best: Tile | undefined;
   let bestD = 0;
