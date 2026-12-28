@@ -252,20 +252,33 @@ const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; cons
 
 const FILM_FPS = 30;
 /** The room at its true pace, on a machine too slow to show it so: the game's loop stands still, each picture is one step of 1/30 s, and the film plays them at 30 a second. */
-async function film(page: Page, name: string, seconds: number, folder: string): Promise<void> {
+async function film(page: Page, name: string, seconds: number, folder: string, rain?: 'comes' | 'goes'): Promise<void> {
+  const fps = rain ? 12 : FILM_FPS;
   const dir = join(folder, `${name}-film`);
   mkdirSync(dir, { recursive: true });
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   await page.eval('(window.__filmAt = window.__game.world.time.now, 1)');
   const from = Date.now();
-  const n = Math.round(seconds * FILM_FPS);
+  const n = Math.round(seconds * fps);
+  // the day's second spell falls at night: the first strong one the sky's own draws give, from two seconds before its first drop or from a little before its last
+  const clock = rain ? await page.eval<{ from: number; spell: unknown; clip: { x: number; y: number; width: number; height: number; scale: number } }>(`(() => { const g = window.__game, w = g.world, s = g.session, D = g.bundle.params.day_length_ms, h = D / 24;
+    w.skyForce = null; w.gloomForce = null; window.__sky = Object.hasOwn(s, 'sky') ? s.sky : undefined; s.sky = () => 'rain';
+    for (let n = 1; n < 2000; n++) { s.tick = n * D + 10; w.air.read(s, null, null, null); const spell = w.air.plan?.spells[1];
+      if (!spell || spell.peak < 900) continue;
+      const cam = w.room.cameras.main, win = w.room.house.room.glass, dpr = cam.zoom, x = (win.x - cam.worldView.x) * dpr, y = (win.y - cam.worldView.y) * dpr, W = 960, H = 640;
+      return { from: n * D + (${JSON.stringify(rain)} === 'comes' ? spell.first - 2000 : spell.first + spell.onset + spell.body - 0.75 * h - 2000), spell,
+        clip: { x: Math.max(0, Math.round(x + 48 - W / 2)), y: Math.max(0, Math.round(y - 180)), width: W, height: H, scale: 1 } }; }
+    throw new Error('no strong second spell in 2000 days'); })()`) : undefined;
+  if (clock) console.log(`${name}: ${JSON.stringify(clock)}`);
   for (let i = 0; i < n; i++) {
-    await page.eval(`(window.__game.world.game.step(window.__filmAt += ${1000 / FILM_FPS}, ${1000 / FILM_FPS}), 1)`);
-    const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 97 });
+    if (clock) await page.eval(`(() => { const g = window.__game, tick = ${Math.round(clock.from + (i * 1000) / fps)}; g.session.tick = tick; if (window.__painted?.frozenTick !== undefined) window.__painted.frozenTick = tick; return 1; })()`);
+    await page.eval(`(window.__game.world.game.step(window.__filmAt += ${1000 / fps}, ${1000 / fps}), 1)`);
+    if (clock && i % (5 * fps) === 0) console.log(`${name}: ${i / fps} s: ${await page.eval<string>(`JSON.stringify({ minute: window.__game.world.room.seen.minute, rain: window.__game.world.room.seen.rain, misted: window.__game.world.room.seen.misted })`)}`);
+    const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: rain ? 90 : 97, ...(clock ? { clip: clock.clip } : {}) });
     writeFileSync(join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
   }
   console.log(`${name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
-  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FILM_FPS), '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
+  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(fps), '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
   // no ffmpeg on the machine: its pictures come home instead
   if (made.status === 0) rmSync(dir, { recursive: true });
   else console.log(`${name}: no film was put together (${made.error?.message ?? made.stderr}); its pictures are kept`);
@@ -317,11 +330,11 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     if (Math.min(off, 1440 - off) > 6) throw new NotTaken(`${s.name} did not take: the hour is minute ${Math.round(facts.minute)}, not ${s.hour}`);
     if (s.sky === 'rain' ? !(facts.rain > 0.6) : facts.rain > 0.01) throw new NotTaken(`${s.name} did not take: the rain is at ${facts.rain}`);
     const png = await shot(page);
-    if (inside.film) await film(page, s.name, inside.film, folder);
+    if (inside.film) await film(page, s.name, inside.film, folder, inside.rain);
     return { png, facts };
   } finally {
     await page.eval(GO);
-    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; delete w.room.follow; delete w.room.fit; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
+    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); if (${!!inside.rain}) delete window.__game.session.sky; delete w.room.setFlash; delete w.room.nearThunder; delete w.room.follow; delete w.room.fit; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
     await wait('the way out', `!window.__game.world.room`);
   }
 }
