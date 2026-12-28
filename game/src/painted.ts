@@ -3882,7 +3882,7 @@ export class PaintedMount {
           laid.push({ ctx, img: ctx.getImageData(0, 0, w, h) });
         }
       });
-      for (const hang of hangs) await task('still-open', () => void openUnder(laid[0]!.img.data, laid[1]!.img.data, w, h, hang.pts, ART));
+      for (const hang of hangs) await task('still-open', () => void openUnder(laid[0]!.img.data, laid[1]!.img.data, w, h, hang.pts, hangs.map((o) => o.pts), ART));
       await task('still-open', () => { for (const l of laid) l.ctx.putImageData(l.img, 0, 0); });
       const [f, r] = await Promise.all(laid.map((l) => this.decodeBoth(l.ctx.canvas)));
       for (const p of [...field, ...ramp]) p.close();

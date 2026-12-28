@@ -18,9 +18,12 @@ fix.rows.forEach((runs, y) => {
 });
 const ART = 4;
 const hangs = overhangsOf(read('../painted/valley-v1.overhangs.json'), 'valley-v1');
+const all = hangs.map((o) => o.pts);
+/** as the game reads them: a canvas keeps no colour where the alpha is 0 */
+const canvas = (p: Uint8ClampedArray): Uint8ClampedArray => p.map((v, i) => (p[i - (i % 4) + 3] ? v : 0));
 const baked = (): { field: Uint8ClampedArray; ramp: Uint8ClampedArray } => {
   const f = waterFieldOf(wet, w, h, 1, []);
-  return { field: fieldPixels(f), ramp: rampPixels(f) };
+  return { field: canvas(fieldPixels(f)), ramp: canvas(rampPixels(f)) };
 };
 /** water texels of a box (scene px) whose shore is within the foam's widest reach */
 const foamy = (field: Uint8ClampedArray, [x0, y0, x1, y1]: readonly [number, number, number, number]): number => {
@@ -37,7 +40,7 @@ describe('the water goes on under what hangs over it', () => {
     const { field, ramp } = baked();
     expect(foamy(field, CROWN)).toBeGreaterThan(20);
     expect(foamy(field, NORTH)).toBeGreaterThan(20);
-    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, ART);
+    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, all, ART);
     expect(foamy(field, CROWN)).toBe(0);
     expect(foamy(field, NORTH)).toBe(0);
   });
@@ -45,43 +48,72 @@ describe('the water goes on under what hangs over it', () => {
   it('names the two of the valley, the bridge and the broken jetty, and each frees some water', () => {
     expect(hangs.map((o) => o.id)).toEqual(['bridge', 'broken-jetty']);
     const { field, ramp } = baked();
-    for (const o of hangs) expect(openUnder(field, ramp, w, h, o.pts, ART), o.id).toBeGreaterThan(20);
+    for (const o of hangs) expect(openUnder(field, ramp, w, h, o.pts, all, ART), o.id).toBeGreaterThan(20);
   });
 
   it('gives the distance the whole land gives with the overhangs left out of the shore, and touches nothing else', () => {
     const was = baked();
     const now = baked();
-    for (const o of hangs) openUnder(now.field, now.ramp, w, h, o.pts, ART);
+    for (const o of hangs) openUnder(now.field, now.ramp, w, h, o.pts, all, ART);
+    const whole = fieldPixels(waterFieldOf(wet, w, h, 1, []));
     const shore = new Uint8Array(w * h);
+    const thing = new Uint8Array(w * h);
     const inside = (pts: readonly (readonly [number, number])[], x: number, y: number): boolean => pts.reduce((odd, [ax, ay], i) => {
       const [bx, by] = pts[(i + 1) % pts.length]!;
       return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
     }, false);
-    for (let i = 0; i < shore.length; i++) shore[i] = !wet[i] && was.field[i * 4] === 0 && !hangs.some((o) => inside(o.pts, ((i % w) + 0.5) * ART, (Math.floor(i / w) + 0.5) * ART)) ? 1 : 0;
+    for (let i = 0; i < shore.length; i++) {
+      if (wet[i] || hangs.some((o) => inside(o.pts, ((i % w) + 0.5) * ART, (Math.floor(i / w) + 0.5) * ART))) continue;
+      if (whole[i * 4] === 0) shore[i] = 1;
+      else thing[i] = 1;
+    }
+    const dt = distanceTo(thing, w, h);
     const d = distanceTo(shore, w, h);
     let off = 0;
+    let thingOff = 0;
     let other = 0;
     let shallower = 0;
     let far = 0;
     for (let i = 0; i < shore.length; i++) {
       const k = i * 4;
       if (wet[i] && now.field[k] !== Math.min(255, Math.round(d[i]! * 4))) off++;
-      if (now.field[k + 1] !== was.field[k + 1] || now.field[k + 2] !== was.field[k + 2] || now.field[k + 3] !== was.field[k + 3] || now.ramp[k + 1] !== was.ramp[k + 1] || now.ramp[k + 3] !== was.ramp[k + 3]) other++;
+      if (wet[i] && now.field[k + 1] !== Math.min(255, Math.round(dt[i]! * 4))) thingOff++;
+      if (now.field[k + 2] !== was.field[k + 2] || now.field[k + 3] !== was.field[k + 3] || now.ramp[k + 1] !== was.ramp[k + 1] || now.ramp[k + 3] !== was.ramp[k + 3]) other++;
       if (now.ramp[k]! < was.ramp[k]!) shallower++;
       // the change stays by the overhangs: the bridge's reach of the river and the jetty's corner
       const [x, y] = [(i % w) * ART, Math.floor(i / w) * ART];
       const by = (x > 380 && x < 620 && y > 200 && y < 540) || (x > 500 && x < 660 && y > 1480 && y < 1620);
       if (!by && (now.ramp[k] !== was.ramp[k] || now.ramp[k + 2] !== was.ramp[k + 2] || now.field[k] !== was.field[k])) far++;
     }
-    expect({ off, other, shallower, far }).toEqual({ off: 0, other: 0, shallower: 0, far: 0 });
+    expect({ off, thingOff, other, shallower, far }).toEqual({ off: 0, thingOff: 0, other: 0, shallower: 0, far: 0 });
   });
 
   it('keeps the foam at the banks and at the feet of the arch', () => {
     const { field, ramp } = baked();
     const bank = foamy(field, [400, 444, 560, 520]);
-    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, ART);
+    for (const o of hangs) openUnder(field, ramp, w, h, o.pts, all, ART);
     expect(foamy(field, [400, 444, 560, 520])).toBe(bank);
     expect(foamy(field, [412, 424, 432, 440])).toBeGreaterThan(3);
+  });
+
+  it('leaves the post beside the jetty standing in the water, and frees two overhangs that lie side by side', () => {
+    // a pond with a post, and two planks from its left bank with a strip of water between them
+    const W = 40;
+    const H = 30;
+    const pond = new Uint8Array(W * H);
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) pond[y * W + x] = 1;
+    const plank = (y: number): void => { for (let x = 2; x < 20; x++) pond[y * W + x] = 0; };
+    plank(12);
+    plank(16);
+    pond[14 * W + 24] = 0;
+    const f = waterFieldOf(pond, W, H, 1, []);
+    const field = canvas(fieldPixels(f));
+    const ramp = canvas(rampPixels(f));
+    const two = [12, 16].map((y) => [[2, y], [20, y], [20, y + 1], [2, y + 1]] as [number, number][]);
+    for (const o of two) openUnder(field, ramp, W, H, o, two, 1);
+    const at = (x: number, y: number): number[] => [...field.subarray((y * W + x) * 4, (y * W + x) * 4 + 2)];
+    expect(at(12, 14)).toEqual([11 * 4, 12 * 4]); // the left bank, and the post, not the planks
+    expect(at(23, 14)).toEqual([13 * 4, 4]); // beside the post the shore is the pond's own, the bank above
   });
 
   it('takes no file but the land\'s own', () => {
