@@ -12,6 +12,7 @@ const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const html = read('web/dist/developers/index.html');
 // the places the feed page's lower sections moved to
 const ready = read('web/dist/developers/ready/index.html');
+const missing = read('web/dist/developers/missing/index.html');
 const css = read('web/src/styles/dev.css');
 const tokens = read('design/tokens.css');
 const builtData = join(ROOT, 'web/public/api/hub-data.json');
@@ -243,9 +244,12 @@ describe('what the page prints is what the data says', () => {
     expect(text).not.toMatch(/Tasks|Points|Ideas/);
   });
   it('names the file of every gap it shows, and links it', () => {
-    for (const g of hub.gaps ?? []) {
-      expect(text).toContain(`<code>${g.id}</code>`);
-      expect(text).toContain(`href="${g.url}"`);
+    // read on the page that lists them, "Still missing": a newcomer's townsperson with no quest is the first gap our own content does not have
+    const gaps = hub.gaps ?? [];
+    expect(missing.includes('Nothing the three checks can find')).toBe(gaps.length === 0);
+    for (const g of gaps) {
+      expect(missing).toContain(`<code>${g.id}</code>`);
+      expect(missing).toContain(`href="${g.url}"`);
     }
   });
   it('has one h1 and text of 16 px or more in its own sheet', () => {

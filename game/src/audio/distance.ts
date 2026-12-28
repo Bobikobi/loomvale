@@ -2,6 +2,7 @@
  * How far every sound of the world carries: the one table (docs/design/SOUND.md section 1.4). A sound is whole up to `whole` tiles, then half as loud for each doubling of the distance, fades out over
  * the last third and is gone at `gone`; its highs go little by little on the way. Whoever makes it, a sound has the row of what it is: another player's axe is an axe. Pure numbers, all in this block.
  */
+import type { Area } from './areas';
 import type { SfxId } from './sfx';
 
 export interface SoundRow {
@@ -9,6 +10,8 @@ export interface SoundRow {
   gone: number;
   /** why it stands where it does among its neighbours */
   why: string;
+  /** the areas it lives in, for a voice that is not heard from all of them */
+  areas?: readonly Area[];
   /** what a house leaves of it, when it is made outside and she is in a room */
   inside: InsideRow;
 }
@@ -29,11 +32,11 @@ export const DISTANCES = {
   work: { whole: 4, gone: 24, why: 'iron on wood or stone', inside: ['dull', 'iron rings through a wall'] },
   threat: { whole: 4, gone: 24, why: 'a warning, kept as was', inside: ['near', 'a growl at the door'] },
   roe: { whole: 4, gone: 28, why: 'a fawn, thin and shrill', inside: ['near', 'thin, lost past the yard'] },
-  owl: { whole: 4, gone: 26, why: 'a hoot over quiet night', inside: ['dull', 'the night is quiet enough'] },
+  owl: { whole: 4, gone: 26, areas: ['wood', 'meadow', 'ruins'], why: 'a hoot over quiet night', inside: ['dull', 'the night is quiet enough'] },
   crow: { whole: 3, gone: 22, why: 'a harsh, loud caw', inside: ['near', 'heard on the roof'] },
-  woodpecker: { whole: 3, gone: 20, why: 'a beak on hollow wood', inside: ['near', 'heard on the house itself'] },
-  dove: { whole: 2.5, gone: 17, why: 'low and soft, carries', inside: ['near', 'heard on the roof'] },
-  songbird: { whole: 2.5, gone: 15, why: 'small, but sings from height', inside: ['near', 'heard on the roof'] },
+  woodpecker: { whole: 3, gone: 20, areas: ['wood'], why: 'a beak on hollow wood', inside: ['near', 'heard on the house itself'] },
+  dove: { whole: 2.5, gone: 17, areas: ['town'], why: 'low and soft, carries', inside: ['near', 'heard on the roof'] },
+  songbird: { whole: 2.5, gone: 15, areas: ['wood', 'meadow'], why: 'small, but sings from height', inside: ['near', 'heard on the roof'] },
   bigFire: { whole: 2, gone: 14, why: 'logs, a camp around it', inside: ['shut', 'a fire outside stays there'] },
   bigStone: { whole: 2, gone: 14, why: 'a heavy stone into water', inside: ['shut', 'the water stays outside'] },
   frogs: { whole: 2, gone: 13, why: 'small but shrill, many', inside: ['shut', 'the night stays outside'] },
