@@ -8,9 +8,9 @@ import { MARK_DEPTH } from './painted-rain';
 const ART = 4;
 const KEY = `${AIR_PREFIX}butterfly`;
 const [CELL_W, CELL_H] = BUTTERFLY.side.cell;
-/** the sheet's cells: closed and open from the side for each kind, then each kind at rest, then the shadow */
-const REST = BUTTERFLY.kinds * 2;
-const SHADOW = BUTTERFLY.kinds * 3;
+/** the sheet's cells: three flight poses per kind, then each kind at rest, then the shadow */
+const REST = BUTTERFLY.kinds * BUTTERFLY.side.poses;
+const SHADOW = REST + BUTTERFLY.kinds;
 /** the shadow: its rows' widths in art px, and how dark it is on the ground and as high as one flies */
 const SHADOW_ROWS = [5, 7, 5] as const;
 const SHADOW_ALPHA = { low: 0.34, high: 0.16, at: 18 } as const;
@@ -72,7 +72,7 @@ export class PaintedButterflies {
       // at rest a wing-beat narrows it to whole art px, never to a fraction of one
       const wide = b.resting ? Math.max(1, Math.round(b.wide * CELL_W)) / CELL_W : 1;
       img
-        .setFrame(b.resting ? REST + b.kind : b.kind * 2 + (b.open ? 1 : 0))
+        .setFrame(b.resting ? REST + b.kind : b.kind * BUTTERFLY.side.poses + b.pose)
         .setFlipX(!b.resting && b.left)
         // free of the art grid, as every body's place is (the owner, 15.12)
         .setPosition(b.x, b.y)

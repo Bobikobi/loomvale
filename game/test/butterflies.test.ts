@@ -16,12 +16,12 @@ const VIEW = { x: 0, y: 0, width: 480, height: 270 };
 const flower: Perch = { x: 240, y: 134, ground: 137 };
 
 /** `ms` of the game at 60 a second; `each` sees every butterfly after every frame */
-function run(ms: number, over: Partial<ButterflyNow> & { cap?: number; seed?: number; at?: (now: ButterflyNow) => void }, each: (b: Butterfly, time: number) => void = () => {}) {
+function run(ms: number, over: Partial<ButterflyNow> & { cap?: number; seed?: number; at?: (now: ButterflyNow) => void; frame?: number }, each: (b: Butterfly, time: number) => void = () => {}) {
   const landed: number[] = [];
-  const { cap = 1, seed = 7, at, ...rest } = over;
+  const { cap = 1, seed = 7, at, frame = FRAME, ...rest } = over;
   const now: ButterflyNow = { time: 0, day: true, spot: () => [230, 120], perches: [], her: undefined, wet: 0, wind: 1, view: VIEW, ...rest };
   const flight = new Butterflies({ every: 900, cap }, seeded(seed), () => landed.push(now.time));
-  for (now.time = 0; now.time < ms; now.time += FRAME) {
+  for (now.time = 0; now.time < ms; now.time += frame) {
     at?.(now);
     flight.step(now);
     for (const b of flight.all) if (b.live) each(b, now.time);
@@ -30,9 +30,9 @@ function run(ms: number, over: Partial<ButterflyNow> & { cap?: number; seed?: nu
 }
 
 describe('the pictures', () => {
-  test('are two sprites of the core kit, a closed and an open cell from the side and one at rest for each kind, no wider or taller than a body of the air may be', () => {
+  test('are two sprites of the core kit, three cells from the side and one at rest for each kind, no wider or taller than a body of the air may be', () => {
     const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'kit.json'), 'utf8')) as { id: string; kit: { sprites: Record<string, { w: number; h: number; frames?: number }> } };
-    for (const [sheet, cells] of [[BUTTERFLY.side, 2], [BUTTERFLY.rest, 1]] as const) {
+    for (const [sheet, cells] of [[BUTTERFLY.side, 3], [BUTTERFLY.rest, 1]] as const) {
       const [id, name] = sheet.ref.split(':');
       expect(id).toBe(kit.id);
       const sprite = kit.kit.sprites[name!]!;
@@ -62,24 +62,34 @@ describe('the flight', () => {
     expect(turns.reduce((a, t) => a + t, 0)).toBeGreaterThan(Math.PI);
   });
 
-  test('beats its wings open and closed, and turns over only with them closed', () => {
-    const cells = new Set<boolean>();
+  test('closes, half opens, opens, half opens and closes in one beat', () => {
+    const poses: number[] = [];
+    let phase = 0;
+    let wraps = 0;
+    run(1000, { frame: 5 }, (b) => {
+      const wrapped = b.beat < phase;
+      if (wrapped) wraps++;
+      phase = b.beat;
+      if ((wraps === 1 || (wraps === 2 && wrapped)) && poses.at(-1) !== b.pose) poses.push(b.pose);
+    });
+    expect(poses).toEqual([0, 1, 2, 1, 0]);
+  });
+
+  test('turns over only with its wings closed', () => {
     let left: boolean | undefined;
     let turned = 0;
     for (const seed of [1, 2, 3, 4]) {
       left = undefined;
       let born = -1;
       run(20000, { seed }, (b) => {
-        cells.add(b.open);
         if (b.born === born && b.left !== left) {
           turned++;
-          expect(b.open).toBe(false);
+          expect(b.pose).toBe(0);
         }
         left = b.left;
         born = b.born;
       });
     }
-    expect(cells.size).toBe(2);
     expect(turned).toBeGreaterThan(0);
   });
 

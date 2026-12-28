@@ -5,9 +5,9 @@
  */
 import { BUTTERFLY_REST_DARKNESS } from './air-core';
 
-/** One butterfly's kinds on the two kit sheets: the flight's cells are closed and open for each kind in turn, the rest's one for each. */
+/** One butterfly's kinds on the two kit sheets: closed, half open and open for each kind in flight, one cell each at rest. */
 export const BUTTERFLY = {
-  side: { ref: 'core/base-kit:props/air_butterfly_side', cell: [9, 9] },
+  side: { ref: 'core/base-kit:props/air_butterfly_side', cell: [9, 9], poses: 3 },
   rest: { ref: 'core/base-kit:props/air_butterfly', cell: [9, 8] },
   kinds: 3,
 } as const;
@@ -23,9 +23,11 @@ export const BUTTERFLY_FLIGHT = {
   homing: 3.2,
   /** how high it flies, world px */
   high: [6, 18],
-  /** wing-beats a second, slowest and fastest; the wings are open for this share of a beat, and the body rises this much on each */
+  /** Wing-beats a second, slowest and fastest. The open share includes a short half-open pose at each end. */
   beat: [5, 8],
   open: 0.55,
+  half: 0.12,
+  /** how much the body rises on each beat */
   lift: 0.45,
   /** within this of its perch it sinks to it and slows, world px */
   near: 14,
@@ -90,9 +92,9 @@ export interface Butterfly {
   row: number;
   heading: number;
   left: boolean;
-  /** how far through its wing-beat, 0 to 1, and whether the wings are open; at rest how wide they are, a share */
+  /** phase of its wing-beat, then the flight pose (closed, half open, open); at rest, how wide the wings are */
   beat: number;
-  open: boolean;
+  pose: 0 | 1 | 2;
   wide: number;
   alpha: number;
   /** its own pace and turn of the wandering */
@@ -128,7 +130,7 @@ export class Butterflies {
     private readonly restsOnHer: (b: Butterfly) => void = () => {},
   ) {
     for (let i = 0; i < rate.cap; i++) {
-      this.all.push({ live: false, kind: 0, resting: false, x: 0, ground: 0, high: 0, y: 0, row: 0, heading: 0, left: false, beat: 0, open: false, wide: 1, alpha: 0, own: 0, hover: 0, born: 0, until: 0, next: 0, leaving: 0, startled: -Infinity, on: undefined, onHer: false });
+      this.all.push({ live: false, kind: 0, resting: false, x: 0, ground: 0, high: 0, y: 0, row: 0, heading: 0, left: false, beat: 0, pose: 0, wide: 1, alpha: 0, own: 0, hover: 0, born: 0, until: 0, next: 0, leaving: 0, startled: -Infinity, on: undefined, onHer: false });
     }
   }
 
@@ -265,12 +267,14 @@ export class Butterflies {
     const want = perched + (b.hover - perched) * (b.on ? near : 1);
     b.high += (want - b.high) * Math.min(1, (b.on ? 5 : 1.6 + 3 * start) * dt);
     b.beat += (F.beat[0] + (F.beat[1] - F.beat[0]) * (0.5 + 0.5 * Math.sin(t * 0.9)) + 3 * start) * dt;
-    if (b.beat >= 1) {
-      b.beat %= 1;
-      // it turns over only at the start of a beat, its wings closed, and not while it goes nearly straight up or down
-      if (Math.abs(Math.cos(b.heading)) > 0.2) b.left = Math.cos(b.heading) < 0;
-    }
-    b.open = b.beat > 1 - F.open;
+    const wrapped = b.beat >= 1;
+    if (wrapped) b.beat %= 1;
+    const closed = 1 - F.open;
+    if (b.beat <= closed) b.pose = 0;
+    else if (b.beat < closed + F.half || b.beat >= 1 - F.half) b.pose = 1;
+    else b.pose = 2;
+    // It turns over at the start of a beat with wings closed, while flying across the screen.
+    if (wrapped && b.pose === 0 && Math.abs(Math.cos(b.heading)) > 0.2) b.left = Math.cos(b.heading) < 0;
     b.row = b.on && near < 1 ? Math.max(Math.round(b.ground), b.on.ground) + OVER : Math.round(b.ground) + OVER;
     b.y = b.ground - b.high - F.lift * near * Math.sin(b.beat * Math.PI * 2);
   }

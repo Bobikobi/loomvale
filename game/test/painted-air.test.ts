@@ -17,6 +17,7 @@ vi.mock('phaser', () => {
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { GLINT, SPECK_PX } = await import('../src/air-core');
 const { BUTTERFLY } = await import('../src/butterflies');
+const { PaintedButterflies } = await import('../src/painted-butterflies');
 const { MARK_DEPTH } = await import('../src/painted-rain');
 
 function fakeImage(frame = -1) {
@@ -202,10 +203,22 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(off.length).toBeGreaterThan(0);
   });
 
-  const SHADOW = BUTTERFLY.kinds * 3;
+  const SHADOW = BUTTERFLY.kinds * 4;
   const meadow = { meadow: zone(5), grove: zone(0) };
   const shadows = (a: ReturnType<typeof fly>) => shown(a).filter((i) => i.frame === SHADOW);
   const insects = (a: ReturnType<typeof fly>) => shown(a).filter((i) => i.frame < SHADOW);
+
+  test.each([[0, 1, 2], [3, 4, 5], [6, 7, 8]])('draws the three flight cells %i, %i and %i for one kind', (closed, half, open) => {
+    const { scene, images } = air(() => false);
+    const flight = new PaintedButterflies(scene as never, { every: 900, cap: 1 }, () => (closed / 3 + 0.5) / BUTTERFLY.kinds);
+    const butterfly = images.at(-1)!;
+    const cells = new Set<number>();
+    for (let time = 0; time < 300; time += 5) {
+      flight.step({ time, view: scene.cameras.main.worldView, day: true, spot: () => [40, 30], perches: [], her: undefined, wet: 0, wind: 1 });
+      if (butterfly.visible) cells.add(butterfly.frame);
+    }
+    expect([...cells].sort((a, b) => a - b)).toEqual([closed, half, open]);
+  });
 
   test('a butterfly flies by day only, each over a shadow of its own, and no shadow is left by night; a leaf falls at night too', () => {
     const day = fly(meadow, false, 4000);
