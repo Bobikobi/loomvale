@@ -18,7 +18,7 @@ import { type Seed, draw } from '../rng';
 import { type PublicState, hourOf, valleyDay } from '../state';
 import { walkableFor } from '../step';
 import { tagAt } from '../world';
-import { settle, think } from './brain';
+import { settle, think, thinkThunder } from './brain';
 import { anchorId } from './den';
 import { seatOf } from './seat';
 import { d2 } from './senses';
@@ -46,6 +46,8 @@ export interface WildWorld {
   animals: WildAnimal[];
   /** the ALERT tells made at the last think steps, heard by the others until `until` */
   noises: { at: [number, number]; r: number; until: number; by: number; work?: boolean }[];
+  /** One roll for the whole valley, heard in the round after this pulse. */
+  thunder?: NonNullable<WildView['thunder']> & { after: number };
   /**
    * Tiles (y * width + x) the walking animals never enter, though the kernel's map is open there: what the caller's land holds finer than the map (the painted valley's walls and stone
    * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
@@ -246,6 +248,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const noise = noiseRadius(bundle, sense.gait);
   const wake = w.wake_tiles * w.wake_tiles;
   const forget = w.catchup_max_steps * THINK_MS;
+  const roll = world.thunder;
   for (let p = world.pulse + 1; p <= target; p++) {
     const now = p * tickMs;
     chooseStepped(bundle, world, state, now, player, wake, w.awake_max);
@@ -255,8 +258,10 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
     const dayMs = bundle.params.day_length_ms;
     const day = idiv(now + idiv(dayMs, 2), dayMs);
     const rand = randOf(valleyDay(bundle, now));
+    const thunder = roll && p > roll.after && p <= roll.after + round ? roll : undefined;
     for (const a of world.animals) {
-      if (!a.stepped || a.c.id % round !== phase) continue;
+      if ((!a.stepped && !thunder) || a.c.id % round !== phase) continue;
+      if (!a.stepped && taken(bundle, state, a, now)) continue;
       const kind = wildKindOf(bundle, a.kind)!;
       const spot = seatOfAnimal(bundle, state, a);
       const anchorAt: Tile = [spot.x, spot.y];
@@ -277,17 +282,25 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
-        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })),
+        noises: a.stepped ? world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })) : [],
+        thunder,
         anchorAt,
-        kin: world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c),
+        kin: a.stepped ? world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c) : [],
         pace: { walk: bundle.params.walk_step_ms, run: idiv(bundle.params.walk_step_ms, bundle.params.gait.run_div), sneak: bundle.params.walk_step_ms * bundle.params.gait.sneak_mul },
         rand,
       };
+      if (!a.stepped) {
+        thinkThunder(kind, a.c, view);
+        continue;
+      }
       a.from = [a.c.at[0], a.c.at[1]];
-      if (a.last < 0 || now - a.last > forget) {
+      const settles = a.last < 0 || now - a.last > forget;
+      if (settles) {
         settle(kind, a.c, view);
         a.path = [];
-      } else {
+        if (thunder) a.from = a.c.at;
+      }
+      if (!settles || thunder) {
         const out = think(kind, a.c, view);
         a.path = a.c.trail ?? [];
         events.push(...out.events);
@@ -296,6 +309,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
       a.last = now;
     }
   }
+  if (roll && target >= roll.after + round) delete world.thunder;
   world.pulse = target;
   return events;
 }
@@ -364,6 +378,11 @@ export function wildNoise(world: WildWorld, at: Tile, now: number): void {
  */
 export function wildBlow(bundle: Bundle, world: WildWorld, at: Tile, now: number): void {
   world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.work_noise, until: now + THINK_MS, by: 0, work: true });
+}
+
+/** A thunder heard anywhere in the valley. Called once at sound arrival, for the next staggered round. */
+export function wildThunder(world: WildWorld, near: boolean, now: number): void {
+  world.thunder = { near, tick: now, after: world.pulse };
 }
 
 /** The animal standing for a spot, or none. */
