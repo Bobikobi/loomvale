@@ -42,10 +42,14 @@ test('boards take the hammer, small things a light one, stone the mallet', () =>
 
 test('food sounds by its texture, and what is drunk or is no food keeps its sound', () => {
   const b = loadBundle();
-  const said = (sfx: string) => Object.keys(b.items).filter((id) => b.items[id]!.food && eatCue(b, id).sfx === sfx).sort();
+  const foods = Object.keys(b.items).filter((id) => b.items[id]!.food);
+  // Pin our foods' sounds so a contributor can add food without changing these lists.
+  const own = foods.filter((id) => id.startsWith('core/') || id.startsWith('ceosisrael/'));
+  const said = (sfx: string) => own.filter((id) => eatCue(b, id).sfx === sfx).sort();
   expect(said('eat-crisp')).toEqual(['ceosisrael/fig', 'core/bellberry', 'core/berry']);
   expect(said('pluck')).toEqual(['core/bandage', 'core/bellberry-broth', 'core/first-aid-kit', 'core/herb-stew', 'core/herb-tea']);
   expect(said('eat-soft')).toEqual(['ceosisrael/sunleaf-mushrooms', 'core/berry-mash', 'core/grilled-fish', 'core/hare-meat', 'core/mushroom', 'core/mushroom-skewer', 'core/roe-meat', 'core/wolf-meat']);
+  for (const id of foods) expect(['eat-crisp', 'pluck', 'eat-soft'], id).toContain(eatCue(b, id).sfx);
 });
 
 test('a fire that was out takes, and a log on a burning one does not', () => {

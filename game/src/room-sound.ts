@@ -7,6 +7,7 @@ import { sound } from './audio';
 import { sideOf } from './audio/distance';
 import { falloff } from './audio/spatial';
 import { footfallsBetween } from './audio/steps';
+import type { Playing } from './audio/takes';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
 import { type RoomSheet, flameLights } from './house-room';
@@ -114,6 +115,8 @@ const BEAT_MS = 100;
 export class RoomSound {
   private next = 0;
   private readonly purr = new Purr();
+  /** the stretches of the purr under way: one may still fade out as the next begins */
+  private purring: Playing[] = [];
   private readonly cat: { x: number; y: number } | undefined;
 
   constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {
@@ -129,7 +132,8 @@ export class RoomSound {
     if (fire) sound.hearth(fire.level, fire.pan, fire.cutoff);
     if (this.cat && time > 0 && this.purr.due(time)) {
       const dx = (this.cat.x - x) / T;
-      sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });
+      const stretch = sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });
+      if (stretch) this.purring = [...this.purring.slice(-1), stretch];
     }
   }
 
@@ -141,8 +145,10 @@ export class RoomSound {
     sound.boards(feet.map((at) => ({ contact: Math.round(at / (cycle / 2)), level })), { id: 'player', race });
   }
 
-  /** The visit is over: its fire goes quiet. */
+  /** The visit is over: nothing of the room is heard on the street, neither its fire nor its cat. */
   end(): void {
     sound.hearth(0);
+    for (const stretch of this.purring) stretch.move({ level: 0, pan: 0 });
+    this.purring = [];
   }
 }

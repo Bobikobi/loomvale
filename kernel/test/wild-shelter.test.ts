@@ -203,11 +203,11 @@ const PLACES: Tile[] = [[20, 14], [4, 10], [31, 8]];
 const sense = (rain?: boolean): WildSense => ({ face: [0, 1], gait: 'still', asleep: true, ...(rain === undefined ? {} : { rain: rain ? SHELTER_RAIN : 0 }) });
 const tileOf = (t: readonly number[]) => t[1]! * b.map.width + t[0]!;
 
-function at(place: Tile, crowns?: number[], shut?: number[]): { s: State; w: WildWorld } {
+function at(place: Tile, crowns?: number[], shut?: number[], roofs?: number[]): { s: State; w: WildWorld } {
   const r = step(b, newState(b, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
   if (!r.ok) throw new Error(r.error);
   r.state.player.at = [place[0], place[1]];
-  return { s: r.state, w: wildWorld(b, shut, undefined, crowns) };
+  return { s: r.state, w: wildWorld(b, shut, undefined, crowns, roofs) };
 }
 function go(w: WildWorld, s: State, from: number, to: number, how: WildSense, each?: (ms: number) => void): void {
   for (let ms = from; ms < to; ms += b.params.wild.tick_ms) {
@@ -382,5 +382,115 @@ describe('the valley in the rain', () => {
     };
     go(w, s, T0, T0 + 60_000, sense(true), (ms) => ms % 5_000 === 0 && whole(w));
     go(w, s, T0 + 60_000, T0 + 100_000, sense(false), (ms) => ms % 5_000 === 0 && whole(w));
+  });
+});
+
+describe('a bird on a roof', () => {
+  const roof = trees([24, 20]);
+  /** Thinks until the bird sits on the roof; the think after it. */
+  const up = (c: Creature): number => {
+    for (let i = 0; i < 4000; i++) {
+      think(CROW, c, view(OPEN, { anchorAt: HOME, tick: i * THINK_MS, roof }));
+      if (c.roof && !c.way?.length) return i + 1;
+    }
+    throw new Error('it never went up');
+  };
+
+  test('goes up now and then on a dry day, sits in sight for its stay, and flies down again', () => {
+    const c = standing();
+    const from = up(c);
+    expect(c.at).toEqual([24, 20]);
+    let sat = 0;
+    let i = from;
+    for (; c.roof; i++) {
+      expect(c.under).toBeFalsy();
+      think(CROW, c, view(OPEN, { anchorAt: HOME, tick: i * THINK_MS, roof }));
+      sat++;
+    }
+    expect(sat).toBeGreaterThanOrEqual(WILD.roofStay);
+    expect(sat).toBeLessThanOrEqual(WILD.roofStay + WILD.roofMore);
+    thinks(CROW, c, 8, {}, i);
+    expect(c.state).not.toBe('ROOST');
+    expect(c.at).not.toEqual([24, 20]);
+  });
+
+  test('someone walking right under it does not put it up, a loud noise does', () => {
+    const c = standing();
+    const from = up(c);
+    thinks(CROW, c, 10, { roof, player: player([24, 21], 5) }, from);
+    expect([c.state, c.roof, c.at]).toEqual(['ROOST', true, [24, 20]]);
+    thinks(CROW, c, 1, { roof, noises: [{ at: [24, 22], r: 12 }] }, from + 10);
+    expect([c.state, c.roof]).toEqual(['FLEE', undefined]);
+  });
+
+  test('rain and its night bring it down, and in the rain none goes up', () => {
+    for (const over of [{ rain: true }, { hour: 23 }]) {
+      const c = standing();
+      const from = up(c);
+      thinks(CROW, c, 1, { roof, ...over }, from);
+      expect(c.roof).toBeUndefined();
+    }
+    const c = standing();
+    thinks(CROW, c, 2000, { roof, rain: true }, 0, () => expect(c.roof).toBeUndefined());
+  });
+
+  test('a land that names no roof changes no draw, and an animal that does not fly never goes up', () => {
+    const [bare, far] = [standing(), standing()];
+    thinks(CROW, bare, 500, {});
+    thinks(CROW, far, 500, { roof: trees([20 + CROW.roam + 1, 20]) });
+    expect(far).toEqual(bare);
+    const deer = standing();
+    thinks(DEER, deer, 1000, { roof }, 0, () => expect(deer.roof).toBeUndefined());
+  });
+
+  test('in the valley a roof holds one bird a seat, and some bird of the town goes up in a morning', () => {
+    const seats = ([[14, 9], [13, 9]] as Tile[]).map(tileOf);
+    const { s, w } = at([20, 14], undefined, undefined, seats);
+    let went = 0;
+    go(w, s, T0, T0 + 600_000, sense(), () => {
+      const on = w.animals.filter((a) => a.stepped && a.c.roof).map((a) => tileOf(a.c.cover!));
+      expect(new Set(on).size).toBe(on.length);
+      for (const t of on) expect(seats).toContain(t);
+      went = Math.max(went, on.length);
+    });
+    expect(went).toBeGreaterThan(0);
+  });
+
+  /** The valley with a roof, stepped until a bird has set off for it, or sits on it. */
+  const withOneUp = () => {
+    const { s, w } = at([20, 14], undefined, undefined, ([[14, 9], [13, 9]] as Tile[]).map(tileOf));
+    let ms = T0;
+    for (; !w.animals.some((a) => a.c.roof); ms += b.params.wild.tick_ms) {
+      if (ms > T0 + 600_000) throw new Error('none went up');
+      wildStep(b, w, s, sense(), ms);
+    }
+    return { s, w, ms, bird: w.animals.find((a) => a.c.roof)! };
+  };
+
+  test('from the first moment of a hard rain none sets off for a roof, before its own time to mind the rain too', () => {
+    // the rain starts at many moments, so an idle beat that would have gone up ends inside the half minute
+    let dry = 0;
+    for (let n = 0; n < 20; n++) {
+      const start = T0 + n * 30_000;
+      for (const wet of [false, true]) {
+        const { s, w } = at([20, 14], undefined, undefined, ([[14, 9], [13, 9]] as Tile[]).map(tileOf));
+        go(w, s, start - 10_000, start, sense(false));
+        const before = new Set(w.animals.filter((a) => a.c.roof));
+        go(w, s, start, start + RAIN_SPREAD_MS, sense(wet), () => {
+          for (const a of w.animals) if (a.c.roof && !before.has(a)) { before.add(a); if (wet) throw new Error(`${a.kind} at spot ${a.spot} went up in the rain`); dry++; }
+        });
+      }
+    }
+    expect(dry, 'the same moments send some up on a dry day').toBeGreaterThan(0);
+  });
+
+  test('a bird that is no longer stepped gives its seat back and stands at its anchor', () => {
+    const { s, w, ms, bird } = withOneUp();
+    const spot = b.map.creatures!.spots[bird.spot]!;
+    s.player.preyReturns = { ...s.player.preyReturns, [bird.c.anchor]: ms + 60_000 };
+    wildStep(b, w, s, sense(), ms);
+    expect(bird.stepped).toBe(false);
+    expect([bird.c.roof, bird.c.cover, bird.c.way, bird.c.state]).toEqual([undefined, undefined, undefined, 'IDLE']);
+    expect(bird.c.at).toEqual([spot.x, spot.y]);
   });
 });
