@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
@@ -15,6 +15,9 @@ import { type BodyGround, bodyGroundOf } from '../src/body-ground';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { ART_PX, type Disc, boxRoute, canEnter } from '../src/walking';
 import { valley, valleyLand } from './helpers/valley-jumps';
+
+// the frame walk starts its browser when it loads, unless this is set before the import (vi.hoisted runs first)
+vi.hoisted(() => void (process.env.E2E_NO_MAIN = '1'));
 
 const whole: Bundle = valley;
 const feet = new Map<string, Foot | undefined>();
