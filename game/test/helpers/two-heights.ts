@@ -28,6 +28,8 @@ const heightOf = (t: Tile): number | undefined => {
 };
 /** The bank's stairs go up through this tile: the way between its heights is open there, so a place on it leads to both. */
 const AT_THE_STAIRS = ['5,8'];
+/** The hall's stair ends beside this tile: its last rows, under the ledge (world art px from `y` down), are one ground with the stair's foot, so whoever comes down there is a step from both heights. */
+const AT_THE_STAIRS_FOOT = { tile: '18,28', y: 1846 };
 
 /** the ground round a tile she can come from, in nine parts so that each stays far from the time limit: the part's first corner, in tiles from the tile's own */
 const PARTS = [-2.5, -0.5, 1.5].flatMap((dx) => [-2.5, -0.5, 1.5].map((dy) => [dx, dy] as const));
@@ -105,7 +107,8 @@ export function judged(tiles: readonly Tile[]): void {
     test('from no place a jump may come down on does a walk lead to the other height', () => {
       const { own, down } = ownPlaces([x, y]);
       console.log(`${x},${y}: ${own.length} places of its own height, ${down.length} of them lead to the other height`);
-      if (!AT_THE_STAIRS.includes(`${x},${y}`)) expect(down).toEqual([]);
+      const foot = (at: string): boolean => `${x},${y}` === AT_THE_STAIRS_FOOT.tile && Number(at.split(',')[1]) >= AT_THE_STAIRS_FOOT.y;
+      if (!AT_THE_STAIRS.includes(`${x},${y}`)) expect(down.filter((at) => !foot(at))).toEqual([]);
     });
 
     test.each(PARTS)('whoever comes down on it by a jump out of the part at %f,%f comes away again', (dx, dy) => {
