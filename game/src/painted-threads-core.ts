@@ -581,6 +581,43 @@ export function stabLayers<T extends Window>(items: readonly T[], eps = 1e-4): {
   return out;
 }
 
+/** how far from her feet a tool in the hand reaches, art px either way: one tile */
+export const HELD_REACH = 64;
+
+/**
+ * The threads that may not be laid over the tool in her hand: they stand in front of a thing behind her (their window opens below `depth` and closes over it) and reach her or the tool. Any place in a
+ * window is right for the thread, but the layer they share takes the depth of the foremost thing one of them needs, which is over the tool.
+ */
+export function overHeld<T extends Window & { t: Pick<Seed, 'x' | 'y' | 'h'> }>(items: readonly T[], held: { ax: number; ay: number; depth: number }): T[] {
+  return items.filter(({ lb, ub, t }) => lb < held.depth && ub > held.depth && Math.abs(t.x - held.ax) <= HELD_REACH + HALF && t.y >= held.ay - HELD_REACH && t.y - t.h <= held.ay + HELD_REACH);
+}
+
+/** how far past a mover's half width the shader looks for a thread's root, art px (VERT_CUT in painted-threads.ts) */
+export const CUT_SIDE = 3;
+
+/** The box of the tool in her hand, art px. */
+export interface ToolBox { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * Writes into `movers` the boxes whose threads the layer over her feet leaves out while a tool is in her hand, and returns how many: every thread that can reach the tool, in the columns beside her body
+ * alone. In her own columns the grass goes on covering her feet, and a tool is drawn behind her there. Each is the shader's mover, in world px from the land's corner `x`, `y` (`art` art px a world px).
+ */
+export function toolCuts(movers: Float32Array, tool: ToolBox, body: { ax: number; hw: number }, x: number, y: number, art: number): number {
+  const foot = tool.y1 + topH();
+  let n = 0;
+  for (let side = 0; side < 2; side++) {
+    const a = side ? Math.max(tool.x0, body.ax + body.hw + CUT_SIDE) : tool.x0;
+    const b = side ? tool.x1 : Math.min(tool.x1, body.ax - body.hw - CUT_SIDE);
+    if (b <= a) continue;
+    movers[4 * n] = x + (a + b) / 2 / art;
+    movers[4 * n + 1] = y + foot / art;
+    movers[4 * n + 2] = (b - a) / 2 / art;
+    movers[4 * n + 3] = (foot - tool.y0) / art;
+    n++;
+  }
+  return n;
+}
+
 /** The thread's lit column at its tip, from its foot's. */
 const tipDx = (shape: number): number => {
   const dx = shapes().list[shape]!.dx;

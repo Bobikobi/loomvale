@@ -231,7 +231,7 @@ h1 {
   padding: 0 var(--s-4);
   text-decoration: none;
 }
-.menu-list a[aria-current='page'] {
+.menu-list a[aria-current] {
   font-weight: 700;
   text-decoration: underline 4px var(--accent);
   text-underline-offset: 8px;
@@ -319,7 +319,7 @@ h1 {
   .foot-brand {
     grid-column: auto;
   }
-  .nav a[aria-current='page'] {
+  .nav a[aria-current] {
     font-weight: 700;
     text-decoration: underline 4px var(--accent);
     text-underline-offset: 8px;

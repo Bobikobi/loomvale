@@ -1,0 +1,16 @@
+/*
+ * The colours of the two sign-in buttons. They are the providers' own, so they are kept out of the game's colours
+ * (design/tokens.css) and only the site's sign-in sheet imports this file.
+ * Google's light and dark button, from https://developers.google.com/identity/branding-guidelines (read 2026-12-27).
+ * GitHub sets no button of its own, only that its mark is black on light and white on dark
+ * (https://brand.github.com/foundations/logo), so its button wears the same face: neither one outweighs the other.
+ */
+:root {
+  --brand-light-fill: #ffffff;
+  --brand-light-stroke: #747775;
+  --brand-light-text: #1f1f1f;
+  --brand-dark-fill: #131314;
+  --brand-dark-stroke: #8e918f;
+  --brand-dark-text: #e3e3e3;
+  --brand-radius: 4px;
+}

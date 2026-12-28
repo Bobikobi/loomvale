@@ -1,6 +1,7 @@
 /**
  * Place and weather beds share the ambience bus. Their loops start once, and only those whose switch is on (steady-on.ts).
  */
+import { intoHouse, type SoundId } from './distance';
 import { steadyOn } from './steady-on';
 import { noiseBuffer } from './synth';
 import type { TakePlayer } from './takes';
@@ -18,15 +19,13 @@ const WEATHER_GLIDE = 0.4;
 const PROWL_FLOOR = 0.02;
 /** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
 export const INDOOR_CUTOFF = 1_300;
-/** The share of the thunder heard inside a house. */
-export const INDOOR_THUNDER = 0.4;
 
 /** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
 export const INDOOR_SHARE = 0.5;
 
 /**
  * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
- * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ * heard in a room, where it was taken for wind. `calls` is what is loud enough for any wall (the bell, the rain on the roof): it comes through the walls quieter and without its highs.
  */
 export class Walls {
   readonly steady: GainNode;
@@ -34,7 +33,7 @@ export class Walls {
   private readonly tone: BiquadFilterNode;
   private sheltered = false;
 
-  constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
+  constructor(private readonly context: BaseAudioContext, private readonly destination: AudioNode) {
     this.steady = context.createGain();
     this.calls = context.createGain();
     this.tone = context.createBiquadFilter();
@@ -44,6 +43,12 @@ export class Walls {
     this.tone.frequency.value = context.sampleRate / 2;
     this.steady.connect(destination);
     this.calls.connect(this.tone).connect(destination);
+  }
+
+  /** The way of a sound that lasts or has no one place, by its row (distance.ts `inside`). */
+  way(id: SoundId): AudioNode {
+    const into = intoHouse(id, Infinity);
+    return into === 'same' ? this.destination : into ? this.calls : this.steady;
   }
 
   set(sheltered: boolean): void {
@@ -89,14 +94,14 @@ export class BedPlayer {
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
-    place: AudioNode = destination,
+    place: (id: 'brook' | 'prowl') => AudioNode = () => destination,
     private readonly twig: () => TakePlayer | undefined = () => undefined,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
       const pan = context.createStereoPanner();
       gain.gain.value = 0;
-      gain.connect(pan).connect(place);
+      gain.connect(pan).connect(place(id === 'stream' ? 'brook' : id));
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }

@@ -75,6 +75,7 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { windowClosed, windowOpened } from './window-motion';
 import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
 import { DESK_SPOT } from '../work-sounds';
 
@@ -266,6 +267,7 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
+    windowOpened(layer);
     if (layer.opens) sound.sfx(layer.opens);
     else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
@@ -279,7 +281,8 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    // a window closed under another goes at once: its leftover would fade out over the one that stays
+    if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
@@ -1191,6 +1194,7 @@ export class UI {
   }
 
   restore(restoreId: string): void {
+    if (app.bundle.restores[restoreId]?.work && app.world?.startClearing) return void app.world.startClearing(restoreId);
     confirmRestore(this, restoreId);
   }
 

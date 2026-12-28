@@ -11,6 +11,7 @@
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
+ * When `compare.about` proves the shipped walk, `foot-slip` reports a missing stride as INFO after `step-slip` passes, and `foot-hold` reports the byte-for-byte shipped sheet's reading as INFO held to today's game.
  * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
  * `drawing-blink` and `step-change` are read, and such a walk may show up to 60; without it, or seen from another side, 30 stays the most. See `clip-gate-many.ts`.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
@@ -30,14 +31,18 @@
  * the length and the size are the parent's.
  *
  * The render meta (a field a check needs and does not find fails it):
+ *   kind                         optional, only "marketing": a film for the public, 1920x1080 or 1080x1920 and 5 to 90 s.
+ *                                With body "none" and a no_figure reason, framing passes without feet points.
+ *                                The printed result and gate record start with the kind, including cuts of a marketing film.
  *   sky | studio                 every meta owes exactly one: `sky`, what the game page was asked for ("clear", "rain", "fog", or
  *                                "as the day gives it: rain at 12:00"), or `studio`, a few words, for a clip with no game page in it.
  *                                A `query` or `url` beside it must agree: sky "clear" needs sky=clear there.
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
- *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), a townsperson on their own stroll
+ *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), its walk under an object held in both hands (`figure-carry`, with `load`), a townsperson on their own stroll
  *                                (`townsperson-<person>`: pace and ground speed held to WALK_PACE in game/src/townwalk.ts, steps a second to the measured walk band), or `none` for a
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
+ *   load                         owed by `figure-carry`: { carries, weight, might, race? }, what made the walk heavy (clip-gate-load.ts)
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
@@ -89,6 +94,7 @@ import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
+import { CARRY, type CarryLoad, carryStepMs, checkCarryLoad } from './clip-gate-load.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
@@ -127,6 +133,9 @@ export function median(values: readonly number[]): number {
 
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
 const SECONDS = { min: 10, max: 16 } as const;
+const MARKETING_SECONDS = { min: 5, max: 90 } as const;
+const MARKETING_FRAME_SIZES = [FULL_PX, { w: FULL_PX.h, h: FULL_PX.w }] as const;
+const MARKETING_SOURCE = 'a film for the public, 28.12.2026';
 const SHEET = { columns: 4, rows: 3 } as const;
 const ORDER = 'the order of 2026-12-08';
 
@@ -153,11 +162,15 @@ interface MotionComparison {
 }
 
 export interface ClipMeta extends SeenMeta {
+  /** A film for the public uses "marketing"; absent uses the ordinary bars. */
+  kind?: string;
   /** the page's query string or whole URL the clip was recorded on (`?hold=` levers are read from it), and the levers by name */
   query?: string;
   url?: string;
   hold?: string | string[];
   body?: string;
+  /** What a `figure-carry` carried: the object, the whole weight and the figure's might. */
+  load?: CarryLoad;
   elev_deg?: number;
   art_px_scale?: number;
   pace_ms_per_tile?: number;
@@ -319,6 +332,7 @@ export function gamePace(body: string | undefined): { ms: number; source: string
       ? { ms: (TILE_PX * 1000) / stroller.paceArtPxS, source: `${at('game/src/townwalk.ts', 'export const WALK_PACE')}, the person's own stroll` }
       : { why: `no townsperson "${body.slice(TOWNSPERSON.length)}" in ${at('game/src/townwalk.ts', 'export const WALK_PACE')}` };
   }
+  if (body === CARRY) return { ms: carryStepMs(), source: at('content/core/params.json', '"heavy_step_ms"') };
   const gait = gaits[body];
   if (gait !== undefined) return { ms: (TILE_PX * 1000) / gait, source: `content/core/params.json, read as ${at('tools/src/standards/clip-score.ts', 'function pacesFromParams')}` };
   const all = creatures();
@@ -376,11 +390,12 @@ const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: 
   body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
 
 /** The checks that read the meta alone. */
-export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}): Check[] {
+export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}, shippedStepsPassed = false): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => void checks.push({ id, pass, value: value ?? 'missing', bar, source });
 
+  if (meta.kind !== undefined) checks.push({ id: 'kind', pass: meta.kind === 'marketing', value: meta.kind, bar: 'marketing', source: MARKETING_SOURCE });
   add('camera', num(meta.elev_deg) && Math.abs(meta.elev_deg - CAMERA_DEG) < 1e-6, meta.elev_deg, Number(CAMERA_DEG.toFixed(4)), `asin(SQUASH), ${at('game/src/ring.ts', 'export const SQUASH')}`);
   add('art-px-scale', meta.art_px_scale === KIT_ART_PX, meta.art_px_scale, KIT_ART_PX, at('game/src/contact.ts', 'export const KIT_ART_PX'));
   checks.push(checkSky(meta));
@@ -414,6 +429,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     add('ground-speed', positive(meta.ground_speed_art_px_per_s) && near(meta.ground_speed_art_px_per_s, speed, PACE_TOLERANCE), meta.ground_speed_art_px_per_s,
       `${Number(speed.toFixed(2))} art px a second, within ${PACE_TOLERANCE * 100}%`, game.source);
   }
+
+  if (body === CARRY) checks.push(checkCarryLoad(meta.load));
 
   const { poses, cycle_ms: cycle, ground_speed_art_px_per_s: ground } = meta;
   const posesPerS = positive(poses) && positive(cycle) ? (poses * 1000) / cycle : undefined;
@@ -459,6 +476,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else if (meta.stride_art_px === undefined && shippedStepsPassed && !viewError && (view === undefined || view === 'side')) {
+    checks.push({ id: 'foot-slip', pass: true, info: true, value: 'missing',
+      bar: 'The compare line proved the shipped walk and step-slip passed from the frames, so a missing stride is informational.',
+      source: 'the ruling of 2026-12-28 (DECISIONS)' });
+  }
   else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
@@ -633,8 +655,8 @@ const FRAMING_SOURCE = 'the framing ruling of 2026-12-15 (DECISIONS), fix desk #
 /**
  * Where the subject stands in the frame. Every sampled feet point (`subject_feet_px`, clip pixels) must lie in the middle 60% of the
  * clip's own width and height: a camera clamped at the map's edge lets the walker slide out of the picture, and no other line looks.
- * A subject that does not walk (a fire, a standing NPC) is named in `fixed_subjects` with its fixed feet point, and is measured the same way. Framing never passes
- * unmeasured: a clip with no feet point for any subject (no field, or an empty list with nothing walking, a body 'none' or a flight included) fails as
+ * A subject that does not walk (a fire, a standing NPC) is named in `fixed_subjects` with its fixed feet point, and is measured the same way.
+ * A marketing film with body "none" can give a `no_figure` reason instead. Otherwise, a clip with no feet point for any subject fails as
  * "framing unmeasured". An empty list with a walking body, or a malformed point, fails too. Every point is read before any is judged.
  */
 export function checkFraming(meta: ClipMeta | undefined, { width, height }: ClipInfo, body = meta?.body): Check {
@@ -643,6 +665,7 @@ export function checkFraming(meta: ClipMeta | undefined, { width, height }: Clip
   const [y0, y1] = [edge(height, FRAME_MIDDLE.from), edge(height, FRAME_MIDDLE.to)];
   const bar = `every subject feet point inside the middle 60% of the frame (x ${x0}-${x1}, y ${y0}-${y1})`;
   const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
+  if (meta?.kind === 'marketing' && body === 'none' && nonBlank(meta.no_figure)) return done(true, 'no figure is followed', meta.no_figure);
   const fixed = Array.isArray(meta?.fixed_subjects) ? meta.fixed_subjects : [];
   const walked = meta?.subject_feet_px;
   // a walking body is measured by its own points: fixed subjects beside it do not stand in for them
@@ -675,7 +698,13 @@ export function probe(clip: string): ClipInfo {
   return { width: stream.width, height: stream.height, seconds: Number(out.format.duration), ...(fps ? { fps } : {}) };
 }
 
-export function checkClip({ width, height, seconds }: ClipInfo): Check[] {
+export function checkClip({ width, height, seconds }: ClipInfo, kind?: ClipMeta['kind']): Check[] {
+  if (kind === 'marketing') {
+    return [
+      { id: 'frame-size', pass: MARKETING_FRAME_SIZES.some(({ w, h }) => width === w && height === h), value: `${width}x${height}`, bar: MARKETING_FRAME_SIZES.map(({ w, h }) => `${w}x${h}`).join(' or '), source: MARKETING_SOURCE },
+      { id: 'length', pass: seconds >= MARKETING_SECONDS.min && seconds <= MARKETING_SECONDS.max, value: Number(seconds.toFixed(2)), bar: `${MARKETING_SECONDS.min} to ${MARKETING_SECONDS.max} s`, source: MARKETING_SOURCE },
+    ];
+  }
   return [
     { id: 'frame-size', pass: width === FULL_PX.w && height === FULL_PX.h, value: `${width}x${height}`, bar: `${FULL_PX.w}x${FULL_PX.h}`, source: at('tools/src/fauna-count.ts', 'export const FULL_PX') },
     { id: 'length', pass: seconds >= SECONDS.min && seconds <= SECONDS.max, value: Number(seconds.toFixed(2)), bar: `${SECONDS.min} to ${SECONDS.max} s`, source: ORDER },
@@ -859,6 +888,7 @@ export function mismatch(child: Buffer, childInfo: ClipInfo, parent: Buffer, par
 }
 
 export interface Derived {
+  kind?: 'marketing';
   checks: Check[];
   parents: { path: string; pass: boolean; clip_sha256?: string; checks?: unknown }[];
 }
@@ -871,7 +901,7 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const info = probe(part.parent);
     const record = (() => {
       try {
-        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
+        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { kind?: unknown; pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
       } catch {
         return undefined;
       }
@@ -914,7 +944,11 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     value: problems.length > 0 ? 'not compared' : parents.map(({ part }, i) => ({ parent: part.parent, worst_share: Number(worst[i]!.share.toFixed(4)), at_s: worst[i]!.at })),
     bar: `at most ${DERIVED.share * 100}% of the pixels more than ${DERIVED.pixelDiff} levels off the parent's, at ${DERIVED.frames} frames over the cut`,
     source: 'DERIVED, measured on the r7d card (DECISIONS 2026-12-13)' });
-  return { checks, parents: parents.map(({ part, sha, record, why }) => ({ path: part.parent, pass: why === undefined, clip_sha256: sha, checks: record?.checks })) };
+  return {
+    ...(parents.some(({ record }) => record?.kind === 'marketing') ? { kind: 'marketing' as const } : {}),
+    checks,
+    parents: parents.map(({ part, sha, record, why }) => ({ path: part.parent, pass: why === undefined, clip_sha256: sha, checks: record?.checks })),
+  };
 }
 
 const boxOf = (text: string | undefined, name: string): Box => {
@@ -1027,12 +1061,18 @@ export function main(argv: string[]): number {
   const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
+  const feet = !derived && (stepped || steps.sheet || body?.startsWith('figure-'))
+    ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : [];
+  const shippedStepsPassed = today !== undefined && feet.some((c) => c.id === 'step-slip' && c.pass);
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
-    ...compared, ...checkClip(info), ...(feel?.checks ?? []),
+    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }, shippedStepsPassed),
+    ...feet, ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...compared, ...checkClip(info, meta?.kind), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
+  const marketing = meta?.kind === 'marketing' || derived?.kind === 'marketing';
   const record = {
+    ...(marketing ? { kind: 'marketing' } : {}),
     pass,
     clip_sha256: sha256File(clip),
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
@@ -1041,7 +1081,9 @@ export function main(argv: string[]): number {
     ...(flags.steps === undefined && flags.sheet === undefined ? {} : { steps: { sheet: flags.sheet, log: flags.steps } }),
     ...(feel ? { feel: feel.feel } : {}),
   };
-  writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
+  const json = JSON.stringify(record, null, 2);
+  writeFileSync(gatePath(clip), `${marketing ? json.replace('{\n  ', '{') : json}\n`);
+  if (marketing) console.log('kind: marketing');
   for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
   const how = derived ? `cut of ${derived.parents.map((p) => `${p.path} (${p.pass ? 'passing' : 'not passing'})`).join(' and ')}` : view.view === undefined ? '' : `view ${view.view}, from the ${view.from}`;
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}${how ? `  (${how})` : ''}${derived ? '' : `\n      ${sheetPath(clip)}`}`);

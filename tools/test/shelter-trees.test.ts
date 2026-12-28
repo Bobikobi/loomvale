@@ -10,7 +10,7 @@ import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { type Cover, pieceCover, setCovers } from '../src/node-crowns';
 import { openPaintedScene } from '../src/painted-store';
-import { HIDDEN, SHELTER, crownOf, hiddenAt, shelterIssues, shelterTrees } from '../src/shelter-trees';
+import { HIDDEN, SHELTER, crownOf, hiddenAt, offRoof, roofSeats, shelterIssues, shelterTrees } from '../src/shelter-trees';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 
 /** The trunk of a tree whose animal stands on the point of land tile (4, 4), scene (288, 320), without a step aside. */
@@ -102,6 +102,17 @@ describe('the valley', () => {
     const scene = JSON.parse(Buffer.from(await openPaintedScene('valley-v1')('scene.json')).toString()) as WildGround;
     expect(shelterTrees(scene, shapes, [...shapes, ...setCovers(bundle)])).toEqual(kept.trees);
     expect(kept.trees.length).toBeGreaterThan(30);
+    expect(roofSeats(shapes)).toEqual(kept.roofs);
+    // a roof drawn at a row lower than its house's one foot does not lie over the bird's feet (28.12)
+    expect(kept.roofs!.find((r) => r.piece === 'house #162')!.foot).toBe(622);
+    expect(new Set(kept.roofs!.map((r) => r.cell.join())).size).toBe(kept.roofs!.length);
+  });
+
+  it('has every seat on a roof of the drawing, and refuses one on the grass that is cut out with a cottage', async () => {
+    const plate = openPaintedScene('valley-v1');
+    expect(await offRoof(plate)).toEqual([]);
+    // where a bird stood in the air beside the roof (27.12), and the chimney of the same cottage
+    for (const [x, y] of [[80, 28], [64, 20]] as const) expect(await offRoof(plate, [['house #359', x, y]])).toHaveLength(1);
   });
 
   it('passes as it stands', () => expect(shelterIssues(bundle)).toEqual([]));
@@ -123,5 +134,9 @@ describe('the valley', () => {
     const issues = shelterIssues(bundle, repoWith((f) => ({ ...f, from: { ...f.from, 'scene.json': '0' } })));
     expect(issues.map((i) => i.where)).toEqual(['from']);
     expect(issues[0]!.message).toContain('pnpm painted:shelter');
+  });
+
+  it('fails when the seats on the roofs are not the ones the tool gives, or are missing', () => {
+    for (const roofs of [kept.roofs!.slice(1), undefined]) expect(shelterIssues(bundle, repoWith((f) => ({ ...f, roofs }))).map((i) => i.where)).toEqual(['roofs']);
   });
 });

@@ -62,7 +62,7 @@ export class PaintedFlecks {
         reads -= 1;
         this.read(c);
       }
-      const swing = seen && wind.k !== 0 ? leanSignal(c.o, seconds, wind) / wind.k : 0;
+      const swing = seen ? leanSignal(c.o, seconds, wind) : 0; // 0 in a held wind and while the wind turns
       for (const p of c.spots) {
         const x = left + (p.x + 0.5) / ART;
         const y = top + (p.y + 0.5) / ART;

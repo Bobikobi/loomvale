@@ -1029,7 +1029,17 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     ...Object.values(b.expeditions).flatMap((x) => x.reward.opens ?? []),
   ]);
   for (const [id, r] of Object.entries(b.restores)) {
-    if (r.inputs.length === 0 && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.inputs.length === 0 && !r.work && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.work) {
+      if (r.inputs.length > 0) err(id, 'restore.work', 'a place opened by work asks for nothing: take out its inputs, or the work');
+      const slot = b.map.slots.find((s) => s.id === r.place.slot);
+      const seen = new Set<string>();
+      r.work.stages.forEach((st, i) => {
+        if (seen.has(st.id)) err(id, `restore.work.stages.${i}.id`, `"${st.id}" is named twice`);
+        seen.add(st.id);
+        if (slot && (st.x + st.w > slot.w || st.y + st.h > slot.h)) err(id, `restore.work.stages.${i}`, `"${st.id}" lies outside the slot "${slot.id}" (${slot.w} by ${slot.h} tiles)`);
+      });
+    }
     r.inputs.forEach((s, i) => item(id, `restore.inputs.${i}.item`, s.item));
     sprite(id, 'restore.before', r.before);
     sprite(id, 'restore.after', r.after);

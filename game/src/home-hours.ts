@@ -13,7 +13,7 @@
 import { type Bundle, type PublicState, holds, hourOf, minuteOfDay } from '@game/kernel';
 import { HOUSE_NIGHT } from './light';
 import { type Sheets, type View, personOf, sheetPath } from './townsfolk';
-import { WALK_PACE, type WalkPace } from './townwalk';
+import { TILE_ART_PX, WALK_PACE, type WalkPace } from './townwalk';
 
 /** The hours a home holds its owner when it names none: the night, as the kernel's `isNight` has it. */
 export const HOME_HOURS: readonly [number, number] = [20, 5];
@@ -54,6 +54,10 @@ export const LEFT_OUTSIDE = 'core/base-kit:props/potted_herb';
 
 /** ms of the valley's clock between two looks over which nobody walks: a load, a night slept or a visit to a room puts a character straight in their place. */
 export const JUMP_MS = 3000;
+
+export function homeClockJumped(previous: number | undefined, tick: number): boolean {
+  return previous === undefined || Math.abs(tick - previous) > JUMP_MS;
+}
 
 const WALK_VIEWS: readonly View[] = ['left', 'back', 'front'];
 
@@ -132,6 +136,19 @@ export function wayAt(way: readonly Point[], walked: number): OnWay {
     left -= len;
   }
   return { ...at, done: true };
+}
+
+/** A cut has two planted feet. Visit each new plant at its own point on the route, before the walker disappears at the end. */
+export function homeFootfalls(
+  way: readonly Point[], pace: WalkPace, before: number, walked: number, tilePx: number, visit: (at: OnWay, foot: number) => void,
+): void {
+  const spacing = (pace.poses / 2) * pace.stepArtPx * tilePx / TILE_ART_PX;
+  const last = Math.floor(walked / spacing);
+  for (let foot = Math.floor(before / spacing) + 1; foot <= last; foot++) {
+    const at = wayAt(way, foot * spacing);
+    if (at.done) return;
+    visit(at, foot);
+  }
 }
 
 /** Whether a body at `p` stands on the way within `reach` px of any point of it from `walked` on. */

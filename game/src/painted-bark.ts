@@ -103,7 +103,7 @@ export class PaintedBark {
     this.skin(GROUND_STONE, 0, firstRow(app.bundle!.map) * T); // makes the ground's copy where none lies in sight yet
     const to = this.base.get(GROUND_STONE);
     const from = to && this.pixels(GROUND_STONE);
-    return from && to ? carriedTones(from.data, to.data) : undefined;
+    return from && to ? carriedTones(from.data, to.data, from.width) : undefined;
   }
 
   /** A whole texture's pixels, or undefined where it has no picture to read. */

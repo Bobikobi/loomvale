@@ -14,7 +14,10 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { bodyGroundOf } from '../src/body-ground';
 import { beforePiece, behindTrunk } from '../src/contact';
+import { T } from '../src/config';
+import { FIRE_LOOKS } from '../src/fires';
 import { drawingAt, emptyOf } from '../src/nodedrawing';
 import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
@@ -62,12 +65,11 @@ const KNOWN: readonly string[] = [
   '0dd395507a18 ruin', '5c9c54b21726 rock', '04bfb7f4c92f rock',
   '4ccd47cacfe1 ruin',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,31', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
-  'a6b152951221 rock',
   // the hall's east wall, over the arm of whoever stands behind the loose block beside it (26.12)
   'a10c0da12af2 ruin',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 86;
+const PLACES = 85;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -144,9 +146,11 @@ function kitThings(b: Bundle): Thing[] {
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
-    const bottom = (p.y + (p.h ?? 1)) * ART_PX - TOP;
+    const look = FIRE_LOOKS[p.sprite];
+    const bottom = (p.y + (p.h ?? 1)) * ART_PX - TOP + (look?.dy ?? 0) * (ART_PX / T);
+    const cx = (p.x + (p.w ?? 1) / 2 - 1) * ART_PX + (look?.dx ?? 0) * (ART_PX / T);
     return [{
-      id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round((p.x + (p.w ?? 1) / 2 - 1) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
+      id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round(cx - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
       footAt: () => undefined,
       solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor(px / f.scale)) * 4 + 3]! >= 128,
       row: () => bottom,
@@ -201,11 +205,13 @@ const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number 
   Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - TOP;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN, stand?: readonly Thing[]): { places: number; finds: Find[] } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN, stand?: readonly Thing[], onBodyGround = false): { places: number; finds: Find[] } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
-  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
+  const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
   const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
@@ -322,7 +328,8 @@ const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
 test('whoever has their soles past the row of the house, a street lamp or the sign is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
-    const { finds } = pulled(bundle, ids, FOOTED, past);
+    // the ground before the small house by the square is a shut tile her body walks on (body-ground.json)
+    const { finds } = pulled(bundle, ids, FOOTED, past, undefined, true);
     return PAST.map(([id, what, row]) => `${what}: ${finds.filter((f) => f.id === id && f.at[1] > row).length}`);
   };
   expect(covered(SOLE_DRAWN)).toEqual(PAST.map(([, what]) => `${what}: 0`));

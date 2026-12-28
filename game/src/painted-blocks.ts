@@ -5,7 +5,7 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
-import { ART_PX, type Disc, FOOT_DRAWN, trunkDiscsOf } from './walking';
+import { ART_PX, type Disc, FACE_DISC_RADIUS, FOOT_DRAWN, trunkDiscsOf } from './walking';
 
 export interface BlockLine {
   id: string;
@@ -13,6 +13,8 @@ export interface BlockLine {
   kind: string;
   /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50); 0 for the water's edge, which hides nobody */
   height: number;
+  /** the thing is painted into the ground picture: no piece of it is ever drawn over her, so standing behind it moves nobody's row (a tree beside it would be drawn over her) */
+  ground?: true;
   /** the polyline of the foot, in scene px */
   pts: [number, number][];
   /** join the last point to the first */
@@ -21,7 +23,9 @@ export interface BlockLine {
   r?: number;
   /** the lowest row of the painted piece this line belongs to, scene px: whoever has their soles past it is drawn before the piece, whatever foot stands beside them */
   front?: number;
-  /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
+  /** false for a wall no jump goes over, where the tiles on its two sides are joined by a stair and the kernel would let one pass */
+  jump?: false;
+  /** a restore's id, or one thing in the way of a place opened by work ("<restore id>#<stage id>", restore.work): the thing stands until that place is restored or that thing is gone, then the line and the painted pieces named in `pieces` go together */
   until?: string;
   /** the ids of the painted pieces (painted-pieces.ts) that are this thing's drawing, for a line with `until` */
   pieces?: string[];
@@ -36,16 +40,21 @@ export interface BlocksFile {
 
 export const BLOCK_RADIUS = 4;
 
+/** Whether a line's thing has gone: its place is restored, or it was broken out of the way of a place still shut. `gone` holds the ids of both (`clearedKeys`). */
+function wentWith(l: BlockLine, gone: readonly string[]): boolean {
+  return l.until !== undefined && (gone.includes(l.until) || gone.includes(l.until.split('#', 1)[0]!));
+}
+
 /** The file as it holds once these places are restored: a thing that stood only until one of them is gone from it. */
 export function standingBlocks(file: BlocksFile | undefined, restored: readonly string[]): BlocksFile | undefined {
-  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => l.until !== undefined && restored.includes(l.until))) return file;
-  return { ...file, lines: file.lines.filter((l) => l.until === undefined || !restored.includes(l.until)) };
+  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => wentWith(l, restored))) return file;
+  return { ...file, lines: file.lines.filter((l) => !wentWith(l, restored)) };
 }
 
 /** The ids of the painted pieces that went with the lines `standingBlocks` leaves out. */
 export function clearedPieces(file: BlocksFile | undefined, restored: readonly string[]): string[] {
   if (!file || !Array.isArray(file.lines)) return [];
-  return file.lines.flatMap((l) => (l.until !== undefined && restored.includes(l.until) ? (l.pieces ?? []) : []));
+  return file.lines.flatMap((l) => (wentWith(l, restored) ? (l.pieces ?? []) : []));
 }
 
 /** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */
@@ -72,11 +81,23 @@ export function blockFeet(file: BlocksFile | undefined): [number, number, number
 
 type Feet = readonly (readonly [number, number, number])[];
 
-/** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge), or the row it sorts by. A piece sorts by the row under its lowest. */
-const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
+const WOOD_FEET = new Set(['barrel', 'branch', 'crate', 'fence', 'log', 'logs', 'planks', 'post', 'sign', 'stump', 'table', 'trunk']);
+const STONE_FEET = new Set(['heap', 'parapet', 'pillar', 'rock', 'ruin wall', 'terrace wall', 'town wall', 'well']);
 
-/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. */
-const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 1 });
+/** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge, a wall painted into the ground), no jump goes over it, or the row it sorts by. A piece sorts by the row under its lowest. */
+function marks(line: BlockLine, y0: number): Pick<Disc, 'flat' | 'ground' | 'high' | 'front' | 'material'> {
+  const material = WOOD_FEET.has(line.kind) ? 'wood' : STONE_FEET.has(line.kind) ? 'stone' : undefined;
+  return {
+    ...(material ? { material } : {}),
+    ...(line.height === 0 ? { flat: true } : {}),
+    ...(line.ground ? { ground: true } : {}),
+    ...(line.jump === false ? { high: true } : {}),
+    ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }),
+  };
+}
+
+/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. The lip of a stone face stands in the same list, by its radius. */
+const trunkRow = (d: Disc): Pick<Disc, 'front' | 'material'> => ({ front: d.y + FOOT_DRAWN + 1, material: d.r === FACE_DISC_RADIUS ? 'stone' : 'wood' });
 
 /**
  * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
@@ -84,7 +105,7 @@ const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 
  */
 export function landDiscs(x0: number, y0: number) {
   const made = new WeakMap<object, readonly Disc[]>();
-  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'front'>): readonly Disc[] => {
+  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'ground' | 'high' | 'front' | 'material'>): readonly Disc[] => {
     let discs = made.get(source);
     if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more(d) }))));
     return discs;

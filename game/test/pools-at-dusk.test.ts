@@ -6,6 +6,7 @@ import { isNight } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { FIRE_STAGE_LOOK } from '../src/fire-rise';
 import { nightAt, poolHour } from '../src/light';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
@@ -48,8 +49,8 @@ function town() {
   const w = Object.create(WorldScene.prototype) as Record<string, unknown> & { placeLantern(s: unknown): void };
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
-    b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
-    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
+    b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 }, body: { x: 0, y: 0 }, digs: new Map(),
+    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), campRises: new Map(), campGlows: new Map(), campLights: new Map(), risingFires: new Set(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), lamp: new LampSound(),
   });
   const at = (minute: number): void => {
@@ -123,7 +124,7 @@ test('her lantern is only her own light: lighting it makes no pools', () => {
 
 test('a full fire lights the ground while the camp-fire loop stands in for its own sprite, at the same place and share', () => {
   const { w, at } = town();
-  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full' });
+  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full', stageRise: { shown: FIRE_STAGE_LOOK.full } });
   const lit = (f: object): unknown[] => {
     w['fires'] = new Map([['core/a-fire', f]]);
     at(1350);
@@ -222,15 +223,17 @@ test('a house front, a stall and a post of the painting take the lamp whole; a p
   const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
   expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
   const painted = {
-    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsBuilt: (i: number) => built.includes(kinds[i]!), pieceIsRooted: (i: number) => PaintedMount.prototype.pieceIsRooted.call(land as never, i),
+    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsHeap: (i: number) => kinds[i] === 'rock', pieceIsBuilt: (i: number) => built.includes(kinds[i]!), pieceIsRooted: (i: number) => PaintedMount.prototype.pieceIsRooted.call(land as never, i),
     pieceCasters: () => kinds.map((_, i) => ({ spr: { depth: i }, i, view: { bx: 200, by: 140, bw: 20, bh: 20 }, coverFrom: 0, drop: 0 })),
   };
   app.painted = painted as never;
   const { w } = town();
   Object.assign(w, { steadyCovers: () => [], coversOf: () => [] });
-  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean; roots?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
+  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean; heap?: boolean; roots?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
   expect(plate.filter((c) => c.built).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['house', 'stall', 'rock', 'snag']);
   // only the trees throw their shadow from an oval foot (#1978)
   expect(plate.filter((c) => c.roots).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['oak', 'pine', 'dead-tree', 'fir', 'tree']);
+  // a heap of the block lines reaches the pool as one (her-shadow.ts herSuns)
+  expect(plate.filter((c) => c.heap).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['rock']);
   expect(plate).toHaveLength(kinds.length);
 });

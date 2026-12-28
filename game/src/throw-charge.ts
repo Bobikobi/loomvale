@@ -2,7 +2,11 @@
  * The charged throw's client side (DECISIONS.md, 2026-11-22): the power a held press reaches, the aim line's tiles and
  * the tremble past full. Pure numbers, every one read from the kernel, so the line and the throw cannot disagree.
  */
-import { type Bundle, type PublicState, type Tile, FULL_POWER, chargePower, flightHits, stonePrey, throwFlight, throwHoldLimit } from '@game/kernel';
+import { type Bundle, type PublicState, type Tile, FULL_POWER, chargePower, flightHits, lineTiles, stonePrey, throwFlight, throwHoldLimit } from '@game/kernel';
+import type { DistanceId } from './audio/distance';
+import type { SfxId } from './audio/sfx';
+import type { StoneSize } from './stone-art';
+import { ART_PX, type Disc, FOOT_DRAWN } from './walking';
 
 /** What a hold of `heldMs` whole game milliseconds has charged to. */
 export interface Charge {
@@ -88,4 +92,56 @@ export function preyOf(bundle: Bundle, state: PublicState, tick: number, kind: s
     best = { prey: spot, stands: [tile[0], tile[1]] };
   }
   return best;
+}
+
+/** A small stone's share of a large one's level, on every surface: 3 dB under (the owner heard and approved both, 28.12). */
+const SMALL_STONE_GAIN = 0.7079;
+export type ImpactSurface = 'wood' | 'stone';
+
+const WOOD_PROP = /^(?:sign|log|fallen_branches|dead_tree|lantern_post|fence|barrel|crate)(?:_|$)/;
+const STONE_PROP = /^(?:standing_stone|lantern_post_stone|broken_statue|rubble|rock)(?:_|$)/;
+
+export function propImpactSurface(ref: string): ImpactSurface | undefined {
+  const name = ref.slice(ref.lastIndexOf('/') + 1);
+  if (STONE_PROP.test(name)) return 'stone';
+  if (WOOD_PROP.test(name)) return 'wood';
+}
+
+/** What a stone sounds like where it comes down on land, by what it met; ground, when that is open or not known. A small one is heard to 10 tiles, a large one to 14 (distance.ts). */
+export function stoneImpact(size: StoneSize, surface?: ImpactSurface): { id: SfxId; row: DistanceId; gain: number } {
+  return {
+    id: surface === 'wood' ? 'stone-wood' : surface === 'stone' ? 'stone-stone' : 'stone-ground',
+    row: size === 'large' ? 'bigStone' : 'landing',
+    gain: size === 'large' ? 1 : SMALL_STONE_GAIN,
+  };
+}
+
+/** The event names the last clear air tile. Recover the next tile on the kernel's line, without running its map search again. */
+export function stoneStop({ from, touch }: { from: Tile; touch: Tile }, aim: readonly [number, number], range: number, roll: number): Tile | undefined {
+  const dx = aim[0] - from[0];
+  const dy = aim[1] - from[1];
+  const axis = Math.max(Math.abs(dx), Math.abs(dy));
+  const walked = Math.max(Math.abs(touch[0] - from[0]), Math.abs(touch[1] - from[1]));
+  if (axis === 0 || walked >= range) return undefined;
+  const reach = Math.max(1, range + roll);
+  const offset = (d: number) => Math.sign(d) * Math.round(Math.abs(d) * reach / axis);
+  const next = lineTiles(from, [from[0] + offset(dx), from[1] + offset(dy)])[walked];
+  if (next && (next[0] - from[0]) ** 2 + (next[1] - from[1]) ** 2 <= range ** 2) return next;
+}
+
+/** The closest drawn foot in the tile that stopped the throw, if its material is known. A disc is kept where the body's point stands, so its drawn foot is FOOT_DRAWN under it. */
+export function stoneStopSurface([x, y]: Tile, touch: Tile, discs: readonly Disc[]): ImpactSurface | undefined {
+  let nearest = Infinity;
+  let surface: ImpactSurface | undefined;
+  for (const d of discs) {
+    const dx = d.x - Math.max(x * ART_PX, Math.min(d.x, (x + 1) * ART_PX));
+    const foot = d.y + FOOT_DRAWN;
+    const dy = foot - Math.max(y * ART_PX, Math.min(foot, (y + 1) * ART_PX));
+    if (dx ** 2 + dy ** 2 > d.r ** 2) continue;
+    const distance = (d.x - (touch[0] + 0.5) * ART_PX) ** 2 + (foot - (touch[1] + 0.5) * ART_PX) ** 2;
+    if (distance >= nearest) continue;
+    nearest = distance;
+    surface = d.material;
+  }
+  return surface;
 }

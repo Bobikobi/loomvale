@@ -3,6 +3,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WHEEL_STEPS, zoomAtStep } from '../src/view';
 import { Browser } from './cdp';
 import { PHONE_3X } from './viewports';
 
@@ -87,7 +88,7 @@ async function main(): Promise<void> {
       } finally {
         page.close();
       }
-      // the wheel on a 1440 x 900 desktop (CR-109): k = 1, the default view 8, in to 12 and 16, back to 8 and no further
+      // the wheel on a 1440 x 900 desktop (CR-109): from the page's own view two steps in and no further, back to it and no further (the classic page, k = 1: 8, 12, 16)
       const desk = await browser.newPage({ width: 1440, height: 900, mobile: false, scale: 1 });
       try {
         await desk.goto(`${remote ?? local?.url ?? ''}?debug&rich=none`);
@@ -120,18 +121,28 @@ async function main(): Promise<void> {
           desk.eval<{ zoom: number; dx: number; dy: number }>(
             `(() => { const w = __game.world, c = w.cameras.main, p = w.player; return { zoom: c.zoom, dx: Math.abs(c.worldView.centerX - p.x), dy: Math.abs(c.worldView.centerY - p.y) }; })()`,
           );
+        // the view the wheel starts from, by the page's own rule as on the phone above: the painted valley's camera by screen, 8 on the classic page
+        const from = await desk.eval<{ zoom: number; want: number; painted: boolean }>(
+          `(() => { const c = document.querySelector('#game canvas'), g = __game, ratio = c.width / c.getBoundingClientRect().width;
+            return { zoom: g.world.cameras.main.zoom, painted: !!g.painted, want: g.painted ? g.painted.zoom({ cssHeight: c.height / ratio, deviceRatio: ratio }) : 8 }; })()`,
+        );
+        if (from.zoom !== from.want) throw new Error(`the desktop view starts at zoom ${from.zoom}, expected ${from.want} (${from.painted ? 'the painted valley\'s camera rule' : 'classic: k=1, 1.5 times closer'})`);
         const zooms: number[] = [];
-        if (process.env.WHEEL_STILLS) await desk.screenshot(`${process.env.WHEEL_STILLS}/wheel-8.png`);
+        const expected: number[] = [];
+        let step = 0;
+        if (process.env.WHEEL_STILLS) await desk.screenshot(`${process.env.WHEEL_STILLS}/wheel-${from.want}.png`);
         for (const dy of [-100, -100, -100, 100, 100, 100]) {
           await desk.wheel(720, 450, dy);
           await new Promise((r) => setTimeout(r, 600)); // the glide and the pause between two notches
           const z = await read();
           zooms.push(z.zoom);
+          step = dy < 0 ? Math.min(WHEEL_STEPS, step + 1) : Math.max(0, step - 1);
+          expected.push(zoomAtStep(from.want, step));
           if (z.dx > 2 || z.dy > 2) throw new Error(`the player is ${z.dx.toFixed(1)}, ${z.dy.toFixed(1)} units off the middle at zoom ${z.zoom}`);
-          if (process.env.WHEEL_STILLS && z.zoom > 8 === (dy < 0) && zooms.length <= 3) await desk.screenshot(`${process.env.WHEEL_STILLS}/wheel-${z.zoom}.png`);
+          if (process.env.WHEEL_STILLS && z.zoom > from.want === (dy < 0) && zooms.length <= 3) await desk.screenshot(`${process.env.WHEEL_STILLS}/wheel-${z.zoom}.png`);
         }
-        if (zooms.join() !== '12,16,16,12,8,8') throw new Error(`the wheel went ${zooms.join(', ')}, expected 12, 16, 16, 12, 8, 8`);
-        console.log(`camera: desktop wheel ${zooms.join(' > ')}, the player centred`);
+        if (zooms.join() !== expected.join()) throw new Error(`the wheel went ${zooms.join(', ')}, expected ${expected.join(', ')} from ${from.want}`);
+        console.log(`camera: desktop wheel ${from.want}${from.painted ? ' (painted)' : ''}: ${zooms.join(' > ')}, the player centred`);
         if (desk.errors.length > 0) throw new Error(`page errors:\n${desk.errors.join('\n')}`);
       } finally {
         desk.close();

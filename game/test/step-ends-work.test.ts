@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import { type Action, type Bundle, type PublicState, type State, makeWalkable, CAMP_SPOTS, OWN_FIRE, placeCarcass, serialize } from '@game/kernel';
 
+import { newFireRise } from '../src/fire-rise';
 import { app } from '../src/app';
 import { T } from '../src/config';
 import { carcassLooks } from '../src/carcass-look';
@@ -48,7 +49,7 @@ beforeAll(() => {
   const [fx, fy] = CAMP_SPOTS.fire;
   const map = { ...base.map, width: 24, height: 24, ground: Array.from({ length: 24 }, () => '.'.repeat(24)), props: [], slots: [slot('camp', 'camp', 12 - fx, 13 - fy), slot('gap', 'restore', 11, 12)], spawn: { x: 12, y: 12 } };
   delete (map as { levels?: unknown }).levels;
-  const mend = { ...Object.values(base.restores)[0]!, id: 'test/mend', place: { slot: 'gap' }, inputs: [{ item: 'core/log', qty: 2 }], active_ms: 4000 };
+  const mend = { ...Object.values(base.restores)[0]!, id: 'test/mend', place: { slot: 'gap' }, inputs: [{ item: 'core/log', qty: 2 }], work: undefined, active_ms: 4000 };
   b = { ...base, map, instances: {}, npcs: {}, pockets: {}, restores: { 'test/mend': mend } } as unknown as Bundle;
 });
 beforeEach(() => {
@@ -238,7 +239,8 @@ class El {
   append(...c: (El | string)[]) { this.children.push(...c); }
   prepend(...c: (El | string)[]) { this.children.unshift(...c); }
   replaceChildren(...c: (El | string)[]) { this.children = c; }
-  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  hidden = false;
+  setAttribute(k: string, v: string) { this.attrs[k] = v; if (k === 'hidden') this.hidden = true; }
   getAttribute(k: string) { return this.attrs[k] ?? null; }
   removeAttribute(k: string) { delete this.attrs[k]; }
   addEventListener() { /* nobody presses here */ }
@@ -442,10 +444,10 @@ describe('the land during work', () => {
     const camp = picture();
     const restored: string[] = [];
     const lain: { id: number; scale: number }[] = [];
-    const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
+    const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', stageRise: newFireRise(), answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
     const none = { refresh() { /* not looked at here */ } };
     const world = Object.assign(r.world, {
-      night: 0, fires: new Map([[OWN_FIRE, own]]), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
+      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), campRises: new Map(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
       campCycles: new Map(), embers: new Map(), campGlows: new Map(), campLights: new Map(), restoreArt: new Map(), stormLamps: 0, stormAhead: false,
       tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ }, refreshGlints() { /* not looked at here */ },
       fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,
