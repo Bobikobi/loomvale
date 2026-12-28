@@ -38,6 +38,8 @@ export interface SingersLook {
   share: number;
   /** the least and the most seconds between two calls of one bird */
   gap: readonly [number, number];
+  /** at most so many calls begin in this look; one that is due waits for its turn. Left out, all of them. */
+  room?: number;
   /** seconds since the last look */
   seconds: number;
 }
@@ -71,17 +73,20 @@ export class Singers {
   private of: readonly Spot[] | undefined;
   private seed: number | undefined;
   private grounds: Ground[] = [];
+  /** Whether one of them sings in reach of her, by the last look. */
+  inReach = false;
 
   /** `lives`: whether a bird of this kind is at home in a tree; the others are left out as the trees are shared out. */
   constructor(private readonly card: SingerCard, private readonly draw: () => number = Math.random, private readonly lives: (tree: Spot) => boolean = () => true) {}
 
   /** A load, a jump of the clock, or the end of their hours: every bird waits afresh. The trees they sing from stay the clock's. */
   reset(): void {
+    this.inReach = false;
     for (const g of this.grounds) g.wait = undefined;
   }
 
   /** Those that call now. */
-  look({ trees, at, seed, tick, row, share, gap, seconds }: SingersLook): Singer[] {
+  look({ trees, at, seed, tick, row, share, gap, seconds, room = Infinity }: SingersLook): Singer[] {
     if (trees !== this.of || seed !== this.seed) this.shareOut(trees, seed);
     const reach: { g: Ground; tiles: number }[] = [];
     for (const g of this.grounds) {
@@ -92,6 +97,7 @@ export class Singers {
       if (g.wake < share && tiles < row.gone) reach.push({ g, tiles });
       else g.wait = undefined;
     }
+    this.inReach = reach.length > 0;
     // who is heard already stays; a free place goes to the nearest of the others
     reach.sort((a, b) => Number(a.g.wait === undefined) - Number(b.g.wait === undefined) || a.tiles - b.tiles);
     const calls: Singer[] = [];
@@ -101,7 +107,7 @@ export class Singers {
         continue;
       }
       g.wait = (g.wait ?? this.draw() * gap[0]) - seconds;
-      if (g.wait > 0) continue;
+      if (g.wait > 0 || (calls.length >= room && tiles >= UNDER)) continue;
       g.wait = gap[0] + this.draw() * (gap[1] - gap[0]);
       if (tiles >= UNDER) calls.push(g.singer);
     }

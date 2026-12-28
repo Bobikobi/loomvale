@@ -3,9 +3,6 @@ import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } fr
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
-/** The birds in the trees, and the row that says how far each carries and in which areas it lives. A kind sings once it has an approved recording (recorded.ts `VOICES`); an area where none has is still. */
-export const BIRD_ROW = { songbird: 'songbird', dove: 'dove', woodpecker: 'woodpecker' } as const satisfies Record<string, DistanceId>;
-export type Bird = keyof typeof BIRD_ROW;
 /** Whether what sounds by this row lives in the area. */
 export const livesIn = (id: DistanceId, area: Area | undefined): boolean => {
   const { areas }: SoundRow = DISTANCES[id];
@@ -14,6 +11,8 @@ export const livesIn = (id: DistanceId, area: Area | undefined): boolean => {
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
+/** No bird of the day begins a call later than this, so its last one is over before the night falls. */
+export const DAY_BIRDS_END = NIGHTFALL - 10;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
@@ -54,6 +53,8 @@ export interface NatureFrame {
   grove: NearbyGround;
   /** the trees that stand on the map: a bird that is not drawn calls from one of them. The same list every time; it is read when a call is due and never else. */
   trees: readonly Spot[];
+  /** the open ground the birds of the other areas call from (soundscape.ts); left out where the trees are not the drawn land's. The same list every time. */
+  perches?: readonly Spot[];
   /** where the player stands, in tiles */
   at: readonly [number, number];
   /** tiles to the nearest wolf that is out, Infinity with none */
@@ -86,16 +87,21 @@ export class NightHush {
   }
 }
 
-/** How the birds in the trees sing at this hour: the share of them that do (singers.ts), the least and the most seconds between two calls of one bird, and the level of a call. All start values. */
+/** The rain as the birds take it, 0 to 1. */
+export const wetness = (rain: number): number => Math.min(1, Math.max(0, rain));
+const isDawn = (minute: number, sunrise: number): boolean => minute < sunrise + 60;
+/** The level of a bird's call by day: whole in the hour after sunrise, and softer in the rain. */
+export const dayLevel = (minute: number, sunrise: number, rain: number): number => (isDawn(minute, sunrise) ? 1 : 0.8) * (1 - wetness(rain) * 0.6);
+
+/** How the songbirds in the trees sing at this hour: the share of them that do (singers.ts), the least and the most seconds between two calls of one bird, and the level of a call. All start values. */
 export function birdSchedule(minute: number, sunrise: number, rain: number): { share: number; gap: readonly [number, number]; level: number } {
-  if (minute < sunrise || minute >= NIGHTFALL) return { share: 0, gap: [Infinity, Infinity], level: 0 };
-  const wet = Math.min(1, Math.max(0, rain));
-  const dawn = minute < sunrise + 60;
+  if (minute < sunrise || minute >= DAY_BIRDS_END) return { share: 0, gap: [Infinity, Infinity], level: 0 };
+  const dawn = isDawn(minute, sunrise);
   const evening = minute >= 17 * 60 + 30;
   const noon = minute >= 11 * 60 && minute < 15 * 60;
   const [share, mean] = dawn ? [0.6, 9] : evening ? [0.4, 11] : noon ? [0.15, 16] : [0.25, 12];
-  const gap = mean * (1 + wet * 1.5);
-  return { share, gap: [gap * 0.65, gap * 1.35], level: (dawn ? 1 : 0.8) * (1 - wet * 0.6) };
+  const gap = mean * (1 + wetness(rain) * 1.5);
+  return { share, gap: [gap * 0.65, gap * 1.35], level: dayLevel(minute, sunrise, rain) };
 }
 /** The owls at night, in the same words. */
 export const OWL_CALLS = { share: 0.5, gap: [20, 45], level: 0.55 } as const;

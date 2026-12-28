@@ -1,10 +1,13 @@
 /** Where the birds live follows the map's own ground, the one the music and the steps go by. */
 import { expect, test } from 'vitest';
+import { tagAt } from '@game/kernel';
 
+import { loadBundle } from '../../../tools/test/helpers/world';
+import { AREA_BIRD_IDS, AREA_BIRDS } from '../../src/audio/area-birds';
 import { type Area, areaAt } from '../../src/audio/areas';
-import { DISTANCES, type SoundRow } from '../../src/audio/distance';
-import { BIRD_ROW, type Bird } from '../../src/audio/nature-schedule';
+import { livesIn } from '../../src/audio/nature-schedule';
 import { VOICES } from '../../src/audio/recorded';
+import { natureAt } from '../../src/soundscape';
 
 const ROWS = ['~_.', '"-.', '"-g', '#%g'];
 const TAG: Record<string, string | undefined> = { '~': 'water', _: 'riverbank', '.': 'meadow', '"': 'grove', '-': 'path', g: 'town', '%': 'ruin', '#': 'cliff' };
@@ -18,11 +21,31 @@ test('a tree has the area of the ground it stands on, and on a path the one besi
   expect(at(0, 3)).toBeUndefined();
 });
 
-test('every bird names its areas, and which areas still wait for a recording is known', () => {
-  const singers = (area: Area) => (Object.keys(BIRD_ROW) as Bird[]).filter((bird) => VOICES[bird] && (DISTANCES[BIRD_ROW[bird]] as SoundRow).areas?.includes(area));
-  for (const row of Object.values(BIRD_ROW)) expect((DISTANCES[row] as SoundRow).areas?.length, row).toBeGreaterThan(0);
-  expect(singers('wood')).toEqual(['songbird']);
-  expect(singers('meadow')).toEqual(['songbird']);
-  // a recording approved for one of these is a row in VOICES and its line here
-  for (const area of ['shore', 'ruins', 'town'] as const) expect(singers(area), area).toEqual([]);
+test('every area has the birds the owner heard for it, each with its recording', () => {
+  const own = (area: Area) => AREA_BIRD_IDS.filter((id) => AREA_BIRDS[id].area === area);
+  expect(own('wood')).toEqual(['woodpecker', 'woodpecker-deep', 'song-thrush', 'nightingale']);
+  expect(own('meadow')).toEqual(['skylark', 'corn-bunting']);
+  expect(own('shore')).toEqual(['sandpiper', 'coot']);
+  expect(own('ruins')).toEqual(['black-redstart', 'rock-thrush']);
+  expect(own('town')).toEqual(['wood-pigeon', 'blackbird']);
+  for (const id of ['songbird', ...AREA_BIRD_IDS] as const) expect(VOICES[id], id).toBeDefined();
+  // the songbird stays where it was
+  expect((['wood', 'meadow', 'shore', 'ruins', 'town'] as const).filter((area) => livesIn('songbird', area))).toEqual(['wood', 'meadow']);
+});
+
+test('the birds of the open ground call from their own area of the map, the shore\'s from beside the water', () => {
+  const b = loadBundle();
+  const trees = [{ x: 0, y: 0, area: 'wood' as const }];
+  const { perches } = natureAt(b, 0, 5, 5, 0, undefined, undefined, trees);
+  const tag = { meadow: 'meadow', shore: 'riverbank', ruins: 'ruin', town: 'town' } as Record<Area, string>;
+  const count: Partial<Record<Area, number>> = {};
+  for (const { x, y, area } of perches!) {
+    count[area!] = (count[area!] ?? 0) + 1;
+    expect(tagAt(b.map, x, y)).toBe(tag[area!]);
+    if (area === 'shore') expect([[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => tagAt(b.map, x + dx!, y + dy!) === 'water')).toBe(true);
+  }
+  for (const area of ['meadow', 'shore', 'ruins', 'town'] as const) expect(count[area], area).toBeGreaterThan(20);
+  // one list for the whole visit, and none where the trees are not the drawn land's
+  expect(natureAt(b, 250, 9, 9, 0, undefined, undefined, trees).perches).toBe(perches);
+  expect(natureAt(b, 0, 5, 5, 0).perches).toBeUndefined();
 });

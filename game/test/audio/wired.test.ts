@@ -23,9 +23,9 @@ test('a recorded moment has its file and its licence row, a credit where the lic
     expect(isRecordedOnly(id)).toBe(true);
   }
   // every page whose licence asks for a name is named in the credits too
-  const owed = licences.split('\n').filter((line) => /CC BY/.test(line)).flatMap((line) => [...line.matchAll(/sounds\/(\d+)\/[^"]*? - CC BY/g)].map((m) => m[1]!));
+  const owed = licences.split('\n').filter((line) => /CC BY/.test(line)).flatMap((line) => [...line.matchAll(/(sounds\/\d+)\/[^"]*? - CC BY|(observations\/\d+) - CC BY/g)].map((m) => m[1] ?? m[2]!));
   expect(owed.length).toBeGreaterThan(5);
-  for (const page of owed) expect(credits, page).toContain(`/sounds/${page}/`);
+  for (const page of owed) expect(credits, page).toContain(`/${page}${page.startsWith('sounds') ? '/' : ')'}`);
 });
 
 test('the scenes ask for the recording and no longer for the made sound it replaced', () => {

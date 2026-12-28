@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { BedId } from '../../src/audio/beds';
 import { carried, DISTANCES, type DistanceId, HIGHS, NO_PLACE, ROW_OF, sideOf, type SoundRow } from '../../src/audio/distance';
-import { BIRD_ROW, type Bird } from '../../src/audio/nature-schedule';
+import { BIRD_ROW, type Bird } from '../../src/audio/area-birds';
 import { WILD_CARDS, type WildVoice } from '../../src/audio/wild-calls';
 import type { NatureVoice } from '../../src/audio/nature-voices';
 

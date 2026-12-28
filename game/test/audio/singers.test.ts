@@ -1,6 +1,7 @@
 /** A bird keeps its tree: she can walk to it, and it grows louder all the way (the owner, 27.12). */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { singsAt } from '../../src/audio/area-birds';
 import { DISTANCES } from '../../src/audio/distance';
 import { NaturePlayer } from '../../src/audio/nature-player';
 import { birdSchedule, livesIn, type NatureFrame, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
@@ -89,7 +90,6 @@ describe('who is heard', () => {
     const heard = listen(new Singers(SONGBIRDS, seeded(3), ({ area }) => livesIn('songbird', area)), 0, 1_200_000, { trees: border });
     expect(heard.length).toBeGreaterThan(5);
     for (const { tree } of heard) expect(tree.area).toBe('wood');
-    expect(livesIn('dove', 'town')).toBe(true);
     expect(livesIn('songbird', undefined)).toBe(false);
   });
 
@@ -146,10 +146,11 @@ test('she walks 12 tiles to a singing tree and past it: it rises, is loudest bes
       context.currentTime = i / 4;
       player.update(frame(singsAt + i * LOOK, 8.5 + i / 8), 0, 0, false);
     }
-    return told;
+    // a song thrush of the wood takes its turns between the songbird's calls
+    expect(singsAt('song-thrush', SUNRISE + 30, SUNRISE)).toBe(true);
+    return told.filter((c) => c.voice === 'songbird');
   });
   for (const told of walks) {
-    expect(new Set(told.map((c) => c.voice))).toEqual(new Set(['songbird']));
     const calls = new Set(told.map((c) => c.call)).size;
     expect(calls).toBeGreaterThan(2);
     // a call is told again on every look while it sounds

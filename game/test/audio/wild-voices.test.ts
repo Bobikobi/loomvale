@@ -2,9 +2,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { AmbiencePlayer } from '../../src/audio/ambience';
+import { BIRD_ROW } from '../../src/audio/area-birds';
 import { DISTANCES, type DistanceId } from '../../src/audio/distance';
 import { heardBy } from '../../src/audio/heard';
-import { BIRD_ROW, birdSchedule, NIGHTFALL, owlAt, pickSpot, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
+import { birdSchedule, NIGHTFALL, owlAt, pickSpot, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
 import { CALLS_AT_ONCE, type HeardAnimal, WILD_CARDS, WildCalls, wildReach, type WildSound } from '../../src/audio/wild-calls';
 import { seeded } from '../../src/flicker';
 

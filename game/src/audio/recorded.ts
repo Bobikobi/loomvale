@@ -1,5 +1,5 @@
 /** The kinds of sound that are recordings played by takes.ts, their files and their levels; what each was cut from is in game/public/sounds/LICENSE.txt. */
-import type { Bird } from './nature-schedule';
+import type { Bird } from './area-birds';
 import type { NatureVoice } from './nature-voices';
 import { RECORDED_ONLY, type SfxId } from './sfx';
 import { TakePlayer, type TakeSet } from './takes';

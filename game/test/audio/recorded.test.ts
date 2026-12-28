@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { AREA_BIRDS } from '../../src/audio/area-birds';
 import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
 import { playStep, recordedStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
 import { PURR } from '../../src/room-sound';
@@ -51,9 +52,9 @@ test.each(KINDS)('%s: its takes lie apart inside its file, and its source is nam
   const { size } = statSync(at(file));
   // 64 kbit a second
   expect((size * 8) / 64_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.05);
-  // a call goes on for seconds, a blow does not
+  // a call goes on for seconds, a blow does not; the blackbird's four long phrases were approved together
   const calls = id in VOICES || id === 'howl' || id === 'snarl' || id === 'bag';
-  expect(size).toBeLessThan(calls ? 110_000 : 50_000);
+  expect(size).toBeLessThan(id === 'blackbird' ? 140_000 : calls ? 110_000 : 50_000);
   expect(readFileSync(at('sounds/LICENSE.txt'), 'utf8')).toContain(file.slice('sounds/'.length));
 });
 
@@ -77,9 +78,9 @@ test('no sound plays the same take twice in a row, but the one of a single take'
 });
 
 test('only an approved voice has a file: the other animals are silent', () => {
-  expect((Object.keys(VOICES) as VoiceId[]).sort()).toEqual(['cricket', 'crow', 'frog', 'hare-thump', 'owl', 'purr', 'roe', 'songbird', 'sparrow']);
+  expect((Object.keys(VOICES) as VoiceId[]).filter((id) => !(id in AREA_BIRDS)).sort()).toEqual(['cricket', 'crow', 'frog', 'hare-thump', 'owl', 'purr', 'roe', 'songbird', 'sparrow']);
   const all = new Recordings(rig().audio);
-  for (const id of ['woodpecker', 'dove', 'sparrow-lift', 'crow-lift', 'roe-run', 'hare-run'] as string[]) expect(all.voice(id as VoiceId), id).toBeUndefined();
+  for (const id of ['dove', 'sparrow-lift', 'crow-lift', 'roe-run', 'hare-run'] as string[]) expect(all.voice(id as VoiceId), id).toBeUndefined();
 });
 
 test('no take comes twice in a row, and every one comes', () => {

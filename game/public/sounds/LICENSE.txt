@@ -87,6 +87,19 @@ owl.mp3: "Tawny Owl (echoed).wav" by nigelcoop, https://freesound.org/people/nig
 songbird.mp3: "Chaffinch (ziablik)" by urupin, https://freesound.org/people/urupin/sounds/122618/
   "cant ocells merla.mp3" by mariona sagarra, https://freesound.org/people/mariona%20sagarra/sounds/394780/
   "Birds Chirping 03" by swiftoid, https://freesound.org/people/swiftoid/sounds/182501/
+woodpecker.mp3: "woodpecker1a.wav" by AlanCat, https://freesound.org/people/AlanCat/sounds/389304/
+woodpecker-deep.mp3: "Bigger woodpecker chop.wav" by straget, https://freesound.org/people/straget/sounds/423749/ - CC BY 4.0
+wood-pigeon.mp3: "pigeon.wav" by squashy555, https://freesound.org/people/squashy555/sounds/319512/
+blackbird.mp3: "Turdus_merula_02.wav", "Turdus_merula_00.wav", "Turdus_merula_12.wav" and "Turdus_merula_13.wav" by tinga, https://freesound.org/people/tinga/sounds/189522/ , 189524/ , 189542/ and 189541/
+black-redstart.mp3: "1165black_ redstart.wav" by reinsamba, https://freesound.org/people/reinsamba/sounds/56302/ - CC BY 4.0
+(from the woodpecker to the nightingale each bird is cut out of its band and the steady background under it is taken down)
+song-thrush.mp3: a song thrush (Turdus philomelos) by Emily Roberts, https://www.inaturalist.org/observations/14859111 - CC BY 4.0
+skylark.mp3: a skylark (Alauda arvensis) by Nick Brodin, https://www.inaturalist.org/observations/161851707 - CC BY 4.0
+corn-bunting.mp3: a corn bunting (Emberiza calandra) by Daniela Costa, https://www.inaturalist.org/observations/164422812 - CC BY 4.0
+sandpiper.mp3: a common sandpiper (Actitis hypoleucos) by tomisc, https://www.inaturalist.org/observations/170627598 - CC BY 4.0
+coot.mp3: a coot (Fulica atra) by Andrew Skotnicki, https://www.inaturalist.org/observations/265448360 - CC BY 4.0
+rock-thrush.mp3: a blue rock thrush (Monticola solitarius) by zm77, https://www.inaturalist.org/observations/254897252 - CC BY 4.0
+nightingale.mp3: a nightingale (Luscinia megarhynchos) by Gianni Del Bufalo bygdb, https://www.inaturalist.org/observations/286251395 - CC BY 4.0
 frog.mp3: "kc_animal_frog-lakeside-penticton-2013.wav" by kayceemixer, https://freesound.org/people/kayceemixer/sounds/251495/
   "Frogs.aif" by olliehahn12, https://freesound.org/people/olliehahn12/sounds/262001/
 cricket.mp3: "CricketFallEveningNov2011.wav" by kvgarlic, https://freesound.org/people/kvgarlic/sounds/134772/

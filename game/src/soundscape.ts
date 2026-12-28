@@ -5,6 +5,7 @@
  * and hands the levels to the sound bus.
  */
 import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, minuteOfDay, tagAt, type PublicState } from '@game/kernel';
+import { areaAt } from './audio/areas';
 import { BROOK_WIDTH, DISTANCES, carried, sideOf, type SoundRow } from './audio/distance';
 import { GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround, type Spot } from './audio/nature-schedule';
 import { BOWL_FLAMES } from './bowl-flames';
@@ -31,6 +32,8 @@ interface GroundSpots {
   grove: Spot[];
   /** the meadows that are no cold land's */
   meadow: Spot[];
+  /** where the birds of the meadow, the shore, the ruins and the town call from: the ground of their area, the shore's right beside the water */
+  perches: Spot[];
 }
 
 /** The water no wider than a brook: a stretch of water that is wider anywhere is a river all along, with its narrows and the pools beside it. */
@@ -62,18 +65,21 @@ function placed(row: SoundRow, dx: number, dy: number): Placed {
   return { level, pan: level > 0 ? sideOf(dx, far, row.whole) : 0, ...(level > 0 && highs !== undefined ? { highs } : {}) };
 }
 
+const BESIDE = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 const tilesCache = new WeakMap<Bundle, GroundSpots>();
 
 function tiles(b: Bundle): GroundSpots {
   let found = tilesCache.get(b);
   if (!found) {
-    found = { water: [], brook: [], grove: [], meadow: [] };
+    found = { water: [], brook: [], grove: [], meadow: [], perches: [] };
     for (let y = 0; y < b.map.height; y += 1) {
       for (let x = 0; x < b.map.width; x += 1) {
         const tag = tagAt(b.map, x, y);
         if (tag === 'water') found.water.push({ x, y });
         else if (tag === 'grove') found.grove.push({ x, y });
         else if (tag === 'meadow' && cardAt(b, x, y)?.climate !== 'cold') found.meadow.push({ x, y });
+        const area = tag === 'riverbank' && !BESIDE.some(([dx, dy]) => tagAt(b.map, x + dx, y + dy) === 'water') ? undefined : areaAt((ax, ay) => tagAt(b.map, ax, ay), x, y);
+        if (area && area !== 'wood' && tag !== 'water' && tag !== 'path' && !(area === 'meadow' && cardAt(b, x, y)?.climate === 'cold')) found.perches.push({ x, y, area });
       }
     }
     found.brook = brooks(found.water);
@@ -113,6 +119,7 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     water: groundSound(ground.water, x, y, DISTANCES.frogs.whole),
     grove: groundSound(ground.grove, x, y, GROVE_RANGE[0]),
     trees: trees?.length ? trees : ground.grove,
+    ...(trees?.length ? { perches: ground.perches } : {}),
     at: [x, y],
     hunter,
   };
