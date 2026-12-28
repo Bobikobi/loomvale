@@ -128,6 +128,11 @@ export class NaturePlayer {
     this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
   }
 
+  /** Whether a wolf near holds the night silent. */
+  get wolfNear(): boolean {
+    return this.hushed.wolf;
+  }
+
   /** Whether the crickets are silent: the night bed's follow it. */
   get cricketsRest(): boolean {
     return this.hushed.crickets;
