@@ -27,6 +27,9 @@ describe('a frame\'s alpha for the covers', () => {
     getContext() {}
   }
 
+  /** the stand-ins have only what the reader asks for */
+  const asImage = (b: Bitmap) => b as unknown as CanvasImageSource;
+
   const pixels = (image: Bitmap, cutX: number, cutY: number, w: number, h: number) =>
     Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => {
       if (i % 4 !== 3) return 0;
@@ -94,7 +97,7 @@ describe('a frame\'s alpha for the covers', () => {
     frame.cutY = 2;
     frame.cutHeight = 2;
     const alone = new FrameAlpha().of(frame);
-    keepAlpha(source, whole);
+    keepAlpha(asImage(source), whole);
     const normals = vi.fn(() => ({ ...sheet, alpha: new Uint8Array(W * H) }));
     expect(new FrameAlpha(normals).of(frame)).toEqual(alone);
     expect(alone?.alpha).toEqual(Uint8Array.of(15, 16, 17, 21, 22, 23));
@@ -105,7 +108,7 @@ describe('a frame\'s alpha for the covers', () => {
   it('uses the frame read when the cut extends beyond the shared sheet', () => {
     const read = stubRead();
     const source = new Bitmap();
-    keepAlpha(source, whole);
+    keepAlpha(asImage(source), whole);
     const counts = { readNow: 0, plainImages: 0 };
     const alpha = new FrameAlpha(undefined, counts).of(frameAt(4, 'outside', source));
     expect(alpha?.alpha).toEqual(Uint8Array.of(4, 5, 0, 10, 11, 0, 16, 17, 0, 22, 23, 0));
@@ -127,7 +130,7 @@ describe('a frame\'s alpha for the covers', () => {
     expect(snapshot).toHaveBeenCalledExactlyOnceWith(source);
     expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith(bitmap, [bitmap]);
     worker.onmessage({ data: whole });
-    expect(alphaKnown(source)).toBe(Source === Bitmap);
+    expect(alphaKnown(asImage(source))).toBe(Source === Bitmap);
     expect(alphas.of(frame)?.alpha).toEqual(Uint8Array.of(3, 4, 5, 9, 10, 11, 15, 16, 17, 21, 22, 23));
     expect(read).not.toHaveBeenCalled();
   });
@@ -168,7 +171,7 @@ describe('a frame\'s alpha for the covers', () => {
     if (change === 'removed') textures.exists.mockReturnValue(false);
     else textures.get.mockReturnValue(frameAt(3, 'removed').texture);
     worker.onmessage({ data: whole });
-    expect(alphaKnown(source)).toBe(false);
+    expect(alphaKnown(asImage(source))).toBe(false);
     alphas.of(frame);
     expect(read).toHaveBeenCalledTimes(1);
   });
