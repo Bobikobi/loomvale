@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -96,6 +96,8 @@ interface Kind {
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
   seq?: number;
+  /** the tended smoke's last gain still applies when its source is withdrawn */
+  smoke?: AirSource;
   /** its pieces are gone once they come down on their ground row (a thrown drop) */
   falls?: boolean;
 }
@@ -536,7 +538,7 @@ export class PaintedAir {
         if (kind) for (const img of kind.imgs) img?.destroy();
         bake(this.scene, s.spec);
         // a burst already given before the source came into view is not given again
-        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq, smoke: s.spec === SMOKE ? s : undefined };
         this.sourced.set(s.key, kind);
       }
       kind.flight.rate = s.rate;
@@ -550,7 +552,7 @@ export class PaintedAir {
     // a source gone or out of view lets what it sent up live out, then its images go
     for (const [key, kind] of this.sourced) {
       if (here.has(key)) continue;
-      this.draw(kind, time, false, () => [0, 0, 0], darkness);
+      this.draw(kind, time, false, () => [0, 0, 0], darkness, RICH.motion ? kind.smoke?.gain : 0);
       if (kind.flight.alive(time)) continue;
       for (const img of kind.imgs) img?.destroy();
       this.sourced.delete(key);

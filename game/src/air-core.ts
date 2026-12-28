@@ -316,12 +316,14 @@ export interface FireNow {
   popN: number;
 }
 
+export const FIRE_SMOKE_EVERY = 550;
+
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
   const at = { ground: f.y };
   const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: FIRE_SMOKE_EVERY, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
     { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
     { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];

@@ -61,6 +61,8 @@ import { PaintedRain } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
 import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
+import { FIRE_ANSWER_LOOK } from './fire-answer';
+import { toward } from './rain-core';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
 import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
@@ -5810,6 +5812,8 @@ export class PaintedMount {
   private air?: PaintedAir;
   /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
   private chimneyRising?: { source: AirSource; house: string }[];
+  private chimneyRain = 0;
+  private chimneyAt?: number;
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
   private readonly airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
@@ -5847,18 +5851,35 @@ export class PaintedMount {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house })) : [];
-    for (const c of this.chimneyRising) smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
+    const wet = w.room ? 0 : (this.rain?.heard ?? 0);
+    const sources = w.airSources();
+    if (RICH.motion) {
+      this.chimneyRising ??= this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house }));
+      if (this.chimneyRising.length) {
+        const rain = this.chimneyRain;
+        let gain = 1;
+        if (wet || rain) {
+          this.chimneyRain = toward(rain, wet, Math.max(0, time - (this.chimneyAt ?? time)) / FIRE_ANSWER_LOOK.easeMs);
+          gain -= FIRE_ANSWER_LOOK.rainSmoke * this.chimneyRain;
+        }
+        this.chimneyAt = time;
+        const minute = this.minuteNow();
+        for (const c of this.chimneyRising) {
+          smokeChimney(c.source, (this.windows?.smokeOf(c.house, minute) ?? 1) * gain);
+          sources.push(c.source);
+        }
+      }
+    }
     this.airOf().step({
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.sunDustLine,
-      sources: [...w.airSources(), ...this.chimneyRising.map((c) => c.source)],
+      sources,
       zones: RICH.motion ? w.airZones() : undefined,
-      // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
-      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
+      // a room steps no rain, so its last share must not keep the pollen and fireflies at rest
+      wet,
       haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
     });
   }

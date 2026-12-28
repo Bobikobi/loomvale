@@ -135,7 +135,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { FIRE_SMOKE_EVERY, campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
@@ -358,6 +358,9 @@ interface Fire extends LoopFlame {
   lick?: Flame;
   /** how much wood is left, by quarters of the fire's own log (NEXT 21b) */
   stage: FireStage;
+  /** saved expiry of the last burn, and the extra cooling time rain has added since */
+  smokeOutAt: number;
+  smokeWetAge: number;
   /** the stage's size, before the flicker of animate() */
   baseX: number;
   baseY: number;
@@ -423,6 +426,7 @@ const STAGE_LOOK: Record<FireStage, { alpha: number; tint?: number }> = {
 
 type Standing = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
+const CLASSIC_FIRE_SMOKE_EVERY = 900;
 
 /** A sprite stepping through its frames on its own clock: sway, flicker, flames. */
 interface Cycle {
@@ -2043,7 +2047,7 @@ export class WorldScene extends Phaser.Scene {
         lifespan: { min: 2200, max: 3800 },
         scale: { start: 1, end: 2.5 },
         alpha: this.fireAnswers ? fireParticleAlpha(0.7, () => answer.smokeAmount) : { values: [0.7, 0.35, 0] },
-        frequency: 900,
+        frequency: CLASSIC_FIRE_SMOKE_EVERY,
         maxAliveParticles: ambientOf(RICH).fireSmoke,
         ...(this.fireAnswers && {
           speedY: { onEmit: () => (-9 + Math.random() * 5) * (1 + answer.steam * FIRE_ANSWER_LOOK.steamRise) },
@@ -2069,6 +2073,8 @@ export class WorldScene extends Phaser.Scene {
       glow,
       light,
       stage: 'out',
+      smokeOutAt: -Infinity,
+      smokeWetAge: 0,
       baseDepth: depth,
       baseX: 0,
       baseY: 0,
@@ -2343,17 +2349,34 @@ export class WorldScene extends Phaser.Scene {
       }
       f.pop?.setDepth(night ? over + 0.95 : f.baseDepth + 0.03);
       if (f.smoke) {
-        f.smoke.emitting = stage === 'full' || stage === 'steady' || stage === 'low';
+        if (stage !== 'out' || !this.fireAnswers || !RICH.motion) {
+          f.smoke.emitting = RICH.motion && stage !== 'out' && (this.fireAnswers || stage !== 'embers');
+        }
         f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
       }
-      if (stage === 'out' && f.stage !== 'out') {
-        fireAnswer(f.answer, 'out', 0, 0, 0, 0);
-        f.answerAt = f.fedAt = -Infinity;
+      if (stage === 'out') {
+        const outAt = fireOf(shownOf(s), id)?.until ?? -Infinity;
+        if (outAt !== f.smokeOutAt) {
+          f.smokeOutAt = outAt;
+          f.smokeWetAge = 0;
+          if (f.stage === 'out') f.answerAt = -Infinity;
+        }
+        if (f.stage !== 'out') {
+          const age = this.fireAnswers && RICH.motion ? s.tick - outAt : Infinity;
+          fireAnswer(f.answer, 'out', 0, 0, 0, 0, age);
+          f.fedAt = -Infinity;
+        }
       } else if (f.fedAt !== -Infinity) {
         const burn = fireOf(shownOf(s), id);
         // A kindle can replace a fed fire before the busy action delivers its event.
         if (burn && burn.until - burn.lit === logMsOf(this.b, shownOf(s), id)) f.answerAt = f.fedAt = -Infinity;
       }
+      if (this.fireAnswers && (stage !== f.stage || stage === 'out')) {
+        const thread = stage === 'embers' || stage === 'out';
+        f.air[0].rate.every = thread ? FIRE_ANSWER_LOOK.threadEveryMs : FIRE_SMOKE_EVERY;
+        if (f.smoke) f.smoke.frequency = thread ? FIRE_ANSWER_LOOK.threadEveryMs : CLASSIC_FIRE_SMOKE_EVERY;
+      }
+      if (stage !== 'out') f.smokeOutAt = -Infinity;
       f.stage = stage;
     }
     this.firesShown = true;
@@ -3592,8 +3615,11 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ session
 
-  private resetFireAnswerClocks(): void {
-    for (const f of this.fires.values()) f.answerAt = f.fedAt = -Infinity;
+  private resetFireAnswerClocks(resuming = false): void {
+    for (const f of this.fires.values()) {
+      if (!resuming || f.stage !== 'out') f.answerAt = f.fedAt = -Infinity;
+      if (!resuming) f.smokeOutAt = -Infinity;
+    }
     for (const camp of this.campFireAir.values()) camp.answerAt = -Infinity;
     this.fireAnswersPaused = false;
   }
@@ -4555,10 +4581,13 @@ export class WorldScene extends Phaser.Scene {
       const [smoke, ember, pop] = f.air;
       smoke.rate.cap = amb.fireSmoke;
       ember.rate.cap = emberCap;
-      smoke.emitting = ember.emitting = f.stage !== 'out' && f.stage !== 'embers';
+      const burning = f.stage !== 'out' && f.stage !== 'embers';
+      ember.emitting = burning;
+      smoke.emitting = burning;
       if (this.fireAnswers) {
         smoke.drift = f.answer.smokeLean;
         smoke.gain = f.answer.smokeAmount;
+        smoke.emitting = burning || smoke.gain > 0;
         smoke.steam = f.answer.steam;
         ember.gain = f.answer.embers;
       }
@@ -4568,7 +4597,8 @@ export class WorldScene extends Phaser.Scene {
       ember.rate.every = f.emberEvery;
       pop.burst.seq = f.popSeq;
       pop.burst.n = f.popN;
-      out.push(smoke, ember, pop);
+      if (f.stage !== 'out' || smoke.emitting) out.push(smoke);
+      out.push(ember, pop);
     }
     for (const id of this.campLit) {
       const fire = this.campFireAir.get(id);
@@ -4796,7 +4826,7 @@ export class WorldScene extends Phaser.Scene {
       for (const f of this.fires.values()) f.answer.hiss = 0;
       return;
     }
-    if (this.fireAnswersPaused) this.resetFireAnswerClocks();
+    if (this.fireAnswersPaused) this.resetFireAnswerClocks(true);
     const rain = this.rainOnFires();
     const seconds = time / 1000;
     const painted = app.painted;
@@ -4807,7 +4837,23 @@ export class WorldScene extends Phaser.Scene {
         f.smoke.setActive(near);
         if (!near) f.smoke.killAll();
       }
-      if (!near || f.stage === 'out') continue;
+      if (f.stage === 'out') {
+        const age = tick - f.smokeOutAt;
+        const elapsed = tick - f.answerAt;
+        // Only spend rain on a fire that still smokes. Keep the cooling it added when the sky clears.
+        if (age + f.smokeWetAge < FIRE_ANSWER_LOOK.smokeOutMs && rain > 0) {
+          const faster = FIRE_ANSWER_LOOK.smokeOutMs / FIRE_ANSWER_LOOK.smokeOutRainMs - 1;
+          f.smokeWetAge += Math.max(0, Math.min(age, elapsed)) * rain * faster;
+        }
+        if (f.answer.smokeAmount > 0 || age + f.smokeWetAge < FIRE_ANSWER_LOOK.smokeOutMs) {
+          const wind = near ? this.windAtFire(x, y, seconds) : 0;
+          fireAnswer(f.answer, 'out', wind, rain, Infinity, elapsed, age + f.smokeWetAge);
+          f.answerAt = tick;
+        }
+        if (!painted && f.smoke) f.smoke.emitting = f.answer.smokeAmount > 0;
+        continue;
+      }
+      if (!near) continue;
       const a = f.answer;
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;

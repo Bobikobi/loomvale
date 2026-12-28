@@ -28,6 +28,12 @@ export const FIRE_ANSWER_LOOK = {
   steamWidth: 0.3,
   // Proposal: rain takes up to a third of the plume's opacity.
   rainSmoke: 0.33,
+  // Proposal: the last embers leave a thread at 22% of the hot plume's gain, with a puff every 1.8 s.
+  threadSmoke: 0.22,
+  threadEveryMs: 1800,
+  // Proposal: after the fire goes out, the thread fades to nothing in 60 s dry or 4 s in full rain.
+  smokeOutMs: 60_000,
+  smokeOutRainMs: 4000,
   // Proposal: rain takes up to 65% of the embers' opacity.
   rainEmbers: 0.65,
   // Proposal (trial 2): a fed log makes the flame up to 60% taller and 25% wider.
@@ -77,14 +83,27 @@ function smooth(u: number): number {
 /** The gain of the rain's hiss on a fire that steams by `steam` (0 to 1): brought in between 0.4 and 0.6 of steam, so a shower never switches it on with a click. */
 export const hissOf = (steam: number): number => FIRE_ANSWER_LOOK.rainHiss * steam * smooth((steam - FIRE_ANSWER_LOOK.rainHissFrom) / 0.2);
 
-/** Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies both times. */
-export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
+/** The smoke's share at a stage, with the cooling time after burnout advanced faster by rain. */
+export function fireSmokeShare(stage: FireStage, sinceOut: number, rain: number): number {
+  const look = FIRE_ANSWER_LOOK;
+  const heat = stage === 'out' ? look.threadSmoke * smooth(1 - sinceOut / look.smokeOutMs) : stage === 'embers' ? look.threadSmoke : 1;
+  return heat * (1 - look.rainSmoke * rain);
+}
+
+/** Ease the previous reading into the next one in caller-owned storage. Wind is signed and rain is 0 to 1. The caller supplies cooling time for a fire that still smokes after going out. */
+export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number, sinceOut = Infinity): void {
+  const look = FIRE_ANSWER_LOOK;
+  const gust = Math.max(-1, Math.min(1, wind));
+  const wet = Math.max(0, Math.min(1, rain));
+  const step = Math.max(0, elapsed) / look.easeMs;
   if (stage === 'out') {
-    out.flameHeight = out.flameWidth = out.flare = out.hiss = out.flameLean = out.smokeAmount = out.smokeLean = out.embers = out.steam = out.lightStrength = 0;
+    out.flameHeight = out.flameWidth = out.flare = out.hiss = out.flameLean = out.embers = out.steam = out.lightStrength = 0;
+    const share = fireSmokeShare(stage, sinceOut, wet);
+    out.smokeAmount = share === 0 ? 0 : toward(out.smokeAmount, share, (1 + look.feedSmoke) * step);
+    out.smokeLean = share === 0 ? 0 : toward(out.smokeLean, gust * look.smokeLean, 2 * look.smokeLean * step);
     out.stage = 'out';
     return;
   }
-  const look = FIRE_ANSWER_LOOK;
   // the scene scales the flame by flameHeight over the stage's own height: a fire that burns down a stage keeps the weather's share it had, instead of the old stage's height eased
   // under the new divisor (a steady fire going low would flare 1.45 x and settle back over easeMs)
   if (out.stage !== stage) {
@@ -92,19 +111,16 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
     if (from > 0 && look.height[stage] > 0) out.flameHeight *= look.height[stage] / from;
     out.stage = stage;
   }
-  const gust = Math.max(-1, Math.min(1, wind));
-  const wet = Math.max(0, Math.min(1, rain));
   const flareTo = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs - look.feedHoldMs) / look.feedFallMs));
-  const step = Math.max(0, elapsed) / look.easeMs;
-  const plume = stage !== 'embers';
+  const sparks = stage !== 'embers';
   // a second log in the flare restarts the envelope: the reading follows it no faster than the rise's steepest slope, so the size never pops
   const flare = (out.flare = toward(out.flare, flareTo, (1.5 * Math.max(0, elapsed)) / look.feedRiseMs));
   out.flameHeight = toward(out.flameHeight, look.height[stage] * (1 - look.rainHeight * wet), step);
   out.flameWidth = toward(out.flameWidth, 1 - look.rainWidth * wet, step);
   out.flameLean = toward(out.flameLean, gust * look.flameLean, 2 * look.flameLean * step);
-  out.smokeAmount = toward(out.smokeAmount, plume ? (1 + look.feedSmoke * flare) * (1 - look.rainSmoke * wet) : 0, (1 + look.feedSmoke) * step);
-  out.smokeLean = toward(out.smokeLean, plume ? gust * look.smokeLean : 0, 2 * look.smokeLean * step);
-  out.embers = toward(out.embers, plume ? (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet) : 0, (1 + look.feedEmbers) * step);
+  out.smokeAmount = toward(out.smokeAmount, fireSmokeShare(stage, sinceOut, wet) * (sparks ? 1 + look.feedSmoke * flare : 1), (1 + look.feedSmoke) * step);
+  out.smokeLean = toward(out.smokeLean, gust * look.smokeLean, 2 * look.smokeLean * step);
+  out.embers = toward(out.embers, sparks ? (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet) : 0, (1 + look.feedEmbers) * step);
   out.steam = toward(out.steam, wet * look.steam[stage], step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
   out.hiss = hissOf(out.steam);
