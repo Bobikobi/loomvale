@@ -49,8 +49,9 @@ import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
-import { ShadeCopies, bladeShade, keepOut, maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { HerPerch, Perch } from './butterflies';
+import { FLOWER_PERCHES } from './flower-perches';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
@@ -141,10 +142,12 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
-/** the tallest bush and rock a butterfly sits on, art px */
-const PERCH_ART_H = { bush: 72, rock: 48 } as const;
-/** where one sits on her: her shoulder, art px over her soles and to the side */
-const PERCH_ON_HER = { up: 38, aside: 5 } as const;
+/** the bushes and rocks a butterfly sits on: the tallest, and the least of both that is no sliver of a bigger piece, art px */
+const PERCH_ART = { bush: 72, rock: 48, least: [20, 14] } as const;
+/** a flower's stem: how far under its blossom the ground is, art px */
+const PERCH_STEM = 8;
+/** where one sits on her: her shoulder, art px over her soles, and to the side when she is seen from the front or the back */
+const PERCH_ON_HER = { up: 34, aside: 9 } as const;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
@@ -5877,13 +5880,14 @@ export class PaintedMount {
   /** she as a perch, one for all frames: a butterfly on its way to her follows it */
   private readonly her: HerPerch = { x: 0, y: 0, ground: 0, facing: '', stillSince: 0 };
 
-  /** Where a butterfly may sit on this land, read once: the painted flower clumps, and the low bushes and rocks. */
+  /** Where a butterfly may sit on this land, read once: the flowers of its ground, and the low bushes and rocks. */
   private perchesOf(): Perch[] {
     const at = (ax: number, ay: number, foot: number): Perch => ({ x: this.x0 * T + ax / ART, y: this.y0 * T + ay / ART, ground: this.y0 * T + foot / ART });
-    const clumps = (this.bladesLoad?.data.keep ?? []).map((e) => keepOut(e)).filter((o) => o !== null);
+    const [w, h] = PERCH_ART.least;
+    const sits = (o: { kind: string; w: number; h: number }): boolean => o.w >= w && o.h >= h && ((o.kind === 'bush' && o.h <= PERCH_ART.bush) || (o.kind === 'rock' && o.h <= PERCH_ART.rock));
     return [
-      ...clumps.map((o) => at(o.x + o.w / 2, o.y + o.h * 0.4, o.y + o.h)),
-      ...this.scene.objects.filter((o) => !o.masspart && !o.river && ((o.kind === 'bush' && o.h <= PERCH_ART_H.bush) || (o.kind === 'rock' && o.h <= PERCH_ART_H.rock))).map((o) => at(o.x0 + o.w / 2, o.y0 + o.h * 0.35, o.fy + 1)),
+      ...(FLOWER_PERCHES[this.scene.id] ?? []).map(([x, y]) => at(x, y, y + PERCH_STEM)),
+      ...this.scene.objects.filter((o) => !o.masspart && !o.river && sits(o)).map((o) => at(o.x0 + o.w / 2, o.y0 + o.h * 0.35, o.fy + 1)),
     ];
   }
 
@@ -5892,10 +5896,11 @@ export class PaintedMount {
     const { player: p, stillSince, room, falling } = this.world;
     if (!p.visible || !this.session || room || falling || stillSince === undefined) return undefined;
     const [x, sole] = this.drawnSole(p);
-    this.her.x = x + PERCH_ON_HER.aside / ART;
+    const { facing } = this.session;
+    this.her.x = x + (facing === 'left' || facing === 'right' ? 0 : PERCH_ON_HER.aside) / ART;
     this.her.y = sole - PERCH_ON_HER.up / ART;
     this.her.ground = p.depth;
-    this.her.facing = this.session.facing;
+    this.her.facing = facing;
     this.her.stillSince = stillSince;
     return this.her;
   }

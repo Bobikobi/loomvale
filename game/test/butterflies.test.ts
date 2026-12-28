@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 import { BODY_MAX_SHARE, FIREFLY_DARKNESS } from '../src/air-core';
 import { Butterflies, BUTTERFLY, BUTTERFLY_FLIGHT, BUTTERFLY_FLUTTER, BUTTERFLY_HER, butterflyHour, type Butterfly, type ButterflyNow, type HerPerch, type Perch } from '../src/butterflies';
+import { FLOWER_PERCHES } from '../src/flower-perches';
 import { FIGURE_ART_H } from '../src/contact';
 import { seeded } from '../src/flicker';
 import { nightAt } from '../src/light';
@@ -163,5 +164,21 @@ describe('on her', () => {
     const h = her();
     const { landed } = run(60000, { cap: 6, her: h, at: (n) => { h.stillSince = n.time; } });
     expect(landed).toEqual([]);
+  });
+});
+
+/** the painted lands' size, tiles, and art px to a tile (scene.json) */
+const LANDS: Record<string, { cols: number; rows: number; cell: number }> = { 'valley-v1': { cols: 39, rows: 28, cell: 64 } };
+
+describe('the flowers one sits on', () => {
+  test('lie inside their land, each once and none within a butterfly of another', () => {
+    for (const [id, flowers] of Object.entries(FLOWER_PERCHES)) {
+      const { cols, rows, cell } = LANDS[id]!;
+      expect(flowers.length).toBeGreaterThan(20);
+      flowers.forEach(([x, y], i) => {
+        expect(x > 0 && x < cols * cell && y > 0 && y < rows * cell, `${id} ${x},${y}`).toBe(true);
+        for (const [ox, oy] of flowers.slice(i + 1)) expect(Math.hypot(x - ox, y - oy), `${x},${y} and ${ox},${oy}`).toBeGreaterThan(BUTTERFLY.side.cell[0]);
+      });
+    }
   });
 });
