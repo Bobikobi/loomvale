@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
+import { type Stands, groundAt } from '../../game/src/painted-stand';
 import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
@@ -27,6 +28,9 @@ import { CELL, SCENE } from './valley-overlap';
 
 export const SHELTER = `game/painted/${SCENE}.shelter.json`;
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
+/** each piece's id by its number, and the ground rows of the pieces drawn by their parts */
+const PIECES = `game/painted/${SCENE}.pieces.json`;
+const STAND = `game/painted/${SCENE}.stand.json`;
 const CROWNED = /^(?:oak|pine) /;
 /** The feet of the painting's stone faces are kept with the trunks', by this radius (painted-wild.ts shutTiles). */
 const FACE = 0.5;
@@ -129,13 +133,21 @@ export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers:
   return [...out].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
 }
 
-/** The roof seats of the drawing. The tile is the one under the point on the house's front row, so a bird comes down on it from the side it is seen from. */
-export function roofSeats(pieces: readonly Cover[]): RoofSeat[] {
+/**
+ * The roof seats of the drawing. The tile is the one under the point on the house's front row, so a bird comes down on it from the side it is seen from. A house of the stand file is drawn by its
+ * parts, each at its own ground row: where the part under the bird stands lower than the house's one foot row, the bird is drawn by that row, or the roof lies over its feet (house #162, 28.12).
+ */
+export function roofSeats(pieces: readonly Cover[], repo = REPO_ROOT): RoofSeat[] {
+  const ids = read<{ pieces: Record<string, string> }>(repo, PIECES).pieces;
+  const stands = read<Stands>(repo, STAND).pieces;
   return ROOFS.map(([who, x, y]) => {
     const house = pieces.find((p) => p.who === who);
     if (!house || !on(house, house.x + x, house.y + y + 4)) throw new Error(`${who} has no roof under (${x}, ${y}): the drawing changed, choose the seats of ROOFS again`);
     const top: Point = [house.x + x, house.y + y];
-    return { cell: [Math.floor(top[0] / CELL), Math.round(house.foot / CELL) - 1], top, foot: house.foot + 1, piece: who };
+    const stand = stands[ids[who.split('#')[1]!]!];
+    let foot = house.foot;
+    for (let py = y - 14; py <= y + 4; py++) for (let px = x - 8; px <= x + 8; px++) foot = Math.max(foot, house.y + (groundAt(stand, house.foot - house.y, px, py) ?? 0));
+    return { cell: [Math.floor(top[0] / CELL), Math.round(house.foot / CELL) - 1], top, foot: foot + 1, piece: who };
   });
 }
 
@@ -176,7 +188,7 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const covers = [...shapes.pieces.map(pieceCover), ...setCovers(b, repo)];
   let seats: RoofSeat[];
   try {
-    seats = roofSeats(shapes.pieces.map(pieceCover));
+    seats = roofSeats(shapes.pieces.map(pieceCover), repo);
   } catch (e) {
     return [{ file: SHELTER, where: 'roofs', level: 'error', message: (e as Error).message }];
   }
@@ -207,7 +219,7 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
   const pieces = shapes.pieces.map(pieceCover);
   const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
   const head = { format: 1, scene: SCENE, from: shapes.from };
-  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);
+  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces, repo).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);
   return trees.length;
 }
 

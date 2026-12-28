@@ -103,6 +103,8 @@ describe('the valley', () => {
     expect(shelterTrees(scene, shapes, [...shapes, ...setCovers(bundle)])).toEqual(kept.trees);
     expect(kept.trees.length).toBeGreaterThan(30);
     expect(roofSeats(shapes)).toEqual(kept.roofs);
+    // a roof drawn at a row lower than its house's one foot does not lie over the bird's feet (28.12)
+    expect(kept.roofs!.find((r) => r.piece === 'house #162')!.foot).toBe(622);
     expect(new Set(kept.roofs!.map((r) => r.cell.join())).size).toBe(kept.roofs!.length);
   });
 
