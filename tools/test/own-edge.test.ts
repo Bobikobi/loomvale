@@ -1,5 +1,6 @@
 // The thin edge of the things on the ground (the owner's pick of 28.12, record hub:object-lines-1227:edge): made by the bundle on the copies, refused by the check when dark or thick.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
@@ -66,8 +67,9 @@ describe('the thin edge', () => {
     const s = core['props/jar_shelf']!;
     const inked = edgePixels(png, s.w, s.h).filter((p) => isInk(png, p));
     ownEdge(png, s.w, s.h);
-    const blue = inked.filter((p) => png.data[p * 4 + 2]! > png.data[p * 4]!);
-    expect(blue.length / inked.length).toBeLessThan(0.05);
+    // the trial made the ink deeper than the line the colour of its rim: half the ink's own light
+    const ink = 0x1b + 0x1a + 0x2e;
+    expect(inked.filter((p) => light(png.data, p) <= ink / 2 + 2).length).toBe(0);
   });
 
   it('animals, flames, things of the air, figures, tiles and clips keep what they have', () => {
@@ -78,9 +80,17 @@ describe('the thin edge', () => {
     for (const n of ['props/campfire_lit', 'props/tree_oak', 'items/satchel', 'items/torch']) expect(wearsOwnEdge(n, rich), n).toBe(true);
   });
 
-  it('the check names a prop whose line the bundle cannot mend', () => {
-    const kit = (dir: string, file: string): Assembled => ({ kits: { t: { dir, rel: 'content/kit/t', sprites: { 'props/x': { file, w: core['items/satchel']!.w, h: core['items/satchel']!.h, frames: 1, density: 4 } } } } }) as unknown as Assembled;
-    expect(checkOwnEdge(kit(join(KITS, 'core'), core['items/satchel']!.file))).toEqual([]);
+  it('the check names a prop whose line the bundle cannot mend, and passes the same prop in ink', () => {
+    const s = core['items/satchel']!;
+    const dir = mkdtempSync(join(tmpdir(), 'own-edge-'));
+    const at = (file: string): Assembled => ({ kits: { t: { dir, rel: 'content/kit/t', sprites: { 'props/x': { file, w: s.w, h: s.h, frames: 1, density: 4 } } } } }) as unknown as Assembled;
+    const png = load('items/satchel');
+    writeFileSync(join(dir, 'ink.png'), PNG.sync.write(png));
+    for (const p of edgePixels(png, s.w, s.h)) png.data.set([16, 16, 24], p * 4);
+    writeFileSync(join(dir, 'other.png'), PNG.sync.write(png));
+    expect(checkOwnEdge(at('ink.png'))).toEqual([]);
+    expect(checkOwnEdge(at('other.png')).map((i) => [i.level, i.where])).toEqual([['error', 'art.edge.t:props/x']]);
+    rmSync(dir, { recursive: true });
   });
 });
 
