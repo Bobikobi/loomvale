@@ -10,6 +10,76 @@
    "call": "a cut, not a bottom: a small stone is sliced; the small bake makes it whole on one side and takes this row out (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
   },
+  "0dc55a249c80:top": {
+   "run": [
+    12,
+    1357,
+    1370,
+    668
+   ],
+   "call": "its own edge: the top stone of the round wall",
+   "date": "2026-12-28"
+  },
+  "0dd395507a18:left": {
+   "run": [
+    12,
+    1495,
+    1506,
+    1785
+   ],
+   "call": "its own edge: the wall's inner stones",
+   "date": "2026-12-28"
+  },
+  "0dd395507a18:right": {
+   "run": [
+    23,
+    1455,
+    1484,
+    1791
+   ],
+   "call": "its own edge: the wall's outer stones",
+   "date": "2026-12-28"
+  },
+  "0dd395507a18:top": {
+   "run": [
+    21,
+    1726,
+    1749,
+    1427
+   ],
+   "call": "its own edge: the end of the fallen beam",
+   "date": "2026-12-28"
+  },
+  "30c52d920e71:right": {
+   "run": [
+    17,
+    844,
+    862,
+    1418
+   ],
+   "call": "its own edge: the heap's last stones",
+   "date": "2026-12-28"
+  },
+  "30c52d920e71:top": {
+   "run": [
+    19,
+    1314,
+    1332,
+    790
+   ],
+   "call": "its own edge: the low block behind the column",
+   "date": "2026-12-28"
+  },
+  "30dfe5be2c76:top": {
+   "run": [
+    12,
+    41,
+    56,
+    1022
+   ],
+   "call": "a cut, not an edge: a bush is parted across its middle from the oak's piece",
+   "date": "2026-12-28"
+  },
   "37b386b58bac": {
    "run": [
     17,
@@ -19,6 +89,16 @@
    ],
    "call": "its own bottom: the lower face of the column's plinth (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
+  },
+  "37b386b58bac:left": {
+   "run": [
+    19,
+    629,
+    650,
+    1640
+   ],
+   "call": "its own edge: the column's plinth",
+   "date": "2026-12-28"
   },
   "3d48bf49e914": {
    "run": [
@@ -50,6 +130,36 @@
    "call": "its own bottom: the wall's lowest course, behind the flowers (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
   },
+  "4a67b79f5b95:left": {
+   "run": [
+    22,
+    483,
+    510,
+    1594
+   ],
+   "call": "a cut, not an edge: the long wall is parted from the arch's wall in an upright line; goes with the arch's mend",
+   "date": "2026-12-28"
+  },
+  "4ccd47cacfe1:right": {
+   "run": [
+    29,
+    711,
+    746,
+    1269
+   ],
+   "call": "its own edge: the round wall's outer stones",
+   "date": "2026-12-28"
+  },
+  "4ccd47cacfe1:top": {
+   "run": [
+    15,
+    1247,
+    1261,
+    692
+   ],
+   "call": "its own edge: the round wall's upper stones",
+   "date": "2026-12-28"
+  },
   "5d737cf269c2": {
    "run": [
     19,
@@ -59,6 +169,46 @@
    ],
    "call": "its own bottom: the foot of the standing post (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
+  },
+  "5d737cf269c2:right": {
+   "run": [
+    64,
+    483,
+    549,
+    1593
+   ],
+   "call": "a cut, not an edge: the flowers by the arch pillar end in an upright line, seen by lamplight; the arch's own mend takes this row out",
+   "date": "2026-12-28"
+  },
+  "5d737cf269c2:top": {
+   "run": [
+    28,
+    1594,
+    1621,
+    550
+   ],
+   "call": "a cut, not an edge: the same flowers, the step in their cut; goes with it",
+   "date": "2026-12-28"
+  },
+  "61cdf0a31e5b:left": {
+   "run": [
+    19,
+    602,
+    624,
+    1252
+   ],
+   "call": "a cut, not an edge: a standing column is parted lengthwise between two pieces",
+   "date": "2026-12-28"
+  },
+  "61cdf0a31e5b:right": {
+   "run": [
+    25,
+    575,
+    604,
+    1299
+   ],
+   "call": "a cut, not an edge: the shade under a fallen block ends in an upright line",
+   "date": "2026-12-28"
   },
   "64f30154408a": {
    "run": [
@@ -70,6 +220,26 @@
    "call": "its own bottom: the bottoms of the rubble's own stones (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
   },
+  "64f30154408a:left": {
+   "run": [
+    37,
+    758,
+    794,
+    1567
+   ],
+   "call": "its own edge: the column's shaft",
+   "date": "2026-12-28"
+  },
+  "64f30154408a:top": {
+   "run": [
+    42,
+    1593,
+    1637,
+    740
+   ],
+   "call": "its own edge: the fallen block's upper edge",
+   "date": "2026-12-28"
+  },
   "66e2d0f99684": {
    "run": [
     20,
@@ -79,6 +249,26 @@
    ],
    "call": "a cut, not a bottom: a bush at the wall's foot; the plants' bake mends it and takes this row out (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
+  },
+  "66e2d0f99684:right": {
+   "run": [
+    12,
+    593,
+    604,
+    1180
+   ],
+   "call": "a cut, not an edge: a strip of grass beside the pillar's foot",
+   "date": "2026-12-28"
+  },
+  "6a15227aab4d:right": {
+   "run": [
+    55,
+    170,
+    227,
+    891
+   ],
+   "call": "a cut, not an edge: a strip of grass along the house's wall; goes with the redrawn town",
+   "date": "2026-12-28"
   },
   "80c8b0ee52b2": {
    "run": [
@@ -90,6 +280,16 @@
    "call": "its own bottom: the well's lowest ring of stones (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
   },
+  "80c8b0ee52b2:right": {
+   "run": [
+    13,
+    1185,
+    1200,
+    1907
+   ],
+   "call": "its own edge: the roof's ridge and the post behind it",
+   "date": "2026-12-28"
+  },
   "982acae19a37": {
    "run": [
     14,
@@ -100,6 +300,76 @@
    "call": "its own bottom: the wall's lowest course (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
   },
+  "982acae19a37:right": {
+   "run": [
+    13,
+    550,
+    565,
+    1654
+   ],
+   "call": "a cut, not an edge: the same leaves, their right side",
+   "date": "2026-12-28"
+  },
+  "982acae19a37:top": {
+   "run": [
+    12,
+    1620,
+    1634,
+    550
+   ],
+   "call": "a cut, not an edge: loose leaves of the flower bed end in a level line",
+   "date": "2026-12-28"
+  },
+  "a10c0da12af2:left": {
+   "run": [
+    66,
+    482,
+    549,
+    1728
+   ],
+   "call": "a cut, not an edge: the flowers under the long wall end in an upright line",
+   "date": "2026-12-28"
+  },
+  "a10c0da12af2:right": {
+   "run": [
+    25,
+    505,
+    529,
+    1792
+   ],
+   "call": "a cut, not an edge: a strip of grass beside the end pillar",
+   "date": "2026-12-28"
+  },
+  "a10c0da12af2:top": {
+   "run": [
+    23,
+    1703,
+    1727,
+    550
+   ],
+   "call": "a cut, not an edge: the same flowers, the step in their cut",
+   "date": "2026-12-28"
+  },
+  "a5a5dbd63ac4:left": {
+   "run": [
+    16,
+    37,
+    52,
+    905
+   ],
+   "call": "a cut, not an edge: a grey stone behind the stall is sliced; goes with the redrawn town",
+   "date": "2026-12-28"
+  },
+  "a7d128923c96:left": {
+   "run": [
+    14,
+    1063,
+    1080,
+    1926
+   ],
+   "call": "its own edge: the barrel's staves",
+   "date": "2026-12-28"
+  },
   "ad015250f751": {
    "run": [
     14,
@@ -109,6 +379,26 @@
    ],
    "call": "its own bottom: the lower face of the arch pillar's plinth (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
+  },
+  "af6a9f77d0ff:right": {
+   "run": [
+    24,
+    1760,
+    1783,
+    1916
+   ],
+   "call": "a cut, not an edge: a bush ends in an upright line through the grass",
+   "date": "2026-12-28"
+  },
+  "b5b8ce43d13b:left": {
+   "run": [
+    12,
+    1481,
+    1496,
+    793
+   ],
+   "call": "its own edge: the step of the terrace wall",
+   "date": "2026-12-28"
   },
   "c5cffaa0109c": {
    "run": [
@@ -129,6 +419,16 @@
    ],
    "call": "its own bottom: the bottoms of the rubble's own stones (ruling:2026-12-22:6456575cfb)",
    "date": "2026-12-22"
+  },
+  "e7115ae5842c:left": {
+   "run": [
+    16,
+    566,
+    581,
+    1420
+   ],
+   "call": "its own edge: the end of the fallen beam and the stone under it",
+   "date": "2026-12-28"
   }
  }
 }
