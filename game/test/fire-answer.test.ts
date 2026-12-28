@@ -550,10 +550,31 @@ describe('the scene’s fire response', () => {
     expect(dry).toBeGreaterThan(0);
     world.rainNow = 1;
     expect(step(20000)?.gain).toBe(dry);
+    for (let tick = 20200; tick < 21000; tick += 200) step(tick);
     expect(step(21000)?.gain).toBeLessThan(dry);
+    for (let tick = 21200; tick < 24000; tick += 200) step(tick);
     expect(step(24000)).toBeUndefined();
     world.rainNow = 0;
     expect(step(25000)).toBeUndefined();
+  });
+
+  it('a rain just begun does not take a thread at once in a loaded game, and takes it in a few seconds', () => {
+    const { world, step } = coolingFire();
+    world.rainNow = 1;
+    expect(step(20000)?.gain).toBeGreaterThan(0);
+    for (let tick = 20200; tick < 24000; tick += 200) step(tick);
+    expect(step(24000)).toBeUndefined();
+  });
+
+  it('a fire lit again while its thread rises has its whole flame and light at once', () => {
+    const { fire, session, step } = coolingFire();
+    step(12000);
+    expect(step(12016)?.gain).toBeGreaterThan(0);
+    session.state.player.fires[hearth] = { lit: 12016, until: 22016 };
+    step(12032);
+    expect(fire.stage).not.toBe('out');
+    expect(fire.answer.flameHeight).toBe(FIRE_ANSWER_LOOK.height[fire.stage as 'full']);
+    expect(fire.answer.lightStrength).toBe(1);
   });
 
   it('uses the saved expiry on entry and restores the burning smoke after relighting', () => {

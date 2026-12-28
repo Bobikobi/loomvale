@@ -427,6 +427,8 @@ const STAGE_LOOK: Record<FireStage, { alpha: number; tint?: number }> = {
 type Standing = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 const CLASSIC_FIRE_SMOKE_EVERY = 900;
+/** The longest step of rain one reading of a smoking fire is charged with. */
+const RAIN_STEP_MS = 250;
 
 /** A sprite stepping through its frames on its own clock: sway, flicker, flames. */
 interface Cycle {
@@ -2376,7 +2378,11 @@ export class WorldScene extends Phaser.Scene {
         f.air[0].rate.every = thread ? FIRE_ANSWER_LOOK.threadEveryMs : FIRE_SMOKE_EVERY;
         if (f.smoke) f.smoke.frequency = thread ? FIRE_ANSWER_LOOK.threadEveryMs : CLASSIC_FIRE_SMOKE_EVERY;
       }
-      if (stage !== 'out') f.smokeOutAt = -Infinity;
+      if (stage !== 'out') {
+        f.smokeOutAt = -Infinity;
+        // a fire lit again while its thread still rose takes its flame and light at once, as one lit later does: they do not climb from nothing under its own rise
+        if (f.stage === 'out') f.answerAt = -Infinity;
+      }
       f.stage = stage;
     }
     this.firesShown = true;
@@ -4843,7 +4849,8 @@ export class WorldScene extends Phaser.Scene {
         // Only spend rain on a fire that still smokes. Keep the cooling it added when the sky clears.
         if (age + f.smokeWetAge < FIRE_ANSWER_LOOK.smokeOutMs && rain > 0) {
           const faster = FIRE_ANSWER_LOOK.smokeOutMs / FIRE_ANSWER_LOOK.smokeOutRainMs - 1;
-          f.smokeWetAge += Math.max(0, Math.min(age, elapsed)) * rain * faster;
+          // by the frame, never a whole gap: how long it rained before this reading (a loaded game, a visit indoors) is not known
+          f.smokeWetAge += Math.max(0, Math.min(age, elapsed, RAIN_STEP_MS)) * rain * faster;
         }
         if (f.answer.smokeAmount > 0 || age + f.smokeWetAge < FIRE_ANSWER_LOOK.smokeOutMs) {
           const wind = near ? this.windAtFire(x, y, seconds) : 0;
