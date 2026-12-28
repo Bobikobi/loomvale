@@ -390,7 +390,7 @@ ${DARK}
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
-    float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722))) * stone;
+    float wl = stone * (1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722))));
     if (wl > 0.0) {
       vec3 sum = vec3(0.0);
       float band = 1.0;
