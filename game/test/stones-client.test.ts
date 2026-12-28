@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, type Tile, newState, step, throwFlight } from '@game/kernel';
 import type { Facing, GameSession } from '../src/session-surface';
-import { THROW_AIM_TILES, type Facing8, throwAim } from '../src/walking';
+import { FACE_DISC_RADIUS, THROW_AIM_TILES, type Facing8, throwAim } from '../src/walking';
 import { HEAP_SCALE, SMALL_STONE_SCALE, STONE_SCALE, drawnCount, pileLayout, pileLook, stoneMotion } from '../src/stone-art';
 import * as stone from '../src/throw-charge';
 import { hearing } from '../src/audio/heard';
@@ -231,15 +231,16 @@ describe('what the thrown stone sounds like', () => {
     expect(stop({ ...throwAt, touch: [1, 1] }, [4, 2], 2, 0)).toBeUndefined();
   });
 
-  test('a drawn trunk and rock give the blocked tile its material', () => {
-    const surface = Reflect.get(stone, 'stoneStopSurface');
-    expect(surface).toBeTypeOf('function');
+  test('a drawn foot gives its material to the tile it is drawn in, and to no other', () => {
+    // tile (0, 1) is rows 64 to 127: a trunk's foot drawn in its upper half, a rock's in tile (1, 1), the lip of a stone face in tile (2, 1)
     const discs = landDiscs(0, 0)({
       format: 'loomvale-painted-blocks/1', scene: 'valley-v1',
-      lines: [{ id: 'rock', kind: 'rock', height: 60, pts: [[96, 64], [112, 64]] }],
-    }, [{}, () => [[32, 64, 12]]]);
-    expect(surface([0, 0], [0, 1], discs)).toBe('wood');
-    expect(surface([1, 0], [1, 1], discs)).toBe('stone');
-    expect(surface([3, 0], [3, 1], discs)).toBeUndefined();
+      lines: [{ id: 'rock', kind: 'rock', height: 60, pts: [[84, 80], [108, 80]] }],
+    }, [{}, () => [[32, 80, 12], [160, 80, FACE_DISC_RADIUS]]]);
+    expect(stone.stoneStopSurface([0, 1], [0, 2], discs)).toBe('wood');
+    expect(stone.stoneStopSurface([1, 1], [1, 2], discs)).toBe('stone');
+    expect(stone.stoneStopSurface([2, 1], [2, 2], discs)).toBe('stone');
+    expect(stone.stoneStopSurface([3, 1], [3, 2], discs)).toBeUndefined();
+    for (const x of [0, 1, 2]) expect(stone.stoneStopSurface([x, 0], [x, 1], discs)).toBeUndefined();
   });
 });

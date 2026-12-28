@@ -8526,9 +8526,9 @@ export class WorldScene extends Phaser.Scene {
     if (!ground) return;
     const tile = key(x, y);
     const nodeId = this.nodeAt.get(tile);
-    const tool = nodeId === undefined ? undefined : resourceOf(this.b, nodeId)?.tool;
-    if (tool === 'axe') return 'wood';
-    if (tool === 'pick' || (ground.solid && ground.tag === 'ruin')) return 'stone';
+    const node = nodeId === undefined ? undefined : resourceOf(this.b, nodeId);
+    if (node?.tool === 'axe') return 'wood';
+    if (node?.tool === 'pick' || node?.work === 'mine' || (ground.solid && ground.tag === 'ruin')) return 'stone';
     return this.impactProps.get(tile) ?? stoneStopSurface(stop, thrown.touch, this.landingGround(s).discs);
   }
 

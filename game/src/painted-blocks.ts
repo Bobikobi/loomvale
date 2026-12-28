@@ -5,7 +5,7 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
-import { ART_PX, type Disc, FOOT_DRAWN, trunkDiscsOf } from './walking';
+import { ART_PX, type Disc, FACE_DISC_RADIUS, FOOT_DRAWN, trunkDiscsOf } from './walking';
 
 export interface BlockLine {
   id: string;
@@ -91,8 +91,8 @@ function marks(line: BlockLine, y0: number): Pick<Disc, 'flat' | 'ground' | 'hig
   };
 }
 
-/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. */
-const trunkRow = (d: Disc): Pick<Disc, 'front' | 'material'> => ({ front: d.y + FOOT_DRAWN + 1, material: 'wood' });
+/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. The lip of a stone face stands in the same list, by its radius. */
+const trunkRow = (d: Disc): Pick<Disc, 'front' | 'material'> => ({ front: d.y + FOOT_DRAWN + 1, material: d.r === FACE_DISC_RADIUS ? 'stone' : 'wood' });
 
 /**
  * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made

@@ -6,7 +6,7 @@ import { type Bundle, type PublicState, type Tile, FULL_POWER, chargePower, flig
 import type { DistanceId } from './audio/distance';
 import type { SfxId } from './audio/sfx';
 import type { StoneSize } from './stone-art';
-import { ART_PX, type Disc } from './walking';
+import { ART_PX, type Disc, FOOT_DRAWN } from './walking';
 
 /** What a hold of `heldMs` whole game milliseconds has charged to. */
 export interface Charge {
@@ -128,15 +128,16 @@ export function stoneStop({ from, touch }: { from: Tile; touch: Tile }, aim: rea
   if (next && (next[0] - from[0]) ** 2 + (next[1] - from[1]) ** 2 <= range ** 2) return next;
 }
 
-/** The closest drawn foot in the tile that stopped the throw, if its material is known. */
+/** The closest drawn foot in the tile that stopped the throw, if its material is known. A disc is kept where the body's point stands, so its drawn foot is FOOT_DRAWN under it. */
 export function stoneStopSurface([x, y]: Tile, touch: Tile, discs: readonly Disc[]): ImpactSurface | undefined {
   let nearest = Infinity;
   let surface: ImpactSurface | undefined;
   for (const d of discs) {
     const dx = d.x - Math.max(x * ART_PX, Math.min(d.x, (x + 1) * ART_PX));
-    const dy = d.y - Math.max(y * ART_PX, Math.min(d.y, (y + 1) * ART_PX));
+    const foot = d.y + FOOT_DRAWN;
+    const dy = foot - Math.max(y * ART_PX, Math.min(foot, (y + 1) * ART_PX));
     if (dx ** 2 + dy ** 2 > d.r ** 2) continue;
-    const distance = (d.x - (touch[0] + 0.5) * ART_PX) ** 2 + (d.y - (touch[1] + 0.5) * ART_PX) ** 2;
+    const distance = (d.x - (touch[0] + 0.5) * ART_PX) ** 2 + (foot - (touch[1] + 0.5) * ART_PX) ** 2;
     if (distance >= nearest) continue;
     nearest = distance;
     surface = d.material;
