@@ -11022,7 +11022,7 @@
             97
           ]
         },
-        "scale": 0.18
+        "scale": 0.16
       },
       "creatures/crow_idle_left": {
         "file": "creatures/crow_idle_left.png",
@@ -11247,7 +11247,7 @@
           "frame_ms": 150,
           "lead": 2,
           "anchor": [
-            66,
+            65,
             110
           ],
           "fit_permille": 470,
@@ -12798,7 +12798,7 @@
           "lead": 2,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
