@@ -194,10 +194,9 @@ export class RoomAir {
   /** `screen`: Phaser's own SCREEN blend mode: the haze lifts what is dark, hardly what is lit, and nothing past white. `sheetKey`: the house's own texture. */
   static make(scene: Phaser.Scene, d: RoomSheet, sheetKey: string, hazes: readonly RoomHaze[], reach: number, box: RoomBox, screen: number): RoomAir | undefined {
     const key = `room-air:${d.id}`;
-    const spare = d.pot?.spare.map(([x, y, rx, ry]) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px, rx / d.px, ry / d.px] as const) ?? [];
+    const spare = d.pot?.spare.map(([x, y, rx, ry, own]) => [(x - d.inside[0]) / d.px, (y - d.inside[1]) / d.px, rx / d.px, ry / d.px, own ?? d.pot?.keeps ?? 1] as const) ?? [];
     // the pot stands before most of the haze that is by it: it keeps so much of the night's own dark, and the steam passes over it
-    const keeps = d.pot?.keeps ?? 1;
-    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry]) => Math.min(k, 1 - keeps * near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
+    const kept = (x: number, y: number): number => spare.reduce((k, [cx, cy, rx, ry, keeps]) => Math.min(k, 1 - keeps * near((Math.hypot((x - cx) / rx, (y - cy) / ry) - 0.8) / 0.4)), 1);
     const boxes = hazes.map((h) => hazeBox(h, box));
     const made = picture(scene, key, [
       ...hazes.map((h, i): Piece => {

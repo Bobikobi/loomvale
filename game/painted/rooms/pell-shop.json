@@ -36,7 +36,7 @@
   "air": {"wide": 18, "up": 20, "down": 9, "lift": 4, "strength": 0.26, "of": [1, 0.6, 0.27]},
   "note": "the stove burns day and night"
  },
- "pot": {"at": [136, 114], "spare": [[136, 122, 14, 11], [189.5, 160, 19, 36]]},
+ "pot": {"at": [136, 114], "spare": [[136, 122, 14, 11], [189.5, 160, 19, 36], [152, 188.5, 7.5, 16, 0.5]]},
  "throws": [
   {"id": "grain_sack", "at": [60, 191], "wide": 26, "tall": 34, "most": 0.7},
   {"id": "potted_herb", "at": [34, 187], "wide": 24, "tall": 34, "most": 0.7},
