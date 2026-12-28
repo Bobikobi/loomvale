@@ -14,7 +14,7 @@
 import * as Phaser from 'phaser';
 
 import { GUST_WAVES } from './look';
-import { GRASS, GRASS_FS } from './grass-shader';
+import { GRASS, GRASS_FIELD_FS, GRASS_FS } from './grass-shader';
 
 /** One unit's meadow, written each frame by the scene (painted.ts stepGrass). */
 export interface MeadowUnit {
@@ -45,22 +45,24 @@ const ADDITION = {
 /** The units' table of the one handler, by the plate's texture. */
 export const meadowUnits = new Map<unknown, MeadowUnit>();
 
-/** Registers the handler with the renderer, once. False on a renderer without WebGL custom nodes: the meadow then holds still. */
-export function installMeadow(game: Phaser.Game): boolean {
+/** Registers the handler for this wind choice once, and returns its role. Without WebGL custom nodes the meadow holds still. */
+export function installMeadow(game: Phaser.Game, field: boolean): string | undefined {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
   const nodes = renderer.renderNodes as Manager | undefined;
-  if (!nodes || renderer.type !== Phaser.WEBGL) return false;
-  if ((nodes as unknown as { _nodeConstructors: Record<string, unknown> })._nodeConstructors['BatchHandlerMeadow'] !== undefined) return true;
+  if (!nodes || renderer.type !== Phaser.WEBGL) return;
+  const role = field ? 'BatchHandlerMeadowField' : 'BatchHandlerMeadow';
+  if ((nodes as unknown as { _nodeConstructors: Record<string, unknown> })._nodeConstructors[role] !== undefined) return role;
+  const addition = field ? { ...ADDITION, additions: { ...ADDITION.additions, fragmentHeader: GRASS_FIELD_FS } } : ADDITION;
   // the engine's classes are old-style and untyped here: the handler is the lit quad handler with two methods taken over
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const Base = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerQuad as any;
   nodes.addNodeConstructor(
-    'BatchHandlerMeadow',
+    role,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     class extends (Base as new (m: Manager, c?: unknown) => any) {
       cur?: MeadowUnit;
       constructor(manager: Manager) {
-        super(manager, { name: 'BatchHandlerMeadow', shaderName: 'MEADOW', shaderAdditions: [...Base.prototype.defaultConfig.shaderAdditions, ADDITION] });
+        super(manager, { name: role, shaderName: field ? 'MEADOW_FIELD' : 'MEADOW', shaderAdditions: [...Base.prototype.defaultConfig.shaderAdditions, addition] });
       }
       /** A batch holds one unit: when the unit changes, what is held is drawn first with its own numbers. */
       batch(ctx: unknown, glTexture: unknown, ...rest: unknown[]): void {
@@ -82,15 +84,17 @@ export function installMeadow(game: Phaser.Game): boolean {
         p.setUniform('uMask', 2);
         p.setUniform('uSize', u.size);
         p.setUniform('uAt', u.at);
-        p.setUniform('uTime', u.time);
         p.setUniform('uAmp', u.amp);
         p.setUniform('uFlip', u.flip);
-        p.setUniform('uWind', u.wind);
-        GUST_WAVES.forEach((w, i) => p.setUniform(`uWave${i}`, [...w]));
+        if (!field) {
+          p.setUniform('uTime', u.time);
+          p.setUniform('uWind', u.wind);
+          GUST_WAVES.forEach((w, i) => p.setUniform(`uWave${i}`, [...w]));
+        }
         p.setUniform('uFig', u.fig);
         p.setUniform('uBend', [GRASS.rx, GRASS.ry, u.bend, 0]);
       }
     } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,
   );
-  return true;
+  return role;
 }

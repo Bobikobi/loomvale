@@ -1,7 +1,7 @@
 /**
  * The valley's patches of deep grass, which hide a figure's feet (the owner's yes, 23.12: `decisions/2026-12-23-deep-grass-patches.md`; `?deepgrass=0` takes them out, `all` fills the whole meadow, a
- * measure's), and one trial, off unless the address asks: a wave of wind one can see roll over the meadow (`?grasswave=1`, `=rest` for gusts with a rest between them, or `=band` for broad gusts; `&grasstone=0.06`
- * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still; `&grasslean=0.6` scales how far the wind leans a thread, with the wave or without; `&grasspace=0.6` runs the threads' wind that much slower, wave, rest and own sway alike). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
+ * measure's), and one trial, off unless the address asks: a wave of wind one can see roll over the meadow (`?grasswave=1`, `=rest` for gusts with a rest between them, `=band` for broad gusts, or `=field` for smooth shear).
+ * `&grasstone=0.06` lets the blades lighten in the stepped trials; `&grassat=20` stops the wave at that second, `&grasslean=0.6` scales the wind's lean, and `&grasspace=0.6` slows the threads' wind. Pure: no Phaser, no browser.
  */
 import { GUST_WAVES } from './look';
 import { DEFAULT_WIND, TILE_PX, type Wind } from './wind';
@@ -19,7 +19,7 @@ export type Deep = 'off' | 'places' | 'all';
 
 export interface GrassTrial {
   deep: Deep;
-  wave?: { rest: number; tone: number; at?: number; band?: GrassBand };
+  wave?: { rest: number; tone: number; at?: number; band?: GrassBand; field?: true };
   /** the share of the wind's lean the threads keep, 0 to 1; absent, the whole of it */
   lean?: number;
   /** how fast the threads' wind runs, 0.1 to 1 of the clock; absent, the clock itself */
@@ -193,6 +193,8 @@ export const WAVE = { length: 205, period: 2.05, x: 0.914, y: 0.407, amp: 0.8, p
 export const WAVE_OWN = { lag: 0.15, sway: 0.12 } as const;
 /** from one gust to the next where they rest, s */
 export const WAVE_REST = 8;
+/** Horizontal art px per row above the root at the strongest point of the field wave. */
+const FIELD_LEAN = 0.08;
 
 /**
  * The three waves the shader sums, as rows of size, period and phase: one alone, or the same one with a neighbour on each side. The three go over the ground at one speed, so together they are a
@@ -229,20 +231,21 @@ export function bladeOwn(x: number, y: number): number {
   return n - Math.floor(n);
 }
 
-/** The rows and the blade's individual lag and sway, picked once per choice. In a band, row 1 varies the strength of row 0. */
+/** The rows and the blade's individual lag and sway, picked once per choice. In a band or field, row 1 varies the strength of row 0. */
 export function grassWindOf(trial: Pick<GrassTrial, 'wave' | 'pace'>) {
   const { wave } = trial;
   const band = wave?.band;
   const period = band ? band.length / band.speed : WAVE.period;
   const rows: ReturnType<typeof waveRows> = band
     ? [[BAND_LEAN.strength, period, 0], [BAND_LEAN.variation, period * BAND_LEAN.repeat, BAND_LEAN.phase], [0, period, 0]]
-    : wave ? waveRows(wave.rest) : GUST_WAVES;
+    : wave?.field ? [[FIELD_LEAN, WAVE.period, WAVE.phase], [0.5, WAVE_REST, 0], [0, WAVE.period, 0]]
+      : wave ? waveRows(wave.rest) : GUST_WAVES;
   return {
     rows, wave, pace: trial.pace ?? 1,
     speed: band?.speed ?? WAVE.length / WAVE.period,
     way: band ?? WAVE,
-    lag: band ? BAND_LEAN.lag : wave ? WAVE_OWN.lag : LEAN.lag,
-    sway: band ? BAND_LEAN.sway : wave ? WAVE_OWN.sway : LEAN.sway,
+    lag: band ? BAND_LEAN.lag : wave?.field ? 0 : wave ? WAVE_OWN.lag : LEAN.lag,
+    sway: band ? BAND_LEAN.sway : wave?.field ? 0 : wave ? WAVE_OWN.sway : LEAN.sway,
   };
 }
 
@@ -261,7 +264,7 @@ export function writeGrassWind(grass: ReturnType<typeof grassWindOf>, wind: Wind
   windNow.set([on ? wind.k : 0, t % 3600]);
 }
 
-/** Pure step at a blade's art position and own number, with the frame's shader uniforms shared by all blades. */
+/** Wind at a blade's root, from the draw's uniforms. The field returns art px per row above the root, the other modes a frame step. */
 export function grassLeanAt(time: number, trial: GrassTrial, wind = DEFAULT_WIND): (x: number, y: number, own: number) => number {
   const grass = grassWindOf(trial);
   const waves = new Float32Array(12);
@@ -278,6 +281,9 @@ export function grassLeanAt(time: number, trial: GrassTrial, wind = DEFAULT_WIND
   return (x, y, own) => {
     const first = angle(0, x, y, own);
     const second = angle(1, x, y, own);
+    if (trial.wave?.field) {
+      return waves[0]! * Math.sin(first) * (1 + Math.cos(second)) * waves[4]! * windNow[0]! * share;
+    }
     const signal = band
       ? (BAND_LEAN.rest + Math.max(0, Math.cos(first + band.warp * Math.sin(x * band.ripple))) * (waves[0]! + waves[4]! * Math.cos(second))) * windNow[0]!
       : (LEAN.rest + LEAN.gust * (waves[0]! * Math.sin(first) + waves[4]! * Math.sin(second) + waves[8]! * Math.sin(angle(2, x, y, own)))) * windNow[0]!;
@@ -287,7 +293,8 @@ export function grassLeanAt(time: number, trial: GrassTrial, wind = DEFAULT_WIND
 }
 
 const glsl = (n: number): string => Number.isInteger(n) ? n.toFixed(1) : String(n);
-const angleOf = (row: number): string => `uWave[${row}].y - dot(art, uWave[${row}].zw) - own * uOwn.${'xyz'[row]}`;
+const angleOf = (row: number, field = false): string =>
+  `uWave[${row}].y - dot(art, uWave[${row}].zw)${field ? '' : ` - own * uOwn.${'xyz'[row]}`}`;
 const ownSway = `sin((${OWN.rate} + own) * uWind.y + own * ${OWN.turn})`;
 
 function rowSignal(wave: GrassTrial['wave']): string {
@@ -306,12 +313,14 @@ function bandSignal(band: GrassBand): string {
 }
 
 export function threadLeanShader(maxBends: number, wave?: GrassTrial['wave']): string {
-  const lean = `float frame = animate(inFrame);
+  const field = wave?.field;
+  const lean = `${field ? 'float frame = inFrame.x;\nfloat shear;\nfloat bodyPush;' : 'float frame = animate(inFrame);'}
 {
   vec2 root = vec2(positionX, positionY);
-  vec2 art = (root - uLand.xy) * uLand.z;
+  vec2 art = (root - uLand.xy) * uLand.z;${field ? `
+  float signal = uWave[0].x * sin(${angleOf(0, true)}) * (1.0 + cos(${angleOf(1, true)})) * uWave[1].x * uWind.x;` : `
   float own = fract(sin(dot(floor(art), vec2(${OWN.x}, ${OWN.y}))) * ${OWN.hash});
-${wave?.band ? bandSignal(wave.band) : rowSignal(wave)}
+${wave?.band ? bandSignal(wave.band) : rowSignal(wave)}`}
   float push = 0.0;
   for (int i = 0; i < ${maxBends}; i++) {
     vec4 b = uBend[i];
@@ -322,10 +331,10 @@ ${wave?.band ? bandSignal(wave.band) : rowSignal(wave)}
     float to = (d.x >= 0.0 ? 2.0 : -2.0) * min(1.0, q * 1.5) * b.z;
     if (abs(to) > abs(push)) push = to;
   }
-  frame += floor(clamp(${glsl(LEAN.steps)} * signal + push, -${glsl(LEAN.steps)}, ${glsl(LEAN.steps)}) + ${LEAN.round});
+  ${field ? 'shear = signal;\n  bodyPush = push;' : `frame += floor(clamp(${glsl(LEAN.steps)} * signal + push, -${glsl(LEAN.steps)}, ${glsl(LEAN.steps)}) + ${LEAN.round});`}
 }`;
 
-  if (!wave) return lean;
+  if (!wave || field) return lean;
   return lean
     .replace('float frame = animate(inFrame);', 'float frame = animate(inFrame);\nfloat front = 0.0;')
     .replace('  float push = 0.0;', '  front = g * uWind.x;\n  float push = 0.0;');
@@ -344,6 +353,14 @@ export function grassTrialOf(search: string): GrassTrial {
     deep: d === '0' ? 'off' : d === 'all' ? 'all' : 'places',
     ...(Number.isFinite(lean) ? { lean: Math.max(0, Math.min(1, lean)) } : {}),
     ...(Number.isFinite(pace) ? { pace: Math.max(0.1, Math.min(1, pace)) } : {}),
-    ...(w === '1' || w === 'rest' || w === 'band' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, ...(w === 'band' ? { band: BAND } : {}), tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0, ...(Number.isFinite(at) ? { at } : {}) } } : {}),
+    ...(w === '1' || w === 'rest' || w === 'band' || w === 'field' ? {
+      wave: {
+        rest: w === 'rest' ? WAVE_REST : 0,
+        ...(w === 'band' ? { band: BAND } : {}),
+        ...(w === 'field' ? { field: true as const } : {}),
+        tone: w !== 'field' && Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0,
+        ...(Number.isFinite(at) ? { at } : {}),
+      },
+    } : {}),
   };
 }

@@ -286,6 +286,12 @@ void main ()`;
 
 const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
 
+// Apply the shear after the engine's pixel snapping, around the centre of the bottom texel row.
+const VERT_SHEAR = `float rows = height - 1.0;
+float tip = clamp(shear * rows + bodyPush, -${LEAN}.0, ${LEAN}.0);
+float fromRoot = -y * height - 0.5;
+position.xy += viewMatrix[0].xy * (scaleX * tip * fromRoot / rows);`;
+
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 {
   vec2 root = vec2(positionX, positionY);
@@ -450,6 +456,15 @@ export class PaintedThreads {
     this.y = y;
     this.land.set([x, y, this.art]);
     if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !whole(threadSheet(world.textures))) return false;
+    const atlas = world.textures.get(THREADS_KEY);
+    const filter = this.host.wave?.field ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST;
+    if (atlas.source[0]?.scaleMode !== filter) {
+      if (this.host.wave?.field) {
+        const edge = Phaser.Textures.WrapMode.CLAMP_TO_EDGE;
+        atlas.setWrap(edge, edge);
+      }
+      atlas.setFilter(filter);
+    }
     // a layer is made and patched once here, so an engine that cannot says so while the blades are still on
     this.discard(this.sheet(1, GROUND_DEPTH));
     return true;
@@ -513,7 +528,8 @@ export class PaintedThreads {
       vs = vs.replace(from, to);
     };
     const wave = this.host.wave;
-    swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
+    const steppedWave = wave && !wave.field;
+    swap('void main ()', steppedWave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
     swap('float frame = animate(inFrame);', threadLeanShader(MAX_BENDS, wave));
     // the steady lean, the gust and each thread's own sway; the bend away from a walker stays whole
     const share = this.host.lean;
@@ -521,9 +537,9 @@ export class PaintedThreads {
       swap('void main ()', 'uniform float uLean;\nvoid main ()');
       swap('  float push = 0.0;', '  signal *= uLean;\n  float push = 0.0;');
     }
-    if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
-    swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
-    node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
+    if (steppedWave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
+    swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', wave?.field ? `${VERT_SHEAR}\n${VERT_CUT}` : VERT_CUT);
+    node.programManager.setBaseShader(wave?.field ? 'SpriteGPULayerThreadsField' : 'SpriteGPULayerThreads', vs, base.fragmentShader);
     const setup = node.setupUniforms;
     node.setupUniforms = (context: unknown): void => {
       setup.call(node, context);
@@ -534,10 +550,10 @@ export class PaintedThreads {
       p.setUniform('uMover[0]', out.movers);
       p.setUniform('uMark[0]', out.marks);
       p.setUniform('uWave[0]', this.waves);
-      p.setUniform('uOwn', this.own);
+      if (!wave?.field) p.setUniform('uOwn', this.own);
       p.setUniform('uLand', this.land);
       p.setUniform('uWind', this.windNow);
-      if (wave) p.setUniform('uOwnWave', this.ownWave);
+      if (steppedWave) p.setUniform('uOwnWave', this.ownWave);
       if (share !== undefined) p.setUniform('uLean', share);
     };
     this.lean(layer, out);

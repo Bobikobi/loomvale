@@ -486,7 +486,7 @@ export function framePx(f: AtlasFrame): { x: number; r: number; a: number }[] {
 /** The name of a shape's frame at rest; its lean frames stand around it in the order -LEAN to LEAN, so the frame `k` places on is the lean `k`. */
 export const restName = (shape: number): string => `${shape}:0`;
 
-/** Every shape at every lean, packed in shelves on a sheet `width` wide, in the order the shader counts them in. */
+/** Every shape at every lean, packed in shelves on a sheet `width` wide, in the order the shader counts them in. A transparent texel between cells keeps linear samples from reaching a neighbour's ink. */
 export function atlasLayout(width: number): { w: number; h: number; frames: AtlasFrame[] } {
   const fw = 2 * HALF + 1;
   const frames: AtlasFrame[] = [];

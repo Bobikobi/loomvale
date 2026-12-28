@@ -14,7 +14,8 @@ export const GRASS = { lean: 2, band: 3, lag: 0.9, rx: 64, ry: 40 } as const;
  *
  * The mask is stored with its bottom row at v = 0 (it is made from a flipped bitmap); the plate is stored either way, `uFlip` is 1 when its v = 0 is the bottom row. `uOn` 0 draws the unit as it is.
  */
-export const GRASS_FS = `
+function meadowShader(field: boolean): string {
+  return `
 uniform sampler2D uMask;
 uniform vec2 uSize;
 uniform vec2 uAt;
@@ -33,17 +34,17 @@ float wave(vec3 w, float t) { return w.x * sin(TAU * t / w.y + w.z); }
 float h1(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 float maskAt(float x, float rowB) { return texture2D(uMask, vec2((x + 0.5) / uSize.x, (rowB + 0.5) / uSize.y)).r; }
 vec2 meadowCoord(vec2 tc) {
-  if (uOn < 0.5) return tc;
+  if (uOn < 0.5) return tc;${field ? '\n  if (uFig.z <= 0.5 || uAmp <= 0.0) return tc;' : ''}
   vec2 px = floor(tc * uSize);
   float rowB = uFlip > 0.5 ? px.y : uSize.y - 1.0 - px.y;
   float inside = maskAt(px.x, rowB);
   if (uAmp <= 0.0 || inside < 0.5) return tc;
-  vec2 sc = uAt + vec2(px.x, uSize.y - 1.0 - rowB);
+  vec2 sc = uAt + vec2(px.x, uSize.y - 1.0 - rowB);${field ? '\n  float shift = 0.0;' : `
   float band = floor(sc.y / ${GRASS.band}.0);
   float u = (sc.x * uWind.x + sc.y * uWind.y) / uWind.z + (h1(band) - 0.5) * ${GRASS.lag.toFixed(2)};
   float t = uTime - u;
   float g = wave(uWave0, t) + wave(uWave1, t) + wave(uWave2, t);
-  float shift = (0.3 + 0.62 * g) * ${GRASS.lean}.0;
+  float shift = (0.3 + 0.62 * g) * ${GRASS.lean}.0;`}
   vec2 d = (sc - uFig.xy) / uBend.xy;
   float q = 1.0 - length(d);
   if (q > 0.0 && uFig.z > 0.5) shift += (d.x >= 0.0 ? 1.0 : -1.0) * ${GRASS.lean}.0 * min(1.0, q * 1.5) * uBend.z;
@@ -53,3 +54,7 @@ vec2 meadowCoord(vec2 tc) {
   return from;
 }
 `;
+}
+
+export const GRASS_FS = meadowShader(false);
+export const GRASS_FIELD_FS = meadowShader(true);

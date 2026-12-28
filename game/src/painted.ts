@@ -3003,8 +3003,11 @@ export class PaintedMount {
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
     if (!mask) return;
+    let role: string;
     try {
-      if (!installMeadow(this.world.game)) return;
+      const installed = installMeadow(this.world.game, this.grassWave?.field === true);
+      if (!installed) return;
+      role = installed;
     } catch {
       return; // a renderer without custom filters still plays; the meadow holds still
     }
@@ -3042,7 +3045,7 @@ export class PaintedMount {
         // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) keeps the plain one, and the mask is still read for the blades
         if (groundLit(this.hold)) {
           meadowUnits.set(plate, entry.mu);
-          im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+          im.setRenderNodeRole('BatchHandler', role);
         }
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));

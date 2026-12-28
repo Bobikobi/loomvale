@@ -315,8 +315,54 @@ describe('the wave of wind', () => {
 
   it('emits the same lean shader bytes without a wave choice', () => {
     const shader = threadLeanShader(12, grassTrialOf('').wave);
+    expect(threadLeanShader(12, grassTrialOf('?grasswave=0').wave)).toBe(shader);
     // VERT_LEAN before the band trial, with MAX_BENDS substituted.
     expect(createHash('sha256').update(shader).digest('hex')).toBe('6d8d935be683d25a384af073fade8837882ae7aad3e9b65ac06ae6bed6ac54d1');
+  });
+
+  it('reads a field with no brightness wave and keeps its neighbours leaning together', () => {
+    const trial = grassTrialOf('?grasswave=field&grasstone=0.3');
+    expect(trial.wave).toMatchObject({ field: true, tone: 0 });
+    const left: number[] = [];
+    const right: number[] = [];
+    for (let frame = 0; frame < 480; frame++) {
+      const lean = grassLeanAt(frame / 60, trial);
+      left.push(lean(100, 100, 0));
+      right.push(lean(130, 100, 0.9));
+      expect(lean(100, 100, 0.9)).toBe(left[frame]);
+    }
+    const dot = left.reduce((sum, value, frame) => sum + value * right[frame]!, 0);
+    expect(dot / (Math.hypot(...left) * Math.hypot(...right))).toBeGreaterThan(0.6);
+  });
+
+  it('glides through signed leans at 60 Hz and rests between streams', () => {
+    const trial = grassTrialOf('?grasswave=field');
+    const weaker = grassTrialOf('?grasswave=field&grasslean=0.5');
+    const shear = Array.from({ length: 481 }, (_, frame) => grassLeanAt(frame / 60, trial)(0, 0, 0));
+    expect(Math.max(...shear)).toBeGreaterThan(0.075);
+    expect(Math.min(...shear)).toBeLessThan(-0.06);
+    expect(Math.max(...shear.map(Math.abs))).toBeLessThanOrEqual(0.08);
+    expect(Math.max(...shear.slice(216, 265).map(Math.abs))).toBeLessThan(0.003);
+    const maxStep = Math.max(...shear.slice(1).map((value, i) => Math.abs(value - shear[i]!)));
+    expect(maxStep).toBeLessThan(0.08 * 0.06);
+    expect(grassLeanAt(0.5, weaker)(0, 0, 0)).toBeCloseTo(shear[30]! / 2, 6);
+  });
+
+  it('carries the same field front along the places wave direction', () => {
+    const trial = grassTrialOf('?grasswave=field');
+    const x = 60;
+    const y = 30;
+    const delay = (x * WAVE.x + y * WAVE.y) / (WAVE.length / WAVE.period);
+    const start = grassLeanAt(0.5, trial)(0, 0, 0);
+    expect(grassLeanAt(0.5 + delay, trial)(x, y, 0.9)).toBeCloseTo(start, 6);
+    expect(grassLeanAt(0.5 - delay, trial)(x, y, 0.9)).not.toBeCloseTo(start, 2);
+  });
+
+  it('uses a rest frame and drops private sway and frame rounding in the field shader', () => {
+    const shader = threadLeanShader(12, grassTrialOf('?grasswave=field').wave);
+    expect(shader).toContain('float frame = inFrame.x;');
+    expect(shader).toContain('float shear');
+    expect(shader).not.toMatch(/floor\(|uOwn|front/);
   });
 
   it('takes the front curvature from the same choice in the pure lean and the shader', () => {
