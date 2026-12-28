@@ -29,7 +29,7 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
   test('one sheet of at most 1024 x 1024 holds every frame', () => {
     expect(existsSync(join(dir, `${house.sheet}.png`))).toBe(true);
     expect(Math.max(wide, high)).toBeLessThanOrEqual(1024);
-    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...(d.fire.spark ? [d.fire.spark.frame] : []), ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
+    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...(d.fire.spark ? [d.fire.spark.frame] : []), ...(d.fire.embers ?? []).map((e) => e.frame), ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
     for (const f of frames) expect(inside(f, [0, 0, wide, high])).toBe(true);
   });
 
