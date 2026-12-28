@@ -4,11 +4,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Bundle, isKitFootProp, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, fireBurns, isKitFootProp, makeWalkable, newState, step } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { bodyGroundOf } from '../src/body-ground';
+import { T } from '../src/config';
+import { FIRE_LOOKS } from '../src/fires';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { PAINTED_TOP_ROWS, firstRow } from '../src/map-shift';
 import { drawingAt } from '../src/nodedrawing';
@@ -42,22 +45,22 @@ const FIELD: Open = () => true;
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED: readonly string[] = JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted/valley-v1.rests.json'), 'utf8')).feet;
 const pieces = [
-  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
+  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, look: FIRE_LOOKS[p.sprite], b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
   ...Object.entries(whole.instances).flatMap(([id, i]) => {
     const r = i.kind === 'resource' ? whole.resources[i.source] : undefined;
     if (!r) return [];
     const b = { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } };
     // a flat thing (a flower, a tuft) has no foot and stops nobody
-    return kitFeetOf(b, read, {}, FOOTED)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, b }] : [];
+    return kitFeetOf(b, read, {}, FOOTED)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, look: undefined, b }] : [];
   }),
 ].map((p) => {
   const foot = read(p.ref)!;
-  const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
-  const cx = (p.x + p.w / 2) * ART_PX;
-  const edge = (p.y + p.h) * ART_PX;
+  const flip = !p.look && mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
+  const cx = (p.x + p.w / 2) * ART_PX + (p.look?.dx ?? 0) * (ART_PX / T);
+  const edge = (p.y + p.h) * ART_PX + (p.look?.dy ?? 0) * (ART_PX / T);
   const tree = Object.values<(typeof whole)['instances'][string]>(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
-  // the row it sorts by: its tile's lower edge, a tree to fell by its drawn foot
-  return { ...p, bottom: edge - foot.below, row: tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
+  // the row it sorts by: the drawing's lower edge, a tree to fell by its drawn foot
+  return { ...p, cx, flip, bottom: edge - foot.below, row: tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
 /** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
@@ -178,11 +181,10 @@ describe('a kit piece stops her at its drawn foot', () => {
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
     for (const p of pieces) {
       const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
-      // the row the piece sorts by: its tile's lower edge, for a tree to fell its drawn foot
+      // the row the piece sorts by: its drawing's lower edge, for a tree to fell its drawn foot
       const front = p.row;
       const { hem } = read(p.ref)!;
-      const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
-      const cx = (p.x + p.w / 2) * ART_PX;
+      const { cx, flip } = p;
       const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
       const gaps = flip ? [...hem.gaps].reverse() : hem.gaps;
       const mid = (p.left + p.right) / 2;
@@ -212,4 +214,60 @@ describe('a kit piece stops her at its drawn foot', () => {
     const shut = pieces.filter((p) => !passes(p, all, (x, y) => canEnter(whole, walkable, nodeAt, s, x, y, [p.x, p.y + p.h - 1], true))).map((p) => p.at);
     expect(shut).toEqual(SHUT_BEHIND);
   });
+});
+
+const BOWL = 'core/town-fire';
+const APPROACHES = [
+  { side: 'south', from: [17, 10], way: [0, -1], beside: [17, 9] },
+  { side: 'north', from: [17, 6], way: [0, 1], beside: [17, 7] },
+  { side: 'west', from: [15, 8], way: [1, 0], beside: [16, 8] },
+  { side: 'east', from: [20, 8], way: [-1, 0], beside: [18, 8] },
+] as const;
+
+test.each(APPROACHES)('the town bowl stops her at its foot from the $side and she can feed it there', ({ side, from, way, beside }) => {
+  const bowl = pieces.find((p) => p.b.map.props[0]?.id === BOWL)!;
+  const bowlFeet = kitFeetOf(bowl.b, read, {}, FOOTED)(s);
+  const discs = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
+  const walkable = makeWalkable(whole, true);
+  const ground = bodyGroundOf(whole, walkable);
+  const nodeAt = new Map<string, string>();
+  const land: Open = (x, y, at) => canEnter(whole, walkable, nodeAt, s, x, y, at, true);
+  const open: Open = (x, y, at) => ground.open(land, x, y, at);
+  const body = new Walker();
+  body.place(from);
+  if (way[0] === 0) body.x = (bowl.left + bowl.right) / 2;
+  // Enter the square along the north edge of row 8, level with the low foot.
+  else body.y = from[1] * ART_PX + 0.125;
+  let told: [number, number] = [...from];
+  let metBowl = false;
+  for (let i = 0; i < 900; i++) {
+    const at = body.tile();
+    const entered = body.frame(way, 2, 280, open, discs);
+    const tiles = [at, ...entered].some(([x, y]) => ground.beside(x, y)) ? ground.told(body.x, body.y, told) : entered;
+    told = tiles.at(-1) ?? told;
+    metBowl = bowlFeet.some((d) => Math.hypot(d.x - body.x, d.y - body.y) < d.r + FOOT_RADIUS + 0.5);
+    if (!body.moving || metBowl) break;
+  }
+  const stop = `body at ${body.x.toFixed(2)},${body.y.toFixed(2)}, told on ${told}`;
+  const sole = body.y + SOLE_DRAWN;
+  if (side === 'south') {
+    const gap = sole - FOOT_TALL - bowl.bottom;
+    expect(gap, stop).toBeGreaterThanOrEqual(0);
+    expect(gap, stop).toBeLessThanOrEqual(BAR);
+  } else if (side === 'north') {
+    expect(sole - bowl.bottom, stop).toBeLessThan(0);
+  } else {
+    const gap = side === 'west' ? bowl.left - body.x : body.x - bowl.right;
+    expect(Math.abs(gap - FOOT_RADIUS), stop).toBeLessThan(1);
+  }
+  expect(metBowl, stop).toBe(true);
+  expect(new Set(bowlFeet.map((d) => d.front))).toEqual(new Set([bowl.row]));
+  expect(new Set(bowlFeet.map((d) => d.sill?.bottom))).toEqual(new Set([bowl.bottom]));
+  expect(told, stop).toEqual(beside);
+  const state = structuredClone(s.state);
+  state.player.bag['core/log'] = 1;
+  delete state.player.fires[BOWL];
+  const lit = step(whole, state, { t: 'feed', fire: BOWL, item: 'core/log', at: told }, s.tick);
+  if (!lit.ok) throw new Error(lit.error);
+  expect(fireBurns(lit.state, BOWL, s.tick)).toBe(true);
 });
