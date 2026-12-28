@@ -93,7 +93,8 @@ describe('waking', () => {
 describe("a pocket's own first task", () => {
   test('is offered to a character who woke there alone, whatever the race', () => {
     const own = Object.values(b.quests).filter((q) => q.pocket !== undefined);
-    expect(own.map((q) => q.pocket).sort()).toEqual(['core/north-meadow', 'core/slid-bank', 'core/west-bank']);
+    // Pin the core first tasks so contributors can add pocket quests that follow the same offering rule.
+    expect(own.filter((q) => q.id.startsWith('core/')).map((q) => q.pocket).sort()).toEqual(['core/north-meadow', 'core/slid-bank', 'core/west-bank']);
     for (const p of Object.values(b.pockets)) {
       for (const race of Object.keys(b.races)) {
         const quests = started(p.id, race).player.quests;
