@@ -352,7 +352,7 @@ describe('a speck of the haze', () => {
 });
 
 describe('the thread over an ended fire', () => {
-  it('is born on the ring, holds at most six puffs that touch, and keeps its look when the fire is lit again', () => {
+  test('is born on the ring, holds at most six puffs that touch, and keeps its look when the fire is lit again', () => {
     const [smoke] = fireAir({ id: 'f', x: 0, y: 100, smokes: true, sparks: false, lean: 0, emberEvery: 800, popSeq: 0, popN: 0 }, { fireSmoke: 6, fireEmbers: 4 });
     const rate = { every: 650, cap: 6, look: THREAD_SMOKE };
     const flight = new AirFlight(SMOKE, rate, () => 0.5);
