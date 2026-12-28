@@ -3,8 +3,8 @@ import { codeSizeNotes } from '../src/code-size';
 
 const path = 'game/src/scenes/world.ts';
 const today = new Date('2026-12-28');
-const growth = { status: 'M', path, before: 2000, after: 2001 };
-const growthNote = `${path} grew from 2000 to 2001 lines (+1). A new thing gets its own file.`;
+const growth = { status: 'M', path, before: 2000, after: 2020 };
+const growthNote = `${path} grew from 2000 to 2020 lines (+20). A new thing gets its own file.`;
 
 describe('code size notes', () => {
   it('notes growth at the 2,000 line boundary', () => {
@@ -14,7 +14,8 @@ describe('code size notes', () => {
   it.each([
     ['shorter', 2001, 2000],
     ['equal', 2000, 2000],
-    ['just below the base threshold', 1999, 2000],
+    ['longer by a few lines, the call into a file of its own', 2000, 2019],
+    ['just below the base threshold', 1999, 2100],
   ])('is quiet when the file is %s', (_case, before, after) => {
     expect(codeSizeNotes([{ ...growth, before, after }], today)).toEqual([]);
   });

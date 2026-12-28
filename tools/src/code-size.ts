@@ -1,5 +1,8 @@
 // Files already this large should shrink as the work around them grows.
 export const LARGE = 2_000;
+// A few lines are the call into a file of its own, which is what the note asks for. On 2026-12-28, 18 of the 42
+// places where an open pull request makes such a file longer were under this.
+export const GROWTH_MIN = 20;
 // New files should be small enough to split before they become hard to share.
 export const NEW_MAX = 1_000;
 export const NOTE_ENDS = '2027-01-11';
@@ -21,7 +24,7 @@ export function codeSizeNotes(changes: readonly CodeSizeChange[], now: Date): st
     if (before === undefined || after === undefined || status.startsWith('D')) continue;
     if (status.startsWith('A') || status.startsWith('C')) {
       if (after >= NEW_MAX) notes.push(`${path} is a new file of ${after} lines. Split it into smaller files.${reminder}`);
-    } else if (before >= LARGE && after > before) {
+    } else if (before >= LARGE && after - before >= GROWTH_MIN) {
       notes.push(`${path} grew from ${before} to ${after} lines (+${after - before}). A new thing gets its own file.${reminder}`);
     }
   }
