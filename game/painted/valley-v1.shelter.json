@@ -5,7 +5,7 @@
   "scene.json": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b",
   "tiles/index.json": "976fa2f7cf52e6e9ed829a26dc1208442bee9633cf3f6532047d70a543faef91",
   "tiles/objects-0-0.webp": "0201855754ae807e66a1d60efaeba755eaadc06b4052e62d601dabb8f93d3f4c",
-  "tiles/objects-1-0.webp": "36a5d5c6291ac05e97c74bac782d49a634d1f22a7673ce432f6c5f034139de64",
+  "tiles/objects-1-0.webp": "d3d17964fc7d304fe0c3a75101e9bae97b8840ca378f9057879e97f986533db9",
   "tiles/objects-0-1.webp": "92619feecbf46aff41504d518691acc43996f34fa69d57dbc62aeaea34747d08",
   "tiles/objects-1-1.webp": "f0c2aa1604992e684d2440f7f78ab4af0c5899ecd81ab6981d986a0551fef044"
  },
@@ -69,5 +69,13 @@
   {"cell":[24,27],"stand":[1567,1797],"crown":[1567,1749],"foot":1790,"piece":"oak #647"},
   {"cell":[29,27],"stand":[1886,1791],"crown":[1868,1737],"foot":1778,"piece":"oak #619"},
   {"cell":[35,27],"stand":[2288,1797],"crown":[2322,1737],"foot":1790,"piece":"oak #651"}
+ ],
+ "roofs": [
+  {"cell":[24,2],"top":[1576,54],"foot":163,"piece":"house #67"},
+  {"cell":[12,3],"top":[827,147],"foot":228,"piece":"house #85"},
+  {"cell":[13,3],"top":[871,147],"foot":228,"piece":"house #85"},
+  {"cell":[31,8],"top":[1997,535],"foot":622,"piece":"house #162"},
+  {"cell":[2,15],"top":[138,942],"foot":1031,"piece":"house #359"},
+  {"cell":[31,17],"top":[1984,1010],"foot":1140,"piece":"house #403"}
  ]
 }

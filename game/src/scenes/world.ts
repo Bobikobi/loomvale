@@ -48,6 +48,7 @@ import {
   type Gait,
   sheetGrid,
   skyNumber,
+  tagAt,
   treasureKind,
   windowOpen,
   type WorkKind,
@@ -86,7 +87,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, perches, shutTiles } from '../painted-wild';
+import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -140,6 +141,7 @@ import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
+import { areaAt } from '../audio/areas';
 import { type NatureFrame, type Spot as TileSpot, WOLF_NEAR } from '../audio/nature-schedule';
 import { WILD_CARDS, WildCalls, wildReach } from '../audio/wild-calls';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
@@ -162,7 +164,7 @@ import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
-import { type BodyGround, bodyGroundOf } from '../body-ground';
+import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -1177,14 +1179,16 @@ export class WorldScene extends Phaser.Scene {
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
     const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
+    const roofs = app.painted?.baseMode ? roofTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      crowns);
-    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
+      crowns, roofs);
+    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)),
+      (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -5649,13 +5653,13 @@ export class WorldScene extends Phaser.Scene {
   private bodyWalk(s: GameSession): Open {
     const { bodyGround } = this;
     const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
-    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) && !denShut(this.b, bodyGround, x, y, s.tick, this.body) : land;
   }
 
   /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
   private besideTold(s: GameSession): boolean {
     const [x, y] = this.body.tile();
-    return this.bodyGround?.beside(x, y)?.some(([tx, ty]) => tx === s.pos[0] && ty === s.pos[1]) ?? false;
+    return this.bodyGround?.holds(x, y, [s.pos[0], s.pos[1]]) ?? false;
   }
 
   private arrive(s: GameSession): void {
@@ -8075,7 +8079,7 @@ export class WorldScene extends Phaser.Scene {
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     const discs = this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [];
     return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || (this.bodyGround?.beside(x, y) !== undefined && !denShut(this.b, this.bodyGround, x, y, s.tick, this.body)),
       walk: this.bodyWalk(s),
       shut: (x, y) => (app.painted?.inBlock(x, y) ?? false) || this.bodyGround?.lands(x, y, discs) === false,
       discs,
@@ -8310,9 +8314,9 @@ export class WorldScene extends Phaser.Scene {
     this.charge = { start: this.time.now, aim, kind, source: 'key', ...(game ? { assist: game.spot } : {}) };
   }
 
-  /** The animals the world shows, by spot and the tile each stands on now: what a thrown stone may strike. */
+  /** The animals the world shows, by spot and the tile each stands on now: what a thrown stone may strike. A bird on a roof is out of its reach. */
   private gameStanding(): { spot: number; tile: KernelTile }[] {
-    return (this.wild?.shown() ?? []).map(({ spot, tile }) => ({ spot, tile }));
+    return (this.wild?.shown() ?? []).filter(({ roof }) => !roof).map(({ spot, tile }) => ({ spot, tile }));
   }
 
   /** The mouse button held (desktop): the same charge, aimed at the pointer's tile. */

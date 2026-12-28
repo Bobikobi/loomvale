@@ -32,6 +32,11 @@ export interface ImportOptions {
    * may have an open, evenly coloured rim (a pit's earth, 22.12), which `clearGlows` would take for a painted glow.
    */
   glows?: boolean;
+  /**
+   * How the picture is to be read, when it should not be worked out: 1, it is drawn at its own size and every pixel of it is one
+   * art pixel; N, it is an enlarged picture whose blocks are N pixels wide.
+   */
+  blocks?: number;
 }
 
 export interface ImportResult {
@@ -39,6 +44,8 @@ export interface ImportResult {
   grid: number;
   logical: [number, number];
   colors: number;
+  /** One sentence saying what the picture was taken for and how to say otherwise, where that was not certain. */
+  note?: string;
 }
 
 interface ImageData {
@@ -850,7 +857,124 @@ function scaleSprite(sprite: LogicalSprite, scale: number, palette: readonly Rgb
   return { width, height, cells };
 }
 
-function validateOptions(options: ImportOptions): Required<Omit<ImportOptions, 'palette'>> {
+/** How far apart two neighbours must be, in any channel, to be two colours: twice the noise of a generated picture's block. */
+const BLOCK_NOISE = 24;
+/** The share of a picture's colour steps that must fall on the lines of one grid for its blocks to be proved. */
+const BLOCK_SHARE = 0.97;
+/** The block sizes the fitter knows: below 4 a picture no bigger than its frame is kept as it is, which looks the same. */
+const BLOCK_MIN = 4;
+const BLOCK_MAX = 32;
+
+/**
+ * The largest block size at which every block of the picture is one colour, or null. An enlarged picture changes colour only on the
+ * lines between its blocks; a drawing made at its own size changes colour anywhere. A guess by score (`detectGrid`) says a grid for
+ * both, which is how a 64 px drawing came in as 8 by 9 pixels in 2 colours while `pnpm check` passed (27.12).
+ */
+export function provedBlocks(image: ImageData): { grid: number; phaseX: number; phaseY: number } | null {
+  const { width, height, data } = image;
+  const differs = (a: number, b: number): boolean => {
+    const solid = (data[a + 3] ?? 0) >= 128;
+    if (solid !== (data[b + 3] ?? 0) >= 128) return true;
+    if (!solid) return false;
+    return Math.abs((data[a] ?? 0) - (data[b] ?? 0)) > BLOCK_NOISE
+      || Math.abs((data[a + 1] ?? 0) - (data[b + 1] ?? 0)) > BLOCK_NOISE
+      || Math.abs((data[a + 2] ?? 0) - (data[b + 2] ?? 0)) > BLOCK_NOISE;
+  };
+  const columns = new Float64Array(width);
+  const rows = new Float64Array(height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = (y * width + x) * 4;
+      if (x > 0 && differs(at - 4, at)) columns[x] = (columns[x] ?? 0) + 1;
+      if (y > 0 && differs(at - width * 4, at)) rows[y] = (rows[y] ?? 0) + 1;
+    }
+  }
+  const onLines = (steps: Float64Array, grid: number): { share: number; phase: number } => {
+    const sums = new Array<number>(grid).fill(0);
+    let total = 0;
+    steps.forEach((count, at) => {
+      sums[at % grid] = (sums[at % grid] ?? 0) + count;
+      total += count;
+    });
+    const most = Math.max(...sums);
+    return { share: total === 0 ? 1 : most / total, phase: sums.indexOf(most) };
+  };
+  if (columns.every((count) => count === 0) && rows.every((count) => count === 0)) return null;
+  for (let grid = Math.min(BLOCK_MAX, Math.floor(Math.min(width, height) / 2)); grid >= BLOCK_MIN; grid -= 1) {
+    const x = onLines(columns, grid);
+    const y = onLines(rows, grid);
+    if (x.share >= BLOCK_SHARE && y.share >= BLOCK_SHARE) return { grid, phaseX: x.phase, phaseY: y.phase };
+  }
+  return null;
+}
+
+/** The part of a picture from column `left` to column `left + width`. */
+function frameSlice(image: ImageData, mask: Uint8Array, left: number, width: number): LogicalSprite {
+  const cells: Cell[] = [];
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = left; x < left + width; x += 1) {
+      const index = y * image.width + x;
+      const offset = index * 4;
+      cells.push(mask[index] === 0
+        ? TRANSPARENT
+        : { r: image.data[offset] ?? 0, g: image.data[offset + 1] ?? 0, b: image.data[offset + 2] ?? 0, a: 255 });
+    }
+  }
+  return { width, height: image.height, cells };
+}
+
+/**
+ * The mask of a drawing made at its own size. Its outermost ring says what it stands on: mostly clear, and only clear pixels are
+ * background; otherwise the ring's colour is, and it is flooded away from the edges within a block's noise, so a pale part of the
+ * drawing stays. The key colour is no drawing's, so it goes from the openings inside too.
+ */
+function ownSizeMask(image: ImageData): Uint8Array {
+  const { width, height, data } = image;
+  const count = width * height;
+  const mask = Uint8Array.from({ length: count }, (_, index) => ((data[index * 4 + 3] ?? 0) >= 128 ? 1 : 0));
+  const ring: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const x = index % width;
+    const y = Math.floor(index / width);
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1) ring.push(index);
+  }
+  const solid = ring.filter((index) => mask[index] === 1);
+  if (solid.length * 2 < ring.length) return mask;
+  const ground = [0, 1, 2].map((c) => median(solid.map((index) => data[index * 4 + c] ?? 0))) as [number, number, number];
+  const onGround = (index: number): boolean => ground.every((value, c) => Math.abs((data[index * 4 + c] ?? 0) - value) <= BLOCK_NOISE);
+  const [r, g, b] = ground;
+  if (r > 170 && b > 170 && g < Math.min(r, b) * 0.62) {
+    for (let index = 0; index < count; index += 1) if (onGround(index)) mask[index] = 0;
+    return mask;
+  }
+  const queue = ring.filter((index) => mask[index] === 0 || onGround(index));
+  const seen = new Uint8Array(count);
+  for (const index of queue) seen[index] = 1;
+  for (let at = 0; at < queue.length; at += 1) {
+    const index = queue[at] ?? 0;
+    const x = index % width;
+    mask[index] = 0;
+    for (const next of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index - width, index + width]) {
+      if (next < 0 || next >= count || seen[next] === 1 || !((data[next * 4 + 3] ?? 0) < 128 || onGround(next))) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return mask;
+}
+
+/** A drawing made at its own size: every pixel is an art pixel, so nothing is fitted, shrunk or dropped as a speck. */
+function ownSizeFrames(image: ImageData, frames: number): LogicalSprite[] {
+  const mask = ownSizeMask(image);
+  const width = image.width / frames;
+  const sprites = Array.from({ length: frames }, (_, frame) => frameSlice(image, mask, frame * width, width));
+  if (sprites.some((sprite) => sprite.cells.every((cell) => cell.a === 0))) throw new Error('No foreground subject found');
+  return sprites;
+}
+
+type Settings = Required<Omit<ImportOptions, 'palette' | 'blocks'>> & { blocks: number | undefined };
+
+function validateOptions(options: ImportOptions): Settings {
   const dither = options.dither ?? false;
   const frames = options.frames ?? 1;
   const anchor = options.anchor ?? 'center';
@@ -862,7 +986,9 @@ function validateOptions(options: ImportOptions): Required<Omit<ImportOptions, '
   if (!Number.isInteger(padding) || padding < 0) throw new Error('padding must be a non-negative integer');
   if (options.width <= padding * 2 || options.height <= padding * 2) throw new Error('padding leaves no output area');
   if (options.palette.length === 0) throw new Error('palette must contain at least one color');
-  return { width: options.width, height: options.height, frames, anchor, padding, outline, dither, glows: options.glows ?? true };
+  const blocks = options.blocks;
+  if (blocks !== undefined && (!Number.isInteger(blocks) || blocks <= 0)) throw new Error('blocks must be a positive integer');
+  return { width: options.width, height: options.height, frames, anchor, padding, outline, dither, glows: options.glows ?? true, blocks };
 }
 
 const BAYER_2X2 = [0.2, 0.7, 0.95, 0.45] as const;
@@ -899,27 +1025,47 @@ export function paletteColourAt(r: number, g: number, b: number, x: number, y: n
 export function importSprite(source: Buffer, options: ImportOptions): ImportResult {
   const settings = validateOptions(options);
   const image = decode(source);
-  const background = borderBackground(image);
-  const cleaned = cleanMask(image, initialMask(image, background, settings.glows));
-  const boxes = subjectBoxes(cleaned.components, settings.frames);
   const palette = options.palette.map(hexToRgb);
-  const labels = paletteLabels(image, cleaned.mask, palette);
-  const detected = detectGrid(labels, image.width, boxes);
-  const logicalSprites = boxes.map((box) => resampleLogical(
-    image,
-    cleaned.mask,
-    box,
-    detected.grid,
-    detected.phaseX,
-    detected.phaseY,
-  ));
+  // A picture no bigger than its frame has nothing to be shrunk: only `blocks` says otherwise. A blocky drawing and an enlarged one
+  // look the same, and keeping every pixel loses nothing of either.
+  const fits = image.width % settings.frames === 0 && image.width / settings.frames <= settings.width && image.height <= settings.height;
+  const proved = settings.blocks === undefined ? provedBlocks(image) : null;
+  const ownSize = fits && (settings.blocks ?? 1) === 1;
+
+  let grid = 1;
+  let logicalSprites: LogicalSprite[];
+  if (ownSize) {
+    logicalSprites = ownSizeFrames(image, settings.frames);
+  } else {
+    const background = borderBackground(image);
+    const cleaned = cleanMask(image, initialMask(image, background, settings.glows));
+    const boxes = subjectBoxes(cleaned.components, settings.frames);
+    const labels = paletteLabels(image, cleaned.mask, palette);
+    let detected: { grid: number; phaseX: number; phaseY: number };
+    if (settings.blocks !== undefined) {
+      const weights = edgeWeights(labels, image.width, boxes);
+      detected = {
+        grid: settings.blocks,
+        phaseX: periodicScore(weights.horizontal, settings.blocks).phase,
+        phaseY: periodicScore(weights.vertical, settings.blocks).phase,
+      };
+    } else {
+      detected = detectGrid(labels, image.width, boxes);
+    }
+    grid = detected.grid;
+    logicalSprites = boxes.map((box) => resampleLogical(image, cleaned.mask, box, detected.grid, detected.phaseX, detected.phaseY));
+  }
+  // a frame drawn at its own size and at the frame's size stays where it was drawn
+  const exact = ownSize && image.width === settings.width * settings.frames && image.height === settings.height;
+  const drawn = ownSize ? logicalSprites.map((sprite) => trimTransparent(sprite)) : logicalSprites;
+  if (!exact) logicalSprites = drawn;
 
   // an outline needs a pixel of room on each side and above, never below the feet
   const ring = settings.outline ? 1 : 0;
   const availableWidth = settings.width - settings.padding * 2 - ring * 2;
   const availableHeight = settings.height - settings.padding * 2 - ring * (settings.anchor === 'bottom' ? 1 : 2);
   let scale = 1;
-  for (const sprite of logicalSprites) {
+  for (const sprite of exact ? [] : logicalSprites) {
     scale = Math.min(scale, availableWidth / sprite.width, availableHeight / sprite.height);
   }
   const sprites = logicalSprites.map((sprite) => scaleSprite(sprite, scale, palette));
@@ -931,14 +1077,14 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
     const sprite = sprites[frame];
     if (sprite === undefined) continue;
     const left = frame * settings.width + Math.floor((settings.width - sprite.width) / 2);
-    const top = settings.anchor === 'bottom'
-      ? settings.height - settings.padding - sprite.height
-      : Math.floor((settings.height - sprite.height) / 2);
+    let top = Math.floor((settings.height - sprite.height) / 2);
+    if (settings.anchor === 'bottom' && !exact) top = settings.height - settings.padding - sprite.height;
     for (let y = 0; y < sprite.height; y += 1) {
       for (let x = 0; x < sprite.width; x += 1) {
         const cell = sprite.cells[y * sprite.width + x] ?? TRANSPARENT;
         if (cell.a === 0) continue;
-        const color = paletteColourAt(cell.r, cell.g, cell.b, x, y, palette, settings.dither);
+        // a drawing's own pixels are not shading to be dithered
+        const color = paletteColourAt(cell.r, cell.g, cell.b, x, y, palette, settings.dither && !ownSize);
         if (color === undefined) continue;
         const offset = ((top + y) * output.width + left + x) * 4;
         output.data[offset] = color[0];
@@ -951,14 +1097,20 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
   }
   if (settings.outline) drawOutline(output, settings.width, palette[0] ?? [0, 0, 0], usedColors);
 
-  const first = logicalSprites[0];
+  const first = drawn[0];
   if (first === undefined) throw new Error('No foreground subject found');
-  return {
-    png: PNG.sync.write(output),
-    grid: detected.grid,
-    logical: [first.width, first.height],
-    colors: usedColors.size,
-  };
+  const size = `${first.width}x${first.height}`;
+  let note: string | undefined;
+  if (settings.blocks === undefined) {
+    if (ownSize) {
+      const kept = scale < 1 ? 'then shrunk to fit its frame' : 'kept pixel for pixel';
+      const other = proved === null ? 'N, the width of one of its blocks' : `${proved.grid}`;
+      note = `Taken as a picture drawn at its own size and ${kept}; if it is an enlarged one, add --blocks=${other}.`;
+    } else if (proved === null) {
+      note = `Taken as an enlarged picture with blocks of about ${grid} pixels (${size}), though its blocks are not clean; if that is wrong, add --blocks=N (1 reads every pixel, then shrinks to fit).`;
+    }
+  }
+  return { png: PNG.sync.write(output), grid, logical: [first.width, first.height], colors: usedColors.size, note };
 }
 
 /** Paint every empty pixel that touches a frame's silhouette. */
@@ -988,9 +1140,13 @@ function drawOutline(output: PNG, frameWidth: number, color: Rgb, usedColors: Se
 }
 
 function runCli(args: readonly string[]): void {
-  const [input, output, widthText, heightText, framesText, anchorText, outlineText] = args;
+  // a named option, so that the places of the others do not move; anything else that starts like one is a slip, not a position
+  const unknown = args.find((arg) => arg.startsWith('--') && !/^--blocks=\d+$/.test(arg));
+  if (unknown !== undefined) throw new Error(`Unknown option ${unknown}: the only one is --blocks=N, written with "=".`);
+  const blocksText = args.find((arg) => arg.startsWith('--blocks='))?.slice('--blocks='.length);
+  const [input, output, widthText, heightText, framesText, anchorText, outlineText] = args.filter((arg) => !arg.startsWith('--'));
   if (input === undefined || output === undefined || widthText === undefined || heightText === undefined) {
-    throw new Error('Usage: import.ts <in> <out.png> <width> <height> [frames] [anchor] [outline]');
+    throw new Error('Usage: import.ts <in> <out.png> <width> <height> [frames] [anchor] [outline] [--blocks=N]');
   }
   const anchor = anchorText === undefined ? undefined : anchorText;
   if (anchor !== undefined && anchor !== 'center' && anchor !== 'bottom') {
@@ -1003,10 +1159,12 @@ function runCli(args: readonly string[]): void {
     anchor,
     palette: CORE_PALETTE,
     outline: outlineText === 'outline',
+    blocks: blocksText === undefined ? undefined : Number(blocksText),
   });
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, result.png);
   process.stdout.write(`${JSON.stringify({ grid: result.grid, logical: result.logical, colors: result.colors })}\n`);
+  if (result.note !== undefined) process.stderr.write(`${result.note}\n`);
 }
 
 const entry = process.argv[1];

@@ -10,6 +10,9 @@ import fixture from '../../schema/test/fixtures/hub-data.json';
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const html = read('web/dist/developers/index.html');
+// the places the feed page's lower sections moved to
+const ready = read('web/dist/developers/ready/index.html');
+const missing = read('web/dist/developers/missing/index.html');
 const css = read('web/src/styles/dev.css');
 const tokens = read('design/tokens.css');
 const builtData = join(ROOT, 'web/public/api/hub-data.json');
@@ -188,7 +191,7 @@ describe('what the page loads (F3)', () => {
 // ---------------------------------------------------------------- what the page says
 
 describe('what the page prints is what the data says', () => {
-  const text = html.replace(/<section[^>]*aria-labelledby="pool-h"[^>]*>[\s\S]*?<\/section>/, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  const text = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   it('prints the meter from the data file, and no page file carries the numbers', () => {
     const world = JSON.parse(read('.github/dev-area.json')).world as { drawn: number; whole: number; next: string };
     expect(hub.world).toBeDefined();
@@ -216,7 +219,7 @@ describe('what the page prints is what the data says', () => {
   it('shows the fixture\'s free task and its taken one with the day the hold ends, and no name', () => {
     // a page built from real data may have no tasks; one built from the fixture always has two (a free one, a taken one)
     if (existsSync(builtData)) return;
-    const pool = html.slice(html.indexOf('aria-labelledby="pool-h"'), html.indexOf('aria-labelledby="gaps-h"'));
+    const pool = ready.slice(ready.indexOf('aria-labelledby="pool-h"'), ready.indexOf('</main>'));
     expect(pool).toContain('Ready to take');
     expect(pool).toContain('1 free');
     expect(pool).toMatch(/chip review[^>]*>Free</);
@@ -228,10 +231,12 @@ describe('what the page prints is what the data says', () => {
   });
   it('lists the task pool once each, free or taken until a day, and never a name', () => {
     const pool = hub.tasks ?? [];
-    expect(html.includes('Ready to take')).toBe(pool.length > 0);
+    // the menu has the place only when it holds something; the page itself always answers
+    expect(html.includes('href="/developers/ready/"')).toBe(pool.length > 0);
+    expect(ready.includes('Nothing is ready to take right now.')).toBe(pool.length === 0);
     for (const t of pool) {
-      expect(html.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
-      expect(html).toContain(`Issue #${t.number}`);
+      expect(ready.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
+      expect(ready).toContain(`Issue #${t.number}`);
     }
   });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
@@ -239,9 +244,12 @@ describe('what the page prints is what the data says', () => {
     expect(text).not.toMatch(/Tasks|Points|Ideas/);
   });
   it('names the file of every gap it shows, and links it', () => {
-    for (const g of hub.gaps ?? []) {
-      expect(text).toContain(`<code>${g.id}</code>`);
-      expect(text).toContain(`href="${g.url}"`);
+    // read on the page that lists them, "Still missing": a newcomer's townsperson with no quest is the first gap our own content does not have
+    const gaps = hub.gaps ?? [];
+    expect(missing.includes('Nothing the three checks can find')).toBe(gaps.length === 0);
+    for (const g of gaps) {
+      expect(missing).toContain(`<code>${g.id}</code>`);
+      expect(missing).toContain(`href="${g.url}"`);
     }
   });
   it('has one h1 and text of 16 px or more in its own sheet', () => {

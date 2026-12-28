@@ -8,7 +8,7 @@ import '../styles/signin.css';
 interface Props {
   heading?: 'h1' | 'h2';
   headingId: string;
-  from?: 'home';
+  from?: 'home' | 'area';
 }
 const { heading = 'h1', headingId, from } = Astro.props;
 const Heading = heading;

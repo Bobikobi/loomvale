@@ -203,22 +203,29 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   ];
 }
 
-/** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
-export async function writeCrowns(repo = REPO_ROOT): Promise<number> {
-  const read = openPaintedScene(SCENE);
+/** The standing pieces of the plate with their pictures: `rgba` gives the four bytes of a piece's own pixel. */
+export async function platePieces(read: ReturnType<typeof openPaintedScene>): Promise<{ index: PlateIndex; pieces: { who: string; o: PlateObject; rgba(x: number, y: number): Uint8Array }[] }> {
   const json = async <T>(path: string): Promise<T> => JSON.parse(Buffer.from(await read(path)).toString()) as T;
   const { objects } = await json<{ objects: PlateObject[] }>('scene.json');
   const index = await json<PlateIndex>(INDEX);
   const layers = index.units.map((u) => u.layers.find((l) => l.name === 'objects'));
   const sheets: (PNG | undefined)[] = [];
   for (const l of layers) sheets.push(l && await readLayer(read, l));
-  const pieces = objects.flatMap((o, i): Piece[] => {
+  const pieces = objects.flatMap((o, i) => {
     const at = index.pieces[i];
     if (!at) return [];
     const sheet = sheets[at[0]];
     if (!sheet) throw new Error(`${o.kind} #${o.i} names unit ${at[0]}, which has no objects picture`);
-    return [[`${o.kind} #${o.i}`, o.x0, o.y0, o.w, o.h, o.fy, shapeOf(o.w, o.h, (x, y) => sheet.data[((at[2] + y) * sheet.width + at[1] + x) * 4 + 3]! >= OPAQUE)]];
+    return [{ who: `${o.kind} #${o.i}`, o, rgba: (x: number, y: number) => { const k = ((at[2] + y) * sheet.width + at[1] + x) * 4; return sheet.data.subarray(k, k + 4); } }];
   });
+  return { index, pieces };
+}
+
+/** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
+export async function writeCrowns(repo = REPO_ROOT): Promise<number> {
+  const { index, pieces: drawn } = await platePieces(openPaintedScene(SCENE));
+  const layers = index.units.map((u) => u.layers.find((l) => l.name === 'objects'));
+  const pieces = drawn.map(({ who, o, rgba }): Piece => [who, o.x0, o.y0, o.w, o.h, o.fy, shapeOf(o.w, o.h, (x, y) => rgba(x, y)[3]! >= OPAQUE)]);
   const sums = new Map((JSON.parse(readFileSync(join(repo, 'game', 'painted', `${SCENE}.json`), 'utf8')) as { files: ManifestFile[] }).files.map((f) => [f.path, f.sha256]));
   const from = Object.fromEntries(['scene.json', INDEX, ...layers.flatMap((l) => (l ? [l.file] : []))].map((path) => [path, sums.get(path)!]));
   const head = { format: 2, scene: SCENE, from };

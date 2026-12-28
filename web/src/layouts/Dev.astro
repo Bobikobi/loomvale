@@ -6,7 +6,11 @@
 // signed in, sign out, delete the account; the feed's hearts and comment threads, and what players wrote with the team's waiting list, which do nothing on a page without them). Nothing is fetched from any other origin.
 import '../styles/dev.css';
 import { dateTime, fromFixture, hub, PLAY } from '../data/site';
-import { ICONS, LANDING, AREA_NAV, MENU_GROUPS, TAB_KEYS, type NavKey } from '../data/dev';
+import { ICONS, LANDING, AREA_NAV, placesFor, type NavKey } from '../data/dev';
+import DevWindow from '../components/DevWindow.astro';
+import windowScript from '../components/dev-window.client.js?raw';
+import moreScript from '../components/dev-more.client.js?raw';
+import navScript from '../components/dev-nav.client.js?raw';
 import accountScript from '../components/dev-account.client.js?raw';
 import socialScript from '../components/dev-social.client.js?raw';
 import feedScript from '../components/dev-feed.client.js?raw';
@@ -22,6 +26,7 @@ interface Props {
 }
 const { title, description, current, frame = 'menu' } = Astro.props;
 const places = Object.fromEntries(AREA_NAV.map((n) => [n.key, n]));
+const { groups, tabs } = placesFor(hub.gaps?.length ?? 0, hub.tasks?.length ?? 0, current);
 const site = Astro.site ?? new URL('https://loomvale.vercel.app');
 const canonical = new URL(Astro.url.pathname, site).href;
 const { source, built_at } = hub;
@@ -90,7 +95,7 @@ const { source, built_at } = hub;
           <nav class="menu" aria-label="Developers">
             <a class="brand" href="/" aria-label="Loomvale, home">Loomvale</a>
             <span class="sub">Developers</span>
-            {MENU_GROUPS.map((g) => (
+            {groups.map((g) => (
               <div class="grp">
                 <h2>{g.title}</h2>
                 <ul>
@@ -106,7 +111,7 @@ const { source, built_at } = hub;
             ))}
             <p class="who">
               <span data-dev="who-text">Not signed in</span>
-              <a data-dev="who-link" href={LANDING} aria-current={current === 'join' ? 'page' : undefined}>Sign in</a>
+              <a data-dev="who-link" data-dev-door="/developers/me/" href={LANDING} aria-current={current === 'join' ? 'page' : undefined}>Sign in</a>
             </p>
           </nav>
         )
@@ -135,8 +140,8 @@ const { source, built_at } = hub;
     </div>
     <nav class="tabs" aria-label="Developers, main places">
       {
-        TAB_KEYS.map((k) => (
-          <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined} data-dev={k === 'join' ? 'join-tab' : undefined}>
+        tabs.map((k) => (
+          <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined} data-dev={k === 'join' ? 'join-tab' : undefined} data-dev-door={k === 'join' && frame === 'menu' ? '/developers/me/' : undefined}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
               <path d={ICONS[k]} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -145,6 +150,7 @@ const { source, built_at } = hub;
         ))
       }
     </nav>
-    <script is:inline set:html={accountScript + '\n' + socialScript + '\n' + feedScript + '\n' + signinScript} />
+    {frame === 'menu' && <DevWindow from="area" />}
+    <script is:inline set:html={[accountScript, socialScript, feedScript, signinScript, windowScript, moreScript, navScript].join('\n')} />
   </body>
 </html>

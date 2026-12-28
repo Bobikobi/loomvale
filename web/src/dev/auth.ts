@@ -32,10 +32,13 @@ export const AUTH_RATE = { limit: 30, windowS: 600 } as const;
 const landing = '/developers/join/';
 const home = '/developers/';
 /**
- * A sign-in begun in the home page's window goes back there when it stops. The start's `from=home` is kept after a dot in
- * the state cookie, which every way of stopping still holds; no address is ever taken from the request.
+ * A sign-in begun in a window goes back under it when it stops: the home page's, or the feed for one begun in the area. The
+ * start's `from` is kept after a dot in the state cookie, which every way of stopping still holds; it only picks one of
+ * these paths, and no address is ever taken from the request.
  */
-const FROM_HOME = '.home';
+const WINDOWS = { home: '/', area: home } as const;
+type From = keyof typeof WINDOWS;
+const isFrom = (v: string | null | undefined): v is From => v === 'home' || v === 'area';
 
 export interface UserRecord {
   id: string;
@@ -295,14 +298,15 @@ export const clientIp = (request: Request): string => (request.headers.get('x-re
 export async function start(request: Request, provider: Provider, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
   const config = providerConfig(provider, deps.env, url.origin);
-  const fromHome = url.searchParams.get('from') === 'home';
+  const asked = url.searchParams.get('from');
+  const from = isFrom(asked) ? asked : null;
   // closed: no keys, no store, or an address the provider does not know; the landing (or the window) says sign-in opens soon
-  if (!config || !deps.store) return redirect(`${fromHome ? '/' : landing}?signin=soon`);
+  if (!config || !deps.store) return redirect(`${from ? WINDOWS[from] : landing}?signin=soon`);
   if (await limited(deps.store, clientIp(request), deps.now)) return json(429, { error: 'rate' }, { 'Retry-After': String(AUTH_RATE.windowS) });
   const state = oauth.generateRandomState();
   const pending: Pending = { provider, verifier: oauth.generateRandomCodeVerifier(), nonce: oauth.generateRandomNonce(), next: safeNext(url.searchParams.get('next')) };
   await deps.store.set(k.oauth(state), JSON.stringify(pending), STATE_TTL_S);
-  return redirect(await authorizeUrl(provider, config, pending, state), [['Set-Cookie', cookie(STATE_COOKIE, fromHome ? state + FROM_HOME : state, STATE_TTL_S)]]);
+  return redirect(await authorizeUrl(provider, config, pending, state), [['Set-Cookie', cookie(STATE_COOKIE, from ? `${state}.${from}` : state, STATE_TTL_S)]]);
 }
 
 /** GET /api/dev/auth/<provider>/callback: check the state twice, exchange the code, make or find the account, open a session. */
@@ -310,8 +314,9 @@ export async function callback(request: Request, provider: Provider, deps: Deps)
   const url = new URL(request.url);
   const config = providerConfig(provider, deps.env, url.origin);
   const held = readCookie(request, STATE_COOKIE);
-  const fromHome = held?.endsWith(FROM_HOME) ?? false;
-  const back = fromHome ? '/' : landing;
+  const mark = held?.slice(held.lastIndexOf('.') + 1);
+  const from = held?.includes('.') && isFrom(mark) ? mark : null;
+  const back = from ? WINDOWS[from] : landing;
   if (!config || !deps.store) return redirect(`${back}?signin=soon`);
   if (await limited(deps.store, clientIp(request), deps.now)) return json(429, { error: 'rate' }, { 'Retry-After': String(AUTH_RATE.windowS) });
   const failed = (why: string): Response => redirect(`${back}?signin=${why}`, [['Set-Cookie', cleared(STATE_COOKIE)]]);
@@ -320,7 +325,7 @@ export async function callback(request: Request, provider: Provider, deps: Deps)
   if (url.searchParams.get('error')) return failed('declined');
   if (!state || !code || state.length > 200 || code.length > 2000) return failed('failed');
   // the state in the address must be the one this browser was given, and it can be taken once
-  if (held !== (fromHome ? state + FROM_HOME : state)) return failed('failed');
+  if (held !== (from ? `${state}.${from}` : state)) return failed('failed');
   const saved = parse<Pending>(await deps.store.take(k.oauth(state)));
   if (!saved || saved.provider !== provider) return failed('failed');
   const profile = await exchange(provider, config, url, saved, state, deps.fetch).catch(() => null);

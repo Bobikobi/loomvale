@@ -52,6 +52,11 @@ const DETOUR_TILES = 7;
 const STEP_TILES = 3;
 /** The route's grid (art px), and how close (art px) to a corner the feet must come before the next leg is held. */
 const DETOUR_GRID = 4;
+/**
+ * The grid (art px) searched when the first finds no way for a walk over the whole reach. The grid starts at the feet, so a way a few px wider than her foot is met or missed by where they
+ * stand: between the shore and the mushroom at 10,27 it was found from 669,1716 and missed from 668,1712 (the painted night of 28.12, stealth).
+ */
+const DETOUR_FINE = 2;
 const DETOUR_CLOSE = 2.5;
 /**
  * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
@@ -118,6 +123,12 @@ const IN_PAGE = `window.__walk = (() => {
     const b = bodyOf(), c = cellOf();
     return [Math.floor(b.x / c), Math.floor(b.y / c)];
   };
+  // On an open tile of two heights the game tells her tile only once she is a few px in (body-ground.ts KEEP), so that one who stands on the seam does not flicker. A walk that let go on
+  // the first px of it stood there told on the tile behind, and every new plan began with the same step (3,9 in the opening, 28.12). Any other tile is told as she enters it, or never.
+  const toldOn = (t) => {
+    const w = g().world, ring = room() || !w.bodyGround ? undefined : w.bodyGround.beside(t[0], t[1]), at = g().session.pos;
+    return !ring || !ring.some((o) => o[0] === t[0] && o[1] === t[1]) || (at[0] === t[0] && at[1] === t[1]);
+  };
   const letGo = (touch) => {
     if (touch) g().controls.setStick(null);
     else for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
@@ -161,8 +172,8 @@ const IN_PAGE = `window.__walk = (() => {
       requestAnimationFrame(look);
     },
     doorSeen() { return window.__door; },
-    /** Let go once the feet's centre is on the tile. */
-    until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1]; }); },
+    /** Let go once the feet's centre is on the tile, and the game tells her on it. */
+    until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1] && toldOn(t); }); },
     /** Let go once the feet's centre has passed (tx, ty) along the run's way (sx, sy are -1, 0 or 1): a run of a route over the trunks is a place, not a tile. */
     untilAt(tx, ty, sx, sy, touch) {
       watch(touch, () => {
@@ -202,6 +213,7 @@ const IN_PAGE = `window.__walk = (() => {
         drawn,
         turning: !!(g2.world.turnPace && g2.world.turnPace.pending !== undefined),
         tile: tileOf(),
+        told: toldOn(tileOf()),
         cell: cellOf(),
         stop: s.paused || g2.ui.blocking || peek,
         why: {
@@ -232,6 +244,8 @@ function inSpan(v: number, k: number | undefined, cell = ART_PX): boolean {
 interface Sample {
   feet: [number, number];
   tile: [number, number];
+  /** false while the feet are on an open tile of two heights the game does not tell yet */
+  told?: boolean;
   /** the side of a tile here, in art px: 64 in the valley, less on a house's own map */
   cell: number;
   stop: boolean;
@@ -410,7 +424,7 @@ export class FreeWalk {
           gainedAt = Date.now();
           gainedFrame = now.drawn;
         }
-        const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
+        const there = now.tile[0] === tile[0] && now.tile[1] === tile[1] && now.told !== false;
         if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return true;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
         // sees that the tile was not reached and may close a box that opened by itself and walk again
@@ -494,7 +508,9 @@ export class FreeWalk {
       console.log('walk: no blockers to steer round on this page');
       return 'no blockers';
     }
-    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] ?? around === DETOUR_TILES, seen.discs, DETOUR_GRID);
+    const search = (grid: number, limit?: number) => boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] ?? around === DETOUR_TILES, seen.discs, grid, limit);
+    // four times the places on the finer grid, so four times the limit; a step of a planned road takes another road instead
+    const route = search(DETOUR_GRID) ?? (around === DETOUR_TILES ? search(DETOUR_FINE, 800_000) : undefined);
     if (!route || route.length === 0) {
       console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
       return 'none';

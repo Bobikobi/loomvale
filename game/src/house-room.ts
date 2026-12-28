@@ -6,6 +6,7 @@
 import type * as Phaser from 'phaser';
 import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, roomGlow, stairsPool, windowPool } from './room-shade';
 import { CELL, type House } from './room-house';
+import type { FlameAir, RoomHaze } from './room-air';
 import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
 import { type RoomStrike, STRIKE, laidOver } from './room-strike';
 
@@ -44,6 +45,7 @@ export interface FlameGlow {
 interface Flame {
   light?: FlameLight;
   glow?: FlameGlow[];
+  air?: FlameAir;
 }
 
 export interface RoomSheet {
@@ -64,8 +66,16 @@ export interface RoomSheet {
   /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
   lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
   candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
-  /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none */
-  fire: Flame & { on: string; at: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
+  /** `breath`: how large the flame of each frame is, 0 the smallest to 1, as measured on the frames: its glow follows it. `next`: the frames each one may turn into, all near it in size and shape. `embers`: the glowing wood of an open hearth in patches, its own pixels cut out of the approved picture; a closed stove shows none. `spark`: an open hearth lets one spark go now and then, from the flame's edge (art px), so far up and aside; a closed stove lets none `floor`: the middle of the fire on the floor, where every shadow of the room falls away from */
+  fire: Flame & { on: string; at: Spot; floor: Spot; frames: Rect[]; breath: number[]; next: number[][]; embers?: { at: Spot; frame: Rect }[]; spark?: { frame: Rect; from: Spot; rise: number; drift: number }; always: true };
+  /** the pot over the fire: the middle of its mouth, where its steam comes out, and what the haze leaves dark, the pot and one who always stands by the flame, as ovals [x, y, half width, half height, and how much of its own dark it keeps where that is not the pot's]; `on`: the piece it stands with; `steam`: how much its steam shows beside the common pot's (over bright wood it needs more); `keeps`: how much of its own dark it keeps under the haze, all of it if not said */
+  pot?: { on?: string; at: Spot; spare: (readonly [x: number, y: number, wide: number, high: number, keeps?: number])[]; steam?: number; keeps?: number };
+  /** what throws a shadow of the fire on the floor: its foot, how wide and how high it is, and how dark its shadow is beside a person's (room-air.ts) */
+  throws?: { id: string; at: Spot; wide: number; tall: number; most: number }[];
+  /** what no shadow of the floor lies on, as parts of the room's own picture laid over the shadows again: the wall, the beams, what stands in the picture */
+  cover?: Rect[];
+  /** where a speck hangs in the light of a flame at night */
+  specks?: Spot[];
   /** where its pictures come from; a row's `from` names one */
   sources: Readonly<Record<string, string>>;
   objects: RoomObject[];
@@ -129,22 +139,22 @@ export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBo
 /** A place in the picture, in room units. */
 const unit = (d: Pick<RoomSheet, 'px' | 'inside'>, x: number, y: number): { x: number; y: number } => ({ x: (x - d.inside[0]) / d.px, y: (y - d.inside[1]) / d.px });
 
-/** What the sheet leaves unwritten: an open hearth's, a lantern's and a candle's own light and glow, in room units. */
+/** What the sheet leaves unwritten: an open hearth's, a lantern's and a candle's own light, glow and haze, in room units. */
 const FLAMES = {
-  fire: { light: { heart: 12, reach: 68 }, glow: [{ r: 50, strength: 0.86 }] },
-  lantern: { light: { heart: 5, reach: 46 }, glow: [{ r: 14, strength: 0.5 }] },
-  candle: { light: { heart: 3, reach: 24 }, glow: [{ r: 14, strength: 0.4 }] },
-} satisfies Record<string, { light: FlameLight; glow: FlameGlow[] }>;
+  fire: { light: { heart: 12, reach: 68 }, glow: [{ r: 50, strength: 0.86 }], air: { wide: 27, up: 32, down: 13, lift: 7.5, strength: 0.4, of: [1, 0.6, 0.27] } },
+  lantern: { light: { heart: 5, reach: 46 }, glow: [{ r: 14, strength: 0.5 }], air: { wide: 14, up: 14, down: 14, strength: 0.3, of: [1, 0.66, 0.28] } },
+  candle: { light: { heart: 3, reach: 24 }, glow: [{ r: 14, strength: 0.4 }], air: { wide: 11, up: 12, down: 8, lift: 0.75, strength: 0.26, of: [1, 0.66, 0.28] } },
+} satisfies Record<string, { light: FlameLight; glow: FlameGlow[]; air: FlameAir }>;
 
 /** The middle of the window's glass, in room units. */
 export const windowAt = (d: Pick<RoomSheet, 'px' | 'inside' | 'window'>): { x: number; y: number } => unit(d, d.window.at[0] + d.window.glass[2] / 2, d.window.at[1] + d.window.glass[3] / 2);
 
 /** Every flame of the house, the fire first: its middle in the picture, and what it lights. */
-function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[] }[] {
+function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[]; air: FlameAir }[] {
   const [fx, fy] = d.fire.at;
   const [, , fw, fh] = d.fire.frames[0]!;
   const lamp = d.lantern;
-  const flame = (kind: keyof typeof FLAMES, at: Spot, own: Flame) => ({ at, light: own.light ?? FLAMES[kind].light, glow: own.glow ?? FLAMES[kind].glow });
+  const flame = (kind: keyof typeof FLAMES, at: Spot, own: Flame) => ({ at, light: own.light ?? FLAMES[kind].light, glow: own.glow ?? FLAMES[kind].glow, air: own.air ?? FLAMES[kind].air });
   return [
     flame('fire', [fx + fw / 2, fy + fh / 2], d.fire),
     ...(lamp ? [flame('lantern', [lamp.at[0] + lamp.lit[2] / 2, lamp.at[1] + lamp.lit[3] * 0.6], lamp)] : []),
@@ -174,6 +184,12 @@ export function houseGlows(d: RoomSheet): RoomGlow[] {
     return roomGlow(p.x, p.y, g.r, g.strength, g.of);
   }));
 }
+
+/** The haze by each of the house's flames, the fire first (room-air.ts). */
+export const houseHazes = (d: RoomSheet): RoomHaze[] => flamesOf(d).map(({ at, air }) => {
+  const p = unit(d, ...at);
+  return { ...air, x: p.x, y: p.y - (air.lift ?? 0) };
+});
 
 export class HouseRoom {
   private readonly day: Phaser.GameObjects.Image;
