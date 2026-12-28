@@ -23,6 +23,7 @@ import {
   setPieces,
   skillPoints,
   wornValue,
+  type Bundle,
   type DayLog,
   type WearSlot,
 } from '@game/kernel';
@@ -157,6 +158,14 @@ const SLOT_LABEL: Record<WearSlot, string> = {
   hand: 'Hand',
   back: 'Back',
 };
+
+/** What goes on or off with a sound of cloth: a jewel and what a hand holds have none. */
+export const isCloth = (slot: string | undefined): boolean => slot !== undefined && slot !== 'hand' && !slot.startsWith('jewel');
+
+/** The cloth of what she puts on or takes off, once the game has said yes. */
+export function clothSounds(b: Bundle, action: Parameters<GameSession['act']>[0]): void {
+  if (action.t === 'unwear' ? isCloth(action.slot) : action.t === 'wear' && isCloth(b.items[action.item]?.wear?.slot)) sound.sfx('cloth');
+}
 
 /** A set id is its creator's path and a name; the card reads the name alone. */
 function setLabel(id: string): string {
@@ -401,12 +410,14 @@ export function openBag(ui: UI): void {
   if (!s || s.waiting) return;
   const b = app.bundle;
   const p = panel(ui, 'Gear', 'bag dock-window split-window bagwin', { active: 'Gear', header: false });
+  sound.near('cloth', 'bag');
   let selected: string | undefined;
   let look = false;
   const detail = itemPlaque(ui, p, s, () => render());
   const change = async (action: Parameters<GameSession['act']>[0]) => {
     const r = await s.act(action);
-    if (!r.ok) ui.toast(r.error, 'bad');
+    if (r.ok) clothSounds(b, action);
+    else ui.toast(r.error, 'bad');
     render();
   };
   const slotButton = (slot: WearSlot): HTMLElement => {
@@ -698,15 +709,19 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     if (at) {
       facts.push(at.look ? 'You wear it as your look.' : 'You are wearing it.');
       actions.push(button('Take off', async () => {
-        const r = await s.act({ t: 'unwear', slot: at.slot, look: at.look });
-        if (!r.ok) ui.toast(r.error, 'bad');
+        const off = { t: 'unwear', slot: at.slot, look: at.look } as const;
+        const r = await s.act(off);
+        if (r.ok) clothSounds(b, off);
+        else ui.toast(r.error, 'bad');
         after();
       }));
     }
     if (!at || s.check({ t: 'wear', item: id }) === undefined) {
       actions.push(button('Wear', async () => {
-        const r = await s.act({ t: 'wear', item: id });
-        if (!r.ok) ui.toast(r.error, 'bad');
+        const on = { t: 'wear', item: id } as const;
+        const r = await s.act(on);
+        if (r.ok) clothSounds(b, on);
+        else ui.toast(r.error, 'bad');
         after();
       }));
     }

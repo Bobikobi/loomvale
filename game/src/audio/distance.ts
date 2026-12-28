@@ -45,7 +45,7 @@ export const DISTANCES = {
   brook: { whole: 1.5, gone: 8, why: 'narrow water over stones', inside: ['shut', 'the water stays outside'] },
   smallFire: { whole: 1.5, gone: 8, why: 'a few sticks burning', inside: ['shut', 'a fire outside stays there'] },
   dig: { whole: 1.5, gone: 8, why: 'a trowel in earth', inside: ['near', 'a trowel by the wall'] },
-  door: { whole: 1.5, gone: 8, why: 'a latch, one click', inside: ['near', 'a knock, a latch'] },
+  door: { whole: 1.5, gone: 8, why: 'a house door shutting', inside: ['near', 'a knock, a door'] },
   whisper: { whole: 1.5, gone: 8, why: 'a secret, found close', inside: ['shut', 'nothing haunts a house'] },
   fish: { whole: 1.5, gone: 7, why: 'one plop in water', inside: ['shut', 'the water stays outside'] },
   sign: { whole: 1.5, gone: 6, why: 'a board on its hook', inside: ['shut', 'the wind stays outside'] },
