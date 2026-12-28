@@ -59,7 +59,7 @@ import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
 import { WetTargets } from './painted-wet-ground';
-import { LOOK, PaintedWet, WET_KIT, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
+import { LOOK, PaintedWet, WET_KIT, WET_PIECES, WET_PROGRAM, wetPiece, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
 import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
@@ -5900,7 +5900,7 @@ export class PaintedMount {
       w.b.params.day_length_ms,
       (day, x, y) => (this.wetForce ? wholeDay(this.wetForce.strength(day), w.b.params.day_length_ms) : undefined) ?? w.rainOn(day, tile(x, ox), tile(y, oy)),
       w.noCast,
-      (this.wetTargets ??= new WetTargets(w, this.tiles ? Math.max(...this.tiles.units.map((u) => u.w)) : this.scene.width)),
+      (this.wetTargets ??= new WetTargets(w, this.tiles ? Math.max(...this.tiles.units.map((u) => u.w)) : this.scene.width, WET_PROGRAM)),
     );
     this.wet.pose = this.wetPose;
     const land = {

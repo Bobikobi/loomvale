@@ -211,11 +211,16 @@ export class RegionWetField implements WetRead {
   }
 }
 
+/** how far past its own square a patch's wet can show, art px (painted-wet.ts WET_FS): half a patch and the bend */
+export const WET_REACH = PATCH_ART / 2 + 24;
+
 export class WetWindow {
   /** what the texture holds, RGBA */
   readonly bytes = new Uint8Array(WET_TEX * WET_TEX * 4);
   /** the patches in view that show anything: 0 means there is nothing to draw */
   wet = 0;
+  /** moves on whenever a patch in view or the view changed */
+  stamp = 0;
   private view?: PatchView;
   private drawn = 0;
   private field?: WetRead;
@@ -226,6 +231,31 @@ export class WetWindow {
     if (cleared) this.bytes.fill(0);
     this.view = undefined;
     this.drawn = 0;
+  }
+
+  /**
+   * The part of a rectangle of ground (art px) that a wet patch in view can reach: its own square, the half patch the blend to its neighbours goes past it, and the 24 px the shader bends an
+   * edge by. Undefined when none does.
+   */
+  reach(r: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } | undefined {
+    const v = this.view;
+    if (!v || !this.wet) return undefined;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    const near = (p: number, from: number, side: number): boolean => (p + 1) * PATCH_ART + WET_REACH > from && p * PATCH_ART - WET_REACH < from + side;
+    for (let y = v.y; y < v.y + v.h; y++) {
+      if (!near(y, r.y, r.h)) continue;
+      for (let x = v.x; x < v.x + v.w; x++) {
+        const o = (mod(y) * WET_TEX + mod(x)) * 4;
+        if ((!this.bytes[o] && !this.bytes[o + 1]) || !near(x, r.x, r.w)) continue;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    }
+    if (x1 < x0) return undefined;
+    const [left, top] = [Math.max(r.x, x0 * PATCH_ART - WET_REACH), Math.max(r.y, y0 * PATCH_ART - WET_REACH)];
+    return { x: left, y: top, w: Math.min(r.x + r.w, (x1 + 1) * PATCH_ART + WET_REACH) - left, h: Math.min(r.y + r.h, (y1 + 1) * PATCH_ART + WET_REACH) - top };
   }
 
   /** The upload that brings the texture to the field as `view` reads it, one for all that changed; undefined when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index; `standing`: a patch's water, for one that drains (its own byte when left out). */
@@ -266,6 +296,7 @@ export class WetWindow {
         if (inside(view, x, y)) put(x, y);
       }
     }
+    this.stamp++;
     this.drawn = field.revision;
     this.view = view;
     let wet = 0;

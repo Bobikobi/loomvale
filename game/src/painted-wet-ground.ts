@@ -1,9 +1,13 @@
 import * as Phaser from 'phaser';
 import { BAKED_GLSL, COLOUR_WIDE, GROUND_GLSL, MIRROR, NOISE_GLSL } from './puddle-core';
+import { blitConfig } from './painted-wet-cells';
+import { TARGET_SLACK } from './water-rects';
 import { BAKE_ROWS, bakeRows } from './wet-view-core';
 
 /** rectangles of ground that take no puddle, at most (wet-view-core.ts NO_PUDDLE) */
 const RECTS = 8;
+/** art px to a world px */
+const ART = 4;
 
 /** The ground's height, where it may hold water, and its grain: some 53 readings of the ground picture a pixel, of numbers that never change, so they are drawn once a unit and read back as one. */
 const BAKE_FS = `
@@ -93,20 +97,47 @@ export function colourTarget(scene: Phaser.Scene, key: string, w: number, h: num
  */
 export class WetTargets {
   readonly mirror?: Phaser.Textures.DynamicTexture;
+  /** the art pixels in view, worked out once a frame (painted-wet-cells.ts) */
+  cells?: Phaser.Textures.DynamicTexture;
+  /** times the cells' target was made, for a counter: once, but for a view that grew past its slack */
+  cellsMade = 0;
   private readonly band?: Phaser.Textures.DynamicTexture;
   private readonly maker: Phaser.GameObjects.Shader;
   private now: Rows = { unit: { key: '', x: 0, y: 0, w: 1, h: 1 }, from: 0, rows: 1, flip: false, dry: new Array<number>(RECTS * 4).fill(-1e4) };
 
-  /** `width`: the widest ground unit's */
+  /** `width`: the widest ground unit's; `wet`: the wet ground's shader, to be built */
   constructor(
     private readonly scene: Phaser.Scene,
     width: number,
+    wet: Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
   ) {
     this.mirror = colourTarget(scene, MIRROR_KEY, MIRROR, MIRROR);
     this.band = colourTarget(scene, BAND_KEY, width, BAKE_ROWS);
     this.maker = this.program();
     this.draw(this.now, '__WHITE');
+    const cam = scene.cameras.main;
+    this.fitCells({ w: Math.ceil((cam.width / cam.zoom) * ART) + 4, h: Math.ceil((cam.height / cam.zoom) * ART) + 4 });
+    // the wet ground's two programs are built by a pixel of each
+    for (const [config, into] of [[wet, this.cells], [blitConfig(() => [0, 0, 1, 1]), this.band]] as const) {
+      const first = new Phaser.GameObjects.Shader(scene, config, 0, 0, 1, 1, Array<string>(config === wet ? 5 : 1).fill('__WHITE')).setOrigin(0);
+      into?.draw(first);
+      into?.render();
+      first.destroy();
+    }
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+  }
+
+  /** The cells' target holds a view of this size from now on; says whether it is another one. */
+  fitCells({ w, h }: { w: number; h: number }): boolean {
+    const was = this.cells;
+    if (was && was.width >= w && was.height >= h) return false;
+    // a view that grows by steps (a zoom out) makes few of them
+    const next = colourTarget(this.scene, `painted:wet-cells-${this.cellsMade + 1}`, Math.max(w + TARGET_SLACK, was?.width ?? 0), Math.max(h + TARGET_SLACK, was?.height ?? 0));
+    if (!next) return false;
+    this.cellsMade++;
+    this.cells = next;
+    if (was) this.scene.textures.remove(was);
+    return true;
   }
 
   /** An empty picture of w x h under `key`, its bytes numbers: read as they are, never a colour between two. */
@@ -178,7 +209,7 @@ export class WetTargets {
 
   destroy(): void {
     this.maker.destroy();
-    for (const t of [this.mirror, this.band]) if (t) this.scene.textures.remove(t);
+    for (const t of [this.mirror, this.band, this.cells]) if (t) this.scene.textures.remove(t);
   }
 }
 
@@ -212,16 +243,6 @@ export class WetGround {
   /** Whether this frame did its piece of the work, or may do none. */
   get busy(): boolean {
     return this.left <= 0;
-  }
-
-  /** This frame has other heavy work: none is done here. */
-  rest(): void {
-    this.left = 0;
-  }
-
-  /** Whether a unit's picture is whole. */
-  has(u: Unit): boolean {
-    return this.made.has(u.key);
   }
 
   get held(): number {

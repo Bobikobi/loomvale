@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
 import { WetField, lowAt, patchAt, wholeDay, type RainDays, type WetKind } from '../src/wet-core';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, bakeRows, darkUnder, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_REACH, WET_TEX, WetWindow, bakeRows, darkUnder, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
 const RAIN: RainDays = { dayMs: DAY, falls: (d) => wholeDay(d === 1 ? 1 : 0, DAY) };
@@ -165,6 +165,41 @@ describe('each region keeps its own sky', () => {
     for (let i = 0; i < names.length; i++) expect(many.wetness[i]! > 0).toBe(names[i] === 'west');
     const widths = new Set(Array.from({ length: LAND.h }, (_, y) => names.slice(y * LAND.w, (y + 1) * LAND.w).filter((n) => n === 'west').length));
     expect(widths.size).toBeGreaterThan(3);
+  });
+});
+
+describe('where the wet is worked out', () => {
+  const rect = { x: 0, y: 0, w: 40, h: 30 };
+  const seen = (wet: readonly (readonly [number, number])[], stood: readonly (readonly [number, number])[] = []): WetWindow => {
+    const bytes = (at: typeof wet): Uint8Array => {
+      const out = new Uint8Array(rect.w * rect.h);
+      for (const [x, y] of at) out[y * rect.w + x] = 200;
+      return out;
+    };
+    const field = { rect, wetness: bytes(wet), puddle: bytes(stood), revision: 1, changedSince: () => [] };
+    const w = new WetWindow();
+    w.sync(field as unknown as Parameters<WetWindow['sync']>[0], new Float32Array(rect.w * rect.h).fill(1), { x: 0, y: 0, w: 40, h: 30 });
+    return w;
+  };
+
+  test('every art pixel the shader could give a wet colour lies in the reach, and the reach holds little more', () => {
+    const [px, py] = [12, 9];
+    const r = seen([[px, py]]).reach({ x: 0, y: 0, w: 1280, h: 896 })!;
+    // the shader's own reading, its edge bent by the most the two noises give (18 + 6)
+    const touches = (p: number, patch: number): boolean => [-24, 0, 24].some((bend) => [0, 1].some((k) => Math.floor((p + bend) / PATCH_ART - 0.5) + k === patch));
+    for (let x = 0; x < 1280; x++) if (touches(x + 0.5, px)) expect(x >= r.x && x < r.x + r.w, `x ${x}`).toBe(true);
+    for (let y = 0; y < 896; y++) if (touches(y + 0.5, py)) expect(y >= r.y && y < r.y + r.h, `y ${y}`).toBe(true);
+    expect(r.w).toBe(PATCH_ART + 2 * WET_REACH);
+  });
+
+  test('it stays on its unit, a neighbour a wet patch leans into has its own, and standing water counts as wet ground does', () => {
+    const w = seen([], [[19, 5]]);
+    const west = w.reach({ x: 0, y: 0, w: 640, h: 896 })!;
+    const east = w.reach({ x: 640, y: 0, w: 640, h: 896 })!;
+    expect(west.x + west.w).toBe(640);
+    expect([east.x, east.x + east.w]).toEqual([640, 640 + WET_REACH]);
+    expect(w.reach({ x: 960, y: 0, w: 320, h: 896 })).toBeUndefined();
+    expect(seen([]).reach({ x: 0, y: 0, w: 1280, h: 896 })).toBeUndefined();
   });
 });
 

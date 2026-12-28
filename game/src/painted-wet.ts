@@ -13,6 +13,7 @@ import { RICH } from './config';
 import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type Fall, type RainDays } from './wet-core';
 import { GroundRead, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
+import { WetCells, blitConfig, type WetPart } from './painted-wet-cells';
 import { MIRROR_KEY, WetGround, type WetTargets } from './painted-wet-ground';
 import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, openBeside, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
@@ -67,6 +68,7 @@ uniform sampler2D uGround; // the ground's height, its share that may hold water
 uniform sampler2D uData;
 uniform sampler2D uWater;
 uniform vec4 uUnit;
+uniform vec4 uPart; // the part of the unit this quad covers, from its top left (art px)
 uniform vec2 uMask; // water mask read, its height in art px
 uniform vec2 uWaterSize;
 uniform vec3 uSky;
@@ -98,7 +100,7 @@ float standsAt(vec2 p) {
 }
 void main () {
   // the art pixel, from the unit's top left
-  vec2 local = floor(vec2(outTexCoord.x, 1.0 - outTexCoord.y) * uUnit.zw) + 0.5;
+  vec2 local = floor(uPart.xy + vec2(outTexCoord.x, 1.0 - outTexCoord.y) * uPart.zw) + 0.5;
   vec2 art = uUnit.xy + local;
   // the edges wander by two octaves of noise, so no side of a patch is straight
   vec2 bent = art + (vec2(noise(art / 37.0), noise(art / 37.0 + 19.7)) - 0.5) * 36.0 + (vec2(noise(art / 11.0 + 5.1), noise(art / 11.0 + 41.3)) - 0.5) * 12.0;
@@ -195,6 +197,9 @@ void main () {
 }
 `;
 
+/** the wet ground's shader as a quad takes it; without `setupUniforms`, only for its program to be built */
+export const WET_PROGRAM = { name: 'painted-wet', fragmentSource: WET_FS, setupUniforms: () => undefined } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig;
+
 /** A ground unit in view, in the painting's art px. */
 export interface WetUnit {
   key: string;
@@ -277,6 +282,18 @@ interface TexGL {
 
 const sameFalls = (a: readonly Fall[], b: readonly Fall[]): boolean => a === b || (a.length === b.length && a.every((f, i) => f.from === b[i]!.from && f.to === b[i]!.to && f.strength === b[i]!.strength));
 
+/** A unit's wet layer with what it was made from and for. */
+interface WetQuad extends WetPart {
+  plate: Phaser.Textures.Texture;
+  /** its pictures brought up to this frame */
+  dress: () => void;
+  /** the quad that works the unit out at every screen pixel, made */
+  whole: () => Phaser.GameObjects.Shader;
+  /** where wet patches reach on it, and the window's stamp that was read at */
+  reach?: WetPart['box'];
+  stamp: number;
+}
+
 export class PaintedWet {
   private field?: RegionWetField;
   private shares = new Float32Array(0);
@@ -285,12 +302,11 @@ export class PaintedWet {
   /** a tile's middle in each region, to ask its sky by */
   private readonly at = new Map<string, readonly [number, number]>();
   private readonly window = new WetWindow();
-  private readonly quads = new Map<string, { q: Phaser.GameObjects.Shader; plate: Phaser.Textures.Texture; dress: () => void }>();
+  private readonly quads = new Map<string, WetQuad>();
+  private readonly cells: WetCells;
   /** the days' rain seen or asked, by region and day: a server's game knows only today's sky over the player, so what was played through is kept here */
   private readonly seen = new Map<string, readonly Fall[]>();
   private beat = -1;
-  /** a quad was drawn once, so its program is built */
-  private drawn = false;
   private raining = false;
   private sky: [number, number, number] = [0, 0, 0];
   private water: WetNow['water'];
@@ -316,7 +332,6 @@ export class PaintedWet {
   private readonly restored = (): void => {
     this.window.forget(true);
     this.mirror.forget();
-    this.drawn = false;
     // the quads read the pictures that went with the context: both are made again
     this.remake();
     this.plates.clear();
@@ -330,10 +345,11 @@ export class PaintedWet {
     /** the day's rain over a painting point (art px), undefined where and when nobody knows it */
     private readonly fallsOn: (day: number, x: number, y: number) => readonly Fall[] | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
-    targets: WetTargets,
+    private readonly targets: WetTargets,
   ) {
     this.plates = new WetGround(scene, targets);
     this.mirror = new PuddleMirror(scene, targets.mirror);
+    this.cells = new WetCells(scene, origin, targets, this.quads);
     this.marks = new PuddleMarks(scene, origin, WET_DEPTH + 0.005, noCast);
     scene.game.renderer.on('restorewebgl', this.restored);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
@@ -365,7 +381,7 @@ export class PaintedWet {
   }
 
   hide(): void {
-    for (const { q } of this.quads.values()) q.setVisible(false);
+    for (const p of this.quads.values()) this.conceal(p);
     this.marks.hide();
     if (!this.plates.held) return;
     if (this.field?.dry) {
@@ -380,9 +396,9 @@ export class PaintedWet {
 
   /** The quads of ground units that streamed out go. */
   private tidy(): void {
-    for (const [key, { q }] of this.quads) {
+    for (const [key, p] of this.quads) {
       if (this.scene.textures.exists(key)) continue;
-      this.drop(q);
+      this.drop(p);
       this.quads.delete(key);
     }
   }
@@ -524,31 +540,38 @@ export class PaintedWet {
     this.light(now);
     this.units = now.units();
     this.plates.frame();
-    // the first quad builds the wet program: that frame makes no picture
-    if (!this.drawn && this.units.some((u) => this.plates.has(u))) this.plates.rest();
     const dry = NO_PUDDLE[land.scene] ?? [];
     const ready: [WetUnit, string][] = [];
     for (const u of this.units) {
       const had = this.quads.get(u.key);
       // a unit streamed out and back in has a new texture under the old name
       if (had && had.plate !== this.scene.textures.get(u.key)) {
-        this.drop(had.q);
+        this.drop(had);
         this.quads.delete(u.key);
       }
       const ground = this.plates.of(u, dry);
       if (ground) ready.push([u, ground]);
     }
     if (!this.plates.busy && !now.walking) for (const u of now.loaded()) if (!this.plates.of(u, dry)) break;
-    // a frame that works on the ground's pictures, or builds the first quad's program, draws no mirror and reads no ground
+    // a frame that works on the ground's pictures draws no mirror and reads no ground
     this.touches(now, view, this.plates.busy);
     const shown = new Set<string>();
+    const screen = this.cells.route();
     for (const [u, ground] of ready) {
       shown.add(u.key);
-      (this.quads.get(u.key)?.q ?? this.quad(u, ground)).setVisible(true);
-      this.quads.get(u.key)!.dress();
-      this.drawn = true;
+      const p = this.quads.get(u.key) ?? this.quad(u, ground);
+      p.dress();
+      if (p.stamp !== this.window.stamp) {
+        p.stamp = this.window.stamp;
+        p.reach = this.window.reach(u);
+      }
+      p.box = p.reach;
+      if (screen) (p.screen ??= p.whole()).setVisible(!!p.box);
+      else p.screen?.setVisible(false);
+      // the cells' quad shows itself once the frame's view is known
+      if (screen) p.blit.setVisible(false);
     }
-    for (const [key, { q }] of this.quads) if (!shown.has(key)) q.setVisible(false);
+    for (const [key, p] of this.quads) if (!shown.has(key)) this.conceal(p);
     this.tidy();
   }
 
@@ -602,21 +625,21 @@ export class PaintedWet {
     for (let c = 0; c < 3; c++) this.sky[c] = k * SKY_RGB[c]! * (luma + (light[c]! - luma) * (0.4 + 0.6 * sun));
   }
 
-  private quad(u: WetUnit, ground: string): Phaser.GameObjects.Shader {
+  private quad(u: WetUnit, ground: string): WetQuad {
     const key = (name: string): string => (this.scene.textures.exists(name) ? name : u.key);
     const textures = [ground, WET_KEY, this.water?.key ?? u.key, key(MIRROR_KEY), u.key];
     let shown = u.key;
     const hasWater = !!this.water;
-    const q = this.scene.add.shader(
-      {
-        name: 'painted-wet',
-        fragmentSource: WET_FS,
+    const config = (part: () => readonly number[]): Phaser.Types.GameObjects.Shader.ShaderQuadConfig =>
+      ({
+        ...WET_PROGRAM,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const w = this.water;
           set('uGround', 0);
           set('uData', 1);
           set('uWater', 2);
           set('uUnit', [u.x, u.y, u.w, u.h]);
+          set('uPart', part());
           set('uMask', [hasWater ? 1 : 0, w?.top ?? 0]);
           set('uWaterSize', [w?.w ?? 1, w?.h ?? 1]);
           set('uSky', this.sky);
@@ -638,15 +661,12 @@ export class PaintedWet {
           const [l, r] = [f.cutX / f.source.width, (f.cutX + f.cutWidth) / f.source.width];
           set('uHerCut', [her.sprite.flipX ? r : l, her.sprite.flipX ? l : r, f.cutY / f.source.height, (f.cutY + f.cutHeight) / f.source.height]);
         },
-      } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
-      this.origin[0] + u.x / ART,
-      this.origin[1] + u.y / ART,
-      u.w / ART,
-      u.h / ART,
-      textures,
-    );
-    q.setOrigin(0).setDepth(WET_DEPTH);
-    this.noCast.add(q);
+      }) as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig;
+    const lay = (c: Phaser.Types.GameObjects.Shader.ShaderQuadConfig, pictures: string[]): Phaser.GameObjects.Shader => {
+      const q = this.scene.add.shader(c, this.origin[0] + u.x / ART, this.origin[1] + u.y / ART, u.w / ART, u.h / ART, pictures).setOrigin(0).setDepth(WET_DEPTH).setVisible(false);
+      this.noCast.add(q);
+      return q;
+    };
     // the pictures on the water, before each draw: the mirror once it is made, her sheet only on the quads her mirror picture falls on
     const dress = (): void => {
       const [x, , w, h] = this.hers?.box ?? [0, 0, 0, 0];
@@ -658,25 +678,47 @@ export class PaintedWet {
       shown = want;
       textures[3] = mirror;
       textures[4] = want;
-      q.setTextures(textures);
+      p.heavy.setTextures(textures);
+      p.screen?.setTextures(textures);
     };
-    this.quads.set(u.key, { q, plate: this.scene.textures.get(u.key), dress });
-    return q;
+    const p: WetQuad = {
+      unit: u,
+      part: [0, 0, u.w, u.h],
+      crop: [0, 0, 1, 1],
+      heavy: new Phaser.GameObjects.Shader(this.scene, config(() => p.part), 0, 0, 1, 1, textures).setOrigin(0),
+      blit: lay(blitConfig(() => p.crop), [this.targets.cells?.key ?? u.key]),
+      whole: () => lay(config(() => [0, 0, u.w, u.h]), textures),
+      plate: this.scene.textures.get(u.key),
+      dress,
+      stamp: -1,
+    };
+    this.quads.set(u.key, p);
+    return p;
   }
 
   private remake(): void {
-    for (const { q } of this.quads.values()) this.drop(q);
+    for (const p of this.quads.values()) this.drop(p);
     this.quads.clear();
   }
 
-  private drop(q: Phaser.GameObjects.Shader): void {
-    this.noCast.delete(q);
-    q.destroy();
+  private conceal(p: WetQuad): void {
+    p.box = undefined;
+    p.blit.setVisible(false);
+    p.screen?.setVisible(false);
+  }
+
+  private drop(p: WetQuad): void {
+    for (const q of [p.heavy, p.blit, p.screen]) {
+      if (!q) continue;
+      this.noCast.delete(q);
+      q.destroy();
+    }
   }
 
   destroy(): void {
     this.scene.game.renderer.off('restorewebgl', this.restored);
     this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
+    this.cells.destroy();
     this.remake();
     this.plates.destroy();
     this.mirror.destroy();
