@@ -1,5 +1,5 @@
 /**
- * The account pool. Each account is a token file named in `tools/kit-gen/pixellab/pool.json`, in a fixed order whose
+ * The account pool. Each account is a token file named in `pixellab/pool.json` of the job files (`../jobs-home.ts`), in a fixed order whose
  * position is the account's index (a file's position in a sorted listing is not an identity: the trial swapped which
  * account sat in which file). The pool reads every balance once, hands a job to the account that has room, and holds
  * its slots: an account runs at most `slots` jobs at a time (a trial account has one animate slot, tier 2 has ten).

@@ -1,5 +1,5 @@
 /**
- * A clip of a fire's breathing pool (LIGHTING.md section 7): the built game at 19:00, the elder's hearth lit, the
+ * A clip of a fire's breathing pool (LIGHTING.md section 7): the built game at 19:00, the player's own fire lit beside the standing tile (no campfire stands in the town), the
  * camera on it, the HUD and the mist hidden, motion on; recorded by the browser's screencast for SECONDS (14) and
  * written as frames with their times, which ffmpeg stitches into an 800 px webm.
  *
@@ -15,6 +15,7 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep } from '../../game/e2e/cdp';
 import { TAKE_GROUND, carveIn, seedQuery } from '../../game/e2e/wakes';
+import { stillSceneWrite } from '../src/still-scene';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'game', 'dist');
 const OUT = process.argv[2]!;
@@ -51,12 +52,10 @@ try {
     if (!s.state.player.restored.includes('core/old-bridge')) s.state.player.restored.push('core/old-bridge');
     s.met.add('core/trader');
     s.pos = [${px}, ${py}]; s.state.player.at = [${px}, ${py}]; s.facing = 'down'; g.world.bind(s);
-    const day = g.bundle.params.day_length_ms, q = Math.floor(day / 2);
-    let t = s.tick - ((s.tick + q) % day) + Math.round((${hour} / 24) * day); if (t < s.tick) t += day; s.tick = t;
-    s.state.player.fires = s.state.player.fires || {}; s.state.player.fires['core/elder-hearth'] = { lit: s.tick - 1000, until: s.tick + 10 * day };
-    g.world.bind(s);
-    s.paused = true;
-    return { day, rich: g.rich, zoom: g.world.cameras.main.zoom, view: g.world.cameras.main.worldView };
+    ${stillSceneWrite({ minute: hour * 60, fire: { at: [px + 1, py], lit: true } })};
+    g.world.bind(g.session);
+    g.session.paused = true;
+    return { day: g.bundle.params.day_length_ms, rich: g.rich, zoom: g.world.cameras.main.zoom, view: g.world.cameras.main.worldView };
   })()`);
   await sleep(2500);
   for (let i = 0; i < 20; i++) { if (!(await page.eval<boolean>('!!document.querySelector(".dialog")'))) break; await page.press('Enter'); await sleep(100); }

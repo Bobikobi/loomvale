@@ -16,7 +16,6 @@ import {
   type Gait,
   type Slot,
   campTile,
-  cardAt,
   carriedKind,
   findSlot,
   gaitStepMs,
@@ -34,21 +33,25 @@ import {
 } from '@game/kernel';
 import { pileAt } from '../scenes/piles';
 import { app, type WorldView } from '../app';
+import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
+import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { BLOW_GAIN } from '../audio/heard';
+import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
-import { ECHOES, pickOf } from '../lore';
-import { emptySlots, slotContent } from '../places';
+import { pickOf } from '../lore';
+import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
-import { skyLook } from '../rain';
 import { gustAt } from '../richground';
-import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
+import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
+import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
+import { nearestHunter, type Spot, type Threat } from '../telegraph';
 import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
@@ -58,13 +61,16 @@ import { stoneView } from '../stone';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
-import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
+import { drawingAt, familyOf } from '../nodedrawing';
+import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
 const NEIGHBOURS: readonly [number, number][] = [
   [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1],
 ];
+/** A wolf is drawn this far toward the viewer of its tile's middle, in tiles. */
+const WOLF_FORWARD = 0.4;
 const CHAR_HEIGHT = 1.5;
 const ZOOM_MIN = 4;
 const ZOOM_MAX = 18;
@@ -79,6 +85,8 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is, in metres */
   tile: [number, number];
   top: number;
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
+  locked?: boolean;
 }
 
 interface Hero {
@@ -202,6 +210,7 @@ function setAlpha(obj: THREE.Object3D, alpha: number): void {
 export class World3D implements WorldView {
   private session?: GameSession;
   private readonly b: Bundle;
+  private readonly air: DayAir;
   private readonly walkable: ReturnType<typeof makeWalkable>;
   private readonly renderer: THREE.WebGLRenderer;
   /** drawing without shadows or smoothing, asked for by `?lite` or chosen by the frame probe */
@@ -227,7 +236,6 @@ export class World3D implements WorldView {
   private zoom = 11;
   private first = true;
   private ambientTime = 0;
-  private stormRain = 0;
 
   private readonly nodes = new Map<string, NodeView>();
   private readonly nodeAt = new Map<string, string>();
@@ -239,7 +247,7 @@ export class World3D implements WorldView {
   private readonly signSpots: { slot: string; x: number; y: number; label: HTMLElement }[] = [];
   private readonly restoreArt = new Map<string, THREE.Group>();
   private readonly restoreShown = new Map<string, boolean>();
-  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; taken: boolean }>();
+  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; hidden: boolean }>();
   private readonly glints: THREE.Sprite[] = [];
   private glintKey = '';
   private readonly marker: THREE.Mesh;
@@ -262,6 +270,10 @@ export class World3D implements WorldView {
   private readonly stillReports = new StandingReports();
   private fell = false;
   private wasNight: boolean | undefined;
+  /** the music's state asked for last (audio/state.ts) */
+  private readonly musicHold = new MusicHold();
+  /** the burning fire that holds the night off the player, looked for four times a second (fireside.ts) */
+  private fireside: Spot | undefined;
   private readonly hazards: { id: string; kind: string; art: THREE.Object3D; frames: number; top: number; wolf?: { idle: THREE.AnimationAction | null; body: THREE.Object3D; eyes: THREE.Object3D } }[] = [];
   private prompt = '';
   private hinted = new Set<string>();
@@ -272,6 +284,7 @@ export class World3D implements WorldView {
 
   private constructor(b: Bundle, renderer: THREE.WebGLRenderer, scenery: Scenery, lite: boolean) {
     this.b = b;
+    this.air = new DayAir(b);
     this.lite = lite;
     this.walkable = makeWalkable(b);
     this.renderer = renderer;
@@ -420,8 +433,8 @@ export class World3D implements WorldView {
       if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.signatureEl(p.sign) });
       // a hazard is drawn from its own sprite: a pit lies flat, a wolf stands
       if (p.hazard) {
-        const wolf = p.hazard.kind === 'predator' ? await this.wolf(p.sprite, p.x + p.w / 2, p.y + p.h / 2 + 0.4) : undefined;
-        const art = wolf?.holder ?? (await this.picture(p.sprite, p.hazard.kind !== 'predator', p.x + p.w / 2, p.y + p.h / 2 + (p.hazard.kind === 'predator' ? 0.4 : 0)));
+        const wolf = p.hazard.kind === 'predator' ? await this.wolf(p.sprite, p.x + p.w / 2, p.y + p.h / 2 + WOLF_FORWARD) : undefined;
+        const art = wolf?.holder ?? (await this.picture(p.sprite, p.hazard.kind !== 'predator', p.x + p.w / 2, p.y + p.h / 2 + (p.hazard.kind === 'predator' ? WOLF_FORWARD : 0)));
         if (art) {
           this.scene.add(art);
           const top = wolf?.height ?? art.scale.y;
@@ -477,7 +490,7 @@ export class World3D implements WorldView {
       const art = new THREE.Group();
       art.position.set(t[0] + 0.5, groundY(t[0] + 0.5, t[1] + 0.5), t[1] + 0.5);
       this.scene.add(art);
-      this.campArt.set(id, { art, built: false, taken: false });
+      this.campArt.set(id, { art, built: false, hidden: false });
     }
   }
 
@@ -582,11 +595,16 @@ export class World3D implements WorldView {
     for (const off of this.unbind) off();
     this.fightWords.clear();
     this.session = session;
-    if (!session.started) sound.weather(0, 0, false);
+    this.fireside = undefined;
+    if (!session.started) {
+      sound.weather(0, 0, false);
+      sound.musicLevel(1);
+    }
     this.body.place(session.pos);
     this.auto = null;
     this.held.clear();
     this.lanternFor = undefined;
+    this.musicHold.reset();
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [
@@ -647,14 +665,15 @@ export class World3D implements WorldView {
       clearGroup(art);
       await this.drawRestore(id, art, done);
     }
+    const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, c] of this.campArt) {
       const built = p.camp.includes(id);
-      const taken = !built && p.camp.some((o) => this.b.camps[o]?.slot === this.b.camps[id]?.slot);
-      if (c.built === built && c.taken === taken && c.art.children.length > 0) continue;
+      const hidden = !built && !markers.has(id);
+      if (c.built === built && c.hidden === hidden && c.art.children.length > 0) continue;
       c.built = built;
-      c.taken = taken;
+      c.hidden = hidden;
       clearGroup(c.art);
-      await this.drawCamp(id, c.art, built, taken);
+      await this.drawCamp(id, c.art, built, hidden);
     }
     await this.refreshNodes();
     this.refreshGlints(s);
@@ -693,8 +712,8 @@ export class World3D implements WorldView {
     }
   }
 
-  private async drawCamp(id: string, art: THREE.Group, built: boolean, taken: boolean): Promise<void> {
-    if (taken) return;
+  private async drawCamp(id: string, art: THREE.Group, built: boolean, hidden: boolean): Promise<void> {
+    if (hidden) return;
     const c = this.b.camps[id]!;
     if (built && id === 'core/campfire') {
       const stones = await modelOf('campfire_stones');
@@ -736,7 +755,7 @@ export class World3D implements WorldView {
       const r = this.b.resources[inst.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
+      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       const alpha = look.flat ? look.alpha : ready && !inHours ? 0.55 : look.alpha;
       if (view.sprite !== look.sprite) {
         const gen = ++view.gen;
@@ -749,7 +768,7 @@ export class World3D implements WorldView {
         view.art = null;
         const x = inst.x + 0.5;
         const z = inst.y + 0.5;
-        const m = look.flat ? undefined : nodeModel(look.sprite);
+        const m = look.flat ? undefined : nodeModel(familyOf(this.b, look.sprite));
         const art = m ? standalone(await modelOf(m.model), x, z, m.height, pickLook(inst.x, inst.y) * Math.PI * 2) : ((await this.picture(look.sprite, look.flat, x, z)) ?? null);
         // the stage changed again while this one was loading: the later draw owns the node
         if (view.gen !== gen) {
@@ -910,15 +929,13 @@ export class World3D implements WorldView {
       this.refreshIn = 250;
       void this.refreshNodes();
       this.showSignatures(s);
-      const sky = skyLook(s.sky(), cardAt(this.b, ...s.pos));
-      this.stormRain = sky.rain;
-      const day = Math.floor(s.tick / this.b.params.day_length_ms);
-      const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
+      const air = this.air.read(s);
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover);
-      sound.weather(sky.rain, wind, false, nature);
+      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
+      sound.weather(air.rain, wind, false, nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
@@ -962,7 +979,7 @@ export class World3D implements WorldView {
     this.fell = false;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
     for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -1016,14 +1033,25 @@ export class World3D implements WorldView {
         this.inside.clear();
         this.arrive(s);
       }
-      sound.music(dark ? 'night' : 'valley', 4000);
       sound.ambience(dark ? 'night' : 'day');
     }
+    // the music follows the state as in the pixel game (audio/state.ts); only a started session reaches here
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, dark)), performance.now());
+    if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
+    sound.musicLevel(musicLevel(this.musicHold.playing, this.fireside));
+    sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);
     if (Math.abs(night - this.nightMix) < 0.002) return;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
     this.scenery.setNight(this.nightMix);
+  }
+
+  /** The wolves as the player hears them (telegraph.ts): out while their eyes show, by night. */
+  private threats(s: GameSession): Threat[] {
+    const out = isNight(this.b, s.tick);
+    const atRest = wolvesAtRest(this.fireside, s.state);
+    return this.hazards.filter((h) => h.kind === 'predator').map((h) => ({ id: h.id, kind: 'predator', at: [h.art.position.x, h.art.position.z - WOLF_FORWARD], out, atRest }));
   }
 
   /** By day a hazard shows and can be walked around: the wolf sleeps, the pit lies plain. At night the wolf is awake and the pit is lost in the dark. The hour is the kernel's. */
@@ -1329,10 +1357,13 @@ export class World3D implements WorldView {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
+    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t) return t;
+      if (t && !t.locked) return t;
+      locked ??= t;
     }
+    if (locked) return locked;
     const prey = huntingNearby(this.b, s.state, s.tick, s.pos);
     if (prey) return { ...prey, run: () => void app.ui.hunt(prey.action), top: 0.4 };
   }
@@ -1360,7 +1391,8 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
+          const lock = nodeLock(b, s.state, r);
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16, locked: lock !== undefined };
         }
       } else {
         const view = this.nodes.get(nodeId);
@@ -1376,7 +1408,7 @@ export class World3D implements WorldView {
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];
-      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
+      if (!underfoot && campMarkers(b.camps, p.camp).has(id)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
     }
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
@@ -1393,8 +1425,8 @@ export class World3D implements WorldView {
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile, top };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
-    if (fog && x === faced[0] && y === faced[1]) {
-      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
+    if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
+      return { label: emptyPlaceWords(fog).look, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
     }
     return undefined;
   }
@@ -1407,14 +1439,9 @@ export class World3D implements WorldView {
     if (slot?.kind === 'camp') return { title: `${p?.name || 'Your'}'s camp`, lines: ['Build here: a fire first, more later.'], empty: false };
     const content = slotContent(b, slotId);
     if (!content) {
-      return {
-        title: slot?.label ?? 'An empty place',
-        lines: [
-          pickOf(ECHOES),
-          'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',
-        ],
-        empty: true,
-      };
+      const words = emptyPlaceWords(slot);
+      const waits = 'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.';
+      return { title: words.title, lines: words.held ? [pickOf(words.echoes)] : [pickOf(words.echoes), waits], empty: true };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
@@ -1448,15 +1475,12 @@ export class World3D implements WorldView {
   }
 
   /** Where a tile is on the page, for UI that points at the world. */
-  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles on the larger axis, and whether the camera sees it. */
+  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles as the crow flies. */
   hazardHeard(id: string): Heard | undefined {
     const h = this.hazards.find((z) => z.id === id);
     if (!h) return undefined;
     const at = h.art.position;
-    const tiles = Math.max(Math.abs(at.x - this.pos.x), Math.abs(at.z - this.pos.z));
-    const v = at.clone().project(this.camera);
-    const offscreen = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
-    return { owner: 'world', tiles, offscreen };
+    return { owner: 'world', tiles: Math.hypot(at.x - this.pos.x, at.z - this.pos.z) };
   }
 
   screenOf(x: number, y: number): { x: number; y: number } {

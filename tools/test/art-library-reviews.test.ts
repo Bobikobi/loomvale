@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +7,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import { type Draft, DraftIndex, REVIEW_STATES, sha256Hex } from '../src/art/drafts.js';
 import { buildLibrary } from '../src/art/library-cli.js';
-import { type Run, landChoices, landReviews, prBody, realRun, worktreeDir } from '../src/art/library-land.js';
+import { landChoices, landReviews } from '../src/art/library-land.js';
 import { IDS_FILE, REVIEWS_FILE, isMine, parseReviews } from '../src/art/library-reviews.js';
 import { type Row } from '../src/art/library.js';
 import { renderLibrary } from '../src/art/library.js';
@@ -177,78 +176,16 @@ describe('landing the choices in the index', () => {
   });
 });
 
-describe('the landing branch and pull request', () => {
-  function fake(open: object[] = []): { run: Run; calls: string[] } {
-    const calls: string[] = [];
-    const run: Run = (cmd, args, cwd) => {
-      const line = `${cmd} ${args.join(' ')}`;
-      calls.push(cwd === undefined ? line : `${line} @${cwd}`);
-      if (cmd === 'git' && args[0] === 'show') return { status: 0, stdout: [a, b].map((d) => JSON.stringify(d)).join('\n') + '\n', stderr: '' };
-      if (cmd === 'gh' && args[1] === 'list') return { status: 0, stdout: JSON.stringify(open), stderr: '' };
-      if (cmd === 'git' && args[0] === 'worktree') { mkdirSync(args[args.length - 2] as string, { recursive: true }); writeFileSync(join(args[args.length - 2] as string, 'drafts.jsonl'), ''); return { status: 0, stdout: '', stderr: '' }; }
-      if (cmd === 'git' && args[0] === 'branch') return { status: 0, stdout: `${args.length > 1 ? '' : 'art/library-reviews-20261102-1000'}\n`, stderr: '' };
-      if (cmd === 'gh' && args[1] === 'create') return { status: 0, stdout: 'https://github.com/x/y/pull/1\n', stderr: '' };
-      return { status: 0, stdout: '', stderr: '' };
-    };
-    return { run, calls };
-  }
-  const reviews = (): string => { const f = join(scratch, `rv-${(n += 1)}.jsonl`); writeFileSync(f, choice(a.id, 'keep') + '\n'); return f; };
-
-  test('a dry run counts against origin/develop and touches no branch', () => {
-    const { run, calls } = fake();
-    const result = landReviews({ reviewsFile: reviews(), apply: false, pr: false, run, root: scratch });
-    expect(result.written).toEqual([a.id]);
-    expect(calls.some((c) => c.includes('worktree') || c.includes('push') || c.includes('commit'))).toBe(false);
-  });
-
-  test('a landing pull request that is still open refuses another one', () => {
-    const { run } = fake([{ number: 700, headRefName: 'art/library-reviews-20261101-0900' }]);
-    expect(() => landReviews({ reviewsFile: reviews(), apply: true, pr: true, run, root: scratch })).toThrow(/#700/);
-  });
-
-  test('the worktree sits beside the repo and is named for the branch', () => {
-    expect(worktreeDir('/work/Projects/GAME', 'art/library-reviews-20261102-1000')).toBe('/work/Projects/GAME.worktrees/art-library-reviews-20261102-1000');
-    expect(worktreeDir('/work/Projects/GAME.worktrees/feat-x', 'art/y')).toBe('/work/Projects/GAME.worktrees/art-y');
-  });
-
-  test('the body names the issue and the tree line CI asks for', () => {
-    const body = prBody(3, ['1', '2', '3']);
-    expect(body).toMatch(/^Issue #658$/m);
-    expect(body).toMatch(/^Tree: none: .{10,}/m);
-  });
-});
-
-describe('landing on a real branch', () => {
-  test('--apply makes a branch from origin/develop in a worktree beside the repo, with one commit that touches only the index, and the open-pull-request check, not the index, stops a repeat', () => {
-    const home = mkdtempSync(join(scratch, 'git-'));
-    const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
-    const origin = join(home, 'origin.git');
-    git(home, 'init', '--bare', '-b', 'develop', origin);
-    const repo = join(home, 'GAME');
-    git(home, 'clone', '-q', origin, repo);
-    // the landing command commits through plain git: a CI runner has no global identity (worktrees inherit the repo's)
-    git(repo, 'config', 'user.name', 't');
-    git(repo, 'config', 'user.email', 't@t');
-    mkdirSync(join(repo, 'tools/kit-gen'), { recursive: true });
-    writeFileSync(join(repo, 'tools/kit-gen/drafts.jsonl'), [a, b].map((d) => JSON.stringify(d)).join('\n') + '\n');
-    git(repo, 'checkout', '-q', '-b', 'develop');
-    git(repo, 'add', '.');
-    git(repo, 'commit', '-q', '-m', 'index');
-    git(repo, 'push', '-q', 'origin', 'develop');
-    const reviewsFile = join(home, 'reviews.jsonl');
+describe('landing the choices', () => {
+  test('a dry run counts and writes nothing; --apply writes them once', () => {
+    const indexPath = indexFile([a, b]);
+    const before = readFileSync(indexPath, 'utf8');
+    const reviewsFile = join(scratch, `rv-${(n += 1)}.jsonl`);
     writeFileSync(reviewsFile, [choice(a.id, 'keep', { note: 'good' }), choice(b.id, 'archive')].join('\n') + '\n');
-    const run: Run = (cmd, args, cwd) => (cmd === 'gh' ? { status: 0, stdout: '[]', stderr: '' } : realRun(cmd, args, cwd));
-    const result = landReviews({ reviewsFile, apply: true, pr: false, run, root: repo, now: new Date('2026-11-02T10:05:00Z') });
-    expect(result.branch).toBe('art/library-reviews-20261102-1005');
-    expect(result.dir).toBe(join(home, 'GAME.worktrees', 'art-library-reviews-20261102-1005'));
-    expect(git(result.dir as string, 'branch', '--show-current').trim()).toBe(result.branch);
-    expect(git(result.dir as string, 'diff', '--name-only', 'origin/develop', 'HEAD').trim()).toBe('tools/kit-gen/drafts.jsonl');
-    expect(git(result.dir as string, 'rev-list', '--count', 'origin/develop..HEAD').trim()).toBe('1');
-    // the branch never tracks develop
-    expect(() => git(result.dir as string, 'rev-parse', '--abbrev-ref', '@{upstream}')).toThrow(/no upstream/);
-    const landed = DraftIndex.open(join(result.dir as string, 'tools/kit-gen/drafts.jsonl'));
-    expect(landed.drafts.get(a.id)).toMatchObject({ review: 'keep', review_by: 'owner', review_note: 'good' });
-    // nothing is on develop yet, so a second run against it still sees the choices: the open-pull-request check is what stops a repeat
-    expect(landReviews({ reviewsFile, apply: false, pr: false, run, root: repo }).written).toHaveLength(2);
+    expect(landReviews({ reviewsFile, apply: false, indexPath }).written).toEqual([a.id, b.id]);
+    expect(readFileSync(indexPath, 'utf8')).toBe(before);
+    expect(landReviews({ reviewsFile, apply: true, indexPath }).written).toHaveLength(2);
+    expect(DraftIndex.open(indexPath).drafts.get(a.id)).toMatchObject({ review: 'keep', review_by: 'owner', review_note: 'good' });
+    expect(landReviews({ reviewsFile, apply: true, indexPath })).toMatchObject({ written: [], same: 2 });
   });
 });

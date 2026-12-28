@@ -88,7 +88,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
   test('scope: a density 4 sprite of chars, creatures, props and items; never a tile or a 16 px stand-in', () => {
     const s = { density: 4 };
     expect(inCast('core/base-kit:chars/human_down', s)).toBe(true);
-    expect(inCast('ceosisrael/base-kit:props/fig_bush', s)).toBe(true);
+    expect(inCast('ceosisrael/base-kit:props/fig_tree', s)).toBe(true);
     expect(inCast('core/base-kit:tiles/grass', s)).toBe(false);
     expect(inCast('core/base-kit:chars/elder', { density: 1 })).toBe(false);
   });
@@ -108,7 +108,7 @@ describe('the hand-set objects stand at their row of object-sizes.ts', () => {
     expect(cutHeightOf('core/base-kit:props/lantern_post')).toBe(78);
     expect(cutHeightOf('core/base-kit:props/sign')).toBe(32);
     expect(cutHeightOf('core/base-kit:props/tree_oak')).toBe(104);
-    expect(cutHeightOf('ceosisrael/base-kit:props/fig_bush')).toBe(50);
+    expect(cutHeightOf('ceosisrael/base-kit:props/fig_tree')).toBe(80);
     expect(cutHeightOf('core/base-kit:items/apple')).toBeUndefined();
   });
   test.each([['tree_oak', 104], ['broken_statue', 114.75], ['lantern_post', 78], ['sign_hanging', 73]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
@@ -210,5 +210,20 @@ describe('the people still drawn at 16 px, on a painted land', () => {
     expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(595);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
+  });
+});
+
+describe('the town people who play sheets of their own (townsfolk lane, public #1523)', () => {
+  test('every sheet of Maru follows one factor: he stands as tall as the elder still did (the others of the four are held to their own table rows)', () => {
+    for (const sheet of ['idle_front', 'idle_left', 'idle_back', 'shift_front', 'sky_front']) expect(factorOf(`core/base-kit:chars/maru_${sheet}`)).toBe(factorOf('core/base-kit:chars/maru_idle_front'));
+    expect(factorOf('core/base-kit:chars/maru_idle_front') * 65).toBeCloseTo(CAST_OBJECT_ART_H['chars/elder']!, 1);
+    expect(densityFor(factorOf('core/base-kit:chars/maru_idle_front'))).toBeCloseTo(4 / factorOf('core/base-kit:chars/maru_idle_front'), 12);
+  });
+  test('they are figures, drawn smooth at the screen\'s pixels like the elder, and not a person\'s body (no BODY_ART_PX on top)', () => {
+    expect(isFigurePath('chars/maru_idle_front')).toBe(true);
+    expect(isBodyPath('chars/maru_idle_front')).toBe(false);
+    expect(isFigurePath('chars/maru_sky_front')).toBe(true);
+    for (const who of ['pell', 'wenna', 'ketil']) expect(isFigurePath(`chars/${who}_walk_left`), who).toBe(true);
+    expect(isBodyPath('chars/pell_walk_left')).toBe(false);
   });
 });

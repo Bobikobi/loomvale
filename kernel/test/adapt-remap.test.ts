@@ -6,37 +6,14 @@
  * The painted valley here is a fixture (tools/test/fixtures/painted-valley: its map and its three wake tiles), set
  * against the valley the content ships today. When the painted valley ships, its map carries the remap itself.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { adaptState, newState, relocationOf, remapTile, step, type Bundle, type State, type Tile } from '../src';
 import { inRect, makeStepRule, makeWalkable } from '../src/world';
-import { assemble } from '../../tools/src/assemble.js';
-import { readBoard } from '../../tools/src/board.js';
 import { checkFrame } from '../../tools/src/check.js';
-import { loadAll } from '../../tools/src/load.js';
-import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { loadBundle } from '../../tools/test/helpers/world.js';
+import { REMAP, classic, paintedBundle } from './helpers/painted-frame';
 
-const PAINTED = new URL('../../tools/test/fixtures/painted-valley/', import.meta.url);
-
-const classic: Bundle = loadPixelBundle();
-const REMAP = { slots: classic.map.slots.filter((s) => s.id !== 'core/keystone').map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) };
-
-/** The content of today on the painted valley's map and wake tiles, its map one frame on and carrying the classic slots. */
-function paintedBundle(): Bundle {
-  const { files } = loadAll();
-  const file = JSON.parse(readFileSync(new URL('map.json', PAINTED), 'utf8')) as { map: Record<string, unknown> };
-  file.map = { ...file.map, frame: 2, remap: REMAP };
-  const wakes = JSON.parse(readFileSync(new URL('wakes.json', PAINTED), 'utf8')) as Record<string, { x: number; y: number }>;
-  for (const f of files) {
-    const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
-    if (f.rel === 'core/map.json') f.data = file as unknown as typeof f.data;
-    else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
-  }
-  const bundle = assemble(files, readBoard()).bundle;
-  if (!bundle) throw new Error('The painted valley did not assemble into a bundle.');
-  return { ...bundle, tag: 'painted-frame-2' };
-}
 const painted = paintedBundle();
 
 /** A started player of the classic valley (frame 1, as every save so far) standing on `at`; `late` has mended everything there is to mend. */
@@ -98,10 +75,12 @@ describe('a classic save on the painted valley', () => {
     expect(checkFrame(painted, {})).toEqual([]);
   });
 
-  test('the shipped map is that frame: frame 2, its remap the pixel valley\'s slots, so a save of today\'s valley is carried', () => {
+  test('the shipped map holds that frame as its earlier step: frame 2, its remap the pixel valley\'s slots, so a save of the pixel valley is carried', () => {
     const shipped = loadBundle();
-    expect(shipped.map.frame).toBe(2);
-    expect(shipped.map.remap).toEqual(REMAP);
+    expect(shipped.map.frame).toBe(3);
+    expect(shipped.map.moved).toEqual({ dx: 0, dy: 5 });
+    expect(shipped.map.earlier?.map((e) => e.frame)).toEqual([2]);
+    expect(shipped.map.earlier![0]!.remap).toEqual(REMAP);
     expect(checkFrame(shipped, {})).toEqual([]);
   });
 
@@ -142,7 +121,7 @@ describe('a classic save on the painted valley', () => {
       p.bag = { ...p.bag, 'core/berry': 4 };
       p.own = { at: [at[0], at[1]], lit: 0, until: 1, log: 1 };
       p.carcasses = [{ id: 1, kind: 'core/roe', at: [at[0], at[1]], grade: 1, since: 0 }];
-      p.ground = { [`${at[0]},${at[1]}`]: { 'core/berry': 2, 'core/stick': 1 } };
+      p.ground = { [`${at[0]},${at[1]}`]: { 'core/berry': 2, 'core/log': 1 } };
       p.packs = [{ id: 1, at: [at[0], at[1]], items: { 'core/berry': 2 }, until: 9_999_999 }];
       p.stones = { taken: {}, placed: { [`${at[0]},${at[1]}`]: { 'core/stone': 3 } }, returns: [] };
       const a = adaptState(painted, saved)!.player;
@@ -157,7 +136,7 @@ describe('a classic save on the painted valley', () => {
       expect(a.packs).toHaveLength(1);
       expect(a.packs![0]).toMatchObject({ id: 1, items: { 'core/berry': 2 }, until: 9_999_999 });
       expect(a.packs![0]!.at).toEqual(remapTile(painted, [at[0], at[1]]));
-      expect(Object.values(a.ground ?? {})).toEqual([{ 'core/berry': 2, 'core/stick': 1 }]);
+      expect(Object.values(a.ground ?? {})).toEqual([{ 'core/berry': 2, 'core/log': 1 }]);
       expect(Object.values(a.stones!.placed)).toEqual([{ 'core/stone': 3 }]);
     }
   });
@@ -179,7 +158,7 @@ describe('a classic save on the painted valley', () => {
     p.own = { at: [bridge.x, bridge.y], lit: 0, until: 1, log: 1 };
     p.carcasses = [{ id: 1, kind: 'core/roe', at: [bridge.x + 1, bridge.y], grade: 1, since: 0 }];
     p.snares = [{ at: [bridge.x, bridge.y + 1], readyDay: 2 }];
-    p.ground = { [`${bridge.x},${bridge.y}`]: { 'core/berry': 2 }, [`${bridge.x + 1},${bridge.y}`]: { 'core/berry': 3, 'core/stick': 1 } };
+    p.ground = { [`${bridge.x},${bridge.y}`]: { 'core/berry': 2 }, [`${bridge.x + 1},${bridge.y}`]: { 'core/berry': 3, 'core/log': 1 } };
     p.preyReturns = { [`${spot.kind}@${spot.x},${spot.y}`]: 900 };
     const kin = classic.map.creatures!.spots.filter((s) => s.kind === spot.kind);
     p.preySeats = { [`${kin[0]!.kind}@${kin[0]!.x},${kin[0]!.y}`]: `${kin[1]!.kind}@${kin[1]!.x},${kin[1]!.y}` };
@@ -192,7 +171,7 @@ describe('a classic save on the painted valley', () => {
         for (const [item, qty] of Object.entries(items)) n[item] = (n[item] ?? 0) + qty;
         return n;
       }, {});
-    expect(held(a.ground ?? {})).toEqual({ 'core/berry': 5, 'core/stick': 1 });
+    expect(held(a.ground ?? {})).toEqual({ 'core/berry': 5, 'core/log': 1 });
     for (const key of Object.keys(a.ground ?? {})) {
       const [x, y] = key.split(',').map(Number) as Tile;
       expect(inRect(x, y, now)).toBe(true);

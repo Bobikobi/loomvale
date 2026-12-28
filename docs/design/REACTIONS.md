@@ -67,7 +67,7 @@ All conditions of a reaction must hold at once.
 | `player_within: r` | the player stands within r tiles, with r at most 8 | the player's tile |
 | `unseen` | the hidden thing it hangs on lies beyond the player's sense reach (`senseReach`), so the find does not show yet | the player's senses |
 | `chance_pct: p` | a roll of the day comes under p percent, the same all day on every replay (R4) | the seed and the day |
-| `weather: kind` | the day's weather over the region of the thing is `clear`, `rain` or `fog` (phase B) | the world's seed, the region and the day |
+| `weather: kind` | the day's weather over the region of the thing is `clear`, `rain` or `fog` (phase B) | the world's public key, the region and the day of the sky (`kernel/src/sky.ts`) |
 | `player_doing: verb` | the player is busy with that verb | `busyUntil`, plus the verb the player is busy with (a new field in the player's state) |
 | `player_has: node` | the player has that skill-tree node, once the tree exists (W3) | the player |
 
@@ -108,7 +108,7 @@ Two examples for phase A:
     "then": {
       "appear": {
         "output": "core/berry", "yield": 1, "active_ms": 1500, "respawn_ms": 240000,
-        "level": 1, "game": "pick", "sprite": "core/base-kit:items/berry", "at": "below"
+        "level": 1, "game": "pick", "sprite": "core/base-kit:props/berries_fallen", "at": "below"
       }
     }
   }
@@ -179,11 +179,11 @@ It also warns: game-ba's richness check (the "something reacts" count, 1 or more
 | Phase | What it builds | Size | Measure that proves it |
 |---|---|---|---|
 | **A: read reactions** | The `reaction` type in the schema; the conditions `hours`, `night`, `ready_for_ms`, `on_tag`, `player_within`, `unseen`, `chance_pct`; the effects `appear`, `wait` and `cue`; the check of section 6; the shared client read with its cache. Core content: windfall berries, birds over a find, and fish rising at dusk on `water` tiles. | Kernel and schema about 400-600 lines, the client about 200, plus tests | A replay of a recorded session gives the same state hash on the client and in a server-style run. The richness check's "reacts" share rises; the number is reported. Under 0.5 ms a frame for the reactions on a phone screen. `pnpm verify` green. |
-| **B: weather by day** | `weather(day)` as a pure function of the seed, the region and the day index: clear, rain or fog, decided a day ahead and shown in the morning toast (the farming RPG's forecast). The condition `weather`. Core content: mushrooms after rain in the grove (`appear`), reeds regrowing faster by water in rain (`wait`). Fog draws as mist the player can see, and it shortens a predator's sight (`sight`, Q1 a). | About 300 lines, plus art for rain and fog | The same day gives the same weather on every replay. Every rain-only node shares its class with an all-year one (the season rule of 9.10, applied to weather). |
+| **B: weather by day** | `weather(day)` as a pure function of the world's public key, the region and the day index: clear, rain or fog, decided a day ahead and shown in the morning toast (the farming RPG's forecast). The condition `weather`. Core content: mushrooms after rain in the grove (`appear`), reeds regrowing faster by water in rain (`wait`). Fog draws as mist the player can see, and it shortens a predator's sight (`sight`, Q1 a). | About 300 lines, plus art for rain and fog | The same day gives the same weather on every replay. Every rain-only node shares its class with an all-year one (the season rule of 9.10, applied to weather). |
 | **C: marks the player leaves** | A felled tree falls the way the player faces, and across a stream it is a bridge until it rots back (`open`, after free movement). Tracks in mud after rain. | About 300 lines | The map stays connected in every combination of states (the check). An e2e crosses on a trunk. |
 | **Later, by the owner's word** | The world fire: a front the seed lights in the wild, which players put out together (section 10). A fire set on purpose by a player only in the future. A predator that turns to noise waits for combat (Q1 b). | Not sized | - |
 
-Phase B is built in two parts. The read comes first: the condition in the schema (#215); then `weatherOf(seed, region, day)` with fixed odds (clear 70, rain 20, fog 10 in a hundred days), one region for the hand-made map, the check that a node of one weather gives a class found in every weather, and the two core rows. The drawing follows the owner's pick of stills: rain, fog as mist, the morning's forecast, and fog's shorter sight for a predator. Until then, a day of rain shows only by its mushrooms and its reeds.
+Phase B is built in two parts. The read comes first: the condition in the schema (#215); then `weatherOf(key, region, day)` with fixed odds (clear 70, rain 20, fog 10 in a hundred days), one region for the hand-made map, the check that a node of one weather gives a class found in every weather, and the two core rows. The drawing follows the owner's pick of stills: rain, fog as mist, the morning's forecast, and fog's shorter sight for a predator. Until then, a day of rain shows only by its mushrooms and its reeds.
 
 Phase A lands after `pnpm streams` shows no other session on `kernel/src/step.ts` and schema/src/index.ts. The schema part goes first, as its own small pull request (PARALLEL.md). Phase A needs no art beyond game-41's birds, plus one fish and one windfall sprite.
 
@@ -217,7 +217,7 @@ Reactions meet the shared-world rules of 10.10 (DECISIONS, "The shared world: wh
 
 | Reaction | In a shared world | Why |
 |---|---|---|
-| Weather, the hour, the season | One per world, the same for all | A function of the seed, the region and the world's day |
+| Weather, the hour, the season | One per world, the same for all | A function of the world's public key, the region and the sky's day (`State.sky`; the same day for all once the server keeps the world's clock) |
 | `appear` on a node (the windfall) | Each player's own, as the node is (9.10). First come in the areas between players. | It hangs on the node's state, which is per player |
 | `cue` (the birds lift) | Each client draws it for the players it sees | It changes no state |
 | A mark that opens a way (a trunk over a stream, tracks in mud) | Shared: everyone sees it and may cross | It helps and never blocks |

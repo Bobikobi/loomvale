@@ -65,6 +65,15 @@ describe('the night sun is looked up only for a caster that can matter', () => {
     expect(l.counters).toMatchObject({ passed: 1, nightSuns: 0 });
   });
 
+  it('lays a body\'s shadow higher by its rise, in the reach test and in its check alike', () => {
+    const c = caster(100, 100, { mode: 'moving', rise: 1.5 });
+    const { l } = layer([c]);
+    l.verify = true;
+    l.update(0);
+    expect((l as unknown as { fit: { feet: number } }).fit.feet).toBe(98.5);
+    expect(l.counters).toMatchObject({ reachChecked: 1, reachWrong: 0 });
+  });
+
   it('still asks for the sun of a caster in view', () => {
     const near = caster(100, 100);
     const { l, night } = layer([near]);

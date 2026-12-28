@@ -256,7 +256,7 @@ describe('the body walks by the same rule', () => {
 });
 
 describe('the searches that pick a route go through the crossing', () => {
-  const ends = (path: Tile[]): string[] => path.map(String);
+  const ends = (path: readonly (readonly [number, number])[]): string[] => path.map(String);
 
   test('the planner of the e2e: from the left block to the right one is 13 steps, over (4,4) to (5,4)', () => {
     const r = small();

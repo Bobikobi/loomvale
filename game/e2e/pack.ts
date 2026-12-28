@@ -19,6 +19,7 @@ import { T } from '../src/config';
 import { Browser, type Page } from './cdp';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
+import { moveExpression } from './teleport';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
@@ -32,8 +33,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** Row 6, raised in the page to level 4, so a jump left from it drops four levels onto (21, 6): death. */
-const DEEP: [number, number] = [22, 6];
+/** Row 11, raised in the page to level 4, so a jump left from it drops four levels onto (21, 11): death. */
+const DEEP: [number, number] = [22, 11];
 const BERRY = 'core/berry';
 const COUNT = 5;
 
@@ -79,7 +80,7 @@ async function start(page: Page): Promise<void> {
 }
 
 /** The player set down on a tile, facing a way, the scene told (the walk's own hand-over, as the other scripts use). */
-const place = (at: readonly number[], facing: string): string => `(() => { const g = window.__game, s = g.session; s.pos = [${at[0]}, ${at[1]}]; s.state.player.at = [${at[0]}, ${at[1]}]; s.facing = ${JSON.stringify(facing)}; g.world.bind(s); })()`;
+const place = (at: readonly number[], facing: string): string => moveExpression(at[0]!, at[1]!, facing);
 const toasts = `(document.querySelector('.toasts')?.textContent ?? '')`;
 
 async function main(): Promise<void> {

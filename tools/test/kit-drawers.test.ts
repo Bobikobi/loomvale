@@ -85,6 +85,17 @@ describe('the local route', () => {
     expect(localPrompt({ what: 'axe' })).not.toContain(', ,');
   });
 
+  test('a sprite with outline false is asked for no outline on every drawer (a flame, the owner 21.12)', () => {
+    const flame = { ref: 'fx/flame', what: 'licking campfire flame', outline: false };
+    // a tag prompt leaves the outline out (its encoder reads no negation); a sentence prompt says there is none
+    for (const prompt of [localPrompt(flame), kagglePrompt(flame), kagglePrompt(flame, 'sdxl')]) expect(prompt).not.toContain('outline');
+    for (const prompt of [kagglePrompt(flame, 'qwen'), kaggleSentencePrompt(flame)]) {
+      expect(prompt).not.toContain('navy');
+      expect(prompt).toContain('no outline');
+    }
+    expect(kagglePrompt({ ...flame, outline: undefined })).toContain('thick dark navy outline');
+  });
+
   test('settings come from the environment, else the defaults, and a bad number is refused', () => {
     expect(localSettings({})).toMatchObject({ url: LOCAL_DEFAULTS.url, steps: LOCAL_DEFAULTS.steps, denoise: LOCAL_DEFAULTS.denoise, size: LOCAL_DEFAULTS.size });
     expect(localSettings({ COMFYUI_URL: 'http://10.0.0.2:8188/', LOCAL_STEPS: '20', LOCAL_DENOISE: '0.5', LOCAL_SIZE: '512' })).toMatchObject({ url: 'http://10.0.0.2:8188', steps: 20, denoise: 0.5, size: 512 });

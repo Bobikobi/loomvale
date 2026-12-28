@@ -349,8 +349,8 @@ describe('the pool', () => {
     expect(() => parsePoolConfig(JSON.stringify({ accounts: [{ file: 'a.txt', plan: 'pro' }] }))).toThrow(/expected "free" or "paid"/);
   });
 
-  test('the config of the repo marks the paid account as paid and keeps it out of the nightly set', () => {
-    const config = parsePoolConfig(readFileSync(join(REPO_ROOT, 'tools/kit-gen/pixellab/pool.json'), 'utf8'));
+  test('a config of one paid account and three free ones keeps the paid one out of the nightly set', () => {
+    const config = parsePoolConfig(readFileSync(join(REPO_ROOT, 'tools/test/fixtures/pixellab/pool.json'), 'utf8'));
     const paid = config.accounts.filter((a) => a.plan === 'paid');
     expect(paid.map((a) => a.label)).toEqual(['trial1']);
     expect(paid[0]?.slots).toBe(10);
@@ -515,6 +515,19 @@ describe('a live run', () => {
     expect(again.outcomes[0]?.status).toBe('skipped');
     expect(r.api.posts()).toHaveLength(before);
     expect(r.api.balances.get(TOKENS[0] as string)).toBe(4);
+  });
+
+  test('a job paid for in another work folder is not posted again without --retry-paid', async () => {
+    const r = rig([5]);
+    const out = join(r.dir, 'folders-out');
+    const spec = r.spec('folders', [fill()], { out });
+    const first = await runSpec(spec, r.deps, OPTIONS);
+    for (const f of first.outcomes[0]?.files ?? []) rmSync(join(out, f));
+    const again = await runSpec(spec, r.deps, OPTIONS);
+    expect(again.outcomes[0]).toMatchObject({ status: 'blocked', message: expect.stringMatching(/done and paid for on .*--retry-paid/) as string });
+    expect(r.api.posts()).toHaveLength(1);
+    expect((await runSpec(spec, r.deps, { ...OPTIONS, retryPaidFailures: true })).outcomes[0]?.status).toBe('done');
+    expect(r.api.posts()).toHaveLength(2);
   });
 
   test('an edited job is a new job: its old ledger line does not stand in for it', async () => {

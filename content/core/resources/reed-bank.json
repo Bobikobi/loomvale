@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "fibre",
       "tier": 1,
-      "sprite": "core/base-kit:items/herb",
+      "sprite": "core/base-kit:items/reed",
       "weight": 1
     }
   ],

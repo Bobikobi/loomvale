@@ -1,0 +1,201 @@
+/**
+ * Maru at home by night (public #1521): who decides it (one condition, the night and his key), how he changes place, and that nobody is ever shut out from him.
+ */
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import { type Bundle, type State, hourOf, isNight, newState, npcTile, pickRemark, step } from '@game/kernel';
+import { LAMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
+import { doorOpensFor } from '../src/room-doors';
+import type { Sheets } from '../src/townsfolk';
+import { WALK_PACE } from '../src/townwalk';
+import { loadBundle } from '../../tools/test/helpers/world';
+
+const MARU = 'core/elder';
+const KEY = 'core/maru-house-key';
+let b: Bundle;
+
+beforeAll(() => {
+  b = loadBundle();
+});
+
+/** The first tick whose clock shows `hour` (tick 0 is noon). */
+function at(hour: number, day = 0): number {
+  const len = b.params.day_length_ms;
+  return day * len + Math.ceil(((hour + 12) % 24) * (len / 24));
+}
+
+function player(key: boolean): State {
+  const r = step(b, newState(b, 1), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!r.ok) throw new Error(r.error);
+  if (key) r.state.player.bag[KEY] = 1;
+  return r.state;
+}
+
+describe('where Maru is now', () => {
+  test('with his key: home from 20:00 to 05:00 and at his place the rest of the day', () => {
+    const s = player(true);
+    const home = Array.from({ length: 24 }, (_, h) => h).filter((h) => homeNow(b, s, MARU, at(h)));
+    expect(home).toEqual([0, 1, 2, 3, 4, 20, 21, 22, 23]);
+    expect(homeNow(b, s, MARU, at(20) - 1)).toBe(false);
+    expect(hourOf(b, at(5))).toBe(5);
+    expect(homeNow(b, s, MARU, at(5) - 1)).toBe(true);
+  });
+
+  test('before the key is found, and once it is dropped, he is outside all night', () => {
+    const s = player(false);
+    for (let h = 0; h < 24; h++) expect(homeNow(b, s, MARU, at(h)), `${h}:00`).toBe(false);
+    s.player.bag[KEY] = 1;
+    expect(homeNow(b, s, MARU, at(23))).toBe(true);
+    delete s.player.bag[KEY];
+    expect(homeNow(b, s, MARU, at(23))).toBe(false);
+  });
+
+  test('nobody is shut out: at every hour he is at his place, or his door opens to this player', () => {
+    for (const key of [true, false]) {
+      const s = player(key);
+      for (let h = 0; h < 24; h++) if (homeNow(b, s, MARU, at(h))) expect(doorOpensFor(b, s, MARU)).toBe(true);
+    }
+  });
+
+  test('a door that keeps hours is read at the clock, not at the last action', () => {
+    const s = player(true);
+    const own: Bundle = { ...b, npcs: { ...b.npcs, [MARU]: { ...b.npcs[MARU]!, home: { ...b.npcs[MARU]!.home!, when: { time: 'night' } } } } };
+    expect(s.tick).toBeLessThan(at(20));
+    expect(homeNow(own, s, MARU, at(20))).toBe(true);
+    expect(doorOpensFor(own, s, MARU, at(20))).toBe(true);
+    expect(doorOpensFor(own, s, MARU)).toBe(false);
+  });
+
+  test("a home's own hours are the hours: over midnight or within a day, and 20 to 5 when it names none", () => {
+    const s = player(true);
+    const home = b.npcs[MARU]!.home!;
+    const hoursOf = (hours?: [number, number]) => {
+      const own: Bundle = { ...b, npcs: { ...b.npcs, [MARU]: { ...b.npcs[MARU]!, home: { ...home, ...(hours ? { hours } : {}) } } } };
+      return Array.from({ length: 24 }, (_, h) => h).filter((h) => homeNow(own, s, MARU, at(h)));
+    };
+    expect(home.hours).toBeUndefined();
+    expect(hoursOf()).toEqual(Array.from({ length: 24 }, (_, h) => h).filter((h) => isNight(b, at(h))));
+    expect(hoursOf([22, 6])).toEqual([0, 1, 2, 3, 4, 5, 22, 23]);
+    expect(hoursOf([12, 14])).toEqual([12, 13]);
+  });
+
+  test('a character with no house is never at home', () => {
+    expect(homeNow(b, player(true), 'core/trader', at(23))).toBe(false);
+    expect(homeNow(b, player(true), 'nobody/here', at(23))).toBe(false);
+  });
+
+  test('his work is taken from inside: the doorstep, where the session keeps her, is beside his place for the kernel', () => {
+    const s = player(true);
+    const quest = 'core/something-warm';
+    for (const id of Object.keys(b.quests)) if (id !== quest) s.player.quests[id] = 'done';
+    delete s.player.quests[quest];
+    expect(b.quests[quest]!.giver).toBe(MARU);
+    const [dx, dy] = b.npcs[MARU]!.home!.door;
+    const r = step(b, s, { t: 'accept', quest, at: [dx, dy + 1] }, at(22));
+    expect(r.ok ? r.state.player.quests[quest] : r.error).toBe('active');
+  });
+
+  test('he says the door is on the latch once she holds the key, and not before', () => {
+    const line = 'Keep my key. When I am home, the door is on the latch.';
+    const heard = new Set<string>();
+    expect(pickRemark(b, player(false), MARU, heard, at(13))?.say).not.toEqual([line]);
+    expect(pickRemark(b, player(true), MARU, heard, at(13))?.say).toEqual([line]);
+  });
+
+  test('the pot that stands on his tile is in the kit', () => {
+    expect(b.sprites[LEFT_OUTSIDE]).toBeDefined();
+  });
+});
+
+describe('how he changes place', () => {
+  const ask = { want: true, inside: false, jumped: false, seen: true, walks: true, clear: true };
+  test('he walks when she can see it, and is put in his place at a load, after a slept night or out of view, but never in view with no walk drawn', () => {
+    expect(homeMove(ask)).toBe('walk');
+    expect(homeMove({ ...ask, want: false, inside: true })).toBe('walk');
+    expect(homeMove({ ...ask, jumped: true })).toBe('place');
+    expect(homeMove({ ...ask, seen: false })).toBe('place');
+    for (const at of [{ want: true, inside: false }, { want: false, inside: true }]) {
+      expect(homeMove({ ...ask, ...at, walks: false })).toBe('stay');
+      expect(homeMove({ ...ask, ...at, walks: false, seen: false })).toBe('place');
+      expect(homeMove({ ...ask, ...at, walks: false, jumped: true })).toBe('place');
+    }
+  });
+  test('he waits while she stands in his way, and does nothing where he already is', () => {
+    expect(homeMove({ ...ask, clear: false })).toBe('stay');
+    expect(homeMove({ ...ask, inside: true, jumped: true })).toBe('stay');
+  });
+
+  test('a walk needs his pace and all three views of it', () => {
+    const sheets = (views: readonly string[]): Sheets => ({ has: (m, v) => m === 'walk' && views.includes(v), frames: () => 6 });
+    expect(homePace('pell', sheets(['left', 'back', 'front']))).toBe(WALK_PACE.pell);
+    expect(homePace('pell', sheets(['left', 'back']))).toBeUndefined();
+    expect(homePace('nobody', sheets(['left', 'back', 'front']))).toBeUndefined();
+    expect(homePace(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("the lamp in his window", () => {
+  const minute = () => Math.ceil(b.params.day_length_ms / 1440);
+  const lamp = (tick: number, inside: boolean, cameIn = -Infinity, key = true) => homeLamp(b, player(key), MARU, tick, inside, cameIn);
+
+  test('without his key his windows keep the hours every house has, by day and by night', () => {
+    for (const h of [3, 12, 18, 21]) expect(lamp(at(h), false, -Infinity, false)).toBeUndefined();
+  });
+
+  test('with it they are dark while he is out, the dusk included', () => {
+    for (const h of [12, 18, 19]) expect(lamp(at(h), false)).toBe(0);
+    expect(lamp(at(20) + 3000, false)).toBe(0);
+  });
+
+  test('light up a moment after he came in, in the steps of every house, and stay', () => {
+    const cameIn = at(20) + 2000;
+    expect(lamp(cameIn, true, cameIn)).toBe(0);
+    expect(lamp(cameIn + LAMP_MS - 1, true, cameIn)).toBe(0);
+    expect(lamp(cameIn + LAMP_MS, true, cameIn)).toBeCloseTo(1 / 3);
+    expect(lamp(cameIn + LAMP_MS + 2 * minute(), true, cameIn)).toBe(1);
+    expect(lamp(at(2, 1), true, cameIn)).toBe(1);
+  });
+
+  test('are lit at once where the clock jumped over his coming in', () => {
+    expect(lamp(at(22), true)).toBe(1);
+  });
+
+  test('go dark in the last minutes before 05:00, and stay dark if he is held at his door', () => {
+    const five = at(5, 1);
+    expect(lamp(five - 3 * minute(), true)).toBe(1);
+    expect(lamp(five - 1, true)).toBeCloseTo(1 / 3);
+    expect(lamp(five, true)).toBe(0);
+    expect(lamp(five + 5000, true)).toBe(0);
+  });
+});
+
+describe('the way to his door', () => {
+  const T = 16;
+  const way = () => {
+    const [x, y] = npcTile(b, MARU)!;
+    const [dx, dy] = b.npcs[MARU]!.home!.door;
+    return wayIn([(x + 0.5) * T, (y + 1) * T], (dx + 0.5) * T, (dy + 1) * T);
+  };
+
+  test('goes east along the step, then north to the sill; the way out is the same from the other end', () => {
+    const w = way();
+    expect(wayAt(w, 0)).toMatchObject({ x: w[0]![0], y: w[0]![1], view: 'left', flip: true, done: false });
+    expect(wayAt(w, T + 4)).toMatchObject({ x: w[1]![0], y: w[1]![1] - 4, view: 'back', flip: false, done: false });
+    expect(wayAt(w, 2 * T)).toMatchObject({ x: w[2]![0], y: w[2]![1], view: 'back', done: true });
+    const out = [...w].reverse();
+    expect(wayAt(out, 4)).toMatchObject({ view: 'front', flip: false });
+    expect(wayAt(out, T + 4)).toMatchObject({ view: 'left', flip: false });
+    expect(wayAt(out, 999)).toMatchObject({ x: w[0]![0], y: w[0]![1], done: true });
+  });
+
+  test('a body on the step is in the way, one a tile south or behind him is not', () => {
+    const w = way();
+    const reach = T * 0.6;
+    const [sx, sy] = w[1]!;
+    expect(onWay(w, [sx, sy], reach)).toBe(true);
+    expect(onWay(w, [sx, sy + T], reach)).toBe(false);
+    expect(onWay(w, [w[0]![0] - T, w[0]![1]], reach)).toBe(false);
+    // once he is past the step, she stands behind him
+    expect(onWay(w, [w[0]![0], w[0]![1]], reach, T + 4)).toBe(false);
+  });
+});

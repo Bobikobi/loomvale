@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData, type WoodsLoad } from '../src/painted-woods';
+import { windowSort } from '../src/see-waist';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -52,12 +53,71 @@ describe('the valley\'s woods file', () => {
     }
   });
 
+  it('sets no tree within 5 tiles of its own copy (half the view; the owner\'s rule of 07.12: no recognisable object twice close together)', () => {
+    const near: string[] = [];
+    data.trees.forEach((a, i) => {
+      for (const b of data.trees.slice(i + 1)) if (a.src === b.src && Math.hypot(a.x - b.x, a.y - b.y) <= 5 * 64) near.push(`${a.id} ${b.id}: plate piece ${a.src}`);
+    });
+    expect(near).toEqual([]);
+  });
+
   it('is a thinned wood of every age, not a wall: young trees most, a few mid, an old one or two', () => {
     const by = (a: string): number => data.trees.filter((t) => t.age === a).length;
     expect(by('young')).toBeGreaterThan(by('mid'));
     expect(by('mid')).toBeGreaterThan(0);
     expect(by('old')).toBeGreaterThan(0);
     expect(by('old')).toBeLessThan(by('mid'));
+  });
+});
+
+describe('the stones laid again from the plate', () => {
+  const stones = data.stones ?? [];
+
+  it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-middle', 'arch-fall-south', 'nook-w', 'nook-c', 'nook-e', 'moor-fall', 'terr-fall']);
+    // the last two are two of the nook's laid a second time, from the same frame
+    const again = stones.slice(6).map((s) => stones.findIndex((o) => o.sx === s.sx && o.sy === s.sy && o.w === s.w && o.h === s.h));
+    expect(again).toEqual([3, 4]);
+    const frames = [...data.trees, ...stones.slice(0, 6)];
+    for (const s of stones) {
+      expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
+      expect(s.sy + s.h).toBeLessThanOrEqual(data.sheet.h);
+      expect(s.fy).toBeLessThan(s.h);
+      for (const o of frames) if (o !== s && !(o.sx === s.sx && o.sy === s.sy)) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
+    }
+    // the sheet stays inside one 1024 x 128 texture
+    expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);
+  });
+
+  it('the fall is three parts, north to south, and no part\'s lowest row lies under a part north of it', () => {
+    const fall = stones.filter((s) => s.id.startsWith('arch-fall'));
+    const low = fall.map((s) => s.y - s.fy + s.h);
+    expect(low).toEqual([618, 658, 692]);
+    // the game draws them in the order of `y`: the nearer over the farther
+    expect(fall.map((s) => s.y)).toEqual([...fall.map((s) => s.y)].sort((a, b) => a - b));
+  });
+
+  it('stop nobody by a trunk of their own', () => {
+    expect(woodsFeet(data)).toHaveLength(data.trees.length);
+  });
+
+  it('leave the picture with the restore that clears them, and stay without it', () => {
+    const woods = new PaintedWoods({ data } as WoodsLoad, 4);
+    const shown: boolean[] = [];
+    const pieces = [...data.trees, ...stones];
+    // the sprites as build() makes them, without the engine
+    Object.assign(woods, { sprites: pieces.map((_, k) => ({ setVisible: (v: boolean) => void (shown[k] = v) })), feetOf: pieces });
+    const lit = (): boolean => true;
+    woods.step(lit, new Set());
+    expect(shown.every((v) => v)).toBe(true);
+    // a part of the fall goes alone, and the three go together
+    for (const gone of [['arch-fall-south'], ['arch-fall-north', 'arch-fall-middle', 'arch-fall-south']]) {
+      woods.step(lit, new Set(gone));
+      expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(gone);
+    }
+    // behind stones the window is stone's, behind a tree it is leaves'
+    expect(woods.sprites.map((s) => windowSort(woods.windowKind(s)))).toEqual(pieces.map((p) => (stones.includes(p as (typeof stones)[number]) ? 'waist' : 'leaves')));
+    expect(woods.sprites.map((s) => woods.lies(s))).toEqual(pieces.map((p) => stones.includes(p as (typeof stones)[number])));
   });
 });
 
@@ -141,5 +201,69 @@ describe('the woods in the night\'s pool', () => {
     expect(woods.maps()).toBeUndefined();
     expect(woods.maps()).toBeUndefined();
     expect(sheet.reads.n).toBe(1);
+  });
+});
+
+describe('the soft shade under a kit tree\'s crown', () => {
+  const tiny: WoodsData = { format: 1, scene: 'x', sheet: { w: 2, h: 1 }, trees: [], shade: { objects: [], strength: 0.3 } };
+
+  /** A land with one kit tree; `run` draws `ms` of game time in frames of 10 and gives the shade's alpha. */
+  function land(first = 'oak') {
+    let alpha = 1;
+    const im: Record<string, unknown> = new Proxy({}, { get: (_t, k) => (k === 'setAlpha' ? (a: number) => ((alpha = a), im) : k === 'x' || k === 'y' ? 0 : () => im) });
+    const world = { textures: { addCanvas: () => ({ add: () => undefined, setFilter: () => undefined }), exists: () => true }, add: { image: () => im }, noCast: new Set() };
+    const woods = new PaintedWoods({ data: tiny, sheet: {} } as unknown as WoodsLoad, 4);
+    woods.build(world as never, 0, 0);
+    const tree = { active: true, texture: { key: first }, getBounds: () => ({ centerX: 10, bottom: 20, width: 24 }) };
+    woods.shadeKit(tree as never, (key) => /^(oak|fig|fig-picked)$/.test(key));
+    const run = (ms: number, cloud: (() => number) | null = null): number => {
+      for (let t = 0; t < ms; t += 10) woods.stepCrowns(10);
+      woods.fade(cloud);
+      return alpha;
+    };
+    return { tree, run, woods };
+  }
+
+  it('goes with the felled crown: whole at the last blow, half gone while the crown lies, nothing after it', () => {
+    const { tree, run } = land();
+    expect(run(500)).toBe(1);
+    tree.texture.key = 'stump';
+    expect(run(200)).toBe(1);
+    const lying = run(570);
+    expect(lying).toBeGreaterThan(0.4);
+    expect(lying).toBeLessThan(0.6);
+    // the crown's picture is gone 1270 ms after the blow
+    expect(run(520)).toBe(0);
+    // the stump and the young tree keep nothing, under a cloud too
+    expect(run(60_000, () => 0.3)).toBe(0);
+    tree.texture.key = 'young';
+    expect(run(5000)).toBe(0);
+  });
+
+  it('comes back when the tree stands grown again', () => {
+    const { tree, run } = land();
+    tree.texture.key = 'stump';
+    run(2000);
+    tree.texture.key = 'oak';
+    const half = run(500);
+    expect(half).toBeGreaterThan(0.4);
+    expect(half).toBeLessThan(0.6);
+    expect(run(800)).toBe(1);
+    expect(run(10, () => 0.25)).toBeCloseTo(0.75, 5);
+  });
+
+  it('is not there at all on a land met with the stump, and comes back there too', () => {
+    const { tree, run, woods } = land();
+    tree.texture.key = 'stump';
+    woods.crownsStand();
+    expect(run(10)).toBe(0);
+    tree.texture.key = 'oak';
+    expect(run(1300)).toBe(1);
+  });
+
+  it('stays under a picked fig, which keeps its crown', () => {
+    const { tree, run } = land('fig');
+    tree.texture.key = 'fig-picked';
+    expect(run(5000)).toBe(1);
   });
 });

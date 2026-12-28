@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   codexArgs,
-  type GenEntry, type ManifestLine, buildPrompt, enlargeOnMagenta, findOutput, galleryHtml, gridWarnings,
+  type GenEntry, type ManifestLine, buildPrompt, enlargeOnMagenta, inkEdged, findOutput, galleryHtml, gridWarnings,
   importPalette, importRamps, importTile, loadReference, parseArgs, parseSpec, parseTokens,
 } from '../src/kit/gen.js';
 import { CORE_PALETTE, CORE_RAMPS, hexToRgb } from '../src/kit/palette.js';
@@ -132,6 +132,21 @@ describe('the prompt', () => {
     expect(parseSpec(spec({ canvas: 1024 }))[0]?.canvas).toBe(1024);
   });
 
+  test('a solid is our own render: only from its folder, and the prompt says to paint over it and names no view', () => {
+    const pit: GenEntry = { name: 'pit', ref: 'tools/kit-gen/angle-ref/pit.png', solid: true, what: 'deep pit', width: 45, height: 26, ramps: ['stone', 'bark'], style_refs: ['refs/a.png'] };
+    expect(parseSpec(spec([pit]))).toHaveLength(1);
+    expect(() => parseSpec(spec([{ ...pit, ref: 'refs/tub.png' }]))).toThrow(/solid/);
+    expect(() => parseSpec(spec([{ ...pit, ref: 'tools/kit-gen/angle-ref/../../../refs/tub.png' }]))).toThrow(/solid/);
+    expect(() => parseSpec(spec([{ ...pit, ramps: undefined, solid: 'yes' }]))).toThrow(/solid/);
+    const model = new PNG({ width: 6, height: 4 });
+    for (const [x, y] of [[1, 1], [4, 2]] as const) model.data[(y * 6 + x) * 4 + 3] = 255;
+    const prompt = buildPrompt(pit, model, 'pit.png');
+    expect(prompt).toContain('4 blocks wide, 2 blocks tall');
+    expect(prompt).toContain('Paint over that model');
+    expect(prompt).toContain('the grey model wins');
+    expect(prompt).not.toContain('three-quarter');
+  });
+
   test('an outside reference asks for our style, not a copy, and carries what was seen', () => {
     const tub: GenEntry = { ...elder, name: 'tub', ref: 'refs/tub.png', what: 'round wooden tub', seen: 'a round plum tub', confirmed_by: 'owner', palette: 'restyle' };
     const prompt = buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png');
@@ -149,6 +164,9 @@ describe('the prompt', () => {
     expect(importRamps({})).toEqual(CORE_RAMPS.map((r) => r.id));
     expect(importRamps({ kind: 'tile' })).toEqual([]);
     expect(importPalette({ kind: 'tile' })).toEqual(CORE_PALETTE);
+    // its own ramps alone: the bark's six steps and no core navy
+    expect(importPalette({ ramps: ['bark'], own_colours: true })).toHaveLength(6);
+    expect(importPalette({ ramps: ['bark'], own_colours: true })).not.toContain('#1b1a2e');
     expect(buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png')).toContain('its plum, wood ramps');
     expect(() => parseSpec(spec([{ ...tub, ramps: ['neon'] }]))).toThrow(/not a shared ramp/);
     expect(() => parseSpec(spec([{ ...tub, ramps: ['plum', 'plum'] }]))).toThrow(/twice/);
@@ -169,6 +187,23 @@ describe('the prompt', () => {
     expect(() => parseSpec(spec([{ ...rich, style: 'kit' }]))).toThrow(/retired.*2026-10-23/);
     expect(() => parseSpec(spec([{ ...rich, style: 'fancy' }]))).toThrow(/style/);
     expect(() => parseSpec(spec([{ ...rich, style_refs: ['refs/a.jpg'] }]))).toThrow(/style_refs/);
+  });
+
+  test('a sprite with outline false is asked for no dark outline (a flame, the owner 21.12)', () => {
+    const flame: GenEntry = { ...elder, name: 'flame', what: 'licking campfire flame', outline: false, style_refs: ['refs/a.png'] };
+    const prompt = buildPrompt(flame, { width: 16, height: 24, data: Buffer.alloc(0) }, 'flame.png');
+    expect(prompt).toContain('No outline');
+    expect(prompt).not.toContain('navy');
+    expect(prompt).not.toContain('an outline whose colour');
+    expect(prompt).not.toContain('outline treatment');
+    expect(buildPrompt(elder, { width: 16, height: 24, data: Buffer.alloc(0) }, 'elder.png')).toContain('Thick dark navy outline');
+    expect(parseSpec(spec([flame]))[0]?.outline).toBe(false);
+    expect(prompt).toContain('but not their outline');
+    expect(() => parseSpec(spec([{ ...flame, outline: 'no' }]))).toThrow(/outline must be true or false/);
+    expect(() => parseSpec(spec([{ ...flame, kind: 'tile' }]))).toThrow(/outline is for sprites/);
+    // and the import leaves its edge as drawn: no ink line round it
+    expect(inkEdged({ style: 'rich', outline: false })).toBe(false);
+    expect(inkEdged({ style: 'rich' })).toBe(true);
   });
 
   test('a tile fills its square, repeats and has no outline', () => {

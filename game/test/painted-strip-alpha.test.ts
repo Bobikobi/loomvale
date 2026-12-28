@@ -58,6 +58,7 @@ function fakeScene() {
   return {
     bush, lynx, pending, reads,
     step: () => (mount as unknown as { stepStrips(): void }).stepStrips(),
+    asked: (o: ReturnType<typeof sprite>) => { list.splice(0, list.length, o); (mount as unknown as { stepStrips(): void }).stepStrips(); return mount.stripWant.size; },
     queued: () => mount.boxQueue.map((tex: { key: string }) => tex.key),
   };
 }
@@ -100,5 +101,15 @@ describe('painted strips sheet readback', () => {
     expect(reads).toEqual(['painted:lynx-idle-down', 'painted:figure']);
     expect(queued()).toEqual([]);
     expect(pending).toHaveLength(0);
+  });
+});
+
+/** a bush drawn as a mesh is the painting's own piece: read as an actor, the meshes of one town view had 324 strips of the walls drawn, about 93 draws a frame (#1767) */
+describe('who asks for the walls\' strips', () => {
+  it('a body does; a bush of the painting does not, as its sprite or as its mesh', () => {
+    const { asked } = fakeScene();
+    expect(asked(sprite('painted:lynx-idle-down', 50))).toBe(1);
+    expect(asked(sprite('painted:wind@0,0', 50))).toBe(0);
+    expect(asked(sprite('painted:clumpmesh@0,0', 50))).toBe(0);
   });
 });

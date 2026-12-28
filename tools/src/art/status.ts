@@ -23,7 +23,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type Draft, REVIEW_STATES, type ReviewState, foldIndex, gpuSecondsSince, isRemoved, parseIndex } from './drafts.js';
+import { type Draft, DraftIndex, REVIEW_STATES, type ReviewState, gpuSecondsSince, isRemoved } from './drafts.js';
 import { type GenEntry, parseSpec } from '../kit/gen.js';
 import { formatQueue, queueSummary } from './queue.js';
 
@@ -138,8 +138,7 @@ export function loadEvidence(root = ROOT): Evidence {
   for (const file of existsSync(kitGen) ? readdirSync(kitGen).filter((f) => f.endsWith('.manifest.jsonl')).sort() : []) {
     picks.set(`tools/kit-gen/${file}`, jsonLines(join(kitGen, file)) as Map<number, PickLine>);
   }
-  const index = join(root, DRAFTS_INDEX);
-  const drafts = [...foldIndex(existsSync(index) ? parseIndex(readFileSync(index, 'utf8')) : []).values()];
+  const drafts = [...DraftIndex.open(join(root, DRAFTS_INDEX)).drafts.values()];
   const draftsByName = new Map<string, Draft[]>();
   for (const draft of drafts.filter((d) => !isRemoved(d))) draftsByName.set(draft.name, [...(draftsByName.get(draft.name) ?? []), draft]);
   return { kit, picks, drafts, draftsByName };

@@ -7,9 +7,9 @@ import { PNG } from 'pngjs';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 
 import {
-  type Collected, type Draft, DraftIndex, FILE_KINDS, MAX_DRAFT_BYTES, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
+  type Collected, type Draft, DraftIndex, FILE_KINDS, MAX_DRAFT_BYTES, type Gh, assetName, collectLine, collectPictures, draftId, fetchDrafts,
   foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, retry, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
-  scopeDrafts, verifyDrafts, verifyExitCode, verifyListing, verifyText, wrongDrawOrphans, wrongDrawsText,
+  scopeDrafts, verifyDrafts, verifyExitCode, verifyListing, verifyText, wrongDrawsText,
 } from '../src/art/drafts.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -554,45 +554,19 @@ describe('kit:gen appends a line per imported draft', () => {
 });
 
 describe('the wrong-draws library is a view of the index', () => {
-  test('annotation matches each listed PNG by hash, and the view lists the drafts with looks_like', () => {
-    const fx = runFolder({ seed: 6 });
+  test('the view lists the drafts somebody wrote a looks_like for', () => {
     const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
-    const { record } = collected(fx);
+    const { record } = collected(runFolder());
     index.add(record);
-    const dir = folder('wrong');
-    writeFileSync(join(dir, 'well_old-qwen.png'), readFileSync(join(fx.dir, fx.line['out'] as string)));
-    writeFileSync(join(dir, 'unknown.png'), picture(4242));
-    const library = [
-      { file: 'well_old-qwen.png', asked: 'well_old', looks_like: 'a stool', model: 'Qwen', kept: '2026-10-23, wrong object' },
-      { file: 'unknown.png', asked: 'x', looks_like: 'a cloud' },
-    ].map((l) => JSON.stringify(l)).join('\n');
-    const result = annotateWrongDraws(index, library, dir);
-    expect(result).toEqual({ matched: 1, unmatched: ['unknown.png'] });
-    const view = wrongDrawsText(index.drafts.values()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
-    expect(view).toHaveLength(1);
-    expect(view[0]).toMatchObject({ file: 'well_old-qwen.png', asked: 'well_old', looks_like: 'a stool', model: 'Qwen', kept: '2026-10-23, wrong object', seed: 6, drawer: 'kaggle', draft: record.id });
-    expect(index.drafts.get(record.id)?.review).toBe('archive');
-  });
-
-  test('a listed PNG that no draft holds becomes a draft of its own, with what the library knows, and then matches', () => {
-    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
-    const dir = folder('wrong');
-    writeFileSync(join(dir, 'sapling-sdxl.png'), picture(31));
-    const library = JSON.stringify({ file: 'sapling-sdxl.png', asked: 'sapling', looks_like: 'a pot plant', model: 'SDXL', seed: 41, round: 4, drawer: 'kaggle', ramps: ['moss'], prompt: 'a sapling', at: '2026-10-23T08:42:41.825Z', kept: '2026-10-23, wrong object' });
-    const orphans = wrongDrawOrphans(index, library, dir);
-    expect(orphans).toHaveLength(1);
-    expect(orphans[0]?.record).toMatchObject({ name: 'sapling', seed: 41, round: 4, route: 'kaggle', model: 'SDXL', prompt: 'a sapling' });
-    index.add(orphans[0]?.record as Draft);
-    expect(wrongDrawOrphans(index, library, dir)).toHaveLength(0);
-    expect(annotateWrongDraws(index, library, dir)).toEqual({ matched: 1, unmatched: [] });
-    const text = wrongDrawsText(index.drafts.values());
-    expect(JSON.parse(text)).toMatchObject({ file: 'sapling-sdxl.png', asked: 'sapling', looks_like: 'a pot plant', seed: 41, kept: '2026-10-23, wrong object' });
+    expect(wrongDrawsText(index.drafts.values()).trim()).toBe('');
+    index.amend({ id: record.id, amend: true, looks_like: 'a stool', review_note: '2026-10-23, wrong object' });
+    expect(JSON.parse(wrongDrawsText(index.drafts.values()))).toMatchObject({ asked: record.name, looks_like: 'a stool', kept: '2026-10-23, wrong object', draft: record.id });
   });
 });
 
 describe('the committed index', () => {
   const path = join(root, 'tools/kit-gen/drafts.jsonl');
-  const drafts = existsSync(path) ? [...DraftIndex.open(path).drafts.values()] : [];
+  const drafts = existsSync(path) ? [...foldIndex(parseIndex(readFileSync(path, 'utf8'))).values()] : []; // the public file alone: a machine's own rows are not committed
 
   test('every line reads, every id is its raw hash, every stored draft names the drafts repo', () => {
     const lines = existsSync(path) ? parseIndex(readFileSync(path, 'utf8')) : [];
@@ -609,12 +583,6 @@ describe('the committed index', () => {
   test('no line names a person, a host or a path outside the repo', () => {
     const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
     expect(text).not.toMatch(/\/home\/|\/Users\/|ceos-server|ssh |@[a-z0-9-]+\.(com|dev|io)/i);
-  });
-
-  test('the wrong-draws library is exactly the view of the index', () => {
-    if (drafts.length === 0) return;
-    const library = readFileSync(join(root, 'docs/art/wrong-draws/library.jsonl'), 'utf8');
-    expect(library).toBe(wrongDrawsText(drafts));
   });
 
   test('a Draft record has every field of the plan: pool name spec round route recipe seed denoise canvas asked prompt negative warnings errors run files stored review', () => {

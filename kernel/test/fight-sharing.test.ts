@@ -45,19 +45,27 @@ const RECIPES_ADDED_SINCE = new Set([
   'core/tan-roe-leather',
   'ceosisrael/wayfarers-scarf',
 ]);
+/** Whose recipes the hashes were recorded with: a later creator's recipe is left out, like the ids above. */
+const RECORDED_CREATORS = ['core/', 'ceosisrael/'];
 function developWorld(world: FightWorld): FightWorld {
   const old = structuredClone(world);
   for (const player of Object.values(old.players)) {
     player.state.kernel = RECORDED_KERNEL;
     player.state.content = RECORDED_CONTENT;
     // The arena starts with every start-known recipe, including those behind the open combat gate.
-    player.state.player.recipes = player.state.player.recipes.filter((id) => !RECIPES_ADDED_SINCE.has(id));
+    player.state.player.recipes = player.state.player.recipes.filter((id) => !RECIPES_ADDED_SINCE.has(id) && RECORDED_CREATORS.some((c) => id.startsWith(c)));
     // the day's tally (#806) did not exist when the hashes were recorded
     delete player.state.player.day;
     // nor did the pack a fall leaves (kernel 0.43); the bag it left is the recorded one
     delete player.state.player.packs;
     // nor did the bag's grid layout (DECISIONS.md, 2026-12-09)
     delete player.state.player.layout;
+    // the basket left the game (kernel 0.67): the recorded account woke with one, wore it down by gathering and knew its two recipes
+    delete player.state.player.bag['core/walking-staff'];
+    player.state.player.bag['core/basket'] = 1;
+    player.state.player.wear['core/basket'] = 41;
+    player.state.player.journal = player.state.player.journal!.map((id) => (id === 'core/walking-staff' ? 'core/basket' : id)).sort();
+    player.state.player.recipes = [...player.state.player.recipes, 'core/fine-basket', 'core/reed-basket'].sort();
     // the first fire is open from the wake now (the bridge is whole), so it stands in the quests and the bridge task does not; the hashes were recorded the other way round
     delete player.state.player.quests['core/first-fire'];
     player.state.player.quests['core/fix-the-bridge'] = 'active';

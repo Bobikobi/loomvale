@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, newState, searchDawn, step } from '@game/kernel';
-import { SEARCH_EMPTY, describe as describeEvent, searchRows, searchableOn } from '../src/text';
+import { SEARCH_EMPTY, describe as describeEvent, searchRows, searchableInHome, searchableOn } from '../src/text';
 import { bfsNear, loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -64,7 +64,14 @@ describe('the A button', () => {
   test('reads a prop as a searchable by its id, and no other prop', () => {
     expect(searchableOn(b, 'core/hollow-log')).toBe(LOG);
     expect(searchableOn(b, 'core/marked-stone')).toBeUndefined();
-    for (const sr of Object.values(b.searchables)) expect(searchableOn(b, sr.place.prop)).toBe(sr.id);
+    for (const sr of Object.values(b.searchables).filter((x) => x.place.prop !== undefined)) expect(searchableOn(b, sr.place.prop!)).toBe(sr.id);
+  });
+
+  test('reads a character\'s home as a searchable by the character\'s id, and a prop is not a home', () => {
+    expect(searchableInHome(b, 'core/elder')).toBe('core/maru-desk');
+    expect(searchableInHome(b, 'core/trader')).toBeUndefined();
+    expect(searchableOn(b, 'core/elder')).toBeUndefined();
+    expect(searchableOn(b, 'core/maru-desk')).toBeUndefined();
   });
 
   test('a search itself raises no toast: the window is the answer', () => {

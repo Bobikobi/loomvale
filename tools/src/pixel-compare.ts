@@ -1,7 +1,7 @@
 /**
  * Pixel compare of two game builds (a general tool; first use: a speed mend that "draws the same picture" must show 0 wrong pixels).
  *
- *   [E2E_GPU=1] pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
  *
  * Each scene is booted in a cold headless browser per build (1920 x 1080, device ratio 1) on the same seed, the same hour and the same standing place, with the
  * page's Math.random replaced by a seeded one before the game loads. After a warm-up the game's frame clock is ours (game/e2e/stepwalk.ts's own recipe:
@@ -22,10 +22,10 @@
  * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
  * Every frame that differs prints where: each clump of pixels the controls do not explain, its box and how many levels it is off, the faint ones (5 levels or fewer) apart; `--out`
  * keeps the two sides of the worst such frame, of the first and of the last differing one.
- * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
+ * The walk scenes mx, my, we and mn take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my, we, mn) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
  * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
  * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
@@ -38,7 +38,11 @@
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
- * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view).
+ * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings the
+ * lake's water into view after the hour has moved; refused when no water comes in), mn (a walk past the town's lamps and back,
+ * at night: lights come into view and leave it; refused when none does). The walk to the lake does not catch a picture on the card left behind while its water was out of view: each tile the
+ * view moves paints the shadows again (cast-layer.ts SNAP) and sends every unit in view, so the old picture lasts less than a tile, at the frame's edge (24.12: a planted fault read 0 px,
+ * from two starts). game/test/waterstill.test.ts counts the uploads instead.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -47,9 +51,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
+import { stillSceneWrite } from './still-scene';
 
 export interface SceneDef {
   id: string;
@@ -61,25 +66,35 @@ export interface SceneDef {
   fireAt?: readonly [number, number];
   lantern: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
-  walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
+  walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number; back?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; after: number } };
+  /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
+  minuteThen?: number;
+  /** the walk must bring still water into view: none at the first picture, some at the last (still.shades.inView), else the run is refused. A build from before that count is not asked */
+  waterComes?: boolean;
+  /** lights of the night pool must come into view and leave it on the walk, one of them from before others that stay in the list, else the run is refused (lightsMissed) */
+  lightsTurn?: boolean;
   /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
   holds?: readonly string[];
 }
 
 /** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
 export const SCENES: readonly SceneDef[] = [
-  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 3], lantern: false },
-  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 3], lantern: true },
-  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
+  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 8], lantern: false },
+  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 8], lantern: true },
+  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 16], fireAt: [13, 19], lantern: true },
 ];
 
 /** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484); mx and my = a walk below the town's walls at noon, to the right and then down (a cut or a seam that only a moving view shows). */
 export const EXTRA_SCENES: readonly SceneDef[] = [
-  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
-  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
-  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
-  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 22], lantern: false },
+  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 22], lantern: false },
+  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 12], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
+  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 13], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 26], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
+  { id: 'mn', what: 'a walk to the left past the town\'s lamps and back, night, lantern lit', minute: 1350, tile: [25, 8], lantern: true, walk: { key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } }, lightsTurn: true, holds: ['nothreads'] },
 ];
+/** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
+export const MINUTE_STEPS = 240;
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
 /** the fewest pictures a walk scene is asked for with: 75 cover 6.5 tiles, so the default 30 fall short of WALK_MIN_TILES after the whole recording */
@@ -136,11 +151,12 @@ export const WILD_PIN = `(() => { const l = window.__game.world.wild; if (!l) re
  * stayed where the laptop's time had left it. The camp's unbuilt parts swing between 0.3 and 0.6 of full on one: that is the bench and the stall where scene c differed.
  * The manager's own clock is set to the frozen now, so a fade left half way ends in the warm-up. A tween keeps its own start and end; only its place in the loop is set. Returns
  * how many endless tweens were set; a manager without the fields written here throws, so a Phaser update cannot switch the pin off quietly.
+ * A tween destroyed since the manager's last step is still on its list with its data gone (`destroy()` nulls it): there is nothing to set, so it is passed over.
  */
 export const TWEEN_PIN = `(() => { const m = window.__game.world.tweens; let n = 0;
   for (const k of ['startTime', 'prevTime', 'time', 'nextTime', 'gap']) if (typeof m[k] !== 'number') throw new Error('the tween manager has no ' + k + ': TWEEN_PIN of tools/src/pixel-compare.ts needs the new name');
   m.startTime = m.prevTime = Date.now(); m.time = 0; m.nextTime = m.gap;
-  for (const tw of m.getTweens()) if (tw.isInfinite) { n++;
+  for (const tw of m.getTweens()) if (tw.isInfinite && Array.isArray(tw.data)) { n++;
     for (const d of tw.data) if (d.isPlayingForward() || d.isPlayingBackward()) { d.setPlayingForwardState(); d.elapsed = 0; d.progress = 0; } } return n; })()`;
 
 /** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
@@ -333,16 +349,30 @@ export interface Args {
 
 const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--freeze] [--clock] [--hold wind,air,...] [--b-hold fullwater] [--bisect] [--out DIR] [--max-load N]';
 
-/** The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for. */
+/**
+ * The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for, and every name it asks for through a constant (`this.hold.has(ROWS_LEVER)`,
+ * `holdOf(query).has(NO_LIT_PAIRS)` with `const ROWS_LEVER = 'nofootrow'`), and the values of hold-levers.ts's `REMOVES` (asked for as `REMOVES[layer]`).
+ * A line that mentions `hold` and asks `.has(CONSTANT)` counts when the constant is a lowercase word in the source.
+ */
 export function knownHolds(srcDir = resolve(fileURLToPath(import.meta.url), '../../../game/src')): Set<string> {
   const names = new Set<string>();
+  const consts = new Map<string, string>();
+  const asked = new Set<string>();
   const walk = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) walk(join(dir, e.name));
-      else if (e.name.endsWith('.ts')) for (const m of readFileSync(join(dir, e.name), 'utf8').matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+      else if (e.name.endsWith('.ts')) {
+        const text = readFileSync(join(dir, e.name), 'utf8');
+        for (const m of text.matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+        for (const m of text.matchAll(/\bconst ([A-Z][A-Z0-9_]*)(?::[^=\n]+)? = '([a-z0-9]+)'/g)) consts.set(m[1]!, m[2]!);
+        for (const line of text.split('\n')) if (/hold/i.test(line)) for (const m of line.matchAll(/\.has\(([A-Z][A-Z0-9_]*)\)/g)) asked.add(m[1]!);
+        const removes = /\bconst REMOVES = \{([^}]*)\}/.exec(text);
+        if (removes) for (const m of removes[1]!.matchAll(/'([a-z0-9]+)'/g)) names.add(m[1]!);
+      }
     }
   };
   walk(srcDir);
+  for (const id of asked) if (consts.has(id)) names.add(consts.get(id)!);
   return names;
 }
 
@@ -402,7 +432,37 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
-export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + (P.hold.has('noshine') ? 0 : P.shine?.waiting ?? 0) + (P.shadeShare?.waiting ?? 0) + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+
+/** In the page: how many units' still water is in view, or null in a build that does not count it. */
+export const WATER_IN_VIEW = `(window.__painted?.still?.shades?.inView ?? null)`;
+/** What is wrong with a walk that must bring water into view, or null: two pictures without any water are equal too (23.12: the first `we` never reached the lake and passed a planted fault). */
+export function waterMissed(before: number | null, after: number | null): string | null {
+  if (before === null && after === null) return null;
+  if (before !== 0) return `the water of ${before} units is in view before the walk, none should be`;
+  return after ? null : 'the walk brought no water into view';
+}
+
+/** In the page: the night pool's lights of this frame in their order, but for what she holds: each its kind and place. */
+export const POOL_LIGHTS = `window.__game.world.pool.lastLights.filter((l) => !l.held).map((l) => l.kind + '@' + l.x + ',' + l.y)`;
+/** What came and went over the pictures' lists of lights, and how many that stayed took another place in the list. */
+export function lightTurns(lists: readonly (readonly string[])[]): { came: number; went: number; moved: number } {
+  const t = { came: 0, went: 0, moved: 0 };
+  for (let k = 1; k < lists.length; k++) {
+    const was = lists[k - 1]!;
+    const now = lists[k]!;
+    t.came += now.filter((l) => !was.includes(l)).length;
+    t.went += was.filter((l) => !now.includes(l)).length;
+    t.moved += now.filter((l, i) => was.includes(l) && was.indexOf(l) !== i).length;
+  }
+  return t;
+}
+/** What is wrong with a walk past the lamps, or null: a walk on which the same lights stay in view says nothing of a light that comes or leaves. */
+export function lightsMissed(t: { came: number; went: number; moved: number }): string | null {
+  if (!t.came) return 'no light came into view on the walk';
+  if (!t.went) return 'no light left the view on the walk';
+  return t.moved ? null : 'no light that stayed took another place in the list';
+}
 
 /** In the page: null when the camera follows her and the view holds her, else what is wrong. */
 export const VIEW_AWAY = `(() => {
@@ -455,7 +515,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const holdClock = clockHoldScript(freeze);
     if (holdClock) await page.eval(holdClock);
     await stand(scene.tile);
-    await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+    await page.eval(stillSceneWrite({ minute: scene.minute }));
     if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await closeBoxes(page);
@@ -481,6 +541,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       }
       await page.eval(`window.__step(${dt})`);
     }
+    if (scene.minuteThen !== undefined) {
+      await page.eval(stillSceneWrite({ minute: scene.minuteThen }));
+      for (let i = 0; i < MINUTE_STEPS; i++) await page.eval(`window.__step(${dt})`);
+      const lit = await page.eval<number>('window.__painted.litMinute');
+      if (Math.abs(lit - scene.minuteThen) > 6) throw new PixelRunError(`scene ${scene.id}: the light stands at minute ${lit}, not at ${scene.minuteThen}, after ${MINUTE_STEPS} steps`);
+    }
     // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
     if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
@@ -493,15 +559,36 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     };
     await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
+    const water = scene.waterComes ? await page.eval<number | null>(WATER_IN_VIEW) : null;
+    const lights: string[][] = scene.lightsTurn ? [await page.eval<string[]>(POOL_LIGHTS)] : [];
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
+    let turn: [number, number] | undefined;
     for (let i = 0; i < frames; i++) {
+      if (scene.walk?.back?.after === i) {
+        turn = await body();
+        await page.key(scene.walk.key, 'keyUp');
+        await page.key(scene.walk.back.key, 'keyDown');
+      }
       for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
+      if (scene.lightsTurn) lights.push(await page.eval<string[]>(POOL_LIGHTS));
     }
     await holdsHer('after the last picture');
+    if (scene.lightsTurn) {
+      const t = lightTurns(lights);
+      console.log(`[${label}] scene ${scene.id}: ${lights[0]!.length} lights before the walk, ${t.came} came, ${t.went} left, ${t.moved} that stayed took another place in the list`);
+      const missed = lightsMissed(t);
+      if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
+    }
+    if (scene.waterComes) {
+      const now = await page.eval<number | null>(WATER_IN_VIEW);
+      console.log(`[${label}] scene ${scene.id}: units with water in view ${water ?? 'not counted'} before the walk, ${now ?? 'not counted'} after it`);
+      const missed = waterMissed(water, now);
+      if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
+    }
     if (from) {
-      const to = await body();
+      const to = turn ?? (await body()); // a walk that turns back is measured to its turn
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
       console.log(`[${label}] scene ${scene.id}: she walked ${gone.toFixed(2)} tiles, ${from.map((v) => v.toFixed(2)).join(',')} to ${to.map((v) => v.toFixed(2)).join(',')}`);
       if (gone < WALK_MIN_TILES) throw new PixelRunError(`scene ${scene.id}: she walked ${gone.toFixed(2)} tiles in ${frames} pictures, at least ${WALK_MIN_TILES} are needed (more --frames, or something stands in the way)`);
@@ -549,6 +636,13 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (typeof args === 'string') {
     console.error(args);
     return 2;
+  }
+  for (const dir of [args.a, args.b]) {
+    const fault = dir ? buildFault(resolve(dir)) : undefined;
+    if (fault) {
+      console.error(`bad use: ${fault}`);
+      return 2;
+    }
   }
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;

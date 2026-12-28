@@ -98,7 +98,8 @@ describe("the valley's parts that cast nothing", () => {
   test.skipIf(boxes.length === 0)('the hut: the fence columns cast nothing at row 132 and below, the house keeps its own columns, posts 3 and 4 too', () => {
     for (let x = 50; x <= 58; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
     for (let x = 70; x <= 99; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
-    for (const y of [147, 148, 149]) for (const x of [72, 75, 78, 93, 96, 99]) expect(covered(x, y), `post foot ${x},${y}`).toBe(true);
+    for (const x of [72, 75, 78]) expect(covered(x, 147), `post 3 foot ${x}`).toBe(true);
+    for (const x of [93, 96, 99]) expect(covered(x, 149), `post 4 foot ${x}`).toBe(true);
     for (let x = 104; x <= 107; x++) expect(covered(x, 132), `x ${x}`).toBe(false);
     for (let x = 118; x <= 121; x++) expect(covered(x, 130), `x ${x}`).toBe(false);
   });

@@ -1,9 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 
+import { isKey } from '../art/prune-pixels.js';
 import { CORE_PALETTE, type Rgb, hexToRgb } from './palette.js';
 
 export interface ImportOptions {
@@ -25,6 +27,11 @@ export interface ImportOptions {
    * survive the import as texture instead of becoming flat bands.
    */
   dither?: boolean;
+  /**
+   * `false` leaves the smooth patches that touch the background with no dark outline between: a drawing made over our own solid
+   * may have an open, evenly coloured rim (a pit's earth, 22.12), which `clearGlows` would take for a painted glow.
+   */
+  glows?: boolean;
 }
 
 export interface ImportResult {
@@ -121,6 +128,15 @@ const TIGHT_MARGIN = 8;
  * Not all of it: an opening's edge is a pixel or two of colour blended toward the drawing around it.
  */
 const OPENING_SHARE = 0.9;
+
+/**
+ * The most an enclosed region of key-like pixels may be of the picture to be an opening on a key-coloured ground, whatever share of it
+ * is the key itself: the gaps a drawer leaves are specks of the picture, and a patch of the drawing is far larger.
+ */
+const KEY_GAP_SHARE = 0.005;
+
+/** The share of such a gap that must be the key itself, within the tight distance: a small pink part of the drawing has none of it. */
+const KEY_GAP_CORE = 0.25;
 
 /**
  * A glow: a smooth patch the model painted on the background (a light wedge, a halo). Its colour is far from the
@@ -312,7 +328,7 @@ function clearGlows(image: ImageData, kind: Uint8Array, cleared: Uint8Array): vo
  * within the border's own noise: then it is an opening the drawing leaves, and background too. A smooth glow
  * painted on the background and reaching it without the outline between is background as well (`clearGlows`).
  */
-function initialMask(image: ImageData, background: readonly [number, number, number]): Uint8Array {
+function initialMask(image: ImageData, background: readonly [number, number, number], glows: boolean): Uint8Array {
   const borderDistances: number[] = [];
   const border = Math.min(8, Math.ceil(Math.min(image.width, image.height) / 2));
   for (let y = 0; y < image.height; y += 1) {
@@ -380,11 +396,16 @@ function initialMask(image: ImageData, background: readonly [number, number, num
     const size = growRegion(kind, seen, width, queue, 1);
     let itself = 0;
     for (let at = 0; at < size; at += 1) if (kind[queue[at] ?? 0] === 2) itself += 1;
-    if (itself < size * OPENING_SHARE) continue;
+    // a small gap is mostly its own blended rim, so little of it is the key within the tight distance. On a key-coloured ground (what
+    // `kit:gen` draws on) such a gap is the same opening, not a violet patch of drawing; a patch the drawing means is larger
+    const smallKeyGap = isKey(background[0], background[1], background[2])
+      && size <= count * KEY_GAP_SHARE
+      && itself >= size * KEY_GAP_CORE;
+    if (itself < size * OPENING_SHARE && !smallKeyGap) continue;
     for (let at = 0; at < size; at += 1) cleared[queue[at] ?? 0] = 1;
   }
 
-  clearGlows(image, kind, cleared);
+  if (glows) clearGlows(image, kind, cleared);
 
   const mask = new Uint8Array(count);
   for (let index = 0; index < count; index += 1) {
@@ -841,7 +862,7 @@ function validateOptions(options: ImportOptions): Required<Omit<ImportOptions, '
   if (!Number.isInteger(padding) || padding < 0) throw new Error('padding must be a non-negative integer');
   if (options.width <= padding * 2 || options.height <= padding * 2) throw new Error('padding leaves no output area');
   if (options.palette.length === 0) throw new Error('palette must contain at least one color');
-  return { width: options.width, height: options.height, frames, anchor, padding, outline, dither };
+  return { width: options.width, height: options.height, frames, anchor, padding, outline, dither, glows: options.glows ?? true };
 }
 
 const BAYER_2X2 = [0.2, 0.7, 0.95, 0.45] as const;
@@ -879,7 +900,7 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
   const settings = validateOptions(options);
   const image = decode(source);
   const background = borderBackground(image);
-  const cleaned = cleanMask(image, initialMask(image, background));
+  const cleaned = cleanMask(image, initialMask(image, background, settings.glows));
   const boxes = subjectBoxes(cleaned.components, settings.frames);
   const palette = options.palette.map(hexToRgb);
   const labels = paletteLabels(image, cleaned.mask, palette);
@@ -983,6 +1004,7 @@ function runCli(args: readonly string[]): void {
     palette: CORE_PALETTE,
     outline: outlineText === 'outline',
   });
+  mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, result.png);
   process.stdout.write(`${JSON.stringify({ grid: result.grid, logical: result.logical, colors: result.colors })}\n`);
 }

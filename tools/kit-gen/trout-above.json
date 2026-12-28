@@ -1,0 +1,65 @@
+{
+  "note": "The trout seen from the game's camera (public #1660): every view we had was the fish's side. The reference gives the colours only. Two stills first (left, back); the clips follow after they are named right. `seen` confirmed by the manager 22.12.2026.",
+  "entries": [
+    {
+      "name": "trout_above_back",
+      "ref": ".scratch/ref-trout.png",
+      "seen": "a brown trout from above, back upward, olive back with dark spots, spindle body, two spread pectoral fins, thin swinging tail",
+      "confirmed_by": "the manager, 22.12.2026",
+      "palette": "ramp-added",
+      "what": "brown trout swimming away from the viewer just under the surface, seen from straight above",
+      "width": 16,
+      "height": 32,
+      "anchor": "center",
+      "ramps": [
+        "bone",
+        "moss",
+        "linen"
+      ],
+      "subject": "trout",
+      "verb": "walk",
+      "view": "back",
+      "detail": "its broad dark olive back turned up to us and nothing of its side or belly, the head at the TOP of the picture and the tail at the BOTTOM, the body straight and upright, both halves left and right of the spine mirror each other, widest just behind the head and tapering to a narrow tail root, a thin darker line of the spine with the low back fin on it, dark spots scattered over the back, one small rounded pectoral fin spread to each side behind the head, one tiny dark eye at each edge of the head, the tail fin seen edge-on as a thin tapering line; take only the colours from the reference, not its pose or its view, for the reference shows the fish's side; no water, no shadow, no splash"
+    },
+    {
+      "name": "trout_above_left",
+      "ref": ".scratch/ref-trout.png",
+      "seen": "a brown trout from above, back upward, olive back with dark spots, spindle body, two spread pectoral fins, thin swinging tail",
+      "confirmed_by": "the manager, 22.12.2026",
+      "palette": "ramp-added",
+      "what": "brown trout swimming to the left just under the surface, seen from above",
+      "width": 32,
+      "height": 16,
+      "anchor": "center",
+      "ramps": [
+        "bone",
+        "moss",
+        "linen"
+      ],
+      "subject": "trout",
+      "verb": "walk",
+      "view": "side",
+      "detail": "its broad dark olive back turned up to us, the head at the LEFT end and the tail at the RIGHT end, the body level, the spine running along the middle of the body with the low back fin on it, dark spots scattered over the back on both sides of the spine, a thin pale rim of flank only along the lower edge, one small rounded pectoral fin spread upward and one spread downward behind the head, one tiny dark eye at each edge of the head, no mouth and no belly, the tail fin seen edge-on as a thin tapering line; take only the colours from the reference, not its pose or its view, for the reference shows the fish's side; no water, no shadow, no splash"
+    },
+    {
+      "name": "trout_above_back2",
+      "ref": ".scratch/ref-trout.png",
+      "seen": "a brown trout from above, back upward, olive back with dark spots, spindle body, two spread pectoral fins, thin swinging tail",
+      "confirmed_by": "the manager, 22.12.2026",
+      "palette": "ramp-added",
+      "what": "brown trout swimming away from the viewer just under the surface, seen from straight above",
+      "width": 16,
+      "height": 32,
+      "anchor": "center",
+      "ramps": [
+        "bone",
+        "moss",
+        "linen"
+      ],
+      "subject": "trout",
+      "verb": "walk",
+      "view": "back",
+      "detail": "its broad dark olive back turned up to us and nothing of its side or belly, the head at the TOP of the picture and the tail at the BOTTOM, the body straight and upright, both halves left and right of the spine mirror each other exactly, a smooth spindle widest just behind the head and tapering to a narrow tail root, a thin darker line of the spine, a few large dark spots on the back; the two side fins are SMALL and folded back ALONG the body, each a slim leaf shape whose tip points down toward the tail, close to the flank, never sticking straight out sideways and never like legs; at the very bottom the tail root opens into one small tail fan a little wider than the root, a short shallow V; few, big, clear shapes; take only the colours from the reference, not its pose or its view, for the reference shows the fish's side; no legs, no eyes on stalks, no water, no shadow, no splash"
+    }
+  ]
+}

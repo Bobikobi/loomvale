@@ -8,7 +8,7 @@
   "asked": 362,
   "askedMissing": 79
  },
- "tagged_drafts": 17340,
+ "tagged_drafts": 17363,
  "required": [
   {
    "gap": "B4",
@@ -9317,7 +9317,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "009f4bbea62b7420",
       "00bd02db35100c05",
@@ -9375,7 +9375,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_back.png",
-     "takes": 5,
+     "takes": 8,
      "groups": [
       "05f622e2265cc1ec",
       "09c9210cc0c50f86",
@@ -9416,7 +9416,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_left.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "103775b57b3d8d06",
       "202831650a1961d8",
@@ -9468,7 +9468,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "03350416b7e88d4f",
       "0554a9b9b390af8b",
@@ -9526,7 +9526,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_back.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "01866b6047eaa82e",
       "0379eb7c150e9d70",
@@ -9568,7 +9568,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "1f9d770d9ba59127",
       "718a27eb2272834b",

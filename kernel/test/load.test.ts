@@ -225,14 +225,14 @@ describe('bags', () => {
     s.player.worn = {};
     s.player.bag = { 'core/axe': 1, 'core/trowel': 1, 'x/pebble': 2 };
     expect(bagUsed(b, s)).toBe(4);
-    // a third tool is 2 x 4 small cells; the two that hang on the body are the lowest ids (the axe and the basket)
-    s.player.bag['core/basket'] = 1;
+    // a third tool is 2 x 4 small cells; the two that hang on the body are the lowest ids (the axe and the flint trowel)
+    s.player.bag['core/flint-trowel'] = 1;
     expect(bagUsed(b, s)).toBe(12);
     // a tool worn in the hand is that hand's tool: the belt still holds just one more
     s.player.worn.hand = 'core/trowel';
     expect(bagUsed(b, s)).toBe(12);
     expect(placeRoom(b, s, 'core/axe')).toBe(3);
-    expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/basket') + 2);
+    expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/flint-trowel') + 2);
   });
 
   test('a thing put down stays on its tile, saved, and comes back with a pick-up', () => {
@@ -345,4 +345,22 @@ describe('the body facts', () => {
       expect(new Set(names).size, race.id).toBe(names.length);
     }
   });
+});
+
+test('a bag with free cells names the thing it has no room for, and is full only with none free', () => {
+  const s = started('core/human');
+  const at = s.player.at;
+  s.player.ground = { [`${at[0]},${at[1]}`]: { 'core/log': 1 } };
+  while (placeRoom(b, s, 'core/log') > 0) s.player.bag['core/log'] = (s.player.bag['core/log'] ?? 0) + 1;
+  expect(bagUsed(b, s)).toBeLessThan(bagCapacity(b, s));
+  expect(step(b, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: 'No room for the log.' });
+  // a person's thing keeps the name, a kind of thing takes "the"
+  for (const [name, said] of [["Maru's coin", "Maru's coin"], ["Wayfarer's scarf", "the wayfarer's scarf"]] as const) {
+    const named = structuredClone(b);
+    named.items['core/log']!.name = name;
+    expect(step(named, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: `No room for ${said}.` });
+  }
+  s.player.bag['core/berry'] = placeRoom(b, s, 'core/berry');
+  expect(bagUsed(b, s)).toBe(bagCapacity(b, s));
+  expect(step(b, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: 'Your bag is full.' });
 });

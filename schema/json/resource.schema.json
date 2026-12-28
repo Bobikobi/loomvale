@@ -278,10 +278,6 @@
               "kind": {
                 "anyOf": [
                   {
-                    "const": "basket",
-                    "type": "string"
-                  },
-                  {
                     "const": "trowel",
                     "type": "string"
                   },
@@ -896,6 +892,36 @@
           "description": "Time before the same plant gives again. Waiting is never paid.",
           "type": "integer"
         },
+        "find": {
+          "additionalProperties": false,
+          "description": "The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe's page. No quest, recipe or camp part may ask for an item only such a find gives.",
+          "type": "object",
+          "required": [
+            "item",
+            "chance_bp",
+            "share_pct"
+          ],
+          "properties": {
+            "item": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+              "maxLength": 80,
+              "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+              "type": "string"
+            },
+            "chance_bp": {
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.",
+              "type": "integer"
+            },
+            "share_pct": {
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Part of the unit's cost this find carries in the value table; the node's output carries the rest.",
+              "type": "integer"
+            }
+          }
+        },
         "count": {
           "minimum": 1,
           "maximum": 12,
@@ -908,10 +934,40 @@
           "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
           "type": "string"
         },
+        "sprite_more": {
+          "minItems": 1,
+          "maxItems": 7,
+          "description": "More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.",
+          "type": "array",
+          "items": {
+            "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+            "maxLength": 120,
+            "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+            "type": "string"
+          }
+        },
         "sprite_empty": {
           "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
           "maxLength": 120,
           "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+          "type": "string"
+        },
+        "sprite_empty_more": {
+          "minItems": 1,
+          "maxItems": 7,
+          "description": "The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.",
+          "type": "array",
+          "items": {
+            "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+            "maxLength": 120,
+            "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+            "type": "string"
+          }
+        },
+        "sprite_hours": {
+          "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+          "maxLength": 120,
+          "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
           "type": "string"
         },
         "growth": {
@@ -959,10 +1015,6 @@
         },
         "tool": {
           "anyOf": [
-            {
-              "const": "basket",
-              "type": "string"
-            },
             {
               "const": "trowel",
               "type": "string"

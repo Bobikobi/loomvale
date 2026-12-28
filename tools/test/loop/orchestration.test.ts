@@ -229,6 +229,7 @@ class FakeClient implements LoopClient {
       })) as T[];
     }
     if (path.endsWith('/issues?state=open&labels=vote&per_page=100')) return this.voteIssues as T[];
+    if (path.endsWith('/issues?state=open&labels=task&per_page=100')) return [];
     const issueComments = path.match(/\/issues\/(\d+)\/comments/);
     if (issueComments) return (this.comments.get(Number(issueComments[1])) ?? []) as T[];
     const reactions = path.match(/\/issues\/comments\/(\d+)\/reactions\?/);
@@ -291,6 +292,7 @@ const allLabels = {
   veto: true,
   'weekly summary': true,
   'next discovery': true,
+  task: true,
 };
 
 function proposal(number: number, title: string, author: string, sha: string): PullRequest {

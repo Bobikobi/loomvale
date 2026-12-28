@@ -10,6 +10,8 @@ import fixture from '../../schema/test/fixtures/hub-data.json';
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const html = read('web/dist/developers/index.html');
+// the places the feed page's lower sections moved to
+const ready = read('web/dist/developers/ready/index.html');
 const css = read('web/src/styles/dev.css');
 const tokens = read('design/tokens.css');
 const builtData = join(ROOT, 'web/public/api/hub-data.json');
@@ -173,11 +175,12 @@ describe('what the page loads (F3)', () => {
   it('has no style attribute', () => {
     expect(html).not.toMatch(/\sstyle="/);
   });
-  it('leaves the site\'s home page as it was: the analytics pair and the desktop key-art loader only', () => {
+  it('adds no script tag to the home page: the analytics pair and the key art\'s one module only', () => {
     const home = read('web/dist/index.html');
     const own = home.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '').replace(/<script>\s*window\.va =[\s\S]*?<\/script>/, '').replace('<script defer src="/_vercel/insights/script.js"></script>', '');
     expect((own.match(/<script\b[^>]*>/g) ?? []).length).toBeLessThanOrEqual(1);
-    expect(home).not.toContain('/developers/');
+    // the owner, 27.12: the way in starts here. The doors lead to the landing and the window over them to the feed
+    expect(home).toContain('href="/developers/join/"');
   });
   it('is linked from the developer area, which the game never links to', () => {
     expect(read('web/dist/hub/index.html')).toContain('href="/developers/"');
@@ -211,6 +214,29 @@ describe('what the page prints is what the data says', () => {
     const team = hub.feed!.filter((i) => i.maker === 'team').length;
     expect(text.split('Development team').length - 1).toBe(team);
     for (const item of hub.feed!.filter((i) => i.maker === 'person')) expect(text).toContain(`<b>${item.author}</b>`);
+  });
+  it('shows the fixture\'s free task and its taken one with the day the hold ends, and no name', () => {
+    // a page built from real data may have no tasks; one built from the fixture always has two (a free one, a taken one)
+    if (existsSync(builtData)) return;
+    const pool = ready.slice(ready.indexOf('aria-labelledby="pool-h"'), ready.indexOf('</main>'));
+    expect(pool).toContain('Ready to take');
+    expect(pool).toContain('1 free');
+    expect(pool).toMatch(/chip review[^>]*>Free</);
+    expect(pool).toMatch(/chip work[^>]*>Taken</);
+    expect(pool).toContain('Until 14.10.26');
+    expect(pool).toContain('Draw the well in the town square');
+    expect(pool).toMatch(/To take it, write (?:&quot;|")I take this(?:&quot;|") under the issue\./);
+    expect(pool).not.toMatch(/<button|<form/);
+  });
+  it('lists the task pool once each, free or taken until a day, and never a name', () => {
+    const pool = hub.tasks ?? [];
+    // the menu has the place only when it holds something; the page itself always answers
+    expect(html.includes('href="/developers/ready/"')).toBe(pool.length > 0);
+    expect(ready.includes('Nothing is ready to take right now.')).toBe(pool.length === 0);
+    for (const t of pool) {
+      expect(ready.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
+      expect(ready).toContain(`Issue #${t.number}`);
+    }
   });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
     expect(text.toLowerCase()).not.toMatch(/\bagent\b|\$|€|rank|leaderboard|<nav aria-label="Developer area"/);

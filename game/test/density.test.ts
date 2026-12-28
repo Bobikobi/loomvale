@@ -9,7 +9,7 @@ import { CHUNK, chunkRange } from '../src/groundchunks';
 import { adopt, baseOf, baseScale, densityOf, drawnDensity, fitOf, rel, retex, setRel, unitOf } from '../src/kitart';
 import { GREENS, remapTone } from '../src/richground';
 import { heightOf } from '../src/targets';
-import { cameraK, cameraZoom, deviceSize, ratioOf, WHEEL_STEPS, wheelStep, wheelZoom, worldToPage } from '../src/view';
+import { cameraK, cameraZoom, deviceSize, ratioOf, WHEEL_STEPS, wheelStep, worldToPage, zoomAtStep } from '../src/view';
 
 describe('the camera: k = max(1, floor(S / 576)), zoom 4 * ceil(1.5k)', () => {
   // S is the canvas's shorter side in device pixels; the screen's own step k, and the picked closer view (DECISIONS 2026-10-25)
@@ -262,7 +262,7 @@ describe('the wheel: whole steps from the default view up to k + 2, and back out
     const seen: number[] = [];
     for (const dy of [-100, -100, -100, 100, 100, 100, 100]) {
       step = wheelStep(step, dy);
-      seen.push(wheelZoom(short, step));
+      seen.push(zoomAtStep(cameraZoom(short), step));
     }
     expect(seen).toEqual([12, 16, 16, 12, 8, 8, 8]);
     expect(wheelStep(1, 0)).toBe(1);
@@ -270,12 +270,12 @@ describe('the wheel: whole steps from the default view up to k + 2, and back out
   test.each([450, 576, 900, 1080, 1170, 2160])('every step is a multiple of 4 and never under the default, at a short side of %i', (side) => {
     const base = cameraZoom(side);
     for (let step = -3; step <= 5; step++) {
-      const zoom = wheelZoom(side, step);
+      const zoom = zoomAtStep(cameraZoom(side), step);
       expect(zoom % 4).toBe(0);
       expect(zoom).toBeGreaterThanOrEqual(base);
       expect(zoom).toBeLessThanOrEqual(base + 4 * WHEEL_STEPS);
     }
-    expect(wheelZoom(side, 0)).toBe(base);
-    expect(wheelZoom(side, WHEEL_STEPS)).toBe(base + 8);
+    expect(zoomAtStep(cameraZoom(side), 0)).toBe(base);
+    expect(zoomAtStep(cameraZoom(side), WHEEL_STEPS)).toBe(base + 8);
   });
 });

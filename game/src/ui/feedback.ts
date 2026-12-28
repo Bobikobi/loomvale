@@ -9,6 +9,7 @@ import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
 import { feedTooLate } from '../fires';
 import { chargedOnce, describe, gold, goldCharge } from '../text';
+import { eatCue, tookFire } from '../work-sounds';
 import { h } from './dom';
 
 /** Cues of one batch play one after another, never on top of each other. */
@@ -26,21 +27,24 @@ export const EVENT_SOUNDS = {
   discover: { sfx: 'journal' },
   riddle: { jingle: 'found' },
   learn: { sfx: 'perfect', detune: 200 },
+  // a node of the tree is learning too, so it says the same
+  node: { sfx: 'perfect', detune: 200 },
   restore: { jingle: 'quest' },
   build: { jingle: 'quest' },
+  // solid food by its texture, a fire that takes apart from one that is fed: below
   eat: { sfx: 'pluck', detune: -400 },
   fire: { sfx: 'sizzle', detune: -200 },
   fire_out: { sfx: 'douse' },
   nothing: { sfx: 'miss' },
   miss: { sfx: 'miss' },
-  tool_broke: { sfx: 'crack' },
+  tool_broke: { sfx: 'tool-break' },
   hurt: { sfx: 'thud', detune: -300 },
   fall: { sfx: 'bell', detune: -1200 },
   seen: { sfx: 'growl' },
   safe: { sfx: 'safe' },
-  bag_full: { sfx: 'back' },
+  bag_full: { sfx: 'bag' },
   unpack: { sfx: 'pickup' },
-  drop: { sfx: 'thud', gain: 0.4 },
+  drop: { sfx: 'drop' },
   spoil: { sfx: 'miss', detune: -300, gain: 0.65 },
   take_prey: { sfx: 'pluck', detune: -200 },
   wear: { sfx: 'good', gain: 0.65 },
@@ -54,7 +58,8 @@ export const EVENT_SOUNDS = {
 
 const eventSounds: Partial<Record<GameEvent['e'], Cue>> = EVENT_SOUNDS;
 
-export function feedback(root: HTMLElement, events: readonly GameEvent[]): void {
+/** `cheer` puts a level's word up: the page's, so it never stands over an open window (ui.ts `levelBanner`). */
+export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer: (text: string) => void = (text) => banner(root, text, 'level')): void {
   const cues: Cue[] = [];
   const add = (cue: Cue) => {
     // one of each per batch: three items found is one pickup, not three
@@ -75,7 +80,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
         cue = { ...EVENT_SOUNDS.bound, detune: e.delta > 0 ? 0 : -300 };
         break;
       case 'level':
-        banner(root, `${app.bundle.professions[e.profession]?.name ?? 'Level'} ${e.level}!`, 'level');
+        cheer(`${app.bundle.professions[e.profession]?.name ?? 'Level'} ${e.level}!`);
         break;
       case 'quest':
         if (e.state === 'done') cue = { jingle: 'quest' };
@@ -84,10 +89,14 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
         // lit after its night was lost: no cheer, the line says it plainly
         const s = app.session;
         if (s && feedTooLate(app.bundle, s.state, e.id, s.state.tick)) cue = undefined;
+        else if (s && tookFire(app.bundle, s.state, e.id, e.until)) cue = { sfx: 'fire-lit' };
         break;
       }
+      case 'eat':
+        cue = eatCue(app.bundle, e.item);
+        break;
       case 'seen':
-        // heard from where the predator stands: whole beside the player, fainter and dulled when it is far or off-screen
+        // heard from where the predator stands: whole beside the player, fainter and duller the farther it is
         cue = { ...EVENT_SOUNDS.seen, heard: app.world?.hazardHeard?.(e.id) };
         break;
       case 'visit': {
@@ -119,16 +128,17 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
 }
 
 /** A word across the middle of the screen that rises and fades. */
-export function banner(root: HTMLElement, text: string, kind: 'level' | 'point' | 'place'): void {
+export function banner(root: HTMLElement, text: string, kind: 'level' | 'point' | 'place'): HTMLElement {
   // a place's name is read, not cheered: no burst behind it, and it stands longest
   root.querySelector('.banner.place')?.remove();
   const el = h('div', { class: `banner ${kind}` }, h('span', null, text), kind === 'place' ? null : h('i', { class: 'burst' }));
   root.append(el);
   window.setTimeout(() => el.remove(), BANNER_MS[kind]);
+  return el;
 }
 
 /** How long each banner stands, in ms: its CSS animation runs as long. */
-const BANNER_MS = { level: 2400, point: 1600, place: 3200 } as const;
+export const BANNER_MS = { level: 2400, point: 1600, place: 3200 } as const;
 
 function purse(): DOMRect | undefined {
   return document.querySelector('.hud .chip.gold')?.getBoundingClientRect();

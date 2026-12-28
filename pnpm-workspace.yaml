@@ -6,6 +6,7 @@ packages:
   - mcp
   - web
   - server
+  - relay
 
 # esbuild (through tsx and vite) is the only dependency allowed to run an install script
 onlyBuiltDependencies:

@@ -54,6 +54,8 @@ export function checkReactions(b: Bundle, origin: Record<string, string>): Issue
         err('when.weather', `"${n.output}" shows only in ${w.weather}: its class must also be found in every weather (G45)`);
       }
       if (!b.sprites[n.sprite]) err('then.appear.sprite', `no sprite "${n.sprite}" in any kit`);
+      // a bag icon is one item drawn large for a slot of the bag; on the ground it stands as a berry the size of a head (public #1660)
+      if (n.sprite.slice(n.sprite.indexOf(':') + 1).startsWith('items/')) err('then.appear.sprite', `"${n.sprite}" is a bag icon: a node on the ground needs a picture of its own (a props/ sprite)`);
       if (n.active_ms < b.params.t_min_ms || n.active_ms > b.params.max_action_ms) {
         err('then.appear.active_ms', `active time ${n.active_ms} ms is outside [${b.params.t_min_ms}, ${b.params.max_action_ms}] ms`);
       }

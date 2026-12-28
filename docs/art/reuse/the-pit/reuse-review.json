@@ -1,0 +1,10 @@
+{
+  "id": "the-pit",
+  "what": "The pit as a part of the ground: the turf has broken off, a short wall of the path's earth on the far side, no line and no ring. On the painted valley it stands in place of the kit's pit (game/painted/valley-v1.cuts.json, props/hazard_pit).",
+  "route": "gemini-web, three draws of 2026-12-26, the first used; drafts under the label walk-way-pit-in-the-ground",
+  "source": "a 128 x 128 art px crop of our own painted ground at map tile 23,11; no outside picture",
+  "cut": "what differs from that ground by more than 24 stays, single px left out, reduced to 0.8 (docs/art/reuse/painted-woods/woodlib.py, reduce), one-pixel holes in it take the drawing's own colour",
+  "palette": "the painting's own colours",
+  "status": "keep",
+  "picked": "by day, record chat:2026-12-26:b5f8038d66"
+}

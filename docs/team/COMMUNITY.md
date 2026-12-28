@@ -32,7 +32,7 @@ The "human delay" the owner asked for is the pace of line 2: a few replies a day
 |---|---|---|---|
 | Creators (the first audience, INTRO_HE: the Israeli creators' community, then everyone) | "Your townsperson, in a world everyone shares, in 15 minutes, with your name on it." | GitHub, the Israeli indie groups (Facebook, WhatsApp, the GameIS community), r/gamedev, r/IndieDev, Mastodon's gamedev.place, itch.io devlogs, Hacker News | Hebrew in the Israeli groups, English elsewhere |
 | Pixel artists | "Your 16x24 character walks in a shared valley, signed." | r/PixelArt, #pixelart on Mastodon, Lospec, Instagram, TikTok | English |
-| Players (the PC first, DECISIONS 2026-10-23) | "A free pixel valley in your browser. No install, no account. Mend the bridge." | r/WebGames, r/IndieGaming, r/playmygame, itch.io, YouTube Shorts, TikTok, Discord | the post's language |
+| Players (the PC first, DECISIONS 2026-10-23) | "A free pixel valley in your browser. No install, no account. Fell your first tree." | r/WebGames, r/IndieGaming, r/playmygame, itch.io, YouTube Shorts, TikTok, Discord | the post's language |
 | People who like games built together | "The players vote, the rules are code, the credit is in the game." | Hacker News, r/opensourcegames, Lemmy, Mastodon | English |
 
 A reply is written in the language of the post it answers. The Hebrew register is the owner's own: plain words, a regular hyphen, no marketing talk.

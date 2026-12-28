@@ -15,7 +15,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/hammerstone",
       "weight": 1,
       "size": [2, 4],
       "tool": {
@@ -32,7 +32,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/trowel",
+      "sprite": "core/base-kit:items/knapped-pick",
       "weight": 1,
       "size": [2, 6],
       "tool": {

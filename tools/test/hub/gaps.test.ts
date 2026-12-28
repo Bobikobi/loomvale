@@ -59,16 +59,16 @@ describe('a quest with no place', () => {
 
 describe('findGaps on the real content', () => {
   const real = runCheck().assembled.bundle!;
-  const gaps = findGaps(viewOf(real), 'Bobikobi/GAME');
+  const gaps = findGaps(viewOf(real), 'Bobikobi/loomvale');
   it('names records and files that exist, each with a link to its file', () => {
     for (const g of gaps) {
       expect(existsSync(join(REPO_ROOT, g.file)), g.file).toBe(true);
-      expect(g.url).toBe(`https://github.com/Bobikobi/GAME/blob/develop/${g.file}`);
+      expect(g.url).toBe(`https://github.com/Bobikobi/loomvale/blob/develop/${g.file}`);
       expect(g.id, g.id).toMatch(/^[a-z0-9_-]+\/[a-z0-9_-]+$/);
     }
   });
   it('is in a fixed order, so the same content gives the same list', () => {
-    expect(findGaps(viewOf(real), 'Bobikobi/GAME')).toEqual(gaps);
+    expect(findGaps(viewOf(real), 'Bobikobi/loomvale')).toEqual(gaps);
     const keys = gaps.map((g) => `${g.rule} ${g.id}`);
     expect(keys).toEqual([...keys].sort((a, b) => a.localeCompare(b)));
   });

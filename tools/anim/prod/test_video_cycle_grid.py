@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test of video_cycle_grid.py on a synthetic take (a swaying figure on a dark ground, a gold ring and a brown disc under its feet).
 Needs ffmpeg. Run: python3 -I tools/anim/prod/test_video_cycle_grid.py"""
-import json, subprocess, sys, tempfile, unittest
+import json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -29,6 +29,7 @@ def make_take(path, seconds=3, fps=24):
     assert p.returncode == 0, p.stderr.decode()
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is required for the video cycle grid tests")
 class VideoCycleGrid(unittest.TestCase):
     def test_grid_plate_and_ring(self):
         with tempfile.TemporaryDirectory() as d:

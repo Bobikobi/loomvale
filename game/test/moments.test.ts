@@ -6,7 +6,7 @@ import type { GameEvent } from '@game/kernel';
 
 vi.mock('phaser', () => ({ BlendModes: { ADD: 'ADD' }, TintModes: { FILL: 'FILL' } }));
 
-const { BURST_FLIGHT, MOMENTS, MOMENT_IDS, groundBits, momentsOf } = await import('../src/effects');
+const { BURST_FLIGHT, EARNED, MOMENTS, MOMENT_IDS, groundBits, isEarned, largerEarned, momentsOf } = await import('../src/effects');
 const { EffectLayer } = await import('../src/effect-layer');
 const { RING_TOTAL_MS } = await import('../src/ring');
 
@@ -37,6 +37,33 @@ describe('which event starts which moment (momentsOf)', () => {
   it('a quest done has its light; a quest taken has none', () => {
     expect(one({ e: 'quest', quest: 'core/first-fire', state: 'done' })).toEqual([{ id: 'quest-done', at: { on: 'player' } }]);
     expect(one({ e: 'quest', quest: 'core/first-fire', state: 'active' })).toEqual([]);
+  });
+
+  it('a node learned and a point placed answer on the player, once a batch, and wait for their window', () => {
+    expect(one({ e: 'node', node: 'core/wood/a', cost: 1 })).toEqual([{ id: 'node-learned', at: { on: 'player' } }]);
+    expect(momentsOf([{ e: 'attr', attr: 'might', value: 1 }, { e: 'attr', attr: 'might', value: 2 }])).toEqual([{ id: 'point-placed', at: { on: 'player' } }]);
+    expect(MOMENT_IDS.filter(isEarned)).toEqual([...EARNED]);
+  });
+
+  it('one window lays one burst: the largest kind earned in it, whatever the order, and each is smaller than a level', () => {
+    expect(largerEarned(undefined, 'point-placed')).toBe('point-placed');
+    expect(largerEarned('node-learned', 'point-placed')).toBe('node-learned');
+    expect(largerEarned('point-placed', 'node-learned')).toBe('node-learned');
+    const bits = (id: (typeof MOMENT_IDS)[number]) => MOMENTS[id].parts.reduce((n, p) => n + ('n' in p ? p.n : 0), 0);
+    expect(bits('point-placed')).toBeLessThan(bits('node-learned'));
+    expect(bits('node-learned')).toBeLessThan(bits('level'));
+  });
+
+  it('an animal dressed whole answers at a fine and a true grade; a plain one, and a part still to do, do not', () => {
+    const dress = (grade: number, left = 0): GameEvent => ({ e: 'dress', kind: 'core/hare', grade, goods: [], left });
+    expect(one(dress(1))).toEqual([]);
+    expect(one(dress(2))).toEqual([{ id: 'dress-fine', at: { on: 'carcass' } }]);
+    expect(one(dress(3))).toEqual([{ id: 'dress-true', at: { on: 'carcass' } }]);
+    expect(one(dress(3, 1))).toEqual([]);
+  });
+
+  it('an item spent and a race graded otherwise by a new world are nothing earned: no moment', () => {
+    expect(momentsOf([{ e: 'spend', item: 'core/log', qty: 1 }, { e: 'grade', attr: 'might', value: 3 }])).toEqual([]);
   });
 
   it('a fire out smokes on its own hearth', () => {
@@ -117,7 +144,7 @@ function fakeScene(textures: string[]) {
     add: {
       sprite: (x: number, y: number, key: string, frame: unknown) => {
         const o: Record<string, unknown> = { x, y, key, frame: { name: String(frame) }, texture: { key }, destroyed: false };
-        p = chain(Object.assign(o, { destroy: () => { o.destroyed = true; }, setTexture: (k: string, f: unknown) => { o.texture = { key: k }; o.frame = { name: String(f) }; return p; }, setAlpha: (a: number) => { o.alpha = a; return p; } }));
+        p = chain(Object.assign(o, { destroy: () => { o.destroyed = true; }, setTexture: (k: string, f: unknown) => { o.texture = { key: k }; o.frame = { name: String(f) }; return p; }, setAlpha: (a: number) => { o.alpha = a; return p; }, setPosition: (nx: number, ny: number) => { o.x = nx; o.y = ny; return p; } }));
         made.push({ kind: 'sprite', key, obj: o });
         return p;
       },
@@ -201,6 +228,21 @@ describe('the layer lays a moment\'s parts', () => {
     layer.update(1000 + MOMENTS.hurt.parts.find((p) => p.fx === 'flash')!.ms!);
     expect(copy.destroyed).toBe(true);
     expect(layer.showing.flashes).toBe(0);
+  });
+
+  it('a body moved or posed later in the same frame takes its flash with it before the frame is drawn', () => {
+    const { scene, made } = fakeScene(ALL);
+    const layer = new EffectLayer(scene as never, 9800, 16);
+    const b = body();
+    layer.moment('hurt', { x: b.x, y: b.y, body: b as never }, 1000, true);
+    const copy = made.find((m) => m.kind === 'sprite')!.obj;
+    // the bite that fells her is told while the scene still holds her last step: she is laid where she fell afterwards
+    b.x -= 7;
+    b.frame = { name: '9' };
+    layer.settle(1000);
+    expect(copy).toMatchObject({ x: b.x, y: b.y, frame: { name: '9' }, destroyed: false });
+    // and the scene asks it once everything of the frame is placed
+    expect(WORLD).toMatch(/Events\.POST_UPDATE, \(\) => \{[^}]*this\.effects\.settle\(this\.time\.now\);/);
   });
 
   it('the fish\'s rings spread and are gone after the ring\'s time, and the record keeps what played', () => {

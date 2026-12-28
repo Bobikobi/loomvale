@@ -1,28 +1,27 @@
 /**
  * The two tools' standards (public #1066, parts 3 to 5): each scorer passes every liked example and fails every must-fail one, or the standard says
- * it cannot; the limits of the clip gates are the Python files' own; `standards:recompute` rebuilds what is committed; the generating commands refuse
- * to run without their standard.
+ * it cannot; the limits of the clip gates are the Python files' own; the public files hold numbers alone and are checked with nothing but this repo;
+ * the generating commands refuse to run without their standard.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 
-import { clipAdapter, gradeAdapter, gradeFixturesPath, loadClipCtx, loadGradeCtx, recomputeTool, scoreFixture, type ClipCtx, type GradeCtx } from '../src/standards/adapters';
-import { CLIP_LIMITS, CLIP_THRESHOLD, failedGates, gateShares, scoreClip } from '../src/standards/clip-score';
+import { clipAdapter, gradeAdapter, gradeFixturesPath, type ClipCtx, type GradeCtx } from '../src/standards/adapters';
+import { CLIP_LIMITS, CLIP_THRESHOLD, failedGates, gateShares, scoreClip, type ClipNumbers } from '../src/standards/clip-score';
 import { GRID_H, GRID_W, TERMS, TERM_BAND, gradeScore, gridFromBase64, gridToBase64, readTerms, scoreGrids, termPenalty, type Grid } from '../src/standards/grade-score';
-import { StandardMissing, STANDARDS_DIR, readStandard, recompute, requireStandard, type Standard } from '../src/standards/standard';
-import { LEDGER_PATH, readLedger, type VerdictRow } from '../src/standards/verdict';
+import { publicNumbers, publicProblems, readPublic, type PublicExample, type PublicStandard } from '../src/standards/public-numbers';
+import { StandardMissing, STANDARDS_DIR, readStandard, recompute, requireStandard } from '../src/standards/standard';
+import type { ToolId, VerdictRow } from '../src/standards/verdict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = mkdtempSync(join(tmpdir(), 'standards-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 let n = 0;
 const fresh = (): string => { const d = join(scratch, `t${(n += 1)}`); mkdirSync(d, { recursive: true }); return d; };
-
-const ledger = readLedger();
 
 describe('the clip gates keep the Python files\' own limits', () => {
   const gates = readFileSync(join(root, 'tools/anim/prod/gates.py'), 'utf8');
@@ -98,99 +97,78 @@ describe('the grade scorer', () => {
   });
 });
 
-/** What a standard owes whoever reads it: its scores are the scorer's, and each set is on its side of the threshold unless it says it is not. */
-function holds(tool: 'grade' | 'clip-gates', rescored: (id: string) => number | undefined, opts: { likedMayBeEmpty?: boolean } = {}): void {
-  const s = readStandard(tool) as Standard;
-  test('the standard is there and names its tool', () => {
-    expect(s?.tool).toBe(tool);
-    if (opts.likedMayBeEmpty !== true) expect(s.liked.length).toBeGreaterThan(0);
+describe('the public standards: numbers alone, checked with no record', () => {
+  const load = (tool: ToolId): PublicStandard => readPublic(tool, join(root, 'tools/standards')) as PublicStandard;
+  const changed = (tool: ToolId, edit: (s: PublicStandard) => void): string[] => { const s = structuredClone(load(tool)); edit(s); return publicProblems(tool, s); };
+
+  test.each(['grade', 'clip-gates'] as const)('%s: every example scores as written, on its side of the threshold', (tool) => {
+    expect(publicProblems(tool, load(tool))).toEqual([]);
   });
 
-  test('every score in it is what the scorer says now', () => {
-    for (const e of [...s.liked, ...s.must_fail]) {
-      const again = rescored(e.id);
-      if (again !== undefined) expect(again, e.id).toBeCloseTo(e.score, 2);
-    }
+  test('the clip gates tell the liked clips from the refused ones, and hold what they cannot see', () => {
+    const s = load('clip-gates');
+    expect(s.separates).toBe(true);
+    expect(s.liked.length).toBeGreaterThan(40);
+    expect(s.must_fail.length).toBeGreaterThan(50);
+    expect(s.blind_spots.length).toBeGreaterThan(0);
+    const gates = new Set(s.must_fail.flatMap((e) => failedGates(e.numbers as unknown as ClipNumbers)));
+    for (const g of ['a', 'c', 'e']) expect(gates.has(g), `a clip failing gate ${g}`).toBe(true);
   });
 
-  test('the scorer passes every liked example', () => {
-    expect(s.liked.filter((e) => e.score > s.threshold).map((e) => e.id)).toEqual([]);
+  test('the grade owns up to its one miss: a frame inside the band on every term', () => {
+    const s = load('grade');
+    const miss = s.must_fail.filter((e) => e.miss === true);
+    expect(miss).toHaveLength(1);
+    expect(s.separates).toBe(false);
+    const reads = readTerms(miss[0]?.numbers) ?? [];
+    expect(reads.map((r) => r.term).sort()).toEqual([...TERMS].sort());
+    for (const r of reads) expect(Math.abs(r.ratio - 1)).toBeLessThanOrEqual(TERM_BAND);
   });
 
-  test('the scorer fails every must-fail example, except the misses the standard owns up to', () => {
-    const known = new Set(s.known_misses.map((m) => m.id));
-    expect(s.must_fail.filter((e) => e.score <= s.threshold && !known.has(e.id)).map((e) => e.id)).toEqual([]);
+  test('a refused frame may pass on its distance and be caught by the terms', () => {
+    const s = load('grade');
+    expect(s.must_fail.some((e) => (e.numbers['score'] as number) < s.threshold && e.score > s.threshold)).toBe(true);
   });
 
-  test('"separates" says what is so', () => {
-    const missing = [...s.liked.filter((e) => e.score > s.threshold), ...s.must_fail.filter((e) => e.score <= s.threshold)];
-    expect(s.separation.separates).toBe(missing.length === 0 && s.must_fail.length > 0 && s.liked.length > 0);
-    if (s.separation.separates && s.separation.worst_liked !== null && s.separation.best_rejected !== null) {
-      expect(s.threshold).toBeGreaterThanOrEqual(s.separation.worst_liked);
-      expect(s.threshold).toBeLessThan(s.separation.best_rejected);
-    }
+  test('a changed score, a moved threshold, a hidden miss and a word are each refused', () => {
+    expect(changed('clip-gates', (s) => { (s.liked[0] as PublicExample).score = 0.5; })[0]).toContain('the scorer says');
+    expect(changed('clip-gates', (s) => { s.threshold = 2; })[0]).toContain("the gates' own");
+    expect(changed('grade', (s) => { for (const e of s.must_fail) delete e.miss; })[0]).toContain('not marked a miss');
+    expect(changed('grade', (s) => { (s as unknown as Record<string, unknown>)['finding'] = 'words'; })).toEqual(['holds finding: a public standard is numbers alone']);
+    expect(changed('clip-gates', (s) => { (s.liked[0] as unknown as Record<string, unknown>)['label'] = 'a name'; })[0]).toContain('holds label');
+    expect(changed('clip-gates', (s) => { (s.liked[0]?.numbers as Record<string, unknown>)['from'] = 'a lane'; })[0]).toContain('holds from');
   });
 
-  test('every owner example points at a ledger row of the tool\'s subject', () => {
-    const byId = new Map(ledger.map((r) => [r.id, r]));
-    for (const e of [...s.liked, ...s.must_fail].filter((x) => x.by === 'owner')) expect(byId.has(e.row ?? ''), e.id).toBe(true);
+  test('the numbers are taken from a whole standard, with no id, name or word of it', () => {
+    const row = (id: string, verdict: VerdictRow['verdict'], score: number): VerdictRow => ({ id, at: '2026-11-30T10:00:00', source: 'chat', subject: 'grade-light', verdict, what: `the ${id} frame`, words: 'secret words', shown: [], tool: 'grade', numbers: { score }, recipe: { blur: 6, fit_name: 'a name' } });
+    const rows = [row('chat:a', 'liked', 6), row('chat:b', 'rejected', 40), row('chat:c', 'rejected', 2)];
+    const first = recompute(gradeAdapter, rows.slice(0, 2), null, { fixtures: {} }).standard;
+    const whole = recompute(gradeAdapter, rows, { ...first, known_misses: [{ id: 'chat:c', why: 'seen' }] }, { fixtures: {} }).standard;
+    const s = publicNumbers(whole, { rows, grade: { fixtures: {} }, clips: { clips: {}, gate_fails: {}, eye_fails: {} } });
+    expect(publicProblems('grade', s)).toEqual([]);
+    expect(s).toEqual({
+      tool: 'grade', version: 2, scorer: s.scorer, pass: 'score<=threshold', threshold: 23, separates: false, default_recipe: { blur: 6 },
+      liked: [{ score: 6, numbers: { score: 6 } }], must_fail: [{ score: 2, numbers: { score: 2 }, miss: true }, { score: 40, numbers: { score: 40 } }], blind_spots: [],
+    });
+    // a miss the scorer reads right by now is written as none
+    const mended = publicNumbers({ ...whole, known_misses: [...whole.known_misses, { id: 'chat:b', why: 'was one' }] }, { rows, grade: { fixtures: {} }, clips: { clips: {}, gate_fails: {}, eye_fails: {} } });
+    expect(publicProblems('grade', mended)).toEqual([]);
+    expect(publicProblems('grade', { ...s, liked: [], must_fail: [] })[0]).toContain('holds nothing');
   });
 
-  test('recompute from the ledger gives the committed standard back', () => {
-    const r = recomputeTool(tool, ledger);
-    expect(r.changed, `run pnpm standards:recompute --tool ${tool}`).toBe(false);
-  });
-}
-
-const rowOf = (id: string): VerdictRow => ledger.find((r) => r.id === id) as VerdictRow;
-
-describe('the grade standard (his 30.11 answers on the valley\'s grade)', () => {
-  // the local grids rescore the 29.11 rows when they are there; CI has none and reads the numbers the rows carry
-  let ctx: GradeCtx = { fixtures: {} };
-  beforeAll(() => { ctx = loadGradeCtx(); });
-  holds('grade', (id) => (ctx.fixtures[id] === undefined ? undefined : scoreFixture(ctx.fixtures[id])), { likedMayBeEmpty: true });
-  const s = readStandard('grade') as Standard;
-  const HOURS = ['day', 'sunset', 'evening'];
-
-  test('his three 30.11 answers are rows that replace the 29.11 ones, which stay in the ledger as history', () => {
-    for (const h of HOURS) {
-      const now = rowOf(`hub:valley-grade-result:${h}-1130`);
-      const before = rowOf(`hub:valley-grade-result:${h}`);
-      expect(now.verdict).toBe('rejected');
-      expect(now.supersedes).toBe(before.id);
-      expect(now.at).toBe('2026-11-30T09:25:00');
-      expect(now.shown.map((x) => x.sha256)).toEqual(before.shown.map((x) => x.sha256));
-    }
-  });
-
-  test('all three are in the must-fail set, none superseded row is in either set, and nothing live is liked', () => {
-    expect(s.must_fail.map((e) => e.id).sort()).toEqual(HOURS.map((h) => `hub:valley-grade-result:${h}-1130`).sort());
-    expect(s.liked).toEqual([]);
-    expect(s.default_recipe_row).toBeNull();
-    expect(s.separation.separates).toBe(false);
-    expect(s.threshold_rule).toContain('STALE');
-    expect(s.finding).toContain('STALE');
-  });
-
-  test('the sunset and the evening score above the threshold; the day is the one miss the standard owns up to', () => {
-    const score = (h: string): number => (s.must_fail.find((e) => e.id === `hub:valley-grade-result:${h}-1130`) as { score: number }).score;
-    expect(score('sunset')).toBeGreaterThan(s.threshold);
-    expect(score('evening')).toBeGreaterThan(s.threshold);
-    expect(s.known_misses.map((m) => m.id)).toEqual(['hub:valley-grade-result:day-1130']);
-    expect(score('day')).toBeLessThanOrEqual(s.threshold);
-  });
-
-  test('the day is inside the 10% band on every term, which is why no global term holds it', () => {
-    const day = s.must_fail.find((e) => e.id === 'hub:valley-grade-result:day-1130');
-    expect(Object.keys(day?.ratios ?? {}).sort()).toEqual([...TERMS].sort());
-    for (const v of Object.values(day?.ratios ?? {})) expect(Math.abs(v - 1)).toBeLessThanOrEqual(TERM_BAND);
-  });
-
-  test('the sunset is caught by the terms, not by the distance: its distance alone is inside the threshold', () => {
-    const sunset = rowOf('hub:valley-grade-result:sunset-1130');
-    expect(sunset.numbers?.['score']).toBeLessThan(s.threshold);
-    expect(gradeScore(sunset.numbers?.['score'] as number, sunset.numbers)).toBeGreaterThan(s.threshold);
-  });
+  test('with no record on the machine the check passes, and a rebuild stops with one line', () => {
+    const env: NodeJS.ProcessEnv = { ...process.env, LOOMVALE_RECORD_DIR: '', VITEST: 'true' };
+    delete env['VERDICT_STANDARDS_DIR'];
+    const run = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'tools/src/standards/recompute-cli.ts', ...args], { cwd: root, encoding: 'utf8', env });
+    const check = run('--check');
+    expect(check.status, check.stdout + check.stderr).toBe(0);
+    const rebuild = run();
+    expect(rebuild.status).toBe(2);
+    expect(rebuild.stderr).toMatch(/^the verdict ledger is kept in the private production record[^\n]*LOOMVALE_RECORD_DIR[^\n]*\n$/);
+    // a mistyped folder is no record: it must never write empty standards over the good ones
+    env['LOOMVALE_RECORD_DIR'] = '/nowhere/loomvale-record';
+    expect(run().status).toBe(2);
+  }, 20_000);
 });
 
 describe('the grade look terms', () => {
@@ -198,7 +176,7 @@ describe('the grade look terms', () => {
   const numbers = (over: Partial<Record<keyof typeof target, number>> = {}, dist = 0): Record<string, number> => ({
     score: dist, ...target, ...over, ...Object.fromEntries(Object.entries(target).map(([k, v]) => [`target_${k}`, v])),
   });
-  const standard = readStandard('grade') as Standard;
+  const standard = readPublic('grade', join(root, 'tools/standards')) as PublicStandard;
 
   test('a row with no term numbers is the distance alone, and half a set is refused', () => {
     expect(readTerms(undefined)).toBeNull();
@@ -231,47 +209,6 @@ describe('the grade look terms', () => {
     // the same two rows scored on the distance alone cannot be told apart: that is what the terms are for
     const bare = recompute(gradeAdapter, rows.map((x) => ({ ...x, numbers: { score: 6 } })), null, { fixtures: {} });
     expect(bare.misses.length).toBeGreaterThan(0);
-  });
-});
-
-describe('the clip gates standard', () => {
-  const ctx = loadClipCtx();
-  const s = readStandard('clip-gates') as Standard;
-  holds('clip-gates', (id) => {
-    const clip = id.includes('#') ? ctx.table.clips[id.split('#')[1] as string] : undefined;
-    const gate = id.startsWith('gate:') ? ctx.table.gate_fails[id.slice(5)] : undefined;
-    const e = clip ?? gate;
-    return e === undefined ? undefined : scoreClip(e);
-  });
-
-  test('its threshold is the gates\' own, never one fitted to the sets', () => {
-    expect(s.threshold).toBe(CLIP_THRESHOLD);
-  });
-
-  test('the clips he passed on the hub cards pass every gate', () => {
-    expect(s.liked.length).toBeGreaterThan(40);
-    expect(s.liked.every((e) => e.score <= 1)).toBe(true);
-  });
-
-  test('a clip a gate refused fails the scorer', () => {
-    const gateFails = s.must_fail.filter((e) => e.by === 'gate');
-    expect(gateFails.length).toBeGreaterThan(50);
-    expect(gateFails.every((e) => e.score > 1)).toBe(true);
-    for (const g of ['a', 'c', 'e'])
-      expect(gateFails.some((e) => e.label.includes(`gate ${g}`)), `a clip failing gate ${g}`).toBe(true);
-  });
-
-  test('what the gates cannot see is written down: clips the builder\'s eye refused that every gate passed', () => {
-    expect(s.blind_spots).toHaveLength(19);
-    expect(s.blind_spots.every((b) => b.score <= 1)).toBe(true);
-    expect(s.finding).toBeTruthy();
-  });
-
-  test('no clip the owner refused has gate numbers, and the standard says so', () => {
-    const owner = s.must_fail.filter((e) => e.by === 'owner');
-    expect(owner).toEqual([]);
-    expect(s.unscored).toHaveLength(20);
-    expect(s.unscored.filter((e) => e.why.startsWith('rejected,'))).toHaveLength(2);
   });
 });
 
@@ -426,15 +363,15 @@ describe('recompute from the ledger through pnpm', () => {
 
   test('a better liked fit becomes the default and a rejection joins must-fail', () => {
     const dir = fresh();
-    copyFileSync(LEDGER_PATH, join(dir, 'verdicts.jsonl'));
-    copyFileSync(join(STANDARDS_DIR, 'grade.json'), join(dir, 'grade.json'));
+    add(dir, 'chat:test-refused', 'rejected', '--numbers', 'score=10.64');
+    expect(rebuild(dir).status).toBe(0);
     const before = readStandard('grade', dir);
     const better = { fit: 'grade-fit', blur: 6, fit_name: 'test-better' };
     expect(before?.default_recipe_row).toBeNull();
     add(dir, 'chat:test-better', 'liked', '--numbers', 'score=1', '--recipe', JSON.stringify(better));
     let r = rebuild(dir);
     expect(r.status, r.stderr || r.stdout).toBe(0);
-    // a live liked result exists again: the threshold is placed midway, no longer stale
+    // a liked result exists: the threshold is placed midway
     expect.soft(readStandard('grade', dir)).toMatchObject({ default_recipe_row: 'chat:test-better', default_recipe: better, threshold: 5.82 });
 
     add(dir, 'chat:test-rejected', 'rejected', '--numbers', 'score=30');
@@ -443,17 +380,3 @@ describe('recompute from the ledger through pnpm', () => {
     expect(readStandard('grade', dir)?.must_fail).toContainEqual(expect.objectContaining({ row: 'chat:test-rejected', score: 30 }));
   }, 20_000);
 });
-
-describe('the committed ledger and standard, as CI sees them (no pictures, no local grids)', () => {
-  test('recompute exits 0 and the only SCORER MISS it prints is the day, a known one', () => {
-    const dir = fresh();
-    copyFileSync(LEDGER_PATH, join(dir, 'verdicts.jsonl'));
-    copyFileSync(join(STANDARDS_DIR, 'grade.json'), join(dir, 'grade.json'));
-    const r = spawnSync('pnpm', ['standards:recompute', '--tool', 'grade'], { cwd: root, encoding: 'utf8', timeout: 15_000, env: { ...process.env, VERDICT_STANDARDS_DIR: dir } });
-    expect(r.status, r.stdout).toBe(0);
-    expect(r.stdout.split('\n').filter((line) => line.startsWith('SCORER MISS'))).toEqual([
-      expect.stringMatching(/^SCORER MISS grade hub:valley-grade-result:day-1130 \(known\): /),
-    ]);
-  }, 20_000);
-});
-

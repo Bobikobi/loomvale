@@ -1,0 +1,18 @@
+{
+  "note": "A sample queue for the tests: the shape of the night's queue, with pieces nobody waits for.",
+  "size": 64,
+  "view": "high top-down",
+  "outline": "lineless",
+  "shading": "detailed shading",
+  "detail": "highly detailed",
+  "pieces": [
+    { "id": "sample_cup", "what": "plain clay cup", "class": "pickup", "source": "a test" },
+    { "id": "sample_crate", "what": "small wooden crate", "class": "prop", "source": "a test" },
+    { "id": "sample_rope", "what": "coil of rope", "class": "pickup", "source": "a test" },
+    { "id": "sample_bucket", "what": "wooden bucket with a handle", "class": "prop", "source": "a test" },
+    { "id": "sample_spoon", "what": "wooden spoon", "class": "pickup", "source": "a test" },
+    { "id": "sample_stool", "what": "three-legged stool", "class": "prop", "source": "a test" },
+    { "id": "sample_basket", "what": "wicker basket", "class": "prop", "source": "a test" },
+    { "id": "sample_button", "what": "round bone button", "class": "pickup", "source": "a test" }
+  ]
+}

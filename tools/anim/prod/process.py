@@ -114,7 +114,7 @@ def main(argv=None):
                 m[k] = prev[k]
     old.write_text(json.dumps(m, indent=1))
     preview(fr, d / "preview.gif", a.ms, a.tile or None)
-    brief = {k: m[k] for k in ("frames", "a_raw_spread", "a_spread_after", "a_bob_px", "gate_a", "b_identity_max", "gate_b", "c_heights", "c_upright_dev_max", "c_lowest_height", "gate_c", "e_close", "e_step_max", "gate_e", "gate_g", "h_holes_max", "gate_h", "f_flags")}
+    brief = {k: m[k] for k in ("frames", "a_raw_spread", "a_spread_after", "a_bob_px", "gate_a", "b_identity_max", "gate_b", "c_heights", "c_upright_dev_max", "c_lowest_height", "gate_c", "e_close", "e_step_max", "gate_e", "gate_g", "h_holes_max", "gate_h", "i_head_median", "gate_i", "f_flags")}
     print(name, json.dumps(brief), f"standard clip-gates: {len(std['liked'])} liked, {len(std['must_fail'])} must-fail, threshold {std['threshold']}")
     return m
 

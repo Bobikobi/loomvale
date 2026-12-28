@@ -90,6 +90,15 @@ describe('her shadows by night', () => {
     expect(px(half)).toBeGreaterThan(0);
   });
 
+  it('three shadows laid as one keep every pixel of each, the topmost row of the last with them', () => {
+    const post = maskOfAlpha(new Uint8Array(6 * 40).fill(1), 6, 40);
+    // each later one reaches higher, so a box that slid down for the second and the third would lose their tops
+    const each = [-0.1, -0.4, -0.8].map((sy, i) => shadowOf(post, { up: true, sx: i - 1, sy, length: 1, alpha: 1 }));
+    const pixels = (s: (typeof each)[number]) => new Set(s.spans.flatMap((sp) => Array.from({ length: sp.w }, (_, k) => `${sp.x + k},${sp.y}`)));
+    const all = new Set(each.flatMap((s) => [...pixels(s)]));
+    expect([...pixels(composeShadows(each, [1, 1, 1]))].sort()).toEqual([...all].sort());
+  });
+
   // round 5, R2: a light level with her gave a ruled line (every row of the body on one ground row); the footprint's depth keeps it a shadow at every angle
   // her silhouette as the game cuts it: a head 8 wide, a torso 12 wide, legs 9 wide, 51 art px tall
   const figure = (): Mask => {

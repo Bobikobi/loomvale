@@ -134,9 +134,3 @@ export function reduceState(game: Phaser.Game): { on: boolean; src: [number, num
   const s = stages.get(game);
   return s && { on: s.on, src: s.pass.src, dst: s.pass.dst, frames: s.frames, flip: s.pass.flip };
 }
-
-/** Sets whether the drawing's rows are read bottom-up (a renderer that stores its framebuffers the other way). */
-export function setReduceFlip(game: Phaser.Game, flip: boolean): void {
-  const s = stages.get(game);
-  if (s) s.pass.flip = flip ? 1 : 0;
-}

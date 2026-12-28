@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import lightTables from '../src/painted-light.json';
 import { whereItShows } from '../src/fog-skip';
 import { flatFog } from '../src/hold-rows';
-import { FOG_LIT_NOISE, fogLitShader } from '../src/painted';
-import { litAt, type LightRow } from '../src/painted-table';
+import { FOG_LIT_NOISE, fogLitShader, type LightRow } from '../src/painted';
+import { litAt } from '../src/painted-table';
 
 // painted.ts extends Phaser classes at load; none of them runs here
 vi.mock('phaser', () => {

@@ -1,13 +1,13 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "773 rows (714 with art, 59 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "726 rows (698 with art, 28 n/a): 1 16px, 292 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 308,
-    "drawn clip": 302,
-    "code-drawn": 103,
+    "rich": 292,
+    "drawn clip": 301,
+    "code-drawn": 104,
     "missing": 0,
-    "n/a": 59
+    "n/a": 28
   },
   "by_kind": {
     "camp": {
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 193,
-      "code-drawn": 47,
+      "drawn clip": 192,
+      "code-drawn": 48,
       "missing": 0,
       "n/a": 0
     },
@@ -68,7 +68,7 @@
     },
     "item": {
       "16px": 0,
-      "rich": 72,
+      "rich": 64,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -76,7 +76,7 @@
     },
     "node": {
       "16px": 0,
-      "rich": 59,
+      "rich": 56,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 6,
+      "rich": 5,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 61,
+      "rich": 57,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -144,7 +144,7 @@
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
-      "n/a": 44
+      "n/a": 13
     },
     "stone": {
       "16px": 0,
@@ -192,7 +192,7 @@
     {
       "id": "core/campfire",
       "kind": "camp",
-      "where": "12,12 5x4",
+      "where": "12,17 5x4",
       "state": "rich",
       "frames": null,
       "note": "fire; core/base-kit:props/campfire_lit",
@@ -202,7 +202,7 @@
     {
       "id": "core/storage-chest",
       "kind": "camp",
-      "where": "12,12 5x4",
+      "where": "12,17 5x4",
       "state": "rich",
       "frames": null,
       "note": "storage; core/base-kit:props/chest",
@@ -212,7 +212,7 @@
     {
       "id": "core/work-stone",
       "kind": "camp",
-      "where": "12,12 5x4",
+      "where": "12,17 5x4",
       "state": "rich",
       "frames": null,
       "note": "workshop; core/base-kit:props/rock_stones",
@@ -222,7 +222,7 @@
     {
       "id": "core/workbench",
       "kind": "camp",
-      "where": "12,12 5x4",
+      "where": "12,17 5x4",
       "state": "rich",
       "frames": null,
       "note": "workshop; core/base-kit:props/stump",
@@ -232,7 +232,7 @@
     {
       "id": "core/workshop",
       "kind": "camp",
-      "where": "12,12 5x4",
+      "where": "12,17 5x4",
       "state": "rich",
       "frames": null,
       "note": "workshop; core/base-kit:props/shelf",
@@ -760,9 +760,9 @@
       "sheet": "content/kit/core/props/pebbles.png"
     },
     {
-      "id": "core/crow@1,5",
+      "id": "core/crow@1,10",
       "kind": "creature",
-      "where": "1,5",
+      "where": "1,10",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 7, bird; core/base-kit:creatures/crow_walk_left",
@@ -770,9 +770,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@12,16",
+      "id": "core/crow@12,21",
       "kind": "creature",
-      "where": "12,16",
+      "where": "12,21",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 39, bird; core/base-kit:creatures/crow_walk_left",
@@ -780,9 +780,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@14,15",
+      "id": "core/crow@14,20",
       "kind": "creature",
-      "where": "14,15",
+      "where": "14,20",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 6, bird; core/base-kit:creatures/crow_walk_left",
@@ -790,9 +790,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@16,20",
+      "id": "core/crow@16,25",
       "kind": "creature",
-      "where": "16,20",
+      "where": "16,25",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 30, bird; core/base-kit:creatures/crow_walk_left",
@@ -800,9 +800,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@17,18",
+      "id": "core/crow@17,23",
       "kind": "creature",
-      "where": "17,18",
+      "where": "17,23",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 38, bird; core/base-kit:creatures/crow_walk_left",
@@ -810,9 +810,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@24,19",
+      "id": "core/crow@24,24",
       "kind": "creature",
-      "where": "24,19",
+      "where": "24,24",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 29, bird; core/base-kit:creatures/crow_walk_left",
@@ -820,9 +820,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@26,19",
+      "id": "core/crow@26,24",
       "kind": "creature",
-      "where": "26,19",
+      "where": "26,24",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 31, bird; core/base-kit:creatures/crow_walk_left",
@@ -830,9 +830,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@30,15",
+      "id": "core/crow@30,20",
       "kind": "creature",
-      "where": "30,15",
+      "where": "30,20",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 40, bird; core/base-kit:creatures/crow_walk_left",
@@ -840,9 +840,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/crow@30,17",
+      "id": "core/crow@30,22",
       "kind": "creature",
-      "where": "30,17",
+      "where": "30,22",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 37, bird; core/base-kit:creatures/crow_walk_left",
@@ -850,9 +850,9 @@
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
     },
     {
-      "id": "core/hare@1,16",
+      "id": "core/hare@1,21",
       "kind": "creature",
-      "where": "1,16",
+      "where": "1,21",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 17, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -860,9 +860,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@2,9",
+      "id": "core/hare@2,14",
       "kind": "creature",
-      "where": "2,9",
+      "where": "2,14",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 18, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -870,9 +870,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@20,21",
+      "id": "core/hare@20,26",
       "kind": "creature",
-      "where": "20,21",
+      "where": "20,26",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 35, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -880,9 +880,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@3,8",
+      "id": "core/hare@3,13",
       "kind": "creature",
-      "where": "3,8",
+      "where": "3,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 21, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -890,9 +890,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@31,10",
+      "id": "core/hare@31,15",
       "kind": "creature",
-      "where": "31,10",
+      "where": "31,15",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 14, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -900,9 +900,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@31,3",
+      "id": "core/hare@31,8",
       "kind": "creature",
-      "where": "31,3",
+      "where": "31,8",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 22, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -910,9 +910,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@32,8",
+      "id": "core/hare@32,13",
       "kind": "creature",
-      "where": "32,8",
+      "where": "32,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 20, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -920,9 +920,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@33,11",
+      "id": "core/hare@33,16",
       "kind": "creature",
-      "where": "33,11",
+      "where": "33,16",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 34, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -930,19 +930,9 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@4,1",
+      "id": "core/hare@4,12",
       "kind": "creature",
-      "where": "4,1",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 13, rabbit; core/base-kit:creatures/hare_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/hare_walk_left.png"
-    },
-    {
-      "id": "core/hare@4,7",
-      "kind": "creature",
-      "where": "4,7",
+      "where": "4,12",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 19, rabbit; core/base-kit:creatures/hare_walk_left",
@@ -950,19 +940,19 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/roe@1,24",
+      "id": "core/hare@4,6",
       "kind": "creature",
-      "where": "1,24",
-      "state": "rich",
-      "frames": 4,
-      "note": "spot 41, deer; core/base-kit:creatures/roe",
+      "where": "4,6",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 13, rabbit; core/base-kit:creatures/hare_walk_left",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/roe.png"
+      "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/roe@1,6",
+      "id": "core/roe@1,11",
       "kind": "creature",
-      "where": "1,6",
+      "where": "1,11",
       "state": "rich",
       "frames": 4,
       "note": "spot 24, deer; core/base-kit:creatures/roe",
@@ -970,9 +960,19 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/roe@2,9",
+      "id": "core/roe@1,29",
       "kind": "creature",
-      "where": "2,9",
+      "where": "1,29",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 41, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
+      "id": "core/roe@2,14",
+      "kind": "creature",
+      "where": "2,14",
       "state": "rich",
       "frames": 4,
       "note": "spot 16, deer; core/base-kit:creatures/roe",
@@ -980,9 +980,9 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/roe@21,21",
+      "id": "core/roe@21,26",
       "kind": "creature",
-      "where": "21,21",
+      "where": "21,26",
       "state": "rich",
       "frames": 4,
       "note": "spot 42, deer; core/base-kit:creatures/roe",
@@ -990,9 +990,9 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/roe@3,6",
+      "id": "core/roe@3,11",
       "kind": "creature",
-      "where": "3,6",
+      "where": "3,11",
       "state": "rich",
       "frames": 4,
       "note": "spot 25, deer; core/base-kit:creatures/roe",
@@ -1000,19 +1000,9 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/roe@4,15",
+      "id": "core/roe@4,12",
       "kind": "creature",
-      "where": "4,15",
-      "state": "rich",
-      "frames": 4,
-      "note": "spot 23, deer; core/base-kit:creatures/roe",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/roe.png"
-    },
-    {
-      "id": "core/roe@4,7",
-      "kind": "creature",
-      "where": "4,7",
+      "where": "4,12",
       "state": "rich",
       "frames": 4,
       "note": "spot 15, deer; core/base-kit:creatures/roe",
@@ -1020,9 +1010,19 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/sparrow@15,8",
+      "id": "core/roe@4,20",
       "kind": "creature",
-      "where": "15,8",
+      "where": "4,20",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 23, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
+      "id": "core/sparrow@15,13",
+      "kind": "creature",
+      "where": "15,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 1, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1030,9 +1030,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@16,7",
+      "id": "core/sparrow@16,12",
       "kind": "creature",
-      "where": "16,7",
+      "where": "16,12",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 2, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1040,9 +1040,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@18,8",
+      "id": "core/sparrow@18,13",
       "kind": "creature",
-      "where": "18,8",
+      "where": "18,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 27, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1050,9 +1050,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@19,7",
+      "id": "core/sparrow@19,12",
       "kind": "creature",
-      "where": "19,7",
+      "where": "19,12",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 4, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1060,9 +1060,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@25,4",
+      "id": "core/sparrow@25,9",
       "kind": "creature",
-      "where": "25,4",
+      "where": "25,9",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 3, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1070,19 +1070,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@30,14",
+      "id": "core/sparrow@30,13",
       "kind": "creature",
-      "where": "30,14",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 36, bird; core/base-kit:creatures/sparrow_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
-    },
-    {
-      "id": "core/sparrow@30,8",
-      "kind": "creature",
-      "where": "30,8",
+      "where": "30,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 26, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1090,9 +1080,19 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@6,12",
+      "id": "core/sparrow@30,19",
       "kind": "creature",
-      "where": "6,12",
+      "where": "30,19",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 36, bird; core/base-kit:creatures/sparrow_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
+    },
+    {
+      "id": "core/sparrow@6,17",
+      "kind": "creature",
+      "where": "6,17",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 5, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1100,9 +1100,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@7,4",
+      "id": "core/sparrow@7,9",
       "kind": "creature",
-      "where": "7,4",
+      "where": "7,9",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 0, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1110,9 +1110,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@8,13",
+      "id": "core/sparrow@8,18",
       "kind": "creature",
-      "where": "8,13",
+      "where": "8,18",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 28, bird; core/base-kit:creatures/sparrow_walk_left",
@@ -1120,9 +1120,9 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/trout@10,12",
+      "id": "core/trout@10,17",
       "kind": "creature",
-      "where": "10,12",
+      "where": "10,17",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 10, fish; core/base-kit:creatures/trout_walk_left",
@@ -1130,9 +1130,9 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@10,13",
+      "id": "core/trout@10,18",
       "kind": "creature",
-      "where": "10,13",
+      "where": "10,18",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 12, fish; core/base-kit:creatures/trout_walk_left",
@@ -1140,19 +1140,9 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@10,2",
+      "id": "core/trout@8,13",
       "kind": "creature",
-      "where": "10,2",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/trout_walk_left.png"
-    },
-    {
-      "id": "core/trout@9,10",
-      "kind": "creature",
-      "where": "9,10",
+      "where": "8,13",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 11, fish; core/base-kit:creatures/trout_walk_left",
@@ -1160,22 +1150,32 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@9,3",
+      "id": "core/trout@8,9",
       "kind": "creature",
-      "where": "9,3",
+      "where": "8,9",
       "state": "drawn clip",
       "frames": 8,
-      "note": "spot 8, fish; core/base-kit:creatures/trout_walk_left",
+      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@9,5",
+      "id": "core/trout@9,21",
       "kind": "creature",
-      "where": "9,5",
+      "where": "9,21",
       "state": "drawn clip",
       "frames": 8,
-      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
+      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/trout@9,7",
+      "kind": "creature",
+      "where": "9,7",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
@@ -1185,7 +1185,7 @@
       "where": "9,8",
       "state": "drawn clip",
       "frames": 8,
-      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
+      "note": "spot 8, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
@@ -2452,7 +2452,7 @@
     {
       "id": "core/bank-axe#0",
       "kind": "dig spot",
-      "where": "4,8",
+      "where": "4,13",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/axe",
@@ -2460,19 +2460,19 @@
       "sheet": "content/kit/core/items/axe.png"
     },
     {
-      "id": "core/bank-basket#0",
+      "id": "core/bank-staff#0",
       "kind": "dig spot",
-      "where": "5,7",
+      "where": "5,12",
       "state": "rich",
       "frames": null,
-      "note": "found by hand; core/base-kit:items/basket",
-      "source": "content/core/treasures/bank-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "note": "found by hand; core/base-kit:items/walking-staff",
+      "source": "content/core/treasures/bank-staff.json",
+      "sheet": "content/kit/core/items/walking-staff.png"
     },
     {
       "id": "core/bridge-glint#0",
       "kind": "dig spot",
-      "where": "6,6",
+      "where": "5,14",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/axe",
@@ -2482,7 +2482,7 @@
     {
       "id": "core/lantern-foot#0",
       "kind": "dig spot",
-      "where": "29,15",
+      "where": "29,20",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2492,7 +2492,7 @@
     {
       "id": "core/meadow-staff#0",
       "kind": "dig spot",
-      "where": "3,7",
+      "where": "4,8",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/walking-staff",
@@ -2502,7 +2502,7 @@
     {
       "id": "core/ruins-deep#0",
       "kind": "dig spot",
-      "where": "27,11",
+      "where": "27,16",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2512,7 +2512,7 @@
     {
       "id": "core/ruins-deep#1",
       "kind": "dig spot",
-      "where": "27,13",
+      "where": "29,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2522,7 +2522,7 @@
     {
       "id": "core/ruins-gate#0",
       "kind": "dig spot",
-      "where": "22,12",
+      "where": "22,17",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2532,7 +2532,7 @@
     {
       "id": "core/ruins-gate#1",
       "kind": "dig spot",
-      "where": "20,14",
+      "where": "20,19",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2542,7 +2542,7 @@
     {
       "id": "core/ruins-gate#2",
       "kind": "dig spot",
-      "where": "22,10",
+      "where": "24,17",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2552,7 +2552,7 @@
     {
       "id": "core/ruins-hall#0",
       "kind": "dig spot",
-      "where": "26,16",
+      "where": "27,21",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2562,7 +2562,7 @@
     {
       "id": "core/ruins-hall#1",
       "kind": "dig spot",
-      "where": "24,16",
+      "where": "25,19",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2572,7 +2572,7 @@
     {
       "id": "core/ruins-hall#2",
       "kind": "dig spot",
-      "where": "28,16",
+      "where": "28,21",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2582,7 +2582,7 @@
     {
       "id": "core/ruins-hall#3",
       "kind": "dig spot",
-      "where": "25,15",
+      "where": "27,22",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2592,7 +2592,7 @@
     {
       "id": "core/ruins-hall#4",
       "kind": "dig spot",
-      "where": "27,15",
+      "where": "27,19",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2602,7 +2602,7 @@
     {
       "id": "core/ruins-hall#5",
       "kind": "dig spot",
-      "where": "25,17",
+      "where": "28,19",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2612,7 +2612,7 @@
     {
       "id": "core/slid-bank-dig#0",
       "kind": "dig spot",
-      "where": "6,14",
+      "where": "6,19",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2622,7 +2622,7 @@
     {
       "id": "core/slid-trowel#0",
       "kind": "dig spot",
-      "where": "4,14",
+      "where": "5,19",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/trowel",
@@ -2964,7 +2964,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 6,
+      "frames": 3,
       "note": "core/base-kit:chars/elf_idle_back",
       "source": "content/core/races/elf.json",
       "sheet": "content/kit/core/chars/elf_idle_back.png"
@@ -4594,7 +4594,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 7,
+      "frames": 1,
       "note": "core/base-kit:chars/skeleton_idle_front",
       "source": "content/core/races/skeleton.json",
       "sheet": "content/kit/core/chars/skeleton_idle_front.png"
@@ -4863,11 +4863,11 @@
       "id": "core/skeleton:run:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "drawn clip",
-      "frames": 4,
-      "note": "core/base-kit:chars/skeleton_run_front",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
       "source": "content/core/races/skeleton.json",
-      "sheet": "content/kit/core/chars/skeleton_run_front.png"
+      "sheet": null
     },
     {
       "id": "core/skeleton:run:left",
@@ -5032,62 +5032,12 @@
     {
       "id": "core/base-kit:props/fog",
       "kind": "fog",
-      "where": "33 slots",
+      "where": "39 slots",
       "state": "16px",
       "frames": null,
       "note": "baked into a soft patch over each slot nothing fills; core/base-kit:props/fog",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/fog.png"
-    },
-    {
-      "id": "ceosisrael/dried-herbs",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/dried_herbs",
-      "source": "content/extensions/ceosisrael/templates/dried-herbs.json",
-      "sheet": "content/kit/ceosisrael/items/dried_herbs.png"
-    },
-    {
-      "id": "ceosisrael/fig",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "gathered; ceosisrael/kit:items/fig",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/items/fig.png"
-    },
-    {
-      "id": "ceosisrael/sunleaf-mushrooms",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/sunleaf_mushrooms",
-      "source": "content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json",
-      "sheet": "content/kit/ceosisrael/items/sunleaf_mushrooms.png"
-    },
-    {
-      "id": "ceosisrael/travellers-cap",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/travellers_cap",
-      "source": "content/extensions/ceosisrael/recipes/travellers-cap.json",
-      "sheet": "content/kit/ceosisrael/items/travellers_cap.png"
-    },
-    {
-      "id": "ceosisrael/wayfarers-scarf",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; core/base-kit:items/bandage",
-      "source": "content/extensions/ceosisrael/recipes/wayfarers-scarf.json",
-      "sheet": "content/kit/core/items/bandage.png"
     },
     {
       "id": "core/axe",
@@ -5110,24 +5060,14 @@
       "sheet": "content/kit/core/items/bandage.png"
     },
     {
-      "id": "core/basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "bought, dug, wake ground; core/base-kit:items/basket",
-      "source": "content/core/items/tools.json",
-      "sheet": "content/kit/core/items/basket.png"
-    },
-    {
       "id": "core/bellberry",
       "kind": "item",
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/berry",
+      "note": "gathered; core/base-kit:items/bellberry",
       "source": "content/core/resources/bell-bushes.json",
-      "sheet": "content/kit/core/items/berry.png"
+      "sheet": "content/kit/core/items/bellberry.png"
     },
     {
       "id": "core/bellberry-broth",
@@ -5135,9 +5075,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/herb-stew",
+      "note": "made; core/base-kit:items/bellberry-broth",
       "source": "content/core/recipes/bellberry-broth.json",
-      "sheet": "content/kit/core/items/herb-stew.png"
+      "sheet": "content/kit/core/items/bellberry-broth.png"
     },
     {
       "id": "core/berry",
@@ -5175,19 +5115,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/berry",
+      "note": "made; core/base-kit:items/dyed-cord",
       "source": "content/core/templates/dye-cord.json",
-      "sheet": "content/kit/core/items/berry.png"
-    },
-    {
-      "id": "core/fine-basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; core/base-kit:items/basket",
-      "source": "content/core/recipes/fine-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/dyed-cord.png"
     },
     {
       "id": "core/first-aid-kit",
@@ -5205,9 +5135,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/fishing-rod",
       "source": "content/core/recipes/fishing-rod.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/fishing-rod.png"
     },
     {
       "id": "core/flint-trowel",
@@ -5215,9 +5145,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/flint-trowel",
       "source": "content/core/recipes/flint-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/flint-trowel.png"
     },
     {
       "id": "core/grilled-fish",
@@ -5235,9 +5165,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone",
+      "note": "made; core/base-kit:items/hammerstone",
       "source": "content/core/items/stone.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/hammerstone.png"
     },
     {
       "id": "core/hare-bone",
@@ -5345,9 +5275,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/knapped-pick",
       "source": "content/core/items/stone.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/knapped-pick.png"
     },
     {
       "id": "core/log",
@@ -5395,9 +5325,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/moonreed",
       "source": "content/core/resources/moon-reeds.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/moonreed.png"
     },
     {
       "id": "core/mushroom",
@@ -5445,19 +5375,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered, searched; core/base-kit:items/reed",
       "source": "content/core/resources/reed-bank.json",
-      "sheet": "content/kit/core/items/herb.png"
-    },
-    {
-      "id": "core/reed-basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made, quest reward; core/base-kit:items/basket",
-      "source": "content/core/recipes/reed-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/reed.png"
     },
     {
       "id": "core/reed-coat-scrap",
@@ -5475,9 +5395,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/reed-cord",
       "source": "content/core/recipes/reed-cord.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/reed-cord.png"
     },
     {
       "id": "core/reed-hat",
@@ -5575,9 +5495,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/branch",
+      "note": "hunted; core/base-kit:items/roe-sinew",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/roe-sinew.png"
     },
     {
       "id": "core/satchel",
@@ -5585,7 +5505,7 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "bought, made; core/base-kit:items/satchel",
+      "note": "bought, made, quest reward; core/base-kit:items/satchel",
       "source": "content/core/recipes/satchel.json",
       "sheet": "content/kit/core/items/satchel.png"
     },
@@ -5605,9 +5525,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/snare",
       "source": "content/core/recipes/snare.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/snare.png"
     },
     {
       "id": "core/stew-scrap",
@@ -5635,9 +5555,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/pottery-shard",
+      "note": "made; core/base-kit:items/stone-blade",
       "source": "content/core/recipes/stone-blade.json",
-      "sheet": "content/kit/core/items/pottery-shard.png"
+      "sheet": "content/kit/core/items/stone-blade.png"
     },
     {
       "id": "core/stone-flakes",
@@ -5645,9 +5565,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone",
+      "note": "made; core/base-kit:items/stone-flakes",
       "source": "content/core/recipes/stone-flakes.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/stone-flakes.png"
     },
     {
       "id": "core/stone-idol",
@@ -5665,9 +5585,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/stone-trowel",
       "source": "content/core/recipes/stone-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/stone-trowel.png"
     },
     {
       "id": "core/sunleaf",
@@ -5675,9 +5595,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/sunleaf",
       "source": "content/core/resources/sun-herbs.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/sunleaf.png"
     },
     {
       "id": "core/trowel",
@@ -5705,9 +5625,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "dug; core/base-kit:items/pottery-shard",
+      "note": "dug; core/base-kit:items/whole-bowl",
       "source": "content/core/treasures/ruins-hall.json",
-      "sheet": "content/kit/core/items/pottery-shard.png"
+      "sheet": "content/kit/core/items/whole-bowl.png"
     },
     {
       "id": "core/wolf-fang",
@@ -5715,9 +5635,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stone",
+      "note": "hunted; core/base-kit:items/wolf-fang",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/wolf-fang.png"
     },
     {
       "id": "core/wolf-hide",
@@ -5745,9 +5665,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/basket",
+      "note": "made; core/base-kit:items/woven-mat",
       "source": "content/core/recipes/woven-mat.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/woven-mat.png"
     },
     {
       "id": "core/woven-reed-coat",
@@ -5760,39 +5680,9 @@
       "sheet": "content/kit/core/items/woven-reed-coat.png"
     },
     {
-      "id": "ceosisrael/glade-figs#0",
-      "kind": "node",
-      "where": "3,13",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs#1",
-      "kind": "node",
-      "where": "2,12",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs#2",
-      "kind": "node",
-      "where": "4,12",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
-    },
-    {
       "id": "core/bank-herbs#0",
       "kind": "node",
-      "where": "6,8",
+      "where": "6,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
@@ -5802,7 +5692,7 @@
     {
       "id": "core/bell-bushes#0",
       "kind": "node",
-      "where": "27,9",
+      "where": "27,14",
       "state": "rich",
       "frames": null,
       "note": "gives core/bellberry; core/base-kit:props/bush_berry",
@@ -5812,7 +5702,7 @@
     {
       "id": "core/bell-bushes#1",
       "kind": "node",
-      "where": "26,10",
+      "where": "26,15",
       "state": "rich",
       "frames": null,
       "note": "gives core/bellberry; core/base-kit:props/bush_berry",
@@ -5822,7 +5712,7 @@
     {
       "id": "core/berry-bushes#0",
       "kind": "node",
-      "where": "12,10",
+      "where": "10,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5832,7 +5722,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "10,8",
+      "where": "12,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5842,7 +5732,7 @@
     {
       "id": "core/berry-bushes#2",
       "kind": "node",
-      "where": "12,8",
+      "where": "11,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5852,7 +5742,7 @@
     {
       "id": "core/berry-bushes#3",
       "kind": "node",
-      "where": "11,11",
+      "where": "11,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5862,7 +5752,7 @@
     {
       "id": "core/fallen-logs#0",
       "kind": "node",
-      "where": "14,16",
+      "where": "20,21",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5872,7 +5762,7 @@
     {
       "id": "core/fallen-logs#1",
       "kind": "node",
-      "where": "17,16",
+      "where": "20,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5882,7 +5772,7 @@
     {
       "id": "core/fallen-logs#2",
       "kind": "node",
-      "where": "19,19",
+      "where": "5,17",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5892,7 +5782,7 @@
     {
       "id": "core/fallen-logs#3",
       "kind": "node",
-      "where": "21,8",
+      "where": "21,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5902,7 +5792,7 @@
     {
       "id": "core/fallen-logs#4",
       "kind": "node",
-      "where": "17,10",
+      "where": "17,15",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5912,7 +5802,7 @@
     {
       "id": "core/forest-mushrooms#0",
       "kind": "node",
-      "where": "18,22",
+      "where": "18,29",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5922,7 +5812,7 @@
     {
       "id": "core/forest-mushrooms#1",
       "kind": "node",
-      "where": "16,22",
+      "where": "19,32",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5932,7 +5822,7 @@
     {
       "id": "core/forest-mushrooms#10",
       "kind": "node",
-      "where": "30,23",
+      "where": "30,28",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5942,7 +5832,7 @@
     {
       "id": "core/forest-mushrooms#11",
       "kind": "node",
-      "where": "13,23",
+      "where": "13,30",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5952,7 +5842,7 @@
     {
       "id": "core/forest-mushrooms#2",
       "kind": "node",
-      "where": "17,21",
+      "where": "17,32",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5962,7 +5852,7 @@
     {
       "id": "core/forest-mushrooms#3",
       "kind": "node",
-      "where": "29,8",
+      "where": "29,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5972,7 +5862,7 @@
     {
       "id": "core/forest-mushrooms#4",
       "kind": "node",
-      "where": "23,16",
+      "where": "20,25",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5982,7 +5872,7 @@
     {
       "id": "core/forest-mushrooms#5",
       "kind": "node",
-      "where": "12,22",
+      "where": "10,27",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5992,7 +5882,7 @@
     {
       "id": "core/forest-mushrooms#6",
       "kind": "node",
-      "where": "14,19",
+      "where": "12,26",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6002,7 +5892,7 @@
     {
       "id": "core/forest-mushrooms#7",
       "kind": "node",
-      "where": "22,19",
+      "where": "22,24",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6012,7 +5902,7 @@
     {
       "id": "core/forest-mushrooms#8",
       "kind": "node",
-      "where": "28,18",
+      "where": "28,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6022,7 +5912,7 @@
     {
       "id": "core/forest-mushrooms#9",
       "kind": "node",
-      "where": "17,23",
+      "where": "20,28",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6032,7 +5922,7 @@
     {
       "id": "core/moon-reeds#0",
       "kind": "node",
-      "where": "10,24",
+      "where": "10,29",
       "state": "rich",
       "frames": null,
       "note": "gives core/moonreed; core/base-kit:props/reeds",
@@ -6042,7 +5932,7 @@
     {
       "id": "core/oak-trees#0",
       "kind": "node",
-      "where": "19,13",
+      "where": "19,18",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6052,7 +5942,7 @@
     {
       "id": "core/oak-trees#1",
       "kind": "node",
-      "where": "19,15",
+      "where": "19,20",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6062,7 +5952,7 @@
     {
       "id": "core/oak-trees#10",
       "kind": "node",
-      "where": "29,4",
+      "where": "29,9",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6072,7 +5962,7 @@
     {
       "id": "core/oak-trees#11",
       "kind": "node",
-      "where": "11,19",
+      "where": "11,24",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6082,7 +5972,7 @@
     {
       "id": "core/oak-trees#12",
       "kind": "node",
-      "where": "20,22",
+      "where": "20,27",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6092,7 +5982,7 @@
     {
       "id": "core/oak-trees#13",
       "kind": "node",
-      "where": "15,23",
+      "where": "15,28",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6102,7 +5992,7 @@
     {
       "id": "core/oak-trees#14",
       "kind": "node",
-      "where": "19,18",
+      "where": "19,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6112,7 +6002,7 @@
     {
       "id": "core/oak-trees#15",
       "kind": "node",
-      "where": "21,24",
+      "where": "21,29",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6122,7 +6012,7 @@
     {
       "id": "core/oak-trees#16",
       "kind": "node",
-      "where": "28,20",
+      "where": "28,25",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6132,7 +6022,7 @@
     {
       "id": "core/oak-trees#2",
       "kind": "node",
-      "where": "2,10",
+      "where": "3,25",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6142,7 +6032,7 @@
     {
       "id": "core/oak-trees#3",
       "kind": "node",
-      "where": "1,13",
+      "where": "1,18",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6152,7 +6042,7 @@
     {
       "id": "core/oak-trees#4",
       "kind": "node",
-      "where": "5,11",
+      "where": "2,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6162,7 +6052,7 @@
     {
       "id": "core/oak-trees#5",
       "kind": "node",
-      "where": "14,10",
+      "where": "14,15",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6172,7 +6062,7 @@
     {
       "id": "core/oak-trees#6",
       "kind": "node",
-      "where": "27,6",
+      "where": "27,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6182,7 +6072,7 @@
     {
       "id": "core/oak-trees#7",
       "kind": "node",
-      "where": "20,7",
+      "where": "20,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6192,7 +6082,7 @@
     {
       "id": "core/oak-trees#8",
       "kind": "node",
-      "where": "29,6",
+      "where": "29,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6202,7 +6092,7 @@
     {
       "id": "core/oak-trees#9",
       "kind": "node",
-      "where": "18,7",
+      "where": "18,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6212,7 +6102,7 @@
     {
       "id": "core/reed-bank#0",
       "kind": "node",
-      "where": "4,26",
+      "where": "4,31",
       "state": "rich",
       "frames": null,
       "note": "gives core/reed; core/base-kit:props/reeds",
@@ -6222,7 +6112,7 @@
     {
       "id": "core/reed-bank#1",
       "kind": "node",
-      "where": "2,26",
+      "where": "2,31",
       "state": "rich",
       "frames": null,
       "note": "gives core/reed; core/base-kit:props/reeds",
@@ -6232,7 +6122,7 @@
     {
       "id": "core/reed-bank#2",
       "kind": "node",
-      "where": "3,25",
+      "where": "3,30",
       "state": "rich",
       "frames": null,
       "note": "gives core/reed; core/base-kit:props/reeds",
@@ -6242,7 +6132,7 @@
     {
       "id": "core/river-fish#0",
       "kind": "node",
-      "where": "8,2",
+      "where": "8,7",
       "state": "rich",
       "frames": null,
       "note": "gives core/river-fish; core/base-kit:props/reeds",
@@ -6252,7 +6142,7 @@
     {
       "id": "core/river-fish#1",
       "kind": "node",
-      "where": "10,1",
+      "where": "10,6",
       "state": "rich",
       "frames": null,
       "note": "gives core/river-fish; core/base-kit:props/reeds",
@@ -6262,7 +6152,7 @@
     {
       "id": "core/river-fish#2",
       "kind": "node",
-      "where": "9,4",
+      "where": "9,9",
       "state": "rich",
       "frames": null,
       "note": "gives core/river-fish; core/base-kit:props/reeds",
@@ -6272,7 +6162,7 @@
     {
       "id": "core/river-stones#0",
       "kind": "node",
-      "where": "6,2",
+      "where": "7,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6282,7 +6172,7 @@
     {
       "id": "core/river-stones#1",
       "kind": "node",
-      "where": "6,4",
+      "where": "6,7",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6292,7 +6182,7 @@
     {
       "id": "core/river-stones#2",
       "kind": "node",
-      "where": "7,1",
+      "where": "6,9",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6302,7 +6192,7 @@
     {
       "id": "core/sun-herbs#0",
       "kind": "node",
-      "where": "3,9",
+      "where": "3,14",
       "state": "rich",
       "frames": null,
       "note": "gives core/sunleaf; core/base-kit:props/herb_plant",
@@ -6312,7 +6202,7 @@
     {
       "id": "core/sun-herbs#1",
       "kind": "node",
-      "where": "3,11",
+      "where": "3,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/sunleaf; core/base-kit:props/herb_plant",
@@ -6322,7 +6212,7 @@
     {
       "id": "core/wild-herbs#0",
       "kind": "node",
-      "where": "14,18",
+      "where": "16,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
@@ -6332,7 +6222,7 @@
     {
       "id": "core/wild-herbs#1",
       "kind": "node",
-      "where": "12,18",
+      "where": "15,21",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
@@ -6342,22 +6232,12 @@
     {
       "id": "core/wild-herbs#2",
       "kind": "node",
-      "where": "13,17",
+      "where": "19,21",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
       "source": "content/core/resources/wild-herbs.json",
       "sheet": "content/kit/core/props/herb_plant.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs:empty",
-      "kind": "node stage",
-      "where": "3 nodes",
-      "state": "rich",
-      "frames": null,
-      "note": "ceosisrael/kit:props/fig_bush_empty",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush_empty.png"
     },
     {
       "id": "core/bell-bushes:empty",
@@ -6412,7 +6292,7 @@
     {
       "id": "core/elder",
       "kind": "npc",
-      "where": "13,2",
+      "where": "12,7",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/elder",
@@ -6422,7 +6302,7 @@
     {
       "id": "core/trader",
       "kind": "npc",
-      "where": "18,1",
+      "where": "18,6",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/trader",
@@ -6432,7 +6312,7 @@
     {
       "id": "core/elder:blink",
       "kind": "npc clip",
-      "where": "13,2",
+      "where": "12,7",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/elder_blink",
@@ -6442,7 +6322,7 @@
     {
       "id": "core/trader:blink",
       "kind": "npc clip",
-      "where": "18,1",
+      "where": "18,6",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/trader_blink",
@@ -6462,27 +6342,27 @@
     {
       "id": "core/arch-bowl-east",
       "kind": "prop",
-      "where": "22,11",
+      "where": "22,16",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
       "kind": "prop",
-      "where": "20,11",
+      "where": "21,16",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
       "kind": "prop",
-      "where": "22,6",
+      "where": "22,11",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/standing_stone",
@@ -6492,7 +6372,7 @@
     {
       "id": "core/bank-wolf",
       "kind": "prop",
-      "where": "11,23",
+      "where": "11,28",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6502,7 +6382,7 @@
     {
       "id": "core/branch-heap",
       "kind": "prop",
-      "where": "35,14",
+      "where": "35,19",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/fallen_branches",
@@ -6512,7 +6392,7 @@
     {
       "id": "core/camp-wolf",
       "kind": "prop",
-      "where": "31,3",
+      "where": "14,21",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6522,7 +6402,7 @@
     {
       "id": "core/cutting-stone",
       "kind": "prop",
-      "where": "27,20",
+      "where": "27,25",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/standing_stone",
@@ -6532,7 +6412,7 @@
     {
       "id": "core/doorstep-pit",
       "kind": "prop",
-      "where": "23,11",
+      "where": "23,16",
       "state": "rich",
       "frames": null,
       "note": "hazard pit; core/base-kit:props/hazard_pit",
@@ -6540,29 +6420,9 @@
       "sheet": "content/kit/core/props/hazard_pit.png"
     },
     {
-      "id": "core/elder-hearth",
-      "kind": "prop",
-      "where": "13,3",
-      "state": "rich",
-      "frames": null,
-      "note": "fire; core/base-kit:props/campfire_unlit",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/campfire_unlit.png"
-    },
-    {
-      "id": "core/ember-camp",
-      "kind": "prop",
-      "where": "18,15",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/campfire_unlit",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/campfire_unlit.png"
-    },
-    {
       "id": "core/founder",
       "kind": "prop",
-      "where": "19,6",
+      "where": "19,11",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/broken_statue",
@@ -6572,17 +6432,17 @@
     {
       "id": "core/hill-lantern",
       "kind": "prop",
-      "where": "29,14",
+      "where": "29,19",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",
       "kind": "prop",
-      "where": "36,6",
+      "where": "35,10",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/log_mossy",
@@ -6592,7 +6452,7 @@
     {
       "id": "core/hollow-tree",
       "kind": "prop",
-      "where": "34,2 2x1",
+      "where": "34,7 2x1",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6602,7 +6462,7 @@
     {
       "id": "core/knight",
       "kind": "prop",
-      "where": "19,12 2x1",
+      "where": "19,17 2x1",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rubble",
@@ -6612,7 +6472,7 @@
     {
       "id": "core/marked-stone",
       "kind": "prop",
-      "where": "5,10",
+      "where": "5,15",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/standing_stone",
@@ -6622,7 +6482,7 @@
     {
       "id": "core/ruins-wolf",
       "kind": "prop",
-      "where": "21,12",
+      "where": "15,25",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6632,7 +6492,7 @@
     {
       "id": "core/stag",
       "kind": "prop",
-      "where": "17,15",
+      "where": "17,20",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/broken_statue",
@@ -6640,9 +6500,19 @@
       "sheet": "content/kit/core/props/broken_statue.png"
     },
     {
+      "id": "core/town-fire",
+      "kind": "prop",
+      "where": "17,8",
+      "state": "rich",
+      "frames": null,
+      "note": "fire; core/base-kit:props/town_fire_low_cold",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/town_fire_low_cold.png"
+    },
+    {
       "id": "core/town-lantern",
       "kind": "prop",
-      "where": "21,4",
+      "where": "21,9",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/lantern_post",
@@ -6650,9 +6520,29 @@
       "sheet": "content/kit/core/props/lantern_post.png"
     },
     {
+      "id": "core/town-sign",
+      "kind": "prop",
+      "where": "25,9",
+      "state": "rich",
+      "frames": null,
+      "note": "sign; core/base-kit:props/sign_town",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town.png"
+    },
+    {
+      "id": "core/town-sign-board",
+      "kind": "prop",
+      "where": "25,9",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sign_town_board",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town_board.png"
+    },
+    {
       "id": "core/valley-steps-12-22",
       "kind": "prop",
-      "where": "12,22",
+      "where": "12,27",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6662,7 +6552,7 @@
     {
       "id": "core/valley-steps-12-23",
       "kind": "prop",
-      "where": "12,23",
+      "where": "12,28",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6672,7 +6562,7 @@
     {
       "id": "core/valley-steps-13-21",
       "kind": "prop",
-      "where": "13,21",
+      "where": "13,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6682,7 +6572,7 @@
     {
       "id": "core/valley-steps-14-21",
       "kind": "prop",
-      "where": "14,21",
+      "where": "14,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6692,7 +6582,7 @@
     {
       "id": "core/valley-steps-15-21",
       "kind": "prop",
-      "where": "15,21",
+      "where": "15,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6702,7 +6592,7 @@
     {
       "id": "core/valley-steps-16-21",
       "kind": "prop",
-      "where": "16,21",
+      "where": "16,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6712,7 +6602,7 @@
     {
       "id": "core/valley-steps-17-21",
       "kind": "prop",
-      "where": "17,21",
+      "where": "17,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6722,7 +6612,7 @@
     {
       "id": "core/valley-steps-17-6",
       "kind": "prop",
-      "where": "17,6",
+      "where": "17,11",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6732,7 +6622,7 @@
     {
       "id": "core/valley-steps-18-21",
       "kind": "prop",
-      "where": "18,21",
+      "where": "18,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6742,7 +6632,7 @@
     {
       "id": "core/valley-steps-19-21",
       "kind": "prop",
-      "where": "19,21",
+      "where": "19,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6752,7 +6642,7 @@
     {
       "id": "core/valley-steps-19-24",
       "kind": "prop",
-      "where": "19,24",
+      "where": "19,29",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6762,7 +6652,7 @@
     {
       "id": "core/valley-steps-20-21",
       "kind": "prop",
-      "where": "20,21",
+      "where": "20,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6772,7 +6662,7 @@
     {
       "id": "core/valley-steps-20-24",
       "kind": "prop",
-      "where": "20,24",
+      "where": "20,29",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6782,7 +6672,7 @@
     {
       "id": "core/valley-steps-21-22",
       "kind": "prop",
-      "where": "21,22",
+      "where": "21,27",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6792,7 +6682,7 @@
     {
       "id": "core/valley-steps-21-23",
       "kind": "prop",
-      "where": "21,23",
+      "where": "21,28",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6802,7 +6692,7 @@
     {
       "id": "core/valley-steps-22-21",
       "kind": "prop",
-      "where": "22,21",
+      "where": "22,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6812,7 +6702,7 @@
     {
       "id": "core/valley-steps-22-22",
       "kind": "prop",
-      "where": "22,22",
+      "where": "22,27",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6822,7 +6712,7 @@
     {
       "id": "core/valley-steps-23-20",
       "kind": "prop",
-      "where": "23,20",
+      "where": "23,25",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6832,7 +6722,7 @@
     {
       "id": "core/valley-steps-23-23",
       "kind": "prop",
-      "where": "23,23",
+      "where": "23,27",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6842,7 +6732,7 @@
     {
       "id": "core/valley-steps-23-6",
       "kind": "prop",
-      "where": "23,6",
+      "where": "23,11",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6852,17 +6742,7 @@
     {
       "id": "core/valley-steps-24-20",
       "kind": "prop",
-      "where": "24,20",
-      "state": "rich",
-      "frames": null,
-      "note": "crossing; core/base-kit:props/crossing_mark",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/crossing_mark.png"
-    },
-    {
-      "id": "core/valley-steps-24-23",
-      "kind": "prop",
-      "where": "24,23",
+      "where": "24,25",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6872,7 +6752,7 @@
     {
       "id": "core/valley-steps-25-20",
       "kind": "prop",
-      "where": "25,20",
+      "where": "25,25",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6882,7 +6762,7 @@
     {
       "id": "core/valley-steps-26-20",
       "kind": "prop",
-      "where": "26,20",
+      "where": "26,25",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6892,7 +6772,7 @@
     {
       "id": "core/valley-steps-27-21",
       "kind": "prop",
-      "where": "27,21",
+      "where": "27,26",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6902,7 +6782,7 @@
     {
       "id": "core/valley-steps-5-4",
       "kind": "prop",
-      "where": "5,4",
+      "where": "5,9",
       "state": "rich",
       "frames": null,
       "note": "crossing; core/base-kit:props/crossing_mark",
@@ -6910,9 +6790,9 @@
       "sheet": "content/kit/core/props/crossing_mark.png"
     },
     {
-      "id": "props/dead_tree@1,21",
+      "id": "props/dead_tree@1,26",
       "kind": "prop",
-      "where": "1,21",
+      "where": "1,26",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6920,9 +6800,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@12,5",
+      "id": "props/dead_tree@12,10",
       "kind": "prop",
-      "where": "12,5",
+      "where": "12,10",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6930,9 +6810,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@13,6",
+      "id": "props/dead_tree@13,11",
       "kind": "prop",
-      "where": "13,6",
+      "where": "13,11",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6940,9 +6820,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@18,8",
+      "id": "props/dead_tree@18,13",
       "kind": "prop",
-      "where": "18,8",
+      "where": "18,13",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6950,9 +6830,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@25,10",
+      "id": "props/dead_tree@22,20",
       "kind": "prop",
-      "where": "25,10",
+      "where": "22,20",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6960,9 +6840,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@27,3",
+      "id": "props/dead_tree@25,11",
       "kind": "prop",
-      "where": "27,3",
+      "where": "25,11",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6970,9 +6850,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/grass_tall@10,26",
+      "id": "props/grass_tall@10,31",
       "kind": "prop",
-      "where": "10,26",
+      "where": "10,31",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -6980,9 +6860,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@10,27",
+      "id": "props/grass_tall@10,32",
       "kind": "prop",
-      "where": "10,27",
+      "where": "10,32",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -6990,9 +6870,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@11,26",
+      "id": "props/grass_tall@11,31",
       "kind": "prop",
-      "where": "11,26",
+      "where": "11,31",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -7000,9 +6880,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@11,27",
+      "id": "props/grass_tall@11,32",
       "kind": "prop",
-      "where": "11,27",
+      "where": "11,32",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -7010,9 +6890,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@14,26",
+      "id": "props/grass_tall@14,31",
       "kind": "prop",
-      "where": "14,26",
+      "where": "14,31",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -7020,9 +6900,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@9,27",
+      "id": "props/grass_tall@9,32",
       "kind": "prop",
-      "where": "9,27",
+      "where": "9,32",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/grass_tall",
@@ -7030,9 +6910,9 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/rock_mossy@2,22",
+      "id": "props/rock_mossy@2,27",
       "kind": "prop",
-      "where": "2,22",
+      "where": "2,27",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rock_mossy",
@@ -7040,9 +6920,9 @@
       "sheet": "content/kit/core/props/rock_mossy.png"
     },
     {
-      "id": "props/rock_mossy@23,17",
+      "id": "props/rock_mossy@28,24",
       "kind": "prop",
-      "where": "23,17",
+      "where": "28,24",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rock_mossy",
@@ -7050,19 +6930,9 @@
       "sheet": "content/kit/core/props/rock_mossy.png"
     },
     {
-      "id": "props/rock_mossy@28,19",
+      "id": "props/rubble@3,27",
       "kind": "prop",
-      "where": "28,19",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/rock_mossy",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/rock_mossy.png"
-    },
-    {
-      "id": "props/rubble@3,22",
-      "kind": "prop",
-      "where": "3,22",
+      "where": "3,27",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rubble",
@@ -7070,39 +6940,9 @@
       "sheet": "content/kit/core/props/rubble.png"
     },
     {
-      "id": "props/sign_hanging@23,4",
-      "kind": "prop",
-      "where": "23,4",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging@6,5",
-      "kind": "prop",
-      "where": "6,5",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging_r@14,3",
-      "kind": "prop",
-      "where": "14,3",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging_r",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging_r.png"
-    },
-    {
       "id": "core/a-coin-for-maru",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,7",
       "state": "n/a",
       "frames": null,
       "note": "riddle, given by core/elder",
@@ -7112,7 +6952,7 @@
     {
       "id": "core/a-whole-one",
       "kind": "quest",
-      "where": "18,1",
+      "where": "18,6",
       "state": "n/a",
       "frames": null,
       "note": "gamble, given by core/trader",
@@ -7122,7 +6962,7 @@
     {
       "id": "core/buried-axe",
       "kind": "quest",
-      "where": "5,13",
+      "where": "5,18",
       "state": "n/a",
       "frames": null,
       "note": "discovery, wake pocket core/slid-bank",
@@ -7142,7 +6982,7 @@
     {
       "id": "core/first-pickings",
       "kind": "quest",
-      "where": "6,7",
+      "where": "6,12",
       "state": "n/a",
       "frames": null,
       "note": "skill, wake pocket core/west-bank",
@@ -7152,7 +6992,7 @@
     {
       "id": "core/glint-by-the-bridge",
       "kind": "quest",
-      "where": "5,3",
+      "where": "5,8",
       "state": "n/a",
       "frames": null,
       "note": "investigation, wake pocket core/north-meadow",
@@ -7162,7 +7002,7 @@
     {
       "id": "core/herbs-for-pell",
       "kind": "quest",
-      "where": "18,1",
+      "where": "18,6",
       "state": "n/a",
       "frames": null,
       "note": "investigation, given by core/trader",
@@ -7182,7 +7022,7 @@
     {
       "id": "core/something-warm",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,7",
       "state": "n/a",
       "frames": null,
       "note": "mastery, given by core/elder",
@@ -7192,7 +7032,7 @@
     {
       "id": "core/the-long-night",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,7",
       "state": "n/a",
       "frames": null,
       "note": "tending, given by core/elder",
@@ -7212,7 +7052,7 @@
     {
       "id": "core/the-south-bank",
       "kind": "quest",
-      "where": "18,1",
+      "where": "18,6",
       "state": "n/a",
       "frames": null,
       "note": "stealth, given by core/trader",
@@ -7222,7 +7062,7 @@
     {
       "id": "core/the-tangle",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,7",
       "state": "n/a",
       "frames": null,
       "note": "maze, given by core/elder",
@@ -7232,7 +7072,7 @@
     {
       "id": "core/three-fruits",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,7",
       "state": "n/a",
       "frames": null,
       "note": "fetch_twist, given by core/elder",
@@ -7242,7 +7082,7 @@
     {
       "id": "core/arch-way:after",
       "kind": "restore",
-      "where": "23,7 2x5",
+      "where": "23,12 2x5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:tiles/ruin_floor",
@@ -7252,7 +7092,7 @@
     {
       "id": "core/arch-way:before",
       "kind": "restore",
-      "where": "23,7 2x5",
+      "where": "23,12 2x5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:tiles/rubble",
@@ -7262,7 +7102,7 @@
     {
       "id": "core/old-bridge:after",
       "kind": "restore",
-      "where": "8,6 2x2",
+      "where": "8,11 2x2",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:tiles/bridge",
@@ -7272,7 +7112,7 @@
     {
       "id": "core/old-bridge:before",
       "kind": "restore",
-      "where": "8,6 2x2",
+      "where": "8,11 2x2",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:tiles/bridge",
@@ -7300,23 +7140,13 @@
       "sheet": null
     },
     {
-      "id": "bed:dread",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "a bed that follows the player's distance",
-      "source": "game/src/audio/beds.ts",
-      "sheet": null
-    },
-    {
       "id": "bed:fire",
       "kind": "sound",
       "where": "-",
       "state": "n/a",
       "frames": null,
-      "note": "a bed that follows the player's distance",
-      "source": "game/src/audio/beds.ts",
+      "note": "a recording that follows the player's distance",
+      "source": "game/src/audio/fire.ts",
       "sheet": null
     },
     {
@@ -7355,7 +7185,7 @@
       "where": "-",
       "state": "n/a",
       "frames": null,
-      "note": "shape and sound: plop",
+      "note": "shape and sound: fishrise",
       "source": "game/src/cues.ts",
       "sheet": null
     },
@@ -7390,306 +7220,6 @@
       "sheet": null
     },
     {
-      "id": "sfx:back",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:bell",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:click",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:coin",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:crack",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:dig",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:douse",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:good",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:growl",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:hammer",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:howl",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:journal",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:miss",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:perfect",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:pickup",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:plop",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:pluck",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:rustle",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:safe",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:sizzle",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:snap",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:snarl",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:step",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:strike",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:thud",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:tug",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:ui",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:voice",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:whisper",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
-      "id": "sfx:wings",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "synthesized",
-      "source": "game/src/audio/sfx.ts",
-      "sheet": null
-    },
-    {
       "id": "song:chase",
       "kind": "sound",
       "where": "-",
@@ -7720,9 +7250,9 @@
       "sheet": null
     },
     {
-      "id": "core/large-stone@20,15",
+      "id": "core/large-stone@20,20",
       "kind": "stone",
-      "where": "20,15",
+      "where": "20,20",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7730,9 +7260,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@23,22",
+      "id": "core/large-stone@29,27",
       "kind": "stone",
-      "where": "23,22",
+      "where": "29,27",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7740,9 +7270,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@3,8",
+      "id": "core/large-stone@3,13",
       "kind": "stone",
-      "where": "3,8",
+      "where": "3,13",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7750,9 +7280,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@38,12",
+      "id": "core/large-stone@3,32",
       "kind": "stone",
-      "where": "38,12",
+      "where": "3,32",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7760,9 +7290,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@7,28",
+      "id": "core/large-stone@38,16",
       "kind": "stone",
-      "where": "7,28",
+      "where": "38,16",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7770,9 +7300,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/stone@1,12",
+      "id": "core/stone@11,18",
       "kind": "stone",
-      "where": "1,12",
+      "where": "11,18",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7780,9 +7310,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@11,13",
+      "id": "core/stone@11,26",
       "kind": "stone",
-      "where": "11,13",
+      "where": "11,26",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7790,19 +7320,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@11,21",
+      "id": "core/stone@17,16",
       "kind": "stone",
-      "where": "11,21",
-      "state": "rich",
-      "frames": null,
-      "note": "core/stone; core/base-kit:items/stone_small",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/items/stone_small.png"
-    },
-    {
-      "id": "core/stone@17,11",
-      "kind": "stone",
-      "where": "17,11",
+      "where": "17,16",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7820,9 +7340,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@21,17",
+      "id": "core/stone@2,24",
       "kind": "stone",
-      "where": "21,17",
+      "where": "2,24",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7830,9 +7350,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@23,15",
+      "id": "core/stone@21,22",
       "kind": "stone",
-      "where": "23,15",
+      "where": "21,22",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7840,9 +7360,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@27,21",
+      "id": "core/stone@23,20",
       "kind": "stone",
-      "where": "27,21",
+      "where": "23,20",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7850,9 +7370,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@29,16",
+      "id": "core/stone@27,26",
       "kind": "stone",
-      "where": "29,16",
+      "where": "27,26",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7860,9 +7380,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@34,17",
+      "id": "core/stone@29,21",
       "kind": "stone",
-      "where": "34,17",
+      "where": "29,21",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7870,9 +7390,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@37,20",
+      "id": "core/stone@34,22",
       "kind": "stone",
-      "where": "37,20",
+      "where": "34,22",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7880,9 +7400,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@38,14",
+      "id": "core/stone@37,25",
       "kind": "stone",
-      "where": "38,14",
+      "where": "37,25",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7890,9 +7410,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@4,20",
+      "id": "core/stone@38,19",
       "kind": "stone",
-      "where": "4,20",
+      "where": "38,19",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7900,9 +7420,9 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@4,28",
+      "id": "core/stone@4,25",
       "kind": "stone",
-      "where": "4,28",
+      "where": "4,25",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
@@ -7910,9 +7430,19 @@
       "sheet": "content/kit/core/items/stone_small.png"
     },
     {
-      "id": "core/stone@5,8",
+      "id": "core/stone@4,33",
       "kind": "stone",
-      "where": "5,8",
+      "where": "4,33",
+      "state": "rich",
+      "frames": null,
+      "note": "core/stone; core/base-kit:items/stone_small",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/items/stone_small.png"
+    },
+    {
+      "id": "core/stone@5,13",
+      "kind": "stone",
+      "where": "5,13",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",

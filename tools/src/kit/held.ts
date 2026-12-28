@@ -144,7 +144,7 @@ export function heldBody(f: FrameView, seed: readonly [number, number], reach = 
   return best && { ...best, fill: outlineFill(f, outline) };
 }
 
-/** A stone's size in game pixels: the longer side of its body's box, at the scale the picture shows at over its density. */
+/** A held object's size in game pixels: the longer side of its body at the picture's display scale over its density. */
 export const sizeOf = (body: { w: number; h: number }, shown: number, density: number): number => (Math.max(body.w, body.h) * shown) / density;
 
 /** The world picture's size (game px) of an object, read once per picture. */

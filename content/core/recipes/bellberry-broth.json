@@ -14,7 +14,7 @@
       "rarity": "uncommon",
       "class": "meal",
       "tier": 1,
-      "sprite": "core/base-kit:items/herb-stew",
+      "sprite": "core/base-kit:items/bellberry-broth",
       "weight": 1,
       "food": {
         "satiety": 30

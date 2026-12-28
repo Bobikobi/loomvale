@@ -14,7 +14,7 @@
       "rarity": "uncommon",
       "class": "fibre",
       "tier": 2,
-      "sprite": "core/base-kit:items/berry",
+      "sprite": "core/base-kit:items/dyed-cord",
       "weight": 1
     }
   ],

@@ -26,6 +26,7 @@ import type { WeatherName } from '@game/schema';
 import { SEEN_CONTENT_KEY } from './config';
 import { LONGEST_FRAME_MS } from './session';
 import { type ActResult, type Facing, type GameSession, type LogEntry, type SessionEvents, burnEnded } from './session-surface';
+import { builtOf } from './work-sounds';
 
 export type { ActResult } from './session-surface';
 
@@ -172,6 +173,12 @@ function browserStorage(): SeenStore {
   }
 }
 
+/**
+ * The tick a state read from the server stands at. A night in a bed is no work under way: the server counts it as elapsed at once while its state stands at the evening
+ * until the next report, so a sleeper who comes back (a page opened again, a reply that was lost) wakes at the night's dawn.
+ */
+const standsAt = (state: PublicState): number => Math.max(state.tick, state.player.asleepUntil ?? 0);
+
 const TAIL = 40;
 const RECHECK_ACTION = 'The game state changed; try the action again.';
 /** How many movement reports one batch carries at most: the server's own cap (NEXT 18 a). */
@@ -235,7 +242,7 @@ export class RemoteSession implements GameSession {
     // time running backwards. Work under way finishes when the clock runs again: the server lets game
     // time run only as fast as the wall clock since it last accepted a step (`server/src/api.ts`, checkClock),
     // so a player back before the work is done would be refused as ahead of time. The work ends on the phone.
-    this.tick = state.tick;
+    this.tick = standsAt(state);
     this.pos = [state.player.at[0], state.player.at[1]];
   }
 
@@ -369,13 +376,13 @@ export class RemoteSession implements GameSession {
 
   /** Report the tile the player stands on. Reports batch, and go out with the next action or on their own. */
   // The normal pace leaves the gait out. Other gaits name it so the server hears the step as taken.
-  report(at: readonly [number, number], again = false, gait: Gait = 'walk'): void {
+  report(at: readonly [number, number], again = false, gait: Gait = 'walk', immediate = false): void {
     if (!this.started || !this.open) return;
     const p = this.state.player;
     if (!again && !this.sendingMoves && this.moves.length === 0 && p.at[0] === at[0] && p.at[1] === at[1]) return;
     const tile: Tile = [at[0], at[1]];
     this.moves.push(gait === 'walk' ? { kind: 'move', at: tile, tick: this.tick } : { kind: 'move', at: tile, tick: this.tick, gait });
-    if (this.moves.length >= MOVE_BATCH) void this.flushMoves().catch(() => undefined);
+    if (immediate || this.moves.length >= MOVE_BATCH) void this.flushMoves().catch(() => undefined);
   }
 
   /**
@@ -460,12 +467,14 @@ export class RemoteSession implements GameSession {
     this.land(reply);
     this.tail.push({ a: action, tick: this.tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
+    // a night in a bed: the server moved this player's anchor by the night, so the clock goes on to dawn at once
+    for (const e of reply.events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
     if (action.t === 'start') this.pos = [this.state.player.at[0], this.state.player.at[1]];
     this.wake(reply.events);
     const busy = reply.events.find((e) => e.e === 'busy');
     if (busy?.e === 'busy') {
       this.deferred.push(...reply.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms });
+      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(reply.events) });
     } else {
       this.emit('events', reply.events);
       this.emit('change', undefined);
@@ -509,7 +518,7 @@ export class RemoteSession implements GameSession {
     }
     this.land(reply);
     // the phone's clock never runs back, and never stays behind the server's
-    this.tick = Math.max(this.tick, this.state.tick);
+    this.tick = Math.max(this.tick, standsAt(this.state));
     // the walk that was owed is dropped, so the player stands where the server last heard them
     this.pos = [this.state.player.at[0], this.state.player.at[1]];
     this.moves = [];

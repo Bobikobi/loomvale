@@ -12,7 +12,7 @@
  *
  * Amendments from these rules are stamped `tag_by: "manager-rule"` with `tag_rule: <ids>`; a review is never touched. The rules sit
  * below the name words (tier 1) except the id maps, which read a record and not a name (tier 0). Where a sheet or a record cannot
- * settle a field it stays unknown: the reasons are written in `.scratch` and in docs/art/DRAFTS_SUMMARY.md's leftovers, not guessed.
+ * settle a field it stays unknown: the reasons are written in `.scratch` and in DRAFTS_SUMMARY.md's leftovers, not guessed.
  */
 import type { Ctx, Evidence, TagRule } from './tags.js';
 import { MANAGER_ROWS } from './tags-manager-rows.js';

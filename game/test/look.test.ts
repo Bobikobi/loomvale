@@ -157,11 +157,12 @@ describe('the water keeps its hue family through the dark (V5c, L7)', () => {
     expect(waterHold([0.62, 0.63, 0.66])).toEqual([1, 1, 1]);
     expect(waterHold([0.5, 0.5, 0.66])).toEqual([1, 1, 1]);
   });
-  test('the night water turns no further than 15 degrees from its day hue', () => {
+  test('the night water is the painting\'s navy: bluer than by day, and short of the violet the bare ambient gives', () => {
     const day = hue(plate.map((v, i) => v * [0.62, 0.63, 0.66][i]!));
     const night = hue(lit([0.1725, 0.195, 0.396]));
-    expect(Math.abs(night - day)).toBeLessThanOrEqual(15);
-    expect(hue(plate.map((v, i) => v * [0.1725, 0.195, 0.396][i]!)) - day).toBeGreaterThan(15); // without the hold it was well past
+    const bare = hue(plate.map((v, i) => v * [0.1725, 0.195, 0.396][i]!));
+    expect(night - day).toBeGreaterThan(5);
+    expect(bare - night).toBeGreaterThan(5);
   });
   test('it only takes colour off: a multiplier never above 1', () => {
     for (const h of waterHold([0.1725, 0.195, 0.396])) expect(h).toBeLessThanOrEqual(1);

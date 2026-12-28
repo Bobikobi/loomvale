@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["kernel/src", "kernel/test", "kernel/bench", "schema/src", "schema/test", "tools/src", "tools/test", "mcp/src", "mcp/test", "game/src", "game/e2e", "web/src/data", "web/src/feedback", "web/src/s1", "web/test", "web/vitest.config.ts", "server/src", "server/test", "*.config.ts"]
+  "include": ["kernel/src", "kernel/test", "kernel/bench", "schema/src", "schema/test", "tools/src", "tools/test", "mcp/src", "mcp/test", "game/src", "game/test", "game/e2e", "web/src/data", "web/src/feedback", "web/src/s1", "web/test", "web/vitest.config.ts", "server/src", "server/test", "relay/src", "relay/test", "*.config.ts"]
 }

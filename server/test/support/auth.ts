@@ -7,6 +7,25 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 
 import type { AuthStore, EmailLink, NewAccount, NewGame, OAuthFlow, SignupTicket } from '../../src/auth/store';
 import type { ProviderId } from '../../src/auth/provider';
+import type { Books } from '../../src/api';
+
+function stepWithoutName(action: unknown): unknown {
+  if (action === null || typeof action !== 'object' || !('t' in action) || !('name' in action)) return action;
+  if ((action.t !== 'start' && action.t !== 'carve') || typeof action.name !== 'string' || action.name === '') return action;
+  const { name: _name, ...rest } = action;
+  return rest;
+}
+
+function openingWithoutName(action: unknown): unknown {
+  if (action === null || typeof action !== 'object' || !('kind' in action) || action.kind !== 'opening'
+      || !('log' in action) || !Array.isArray(action.log)) return stepWithoutName(action);
+  return {
+    ...action,
+    log: action.log.map((entry: unknown) => entry !== null && typeof entry === 'object' && 'a' in entry
+      ? { ...entry, a: stepWithoutName(entry.a) }
+      : entry),
+  };
+}
 
 export class MemoryAuthStore implements AuthStore {
   flows = new Map<string, OAuthFlow>();
@@ -18,6 +37,7 @@ export class MemoryAuthStore implements AuthStore {
   identities = new Map<string, string>();
   /** the game each account was made with (NEXT 18 d), as postgres writes it in the same transaction */
   games = new Map<string, NewGame>();
+  erasedBooks = new Map<string, Books & { seq: number }>();
   private ids = 0;
 
   async saveFlow(flow: OAuthFlow) {
@@ -33,6 +53,9 @@ export class MemoryAuthStore implements AuthStore {
   }
   async countEmailLinks(email: string, since: number) {
     return [...this.links.values()].filter((link) => link.email === email && link.createdAt >= since).length;
+  }
+  async dropEmailLink(tokenHash: string) {
+    this.links.delete(tokenHash);
   }
   async useEmailLink(tokenHash: string, now: number) {
     const link = this.links.get(tokenHash);
@@ -87,7 +110,7 @@ export class MemoryAuthStore implements AuthStore {
     return { accountId };
   }
   async createSession(tokenHash: string, accountId: string, _createdAt: number, expiresAt: number, via?: { provider: ProviderId; subject: string }) {
-    if (via && this.identities.get(`${via.provider}:${via.subject}`) !== accountId) return false;
+    if (via && (this.identities.get(`${via.provider}:${via.subject}`) !== accountId || this.closedAt.has(accountId))) return false;
     this.sessions.set(tokenHash, { accountId, expiresAt });
     return true;
   }
@@ -120,6 +143,15 @@ export class MemoryAuthStore implements AuthStore {
       if (closed > now - graceMs) continue;
       this.closedAt.delete(accountId);
       this.accounts.delete(accountId);
+      const game = this.games.get(accountId);
+      if (game?.books) {
+        this.erasedBooks.set(accountId, {
+          seq: game.record.version,
+          tick: game.books.tick,
+          action: openingWithoutName(game.books.action),
+          gold: game.books.gold.map((row) => ({ ...row, action: stepWithoutName(row.action) })),
+        });
+      }
       this.games.delete(accountId);
       for (const [key, id] of this.identities) if (id === accountId) this.identities.delete(key);
       n++;

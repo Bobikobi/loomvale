@@ -150,6 +150,10 @@ export interface Params {
   /** past the attr_bonus_max table, what each further tier adds */
   attr_bonus_step: number;
   drift_budget_permille: number;
+  /** the highest chance of a node's side find after every tilt, in basis points; defaults to 1000 for older content */
+  find_chance_max_bp: number;
+  /** a character's first side find comes by this many units taken from nodes that hold one; defaults to 150 for older content */
+  first_find_acts: number;
   /** the health bar's base top, in whole points (stamina adds to it) */
   hp_cap: number;
   day_length_ms: number;
@@ -170,6 +174,8 @@ export interface Params {
     warn_min: number;
     safe_tiles: number;
     burn_pct_per_d: number;
+    /** Continuous flame contact, in game milliseconds, to lose one full health bar. */
+    touch_full_ms?: number;
     /** how a burning fire moves, flickers and crackles (GRUNT CR-110): display only, the kernel never reads it */
     flicker?: Flicker;
   };
@@ -206,7 +212,7 @@ export interface Params {
    */
   gait: { run_div: number; sneak_mul: number; noise_still: number; noise_sneak: number; noise_slow_walk: number; noise_walk: number; noise_run: number };
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
-  jump: { first_minute_ms: number; up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
+  jump: { up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;
   /** Shared loose-object caps and timings (DECISIONS.md, 2026-11-22). */
   stones: { area_tiles: number; area_cap: number; return_ms: number; pile_max: number; lift_ms: number; throw_ms: number; throw_min_power: number; throw_charge_ms: number; throw_hold_ms: number };
@@ -235,6 +241,7 @@ export interface Params {
     bolt_max_tiles: number;
     throw_ms: number;
     strike_noise: number;
+    work_noise: number;
     fire_keep_day: number;
     fire_keep_night: number;
     town_keep_day: number;
@@ -245,6 +252,8 @@ export interface Params {
    */
   combat: { enabled: number; swing_quick_ms: number; swing_standard_ms: number; swing_heavy_ms: number; swing_floor_ms: number; bare_windup_ms: number; bare_base: number; tool_strike_permille: number; windup_min_ms: number; windup_max_ms: number; active_ms: number; rehit_ms: number; bite_div: number; behind_permille: number; weak_permille: number; mercy_ms: number; stun_ms: number; knockback_tiles: number; dodge_tiles: number; dodge_ms: number; dodge_cooldown_ms: number; breath_base: number; breath_per_stamina: number; breath_refill: number; breath_hold_ms: number; attack_breath: number; guard_drain: number; guard_hit_breath: number; dodge_breath: number; breath_stagger_ms: number; guard_stagger_ms: number; engage_tiles: number; leash_tiles: number; give_up_ms: number; claim_lock_ms: number; pay_per_s_mg: number };
   starting_gold_mg: number;
+  /** the one name each attribute goes by on screen */
+  attribute_names: { might: string; senses: string; agility: string; luck: string; stamina: string; spirit: string };
   /** what one attribute point adds; see the params schema */
   per_point: { might: number; senses: number; agility_pct: number; luck_permille: number; stamina: number; spirit: number };
   /** the skill tree: skill points per node size, and the character level each active slot opens at; absent, the tree is closed */
@@ -267,6 +276,8 @@ export interface SpriteInfo {
   frames: number;
   /** Art pixels per tile side: 1 is 16 per tile, 4 is 64 per tile. A frame of `w` x `h` shows at 1 / density. */
   density: 1 | 4;
+  /** A tool picture's hand point in frame pixels and its direction as drawn, clockwise degrees from right. */
+  grip?: { point: [number, number]; rest_deg: number };
   /** A cycle that follows the distance walked: art pixels per pose and the feet's point in the frame. Its last frame is the standing pose. */
   stride?: { travel_mpx: number; anchor: [number, number]; bob?: boolean };
   /** Frames per row when the sheet is wrapped (rows of `cols` frames, read left to right, top to bottom); left out, one row of `frames`. */
@@ -277,6 +288,8 @@ export interface SpriteInfo {
   emissive?: true;
   /** The lights the picture draws: `at` the light's own point and `foot` the row its pool falls on, in pixels of the frame from its top-left corner. */
   emitters?: { row: 'lamp'; at: [number, number]; foot: number }[];
+  /** A separate hanging board's pivot, in pixels from the frame's top-left corner. */
+  sign_pivot?: [number, number];
 }
 
 /** The widest or tallest sheet the game accepts: 4096 px is what practically every phone's graphics card takes (WebGL 2 only guarantees 2048); a sheet wider than this must wrap (`cols`). */

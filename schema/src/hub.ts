@@ -20,6 +20,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { S1_GPU_CLASSES } from './s1';
 import {
   CORE_ONLY_TYPES,
   CREATOR_TYPES,
@@ -270,6 +271,22 @@ export const HubFeedItem = Type.Object(
   { additionalProperties: false, description: 'One open pull request: what people and the development team are making for the game, as it is on GitHub.' },
 );
 
+export const TASK_STATES = ['free', 'taken'] as const;
+export const HubTask = Type.Object(
+  {
+    number: GitHubNumber,
+    title: Title,
+    url: Url,
+    state: Type.Union(TASK_STATES.map((s) => Type.Literal(s)), { description: '"taken" while the loop\'s note on the issue holds (seven days from the comment or the holder\'s newest commit); "free" otherwise.' }),
+    until: Type.Optional(Iso),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'One task of the pool: an open GitHub issue with the label `task` that no merged pull request into develop has closed (tools/src/hub/tasks.ts). It keys on the issue number. Who holds it is not here: the note on the issue names them, and a person\'s name is not copied into this public document.',
+  },
+);
+
 export const HubWorld = Type.Object(
   {
     drawn: Count,
@@ -385,6 +402,20 @@ export const HubAccounts = Type.Object(
   },
 );
 
+/** A group of play sessions and how many of their frames came late: sessions in full tens (never the exact count), and the late frames in whole percent. */
+const lateFrames = { sessions: Type.Integer({ minimum: 10, multipleOf: 10 }), late_pct: Type.Integer({ minimum: 0, maximum: 100 }) };
+
+export const HubFrames = Type.Object(
+  {
+    late_ms: Type.Number({ description: 'A frame of this many ms or more is late: the first counted range past one frame at 60 a second (16.7 ms).' }),
+    weeks: Type.Array(Type.Object({ week: Type.String({ pattern: '^[0-9]{4}-W[0-9]{2}$' }), ...lateFrames }, { additionalProperties: false }), { description: 'Newest first; a week of fewer than 10 sessions is left out.' }),
+    classes: Type.Array(Type.Object({ gpu: Type.Union(S1_GPU_CLASSES.map((v) => Type.Literal(v))), ...lateFrames }, { additionalProperties: false }), {
+      description: 'By class of graphics chip over the whole window; a class of fewer than 10 sessions is left out.',
+    }),
+  },
+  { additionalProperties: false, description: "How late the players' frames come (CT-4), from the stage-1 service's counters: shares only, and nothing about any session." },
+);
+
 export const HubUsage = Type.Object(
   {
     since: Iso,
@@ -395,6 +426,7 @@ export const HubUsage = Type.Object(
     stops: Type.Array(Type.Object({ step: Type.String({ minLength: 1, maxLength: 80 }), players: Count }, { additionalProperties: false }), {
       description: 'Where players stop: the last opening step reached, counted per step.',
     }),
+    frames: Type.Optional(HubFrames),
   },
   { additionalProperties: false },
 );
@@ -419,6 +451,7 @@ export const HubData = Type.Object(
     summary: Type.Union([HubSummary, Type.Null()]),
     feed: Type.Optional(Type.Array(HubFeedItem, { description: 'Open pull requests, newest change first. Absent in documents built before the developers\' home.' })),
     gaps: Type.Optional(Type.Array(HubGap, { description: 'Every gap the three rules find on the content of the checkout.' })),
+    tasks: Type.Optional(Type.Array(HubTask, { description: 'The task pool read from GitHub issues, by issue number. Absent in documents built before the pool.' })),
     world: Type.Optional(HubWorld),
     parameters: HubParameters,
     players: Type.Union([HubPlayers, Type.Null()]),
@@ -440,12 +473,14 @@ export type HubRequest = Static<typeof HubRequest>;
 export type HubProposal = Static<typeof HubProposal>;
 export type HubGap = Static<typeof HubGap>;
 export type HubFeedItem = Static<typeof HubFeedItem>;
+export type HubTask = Static<typeof HubTask>;
 export type HubWorld = Static<typeof HubWorld>;
 export type HubVote = Static<typeof HubVote>;
 export type HubSummary = Static<typeof HubSummary>;
 export type HubParameters = Static<typeof HubParameters>;
 export type HubPlayers = Static<typeof HubPlayers>;
 export type HubAccounts = Static<typeof HubAccounts>;
+export type HubFrames = Static<typeof HubFrames>;
 export type HubUsage = Static<typeof HubUsage>;
 export type MergeStateName = (typeof MERGE_STATES)[number];
 export type ProposalStateName = (typeof PROPOSAL_STATES)[number];
@@ -501,6 +536,13 @@ export function hubInvariants(doc: HubData): SchemaIssue[] {
     if (!empty) issues.push({ path: '/sources/github', message: 'built without GitHub: requests, proposals, votes, reviewers and summary must be empty' });
   }
   if (doc.sources.github === null && (doc.feed ?? []).length > 0) issues.push({ path: '/feed', message: 'built without GitHub: the feed must be empty' });
+  if (doc.sources.github === null && (doc.tasks ?? []).length > 0) issues.push({ path: '/tasks', message: 'built without GitHub: the task pool must be empty' });
+  const taskNumbers = new Set<number>();
+  (doc.tasks ?? []).forEach((t, i) => {
+    if (taskNumbers.has(t.number)) issues.push({ path: `/tasks/${i}/number`, message: 'a task appears once, by its issue number' });
+    taskNumbers.add(t.number);
+    if ((t.state === 'taken') !== (t.until !== undefined)) issues.push({ path: `/tasks/${i}/until`, message: 'a taken task has the time its hold ends, a free one has none' });
+  });
   if (doc.world && doc.world.drawn > doc.world.whole) issues.push({ path: '/world/drawn', message: 'cannot be more than whole' });
   if (doc.sources.vercel === null && doc.proposals.some((pr) => pr.preview !== undefined)) {
     issues.push({ path: '/sources/vercel', message: 'built without Vercel: no proposal may carry a preview' });

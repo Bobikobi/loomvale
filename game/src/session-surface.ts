@@ -21,19 +21,24 @@ export type ActResult = { ok: true; events: GameEvent[] } | { ok: false; error: 
 
 export interface SessionEvents {
   /** an action started that keeps the player busy for `ms` */
-  busy: { verb: string; ms: number };
+  /** `what`: the camp part or the place a build or a mend is of */
+  busy: { verb: string; ms: number; what?: string };
   /** what an action produced, shown once the player is free again */
   events: GameEvent[];
   /** the state changed: redraw what depends on it */
   change: undefined;
   /** the server brought the state to newer content while the game was open (a session on the server only) */
   updated: undefined;
+  /** the save could not be written, told once a session (a session on this device only) */
+  unsaved: undefined;
 }
 
 export interface GameSession {
   readonly bundle: Bundle;
   /** what a screen reads: the state without the seed */
   readonly state: PublicState;
+  /** What the HUD and the windows show (`shownOf`): while work is under way that a step away takes back, the state from before it. A session on the server takes none back and offers none. */
+  readonly shown?: PublicState;
   /** game time in ms; it runs while the world is on screen */
   tick: number;
   pos: [number, number];
@@ -49,6 +54,8 @@ export interface GameSession {
   readonly waiting: boolean;
   /** True when a save from other content had to be fitted to this one. */
   readonly adapted: boolean;
+  /** True while the last save could not be written on this device; a session on the server writes none. */
+  readonly unsaved?: boolean;
   /** Remember an NPC before dialogue opens. Returns true only the first time. */
   meet(npcId: string): boolean;
   /** Remember a remark said or a topic asked, so it steps back next time. */
@@ -64,13 +71,15 @@ export interface GameSession {
   sky(): WeatherName | undefined;
   /** Ask whether an action would be accepted, when the caller can ask. The phone alone cannot. */
   check(action: Action): string | undefined;
-  /** Tell the kernel which tile the player stands on. */
-  report(at: readonly [number, number], again?: boolean, gait?: Gait): void;
+  /** Tell the kernel which tile the player stands on. A time-sensitive report can go straight to the server. */
+  report(at: readonly [number, number], again?: boolean, gait?: Gait, immediate?: boolean): void;
   act(action: Action): ActResult | Promise<ActResult>;
   /** Walk away from work under way, when the session can still take it back. */
   cancelWork(): boolean;
   /** Write what is owed: the save on the phone, the pending walk on the wire. */
   save(): void;
+  /** The walk still owed to the server, sent; the game on the phone owes none. */
+  flushMoves?(): Promise<void>;
 }
 
 /**
@@ -84,3 +93,6 @@ export function burnEnded(state: PublicState, since: number, tick: number): bool
   const ends: FireState[] = [...Object.values(state.player.fires ?? {}), ...(own === null ? [] : [own])];
   return ends.some((fire) => fire.until > since && fire.until <= tick);
 }
+
+/** The state a screen shows: the one from before work that a step away still takes back, so neither what it gives nor its luck is read before it lands. */
+export const shownOf = (s: Pick<GameSession, 'state' | 'shown'>): PublicState => s.shown ?? s.state;

@@ -1,0 +1,936 @@
+{
+ "format": 1,
+ "id": "maru-house",
+ "px": 4,
+ "size": [506, 382],
+ "inside": [13, 16],
+ "record": "maru-house-full",
+ "sources": {
+  "approved": "the approved picture of the room (23.12.2026)",
+  "older": "the picture it was drawn from, for what the approved one hides"
+ },
+ "room": [1, 1, 506, 382],
+ "daylight": {
+  "frame": [509, 1, 169, 296],
+  "at": [88, 54]
+ },
+ "stand": [
+  {
+   "id": "stool",
+   "at": [133, 188],
+   "frame": [29, 385, 30, 34],
+   "foot": 222
+  },
+  {
+   "id": "water_bucket",
+   "at": [190, 157],
+   "frame": [129, 385, 26, 30],
+   "foot": 187
+  },
+  {
+   "id": "stair_rail",
+   "at": [13, 256],
+   "frame": [744, 1, 126, 93],
+   "foot": 349
+  },
+  {
+   "id": "low_wall_side",
+   "at": [332, 245],
+   "frame": [680, 1, 17, 123],
+   "foot": 368
+  },
+  {
+   "id": "low_wall_front",
+   "at": [349, 279],
+   "frame": [872, 1, 144, 89],
+   "foot": 368
+  },
+  {
+   "id": "egg_basket",
+   "at": [350, 199],
+   "frame": [207, 385, 25, 24],
+   "foot": 223
+  },
+  {
+   "id": "stone_hearth",
+   "at": [450, 172],
+   "frame": [699, 1, 43, 101],
+   "foot": 273
+  },
+  {
+   "id": "split_logs",
+   "at": [458, 262],
+   "frame": [171, 385, 34, 25],
+   "foot": 287
+  },
+  {
+   "id": "broom",
+   "at": [307, 280],
+   "frame": [1, 385, 26, 87],
+   "foot": 353
+  }
+ ],
+ "window": {
+  "on": "house_window",
+  "at": [132, 63],
+  "panes": [
+   [0, 0, 14, 14],
+   [18, 0, 14, 14],
+   [0, 18, 14, 13],
+   [18, 18, 14, 13]
+  ],
+  "glass": [61, 385, 32, 31],
+  "veil": [95, 385, 32, 31],
+  "drop": [1018, 1, 1, 5]
+ },
+ "lantern": {
+  "on": "hand_lantern",
+  "at": [192, 79],
+  "lit": [157, 385, 12, 29]
+ },
+ "candles": [
+  {
+   "on": "candle",
+   "stand": "maru_desk",
+   "at": [166, 125],
+   "frame": [690, 385, 16, 5],
+   "light": {"at": [168, 132], "heart": 8, "reach": 38},
+   "glow": [{"at": [168, 130], "r": 28, "strength": 0.36}]
+  },
+  {
+   "on": "candle:low_wall",
+   "stand": "low_wall_front",
+   "at": [472, 286],
+   "frame": [690, 385, 16, 5]
+  }
+ ],
+ "fire": {
+  "on": "stone_hearth",
+  "at": [456, 214],
+  "frames": [
+   [234, 385, 36, 24],
+   [272, 385, 36, 24],
+   [310, 385, 36, 24],
+   [348, 385, 36, 24],
+   [386, 385, 36, 24],
+   [424, 385, 36, 24],
+   [462, 385, 36, 24],
+   [500, 385, 36, 24],
+   [538, 385, 36, 24],
+   [576, 385, 36, 24],
+   [614, 385, 36, 24],
+   [652, 385, 36, 24]
+  ],
+  "always": true,
+  "note": "the fire never goes out in this version: an unlit hearth waits to be drawn"
+ },
+ "objects": [
+  {
+   "id": "red_jar",
+   "name": "Red jar",
+   "at": [30, 18],
+   "frame": [31, 19, 18, 24],
+   "foot": [8, 24],
+   "fixed": true,
+   "on": "wall_shelf_long",
+   "from": "approved"
+  },
+  {
+   "id": "brown_jar",
+   "name": "Brown jar",
+   "at": [50, 22],
+   "frame": [51, 23, 16, 19],
+   "foot": [7, 19],
+   "fixed": true,
+   "on": "wall_shelf_long",
+   "from": "approved"
+  },
+  {
+   "id": "tin_can",
+   "name": "Tin can",
+   "at": [68, 24],
+   "frame": [69, 25, 12, 17],
+   "foot": [6, 17],
+   "fixed": true,
+   "on": "wall_shelf_long",
+   "from": "approved"
+  },
+  {
+   "id": "clay_cup",
+   "name": "Clay cup",
+   "at": [81, 27],
+   "frame": [82, 28, 10, 14],
+   "foot": [4, 14],
+   "fixed": true,
+   "on": "wall_shelf_long",
+   "from": "approved"
+  },
+  {
+   "id": "clay_mug",
+   "name": "Clay mug",
+   "at": [92, 26],
+   "frame": [93, 27, 13, 15],
+   "foot": [5, 15],
+   "fixed": true,
+   "on": "wall_shelf_long",
+   "from": "approved"
+  },
+  {
+   "id": "wall_shelf_long",
+   "name": "Wall shelf long",
+   "at": [24, 36],
+   "frame": [25, 37, 84, 19],
+   "foot": [42, 19],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "herb_bunch_a",
+   "name": "Bunch of herbs",
+   "at": [93, 62],
+   "frame": [94, 63, 21, 42],
+   "foot": [9, 42],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "house_window",
+   "name": "Window with its shutters",
+   "at": [116, 52],
+   "frame": [117, 53, 65, 62],
+   "foot": [32, 62],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "folded_cloth",
+   "name": "Folded cloth",
+   "at": [191, 39],
+   "frame": [192, 40, 26, 16],
+   "foot": [10, 16],
+   "fixed": true,
+   "on": "wall_shelf_mid",
+   "from": "approved"
+  },
+  {
+   "id": "round_basket",
+   "name": "Round basket",
+   "at": [218, 36],
+   "frame": [219, 37, 24, 19],
+   "foot": [11, 19],
+   "fixed": true,
+   "on": "wall_shelf_mid",
+   "from": "approved"
+  },
+  {
+   "id": "wall_shelf_mid",
+   "name": "Wall shelf mid",
+   "at": [187, 48],
+   "frame": [188, 49, 57, 18],
+   "foot": [28, 18],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "handled_basket",
+   "name": "Handled basket",
+   "at": [250, 19],
+   "frame": [251, 20, 25, 28],
+   "foot": [12, 28],
+   "fixed": true,
+   "on": "washroom_door",
+   "from": "approved"
+  },
+  {
+   "id": "hand_lantern",
+   "name": "Hand lantern",
+   "at": [192, 79],
+   "frame": [193, 80, 12, 29],
+   "foot": [5, 29],
+   "fixed": true,
+   "on": "peg_rail",
+   "from": "approved"
+  },
+  {
+   "id": "coat",
+   "name": "Coat",
+   "at": [201, 77],
+   "frame": [202, 78, 26, 69],
+   "foot": [13, 69],
+   "fixed": true,
+   "on": "peg_rail",
+   "from": "approved"
+  },
+  {
+   "id": "rope_coil",
+   "name": "Hanging coil of rope",
+   "at": [226, 79],
+   "frame": [227, 80, 16, 38],
+   "foot": [12, 38],
+   "fixed": true,
+   "on": "peg_rail",
+   "from": "approved"
+  },
+  {
+   "id": "peg_rail",
+   "name": "Peg rail",
+   "at": [190, 74],
+   "frame": [191, 75, 52, 15],
+   "foot": [25, 15],
+   "fixed": true,
+   "from": "older"
+  },
+  {
+   "id": "washroom_door",
+   "name": "Washroom door, shut",
+   "at": [263, 63],
+   "frame": [264, 64, 53, 105],
+   "foot": [26, 105],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_tool_a",
+   "name": "Iron tool a",
+   "at": [290, 22],
+   "frame": [291, 23, 5, 26],
+   "foot": [2, 26],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_tool_b",
+   "name": "Iron tool b",
+   "at": [294, 22],
+   "frame": [295, 23, 18, 26],
+   "foot": [12, 26],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "hammer",
+   "name": "Hammer",
+   "at": [312, 21],
+   "frame": [313, 22, 13, 26],
+   "foot": [6, 26],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "wood_ladle",
+   "name": "Wood ladle",
+   "at": [359, 21],
+   "frame": [360, 22, 12, 27],
+   "foot": [6, 27],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "dry_sprig",
+   "name": "Dry sprig",
+   "at": [374, 22],
+   "frame": [375, 23, 8, 29],
+   "foot": [4, 29],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "wood_spoon",
+   "name": "Wood spoon",
+   "at": [387, 21],
+   "frame": [388, 22, 7, 25],
+   "foot": [4, 25],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_file",
+   "name": "Iron file",
+   "at": [403, 23],
+   "frame": [404, 24, 6, 25],
+   "foot": [2, 25],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_fork",
+   "name": "Iron fork",
+   "at": [413, 22],
+   "frame": [414, 23, 8, 25],
+   "foot": [4, 25],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_hook",
+   "name": "Iron hook",
+   "at": [430, 22],
+   "frame": [431, 23, 11, 22],
+   "foot": [2, 22],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "wood_rod",
+   "name": "Wooden rod",
+   "at": [452, 21],
+   "frame": [453, 22, 5, 26],
+   "foot": [2, 26],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "shelf_tin",
+   "name": "Tin",
+   "at": [388, 71],
+   "frame": [389, 72, 11, 10],
+   "foot": [4, 10],
+   "fixed": true,
+   "on": "wall_shelf_small",
+   "from": "approved"
+  },
+  {
+   "id": "shelf_red_pot",
+   "name": "Small red pot",
+   "at": [403, 71],
+   "frame": [404, 72, 10, 10],
+   "foot": [4, 10],
+   "fixed": true,
+   "on": "wall_shelf_small",
+   "from": "approved"
+  },
+  {
+   "id": "shelf_red_cup",
+   "name": "Small red cup",
+   "at": [415, 71],
+   "frame": [416, 72, 9, 10],
+   "foot": [4, 10],
+   "fixed": true,
+   "on": "wall_shelf_small",
+   "from": "approved"
+  },
+  {
+   "id": "wall_shelf_small",
+   "name": "Wall shelf small",
+   "at": [380, 75],
+   "frame": [381, 76, 48, 19],
+   "foot": [42, 19],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "onion_string",
+   "name": "Onion string",
+   "at": [361, 78],
+   "frame": [362, 79, 17, 47],
+   "foot": [10, 47],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "pan_small",
+   "name": "Pan small",
+   "at": [384, 87],
+   "frame": [385, 88, 16, 29],
+   "foot": [8, 29],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "pan_large",
+   "name": "Pan large",
+   "at": [402, 87],
+   "frame": [403, 88, 22, 36],
+   "foot": [10, 36],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "herb_bunch_b",
+   "name": "Bunch of herbs",
+   "at": [430, 54],
+   "frame": [431, 55, 16, 57],
+   "foot": [6, 57],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "herb_bunch_c",
+   "name": "Bunch of herbs",
+   "at": [447, 54],
+   "frame": [448, 55, 22, 67],
+   "foot": [10, 67],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "kettle",
+   "name": "Kettle",
+   "at": [360, 129],
+   "frame": [361, 130, 21, 23],
+   "foot": [8, 23],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "wood_bowl",
+   "name": "Wood bowl",
+   "at": [381, 136],
+   "frame": [382, 137, 18, 14],
+   "foot": [8, 14],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "honey_jar",
+   "name": "Honey jar",
+   "at": [396, 144],
+   "frame": [397, 145, 10, 12],
+   "foot": [4, 12],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "tin_cup",
+   "name": "Tin cup",
+   "at": [414, 146],
+   "frame": [415, 147, 10, 13],
+   "foot": [4, 13],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "cook_pot",
+   "name": "Cook pot",
+   "at": [400, 129],
+   "frame": [401, 130, 24, 25],
+   "foot": [11, 25],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "clay_mug_kitchen",
+   "name": "Clay mug",
+   "at": [357, 152],
+   "frame": [358, 153, 11, 12],
+   "foot": [6, 12],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "cutting_board",
+   "name": "Board with bread and knives",
+   "at": [369, 152],
+   "frame": [370, 153, 51, 15],
+   "foot": [15, 15],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "kitchen_table",
+   "name": "Kitchen table",
+   "at": [356, 141],
+   "frame": [357, 142, 71, 59],
+   "foot": [35, 59],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "iron_pot",
+   "name": "Black pot",
+   "at": [367, 179],
+   "frame": [368, 180, 22, 18],
+   "foot": [12, 18],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "iron_pot_wide",
+   "name": "Wide black pot",
+   "at": [393, 179],
+   "frame": [394, 180, 21, 19],
+   "foot": [8, 19],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "iron_pot_behind",
+   "name": "Black pot",
+   "at": [349, 174],
+   "frame": [350, 175, 10, 19],
+   "foot": [7, 19],
+   "fixed": true,
+   "on": "kitchen_table",
+   "from": "approved"
+  },
+  {
+   "id": "small_bucket",
+   "name": "Small bucket",
+   "at": [425, 174],
+   "frame": [426, 175, 19, 23],
+   "foot": [8, 23],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "egg_basket",
+   "name": "Basket of eggs",
+   "at": [350, 199],
+   "frame": [207, 385, 25, 24],
+   "foot": [12, 24],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "split_logs",
+   "name": "Split logs",
+   "at": [458, 262],
+   "frame": [171, 385, 34, 25],
+   "foot": [14, 25],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "hearth_pot",
+   "name": "Pot on its crane",
+   "at": [459, 172],
+   "frame": [708, 1, 34, 49],
+   "foot": [13, 49],
+   "fixed": true,
+   "on": "stone_hearth",
+   "from": "approved"
+  },
+  {
+   "id": "stone_hearth",
+   "name": "Stone hearth",
+   "at": [450, 207],
+   "frame": [699, 36, 43, 66],
+   "foot": [13, 66],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "wood_basket",
+   "name": "Wood basket",
+   "at": [436, 145],
+   "frame": [437, 146, 38, 44],
+   "foot": [18, 44],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "grain_sack",
+   "name": "Sack of grain",
+   "at": [316, 194],
+   "frame": [317, 195, 18, 27],
+   "foot": [8, 27],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "tall_jar",
+   "name": "Tall jar",
+   "at": [323, 171],
+   "frame": [324, 172, 11, 25],
+   "foot": [6, 25],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "house_post",
+   "name": "Post",
+   "at": [332, 16],
+   "frame": [333, 17, 17, 209],
+   "foot": [8, 209],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "stone_jug",
+   "name": "Two-tone jug",
+   "at": [354, 279],
+   "frame": [877, 1, 21, 27],
+   "foot": [12, 27],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "cloth_square",
+   "name": "Cloth square",
+   "at": [395, 294],
+   "frame": [918, 16, 23, 15],
+   "foot": [12, 15],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "clay_beaker",
+   "name": "Clay beaker",
+   "at": [419, 287],
+   "frame": [942, 9, 14, 16],
+   "foot": [6, 16],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "clay_bowl",
+   "name": "Clay bowl",
+   "at": [440, 285],
+   "frame": [963, 7, 26, 20],
+   "foot": [13, 20],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "low_wall_side",
+   "name": "Low wall, up the room",
+   "at": [332, 245],
+   "frame": [680, 1, 17, 123],
+   "foot": [8, 123],
+   "fixed": true,
+   "from": "older"
+  },
+  {
+   "id": "wicker_basket",
+   "name": "Wicker basket",
+   "at": [349, 341],
+   "frame": [872, 63, 30, 27],
+   "foot": [14, 27],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "grey_jug",
+   "name": "Grey jug",
+   "at": [379, 341],
+   "frame": [902, 63, 21, 27],
+   "foot": [10, 27],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "rope_floor",
+   "name": "Coil of rope",
+   "at": [400, 353],
+   "frame": [923, 75, 38, 15],
+   "foot": [18, 15],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "log_stack",
+   "name": "Stack of logs",
+   "at": [440, 335],
+   "frame": [963, 57, 53, 33],
+   "foot": [26, 33],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  },
+  {
+   "id": "low_wall_front",
+   "name": "Low wall, along the front",
+   "at": [349, 293],
+   "frame": [872, 15, 144, 75],
+   "foot": [72, 75],
+   "fixed": true,
+   "from": "older"
+  },
+  {
+   "id": "boots",
+   "name": "Pair of boots",
+   "at": [285, 340],
+   "frame": [286, 341, 27, 28],
+   "foot": [14, 28],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "stone_jug_floor",
+   "name": "Two-tone jug",
+   "at": [314, 338],
+   "frame": [8, 443, 19, 29],
+   "foot": [8, 29],
+   "fixed": true,
+   "on": "broom",
+   "from": "approved"
+  },
+  {
+   "id": "broom",
+   "name": "Broom",
+   "at": [307, 280],
+   "frame": [1, 385, 26, 73],
+   "foot": [6, 73],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "woven_floor_mat",
+   "name": "Woven mat",
+   "at": [188, 338],
+   "frame": [189, 339, 63, 28],
+   "foot": [31, 28],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "bed_bucket",
+   "name": "Small wooden bucket",
+   "at": [89, 158],
+   "frame": [90, 159, 19, 24],
+   "foot": [9, 24],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "book_pair",
+   "name": "Two books",
+   "at": [106, 129],
+   "frame": [107, 130, 18, 18],
+   "foot": [12, 18],
+   "fixed": true,
+   "on": "maru_desk",
+   "from": "approved"
+  },
+  {
+   "id": "quill_ink",
+   "name": "Quill and ink",
+   "at": [117, 123],
+   "frame": [118, 124, 19, 28],
+   "foot": [7, 28],
+   "fixed": true,
+   "on": "maru_desk",
+   "from": "approved"
+  },
+  {
+   "id": "open_pages",
+   "name": "Open pages",
+   "at": [134, 141],
+   "frame": [135, 142, 35, 17],
+   "foot": [22, 17],
+   "fixed": true,
+   "on": "maru_desk",
+   "from": "approved"
+  },
+  {
+   "id": "candle",
+   "name": "Candle in its dish",
+   "at": [166, 125],
+   "frame": [167, 126, 16, 19],
+   "foot": [6, 19],
+   "fixed": true,
+   "on": "maru_desk",
+   "from": "approved"
+  },
+  {
+   "id": "water_bucket",
+   "name": "Water bucket",
+   "at": [190, 157],
+   "frame": [129, 385, 26, 30],
+   "foot": [12, 30],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "stool",
+   "name": "Stool",
+   "at": [133, 188],
+   "frame": [29, 385, 30, 34],
+   "foot": [14, 34],
+   "fixed": false,
+   "from": "approved"
+  },
+  {
+   "id": "slippers",
+   "name": "Pair of slippers",
+   "at": [53, 246],
+   "frame": [54, 247, 23, 14],
+   "foot": [8, 14],
+   "fixed": true,
+   "on": "house_bed",
+   "from": "approved"
+  },
+  {
+   "id": "cloth_under_bed",
+   "name": "Folded cloth",
+   "at": [25, 246],
+   "frame": [26, 247, 26, 12],
+   "foot": [12, 12],
+   "fixed": true,
+   "on": "house_bed",
+   "from": "approved"
+  },
+  {
+   "id": "house_bed",
+   "name": "Bed with its blanket and pillow",
+   "at": [13, 126],
+   "frame": [14, 127, 79, 131],
+   "foot": [38, 131],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "linen_chest",
+   "name": "Open chest with cloth",
+   "at": [15, 274],
+   "frame": [746, 19, 37, 27],
+   "foot": [19, 27],
+   "fixed": true,
+   "on": "stair_rail",
+   "from": "approved"
+  },
+  {
+   "id": "stair_rail",
+   "name": "Stair rail",
+   "at": [13, 256],
+   "frame": [744, 1, 126, 93],
+   "foot": [17, 93],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "maru_desk",
+   "name": "Maru's desk",
+   "at": [108, 136],
+   "frame": [109, 137, 81, 66],
+   "foot": [39, 66],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "maru_map",
+   "name": "Maru's wall map",
+   "at": [31, 52],
+   "frame": [32, 53, 61, 66],
+   "foot": [30, 66],
+   "fixed": true,
+   "from": "approved"
+  },
+  {
+   "id": "candle:low_wall",
+   "name": "Candle in its dish",
+   "at": [472, 286],
+   "frame": [995, 8, 16, 19],
+   "foot": [6, 19],
+   "fixed": true,
+   "on": "low_wall_front",
+   "from": "approved"
+  }
+ ]
+}

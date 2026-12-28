@@ -17,9 +17,9 @@ export const LIFT = 1 - OVERCAST;
 /** The blur (canvas px) the shadow's edge has in a clear sky, and under an overcast one: the edge widens as the sun goes (a shadow in a diffuse light has no hard edge). */
 export const EDGE_BLUR = { clear: 1.8, overcast: 4.5 } as const;
 
-/** The weather's share of the sun: 1 in a clear sky, OVERCAST under cloud (the day's look, rain.ts skyLook `overcast`). */
-export function weatherStrength(overcast: boolean): number {
-  return overcast ? OVERCAST : 1;
+/** Whether the sun is behind the weather, from the air's share of direct sun (air.ts `light`): what takes only a yes or a no reads it here. Half-way between the floor and the whole sun. */
+export function isOvercast(light: number): boolean {
+  return light < (1 + OVERCAST) / 2;
 }
 
 /** How much of its full shade a patch's alpha (0 to CLOUD_ALPHA, the baked ink) is, at the sun's cloud strength (painted-cloud-shade.ts shadeStrength of the hour), 0 to 1. */
@@ -33,7 +33,7 @@ export function sunStrength(weather: number, cloud: number): number {
   return weather * (1 - LIFT * Math.min(1, Math.max(0, cloud)));
 }
 
-/** The edge blur of the cast shadows under a weather (canvas px). */
-export function edgeBlur(overcast: boolean): number {
-  return overcast ? EDGE_BLUR.overcast : EDGE_BLUR.clear;
+/** The edge blur of the cast shadows under the air's share of direct sun (canvas px). */
+export function edgeBlur(light: number): number {
+  return isOvercast(light) ? EDGE_BLUR.overcast : EDGE_BLUR.clear;
 }

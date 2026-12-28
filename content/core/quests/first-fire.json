@@ -11,7 +11,8 @@
     "steps": [
       {
         "kind": "build",
-        "camp": "core/campfire"
+        "camp": "core/campfire",
+        "where": "in the clearing south of the bridge road, by the two carved posts"
       }
     ],
     "reward": {

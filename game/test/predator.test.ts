@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type Hazard, hazardsOf, nightEnds, nightFalls, predatorAt, windowOpen } from '@game/kernel';
-import { denMarks, predatorSpriteAt, wolfDrawnAt } from '../src/predator';
+import { denFacing, denMarks, predatorSpriteAt, wolfDrawnAt } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const STEP = 5;
@@ -93,5 +93,14 @@ describe('the wolf by day', () => {
     expect(paws.length).toBeGreaterThan(0);
     for (const p of paws) expect(wolf.round!.some((t) => t[0] === p.at[0] && t[1] === p.at[1])).toBe(true);
     expect(denMarks(rules.find((r) => !r.round)!).paws).toEqual([]);
+  });
+
+  test('a den with no facing starts left, and one with a facing starts as written', () => {
+    expect(denFacing({})).toBe('left');
+    for (const dir of ['left', 'right', 'up', 'down'] as const) expect(denFacing({ facing: dir })).toBe(dir);
+    // on the map: the camp wolf looks east, clear of the oak's trunk beside it, and the ruins wolf as its still was drawn
+    const den = (id: string) => denFacing(b.map.props.find((p) => p.id === id)!.hazard!);
+    expect(den('core/camp-wolf')).toBe('right');
+    expect(den('core/ruins-wolf')).toBe('left');
   });
 });

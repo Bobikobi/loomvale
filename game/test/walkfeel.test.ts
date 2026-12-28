@@ -5,9 +5,14 @@
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { type Gait, noiseRadius } from '@game/kernel';
+
+import { hasCalmWalk } from '../src/clips';
+import { calmWalkDrawn } from '../src/figure-base';
 import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, WALK_TOGGLE_KEY, stickFrom } from '../src/input';
-import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
-import { ART_PX, Walker } from '../src/walking';
+import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_DOWN_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode, walkPaceOf } from '../src/walkfeel';
+import type { GameSession } from '../src/session-surface';
+import { ART_PX, Walker, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 // the kernel's step times at the light load, the player's band while the bag is near empty: the walk and the run (gaitStepMs)
@@ -120,35 +125,50 @@ describe('the speed ramps', () => {
     expect(r.step([1, 0], WALK * 0.5, FRAME, WALK)).toBeGreaterThanOrEqual(WALK * 0.5);
   });
 
-  test('it stops within RAMP_DOWN_MS from any pace, keeping its way until then', () => {
-    const r = new SpeedRamp();
-    r.step([0, 1], RUN, 1000, WALK);
-    expect(r.speed).toBe(RUN);
-    let t = 0;
-    while (r.speed > 0) {
-      r.step([0, 0], 0, 1, WALK);
-      t += 1;
-      if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
-    }
-    expect(t).toBeLessThanOrEqual(RAMP_DOWN_MS + 1);
-    expect(t).toBeGreaterThanOrEqual(RAMP_DOWN_MS - 1);
-    expect(r.dir).toEqual([0, 0]);
-  });
-
-  test('a stop is 100 to 150 ms whatever the pace', () => {
-    expect(RAMP_DOWN_MS).toBeGreaterThanOrEqual(100);
-    expect(RAMP_DOWN_MS).toBeLessThanOrEqual(150);
-    for (const pace of [WALK * 0.5, WALK, RUN]) {
+  test('it stops within RAMP_DOWN_MS from the walk pace and under it, within RUN_DOWN_MS from a run, keeping its way until then', () => {
+    for (const [pace, ms] of [[WALK * 0.5, RAMP_DOWN_MS], [WALK, RAMP_DOWN_MS], [RUN, RUN_DOWN_MS]] as const) {
       const r = new SpeedRamp();
-      r.step([1, 0], pace, 1000, WALK);
+      r.step([0, 1], pace, 1000, WALK);
+      expect(r.speed).toBe(pace);
       let t = 0;
       while (r.speed > 0) {
         r.step([0, 0], 0, 1, WALK);
         t += 1;
+        if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
       }
-      expect(t).toBeGreaterThanOrEqual(100);
-      expect(t).toBeLessThanOrEqual(150);
+      expect(t).toBeLessThanOrEqual(ms + 1);
+      expect(t).toBeGreaterThanOrEqual(ms - 1);
+      expect(r.dir).toEqual([0, 0]);
     }
+  });
+
+  /** Frames from the release to rest, at a frame rate. */
+  const frames = (r: SpeedRamp, fps: number): number => {
+    let n = 0;
+    while (r.speed > 0) {
+      r.step([0, 0], 0, 1000 / fps, WALK);
+      n += 1;
+    }
+    return n;
+  };
+
+  test('on the screen a stop is 100 to 150 ms whatever the pace: a run 100, every other gait 133', () => {
+    for (const fps of [30, 60]) {
+      for (const [pace, ms] of [[WALK * 0.5, 133], [WALK, 133], [RUN, 100]] as const) {
+        const r = new SpeedRamp();
+        r.step([1, 0], pace, 1000, WALK);
+        expect(Math.round((frames(r, fps) * 1000) / fps)).toBe(ms);
+      }
+    }
+  });
+
+  test('a walk that came down from a run stops as any walk does', () => {
+    const r = new SpeedRamp();
+    r.step([1, 0], RUN, 1000, WALK);
+    for (let t = 0; t < 500; t += 1000 / 60) r.step([1, 0], WALK, 1000 / 60, WALK);
+    expect(r.speed).toBe(WALK);
+    expect(frames(r, 60)).toBe(8);
+    expect(r.fallMs).toBe(RAMP_DOWN_MS);
   });
 
   test('reset stops the body at once', () => {
@@ -216,13 +236,93 @@ describe('the speed ramps', () => {
     }
   });
 
-  test('the stop runs over RAMP_DOWN_MS: it glides half the pace times that, under 0.4 tile from a run and 0.2 from a walk', () => {
+  test('the stop glides half the pace times its fall, under 0.4 tile from a run and 0.2 from a walk', () => {
     const run = play(1, 1500).glide;
     const walk = play(0.5, 1500).glide;
     expect(run).toBeLessThan(0.4);
     expect(run).toBeGreaterThan(0.2);
     expect(walk).toBeLessThan(0.2);
     expect(walk).toBeGreaterThan(0.08);
+  });
+});
+
+describe('a stop is taken in the gait it ends', () => {
+  const FRAME = 1000 / 60;
+  const PACE_MS: Record<Gait, number> = { walk: WALK_MS, run: RUN_MS, slow_walk: SLOW_MS, sneak: SNEAK_MS };
+  const pxPerS = (stepMs: number) => (ART_PX * 1000) / stepMs;
+
+  /** Asks held for a time and then let go, on open ground, as the scene walks them. `kept` false is the rule before: nothing pushed is a walk. */
+  function stop(asks: readonly { gait: Gait; ms: number }[], kept: boolean) {
+    const walker = new Walker();
+    walker.place([10, 10]);
+    const ramp = new SpeedRamp();
+    const heard: { tile: number; gait: Gait }[] = [];
+    const frame = (dir: readonly [number, number], asked: Gait): Gait => {
+      const label = kept ? ramp.gaitFor(dir, asked) : asked;
+      const speed = ramp.step(dir, dir[0] === 0 ? 0 : pxPerS(PACE_MS[label]), FRAME, pxPerS(WALK_MS));
+      const gait = reportedGait(label, speed, pxPerS(WALK_MS), pxPerS(SLOW_MS), pxPerS(SNEAK_MS));
+      if (dir[0] !== 0) ramp.walked(gait);
+      for (const tile of walker.frame(ramp.dir, FRAME, speed > 0 ? pxPerS(1) / speed : PACE_MS[gait], () => true)) heard.push({ tile: tile[0], gait });
+      return gait;
+    };
+    for (const { gait, ms } of asks) for (let t = 0; t < ms; t += FRAME) frame([1, 0], gait);
+    const at = walker.x;
+    const landed = heard.length;
+    const gaits: Gait[] = [];
+    while (ramp.speed > 0) {
+      const gait = frame([0, 0], 'walk');
+      if (ramp.speed > 0) gaits.push(gait);
+    }
+    return { gaits, ms: Math.round((gaits.length + 1) * FRAME), px: walker.x - at, heard: heard.slice(landed) };
+  }
+
+  test('a slow walk and a sneak come to rest in themselves; the distance and the time are those of before', () => {
+    // art px and ms at 60 fps, measured on the rule before (8 frames); a tile is 64 art px
+    for (const [gait, px, ms] of [['slow_walk', 6.38, 133], ['sneak', 4.56, 133]] as const) {
+      const before = stop([{ gait, ms: 1000 }], false);
+      const after = stop([{ gait, ms: 1000 }], true);
+      expect(new Set(before.gaits)).toEqual(new Set(['walk']));
+      expect(new Set(after.gaits)).toEqual(new Set([gait]));
+      expect(after.px).toBe(before.px);
+      expect(after.ms).toBe(before.ms);
+      expect(after.px).toBeCloseTo(px, 2);
+      expect(after.ms).toBe(ms);
+    }
+  });
+
+  test('a walk and a run end as they did, also when the thumb slides back through the gentler bands', () => {
+    const asks: { gait: Gait; ms: number }[][] = [
+      [{ gait: 'walk', ms: 1000 }],
+      [{ gait: 'run', ms: 1000 }],
+      [{ gait: 'run', ms: 1000 }, { gait: 'walk', ms: 17 }, { gait: 'slow_walk', ms: 17 }],
+    ];
+    for (const a of asks) expect(stop(a, true)).toEqual(stop(a, false));
+    expect(stop(asks[1]!, true).gaits.at(-1)).toBe('walk');
+  });
+
+  test('a tile entered while a sneak ends is heard as a sneak: the kernel gets the gait the picture shows', () => {
+    // a hold whose glide crosses into the next tile: the first such length, a frame at a time
+    let ms = 300;
+    while (stop([{ gait: 'sneak', ms }], true).heard.length === 0 && ms < 2000) ms += FRAME;
+    const [tile] = stop([{ gait: 'sneak', ms }], true).heard;
+    const [old] = stop([{ gait: 'sneak', ms }], false).heard;
+    expect(tile).toEqual({ tile: old!.tile, gait: 'sneak' });
+    expect(old!.gait).toBe('walk');
+    const told: (Gait | undefined)[] = [];
+    const session = { bundle: { params: { fire: { touch_full_ms: 0 } } }, state: { tick: 0, player: {} }, tick: 0, pos: [10, 10], report: (_at: unknown, _again: unknown, gait?: Gait) => told.push(gait) };
+    landStep(session as unknown as GameSession, [tile!.tile, 10], tile!.gait);
+    expect(told).toEqual(['sneak']);
+    expect(noiseRadius(loadBundle(), 'sneak')).toBeLessThan(noiseRadius(loadBundle(), 'walk'));
+  });
+
+  test('a stop that is cut short (a window, a fall) keeps nothing: the next step asks afresh', () => {
+    const r = new SpeedRamp();
+    r.step([1, 0], pxPerS(SNEAK_MS), 1000, pxPerS(WALK_MS));
+    r.walked('sneak');
+    expect(r.gaitFor([0, 0], 'walk')).toBe('sneak');
+    expect(r.gaitFor([0, 1], 'run')).toBe('run');
+    r.reset();
+    expect(r.gaitFor([0, 0], 'walk')).toBe('walk');
   });
 });
 
@@ -312,6 +412,23 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask()).toEqual({ dir: [0, 0], share: 0, gait: 'walk' });
   });
 
+  test('a slider in focus keeps the arrows and gives the game every other key', () => {
+    const on = new Map<string, (e: unknown) => void>();
+    vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
+    vi.stubGlobal('document', { activeElement: null, querySelector: () => null, querySelectorAll: () => [] });
+    const c = new Controls('standard');
+    const pressed: string[] = [];
+    c.onButton((button) => void pressed.push(button));
+    const press = (code: string, type: string) =>
+      on.get('keydown')!({ code, target: { tagName: 'INPUT', type }, ctrlKey: false, metaKey: false, altKey: false, repeat: false, preventDefault: () => undefined });
+    press('ArrowRight', 'range');
+    expect(c.ask().dir).toEqual([0, 0]);
+    press('Escape', 'range');
+    expect(pressed).toEqual(['esc']);
+    press('Escape', 'text');
+    expect(pressed).toEqual(['esc']);
+  });
+
   test('T toggles slow keyboard walking, with Shift and sneak taking priority', () => {
     const on = new Map<string, (e: unknown) => void>();
     vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
@@ -333,6 +450,152 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask().gait).toBe('slow_walk');
     on.get('keydown')!(toggle);
     expect(c.ask().gait).toBe('walk');
+  });
+});
+
+describe('the calm way: the walk is what she does by herself', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function hands(mode: 'standard' | 'old' = 'standard') {
+    const on = new Map<string, (e: unknown) => void>();
+    vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
+    const c = new Controls(mode);
+    const key = (type: 'keydown' | 'keyup', code: string) => on.get(type)!({ code, target: null, ctrlKey: false, metaKey: false, altKey: false, repeat: false, preventDefault: () => undefined });
+    return { c, key };
+  }
+
+  test('the address names the pace, else the setting does', () => {
+    expect(walkPaceOf('', 'calm')).toBe('calm');
+    expect(walkPaceOf('?pace=brisk', 'calm')).toBe('brisk');
+    expect(walkPaceOf('?debug&pace=calm', 'brisk')).toBe('calm');
+    expect(walkPaceOf('?pace=fast', 'brisk')).toBe('brisk');
+  });
+
+  test('a direction alone is the slow walk, Shift the normal pace, and the walk key gives the brisk way with its run', () => {
+    const { c, key } = hands();
+    c.setWalkPace('calm');
+    key('keydown', 'ArrowRight');
+    expect(c.ask()).toEqual({ dir: [1, 0], share: 1, gait: 'slow_walk' });
+    key('keydown', 'ShiftLeft');
+    expect(c.ask().gait).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    expect(c.ask().gait).toBe('slow_walk');
+    key('keydown', `Key${WALK_TOGGLE_KEY}`);
+    expect(c.ask().gait).toBe('walk');
+    key('keydown', 'ShiftLeft');
+    expect(c.ask().gait).toBe('run');
+    c.setSneak(true);
+    expect(c.ask().gait).toBe('sneak');
+  });
+
+  test('the stick fills the slow walk up to the full push, which is the normal pace and holds down to RUN_LEAVE', () => {
+    const { c } = hands();
+    c.setWalkPace('calm');
+    const at = (length: number) => { c.setStick([length, 0]); return c.ask(); };
+    expect(at(WALK_ENTER / 2)).toEqual({ dir: [1, 0], share: 0.5, gait: 'slow_walk' });
+    expect(at(RUN_ENTER - 0.01)).toEqual({ dir: [1, 0], share: 1, gait: 'slow_walk' });
+    expect(at(1)).toEqual({ dir: [1, 0], share: 1, gait: 'walk' });
+    expect(at(RUN_LEAVE + 0.01).gait).toBe('walk');
+    expect(at(RUN_LEAVE - 0.01).gait).toBe('slow_walk');
+  });
+
+  test('while a wolf hunts her Shift and the full push are the run, and the direction alone stays the walk', () => {
+    const { c, key } = hands();
+    c.setWalkPace('calm');
+    let hunted = true;
+    c.setHunted(() => hunted);
+    key('keydown', 'ArrowRight');
+    expect(c.ask().gait).toBe('slow_walk');
+    key('keydown', 'ShiftLeft');
+    expect(c.ask().gait).toBe('run');
+    hunted = false;
+    expect(c.ask().gait).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    c.setStick([1, 0]);
+    expect(c.ask().gait).toBe('walk');
+    hunted = true;
+    expect(c.ask().gait).toBe('run');
+  });
+
+  test('the brisk setting, a page with no choice, a figure with no calm walk and ?walk=old go as before', () => {
+    for (const set of [(c: Controls) => c.setWalkPace('brisk'), () => undefined, (c: Controls) => { c.setWalkPace('calm'); c.setCalmDrawn(() => false); }]) {
+      const { c, key } = hands();
+      set(c);
+      key('keydown', 'ArrowRight');
+      expect(c.ask().gait).toBe('walk');
+      key('keydown', 'ShiftLeft');
+      expect(c.ask().gait).toBe('run');
+      key('keyup', 'ShiftLeft');
+      key('keydown', `Key${WALK_TOGGLE_KEY}`);
+      expect(c.ask().gait).toBe('slow_walk');
+      c.setStick([0.5, 0]);
+      expect(c.ask().gait).toBe('walk');
+    }
+    const { c, key } = hands('old');
+    c.setWalkPace('calm');
+    key('keydown', 'ArrowRight');
+    expect(c.gait(0)).toBe('walk');
+  });
+
+  test('indoors she walks calmly until asked to hurry, and never runs', () => {
+    const { c, key } = hands();
+    key('keydown', 'ArrowRight');
+    key('keydown', 'ShiftLeft');
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'walk' });
+    c.setWalkPace('calm');
+    expect(c.roomWalk().gait).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'slow_walk' });
+    expect(c.doorGait()).toBe('slow_walk');
+    // the stick fills the walk as it does outside, and the sneak toggle does not hold back a full push
+    c.setSneak(true);
+    c.setStick([0.5, 0]);
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'slow_walk' });
+    c.setStick([0.2, 0]);
+    expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'slow_walk' });
+    c.setStick([1, 0]);
+    expect(c.roomWalk().gait).toBe('walk');
+    // a thumb lifted ends the hurry: the next push below the edge is calm again
+    c.setStick(null);
+    c.roomWalk();
+    c.setStick([0.75, 0]);
+    expect(c.roomWalk().gait).toBe('slow_walk');
+    c.setWalkPace('brisk');
+    c.setStick([0.5, 0]);
+    expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'walk' });
+  });
+
+  test('through a door she goes at the pace of the room behind it, hurried when she came hurrying', () => {
+    const { c, key } = hands();
+    c.setWalkPace('calm');
+    key('keydown', 'ArrowUp');
+    expect(c.doorGait()).toBe('slow_walk');
+    key('keydown', 'ShiftLeft');
+    expect(c.doorGait()).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    c.setStick([0, -1]);
+    c.ask();
+    expect(c.doorGait()).toBe('walk');
+    c.setStick(null);
+    c.ask();
+    // the brisk way, and a figure with no calm walk: the walk key's slow walk stays outside, as the room's walk does
+    c.setWalkPace('brisk');
+    key('keydown', `Key${WALK_TOGGLE_KEY}`);
+    expect(c.ask().gait).toBe('slow_walk');
+    expect(c.doorGait()).toBe('walk');
+    expect(c.roomWalk().gait).toBe('walk');
+  });
+
+  test('only a race with the slow walk drawn from every side has the calm walk', () => {
+    const { sprites } = loadBundle();
+    expect(['core/human', 'core/elf', 'core/skeleton'].map((race) => hasCalmWalk(sprites, race))).toEqual([true, false, false]);
+  });
+
+  test('the other look of the race, drawn on its own sheets, goes the brisk way', () => {
+    const b = loadBundle();
+    const state = (race: string, look: number) => ({ player: { race, look, worn: {}, restored: [], bag: {}, attrs: {} } }) as unknown as Parameters<typeof calmWalkDrawn>[1];
+    expect(b.races['core/human']!.sprite_alt).toBeTruthy();
+    expect([state('core/human', 0), state('core/human', 1), state('core/elf', 0)].map((s) => calmWalkDrawn(b, s, ''))).toEqual([true, false, false]);
   });
 });
 

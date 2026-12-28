@@ -15,7 +15,6 @@
     "active_ms": 4000,
     "passable": true,
     "sign": "Bridge",
-    "mist": 14,
     "stone": {
       "names": ["Odile", "Bram", "Sunniva", "Hale", "Ketil", "Ivo"],
       "default_name": "Wanderer",

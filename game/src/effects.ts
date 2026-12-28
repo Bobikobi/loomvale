@@ -1,6 +1,6 @@
 /**
- * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on a
- * bite or a critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
+ * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on the
+ * player's critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
  * Foundry (CC0 1.0, Pixel VFX Studio), laid at the rich scale, 64 art pixels to a tile; `game/public/fx/pvfx/SOURCE.md` names where
  * each came from.
  *
@@ -43,6 +43,14 @@ export const EFFECTS: Readonly<Record<EffectId, EffectDef>> = {
   'landing-dust': sheet('landing-dust', [88, 46], 12, 8, 70, false, [44, 40]),
   campfire: sheet('campfire', [40, 56], 12, 8, 75, true, [20, 50]),
 };
+
+/**
+ * The camp fire's frame is one picture: the flame standing in its logs. A fire answers a fed log, the wind and the rain by a scale and a lean of the flame (fire-answer.ts),
+ * and the wood does not swell or tilt with it: from `row` down (frame rows, the top of the log pile) the logs are drawn apart at the frame's own size and level, and the flame
+ * part, the rows above, is scaled and turned about that line. `seam` rows of the flame part's bottom are drawn under the logs as well, so no crack opens between the two
+ * at a scale that is not a whole number of screen pixels. A lean is a bend of `bands` level bands of the flame part, rooted in the logs (flame-bend.ts), not a turn.
+ */
+export const CAMPFIRE_SPLIT = { row: 40, seam: 1, bands: 10 } as const;
 
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 
@@ -87,29 +95,15 @@ export interface Spawn {
 }
 
 /**
- * The effects a batch of the kernel's events starts:
- * - `hit` by the player: a spark on the struck foe's tile, a starburst when the blow is critical;
- * - `hit` by a foe, and `hurt` by a predator (the chase's bite): a starburst on the player's tile, the bite landing.
- * A fight's bite and the chase's bite that fall in one batch on one tile show once. A miss, a guard and a dodge play nothing.
- * The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
+ * The effects a batch of the kernel's events starts: a `hit` by the player sparks on the struck foe's tile, and bursts there when the blow is critical.
+ * A bite (a foe's `hit`, a predator's `hurt`) plays no effect of this layer: her body and the screen's edge say it. A miss, a guard and a dodge play
+ * nothing. The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
  * (`landingDust`).
  */
-export function spawnsOf(events: readonly GameEvent[], player: readonly [number, number]): Spawn[] {
+export function spawnsOf(events: readonly GameEvent[]): Spawn[] {
   const out: Spawn[] = [];
-  const bitten = new Set<string>();
-  const add = (id: EffectId, tile: readonly [number, number]): void => {
-    if (id === 'crit-hit') {
-      const k = `${tile[0]},${tile[1]}`;
-      if (bitten.has(k)) return;
-      bitten.add(k);
-    }
-    out.push({ id, tile: [tile[0], tile[1]] });
-  };
   for (const e of events) {
-    if (e.e === 'hit') {
-      if (e.striker.side === 'player') add(e.kind === 'critical' ? 'crit-hit' : 'hit-spark', e.at);
-      else add('crit-hit', e.at);
-    } else if (e.e === 'hurt' && e.by === 'predator') add('crit-hit', player);
+    if (e.e === 'hit' && e.striker.side === 'player') out.push({ id: e.kind === 'critical' ? 'crit-hit' : 'hit-spark', tile: [e.at[0], e.at[1]] });
   }
   return out;
 }
@@ -130,6 +124,12 @@ export const LAY: Readonly<Record<EffectId, readonly [number, number]>> = {
   campfire: [0.5, 1],
 };
 
+/**
+ * The same on a painted land. The figure's soles are drawn 1.2 tiles under her tile's top there and she stands 0.6 of a tile tall, so at the pixel world's spots the dust rose at
+ * her chest and a blow burst over her head: the dust lies at the soles, a blow at the middle of the body.
+ */
+export const LAY_PAINTED: typeof LAY = { ...LAY, 'hit-spark': [0.5, 0.9], 'crit-hit': [0.5, 0.9], 'landing-dust': [0.5, 1.2] };
+
 // ------------------------------------------------------------ moments: the code-drawn effects (VALLEY_EFFECTS.md)
 
 /** The scene's own pixel textures a burst may throw (world.ts `makeFx`): no picture beyond them. */
@@ -137,9 +137,11 @@ export type BurstTexture = 'fx-dust' | 'fx-spark' | 'fx-chip' | 'fx-leaf' | 'fx-
 
 /**
  * How a burst's bits fly: `fan` up and out and falling back (the work's chips), `ground` low and sideways along the ground (a stone
- * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts.
+ * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts, `part`
+ * together at first and then drifting apart (a few motes that must read as one thing), in gold; `part-pale` the same in the motes' own white;
+ * `rise-lit` is `rise` over the light a new level lays by day (effect-layer.ts `moment`): no part names it.
  */
-export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step';
+export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part' | 'part-pale' | 'rise-lit';
 
 /**
  * One part of a moment, laid on the moment's spot:
@@ -167,6 +169,10 @@ export type MomentId =
   | 'tool-broke'
   | 'level'
   | 'quest-done'
+  | 'node-learned'
+  | 'point-placed'
+  | 'dress-fine'
+  | 'dress-true'
   | 'fire-out'
   | 'safe'
   | 'hurt'
@@ -208,6 +214,13 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   level: { parts: [{ fx: 'light', scale: 2.5, up: 12 }, burst('fx-spark', 10, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
   // a quest done: a softer light and sparks
   'quest-done': { parts: [{ fx: 'light', scale: 2, up: 12 }, burst('fx-spark', 8, 'rise', 10)], danger: false },
+  // a node of the tree learned: under a level's, no light
+  'node-learned': { parts: [burst('fx-spark', 4, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
+  // a point placed on an attribute: four motes that leave from one place over the head, the smallest of the three
+  'point-placed': { parts: [burst('fx-mote', 4, 'part', 11)], danger: false },
+  // an animal dressed whole at a fine grade, and at a true one: motes that leave together from where it lay, and sparks for the best
+  'dress-fine': { parts: [burst('fx-mote', 4, 'part-pale', 6)], danger: false },
+  'dress-true': { parts: [burst('fx-spark', 3, 'part-pale', 6), burst('fx-mote', 5, 'part-pale', 6)], danger: false },
   // a fire goes out: a little smoke from the hearth
   'fire-out': { parts: [burst('fx-smoke', 7, 'rise', 4)], danger: false },
   // a hunt ends in a safe place: a small light, a breath out
@@ -228,13 +241,23 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   'game-miss': { parts: [ground(4, 'step')], danger: false },
 };
 
+/** What is earned inside a window, the largest first: it is laid when the window closes, and one closing lays one burst, the largest kind. */
+export const EARNED = ['node-learned', 'point-placed'] as const satisfies readonly MomentId[];
+export type Earned = (typeof EARNED)[number];
+export const isEarned = (id: MomentId): id is Earned => (EARNED as readonly MomentId[]).includes(id);
+/** The larger of what already waits and what was just earned. */
+export const largerEarned = (waits: Earned | undefined, now: Earned): Earned => (waits !== undefined && EARNED.indexOf(waits) < EARNED.indexOf(now) ? waits : now);
+
 export const MOMENT_IDS = Object.keys(MOMENTS) as MomentId[];
 
 /** Where a moment is laid: on the player, on a tile, on a fire (its hearth), or on a foe's figure (its tile when it is not drawn). */
 export type MomentAt =
   | { on: 'player' }
-  | { on: 'tile'; tile: readonly [number, number] }
+  /** `off`: how far from the tile's middle, in tiles, for a body that stands off it */
+  | { on: 'tile'; tile: readonly [number, number]; off?: readonly [number, number] }
   | { on: 'fire'; id: string }
+  /** where the animal just dressed whole lay (the event names no tile; the scene still has its picture) */
+  | { on: 'carcass' }
   | { on: 'foe'; id: string; tile: readonly [number, number] };
 
 export interface MomentSpawn {
@@ -246,7 +269,7 @@ export interface MomentSpawn {
 
 /**
  * The moments a batch of the kernel's events starts. A stone lifted, set down or pushed (`lift`, `setdown`, `push`); food eaten; a
- * tool broken; a level; a quest done; a fire out; a hunt ended in a safe place; a hurt of the player's body (`hurt`, or a foe's
+ * tool broken; a level; a quest done; a node learned and a point placed; an animal dressed at a fine or a true grade; a fire out; a hunt ended in a safe place; a hurt of the player's body (`hurt`, or a foe's
  * `hit`), once a batch; a foe's body hit by the player; a blow dodged or guarded; a foe fallen. The jump's takeoff and landing and
  * the fish's catch are the scene's (they happen later than they are told, as the landing dust does), and so are a stone's strike on small game and its miss beside it (`game-hit`, `game-miss`, #923): laid where the animal stood when the stone comes down.
  */
@@ -283,6 +306,16 @@ export function momentsOf(events: readonly GameEvent[]): MomentSpawn[] {
         break;
       case 'quest':
         if (e.state === 'done') add({ id: 'quest-done', at: { on: 'player' } }, 'quest');
+        break;
+      case 'node':
+        add({ id: 'node-learned', at: { on: 'player' } }, 'node');
+        break;
+      case 'attr':
+        add({ id: 'point-placed', at: { on: 'player' } }, 'point');
+        break;
+      case 'dress':
+        // the last part gives the goods at their grade; a plain one is its toast alone
+        if (e.left === 0 && e.grade >= 2) add({ id: e.grade >= 3 ? 'dress-true' : 'dress-fine', at: { on: 'carcass' } }, 'dress');
         break;
       case 'fire_out':
         add({ id: 'fire-out', at: { on: 'fire', id: e.id } }, `fire:${e.id}`);
@@ -324,6 +357,9 @@ export const BURST_FLIGHT: Readonly<Record<BurstStyle, { lifespan: [number, numb
   fan: { lifespan: [300, 600], speed: [14, 42], angle: [200, 340], gravityY: 70, scaleEnd: 0.6 },
   ground: { lifespan: [220, 420], speed: [10, 26], angle: [185, 355], gravityY: 40, scaleEnd: 0.6 },
   rise: { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
+  'rise-lit': { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
+  part: { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
+  'part-pale': { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
   // the walk's own puff, as world.ts `puffAt` threw it before
   step: { lifespan: [240, 400], speed: [5, 12], angle: [230, 310], gravityY: 0, scaleEnd: 1 },
 };

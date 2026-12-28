@@ -48,8 +48,8 @@ Each area has an owner, listed in [.github/CODEOWNERS](../../.github/CODEOWNERS)
 | Creator tools | `mcp/` | Read-only, no token, no GitHub. The package major equals the content format. |
 | Hub data | `tools/src/hub/`, `schema/src/hub.ts` | Every number computed from a named source; a missing source leaves its section empty. |
 | Design | `design/` | Palette colours only; the frame is the signature; a change comes with criteria. |
-| Team docs | `docs/team/` | Decisions land in `DECISIONS.md` the same day. |
-| Rules of play | `docs/design/GAME_RULES.md`, `tools/src/play.ts` | The owner's page. A request that collides with a rule stops and goes to him in plain words; a rule changes only by his word, written in `DECISIONS.md` the same day. |
+| Team docs | `docs/team/` | Decisions land in `decisions/` the same day. |
+| Rules of play | `docs/design/GAME_RULES.md`, `tools/src/play.ts` | The owner's page. A request that collides with a rule stops and goes to him in plain words; a rule changes only by his word, written in `decisions/` the same day. |
 
 ## A pull request
 
@@ -73,8 +73,8 @@ The session that made a pull request merges it into `develop` once the owner has
 
 ## Releasing
 
-1. `develop` is green, and the owner has played its preview. The release's prep pull request into `develop` bumps `kernel/package.json`, writes the CHANGELOG entry and reruns `pnpm credits` and `pnpm board --base origin/develop`: `main` takes no direct pushes, so no bot writes CREDITS.md there.
-2. The lead asks the owner for a yes, checks that the repository setting "automatically delete head branches" is off (`gh api repos/Bobikobi/GAME --jq .delete_branch_on_merge` prints `false`; on 31.10.2026 it was on, and the v0.1.11 merge deleted `develop`, closed four pull requests and retargeted thirteen to `main`), then merges `develop` into `main` with a merge commit.
+1. `develop` is green, and the owner has played its preview. The release's prep pull request into `develop` bumps `kernel/package.json`, writes the CHANGELOG entry, reruns `pnpm credits` and `pnpm board --base origin/develop`, and folds the new decisions into `DECISIONS.md` with `pnpm decisions:fold`: `main` takes no direct pushes, so no bot writes CREDITS.md there.
+2. The lead asks the owner for a yes, checks that the repository setting "automatically delete head branches" is off (`gh api repos/Bobikobi/loomvale --jq .delete_branch_on_merge` prints `false`; on 31.10.2026 it was on, and the v0.1.11 merge deleted `develop`, closed four pull requests and retargeted thirteen to `main`), then merges `develop` into `main` with a merge commit.
 3. Vercel deploys `main`. The lead opens the live game and checks the opening. When the day's deployment quota is spent (the Hobby plan allows 100 a day, counted over the last 24 hours, skipped builds included) the deploy goes from a checkout of `main` with `vercel --prod --build-env VERCEL_GIT_COMMIT_SHA=<the merge's full sha>`; without that variable `pnpm hub:data` fails inside the build. `vercel inspect loomvale.vercel.app` proves which deployment the alias serves.
 4. The release gets a tag, `v0.<stage>.<n>`, and a short note of what players will notice.
 
@@ -82,7 +82,7 @@ To roll back, promote the previous production deployment in Vercel, then revert 
 
 ## Decisions
 
-[DECISIONS.md](../../DECISIONS.md) is the team's memory. Read it before you choose an approach. Add an entry when you make a real design choice, abandon an approach, or find that something reported as working is broken. An abandoned branch gets a tag `attempt/<yyyy-mm>-<topic>` before it is deleted, and the entry points to it.
+[DECISIONS.md](../../DECISIONS.md), with the newest entries in `decisions/`, is the team's memory. Read both before you choose an approach. Add an entry, a file of its own ([ONBOARDING.md](ONBOARDING.md)), when you make a real design choice, abandon an approach, or find that something reported as working is broken. An abandoned branch gets a tag `attempt/<yyyy-mm>-<topic>` before it is deleted, and the entry points to it.
 
 ## Secrets
 

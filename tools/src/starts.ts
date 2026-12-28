@@ -173,6 +173,9 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
     if (isWood(b, r.output) && r.tool !== 'axe') {
       err(at(r.id), 'node.tool', `${r.output} is wood, and wood comes only from felling a tree: the node needs "tool": "axe"`);
     }
+    if (r.find && isWood(b, r.find.item) && r.tool !== 'axe') {
+      err(at(r.id), 'node.find.item', `${r.find.item} is wood, and wood comes only from felling a tree: a node without "tool": "axe" never holds it`);
+    }
   }
   for (const t of Object.values(b.treasures)) {
     t.finds.forEach((f, i) => {
@@ -183,7 +186,7 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
   // a staff, a hammer and a pick are worn for what they help: no dig asks for one. On a resource node only the staff
   // stays refused: a pick or a hammer there is mined work, which check.ts checkNodeTools reads (QUARRYING 2, 16 row 1)
   for (const r of Object.values(b.resources)) {
-    if (r.tool === 'staff') err(at(r.id), 'node.tool', 'no work asks for a staff, it is worn for what it helps: a basket, an axe or a rod, or a pick, a hammer or a trowel with work: "mine"');
+    if (r.tool === 'staff') err(at(r.id), 'node.tool', 'no work asks for a staff, it is worn for what it helps: an axe or a rod, or a pick, a hammer or a trowel with work: "mine"');
   }
   for (const t of Object.values(b.treasures)) {
     if (t.tool && WORN_ONLY.has(t.tool)) err(at(t.id), 'dig.tool', `no work asks for a ${t.tool}, it is worn for what it helps: a trowel, or nothing for a find picked up by hand`);
@@ -198,7 +201,7 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
     }
     if (t.count !== 1) err(at(t.id), 'dig.count', "a wake pocket's own spot is one place: count 1");
     if (!Object.values(b.instances).some((inst) => inst.kind === 'treasure' && inst.source === t.id)) {
-      err(at(t.id), 'dig.place', `the slot ${t.place.slot} has no tile for the spot (a spot stands where x + y is even, off the path): the start would never find it`);
+      err(at(t.id), 'dig.place', `the slot ${t.place.slot} has no tile for the spot (a spot stands where x + y is even, off the path, or on the tiles the slot names): the start would never find it`);
     }
     if (t.tool && p && !p.ground.some((g) => isTool(b, g.item, t.tool!))) {
       err(at(t.id), 'dig.tool', `the spot asks for a ${t.tool}, and the wake pocket "${t.pocket}" lays none on its ground: put one on the ground, or let the find be picked up by hand`);

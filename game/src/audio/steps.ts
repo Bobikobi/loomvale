@@ -1,5 +1,7 @@
-/** Quiet, synthesized contacts for the surfaces the valley walker crosses. */
+/** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), silent until their file has come; for a caller that names no walk, contacts made by code. */
 import { findSlot, inRect, type Bundle } from '@game/kernel';
+import type { RecordedId } from './recorded';
+import type { TakePlayer } from './takes';
 
 export const STEP_VOICES = {
   stone: { gain: 0.062, seconds: 0.048, pitch: 310, cutoff: 3200, texture: 0.52, flutter: 0 },
@@ -7,9 +9,10 @@ export const STEP_VOICES = {
   grass: { gain: 0.052, seconds: 0.087, pitch: 100, cutoff: 1700, texture: 0.87, flutter: 0, soft: true },
   litter: { gain: 0.054, seconds: 0.105, pitch: 180, cutoff: 3600, texture: 0.92, flutter: 35, soft: true },
   wood: { gain: 0.060, seconds: 0.066, pitch: 205, cutoff: 1150, texture: 0.35, flutter: 0 },
+  water: { gain: 0.027, seconds: 0.115, pitch: 215, cutoff: 2150, texture: 0.82, flutter: 22, soft: true },
 } as const;
 
-type StepVoice = keyof typeof STEP_VOICES;
+export type StepVoice = keyof typeof STEP_VOICES;
 type GroundTag = Bundle['map']['legend'][string]['tag'];
 export type StepGround = Pick<Bundle, 'map' | 'restores'>;
 export interface StepPosition { x: number; y: number; walked: number }
@@ -17,7 +20,7 @@ export interface StepPosition { x: number; y: number; walked: number }
 export interface StepEmitter {
   id: string;
   race: string;
-  /** Listener-relative gain (0..1) and stereo pan (-1..1), for example from falloff and panFor. */
+  /** Listener-relative gain (0..1) and stereo pan (-1..1), by the `body` row of distance.ts. */
   level?: number;
   pan?: number;
 }
@@ -54,10 +57,15 @@ export function stepSeconds(voice: StepVoice, race = HUMAN): number {
 
 export const STEP_VOICE: Readonly<Record<GroundTag, StepVoice | 'none'>> = {
   town: 'stone', ruin: 'stone', path: 'earth', riverbank: 'earth',
-  meadow: 'grass', grove: 'litter', water: 'none', interior: 'none',
+  meadow: 'grass', grove: 'litter', water: 'water', interior: 'none',
 };
 
-const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
+/** The recording a step is heard by. */
+export const STEP_RECORDING: Readonly<Record<StepVoice, RecordedId>> = {
+  stone: 'step-stone', earth: 'step-earth', grass: 'step-grass', litter: 'step-leaves', wood: 'step-wood', water: 'step-water',
+};
+
+export const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
 
 export function stepVoiceAt({ map, restores }: StepGround, restored: readonly string[], x: number, y: number): StepVoice | 'none' {
   const ground = map.legend[map.ground[y]?.[x] ?? ''];
@@ -99,6 +107,8 @@ export function stepParams(seed: number): { pitch: number; level: number; filter
 }
 
 export const RUN_STEP_GAIN = 1.18;
+/** A sneaking step's share of the same body's walking step: almost silent. */
+export const SNEAK_STEP_LEVEL = 0.2;
 
 /** A short, damped pair of partials for the dry bone contact. */
 function boneClick(time: number, pitch: number): number {
@@ -146,11 +156,27 @@ export function renderStep(samples: Float32Array, rate: number, voice: StepVoice
   }
 }
 
+/** What a race's body makes of a recorded step: an elf's is softer, shorter and higher, a skeleton's gives way to the click of its bones. */
+export function recordedStep(voice: StepVoice, running: boolean, race = HUMAN): { gain: number; rate: number; share: number } {
+  const body = stepBody(race);
+  const soft = 'soft' in STEP_VOICES[voice];
+  const mix = (soft ? body.click?.softMix : body.click?.hardMix) ?? 0;
+  return { gain: (soft ? body.softGain : body.gain) * (1 - mix) * (running ? RUN_STEP_GAIN : 1), rate: body.pitch * (running ? 0.94 : 1), share: body.duration };
+}
+
 export function playStep(
-  context: BaseAudioContext, destination: AudioNode, voice: StepVoice, seed: number, running: boolean, at: number, body: StepEmitter,
+  context: BaseAudioContext, destination: AudioNode, voice: StepVoice, seed: number, running: boolean, at: number, body: StepEmitter, recording?: TakePlayer, bones?: TakePlayer,
 ): void {
   const level = Math.max(0, Math.min(1, body.level ?? 1));
   if (!(level > 0)) return;
+  const own = recordedStep(voice, running, body.race);
+  // a step whose recording has not come yet is silent: the made step is another sound, and a walk that opened on it was heard to change
+  if (recording) {
+    const heard = recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at });
+    // the click of a skeleton's bones is a recording too, over the ground's
+    if (heard && stepBody(body.race).click) bones?.play(destination, { gain: level * (running ? RUN_STEP_GAIN : 1), pan: body.pan, at });
+    return;
+  }
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.ceil(stepSeconds(voice, body.race) * rate), rate);
   const samples = buffer.getChannelData(0);

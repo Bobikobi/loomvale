@@ -138,7 +138,7 @@ describe('the feet stay where the wolf stands, in every view and flipped', () =>
 
 describe('where a wolf rests before a bite', () => {
   const T = 16;
-  const rests = (dx: number, dy: number, heading: [number, number] = [0, 1]) => {
+  const rests = (dx: number, dy: number, heading: [number, number] = [0, 1]): [number, number] => {
     const [px, py] = biteStand(dx, dy, 19.7, 22, T, heading);
     return [dx + px, dy + py];
   };

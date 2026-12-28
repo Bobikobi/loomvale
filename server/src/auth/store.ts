@@ -58,6 +58,8 @@ export interface AuthStore {
   saveEmailLink(link: EmailLink): Promise<void>;
   /** How many links were made for an address since an instant: the send is held back past a few. */
   countEmailLinks(email: string, since: number): Promise<number>;
+  /** A link whose mail did not go out: gone, and no longer counted. */
+  dropEmailLink(tokenHash: string): Promise<void>;
   /** Mark a link used and return it; `used` when an earlier request already did, undefined when it never existed. */
   useEmailLink(tokenHash: string, now: number): Promise<EmailLink | 'used' | undefined>;
 
@@ -85,7 +87,7 @@ export interface AuthStore {
   /**
    * A session for the account. With `via`, only while that identity still leads to it, checked under a lock on
    * its row: a sign-in that raced a `dropIdentities` of its way in makes no session (false) instead of one that
-   * outlives the drop.
+   * outlives the drop. The same for a sign-in that raced `closeAccount`: a closed account gets no session.
    */
   createSession(tokenHash: string, accountId: string, createdAt: number, expiresAt: number, via?: { provider: ProviderId; subject: string }): Promise<boolean>;
   /** The account a session stands for while it is neither revoked nor past its end. */
@@ -103,7 +105,8 @@ export interface AuthStore {
   /**
    * Erase the personal details of every account closed more than `graceMs` before `now`: email, name,
    * identities, sessions, the game state and board places. The gold ledger and the action log keep
-   * their rows under the account number. Running it again changes nothing. Returns how many accounts it erased.
+   * their rows under the account number with the character name removed. Running it again changes nothing.
+   * Returns how many accounts it erased.
    */
   eraseClosed(now: number, graceMs: number): Promise<number>;
 

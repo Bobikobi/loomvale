@@ -19,7 +19,7 @@ import { STEP_MS } from '../src/config';
 import { DIRS, type Dir } from '../src/input';
 import { s1Use } from '../src/net/s1';
 import { LONGEST_FRAME_MS, Session } from '../src/session';
-import { textView } from '../src/textview';
+import { textView } from './textview';
 import { RAMP_UP_MS } from '../src/walkfeel';
 import { StandingReports, canEnter, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -233,7 +233,7 @@ describe('the south bank, played without a browser (game/e2e/stealth.ts)', () =>
     let longestClearMs = 0;
     let longestClearStart = dusk + round;
     for (let tick = dusk + round; tick < dusk + 3 * round; tick++) {
-      clearMs = !sees(b, wolf, tick, [10, 25]) && !sees(b, wolf, tick, [10, 26]) ? clearMs + 1 : 0;
+      clearMs = !sees(b, wolf, tick, [10, 30]) && !sees(b, wolf, tick, [10, 31]) ? clearMs + 1 : 0;
       if (clearMs > longestClearMs) {
         longestClearMs = clearMs;
         longestClearStart = tick - clearMs + 1;
@@ -243,7 +243,7 @@ describe('the south bank, played without a browser (game/e2e/stealth.ts)', () =>
     expect(longestClearMs - to).toBeGreaterThanOrEqual(LONGEST_FRAME_MS);
     // The player can get to the near reeds while the wolf is still watching the open tile.
     for (let tick = longestClearStart - approachMs; tick < longestClearStart; tick++) {
-      expect(sees(b, wolf, tick, [10, 26])).toBe(false);
+      expect(sees(b, wolf, tick, [10, 31])).toBe(false);
     }
   });
 

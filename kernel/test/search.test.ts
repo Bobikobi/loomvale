@@ -75,8 +75,8 @@ function seedWith(min: number, tick = 0): number {
 }
 
 describe('the schema and the bundle', () => {
-  test('the three searchables are core content apart from the dig spots, each on a plain prop with no rare row yet', () => {
-    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree']);
+  test("the searchables are core content apart from the dig spots: three on a plain prop and Maru's desk on his home, none with a rare row yet", () => {
+    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree', 'core/maru-desk']);
     for (const sr of Object.values(b.searchables)) {
       expect(b.treasures[sr.id]).toBeUndefined();
       // the whole bowl stays the collapsed hall's prize and the stone idol the tangle's keepsake
@@ -145,6 +145,38 @@ describe('the daily draw', () => {
     const next = rowsOf(search(taken.state, at, dawnTick(1)));
     const fresh = rowsOf(search(s, at, dawnTick(1)));
     expect(next).toEqual(fresh);
+  });
+});
+
+describe('a find that comes once', () => {
+  const PAGE = 'core/stew-scrap';
+  /** the log as a find that comes once, holding one page */
+  const once = (): Bundle => ({ ...b, searchables: { ...b.searchables, [LOG]: { ...b.searchables[LOG]!, once: true, rows: [{ item: PAGE, chance_pct: 100 }] } } });
+
+  test('what is left inside stands on every later day, and once taken it never comes again', () => {
+    const w = once();
+    const { s, at } = started(7);
+    const look = (state: State, tick: number) => ok(step(w, state, { t: 'search', spot: LOG, at }, tick));
+    const first = look(s, 0);
+    expect(rowsOf(first)).toEqual([PAGE]);
+    // left where it was: still there a day and a week later, and it can be taken then without another look
+    expect(rowsOf(look(first.state, dawnTick(1)))).toEqual([PAGE]);
+    const took = ok(step(w, first.state, { t: 'take', spot: LOG, at }, dawnTick(7)));
+    expect(took.state.player.bag[PAGE]).toBe(1);
+    for (const day of [7, 8, 30]) expect(rowsOf(look(took.state, dawnTick(day) + 1))).toEqual([]);
+    // the same log without the mark refills at the next dawn
+    const daily = { ...w, searchables: { ...w.searchables, [LOG]: { ...w.searchables[LOG]!, once: undefined } } } as Bundle;
+    expect(rowsOf(step(daily, took.state, { t: 'search', spot: LOG, at }, dawnTick(8)))).toEqual([PAGE]);
+  });
+
+  test('a thing emptied while it still refilled gives its find when it becomes one, and then never again', () => {
+    const w = once();
+    const { s, at } = started(7);
+    const emptied: State = { ...s, searched: { [LOG]: { dawn: 0, rows: [] } } };
+    const found = ok(step(w, emptied, { t: 'search', spot: LOG, at }, dawnTick(3)));
+    expect(rowsOf(found)).toEqual([PAGE]);
+    const took = ok(step(w, found.state, { t: 'take', spot: LOG, at }, dawnTick(3)));
+    expect(rowsOf(step(w, took.state, { t: 'search', spot: LOG, at }, dawnTick(9)))).toEqual([]);
   });
 });
 
@@ -241,7 +273,7 @@ describe('taking', () => {
     expect(weightRoom(b, heavy, 'core/berry')).toBe(0);
     const light = rows.filter((item) => itemWeight(b, item) === 0);
     const r = step(b, heavy, { t: 'take', spot: LOG, at }, 5);
-    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Your bag is full.' });
+    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Too heavy to carry more. Lighten the load first.' });
     expect(ok(r).state.searched[LOG]!.rows).toEqual(rows.filter((item) => itemWeight(b, item) > 0));
   });
 

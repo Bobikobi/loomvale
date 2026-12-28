@@ -14,6 +14,9 @@ export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
 
+/** The provider answered that it did not take the message: no mail goes out. A call that ends with no answer is not this: the mail may be on its way. */
+export class MailRefused extends Error {}
+
 /** The development mailer: the message goes to the log, and no mail leaves the machine. */
 export function logMailer(log: (line: string) => void = console.log): Mailer {
   return {
@@ -51,7 +54,10 @@ export function resendMailer(config: ResendConfig, send: typeof fetch = fetch): 
       if (!response.ok) {
         // Resend's own message names the cause (an unverified domain, a bad address); it never echoes the key
         const detail = await response.text().catch(() => '');
-        throw new Error(`resend refused the message (${response.status}): ${detail.slice(0, 200)}`);
+        const why = `(${response.status}): ${detail.slice(0, 200)}`;
+        // a 4xx is the provider's no; a 5xx may come from a gateway in front of it after the mail was queued, so it says nothing
+        if (response.status < 500) throw new MailRefused(`resend refused the message ${why}`);
+        throw new Error(`resend did not answer for the message ${why}`);
       }
     },
   };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { BandPainter, type Shadow, FALLOFF, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { BandPainter, type Shadow, FALLOFF, ROUND, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -128,6 +128,17 @@ describe('the shadow', () => {
     expect(shadow.height).toBe(2);
     expect(shadow.spans).toContainEqual({ x: 1, y: 0, w: 3 });
     expect(shadow.spans).toContainEqual({ x: 2, y: 1, w: 3 });
+  });
+
+  test('of a body whose feet are hidden is the open one without its contact band, every other row in its own band', () => {
+    const tall = maskOfAlpha(new Uint8Array(3 * 20).fill(1), 3, 20);
+    const of = (bare: boolean) => {
+      const s = shadowOf(tall, { ...sun(0.5, 0.5), bare });
+      return s.spans.map((p, i) => ({ ...p, z: s.z![i]! }));
+    };
+    const kept = of(false).filter((p) => p.z > FALLOFF.bands[0].to);
+    expect(of(true)).toEqual(kept);
+    expect(kept.length).toBe(of(false).length - FALLOFF.bands[0].to - 1);
   });
 
   test('mirrors a shear left and right', () => {
@@ -431,6 +442,50 @@ describe('the band painter (L15)', () => {
     expect(ramp(far.y, far.x)).toBeGreaterThanOrEqual(5);
   });
 
+  test('a shadow laid a little under the feet keeps its contact on them: no sharp dark bar lies on the ground below (22.12)', () => {
+    // a pillar with a stepped foot, as the standing stone's: only the middle reaches the lowest row
+    const w = 40;
+    const h = 120;
+    const solid = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x >= 6 && x < 34 && (y < h - 3 || (x >= 14 && x < 26))) solid[y * w + x] = 1;
+    const mask = maskOfAlpha(solid, w, h);
+    const drop = 4;
+    for (const minute of [12 * 60, 16 * 60 + 30]) {
+      const shadow = shadowOf(mask, sunAt(SUN_TODAY, minute));
+      const box = shadowBox(shadow, drop);
+      const m = 12;
+      const [W, H] = [box.w + 2 * m, box.h + 2 * m];
+      const d = { x: m - box.x, y: m - box.y, shadow };
+      /** the hardest step down a column under the foot, and the lighter of the two rows right under it */
+      const below = (a: Float32Array): { step: number; near: number } => {
+        let step = 0;
+        let near = 1;
+        for (let y = 1; y < drop + 6; y++) {
+          const i = (d.y + y) * W + d.x + 20;
+          step = Math.max(step, a[i]! - a[i + W]!);
+          if (y <= 2) near = Math.min(near, a[i]!);
+        }
+        return { step, near };
+      };
+      const before = below(new BandPainter().paint([{ ...d, y: d.y + drop }], W, H, 1.8).slice());
+      const now = below(new BandPainter().paint([{ ...d, drop }], W, H, 1.8).slice());
+      // the rule before laid the contact in the middle of the soft shade (noon) or out on the lit ground (16:30)
+      expect(before.step, `the bar, minute ${minute}`).toBeGreaterThan(0.6);
+      expect(now.step, `minute ${minute}`).toBeLessThan(before.step / 2);
+      // no light gap between the foot and its shade: the thing does not float
+      expect(now.near, `minute ${minute}`).toBeGreaterThan(0.4);
+    }
+  });
+
+  test('the drop moves every run but the contact, the box follows them, and the flat cast goes down whole', () => {
+    const c = FALLOFF.bands[0].to;
+    expect([dropOf(bandOf(c), 4), dropOf(bandOf(c + 1), 4), dropOf(0, 4, true), dropOf(1, 0)]).toEqual([0, 4, 4, 0]);
+    const shadow: Shadow = { spans: [{ x: 0, y: 0, w: 5 }, { x: 1, y: -2, w: 5 }], z: [0, c + 1], minX: 0, maxX: 5, height: 1, contact: [], base: 0 };
+    expect(shadowBox(shadow)).toEqual({ x: 0, y: -2, w: 6, h: 3 });
+    expect(shadowBox(shadow, 4)).toEqual({ x: 0, y: 0, w: 6, h: 3 });
+    expect(shadowBox(shadow, 4, true)).toEqual({ x: 0, y: 2, w: 6, h: 3 });
+  });
+
   test('flat keeps one band at the full depth (the measure before)', () => {
     const shadow = shadowOf(maskOfAlpha(new Uint8Array(30).fill(1), 1, 30), sunAt(SUN_TODAY, 8 * 60));
     const box = shadowBox(shadow);
@@ -461,12 +516,94 @@ describe('a night pool\'s soft sun leaves the contact to the pool (#1204 contact
 
 describe('where two casters\' runs meet, the stronger holds (#1204, review of #1299)', () => {
   // one solid run and one laid at a quarter (her fading shadow's tip) over the same pixels, in either order
-  const solid: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0] };
-  const faint: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0], a: [0.25] };
+  const solid: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], base: -1, z: [0] };
+  const faint: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], base: -1, z: [0], a: [0.25] };
   test('a run laid at a share never lightens a solid one under it', () => {
     for (const order of [[solid, faint], [faint, solid]]) {
       const out = new BandPainter().paint(order.map((shadow) => ({ x: 2, y: 2, shadow })), 10, 5, 0, true);
       expect(out[2 * 10 + 4]).toBe(1);
     }
+  });
+});
+
+describe('a round stone casts from its own curved foot (#1204, the boulders)', () => {
+  // a disc 33 px across: its lowest row is short, and its foot climbs to the sides
+  const D = 33;
+  const disc = maskOfAlpha(Uint8Array.from({ length: D * D }, (_, i) => (Math.hypot((i % D) - 16, Math.floor(i / D) - 16) <= 16.2 ? 1 : 0)), D, D);
+  const evening = sunAt(SUN_TODAY, 17 * 60 + 30);
+  const lowest = (s: Shadow): Map<number, number> => {
+    const m = new Map<number, number>();
+    for (const sp of s.spans) for (let x = sp.x; x < sp.x + sp.w; x++) m.set(x, Math.max(m.get(x) ?? -Infinity, sp.y));
+    return m;
+  };
+  const bottomOf = (x: number): number => Math.max(...disc.rows.map((row, y) => (row.some(([a, b]) => x >= a && x <= b) ? y : -1)));
+
+  test('the lower edge of its shade climbs with the foot, where a standing thing\'s lies along its lowest row', () => {
+    const round = lowest(shadowOf(disc, evening, 'round'));
+    const standing = lowest(shadowOf(disc, evening));
+    // under the stone's own columns, from its middle to the side the shade falls on
+    expect(standing.get(20)! - standing.get(27)!).toBeLessThanOrEqual(1);
+    expect(round.get(20)!).toBeGreaterThan(round.get(24)!);
+    expect(round.get(24)!).toBeGreaterThan(round.get(27)!);
+    expect(round.get(20)! - round.get(27)!).toBeGreaterThanOrEqual(3);
+  });
+
+  test('no gap is left between the foot and the seam under it, and the seam is dark at the foot', () => {
+    const s = shadowOf(disc, evening, 'round');
+    const rows = Math.round(D * ROUND.seam);
+    expect(rows).toBeGreaterThan(0);
+    for (const x of [8, 12, 16, 20, 24]) {
+      for (let k = 1; k <= rows; k++) {
+        const at = s.spans.findIndex((sp, i) => sp.y === bottomOf(x) - disc.feet + k && x >= sp.x && x < sp.x + sp.w && (k > 1 || bandOf(s.z![i]!) === 0));
+        expect(at, `column ${x}, ${k} under the foot`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  test('a night pool\'s soft sun leaves its contact and seam to the pool, and with the sun down it casts nothing', () => {
+    const soft = shadowOf(disc, { up: true, sx: 0.9, sy: 0, length: 0.9, alpha: 0.5, thick: 4, soft: true }, 'round');
+    expect(soft.spans.length).toBeGreaterThan(0);
+    expect(soft.z!.every((z) => bandOf(z) >= 2)).toBe(true);
+    expect(shadowOf(disc, sunAt(SUN_TODAY, 23 * 60), 'round').spans).toHaveLength(0);
+  });
+});
+
+describe('a tree on its roots casts from where each root lies (the owner 24.12: the oaks float)', () => {
+  // a crown of 30 px, a trunk of 8, and two roots: the front one in the middle ends on row 39, the side ones on row 33
+  const W = 40;
+  const oak = maskOfAlpha(
+    Uint8Array.from({ length: W * 40 }, (_, i) => {
+      const x = i % W, y = Math.floor(i / W);
+      if (y < 14) return x >= 5 && x < 35 ? 1 : 0;
+      if (y < 28) return x >= 16 && x < 24 ? 1 : 0;
+      if (y < 34) return x >= 8 && x < 32 ? 1 : 0;
+      return x >= 17 && x < 22 ? 1 : 0;
+    }), W, 40);
+  /** the lowest row a column's shade reaches, of what is thrown from no higher than `near` */
+  const lowestAt = (s: Shadow, x: number, near: number): number => Math.max(...s.spans.filter((sp, i) => s.z![i]! <= near && x >= sp.x && x < sp.x + sp.w).map((sp) => sp.y));
+
+  test.each([12 * 60, 17 * 60 + 30])('at minute %i the shade of a side root lies at that root, not on the row of the front one', (minute) => {
+    const sun = sunAt(SUN_TODAY, minute);
+    // the front root's row is 0, the side roots end six rows over it
+    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 28, 3)).toBe(-6);
+    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 19, 3)).toBe(0);
+    expect(lowestAt(shadowOf(oak, sun), 28, 12)).toBeGreaterThan(-6);
+  });
+
+  test.each([{ soft: true }, { bare: true }])('%o leaves out the contact alone, so the shade of the roots stays on the tree', (kind) => {
+    const sun = { ...sunAt(SUN_TODAY, 17 * 60 + 30), ...kind };
+    const s = shadowOf(oak, sun, 'rooted');
+    // the side roots are 6 px high: what stands over the contact band still casts, right behind the root, and no nearer row is lost with it
+    const roots = s.spans.filter((sp) => sp.y > -14);
+    expect(roots.length).toBeGreaterThan(0);
+    const contact = shadowOf(oak, sunAt(SUN_TODAY, 17 * 60 + 30), 'rooted');
+    const shut = contact.spans.filter((_, i) => contact.z![i]! <= FALLOFF.bands[0].to).length;
+    expect(s.spans.length).toBe(contact.spans.length - shut);
+  });
+
+  test('the crown casts as a standing thing\'s does', () => {
+    const sun = sunAt(SUN_TODAY, 10 * 60);
+    const far = (s: Shadow): string[] => s.spans.filter((_, i) => s.z![i]! >= 26).map((sp) => `${sp.x},${sp.y},${sp.w}`);
+    expect(far(shadowOf(oak, sun, 'rooted'))).toEqual(far(shadowOf(oak, sun)));
   });
 });

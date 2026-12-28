@@ -1,0 +1,313 @@
+{
+ "note": "Item pictures wave 5 (public #1532): items still showing another thing's picture that a player meets early in the valley. Every entry carries \"canvas\": 1024.",
+ "entries": [
+  {
+   "name": "reed",
+   "ref": "items/roe-leather-leggings",
+   "what": "a bundle of tall river reeds",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "green",
+    "wood"
+   ],
+   "detail": "three or four tall green-brown reed stalks tied in a bundle with a bit of cord, feathery tops, lying diagonally, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "reed",
+   "canvas": 1024
+  },
+  {
+   "name": "moonreed",
+   "ref": "items/roe-leather-leggings",
+   "what": "a pale reed that opens under the night sky",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "teal"
+   ],
+   "detail": "one pale silvery-white reed with a soft closed bud-like top and a faint blue-grey shadow, slim and bold, lying diagonally, NOT a normal green reed, no moon symbol, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "moonreed",
+   "canvas": 1024
+  },
+  {
+   "name": "sunleaf",
+   "ref": "items/roe-leather-leggings",
+   "what": "a leaf that opens from noon until dark",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss"
+   ],
+   "detail": "one broad warm yellow-green leaf with a visible midrib and a short stem, edges gently curled, NOT a sun, no symbol, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "sunleaf",
+   "canvas": 1024
+  },
+  {
+   "name": "bellberry",
+   "ref": "items/roe-leather-leggings",
+   "what": "dark sweet berries",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "plum",
+    "green"
+   ],
+   "detail": "a small cluster of three dark purple-blue round berries with a little green leaf and short stem, glossy highlights, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "bellberry",
+   "canvas": 1024
+  },
+  {
+   "name": "fishing_rod",
+   "ref": "items/roe-leather-leggings",
+   "what": "a long branch with a cord and a bent hook",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "a long thin straight wooden rod laid diagonally corner to corner with a coil of cord near the thick end and a small bent metal hook on a short line at the thin end, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "fishing-rod",
+   "canvas": 1024
+  },
+  {
+   "name": "stone_flakes",
+   "ref": "items/roe-leather-leggings",
+   "what": "sharp stone flakes knapped from a river stone",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "stone"
+   ],
+   "detail": "three sharp thin grey stone flakes with pale chipped edges lying together in a small pile, each a different angular shape, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "stone-flakes",
+   "canvas": 1024
+  },
+  {
+   "name": "flint_trowel",
+   "ref": "items/roe-leather-leggings",
+   "what": "a trowel with a flint blade",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "a small trowel: a pale grey-tan flint blade with a flaked edge lashed to a short wooden handle with cord, lying diagonally, NOT a metal trowel, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "flint-trowel",
+   "canvas": 1024
+  },
+  {
+   "name": "stone_trowel",
+   "ref": "items/roe-leather-leggings",
+   "what": "a trowel with a ground stone blade in a bound handle",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "stone"
+   ],
+   "detail": "a trowel with a smooth ground grey stone blade set in a thick wooden handle bound with reed cord, lying diagonally, a sturdier look than a flint trowel, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "stone-trowel",
+   "canvas": 1024
+  },
+  {
+   "name": "roe_sinew",
+   "ref": "items/roe-leather-leggings",
+   "what": "a tendon off a roe deer",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "bone"
+   ],
+   "detail": "a few long pale cream strands of dried sinew twisted loosely together and laid in a gentle curve, thin and stringy, NOT a rope, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "roe-sinew",
+   "canvas": 1024
+  },
+  {
+   "name": "dyed_cord",
+   "ref": "items/roe-leather-leggings",
+   "what": "reed cord dyed with crushed berries",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "plum",
+    "linen"
+   ],
+   "detail": "a neat coil of reed cord dyed deep purple-red with berry stains, one loose end, a few darker stained patches, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "dyed-cord",
+   "canvas": 1024
+  },
+  {
+   "name": "fine_basket",
+   "ref": "items/roe-leather-leggings",
+   "what": "a fine woven basket",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood"
+   ],
+   "detail": "a round tightly woven basket of pale reed with a neat rim and a flat woven base, finer and neater than a rough basket, seen from three quarters above, empty, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "fine-basket",
+   "canvas": 1024
+  },
+  {
+   "name": "bellberry_broth",
+   "ref": "items/roe-leather-leggings",
+   "what": "dark berries stewed with wild herbs",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "plum",
+    "rust"
+   ],
+   "detail": "a round clay bowl full of dark purple-red berry broth with a few green herb leaves floating on top, a wooden spoon resting in it, warm steam not drawn, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "bellberry-broth",
+   "canvas": 1024
+  },
+  {
+   "name": "reed2",
+   "ref": "items/roe-leather-leggings",
+   "what": "a small bunch of tall river reed plants",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "green",
+    "wood"
+   ],
+   "detail": "a small bunch of three tall slender green reed plants with long narrow leaf blades and brown feathery seed plumes at the tops, tied loosely at the middle with a bit of cord, the leaves fanning out and bending, clearly a PLANT and NOT a stick or a staff, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "reed",
+   "canvas": 1024
+  },
+  {
+   "name": "moonreed2",
+   "ref": "items/roe-leather-leggings",
+   "what": "a small bunch of pale moonreed plants",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "teal"
+   ],
+   "detail": "a small bunch of three pale silvery blue-white reed plants with long narrow leaf blades and soft fluffy plumes at the tops, a faint cool blue shade in the shadows, clearly a PLANT with leaves and NOT a stick, staff, club or spear, no moon symbol, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "moonreed",
+   "canvas": 1024
+  }
+ ]
+}

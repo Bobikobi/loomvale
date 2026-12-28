@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { fadeBase, isStone, rootBand } from '../../game/src/tree-seat-core';
+import { fadeBase, isPaving, PAVED, pavingShare, rootBand, seatsOnEarth, seatsOnStone } from '../../game/src/tree-seat-core';
 
 const root = join(__dirname, '../..');
 function alphaOf(file: string) {
@@ -44,12 +44,45 @@ describe('fadeBase', () => {
   });
 });
 
-describe('isStone', () => {
-  it('takes the paving under the two plaza oaks and leaves the grass and the dark ground', () => {
-    expect(isStone([183, 166, 124])).toBe(true);
-    expect(isStone([205, 168, 125])).toBe(true);
-    expect(isStone([135, 133, 27])).toBe(false);
-    expect(isStone([168, 156, 80])).toBe(false);
-    expect(isStone([70, 72, 66])).toBe(false);
+describe('isPaving', () => {
+  it.each([
+    ['flagstones', [195, 166, 108], true],
+    ['pale slab', [214, 174, 130], true],
+    ['grass', [134, 136, 26], false],
+    ['dry grass', [168, 156, 80], false],
+    ['dirt', [180, 127, 59], false],
+    ['heather', [140, 89, 85], false],
+    ['dark joint', [70, 72, 66], false],
+  ] as [string, [number, number, number], boolean][])('%s', (_, rgb, paved) => {
+    expect(isPaving(...rgb)).toBe(paved);
+  });
+});
+
+describe('pavingShare', () => {
+  const w = 60, h = 40;
+  const plate = (at: (x: number, y: number) => [number, number, number]) => {
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set([...at(x, y), 255], (y * w + x) * 4);
+    return px;
+  };
+  const stone: [number, number, number] = [195, 166, 108], moss: [number, number, number] = [84, 92, 30];
+  it('moss over a third of the slabs keeps the tree on paving, though the mean colour is no longer that of stone', () => {
+    const px = plate((x) => (x % 6 < 2 ? moss : stone));
+    expect(pavingShare(px, w, h, 30, 20)!).toBeGreaterThanOrEqual(PAVED);
+    const mean = [0, 1, 2].map((c) => (stone[c]! * 2 + moss[c]!) / 3);
+    expect((Math.max(...mean) - Math.min(...mean)) / Math.max(...mean)).toBeGreaterThan(0.45);
+  });
+  it('a tree on grass beside a slab is not on paving', () => {
+    expect(pavingShare(plate((x) => (x > 34 ? stone : moss)), w, h, 30, 20)!).toBeLessThan(PAVED);
+  });
+  it('gives no answer while the ground there has not come', () => {
+    expect(pavingShare(plate(() => [128, 128, 128]), w, h, 30, 20)).toBeUndefined();
+    expect(pavingShare(plate((x) => (x < 18 ? [128, 128, 128] : stone)), w, h, 30, 20)).toBeUndefined();
+  });
+});
+
+describe('which trees are seated where', () => {
+  it('the grown oak on every ground, the dead tree on stone only, a young oak nowhere', () => {
+    expect(['core/base-kit:props/tree_oak', 'core/base-kit:props/dead_tree', 'core/base-kit:props/young_tree'].map((f) => [seatsOnStone(f), seatsOnEarth(f)])).toEqual([[true, true], [true, false], [false, false]]);
   });
 });

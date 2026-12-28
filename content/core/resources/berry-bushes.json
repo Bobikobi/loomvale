@@ -27,13 +27,17 @@
     "yield": 2,
     "active_ms": 2500,
     "respawn_ms": 45000,
-    "count": 4,
+    "count": 2,
     "sprite": "core/base-kit:props/bush_berry",
     "sprite_empty": "core/base-kit:props/bush_empty",
     "level": 1,
     "game": "pick",
     "place": {
-      "slot": "core/berry-bushes"
+      "slot": "core/berry-bushes",
+      "scatter": [
+        "core/lone-berries-1",
+        "core/lone-berries-2"
+      ]
     }
   }
 }

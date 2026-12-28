@@ -1,9 +1,12 @@
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, VIEW_AWAY } from '../src/pixel-compare';
+import { lightsMissed, lightTurns, BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
+import { stillSceneWrite } from '../src/still-scene';
 import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
@@ -192,7 +195,39 @@ describe('holding the day clock', () => {
     expect(cap.indexOf('clockHoldScript(freeze)')).toBeLessThan(open);
     // and before the hour is set: held later, the tick is the hour plus what the waits took on the laptop
     expect(cap.indexOf('page.eval(holdClock)')).toBeGreaterThan(cap.indexOf("'the build to finish'"));
-    expect(cap.indexOf('page.eval(holdClock)')).toBeLessThan(cap.indexOf('setMinute('));
+    const write = 'page.eval(stillSceneWrite({ minute: scene.minute }))';
+    expect(cap).toContain(write);
+    expect(cap.indexOf('page.eval(holdClock)')).toBeLessThan(cap.indexOf(write));
+  });
+
+  test('sees a second hour and fire write after the session replaces its state', () => {
+    const day = 24_000;
+    const at = [36, 11] as const;
+    const session = { tick: 0, state: { player: { own: null as { until: number } | null } } };
+    let frozenTick = session.tick;
+    const win = {
+      __game: { session, bundle: { params: { day_length_ms: day } } },
+      __painted: {
+        setMinute(minute: number) {
+          session.tick = frozenTick = (minute - 720) * day / 1440;
+        },
+      },
+    };
+    const write = (minute: number, lit: boolean): void => {
+      new Function('window', `return ${stillSceneWrite({ minute, fire: { at, lit } })}`)(win);
+    };
+
+    write(12 * 60, false);
+    const noon = session.state;
+    expect(noon.player.own?.until).toBe(0);
+    session.state = structuredClone(noon);
+
+    write(22 * 60, true);
+    // PaintedMount.afterAdvance restores the held tick before the world reads it.
+    session.tick = frozenTick;
+    expect(session.tick).toBe(10_000);
+    expect(session.state.player.own).toEqual({ at, lit: 9_000, until: 250_000, log: 100_000 });
+    expect(noon.player.own?.until).toBe(0);
   });
 });
 
@@ -305,6 +340,25 @@ describe('where the pixels differ', () => {
   });
 });
 
+describe('the levers read through a constant', () => {
+  test('are found: a constant asked for beside `hold`, and the values of REMOVES', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'holds-'));
+    try {
+      writeFileSync(join(dir, 'a.ts'), "export const ROWS_LEVER = 'norows';\nexport const NO_PAIRS = 'nopairs';\nconst OTHER = 'notalever';\nconst x = this.hold.has(ROWS_LEVER) || holdOf(q).has(NO_PAIRS) ;\nconst z = seen.has(OTHER);\nconst y = hold.has('plain');\n");
+      writeFileSync(join(dir, 'hold-levers.ts'), "export const REMOVES = { ground: 'noground', walls: 'nowalls' } as const;\n");
+      const found = knownHolds(dir);
+      expect([...found].sort()).toEqual(['noground', 'nopairs', 'norows', 'nowalls', 'plain']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the game\'s own constant levers are known', () => {
+    const known = knownHolds();
+    for (const lever of ['nothreads', 'noground', 'nofootrow']) expect(known.has(lever)).toBe(true);
+  });
+});
+
 describe('the walk scenes', () => {
   test('take the blades out on every side, by a lever the page knows', () => {
     for (const s of EXTRA_SCENES.filter((d) => d.walk)) expect(s.holds).toEqual(['nothreads']);
@@ -318,12 +372,33 @@ describe('the walk scenes', () => {
     const free = walkableFor(b);
     const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
     const walks = EXTRA_SCENES.filter((s) => s.walk);
-    expect(walks.map((s) => s.id)).toEqual(['mx', 'my']);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my', 'we', 'mn']);
     for (const s of walks) {
       const [dx, dy] = way[s.walk!.key];
       for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);
     }
   });
+});
+
+test('a walk that must bring water into view is refused when it shows none, or shows some from the start', () => {
+  expect(waterMissed(0, 2)).toBeNull();
+  expect(waterMissed(0, 0)).toMatch(/no water/);
+  expect(waterMissed(1, 2)).toMatch(/before the walk/);
+  // a build from before the count is not asked
+  expect(waterMissed(null, null)).toBeNull();
+  expect(EXTRA_SCENES.filter((s) => s.waterComes).map((s) => s.id)).toEqual(['we']);
+});
+
+test('a walk past the lamps is refused when no light comes, none leaves, or none that stays moves in the list', () => {
+  expect(lightTurns([['a', 'b'], ['b'], ['b', 'c'], ['b', 'c']])).toEqual({ came: 1, went: 1, moved: 1 });
+  expect(lightsMissed({ came: 1, went: 1, moved: 1 })).toBeNull();
+  expect(lightsMissed(lightTurns([['a'], ['a']]))).toMatch(/came into view/);
+  expect(lightsMissed(lightTurns([['a'], ['a', 'b']]))).toMatch(/left the view/);
+  // the last of the list leaves and another comes at its end: every other keeps its place
+  expect(lightsMissed(lightTurns([['a', 'b'], ['a'], ['a', 'c']]))).toMatch(/another place/);
+  expect(EXTRA_SCENES.filter((s) => s.lightsTurn).map((s) => s.id)).toEqual(['mn']);
+  // it turns back over its own way inside the 75 pictures a walk is asked for with: the lamps that came leave again
+  expect(EXTRA_SCENES.find((s) => s.id === 'mn')!.walk).toEqual({ key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } });
 });
 
 describe('the tweens of a frozen run', () => {
@@ -368,6 +443,20 @@ describe('the tweens of a frozen run', () => {
     expect(Math.min(...first.swing)).toBeLessThan(0.32);
     expect(Math.max(...first.swing)).toBeGreaterThan(0.58);
     expect(first.fade).toBe(0);
+  });
+
+  test('an endless tween destroyed and not yet taken off the list (its data null) is passed over, not thrown on (#1543 walk)', () => {
+    vi.spyOn(Date, 'now').mockImplementation(() => 1.78e12);
+    const events = { on: () => events, once: () => events, off: () => events };
+    const m = new Tweens({ sys: { events } });
+    m.start();
+    const part = { alpha: 0.3 };
+    m.add({ targets: part, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+    const gone = m.add({ targets: { alpha: 0 }, alpha: 1, duration: 800, repeat: -1 }) as { destroy(): void; data: unknown; isInfinite: boolean };
+    m.update();
+    gone.destroy();
+    expect([gone.data, gone.isInfinite]).toEqual([null, true]);
+    expect(new Function('window', `return ${TWEEN_PIN}`)({ __game: { world: { tweens: m } } })).toBe(1);
   });
 });
 

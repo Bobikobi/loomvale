@@ -38,6 +38,13 @@ env:
 
 jobs:
   plan:
+    # most ends of CI deploy nothing (a cancelled or failed run, a fork's head): they are turned away here, before a runner is taken. The step
+    # below asks the same again and more (the label `preview` of a pull request is not in this event); tools/test/deploy-plan.test.ts holds the two together
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'pull_request' && github.event.label.name == 'preview')
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     outputs:
       target: ${{ steps.plan.outputs.target }}

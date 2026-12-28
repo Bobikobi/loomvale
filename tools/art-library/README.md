@@ -1,6 +1,6 @@
 # Image library, kept current
 
-`pnpm art:library` builds one static page of every draft in `tools/kit-gen/drafts.jsonl`
+`pnpm art:library` builds one static page of every draft in the index (`tools/kit-gen/drafts.jsonl` and the private rows)
 (see "The image library" in `docs/art/REUSE.md`). These files keep that page current without anyone running it.
 
 - `update.sh` fetches `origin/develop` into its own clean checkout (`~/.cache/art-library/checkout`), compares the blob of
@@ -36,13 +36,9 @@ marks every card of it.
   of the five, a note over 300 characters. No CORS header is ever sent. Any website open in a browser can post to localhost; that
   is what these refusals are for.
 - **Archive is a state.** Archiving on the page deletes nothing by itself. A draft the owner archived by hand is later removed from the store by `pnpm art:prune` (rule R1), after a dry run the manager reads; the page then no longer lists it (the index keeps its line, marked `removed`).
-- **Landing the choices.** `pnpm art:library:land` (a dry run: counts against `origin/develop`'s index), `--apply` (a worktree under
-  `<repo>.worktrees/` on a fresh branch `art/library-reviews-<stamp>` from `origin/develop`, the amendment lines
-  `{"id","amend":true,"review","review_by":"owner","review_note"}` appended, one commit that adds only the index), `--pr` (also
-  pushes the branch and opens the pull request with `Issue #658` and a `Tree:` line). A choice the index already holds is not
-  written twice, the last choice for an id wins, a landing pull request that is still open refuses another, and the command never
-  pushes to `develop`: the manager lands the pull request. `--out DIR` points at the page's folder (default
-  `~/Projects/GAME/.scratch/art-library`).
+- **Landing the choices.** `pnpm art:library:land` counts what the index does not hold yet; `--apply` writes it as amendment lines
+  `{"id","amend":true,"review","review_by":"owner","review_note"}` in the private index, with no branch or pull request. A choice the index already
+  holds is not written twice and the last choice for an id wins. `--out DIR` points at the page's folder (default `~/Projects/GAME/.scratch/art-library`).
 
 The units live outside the working copy on purpose: the owner switches branches in `~/Projects/GAME`, and a reboot must
 bring the page back by itself.

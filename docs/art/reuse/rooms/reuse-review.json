@@ -1,0 +1,119 @@
+{
+ "task": "the rooms' real pieces (the owner's yes of 22.12, card valley-rooms-1222)",
+ "searched": [
+  "content/kit/core/tiles and props (live kit): only the stopgap pieces exist for a room's surfaces; market_stall and house_small carry the wood drawing used as style",
+  "docs/design/frames: 2026-10-11-shop-interior.png, the compass; its crops are the references",
+  "tools/kit-gen/drafts.jsonl: 58 drafts by name, subject or prompt (planks, runner, rug, window, wall, hearth, doorway); all are the stopgap itself, its reduced copies, captures, or the doorway rooms below",
+  "the house-doors lane's drafts: desk and map, kept as they are",
+  "Wikimedia Commons: 40 candidates, 8 kept as references (docs/design/places/valley-room.md)",
+  "OpenGameArt: tiles-3 (CC0), pixel-art-wood-tiles (CC0), wood-floor (CC0), lpc-floors (CC-BY-SA 4.0)"
+ ],
+ "assets": [
+  {
+   "id": "28e78edc5579d037",
+   "family": "doorway interior boards",
+   "depicts": "a narrow room seen through a door: plaster wall, jar shelf, floorboards in perspective",
+   "reuse": [
+    "jar shelf and clay jars, as a reference for core/props/jar_shelf"
+   ],
+   "status": "reuse-parts",
+   "suggestedBy": "agent",
+   "reason": "the boards converge to a far point, so they cannot be cut into a flat repeating tile"
+  },
+  {
+   "id": "0d7a7a291becfc24",
+   "family": "doorway interior boards",
+   "depicts": "the same, calm wide boards and plain plaster",
+   "reuse": [
+    "the calm board tones, as a reference"
+   ],
+   "status": "reuse-parts",
+   "suggestedBy": "agent",
+   "reason": "perspective again; the calm surface is what the new floor wants"
+  },
+  {
+   "id": "opengameart:wood-floor",
+   "source": "https://opengameart.org/content/wood-floor",
+   "licence": "CC0",
+   "status": "archive",
+   "suggestedBy": "agent",
+   "reason": "a 32 px flat tile of a few pixels of detail; the kit draws at 64"
+  },
+  {
+   "id": "opengameart:pixel-art-wood-tiles",
+   "source": "https://opengameart.org/content/pixel-art-wood-tiles",
+   "licence": "CC0",
+   "status": "archive",
+   "suggestedBy": "agent",
+   "reason": "two flat colours, no grain"
+  },
+  {
+   "id": "opengameart:tiles-3",
+   "source": "https://opengameart.org/content/tiles-3",
+   "licence": "CC0",
+   "status": "archive",
+   "suggestedBy": "agent",
+   "reason": "grey stone only"
+  },
+  {
+   "id": "opengameart:lpc-floors",
+   "source": "https://opengameart.org/content/lpc-floors",
+   "licence": "CC-BY-SA 4.0",
+   "status": "archive",
+   "suggestedBy": "agent",
+   "reason": "32 px tiles in other colours, and not under a licence REUSE.md step 4 lists"
+  },
+  {
+   "id": "e930fb1cf15b903b",
+   "family": "pool:props/dock_pier (kaggle, qwen)",
+   "depicts": "a plank pier over water, its deck boards nearly flat to the view",
+   "reuse": [
+    "deck boards, relaid as the floor tiles and, stood upright, as the back wall"
+   ],
+   "status": "reuse-parts",
+   "suggestedBy": "agent",
+   "reason": "the deck boards are laid as the rooms' floor and, stood upright, as their back wall (lay.py beside this file); seen in the mock-up the owner picked on 2026-12-22",
+   "in_game": [
+    "tiles/planks",
+    "tiles/planks_1",
+    "tiles/planks_2",
+    "props/room_wall_left",
+    "props/room_wall_right"
+   ]
+  },
+  {
+   "id": "0032ad523e83a4ce",
+   "family": "core/props/house_small (codex), Pell's cottage",
+   "depicts": "a cottage front with a lit window",
+   "reuse": [
+    "the window"
+   ],
+   "status": "reuse-parts",
+   "suggestedBy": "agent",
+   "reason": "used in the mock-up with a day sky; it is an outside window with a shutter, so a draw should replace it"
+  },
+  {
+   "id": "01976d345e0bc389",
+   "family": "cat poses (pixellab)",
+   "depicts": "a grey tabby curled asleep",
+   "reuse": [
+    "core/props/shop_cat"
+   ],
+   "status": "unreviewed",
+   "suggestedBy": "agent",
+   "reason": "candidate for the shop's sleeping cat; not opened at full size yet"
+  },
+  {
+   "id": "969eb571e591b178",
+   "family": "core/props/barrel (codex)",
+   "depicts": "a round barrel with two iron hoops, heaped with blue stones",
+   "reuse": [
+    "the barrel, as the reference of core/props/pear_barrel"
+   ],
+   "status": "reuse-parts",
+   "suggestedBy": "agent",
+   "reason": "the wood and the hoops are what the room wants; the heap is not"
+  }
+ ],
+ "date": "2026-12-22"
+}

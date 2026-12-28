@@ -65,3 +65,8 @@ export function leanSignalAt(x: number, y: number, t: number, wind: Wind): numbe
   const u = frontArrival(wind, x, y);
   return (0.3 + 0.62 * gust(t - u)) * wind.k;
 }
+
+/** The gust's strength at a point, 0 and up: the one reading the grass bends by, the wind's sound is heard at and the rain leans to (one wind, the owner's word of 13.11 and 21.12). */
+export function gustStrengthAt(x: number, y: number, t: number, wind: Wind): number {
+  return Math.abs(leanSignalAt(x, y, t, wind));
+}

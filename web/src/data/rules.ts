@@ -68,7 +68,7 @@ export function parts(paragraph: string): Part[] {
   for (const m of paragraph.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
     if (m.index > at) out.push({ text: paragraph.slice(at, m.index) });
     const target = m[2]!;
-    out.push({ text: m[1]!, href: /^https?:/.test(target) ? target : `https://github.com/Bobikobi/GAME/blob/develop/${target.replace(/^\.?\//, '')}` });
+    out.push({ text: m[1]!, href: /^https?:/.test(target) ? target : `https://github.com/Bobikobi/loomvale/blob/develop/${target.replace(/^\.?\//, '')}` });
     at = m.index + m[0].length;
   }
   if (at < paragraph.length) out.push({ text: paragraph.slice(at) });

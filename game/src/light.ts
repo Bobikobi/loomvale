@@ -23,8 +23,9 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
 /**
  * The night's layers over the painted land, back to front: the pool's lift (the scene's glow depth) and the fog over it. The fog is a light added on screen; under the
  * pool it was lifted with the ground (x4.8 left of the camp fire), and where a bank drifted in it burnt the animals there white (#1204, 4b, 08.12). Over the pool it adds its own light only.
+ * A wolf's red eye stands over both: the mist hides the wolf's body and never its eye (GAME_RULES G31).
  */
-export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5 } as const;
+export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5, eye: 9600.6 } as const;
 
 /** The depth of every painted fog quad (the land's own, the lit one and each map unit's): over the night's pool. */
 export function paintedFogDepth(): number {
@@ -129,6 +130,14 @@ export function poolGroundLevel(d: number, R: number = poolRadiusArt()): number 
 }
 
 /**
+ * The level of a moment's light (PAINTED_LIGHTS.moment) at the ground distance `d`: strongest at its middle and falling all the way out, with no flat core, so on dark ground it reads as a
+ * glow and not as a lit plate with an edge (the look lead, 23.12). 0 at the full radius `R`, art px, and beyond.
+ */
+export function momentLevel(d: number, R: number): number {
+  return Math.max(0, 1 - d / R) ** 1.5;
+}
+
+/**
  * Where the pool of a light she holds lies: on the ground under it, at her feet as her sheet stands them (`x`, `soleY`, world px; painted standingSole, held while she walks), on the pool's grid of `gr` steps a world px. A pool is light lying
  * on the ground, so it is centred on the ground point under its light, as a lamp's is on its post's foot; the hand's height is the light's own (CASTER_LIGHT.heldHigh) and is
  * read only by the lit bodies. Centred at her hand (10 world px over her feet) it lay 53 art px above her soles, and at the camera's slant her feet stood outside it (the manager at 1:1, #1204).
@@ -198,10 +207,52 @@ export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number,
  * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool is centred on her sole, heldPoolAt), one on the ground `groundHigh` up. A texel's
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
  * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
- * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
- * stands, and the light only adds form on top of the drawing. The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body takes the pool's light on the whole (at `mean` of it) wherever the light
+ * stands, and the light only adds form on top of the drawing. `high` 1.5 keeps a body's brightest part (the head, nearest a lamp) to about 1.2 x its mean, and `mean` 0.5 is the share of the pool's plain level
+ * that a living body's mean takes, which brings a person's gain over noon within 15% of the ground's beside a lamp (#1618: 1.30 at `mean` 1, 1.09-1.14 at 0.4-0.7 on the stills of 21.12). `built` is the two numbers of what is built or lies in the painting (a house, a stall, a post, a log, a stone): #1618 set the living body's on them too, and a house front beside its lamp fell from 92 to 68 of 255 while the wall and the ground beside it kept theirs (22.12). The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
  */
-export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 1.5, mean: 0.5, foLow: 0.4, foHigh: 2.2, built: { high: 2, mean: 1 } } as const;
+
+/**
+ * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away
+ * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
+ * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). On since the owner's pick of 21.12 17:43 on the hub card
+ * body-night-light-1221 (C': a soft edge and a faint lit body; he saw little difference, so it is chosen for its form). The size 1.3 stays the owner's to judge on a still. A lamp adds its own light to a
+ * body once, as it adds it to the ground, over the body's lifted night light. Drawn by a body's twin (body-twins.ts: an additive copy of the person at `lift` - 1 of its own light, so a body in no pool is lifted too); a body in a pool takes the lamp's light over it once (`bodyMean`).
+ */
+export const BODY_NIGHT = { on: true, lift: 1.3 } as const;
+
+/** The factor a body's night light takes over the ground's (BODY_NIGHT): its `lift` when on, else 1. */
+export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  return n.on ? n.lift : 1;
+}
+
+/**
+ * The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean over the body's night lift `twin` (`twinLift`): a body drawn `twin` times brighter by its twin
+ * (body-twins.ts) takes the pool's light over that, so the lamp adds its own light to it once, as it adds it to the ground (BODY_NIGHT). 1 for a body with no twin.
+ * A `built` thing of the painting (painted-wind.ts GROWN) takes the pool whole, as the wall and the ground beside it do: a lamp lights the wall it stands at.
+ */
+export function bodyMean(twin = 1, built = false): number {
+  return (built ? CASTER_LIGHT.built.mean : CASTER_LIGHT.mean) / twin;
+}
+
+/** The most a pixel turned to the light takes over the pool's level there: a living body's head is capped lower than a wall (CASTER_LIGHT, `built` as bodyMean). */
+export function bodyHigh(built = false): number {
+  return built ? CASTER_LIGHT.built.high : CASTER_LIGHT.high;
+}
+
+/**
+ * The factor a person's night light is lifted by (BODY_NIGHT, body-twins.ts): `lift` of the way in at full night (`night` 1), none by day, kept under the noon light: never
+ * past the lowest channel of the noon light over the ground's light now (`base`, `noon`, painted.ts groundLight / noonLight). In steps of 0.01 (down, never past the room); 1 when BODY_NIGHT is off.
+ */
+export function twinLift(night: number, base: readonly number[], noon: readonly number[], n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  if (!n.on) return 1;
+  const want = 1 + (n.lift - 1) * Math.min(1, Math.max(0, night));
+  let room = Infinity;
+  for (let c = 0; c < 3; c++) if (base[c]! > 1e-6) room = Math.min(room, noon[c]! / base[c]!);
+  // down to the step, never up past the room: a rounded lift could carry a channel over the noon light (1e-9 keeps 1.15 from reading 1.149999...)
+  return Math.floor(Math.max(1, Math.min(want, room)) * 100 + 1e-9) / 100;
+}
 
 /**
  * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
@@ -219,17 +270,38 @@ export const OWN_LIGHT = { reach: 1, side: 2 } as const;
 export const GLASS = { gain: 1, core: 0.2 } as const;
 
 /**
- * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
- * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
+ * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, its hour's share):
+ * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes. With `top`,
+ * never past `top` (the owner's bar of 20.12: the ground under a lamp never passes its noon brightness).
  */
-export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp): [number, number, number] {
+export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp, top?: readonly number[]): [number, number, number] {
   const out: [number, number, number] = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const b = Math.max(0.02, base[c]!);
-    const ratio = (b + lamp[c]! * strength) / b;
+    // the core never lights the ground past `top` (the flat ground's light at noon): a lamp lit in a bright evening adds only what is left under it
+    const ratio = Math.min((b + lamp[c]! * strength) / b, top ? Math.max(1, top[c]! / b) : Infinity);
     out[c] = Math.min(1, ratio ** (1 / PAINTED_POOL.passes) - 1);
   }
   return out;
+}
+
+/**
+ * How a lamp's light falls on still water, against its own green: at most `red` of it in red, at least `blue` of it in blue. A flame has next to no blue, so blue water by a torch or a lantern came
+ * out green; the water keeps its own colour in the light and only grows brighter. A light that is already within the two is left as it is.
+ */
+export const WATER_LAMP = { red: 1.4, blue: 0.9 } as const;
+
+/**
+ * The gain a light of `gain` (poolGain over the ground light `base`) gives still water: WATER_LAMP's bounds on the light the whole stack of passes adds. With `top`, the blue given back never
+ * takes the water past it, as the ground is held to its noon light (poolGain).
+ */
+export function waterGain(gain: readonly number[], base: readonly number[], top?: readonly number[]): [number, number, number] {
+  const b = base.map((v) => Math.max(0.02, v));
+  const added = gain.map((g, c) => b[c]! * ((1 + g) ** PAINTED_POOL.passes - 1));
+  const of = (c: number, light: number): number => Math.min(1, (1 + light / b[c]!) ** (1 / PAINTED_POOL.passes) - 1);
+  const red = WATER_LAMP.red * added[1]!;
+  const blue = Math.min(WATER_LAMP.blue * added[1]!, top ? top[2]! - b[2]! : Infinity);
+  return [added[0]! > red ? of(0, red) : gain[0]!, gain[1]!, added[2]! < blue ? of(2, blue) : gain[2]!];
 }
 
 /**
@@ -249,7 +321,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -267,6 +339,9 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a new level (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
+  // The brighter of two lights shows, so beside a lit lantern it adds little: the lantern's shadows and the bushes in it keep their look
+  moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 0.7, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).
@@ -532,8 +607,9 @@ export function lampLights(
   view: { x: number; y: number; width: number; height: number },
   seed: number = 41,
   kind: 'lamp' | 'window' = 'lamp',
+  storm: number = 0,
 ): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number] }[] {
-  const share = Math.round(poolAt(minute, kind) * 20) / 20;
+  const share = Math.round(poolAt(minute, kind, storm) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
   const reach = lightNow(PAINTED_LIGHTS[kind], FLAME_LEVELS).radius / 4;
@@ -549,27 +625,27 @@ export function lampLights(
  * The night pool's lit windows now (track #1204): a lit window is one more kind of the night pool, read as a lamp is (GATES.window, none by day), its pool on the ground in front of
  * its wall and its light at the glass's height. Drawn under the sprites like every night pool, so a body standing in it is lit by its own normal map and the pool is not painted over it.
  */
-export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x: number; y: number; width: number; height: number }): ReturnType<typeof lampLights> {
-  return lampLights(windows, minute, view, 71, 'window');
+export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x: number; y: number; width: number; height: number }, storm: number = 0): ReturnType<typeof lampLights> {
+  return lampLights(windows, minute, view, 71, 'window', storm);
 }
 
 /**
  * A painted land's lit windows now (track #1204, L13): each window is its house's, and its pool takes the hour's window gate times its house's own share (houseLit), in steps of
- * 1/20, so a house going dark fades its pool with its pane. None for a dark house, by day, or for a window whose pool cannot reach the view.
+ * 1/20, so a house going dark fades its pool with its pane. A house lit by the one who lives there brings its share itself (`own`, home-hours.ts homeLamp). None for a dark house, by day, or for a window whose pool cannot reach the view.
  */
 export function houseWindowLights(
-  windows: readonly (Lamp & { house: string; rank?: HouseRank; piece?: number; glass?: readonly [number, number] })[],
+  windows: readonly (Lamp & { house: string; rank?: HouseRank; own?: number; piece?: number; glass?: readonly [number, number] })[],
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number,
   dawn: number = HOUSE_NIGHT.dawn,
+  storm: number = 0,
 ): ReturnType<typeof lampLights> {
-  const gate = poolAt(minute, 'window');
-  if (gate <= 0) return [];
+  if (poolAt(minute, 'window', storm) <= 0) return [];
   const reach = lightNow(PAINTED_LIGHTS.window, FLAME_LEVELS).radius / 4;
   const out: ReturnType<typeof lampLights> = [];
   for (const [k, l] of windows.entries()) {
-    const share = Math.round(gate * houseLit(l.house, minute, seed, l.rank, dawn) * 20) / 20;
+    const share = Math.round(houseShare(l.house, minute, seed, l.rank, dawn, storm, l.own) * 20) / 20;
     if (share <= 0) continue;
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
     // `of`: the house that draws the window, which its light lights as its own, bounded (pool-casters.ts readyLights), below its glass's top (`glass`, its half size)
@@ -592,8 +668,30 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
   fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0.5 },
 };
 
-/** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night. */
-export function poolAt(minute: Minute, kind: LightKind): number {
+/**
+ * How deep a light's pool is drawn, 0 to 1, its share included. A lamp, a lit window and a fire keep their own hours (GATES), which their producers carry in `share` (lampLights,
+ * windowLights, houseWindowLights, world.ts fireLights), so a lamp whose glass is lit lays its pool from 17:00. The lights she holds, and any light that carries no share (a dev light,
+ * a painted torch), follow the night (`night`, nightAt). Until 20.12 every pool was also multiplied by the night, so a lamp laid none before 19:00 and half at 20:00 (the owner's
+ * eye on the evening pair, 20.12).
+ */
+export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: number }, night: number): number {
+  const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'window' || l.kind === 'fire');
+  return ownHours ? l.share! : night * (l.share ?? 1);
+}
+
+/**
+ * Whether a light's pool is bound by the ground's noon brightness (poolGain's `top`): a street lamp and a lit window, the owner's bar of 20.12 ("the ground under a street lamp does not
+ * pass its noon brightness"). A fire's and a torch's cores pass noon at night as they shipped (fire 1.37, torch 1.22 on red against noon's 0.91); whether they too are bound is the owner's.
+ */
+export function noonBound(kind: PaintedLightKind): boolean {
+  return kind === 'lamp' || kind === 'window';
+}
+
+/** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night; `storm` is the share a dark storm by day lights it with (storm-light.ts stormShare). */
+export function poolAt(minute: Minute, kind: LightKind, storm: number = 0): number {
+  return Math.max(storm, gateAt(minute, kind));
+}
+function gateAt(minute: Minute, kind: LightKind): number {
   const g = GATES[kind];
   const m = ((minute % MINUTES) + MINUTES) % MINUTES;
   if (m >= g.full || m < g.fade) return 1;
@@ -602,10 +700,15 @@ export function poolAt(minute: Minute, kind: LightKind): number {
   return 0;
 }
 
+/** Whether any of the night's own lights (GATES) has its hour now, from the fires' 16:30 to their 07:30, or a dark storm by day lights them. */
+export function poolHour(minute: Minute, storm: number = 0): boolean {
+  return storm > 0 || (Object.keys(GATES) as LightKind[]).some((kind) => poolAt(minute, kind) > 0);
+}
+
 /**
  * A house's windows by night (track #1204, the owner's light note L13 of 15.11 and his word of 29.11): every house lights from sunset, then each goes dark at its own minute through
  * the night, some light again for a spell after midnight, and all are dark by the land's dawn. Each house's minutes come from its
- * piece id and the world's seed, so every player sees the same house lit. A village's profile: about two houses in three lit at 22:30, about one in four at 01:00. A change of
+ * piece id and the world's seed, so every player sees the same house lit. The evening is long: every house is lit from two minutes past 18:00 to 22:27, then they go out one by one, about three in ten lit at 01:00. A change of
  * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to the land's dawn across midnight. The last window is out by the dawn: the
  * first row of the land's light table whose ambient leaves the night's level (painted-table.ts dawnOf, 06:30 today), the owner's word of 13.12, "by the sunrise, when there is
  * enough light for the players". A relight spell may run up to it less the fade, so a few windows may still burn in the grey dawn.
@@ -614,9 +717,9 @@ export const HOUSE_NIGHT = {
   /** the first house lights at sunset, the last `litSpread` minutes after */
   lit: 17 * 60,
   litSpread: 60,
-  /** the minutes a house's light goes out in: from 21:00 to 02:00 */
-  outFrom: 21 * 60,
-  outSpread: 5 * 60,
+  /** the minutes a house's light goes out in: from 22:30 to 02:00 */
+  outFrom: 22 * 60 + 30,
+  outSpread: 3.5 * 60,
   /** one house in `againOneIn` lights again for a spell: it starts between 00:00 and 03:30 and lasts 20 to 60 minutes */
   againOneIn: 3,
   againFrom: 0,
@@ -637,7 +740,7 @@ export function houseHash(id: string, seed: number): number {
 
 /**
  * A house's place among its land's houses, for `houseMinutes`: `k` of `n` in the order of their hashes (houseRanks). A land of a few houses drawn each on its own lands far from
- * the profile by chance (8 houses gave 4 lit at 22:30 and none at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
+ * the profile by chance (under the first hours, 21:00 to 02:00, 8 houses gave none lit at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
  */
 export type HouseRank = { k: number; n: number };
 
@@ -675,6 +778,27 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   const t = houseMinutes(id, seed, rank, dawn);
   const span = (a: number, b: number): number => Math.max(0, Math.min(1, (m - a) / N.fade, (b - m) / N.fade));
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
+}
+
+/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
+export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0, own?: number): number {
+  const gate = poolAt(minute, 'window');
+  return Math.max(storm, gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
+}
+
+/** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */
+export const HEARTH_FADE = 30;
+
+/**
+ * How much smoke a house's chimney gives at a minute of the day, 0 to 1: all of it by day and through the evening, thinner from the minute its windows go out (houseMinutes, the
+ * house's one clock), none while it sleeps, and up again from the land's dawn. A spell lit again in the night is a candle: the hearth stays cold.
+ */
+export function houseSmoke(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn): number {
+  const m0 = ((minute % MINUTES) + MINUTES) % MINUTES;
+  const m = m0 < HOUSE_NIGHT.lit ? m0 + MINUTES : m0;
+  const burnt = 1 - (m - houseMinutes(id, seed, rank, dawn).out) / HEARTH_FADE;
+  const drawn = (m - MINUTES - dawn) / HEARTH_FADE;
+  return Math.max(0, Math.min(1, Math.max(burnt, drawn)));
 }
 
 /**
@@ -784,6 +908,12 @@ export const RAMPS: readonly (readonly number[])[] = [
 /** STYLE 4: 4 art px on each side of a body; none when the sun stands within this share of a height of noon. */
 export const BODY = { px: 4, noon: 0.15, ink: 0x1b1a2e, dark: 0.85, light: 1.12 } as const;
 
+/**
+ * Whether a body wears this light: the figure and the town's people in the pixel world, nobody on a painted land. There a body takes the hour's light from the renderer and the lamps' from the
+ * night pool, and this one is a flat copy that takes neither: at 22:00 it stood round Maru's night-dark front at its daylight strength.
+ */
+export const wearsBodyLight = (person: boolean, painted: boolean): boolean => person && !painted;
+
 /** The side of a body the light comes from: the sun's shear leans the shadow away from it. */
 export function litSide(sx: number): 'left' | 'right' | undefined {
   if (Math.abs(sx) < BODY.noon) return undefined;
@@ -854,14 +984,12 @@ export function poolSun(dx: number, dy: number, radius: number, alpha: number, g
 }
 
 /**
- * The sun shaft (LIGHTING section 3 C): one band a tile wide along the sun's line, `#f8de62` added at 6%, in the low
- * sun of the late afternoon and only on a day with cloud, where the light comes through between clouds. Dust motes
- * drift in it (with motion on). Its strength rises from `from` to full by `full`.
+ * The sun dust (LIGHTING section 3 C): motes that drift along one line of the sun, `width` tiles wide, from `from` in the late afternoon of a
+ * day with cloud. The band of light once drawn under them is off (DECISIONS 2026-12-23): only the dust shows the line.
  */
-export const SHAFT = { tint: 0xf8de62, pct: 6, width: 1, from: 15 * 60 + 30, full: 16 * 60 + 30 } as const;
+export const SUN_DUST = { width: 1, from: 15 * 60 + 30 } as const;
 
-/** The shaft's alpha at a minute: nothing with the sun down, on a clear day, or before the late afternoon. */
-export function shaftAt(minute: Minute, sunUp: boolean, cloudy: boolean): number {
-  if (!sunUp || !cloudy || minute < SHAFT.from) return 0;
-  return (SHAFT.pct / 100) * Math.min(1, (minute - SHAFT.from) / (SHAFT.full - SHAFT.from));
+/** Whether the sun dust drifts at a minute: not with the sun down, on a clear day, under an overcast sky (rain and fog: the sun is behind the weather), or before the late afternoon. */
+export function sunDustAt(minute: Minute, sunUp: boolean, cloudy: boolean, overcast: boolean): boolean {
+  return sunUp && cloudy && !overcast && minute > SUN_DUST.from;
 }

@@ -5,7 +5,7 @@
  *
  * One more rule needs the tree itself: a path into the art tools (`tools/art/...`, `tools/src/art/...`) that git does not
  * track. The art tools that make lands live in a private repo; a comment that points at one of them names a tool the public
- * tree does not have. The rule lists no names: a path is a hit exactly when it is not here. The decisions log is left
+ * tree does not have. The rule lists no names: a path is a hit exactly when it is not here. The decisions log (and decisions/, its new entries) is left
  * out of this one rule: it records the paths of files the repo has since removed, and a removed file is history, not a
  * private tool.
  */
@@ -36,7 +36,7 @@ const MAX_BYTES = 5_000_000;
 export const ART_PATH_WHAT = 'a path to an art tool that is not in this repo';
 
 /** Files the art-path rule does not read (every other rule still does). */
-export const ART_PATH_HISTORY: readonly RegExp[] = [/^DECISIONS\.md$/];
+export const ART_PATH_HISTORY: readonly RegExp[] = [/^DECISIONS\.md$/, /^decisions\//];
 
 const ART_PATH = /\btools\/(?:src\/)?art\/[\w.-]+(?:\/[\w.-]+)*/g;
 

@@ -5,6 +5,9 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
+import { walkMissing } from '../../game/src/home-hours';
+import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
   type Bundle,
@@ -21,8 +24,12 @@ import {
   canonical,
   computeValues,
   hashText,
+  inRect,
   layoutInstances,
   minChargeFor,
+  npcTile,
+  staticSolid,
+  tagAt,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -30,6 +37,7 @@ import { emissiveFileOf } from './kit/emissive';
 import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
+import { largeStoneProblems } from './stone-place';
 
 export interface Assembled {
   bundle: Bundle | undefined;
@@ -40,7 +48,7 @@ export interface Assembled {
     {
       dir: string;
       rel: string;
-      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; source?: { spec: string; manifest: string } }>;
+      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; grip?: SpriteInfo['grip']; sign_pivot?: SpriteInfo['sign_pivot']; source?: { spec: string; manifest: string } }>;
       palette?: string[];
       ramps?: { id: string; for?: string; steps: string[] }[];
     }
@@ -67,6 +75,15 @@ type RecordKey =
   | 'schools'
   | 'shops'
   | 'reactions';
+/** The longest note a home may carry, in characters: one box of two short lines (GAME_RULES G14). */
+export const HOME_NOTE_MAX = 80;
+
+/**
+ * The homes whose owner's walk is still being drawn: told as a warning until it is in the kit, then the build asks for the line here to go. Maru (`core/elder`) had his house before anyone
+ * walked home; his part of public #1521 lands with his sheets.
+ */
+export const WALK_AWAITED: ReadonlySet<string> = new Set(['core/elder']);
+
 const KEY_OF: Record<string, RecordKey | undefined> = {
   resource: 'resources',
   treasure: 'treasures',
@@ -144,6 +161,8 @@ export function flattenParams(p: ParamsBody): Params {
     attr_bonus_max: [...p.attr_bonus_max],
     attr_bonus_step: p.attr_bonus_step.value,
     drift_budget_permille: p.drift_budget_permille.value,
+    find_chance_max_bp: p.find_chance_max_bp?.value ?? 1000,
+    first_find_acts: p.first_find_acts?.value ?? 150,
     hp_cap: p.hp_cap.value,
     day_length_ms: p.day_length_ms.value,
     walk_step_ms: p.walk_step_ms.value,
@@ -157,6 +176,7 @@ export function flattenParams(p: ParamsBody): Params {
       warn_min: p.fire.warn_min.value,
       safe_tiles: p.fire.safe_tiles.value,
       burn_pct_per_d: p.fire.burn_pct_per_d.value,
+      ...(p.fire.touch_full_ms ? { touch_full_ms: p.fire.touch_full_ms.value } : {}),
       ...(p.fire.flicker ? { flicker: Object.fromEntries(Object.entries(p.fire.flicker).map(([k, v]) => [k, v.value])) as unknown as Flicker } : {}),
     },
     hazard: {
@@ -197,7 +217,6 @@ export function flattenParams(p: ParamsBody): Params {
       noise_run: p.gait.noise_run.value,
     },
     jump: {
-      first_minute_ms: p.jump.first_minute_ms.value,
       up_levels: p.jump.up_levels.value,
       breath_cost: p.jump.breath_cost.value,
       breath_refill_per_s: p.jump.breath_refill_per_s.value,
@@ -287,12 +306,14 @@ export function flattenParams(p: ParamsBody): Params {
       bolt_max_tiles: p.wild.bolt_max_tiles.value,
       throw_ms: p.wild.throw_ms.value,
       strike_noise: p.wild.strike_noise.value,
+      work_noise: p.wild.work_noise.value,
       fire_keep_day: p.wild.fire_keep_day.value,
       fire_keep_night: p.wild.fire_keep_night.value,
       town_keep_day: p.wild.town_keep_day.value,
       town_keep_night: p.wild.town_keep_night.value,
     },
     starting_gold_mg: p.starting_gold_mg.value,
+    attribute_names: p.attribute_names,
     per_point: {
       might: p.per_point.might.value,
       senses: p.per_point.senses.value,
@@ -379,11 +400,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (d.creator !== handle) err(f, 'creator', `files under content/extensions/${handle}/ must have creator "${handle}"`);
       if ((CORE_ONLY_TYPES as readonly string[]).includes(d.type)) err(f, 'type', `"${d.type}" files are part of the core and cannot be extensions`);
     } else if (top === 'kit') {
-      if (d.type !== 'kit') err(f, 'type', 'content/kit holds kit files only');
+      if (d.type !== 'kit' && d.type !== 'sounds') err(f, 'type', 'content/kit holds kit and sounds files only');
+      if (d.type === 'sounds' && d.creator !== f.rel.split('/')[1]) err(f, 'creator', `the sounds file under content/kit/${f.rel.split('/')[1]}/ must have creator "${f.rel.split('/')[1]}"`);
     } else {
       err(f, '', 'content files go under content/core, content/extensions/<your handle>/ or content/kit');
     }
     if (d.type === 'kit' && top !== 'kit') err(f, 'type', 'kit files go under content/kit/<creator>/');
+    if (d.type === 'sounds' && top !== 'kit') err(f, 'type', 'sounds files go under content/kit/<creator>/');
     if (!d.id.startsWith(`${d.creator}/`)) err(f, 'id', `ids start with your creator handle: "${d.creator}/..."`);
     if (origin[d.id]) err(f, 'id', `"${d.id}" is already used by ${origin[d.id]}`);
     origin[d.id] = file;
@@ -398,7 +421,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (classes[c.id]) err(f, `classes.${i}.id`, `class "${c.id}" is already defined in ${classes[c.id]!.file}`);
       classes[c.id] = { ...c, creator: d.creator, file };
     }
-    if (d.type !== 'creator') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
+    if (d.type !== 'creator' && d.type !== 'sounds') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
 
     // a treasure file is a dig spot or a searchable, never both and never neither
     if (d.type === 'treasure' && (d.dig === undefined) === (d.search === undefined)) {
@@ -428,6 +451,8 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       for (const p of chunkProblems((d as unknown as ChunkFile).chunk)) err(f, p.where, p.message);
     } else if (d.type === 'story') {
       // a story is the generator's input (tools/src/gen); the chunks it writes are the content, the story itself is not in the bundle
+    } else if (d.type === 'sounds') {
+      // what each drawn kind sounds like is read by `pnpm check` alone (tools/src/sound); the game does not load it
     } else if (d.type === 'kit') {
       kitFiles[d.id] = toRepoPath(f.abs);
       kits[d.id] = {
@@ -443,11 +468,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               frames: s.frames ?? 1,
               ...(s.cols === undefined ? {} : { cols: s.cols }),
               density: s.density ?? 1,
+              ...(s.grip ? { grip: s.grip } : {}),
               ...(s.ramps ? { ramps: s.ramps } : {}),
               ...(s.stride ? { stride: { travel_mpx: s.stride.travel_mpx, anchor: [s.stride.anchor[0], s.stride.anchor[1]] as [number, number] } } : {}),
               ...(s.clip ? { clip: { ...s.clip, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
               ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.root_dx === undefined ? {} : { root_dx: s.creature_clip.root_dx }), ...(s.creature_clip.phase_ms === undefined ? {} : { phase_ms: { tell: [s.creature_clip.phase_ms.tell[0], s.creature_clip.phase_ms.tell[1]] as [number, number], strike: s.creature_clip.phase_ms.strike, recover: s.creature_clip.phase_ms.recover } }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
               ...(s.still_of === undefined ? {} : { still_of: s.still_of }),
+              ...(s.sign_pivot ? { sign_pivot: s.sign_pivot } : {}),
               ...(s.emitters ? { emitters: s.emitters.map((e) => ({ row: e.row, at: [e.at[0], e.at[1]] as [number, number], foot: e.foot })) } : {}),
               // read by the scale check (tools/src/kit/scale.ts); the bundle does not carry it
               ...(s.scale === undefined ? {} : { scale: s.scale }),
@@ -469,6 +496,9 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
   const sprites: Record<string, SpriteInfo> = {};
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
+      if (s.sign_pivot && (!name.startsWith('props/') || s.frames !== 1 || s.sign_pivot[0] > s.w || s.sign_pivot[1] > s.h)) {
+        err(kitFiles[kitId]!, `kit.sprites.${name}.sign_pivot`, 'the pivot must lie within a single-frame prop');
+      }
       // `clip`, `creature_clip` and `still_of` ride on the entry for the client (game/src/clips.ts reads them); the kernel's SpriteInfo does not name them
       // `normal`: the sheet's normal map is there for the lights (game/src/normal-maps.ts); pnpm check refuses a covered sprite without a current one
       const normal = normalsCover(kitId, name) && existsSync(join(kit.dir, normalFileOf(s.file)));
@@ -476,7 +506,11 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // (a file that is another sprite's picture is that sprite, never a mask: `tiles/shore_e` is the shore's east edge)
       const emissive = !Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(join(kit.dir, emissiveFileOf(s.file)));
       sprites[`${kitId}:${name}`] = {
-        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+        ...(s.sign_pivot ? { sign_pivot: s.sign_pivot } : {}),
+        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), ...(s.grip ? { grip: s.grip } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+      if (s.grip && (s.grip.point[0] >= s.w || s.grip.point[1] >= s.h)) {
+        issues.push({ file: kitFiles[kitId]!, where: `kit.sprites.${name}.grip.point`, message: 'the grip point must be inside the picture', level: 'error' });
+      }
     }
   }
 
@@ -491,6 +525,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // a hand is one point a frame from the first: more points than frames would name frames the clip does not have
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
+      }
+      if (s.clip.hand_tool) {
+        if (s.clip.hand_tool.length !== s.frames || s.clip.hand?.length !== s.frames) {
+          issues.push({ file, where: `${where}.hand_tool`, message: 'a tool track needs one hand point and one angle and layer per frame', level: 'error' });
+        } else if (s.clip.hand.some(([x, y]) => x >= s.w || y >= s.h)) {
+          issues.push({ file, where: `${where}.hand`, message: 'each tool hand point must be inside its frame', level: 'error' });
+        }
       }
       if (s.clip.lead !== undefined && s.clip.lead >= s.frames) {
         issues.push({ file, where: `${where}.lead`, message: `a lead of ${s.clip.lead} leaves no frame to loop: it is less than the sheet's ${s.frames} frames`, level: 'error' });
@@ -709,11 +750,12 @@ function expandTemplates(
 function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issue[]): void {
   const err = (id: string, where: string, message: string) =>
     issues.push({ file: origin[id] ?? b.items[id]?.file ?? 'content', where, message, level: 'error' });
+  const warn = (id: string, where: string, message: string) => issues.push({ file: origin[id] ?? 'content', where, message, level: 'warning' });
   const item = (owner: string, where: string, id: string) => {
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
   const sprite = (owner: string, where: string, ref: string) => {
-    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit`);
+    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit: list it under kit.sprites in content/kit/${ref.split('/')[0]}/kit.json (docs/creators/README.md, "Your own art")`);
   };
   const slotFill: Record<string, string[]> = {};
   const place = (owner: string, type: string, slotId: string) => {
@@ -740,8 +782,49 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   }
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
+    if (res.find) item(id, 'node.find.item', res.find.item);
     sprite(id, 'node.sprite', res.sprite);
+    res.sprite_more?.forEach((d, i) => {
+      const where = `node.sprite_more.${i}`;
+      sprite(id, where, d);
+      if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
+      // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...emptiesOf(o), ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(d));
+      if (other) return err(id, where, `"${d}" is already the look of "${other.id}": a further drawing belongs to one node, and is no stump or young stage`);
+      // a node is turned by its first drawing's rule, so a picture lit another way would stand with its light on the wrong side
+      const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
+    });
+    if (res.sprite_hours) {
+      sprite(id, 'node.sprite_hours', res.sprite_hours);
+      if (!res.hours) err(id, 'node.sprite_hours', 'a sheet that opens with the hour needs "hours": without them the node is always open');
+      const sheet = b.sprites[res.sprite_hours];
+      if (sheet && (sheet.frames ?? 1) < 2) err(id, 'node.sprite_hours', `"${res.sprite_hours}" has one frame: the sheet holds the closed one first and the open one last`);
+    }
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
+    if (res.sprite_empty_more) {
+      const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
+      if (!res.sprite_empty) err(id, 'node.sprite_empty_more', 'the gathered pictures of the further drawings come after "sprite_empty": name the first drawing\'s one first');
+      if (want !== have) err(id, 'node.sprite_empty_more', `${have} gathered picture(s) for ${want} further drawing(s): name one for each entry of "sprite_more", in the same order`);
+    }
+    res.sprite_empty_more?.forEach((e, i) => {
+      const where = `node.sprite_empty_more.${i}`;
+      sprite(id, where, e);
+      if (e === res.sprite_empty) return;
+      // known by its node's first gathered picture (nodedrawing.ts), so it may be no other look
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...drawingsOf(o), ...(o.growth ?? []), ...(o.sprite_empty === res.sprite_empty ? [] : emptiesOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(e));
+      if (other) err(id, where, `"${e}" is already the look of "${other.id}": a gathered picture belongs to one node, and is no standing drawing or young stage`);
+      const [own, first] = [e, res.sprite_empty ?? e].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${e}" is lit another way than "${res.sprite_empty}" (game/src/plantlook.ts): a gathered picture takes its light from the same side as the first`);
+    });
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
     res.opens_after?.forEach((w, i) => {
@@ -769,11 +852,24 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
     const dup = sr.rows.find((row, i) => sr.rows.findIndex((o) => o.item === row.item) !== i);
     if (dup) err(id, 'search.rows', `"${dup.item}" is in the table twice: one row per item`);
-    const prop = b.map.props.find((p) => p.id === sr.place.prop);
-    if (!prop) err(id, 'search.place.prop', `no prop "${sr.place.prop}" on the map: give a map prop that id`);
-    else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${sr.place.prop}" already does something else (hazard, fire, sign or note): search a plain prop`);
-    const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === sr.place.prop);
-    if (other) err(id, 'search.place.prop', `"${sr.place.prop}" is already searched through ${other.id}`);
+    const { prop: propId, home: homeId, piece } = sr.place;
+    if (piece !== undefined && homeId === undefined) err(id, 'search.place.piece', 'a piece belongs to a room: it goes only beside "home"');
+    if (sr.once) sr.rows.forEach((row, i) => {
+      if (row.chance_pct !== 100) err(id, `search.rows.${i}.chance_pct`, 'a find that comes once is drawn once: under 100 some players would look and find nothing for good');
+    });
+    if ((propId === undefined) === (homeId === undefined)) {
+      err(id, 'search.place', 'a searchable hangs on a map prop ("prop") or on a character\'s home ("home"), one of them');
+    } else if (propId !== undefined) {
+      const prop = b.map.props.find((p) => p.id === propId);
+      if (!prop) err(id, 'search.place.prop', `no prop "${propId}" on the map: give a map prop that id`);
+      else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${propId}" already does something else (hazard, fire, sign or note): search a plain prop`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === propId);
+      if (other) err(id, 'search.place.prop', `"${propId}" is already searched through ${other.id}`);
+    } else {
+      if (!b.npcs[homeId!]?.home) err(id, 'search.place.home', `"${homeId}" is not a character with a home: give the id of an npc whose file has "home"`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId && o.place.piece === piece);
+      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}${piece === undefined ? '' : ` at its ${piece}`}: one searchable to a home and piece`);
+    }
   }
   for (const [id, c] of Object.entries(b.recipes)) {
     c.inputs.forEach((s, i) => item(id, `recipe.inputs.${i}.item`, s.item));
@@ -804,6 +900,34 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.treat) {
+      item(id, 'npc.treat.item', n.treat.item);
+      const dish = b.items[n.treat.item];
+      if (dish && (dish.kind !== 'food' || !dish.food || dish.food.satiety < 1 || (dish.food.hurt ?? 0) > 0)) err(id, 'npc.treat.item', `"${n.treat.item}" is no dish that heals: a free dish is a food, and never one that hurts`);
+    }
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      // the line fits one box (G14)
+      if (n.home.note !== undefined && [...n.home.note].length > HOME_NOTE_MAX) err(id, 'npc.home.note', `the note is ${[...n.home.note].length} characters: at most ${HOME_NOTE_MAX} (one box, G14)`);
+      const hours = n.home.hours;
+      if (hours && hours[0] === hours[1]) err(id, 'npc.home.hours', `from ${hours[0]} to ${hours[1]} is no time at all: leave "hours" out for 20 to 5`);
+      // nobody is seen to change place with no walk: a home waits for its owner's three walk sheets and their pace (public #1521)
+      const missing = walkMissing(n.sprite, (ref) => b.sprites[ref] !== undefined);
+      if (missing.length > 0) (WALK_AWAITED.has(id) ? warn : err)(id, 'npc.home', `they have no walk to their door yet, missing: ${missing.join(', ')}`);
+      else if (WALK_AWAITED.has(id)) err(id, 'npc.home', 'their walk is in the kit: take them off WALK_AWAITED (tools/src/assemble.ts)');
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      // inside, the session keeps the player on the step, and the kernel takes and gives work beside the owner's place (checkAt): the step has to be there
+      const own = npcTile(b, id);
+      if (own && (Math.abs(own[0] - hx) > 1 || Math.abs(own[1] - (hy + 1)) > 1)) err(id, 'npc.home.door', `the step (${hx}, ${hy + 1}) is not beside their place (${own[0]}, ${own[1]}): work could not be given or taken inside`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+      // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
+      for (const [other, o] of Object.entries(b.npcs)) {
+        if (other === id) continue;
+        const at = o.home ? o.home.door : o.shop && b.shops[o.shop]?.interior ? npcTile(b, other) : undefined;
+        if (at && at[0] === hx && at[1] === hy) err(id, 'npc.home.door', `the tile (${hx}, ${hy}) is already the door of "${other}"`);
+      }
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
@@ -964,7 +1088,88 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (p.id !== undefined) {
       if (propIds.has(p.id)) err(`map.props.${i}.id`, `prop id "${p.id}" is used twice`);
       propIds.add(p.id);
+      if ((m.retired_fires ?? []).some((r) => r.id === p.id)) err(`map.props.${i}.id`, `"${p.id}" is a retired fire: a replay of an old log feeds it where it stood, so a prop never takes its id again`);
     }
+  });
+  const retiredSeen = new Set<string>();
+  (m.retired_fires ?? []).forEach((r, i) => {
+    if (retiredSeen.has(r.id)) err(`map.retired_fires.${i}.id`, `retired fire id "${r.id}" is listed twice`);
+    retiredSeen.add(r.id);
+    if (r.x >= m.width || r.y >= m.height) err(`map.retired_fires.${i}`, 'lies past the edge of the map');
+  });
+  const movedSeen = new Set<string>();
+  (m.moved_nodes ?? []).forEach((r, i) => {
+    const key = `${r.id} ${r.x},${r.y}`;
+    if (movedSeen.has(key)) err(`map.moved_nodes.${i}`, `the old tile ${r.x},${r.y} of "${r.id}" is listed twice`);
+    movedSeen.add(key);
+    if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
+  });
+  // a prop or a loose stone the map moved: the row names a thing that is there, and a tile it has left
+  const movedThing = (where: string, seen: Set<string>, who: string, now: { x: number; y: number } | undefined, r: { x: number; y: number }) => {
+    const key = `${who} ${r.x},${r.y}`;
+    if (seen.has(key)) err(where, `the old tile ${r.x},${r.y} of ${who} is listed twice`);
+    seen.add(key);
+    if (!now) err(where, `there is no ${who} on the map`);
+    else if (now.x === r.x && now.y === r.y) err(where, `${who} still stands on ${r.x},${r.y}: a row names a tile it has left`);
+    if (r.x >= m.width || r.y >= m.height) err(where, 'lies past the edge of the map');
+  };
+  const movedProps = new Set<string>();
+  (m.moved_props ?? []).forEach((r, i) => {
+    movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
+    if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
+  });
+  const movedPeople = new Set<string>();
+  (m.moved_people ?? []).forEach((r, i) => {
+    const where = `map.moved_people.${i}`;
+    const npc = b.npcs[r.npc];
+    const now = npcTile(b, r.npc);
+    movedThing(where, movedPeople, `character "${r.npc}"`, now && { x: now[0], y: now[1] }, r);
+    if (!r.door) return;
+    if (!npc?.home) err(`${where}.door`, `"${r.npc}" has no home, so no door of it moved`);
+    else if (npc.home.door[0] === r.door[0] && npc.home.door[1] === r.door[1]) err(`${where}.door`, `the door still stands on ${r.door[0]},${r.door[1]}: a row names a tile it has left`);
+    if (r.door[0] >= m.width || r.door[1] >= m.height) err(`${where}.door`, 'lies past the edge of the map');
+  });
+  const movedStones = new Set<string>();
+  (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
+  for (const p of largeStoneProblems(b)) issues.push({ file, where: p.where, message: p.message, level: 'warning' });
+  // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
+  const shut = staticSolid(m);
+  m.slots.forEach((slot, n) => {
+    const at = `map.slots.${n}.tiles`;
+    const mine = slot.tiles_for;
+    if (mine !== undefined && !slot.tiles) return err(`${at}_for`, `"${slot.id}" says whose its tiles are, and names no tiles`);
+    if (mine?.startsWith('core/')) return err(`${at}_for`, `"${mine}" is the core's: only an extension's node or treasure is named here`);
+    if (!slot.tiles) return;
+    // a slot that only takes one of a scattered node has one tile's work to give
+    const fill = [...Object.values(b.resources), ...Object.values(b.treasures)]
+      .flatMap((o) => [...(o.place.slot === slot.id ? [{ id: o.id, count: o.count }] : []), ...('scatter' in o.place ? (o.place.scatter ?? []) : []).filter((x) => x === slot.id).map(() => ({ id: o.id, count: 1 }))]);
+    // tiles named for an extension's node wait while it is not here: the slot is any creator's then
+    if (mine !== undefined && !fill.some((o) => o.id === mine)) {
+      // its creator is here and the id is not in this slot: a slip or an old name, which would lay the node by itself without a word
+      const creator = `${mine.split('/')[0]}/`;
+      if ([...Object.keys(b.resources), ...Object.keys(b.treasures)].some((id) => id.startsWith(creator))) err(`${at}_for`, `no node or treasure called "${mine}" fills "${slot.id}"`);
+      return;
+    }
+    const t = fill[0];
+    if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
+    if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
+    if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
+    slot.tiles.forEach((p, i) => {
+      const where = `${at}.${i}`;
+      const edge = mine === undefined ? 0 : 1;
+      // the margin reaches ground that may be another slot's: its person, camp or building stands there
+      const next = edge && !inRect(p.x, p.y, slot) ? m.slots.find((o) => o !== slot && inRect(p.x, p.y, o)) : undefined;
+      if (p.x < 0 || p.y < 0 || p.x >= m.width || p.y >= m.height) err(where, `the tile ${p.x},${p.y} lies off the map`);
+      else if (!inRect(p.x, p.y, { x: slot.x - edge, y: slot.y - edge, w: slot.w + 2 * edge, h: slot.h + 2 * edge })) err(where, `the tile ${p.x},${p.y} lies ${edge ? 'more than a tile ' : ''}outside the slot "${slot.id}"`);
+      else if (next) err(where, `the tile ${p.x},${p.y} lies in the slot "${next.id}"`);
+      else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
+      const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
+      if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
+      // the slot puts one of its own there; a second one there came from another slot, of another thing or a scattered one of the same
+      const there = Object.entries(b.instances).filter(([, o]) => o.x === p.x && o.y === p.y);
+      const other = there.find(([, o]) => o.source !== t.id) ?? (slot.tiles!.filter((o) => o.x === p.x && o.y === p.y).length < there.length ? there.at(-1) : undefined);
+      if (other && !twice) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
+    });
   });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {

@@ -5,22 +5,23 @@
  * applies one pick. A file is `{ picked_by, at, picks: [{ draft, action: pick | again | wrong, note? }] }`:
  *
  * - pick: the draft's imported picture goes to `content/kit/core/<kit_id>.png`, the kit entry gets its size, density 4,
- *   ramps and source, one line is appended to the picks manifest, and the draft is `keep`;
+ *   ramps and source, one line is appended to the picks manifest (its prompt, seed and note go to the job files, `picks-home.ts`), and the draft is `keep`;
  * - again: the draft becomes `rework` with the note, and the entry joins the next wave;
  * - wrong: the draft is `archive` with `looks_like` (the note), kept for another role.
  *
- * Only a name in `tools/kit-gen/pickers/owner.json` may pick; a builder never does. Nothing is written until every action in the
+ * Only a name in `pickers/owner.json` of the job files (`jobs-home.ts`) may pick; a builder never does. Nothing is written until every action in the
  * file has been checked, and the drafts index and the picks manifest only grow.
  */
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { CACHE_DIR, type Draft, DraftIndex, isRemoved, pngDims } from './drafts.js';
 import { ROOT } from './queue.js';
 import { refreshNormals } from '../kit/normals-cli.js';
+import { PICKERS, neededJobsFile } from './jobs-home.js';
+import { appendPick } from './picks-home.js';
 import { POOLS, type PoolEntry, type PoolName, readPool } from './status.js';
 
-export const PICKERS_PATH = 'tools/kit-gen/pickers/owner.json';
 export const PICKS_MANIFEST = 'tools/kit-gen/rich-wave.manifest.jsonl';
 export const KIT_JSON = 'content/kit/core/kit.json';
 export const ACTIONS = ['pick', 'again', 'wrong'] as const;
@@ -41,8 +42,8 @@ export interface PicksFile {
 }
 
 export function readPickers(root = ROOT): string[] {
-  const parsed = JSON.parse(readFileSync(join(root, PICKERS_PATH), 'utf8')) as { pickers?: unknown };
-  if (!Array.isArray(parsed.pickers) || parsed.pickers.some((p) => typeof p !== 'string')) throw new Error(`${PICKERS_PATH}: "pickers" must be a list of names`);
+  const parsed = JSON.parse(readFileSync(neededJobsFile(root, PICKERS, 'the list of who may pick'), 'utf8')) as { pickers?: unknown };
+  if (!Array.isArray(parsed.pickers) || parsed.pickers.some((p) => typeof p !== 'string')) throw new Error(`${PICKERS}: "pickers" must be a list of names`);
   return parsed.pickers as string[];
 }
 
@@ -96,7 +97,7 @@ function findEntry(root: string, draft: Draft, entryName?: string): { pool: Pool
 export function planPicks(file: PicksFile, ctx: PickContext = {}): Step[] {
   const root = ctx.root ?? ROOT;
   const cache = ctx.cacheDir ?? CACHE_DIR;
-  if (!readPickers(root).includes(file.picked_by)) throw new Error(`"${file.picked_by}" is not in ${PICKERS_PATH}: only the owner, and whom the owner names there, may pick`);
+  if (!readPickers(root).includes(file.picked_by)) throw new Error(`"${file.picked_by}" is not in ${PICKERS}: only the owner, and whom the owner names there, may pick`);
   const index = DraftIndex.open(ctx.indexPath ?? join(root, 'tools/kit-gen/drafts.jsonl'));
   const picked = new Map<string, string>();
   const seen = new Set<string>();
@@ -145,22 +146,18 @@ export function applyPicks(file: PicksFile, steps: readonly Step[], ctx: PickCon
   const today = ctx.today ?? new Date().toISOString().slice(0, 10);
   const index = DraftIndex.open(ctx.indexPath ?? join(root, 'tools/kit-gen/drafts.jsonl'));
   const kitPath = join(root, KIT_JSON);
-  const manifestPath = join(root, PICKS_MANIFEST);
   for (const { action, draft, entry, pool } of steps) {
     const by = file.picked_by;
     if (action.action === 'pick') {
       const target = join(root, 'content/kit/core', `${entry.kit_id}.png`);
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(['imported.png', 'png'].map((n) => join(cache, `${draft.id}.${n}`)).find((f) => existsSync(f)) ?? '', target);
-      const before = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
-      const lead = before === '' || before.endsWith('\n') ? '' : '\n';
       const line = {
         sprite: entry.kit_id, name: entry.name, spec: `tools/kit-gen/pools/${pool}.json`, round: draft.round, drawer: draft.route, model: draft.model,
         model_key: draft.recipe, model_version: draft.model_version, seed: draft.seed, ref: entry.ref, what: entry.what, detail: entry.detail,
-        ramps: entry.ramps ?? draft.ramps ?? [], prompt: draft.prompt, picked: `${by}, ${by === 'measure' ? 'by measure' : 'by eye'}, ${today}`, draft: draft.id, pool: draft.pool, picked_by: by,
+        ramps: entry.ramps ?? draft.ramps ?? [], picked: `${by}, ${by === 'measure' ? 'by measure' : 'by eye'}, ${today}`, draft: draft.id, pool: draft.pool, picked_by: by,
       };
-      appendFileSync(manifestPath, `${lead}${JSON.stringify(line)}\n`);
-      const number = (before + lead).split('\n').filter((l) => l.trim() !== '').length + 1;
+      const number = appendPick(root, PICKS_MANIFEST, line);
       const kitId = entry.kit_id;
       const sprite = {
         file: `${kitId}.png`, w: entry.width, h: entry.height, density: 4, ramps: entry.ramps ?? draft.ramps ?? [],
@@ -215,7 +212,7 @@ export function pickCli(args: readonly string[], ctx: PickContext = {}): { text:
   if (!dry) applyPicks(file, steps, ctx);
   // a pick that closes a trial leaves its losers behind: the next step is the prune's R2 (docs/art/REUSE.md, "Pruning the drafts store")
   const next = !dry && steps.some((s) => s.action.action === 'pick')
-    ? 'next: if this pick closed a trial, add it to tools/kit-gen/prune/pick-closes.json and run `pnpm art:prune --dry --only R2` to see the losers\n'
+    ? 'next: if this pick closed a trial, add it to jobs/prune/pick-closes.json of the private record and run `pnpm art:prune --dry --only R2` to see the losers\n'
     : '';
   return { text: formatSteps(steps, dry) + next, code: 0 };
 }

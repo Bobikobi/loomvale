@@ -6,9 +6,8 @@ palette and the importer change, and nothing else? Branch `exp/rich-style`, buil
 
 Result: the imported sprite went from about a quarter of the reference's colour richness
 to about half to four fifths, in one round, on five objects from one clean 1920x1080 scene.
-The sheet of our outputs: [2026-10-21-rich-style-sheet.png](frames/2026-10-21-rich-style-sheet.png);
-the five imported sprites are under [frames/rich/](frames/rich/). The reference picture is
-third-party art and is not in the repository.
+The sheet of our outputs and the five imported sprites are kept in the private record repo. The
+reference picture is third-party art and is not in the repository.
 
 The owner's decision on that evidence, 21.10: **the palette deepens.** The shape is the one
 ART_SYSTEM section 3 and `DECISIONS.md` 2026-10-20 already fixed: the 32 core colours stay as

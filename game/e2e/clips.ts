@@ -22,6 +22,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFERRED_CLIPS } from '../src/clips';
 import { Browser, sleep, type Page } from './cdp';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 
@@ -67,6 +68,11 @@ const IN_PAGE = `
 window.__clips = (() => {
   const g = () => window.__game;
   const world = g().world;
+  const deferred = new Set(${JSON.stringify([...DEFERRED_CLIPS.keys()])});
+  const clipEntries = () => {
+    const race = g().session.state.player.race;
+    return Object.entries(g().bundle.sprites).filter(([, info]) => info.clip && info.clip.race === race && !deferred.has(info.clip.verb));
+  };
   const log = [];
   const drawn = [];
   let timer = 0;
@@ -142,14 +148,10 @@ window.__clips = (() => {
       });
     },
     /**
-     * Whether the background fetch of the race's clips is over: the world loads every clip sheet of the race after it wakes (world.loadClips,
-     * 1 to 2 MB each, 180 or more of them), and a runner that draws five frames a second stalls its whole page while they decode. Every sheet of
-     * the race the kit table lists is a texture, and the loader has nothing queued or running.
+     * Whether the background fetch is over. Every playable clip sheet of the race is a texture and the loader is idle.
      */
     settled() {
-      const race = g().session.state.player.race;
-      const keys = Object.entries(g().bundle.sprites).filter(([, info]) => info.clip && info.clip.race === race).map(([k]) => k);
-      const ok = !world.load.isLoading() && keys.every((k) => world.textures.exists(k));
+      const ok = !world.load.isLoading() && clipEntries().every(([k]) => world.textures.exists(k));
       if (ok && !watch.done) watch.done = performance.now();
       return ok;
     },
@@ -159,8 +161,7 @@ window.__clips = (() => {
      * the last one became a texture, and the frame gaps the page drew in between (the stall a player's device would show at the wake).
      */
     loadReport() {
-      const race = g().session.state.player.race;
-      const urls = Object.values(g().bundle.sprites).filter((info) => info.clip && info.clip.race === race).map((info) => new URL(info.url, location.href).href);
+      const urls = clipEntries().map(([, info]) => new URL(info.url, location.href).href);
       const entries = performance.getEntriesByType('resource').filter((e) => urls.includes(e.name));
       const sorted = [...watch.gaps].sort((a, b) => a - b);
       return {
@@ -297,7 +298,7 @@ async function realKit(page: Page, race: string): Promise<string[]> {
   }
   // the race's other clip sheets are fetched in the background after the wake: the windows below open only when that is over (a runner that
   // draws five frames a second stalled its page for the whole of a window, 1 or 2 frames of the first verb seen), never on a fixed time
-  await page.waitFor('__clips.settled()', `every ${race} clip sheet to be loaded`, 180_000);
+  await page.waitFor('__clips.settled()', `every playable ${race} clip sheet to be loaded`, 180_000);
   const load = await page.eval<{ sheets: number; fetched: number; firstRequest: number | null; lastResponse: number | null; settledAfterAttach: number | null; frames: number; medianGap: number | null; maxGap: number | null }>('__clips.loadReport()');
   const span = load.firstRequest !== null && load.lastResponse !== null ? `${load.firstRequest} to ${load.lastResponse} ms after navigation (${load.lastResponse - load.firstRequest} ms)` : 'not in the resource timing';
   console.log(`clips: ${race} background load: ${load.sheets} sheets (${load.fetched} fetched), network ${span}; the last was a texture ${load.settledAfterAttach} ms after this script attached, and the page drew ${load.frames} frames meanwhile (median gap ${load.medianGap} ms, longest ${load.maxGap} ms)`);

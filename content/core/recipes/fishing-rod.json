@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/fishing-rod",
       "weight": 1,
       "size": [2, 6],
       "tool": {

@@ -36,6 +36,8 @@ describe('classify', () => {
     expect(classify('CREDITS.md')).toBe('generated');
     expect(classify('content/board.json')).toBe('generated');
     expect(classify('DECISIONS.md')).toBe('append');
+    // nothing merges two texts of one entry's file: a person renames one
+    expect(classify('decisions/2026-12-22-a.md')).toBe('hand');
     expect(classify('kernel/src/step.ts')).toBe('hand');
   });
 });

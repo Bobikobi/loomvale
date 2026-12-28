@@ -9,6 +9,7 @@
  *
  * At `k` 0 the frame keeps its engine colours. Lightning adds light after the grade.
  */
+import { HAZE } from './morning-haze';
 
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
 export interface GradeRow {
@@ -32,29 +33,90 @@ export interface GradeRow {
   hue: readonly [number, number, number];
   /** the secondary's chroma gain for each band; 1 each is no change */
   chroma: readonly [number, number, number];
+  /** the water's own band, read from the SOURCE colour (WATER_BAND): how much of it is taken (0 to 1), the turn of the source's hue in degrees (above 0 toward blue), its chroma gain, the band's middle on the source's opponent plane in degrees (it follows the hour's light), and how much of a low sun is on the water (0 to 1: the foam's warmth, the shallows' window); 0 first is no band */
+  water: readonly [number, number, number, number, number];
+  /** how much of the figure's own skin colour is held back from the grade (FIGURE_KEEP): 1 by day, 0 in the evening, when the hour's light falls on her as on the ground and the trees */
+  own: number;
+  /** how far the skin held back goes to its own grey: a storm's paler colour (storm-light.ts stormGrade); none in any row of the table */
+  pale?: number;
 }
 
 export const IDENTITY_MAT: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1] };
+export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0], own: 1 };
 
 /**
  * The secondary (a colourist's hue-band correction, public #1030 round 2): after the tints, a chroma gain and a small hue shift per band, so the roof, the path and the grass can each reach the
  * target's colour without the global numbers moving a material the others need. Done on the colour's opponent plane (a = (r - luma) / .587, b = (luma - b) / .587; luma is untouched), where the
- * bands stand at these angles (the roof, the path and the grass of the sunset frame) and reach SECOND_HALF_DEG to each side, a smoothstep of the cosine: no mask, no edge. A grey takes none of it.
+ * bands stand at these angles (the roof, the path and the grass of the sunset frame it was made on) and reach SECOND_HALF_DEG to each side, a smoothstep of the cosine: no mask, no edge. A grey takes none
+ * of it. The sunset rows need none since 23.12.2026; the two sunrise rows (06:30, 07:30) use it.
  */
 export const SECOND_CENTRES_DEG = [45, 60, 76] as const;
 export const SECOND_HALF_DEG = 20;
+
+/**
+ * The water's band (the sunset's green river, DECISIONS 2026-12-22): a strong matrix, like those of the sunrise and of 20:00 on (and the sunset's until 23.12.2026), turns a teal green and its foam lime. A band on
+ * the graded colour cannot mend it: there the water already stands among the trees' dark greens and the foam among the grass. In the SOURCE the water's opponent angle stands far from the plants', so
+ * this band is keyed on it. Inside it the pixel keeps the grade's own light (its luma, so the water darkens with the evening as the land does) and takes the source's hue and chroma, turned and scaled by
+ * the row; a pale one (luma `pale`) goes to neutral. Full within `fullDeg` of the row's middle, none from `halfDeg`. The foam is lit warm at a low sun and stands off the water's angle, so it has a
+ * window of its own beside it (`near`, the near greys on the green side of the sand), light ones by `foam`. A low sun turns the painted shallows round a stone the same way, so with the row's `sun` the
+ * window opens for the dark near greys too (`shallow`), and the foam takes a share of the sunset (`warm`, a third of the sand's own warmth, at the sand's angle): at pure neutral it read as cold noise
+ * beside the sun's glints. The gate is the secondary's: a grey takes none of either.
+ * With no sun the mist lays the night's blue over the leaves and turns them to the water's angle too, but thin: there the band asks for a strong colour, the chroma over the luma (`strong`).
+ */
+export const WATER_BAND = {
+  fullDeg: 20,
+  halfDeg: 35,
+  pale: [0.3, 0.5],
+  near: { centreDeg: 140, fullDeg: 45, halfDeg: 60 },
+  foam: { luma: [0.3, 0.42], chroma: [0.22, 0.3] },
+  shallow: { luma: [0.12, 0.18], chroma: [0.14, 0.2] },
+  warm: { deg: 78, share: 0.35 },
+  strong: [0.45, 0.8],
+} as const;
 
 /** The pool's reach round the figure, in screen heights (the figure is about a seventh of one), and how its light falls off. */
 export const GRADE_POOL = { radius: 0.34 } as const;
 
 /**
- * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's, so what is kept is the warm,
- * saturated skin (red over green over blue, saturation from `satMin` to `satFull`) inside an ellipse round her body: `lift` above her feet, `rx` wide and `ry` tall, in screen heights.
- * Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before; the ellipse has a soft edge from 0.6 to 1.
+ * By day the figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow); from 17:30 to 21:30 the row's `own` is 0 and she takes the evening's light as the
+ * trees and the stones beside her do, with a straight line between 16:00 and 17:30. The pass cannot tell her pixels from the ground's by their colour, so it reads the frame of
+ * her sheet that was just drawn, laid over the screen where it was drawn (`figureRect`): where that frame is opaque, the warm, saturated skin (red over green over blue, saturation from `satMin` to
+ * `satFull`) is kept. Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before.
+ * What stands in front of her is not her: the grass over her feet is taken off by the mask her own sprite wears (`uGrass`), and a trunk, a fence or a wall by a mask of her body less those
+ * (figure-mask.ts), which then stands in for her sheet.
+ * Until 23.12 the place was an ellipse hung from her ground point, which stands over the drawn soles: it left her legs out and took in the ground round her head.
  */
-export const FIGURE_KEEP = { lift: 0.065, rx: 0.042, ry: 0.075, satMin: 0.58, satFull: 0.66 } as const;
+export const FIGURE_KEEP = { satMin: 0.58, satFull: 0.66 } as const;
+
+/** What `figureRect` reads of the sprite: its place, its size, its flip and its origin in the frame's own pixels. */
+export interface FigureSprite { readonly x: number; readonly y: number; readonly scaleX: number; readonly scaleY: number; readonly flipX: boolean; readonly displayOriginX: number; readonly displayOriginY: number }
+/** The part of the sheet the sprite shows (a frame, or its crop): where it lies in the untrimmed frame, its size, and its corners in the sheet (0..1). */
+export interface FigurePart { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly u0: number; readonly v0: number; readonly u1: number; readonly v1: number }
+
+/**
+ * Where the figure's frame lies on the screen, for the shader: into `box` its corner (0..1 of the frame, y down) and one over its size (the width negative when she is flipped, all 0 when there is
+ * nothing to show), into `cut` the frame's corner and size in its sheet. `matrix` is the camera's own [a, b, c, d, e, f], which never turns here; `realWidth` is the untrimmed frame's width.
+ * The same sums as the engine's own quad (Phaser's TransformerImage), so the shape sits on the drawing. Writes into the two arrays and makes none.
+ */
+export function figureRect(box: Float32Array | number[], cut: Float32Array | number[], matrix: ArrayLike<number>, w: number, h: number, spr: FigureSprite, part: FigurePart, realWidth: number): void {
+  const flip = spr.flipX ? -1 : 1;
+  const left = part.x - spr.displayOriginX + (spr.flipX ? 2 * spr.displayOriginX - realWidth : 0);
+  const wide = (matrix[0]! * spr.scaleX * flip * part.width) / w;
+  const tall = (matrix[3]! * spr.scaleY * part.height) / h;
+  if (wide === 0 || tall === 0) {
+    box.fill(0);
+    return;
+  }
+  box[0] = (matrix[0]! * (spr.x + spr.scaleX * flip * left) + matrix[4]!) / w;
+  box[1] = (matrix[3]! * (spr.y + spr.scaleY * (part.y - spr.displayOriginY)) + matrix[5]!) / h;
+  box[2] = 1 / wide;
+  box[3] = 1 / tall;
+  cut[0] = part.u0;
+  cut[1] = part.v0;
+  cut[2] = part.u1 - part.u0;
+  cut[3] = part.v1 - part.v0;
+}
 
 /** Luma of the shader and of the CPU copy: the same weights. */
 export const LUMA = [0.299, 0.587, 0.114] as const;
@@ -63,11 +125,18 @@ export const LUMA = [0.299, 0.587, 0.114] as const;
 export function gradeOf(row: { grade?: Partial<GradeRow> } | undefined): GradeRow | undefined {
   const g = row?.grade;
   if (!g) return undefined;
-  return { ...IDENTITY_GRADE, ...g, mat: g.mat ?? IDENTITY_MAT, shadow: g.shadow ?? [0, 0, 0], light: g.light ?? [0, 0, 0], hue: g.hue ?? [0, 0, 0], chroma: g.chroma ?? [1, 1, 1] };
+  return { ...IDENTITY_GRADE, ...g, mat: g.mat ?? IDENTITY_MAT, shadow: g.shadow ?? [0, 0, 0], light: g.light ?? [0, 0, 0], hue: g.hue ?? [0, 0, 0], chroma: g.chroma ?? [1, 1, 1], water: g.water ?? IDENTITY_GRADE.water };
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const mixN = (a: readonly number[], b: readonly number[], t: number): number[] => a.map((v, i) => mix(v, b[i]!, t));
+
+/** The band between two rows: a side with none keeps the other side's numbers, so only its share fades (as `k` does for the whole row). */
+function waterBetween(a: GradeRow['water'], b: GradeRow['water'], t: number): GradeRow['water'] {
+  const from = a[0] > 0 ? a : b;
+  const to = b[0] > 0 ? b : a;
+  return [mix(a[0], b[0], t), mix(from[1], to[1], t), mix(from[2], to[2], t), mix(from[3], to[3], t), mix(from[4], to[4], t)];
+}
 
 /** The grade between two rows' grades at `t`: a missing side keeps the other side's numbers and takes k to 0, both missing is the identity. */
 export function gradeBetween(a: GradeRow | undefined, b: GradeRow | undefined, t: number): GradeRow {
@@ -85,6 +154,8 @@ export function gradeBetween(a: GradeRow | undefined, b: GradeRow | undefined, t
     pool: mix(a.pool, b.pool, t),
     hue: mixN(a.hue, b.hue, t) as [number, number, number],
     chroma: mixN(a.chroma, b.chroma, t) as [number, number, number],
+    water: waterBetween(a.water, b.water, t),
+    own: mix(a.own, b.own, t),
   };
 }
 
@@ -138,15 +209,48 @@ export function secondary(v: readonly number[], hue: readonly number[], chroma: 
   return [clamp01(r), clamp01(g), clamp01(bl)];
 }
 
-/** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
-/** The weight of her body at an offset `dx`, `dy` from its middle (screen heights, x already scaled by the aspect): 1 inside, 0 outside, soft between. */
-export function figureBody(dx: number, dy: number): number {
-  const d = Math.hypot(dx / FIGURE_KEEP.rx, dy / FIGURE_KEEP.ry);
-  const t = Math.min(1, Math.max(0, (d - 0.6) / 0.4));
-  return 1 - t * t * (3 - 2 * t);
+const cosDeg = (deg: number): number => Math.cos((deg * Math.PI) / 180);
+const sinDeg = (deg: number): number => Math.sin((deg * Math.PI) / 180);
+const { near: NEAR, foam: FOAM, shallow: SHALLOW, warm: WARMTH } = WATER_BAND;
+/** the sunset's share on the foam, as red and blue moved for each unit of luma (the opponent plane's 0.587 taken in) */
+export const FOAM_WARM = [0.587 * WARMTH.share * cosDeg(WARMTH.deg), 0.587 * WARMTH.share * sinDeg(WARMTH.deg)] as const;
+
+/** How much of the water's band a source colour takes, 0 to 1 (before the row's own share): the water by its opponent angle round `centreDeg`, the foam (and with `sun` the shallows) by its window, none for a grey. */
+export function waterWeight(c: readonly number[], centreDeg: number, sun: number): number {
+  const l = c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
+  const a = (c[0]! - l) / 0.587;
+  const b = (l - c[2]!) / 0.587;
+  const ch2 = a * a + b * b;
+  const n = Math.sqrt(Math.max(ch2, 1e-7));
+  const strong = smooth(WATER_BAND.strong[0] ** 2, WATER_BAND.strong[1] ** 2, ch2 / Math.max(l * l, 1e-5));
+  const water = smooth(cosDeg(WATER_BAND.halfDeg), cosDeg(WATER_BAND.fullDeg), (a * cosDeg(centreDeg) + b * sinDeg(centreDeg)) / n) * mix(strong, 1, sun);
+  const near = smooth(cosDeg(NEAR.halfDeg), cosDeg(NEAR.fullDeg), (a * cosDeg(NEAR.centreDeg) + b * sinDeg(NEAR.centreDeg)) / n);
+  const foam = smooth(FOAM.luma[0], FOAM.luma[1], l) * (1 - smooth(FOAM.chroma[0] ** 2, FOAM.chroma[1] ** 2, ch2));
+  const shallow = sun * smooth(SHALLOW.luma[0], SHALLOW.luma[1], l) * (1 - smooth(SHALLOW.chroma[0] ** 2, SHALLOW.chroma[1] ** 2, ch2));
+  return Math.max(water, near * Math.max(foam, shallow)) * smooth(0.000225, 0.0036, ch2);
 }
 
-/** How much of the engine's colour is kept at a pixel of colour `c` where her body weighs `body`: the warm skin only. */
+/** The water's band on one graded colour `v` whose source is `c`: the shader's maths. */
+export function waterBand(c: readonly number[], v: readonly number[], water: readonly number[]): number[] {
+  const w = waterWeight(c, water[3]!, water[4]!) * water[0]!;
+  if (w <= 0) return [v[0]!, v[1]!, v[2]!];
+  const lc = c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
+  const a = (c[0]! - lc) / 0.587;
+  const b = (lc - c[2]!) / 0.587;
+  const l = v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2];
+  const pale = smooth(WATER_BAND.pale[0], WATER_BAND.pale[1], l);
+  const gain = water[2]! * (1 - pale);
+  const warm = water[4]! * pale * l;
+  const cs = cosDeg(water[1]!) * gain;
+  const sn = sinDeg(water[1]!) * gain;
+  const r = l + 0.587 * (cs * a - sn * b) + warm * FOAM_WARM[0];
+  const bl = l - 0.587 * (sn * a + cs * b) - warm * FOAM_WARM[1];
+  const g = (l - LUMA[0] * r - LUMA[2] * bl) / LUMA[1];
+  return [mix(v[0]!, clamp01(r), w), mix(v[1]!, clamp01(g), w), mix(v[2]!, clamp01(bl), w)];
+}
+
+/** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
+/** How much of the engine's colour is kept at a pixel of colour `c` where her drawn frame has the alpha `body`: the warm skin only. */
 export function figureKeep(c: readonly [number, number, number], body: number): number {
   const mx = Math.max(c[0], c[1], c[2]);
   const mn = Math.min(c[0], c[1], c[2]);
@@ -165,10 +269,13 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   const l = clamp01(v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2]);
   v = v.map((x, i) => clamp01(x + g.shadow[i]! * (1 - l) * (1 - l) + g.light[i]! * l * l));
   if (g.hue.some((h) => h !== 0) || g.chroma.some((c) => c !== 1)) v = secondary(v, g.hue, g.chroma);
+  if (g.water[0] > 0) v = waterBand(c, v, g.water);
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
-  const keep = figureKeep(c, body);
-  return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
+  const keep = figureKeep(c, body) * g.own;
+  const grey = c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
+  const own = (x: number): number => mix(x, grey, g.pale ?? 0);
+  return [mix(mix(c[0], v[0]!, g.k), own(c[0]), keep), mix(mix(c[1], v[1]!, g.k), own(c[1]), keep), mix(mix(c[2], v[2]!, g.k), own(c[2]), keep)];
 }
 
 /**
@@ -218,6 +325,7 @@ export function gradeTopOf(g: GradeRow, pool = 0): GradeTop {
     v1 = clamp01(v1 + s1 * dark + h1 * lit);
     v2 = clamp01(v2 + s2 * dark + h2 * lit);
     if (turned) [v0, v1, v2] = secondary([v0, v1, v2], g.hue, g.chroma) as [number, number, number];
+    if (g.water[0] > 0) [v0, v1, v2] = waterBand([r, gr, b], [v0, v1, v2], g.water) as [number, number, number];
     return Math.max(mix(r, clamp01(v0 * up), k), mix(gr, clamp01(v1 * up), k), mix(b, clamp01(v2 * up), k));
   }) as GradeTop;
   // the most any colour whose brightest channel is `x` shows: each channel's curve at its matrix row's positive weights, the saturation's push, the tints' positive parts
@@ -227,7 +335,9 @@ export function gradeTopOf(g: GradeRow, pool = 0): GradeTop {
   const most = (x: number): number => {
     if (!steady) return 1;
     const v = Math.max(1, sat) * Math.max(curve(reach[0]! * x), curve(reach[1]! * x), curve(reach[2]! * x)) + tints;
-    return (1 - k) * x + k * Math.min(1, v * up);
+    // the water's band lays the source's chroma (at most 0.8934 x once scaled by 0.587, a pure blue's) on the graded luma, and none of it from the luma where a pale pixel is neutral; the foam's warmth lifts red a little
+    const band = g.water[0] > 0 ? Math.max(v, Math.min(v, WATER_BAND.pale[1]) + 0.8934 * x * g.water[2]) + g.water[4] * FOAM_WARM[0] * v : v;
+    return (1 - k) * x + k * Math.min(1, band * up);
   };
   top.below = (x: number): number => {
     let lo = 0;
@@ -252,15 +362,26 @@ uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform float uFlash;
+uniform float uHaze;
 uniform vec4 uFig;
+uniform float uOwn;
+uniform float uPale;
+uniform sampler2D uBody;
+uniform vec4 uBox;
+uniform vec4 uCut;
+uniform sampler2D uGrass;
+uniform vec4 uGrassCut;
 uniform vec4 uSecA;
 uniform vec3 uSecB;
+uniform vec3 uWater;
+uniform vec3 uWaterDir;
 varying vec2 outTexCoord;
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
 const vec2 SEC0 = vec2(${Math.cos((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC1 = vec2(${Math.cos((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)});
 const float SEC_COSW = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(6)};
+const vec2 NEAR_DIR = vec2(${cosDeg(NEAR.centreDeg).toFixed(6)}, ${sinDeg(NEAR.centreDeg).toFixed(6)});
 void main () {
   vec4 src = texture2D(uMainSampler, outTexCoord);
   if (uCurve.w <= 0.0) {
@@ -291,15 +412,40 @@ void main () {
     float b2 = sl - 0.587 * ab2.y;
     v = clamp(vec3(r2, (sl - LUMA.r * r2 - LUMA.b * b2) / LUMA.g, b2), 0.0, 1.0);
   }
+  if (uWater.x > 0.0) {
+    float wl = dot(c, LUMA);
+    vec2 wab = vec2(c.r - wl, wl - c.b) * ${(1 / 0.587).toFixed(6)};
+    float wc2 = dot(wab, wab);
+    vec2 wd = wab * inversesqrt(max(wc2, 0.0000001));
+    float nearK = smoothstep(${cosDeg(NEAR.halfDeg).toFixed(6)}, ${cosDeg(NEAR.fullDeg).toFixed(6)}, dot(wd, NEAR_DIR));
+    float foam = smoothstep(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, wl) * (1.0 - smoothstep(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, wc2));
+    float shallow = uWaterDir.z * smoothstep(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, wl) * (1.0 - smoothstep(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, wc2));
+    float strong = smoothstep(${(WATER_BAND.strong[0] ** 2).toFixed(6)}, ${(WATER_BAND.strong[1] ** 2).toFixed(6)}, wc2 / max(wl * wl, 1e-5));
+    float ww = uWater.x * max(smoothstep(${cosDeg(WATER_BAND.halfDeg).toFixed(6)}, ${cosDeg(WATER_BAND.fullDeg).toFixed(6)}, dot(wd, uWaterDir.xy)) * mix(strong, 1.0, uWaterDir.z), nearK * max(foam, shallow)) * smoothstep(0.000225, 0.0036, wc2);
+    float gl = dot(v, LUMA);
+    float pale = smoothstep(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, gl);
+    vec2 wt = (1.0 - pale) * vec2(uWater.y * wab.x - uWater.z * wab.y, uWater.z * wab.x + uWater.y * wab.y);
+    float warm = uWaterDir.z * pale * gl;
+    float wr = gl + 0.587 * wt.x + warm * ${FOAM_WARM[0].toFixed(6)};
+    float wb = gl - 0.587 * wt.y - warm * ${FOAM_WARM[1].toFixed(6)};
+    v = mix(v, clamp(vec3(wr, (gl - LUMA.r * wr - LUMA.b * wb) / LUMA.g, wb), 0.0, 1.0), ww);
+  }
   vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
   float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
   v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
-  vec2 bd = (outTexCoord - vec2(uFig.x, uFig.y + ${FIGURE_KEEP.lift})) * vec2(uFig.w, 1.0) / vec2(${FIGURE_KEEP.rx}, ${FIGURE_KEEP.ry});
-  float body = 1.0 - smoothstep(0.6, 1.0, length(bd));
+  float body = 0.0;
+  if (uBox.w > 0.0) {
+    vec2 q = (vec2(outTexCoord.x, 1.0 - outTexCoord.y) - uBox.xy) * uBox.zw;
+    if (q.x >= 0.0 && q.x < 1.0 && q.y >= 0.0 && q.y < 1.0) {
+      body = texture2D(uBody, uCut.xy + q * uCut.zw).a;
+      if (uGrassCut.z > 0.0) body *= 1.0 - texture2D(uGrass, uGrassCut.xy + q * uGrassCut.zw).a;
+    }
+  }
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
-  float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
-  vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
+  float keep = uOwn * body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
+  vec3 graded = mix(mix(c, v, uCurve.w), mix(c, vec3(dot(c, LUMA)), uPale), keep);
+  if (uHaze > 0.0) graded = mix(graded, vec3(${HAZE.sky.map((x) => x.toFixed(3)).join(', ')}), uHaze * outTexCoord.y * clamp((1.0 - dot(graded, LUMA)) * ${HAZE.spare.toFixed(3)}, 0.0, 1.0));
   gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }
 `;

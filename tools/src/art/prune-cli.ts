@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { DRAFTS_REPO, type Draft, DraftIndex, type Gh, INDEX_PATH, isRemoved, realGh, retry } from './drafts.js';
 import { dateOf } from './library.js';
@@ -34,9 +34,9 @@ import { readReviews } from './library-reviews.js';
 import { type Choice, type PickClose, type PixelFacts, type Plan, type PruneInput, type RetiredEntry, RULES, type Verdict, ERA_END, YOUNG_DAYS, assetsOf, byRule, bytesOf, factsWanted, isThreeD, planPrune, sampleFor } from './prune.js';
 import { imageSize, measureLeak, smallPng } from './prune-pixels.js';
 import { coldCopy, deleteFromStore, expectedHashes, markRemoved, parseList, rowsThatFail, sha256OfText, writeManifest } from './prune-apply.js';
+import { CLOSES, jobsFile, neededJobsFile, recordFolders } from './jobs-home.js';
 import { ROOT } from './queue.js';
 
-export const CLOSES_PATH = 'tools/kit-gen/prune/pick-closes.json';
 const POOLS_DIR = 'tools/kit-gen/pools';
 export const DEFAULT_SEED = 812;
 const SHEET_COLS = 8;
@@ -49,12 +49,12 @@ const libraryDir = (): string => resolve(process.env['ART_LIBRARY_OUT'] ?? join(
 const hubDir = (): string => resolve(process.env['HUB_ANSWERS'] ?? join(homedir(), 'Projects/GAME/.scratch/hub/answers'));
 
 export function readCloses(root = ROOT): PickClose[] {
-  const path = join(root, CLOSES_PATH);
+  const path = jobsFile(root, CLOSES);
   if (!existsSync(path)) return [];
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as { closes?: PickClose[] };
-  if (!Array.isArray(parsed.closes)) throw new Error(`${CLOSES_PATH}: "closes" must be a list`);
+  if (!Array.isArray(parsed.closes)) throw new Error(`${CLOSES}: "closes" must be a list`);
   for (const c of parsed.closes) {
-    if (typeof c.id !== 'string' || typeof c.closed !== 'string' || typeof c.decision !== 'string' || !Array.isArray(c.lost)) throw new Error(`${CLOSES_PATH}: a close needs id, closed, decision and lost`);
+    if (typeof c.id !== 'string' || typeof c.closed !== 'string' || typeof c.decision !== 'string' || !Array.isArray(c.lost)) throw new Error(`${CLOSES}: a close needs id, closed, decision and lost`);
   }
   return parsed.closes;
 }
@@ -86,8 +86,8 @@ export function readRetired(root = ROOT): RetiredEntry[] {
 
 const TEXT_EXT = ['.json', '.md', '.ts', '.js', '.jsonl', '.txt', '.yml', '.yaml', '.html'];
 const IMAGE_EXT = ['.png', '.jpg', '.webp', '.glb'];
-/** A file that only lists the drafts (the agents' triage legend) does not use them. */
-const CATALOGUES = [/^docs\/art\/triage-/, /^tools\/kit-gen\/drafts\.jsonl$/, /^tools\/kit-gen\/pick-closes\.json$/];
+/** A file that only lists the drafts (the agents' triage legend, here or in the record's `public/`) does not use them. */
+const CATALOGUES = [/^docs\/art\/triage-/, /^tools\/kit-gen\/drafts\.jsonl$/, /^tools\/kit-gen\/in-game\.jsonl$/, /^tools\/kit-gen\/pick-closes\.json$/];
 
 function trackedFiles(root: string): string[] {
   const run = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -99,22 +99,25 @@ const HEX16 = /(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])/g;
 const HEX64 = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g;
 
 /** The repo files that use each draft: its id or one of its file hashes written in a file, or its bytes as a picture. */
-export function scanUses(drafts: readonly Draft[], root = ROOT): Map<string, string[]> {
+export function scanUses(drafts: readonly Draft[], root = ROOT, more: readonly string[] = []): Map<string, string[]> {
   const ids = new Set(drafts.map((d) => d.id));
   const sha = new Map<string, string>();
   for (const d of drafts) for (const k of ['raw', 'full', 'imported'] as const) { const f = d.files[k]; if (f) sha.set(f.sha256, d.id); }
   const uses = new Map<string, Set<string>>();
   const add = (id: string, file: string): void => void uses.set(id, (uses.get(id) ?? new Set()).add(file));
-  for (const file of trackedFiles(root)) {
+  // [the folder it is in, its path as this repo names it or named it]
+  const files = trackedFiles(root).map((f) => [root, f] as const);
+  for (const dir of more) for (const e of existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }) : []) if (e.isFile()) files.push([dir, relative(dir, join(e.parentPath, e.name))]);
+  for (const [base, file] of files) {
     if (CATALOGUES.some((c) => c.test(file))) continue;
     const lower = file.toLowerCase();
     try {
       if (TEXT_EXT.some((e) => lower.endsWith(e))) {
-        const body = readFileSync(join(root, file), 'utf8');
+        const body = readFileSync(join(base, file), 'utf8');
         for (const t of new Set(body.match(HEX16) ?? [])) if (ids.has(t)) add(t, file);
         for (const t of new Set(body.match(HEX64) ?? [])) { const id = sha.get(t); if (id !== undefined) add(id, file); }
       } else if (IMAGE_EXT.some((e) => lower.endsWith(e))) {
-        const id = sha.get(createHash('sha256').update(readFileSync(join(root, file))).digest('hex'));
+        const id = sha.get(createHash('sha256').update(readFileSync(join(base, file))).digest('hex'));
         if (id !== undefined) add(id, file);
       }
     } catch { /* a file git lists and the disk lacks (a sparse checkout) is not a use */ }
@@ -367,13 +370,14 @@ export function gather(opts: DryOptions): Gathered {
   const owner = new Map<string, Choice>([...reviews.choices].map(([id, c]) => [id, { review: c.review, at: c.at }]));
   inputs.push(reviews.lines === 0 ? `the owner's hand sort: \`${join(libraryDir(), 'reviews.jsonl')}\` not found, so R1 reads only the index` : `the owner's hand sort (library page reviews.jsonl): ${owner.size} drafts, ${[...owner.values()].filter((c) => c.review === 'archive').length} archived, ${[...owner.values()].filter((c) => c.review === 'keep').length} kept`);
 
+  neededJobsFile(root, CLOSES, 'the list of closed picks'); // without it a pick's kept options would lose their guard
   const closes = readCloses(root);
   const hub = hubCheck();
-  inputs.push(`pick closes (${CLOSES_PATH}): ${closes.length}; hub answers folder ${existsSync(hubDir()) ? 'found' : 'not found'}`);
+  inputs.push(`pick closes (${jobsFile(root, CLOSES)}): ${closes.length}; hub answers folder ${existsSync(hubDir()) ? 'found' : 'not found'}`);
   const retired = readRetired(root);
   inputs.push(`retired pool entries: ${retired.length}`);
   opts.say('scanning the repo for uses...');
-  const uses = scanUses(drafts, root);
+  const uses = scanUses(drafts, root, recordFolders());
   inputs.push(`drafts a file of the repo uses: ${uses.size}`);
   const store = storeAssets(opts.out, { offline: opts.offline, refresh: opts.refresh, say: opts.say });
   inputs.push(`the drafts store: ${store.assets === null ? store.note : `${store.assets.length} assets in ${new Set(store.assets.map((a) => a.tag)).size} releases, ${store.note}`}`);

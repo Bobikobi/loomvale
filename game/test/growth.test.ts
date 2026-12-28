@@ -42,7 +42,7 @@ describe('a tree grows back in stages', () => {
     }
   });
 
-  test('a bush lies flat and faded when gathered, a stone node fades without a bare sprite', () => {
+  test('a gathered bush is faded and its way open, a stone node fades without a bare sprite', () => {
     expect(nodeLook(bush, 1000)).toEqual({ sprite: bush.sprite_empty, alpha: 0.8, flat: true });
     expect(stones.sprite_empty).toBeUndefined();
     expect(nodeLook(stones, 1000)).toEqual({ sprite: stones.sprite, alpha: 0.3, flat: true });

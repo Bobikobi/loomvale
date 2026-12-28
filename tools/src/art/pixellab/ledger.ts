@@ -1,5 +1,5 @@
 /**
- * The ledger of the PixelLab route: `tools/kit-gen/pixellab-ledger.jsonl`, append-only, one line per step of a job.
+ * The ledger of the PixelLab route: `pixellab-ledger.jsonl` of the job files (`../jobs-home.ts`), append-only, one line per step of a job.
  * It is a write-ahead log. A job writes `started` before it posts, `submitted` the moment the server has answered with
  * its ids, `done` when the pictures are on disk. A run that stops anywhere folds the log by job key and goes on from
  * the last step: `done` is skipped, `submitted` is collected without a second post (the job is already paid for), and

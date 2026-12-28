@@ -88,6 +88,13 @@ export function gitReader(ref: string, paths: readonly string[], root: string, g
   return out;
 }
 
+/** The texts of the files under `folder` at `ref`; empty when the ref has no such folder. */
+export function gitFolderTexts(ref: string, folder: string, root: string, git: GitRun = runGit): string[] {
+  const listed = git(['ls-tree', '-r', '--name-only', ref, '--', `${folder}/`], root)?.toString('utf8') ?? '';
+  const paths = listed.split('\n').filter((p) => p !== '');
+  return [...gitReader(ref, paths, root, git).values()].filter((text) => text !== null);
+}
+
 /**
  * The pull request numbers the history of `ref` names (default origin/develop): '(#12)' at the end of a
  * squash merge's subject, 'Merge pull request #12' of a merge. It reads the base, never HEAD, so the

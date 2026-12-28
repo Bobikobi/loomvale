@@ -131,6 +131,8 @@ export function planSpec(spec: Spec, specPath: string, ledger: Ledger, root: str
 /** What a job counts as when nothing says what it costs: one generation, shown with a `?`. */
 export const ASSUMED_UNKNOWN = 1;
 
+const hasFiles = (out: string, files: readonly string[]): boolean => files.every((f) => existsSync(resolve(out, f)));
+
 export interface DryRow {
   id: string;
   recipe: string;
@@ -163,6 +165,7 @@ export function dryReport(p: SpecPlan, pool: Pool, ledger: Ledger): DryReport {
     const gens = j.cost.gens;
     const state = ledger.state(j.key);
     const finished = state?.phase === 'done';
+    const away = finished && !hasFiles(p.out, state.files);
     const resume = state?.phase === 'submitted';
     const cost = finished ? 0 : (gens ?? ASSUMED_UNKNOWN);
     let pin: number | null = j.job.account ?? null;
@@ -196,7 +199,7 @@ export function dryReport(p: SpecPlan, pool: Pool, ledger: Ledger): DryReport {
       note: j.cost.note,
       account: finished ? (state?.account ?? null) : (chosen?.index ?? null),
       label: finished ? (state?.last.label ?? '') : (chosen?.label ?? ''),
-      state: finished ? 'done in the ledger, skipped' : resume ? 'submitted, would be collected without a new post' : state?.phase === 'started' ? 'started, would be checked against the balance first' : 'new',
+      state: away ? `done in the ledger, its pictures are not in ${p.out}: stops there` : finished ? 'done in the ledger, skipped' : resume ? 'submitted, would be collected without a new post' : state?.phase === 'started' ? 'started, would be checked against the balance first' : 'new',
     });
   }
   return { rows, perAccount: [...per.values()], known, unknownJobs, short };
@@ -321,7 +324,7 @@ export async function runSpec(specPath: string, deps: RunDeps, opts: RunOptions)
     for (const i of sp.issues) say(`SPEC: ${i}`);
     return { outcomes: [], spent: 0, issues: sp.issues, aborted: null, ok: false };
   }
-  const guard = liveGuard(selected, ledger, opts);
+  const guard = liveGuard(selected, ledger, opts, sp.out);
   if (guard !== null) {
     say(guard);
     return { outcomes: [], spent: 0, issues: [guard], aborted: null, ok: false };
@@ -330,8 +333,11 @@ export async function runSpec(specPath: string, deps: RunDeps, opts: RunOptions)
 }
 
 /** Refuses a live run that could spend without a limit. */
-export function liveGuard(jobs: readonly JobPlan[], ledger: Ledger, opts: RunOptions): string | null {
-  const fresh = jobs.filter((j) => ledger.state(j.key)?.phase !== 'done');
+export function liveGuard(jobs: readonly JobPlan[], ledger: Ledger, opts: RunOptions, out: string): string | null {
+  const fresh = jobs.filter((j) => {
+    const state = ledger.state(j.key);
+    return state?.phase !== 'done' || (opts.retryPaidFailures && !hasFiles(out, state.files));
+  });
   const unknown = fresh.filter((j) => j.cost.gens === null);
   if (unknown.length > 0 && opts.maxGenerations === null) {
     return `${unknown.length} job${unknown.length === 1 ? '' : 's'} (${unknown.map((j) => j.job.id).join(', ')}) ha${unknown.length === 1 ? 's' : 've'} no measured cost. Run with --max-generations N so a call that costs more than thought cannot run on; the first real call writes its cost to the ledger.`;
@@ -371,7 +377,7 @@ class Executor {
         if (chosen.has(dep) || this.outputs.has(dep)) continue;
         const d = sp.jobs.find((x) => x.job.id === dep);
         const state = d === undefined ? null : ledger.state(d.key);
-        if (state?.phase === 'done' && state.files.every((f) => existsSync(resolve(sp.out, f)))) {
+        if (state?.phase === 'done' && hasFiles(sp.out, state.files)) {
           this.outputs.set(dep, { files: state.files.map((f) => resolve(sp.out, f)), characterId: state.ids.character_id ?? null, account: state.account });
         }
       }
@@ -456,12 +462,14 @@ class Executor {
   /** Starts the job if an account has room and a slot, says to wait, or says why it never can. */
   private admit(j: JobPlan): 'started' | 'wait' | string {
     const state = this.ledger.state(j.key);
-    if (state?.phase === 'done' && state.files.every((f) => existsSync(resolve(this.sp.out, f)))) {
+    if (state?.phase === 'done' && hasFiles(this.sp.out, state.files)) {
       const char = state.ids.character_id ?? null;
       this.outputs.set(j.job.id, { files: state.files.map((f) => resolve(this.sp.out, f)), characterId: char, account: state.account });
       this.mark(j, 'skipped', 'done in the ledger', { account: state.account, files: state.files });
       return 'started';
     }
+    // the ledger is one for every work folder: the job may have been paid for in another one, and its pictures are there or in the drafts store
+    if (state?.phase === 'done' && !this.opts.retryPaidFailures) return `done and paid for on ${state.last.at.slice(0, 10)}, but its pictures are not in ${this.sp.out} (another work folder, or the drafts store); copy them there, or --retry-paid to pay again`;
     const cost = this.costNow(j);
     const unknown = cost === null;
     const reserve = cost ?? ASSUMED_UNKNOWN;

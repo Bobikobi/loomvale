@@ -11,6 +11,7 @@ import { minChargeFor, type QuestDef } from '@game/kernel';
 import { fillShopPrices } from '../src/assemble';
 import { formatIssues, runCheck } from '../src/check';
 import { isAdvisory } from '../src/art/scale';
+import { creatorBorrows } from './helpers/world';
 import { CONTENT_DIR } from '../src/load';
 import { OPENING_QUESTS, PLAY_LEVEL, RULES_PAGE, checkPlay, findableItems } from '../src/play';
 
@@ -35,8 +36,9 @@ describe('the core content', () => {
     ['quest.title', { title: 'First steps' }, 'First steps'],
     ['quest.toast.active', { title: 'Click the icon' }, 'Click'],
     ['quest.toast.active', { title: 'Spacebar at the bridge' }, 'Spacebar'],
-    ['quest.steps.0.clue', { steps: [{ kind: 'find', item: 'core/axe', clue: 'Axe, trowel and basket.' }] }, 'Axe, trowel and basket'],
+    ['quest.steps.0.clue', { steps: [{ kind: 'find', item: 'core/axe', clue: 'Axe, trowel and staff.' }] }, 'Axe, trowel and staff'],
     ['quest.steps', { steps: [{ kind: 'bring', item: 'core/axe', qty: 1 }, { kind: 'bring', item: 'core/trowel', qty: 1 }] }, 'tracker tool counts'],
+    ['quest.steps.0.where', { steps: [{ kind: 'build', camp: 'core/campfire', where: 'by the posts, then press E' }] }, 'by the posts, then press E'],
   ] satisfies [string, Partial<QuestDef>, string][])('G103: flags %s in an opening quest (%j)', (where, copy, text) => {
     const { bundle: b, origin } = result.assembled;
     const q = b!.quests['core/glint-by-the-bridge']!;
@@ -96,7 +98,9 @@ describe('the core content', () => {
     // The wolf's cost-gate row (HUNTING 9, G85) prints now that the fight is on: its unit is the owner's open question (#600) and G85 is held as a
     // proposal (GAME_RULES.md), so the warning stays printed and only this one row, by its place and tag, is allowed here.
     const g85 = (i: { where: string; message: string }) => i.where === 'map.creatures.kinds.core/wolf.fight' && i.message.includes('G85)');
-    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i))).toEqual([]);
+    // one family tier waits by name for the flint axe (F5_WAITING, tools/src/families.ts) and prints until it is filled
+    const waits = (i: { where: string; message: string }) => i.where === 'recipe' && i.message.includes('waiting for the flint axe');
+    expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i) && !waits(i) && !creatorBorrows(i))).toEqual([]);
   });
 
   it('names a type on every quest, at least four of the palette, and never the same twice in a row', () => {

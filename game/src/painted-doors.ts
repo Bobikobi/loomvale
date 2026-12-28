@@ -4,8 +4,9 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
-import { roomPicture } from './door-room';
+import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, leafWidth, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
+import { houseView, roomPicture } from './door-room';
+import type { PoolRoom } from './painted-pool';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -71,9 +72,12 @@ export class PaintedDoors {
     for (const e of this.entries) if (e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1]) e.want = open;
   }
 
-  /** Every door's want at once: the room door of the given tile open, the rest closed (a door with no room is never opened by this). */
-  wantOnly(tile: readonly [number, number] | undefined): void {
-    for (const e of this.entries) e.want = !!tile && e.door.room && e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1];
+  /** Every door's want at once: the room door of the given tile open, and the one a character is walking through (`theirs`), the rest closed (a door with no room is never opened by this). */
+  wantOnly(tile: readonly [number, number] | undefined, theirs?: readonly [number, number]): void {
+    for (const e of this.entries) {
+      const [x, y] = e.door.tile;
+      e.want = e.door.room && ((!!tile && x === tile[0] && y === tile[1]) || (!!theirs && x === theirs[0] && y === theirs[1]));
+    }
   }
 
   /** A rig's hold (the stills): the door on `tile` stands at `t` (0 closed, 1 open) until `release`. */
@@ -85,6 +89,11 @@ export class PaintedDoors {
     }
   }
 
+  /** The house (piece id) the room door on `tile` belongs to; undefined when no leaf is drawn there. */
+  houseOf(tile: readonly [number, number]): string | undefined {
+    return this.entries.find((q) => q.door.room && q.door.tile[0] === tile[0] && q.door.tile[1] === tile[1])?.door.house;
+  }
+
   /** The opening of the room door on `tile`, in world px: its two edges and its sill; undefined when no leaf is drawn there. */
   opening(tile: readonly [number, number]): { left: number; right: number; sill: number } | undefined {
     const e = this.entries.find((q) => q.door.room && q.door.tile[0] === tile[0] && q.door.tile[1] === tile[1]);
@@ -93,6 +102,22 @@ export class PaintedDoors {
     const o = e.spr;
     const left = o.x - o.displayWidth / 2;
     return { left: left + x0 / ART, right: left + x1 / ART, sill: o.y - o.displayHeight + y1 / ART };
+  }
+
+  private readonly roomsNow: PoolRoom[] = [];
+
+  /** The lit rooms that show now: the part each open leaf frees over the threshold, and how lit it is. The night's pool leaves them out (painted-pool.ts PoolRoom). The list is the same one each call. */
+  litRooms(): readonly PoolRoom[] {
+    const out = this.roomsNow;
+    out.length = 0;
+    for (const e of this.entries) {
+      const g = e.glow;
+      if (!g?.visible || e.shown < 1) continue;
+      const [x0, y0, x1, y1] = e.door.box;
+      const leaf = leafWidth(x1 - x0, e.shown);
+      out.push({ x: g.x + leaf / ART, y: g.y, w: (x1 - x0 - leaf) / ART, h: openingRows(y1 - y0) / ART, share: g.alpha, of: e.spr });
+    }
+    return out;
   }
 
   release(): void {
@@ -161,13 +186,14 @@ export class PaintedDoors {
 
   /**
    * The room seen through a door of a box `w` x `h`: the drawn picture of the land's floor kind (`DOOR_FLOOR`, or `?debug&doorfloor=boards|tiles` for the stills that put the two side by side),
-   * taken to the opening's size once per rebuild. One picture per floor kind, not per house.
+   * taken to the opening's size once per rebuild. A house with a finished room shows that room.
    */
-  private room(w: number, h: number): RoomPicture | undefined {
+  private room(w: number, h: number, door: RoomDoor): RoomPicture | undefined {
     const q = new URLSearchParams(window.location.search);
     const asked = q.has('debug') ? q.get('doorfloor') : null;
-    const kind: DoorFloor = asked === 'boards' || asked === 'tiles' ? asked : DOOR_FLOOR;
-    return fitRoom(roomPicture(kind), openingCols(w), openingRows(h));
+    const kind: DoorFloor | undefined = asked === 'boards' || asked === 'tiles' ? asked : undefined;
+    const own = kind === undefined && door.room ? houseView(door.house) : undefined;
+    return fitRoom(own ?? roomPicture(kind ?? DOOR_FLOOR), openingCols(w), openingRows(h));
   }
 
   /** a box of a piece's colour (or its normal map) as RGBA, or undefined while the piece has no picture */
@@ -205,7 +231,7 @@ export class PaintedDoors {
       const normal = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) normal.set(relief.data.subarray(((y0 + y) * relief.w + x0) * 4, ((y0 + y) * relief.w + x1) * 4), y * w * 4);
       const inside = this.insideColour();
-      const room = this.room(w, h);
+      const room = this.room(w, h, e.door);
       e.room = !!room;
       for (let f = 1; f <= LEAF_FRAMES; f++) {
         const frame = leafFrame(colour, normal, w, h, f, inside, 'l', room);

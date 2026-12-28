@@ -9,6 +9,7 @@
  * sprite that wears a node's look would scatter things that cannot be worked.
  */
 import type { Bundle } from '@game/kernel';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import type { Issue } from './load';
 
 export function checkDeadProps(b: Bundle, origin: Record<string, string>): Issue[] {
@@ -17,8 +18,8 @@ export function checkDeadProps(b: Bundle, origin: Record<string, string>): Issue
     if (sprite !== undefined && !usable.has(sprite)) usable.set(sprite, owner);
   };
   for (const [id, r] of Object.entries(b.resources)) {
-    note(r.sprite, id);
-    note(r.sprite_empty, id);
+    drawingsOf(r).forEach((d) => note(d, id));
+    emptiesOf(r).forEach((e) => note(e, id));
     r.growth?.forEach((g) => note(g, id));
   }
   for (const [id, r] of Object.entries(b.restores)) {

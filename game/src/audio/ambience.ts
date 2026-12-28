@@ -1,22 +1,31 @@
-/** The procedural night bed with cancellable cricket and bell timers. */
+/** The night's own calls, the crickets and the ruins' bell, on cancellable timers. Nothing sounds between them: the night has no tone under it (the owner, 26.12). */
+import { DISTANCES, carried } from './distance';
+import { HUSH_FADE, RETURN_FADE, type NearbyGround } from './nature-schedule';
+import type { Recordings } from './recorded';
 import { playSfx } from './sfx';
-import { wavePeriodic } from './synth';
 
 export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
-  sources: AudioScheduledSourceNode[];
+  /** the crickets alone: they fall silent for a wolf while the bell goes on */
+  crickets: GainNode;
   timers: Array<ReturnType<typeof setTimeout>>;
   stopped: boolean;
 }
 
 export class AmbiencePlayer {
   private active: Bed | null = null;
+  private hushed = false;
+  /** the nearest meadow, where the crickets sit */
+  private meadow: NearbyGround = { distance: 0, pan: 0 };
 
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
+    /** where the bell goes, which is heard in a house too (beds.ts `Walls`) */
+    private readonly calls: AudioNode = destination,
+    private readonly recordings?: Recordings,
   ) {}
 
   play(kind: AmbienceKind | null): void {
@@ -34,39 +43,55 @@ export class AmbiencePlayer {
     if (kind !== 'night') return;
     const bed: Bed = {
       gain: this.context.createGain(),
-      sources: [],
+      crickets: this.context.createGain(),
       timers: [],
       stopped: false,
     };
     bed.gain.gain.setValueAtTime(0, now);
     bed.gain.gain.linearRampToValueAtTime(1, now + 2);
     bed.gain.connect(this.destination);
+    bed.crickets.gain.value = this.hushed ? 0 : 1;
+    bed.crickets.connect(bed.gain);
     this.startNight(bed);
     this.active = bed;
   }
 
-  private startNight(bed: Bed): void {
-    const now = this.context.currentTime;
-    const droneGain = this.context.createGain();
-    droneGain.gain.value = 0.25;
-    droneGain.connect(bed.gain);
-    for (const frequency of [55, 55.4]) {
-      const oscillator = this.context.createOscillator();
-      oscillator.setPeriodicWave(wavePeriodic(this.context));
-      oscillator.frequency.value = frequency;
-      oscillator.connect(droneGain);
-      oscillator.start(now);
-      bed.sources.push(oscillator);
-    }
+  /** Silences the crickets while a wolf is near, and lets them back after it; four looks a second ask this. */
+  hush(on: boolean): void {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    this.active?.crickets.gain.setTargetAtTime(on ? 0 : 1, this.context.currentTime, on ? HUSH_FADE : RETURN_FADE);
+  }
 
+  /** Where the nearest meadow lies: the next chirp comes from there, softer the farther it is. */
+  crickets(meadow: NearbyGround): void {
+    this.meadow = meadow;
+  }
+
+  private startNight(bed: Bed): void {
     const crickets = (): void => {
       if (bed.stopped) return;
+      const { level, highs } = carried(DISTANCES.crickets, this.meadow.distance);
+      // in the grass they are all around her; from beside it they keep to its side
+      const around = 0.9 - Math.abs(this.meadow.pan);
+      const side = this.meadow.pan + (Math.random() * 2 - 1) * around;
+      const own = level > 0 && this.recordings?.voice('cricket')?.play(bed.crickets, { gain: level, pan: side, lowpass: highs });
+      // a recorded chirp goes on for three seconds, and silence stands between two
+      this.later(bed, crickets, own ? randomBetween(5, 14) : randomBetween(2, 6));
+      if (level <= 0 || own) return;
       const at = this.context.currentTime + 0.02;
       const panner = this.context.createStereoPanner();
       const cricketGain = this.context.createGain();
-      panner.pan.value = Math.random() * 1.8 - 0.9;
-      cricketGain.gain.value = 0.06;
-      panner.connect(cricketGain).connect(bed.gain);
+      panner.pan.value = side;
+      cricketGain.gain.value = 0.06 * level;
+      if (highs === undefined) panner.connect(cricketGain);
+      else {
+        const air = this.context.createBiquadFilter();
+        air.type = 'lowpass';
+        air.frequency.value = highs;
+        panner.connect(air).connect(cricketGain);
+      }
+      cricketGain.connect(bed.crickets);
       const count = 3 + Math.floor(Math.random() * 4);
       for (let index = 0; index < count; index += 1) {
         const oscillator = this.context.createOscillator();
@@ -79,15 +104,13 @@ export class AmbiencePlayer {
         oscillator.connect(envelope).connect(panner);
         oscillator.start(start);
         oscillator.stop(start + 0.02);
-        bed.sources.push(oscillator);
       }
-      this.later(bed, crickets, randomBetween(2, 6));
     };
     this.later(bed, crickets, randomBetween(2, 6));
 
     const ruinsBell = (): void => {
       if (bed.stopped) return;
-      playSfx(this.context, bed.gain, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
+      playSfx(this.context, this.calls, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
       this.later(bed, ruinsBell, randomBetween(60, 120));
     };
     this.later(bed, ruinsBell, randomBetween(60, 120));
@@ -97,20 +120,15 @@ export class AmbiencePlayer {
     const timer = setTimeout(() => {
       const index = bed.timers.indexOf(timer);
       if (index >= 0) bed.timers.splice(index, 1);
-      callback();
+      // a hidden page's context stands still: what started in it would all sound at once on the return
+      if (this.context.state === 'running') callback();
+      else this.later(bed, callback, seconds);
     }, seconds * 1_000);
     bed.timers.push(timer);
   }
 
   private dispose(bed: Bed): void {
-    for (const source of bed.sources) {
-      try {
-        source.stop();
-      } catch {
-        // One-shot wildlife often ends before its bed is replaced.
-      }
-    }
-    bed.sources.length = 0;
+    bed.crickets.disconnect();
     bed.gain.disconnect();
   }
 }

@@ -1,0 +1,47 @@
+{
+ "format": 1,
+ "scene": "valley-v1",
+ "cell": 64,
+ "about": "What the ground is under each 64 art px cell, for where rain lands: s stone, e earth, g grass (heather too), w water. A first pass read off the land picture by eye and checked against it; the water in the game comes from the still-water mask, not from here. A later ground-material mask can replace it. patches: boxes in art px that answer before the cells (the stone bridge). steps: the flights of steps, each front's rows in art px, read off the picture: no drop lands on a front.",
+ "rows": [
+  "gggggggeweegsssssssssgggggggggggggggggg",
+  "gggggggeweegssssssssssggggggggggggggggg",
+  "gggeggewweegssssgssssssssgggeggggggggss",
+  "gggggeewweggssssssssgssssgggegggggggsss",
+  "gggggeeweeggssssssgggesgggggggggggggsss",
+  "geggggsssggeggggeggggeeeegggeegggeggsss",
+  "geeeeeswseeeeeeeeeggggeeeeeeeegggggssss",
+  "gggggeewegggegggeeggggeeeeeeeegggggssss",
+  "gggggewwweggeggggeggggessgggeggggggssss",
+  "ggggggwwwegeeeggggegggeegsggeggegggssss",
+  "ggggggggeweggggggeesggeessggewggggggsgg",
+  "gggggggggweggggggegsggsseeseegggggggsgg",
+  "gggggggggweggggggegsssssssssggggggggggg",
+  "ggggggggwwegggggeegggssssssggeggggggggg",
+  "gggggwwwwwgggggeeggggggggggggggggggggeg",
+  "ggggwwwwwwggggeeggggggggggggggggggggggg",
+  "gggwwwwwwwgggeggggggggggggggggggggggggg",
+  "ggwwwwwwwwwggggggggggggggggggggeegggggg",
+  "gggewwwwwwggggggggggggggggggggggeeggggg",
+  "eggewwwwweggggggggggggggggggggeggeggggg",
+  "gggewwwwwgggsggggggsggggggggggggggggggg",
+  "eegwwwwwwggsggsssssgsssssgsgggggggggggg",
+  "eeewwwwwwggsssssssssssssssssggggggggggg",
+  "ggeewwwwwggsssssssssssssssssggggggggggg",
+  "gggggwwwwggsssssssssssssssssggggggggggg",
+  "ggeegwwggggsssssssssssssssssggggggggggg",
+  "geeggeegeegssssssssssssgggggggggggggggg",
+  "gegeeeegggegggggggggggggggggggggggggggg"
+ ],
+ "patches": [
+  ["s", 345, 345, 420, 432],
+  ["s", 420, 322, 540, 400],
+  ["s", 540, 345, 618, 425]
+ ],
+ "steps": [
+  { "x": [1025, 1098], "fronts": [[281, 285], [291, 295], [302, 306], [312, 316], [322, 326]] },
+  { "x": [1397, 1457], "fronts": [[281, 286], [292, 296], [303, 307], [313, 318]] },
+  { "x": [1418, 1476], "fronts": [[1363, 1366], [1371, 1374], [1378, 1381], [1386, 1389], [1394, 1398]] },
+  { "x": [1141, 1267], "fronts": [[1456, 1459], [1467, 1471], [1478, 1482], [1489, 1493], [1501, 1505]] }
+ ]
+}

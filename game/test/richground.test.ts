@@ -89,7 +89,7 @@ describe('tone field', () => {
           expect(t).toBe(0);
           continue;
         }
-        counts[t] += 1;
+        counts[t] = counts[t]! + 1;
         total += 1;
       }
     }

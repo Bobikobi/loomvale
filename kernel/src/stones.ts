@@ -6,7 +6,7 @@ import type { Bundle } from './bundle';
 import { idiv, mulDiv } from './num';
 import { groundKey, type PublicState, type StoneState } from './state';
 import { walkableFor, type Tile } from './step';
-import { levelAt, tagAt } from './world';
+import { gridOrigin, levelAt, tagAt } from './world';
 
 /** Spots are kept in map order: a spot's index is its identity. */
 export function stoneSpots(bundle: Bundle): NonNullable<Bundle['map']['stones']>['spots'] {
@@ -31,10 +31,11 @@ export function throwKind(bundle: Bundle, state: PublicState, requested?: string
   return requested === undefined ? Object.keys(state.player.bag).sort().find(canThrow) : canThrow(requested) ? requested : undefined;
 }
 
-/** The square of the map's grid a tile is in: the unit of the per-area cap. */
+/** The square of the map's grid a tile is in: the unit of the per-area cap. The grid stands on the ground, not on the map's corner (`gridOrigin`): a row added above it is a square of its own. */
 export function areaKey(bundle: Bundle, x: number, y: number): string {
   const side = bundle.params.stones.area_tiles;
-  return `${idiv(x, side)},${idiv(y, side)}`;
+  const [ox, oy] = gridOrigin(bundle.map);
+  return `${idiv(x - ox, side)},${idiv(y - oy, side)}`;
 }
 
 /** The tile of a `groundKey`. */
@@ -48,6 +49,13 @@ export function standingAt(bundle: Bundle, state: PublicState, tile: readonly [n
   const spots = stoneSpots(bundle);
   const index = spots.findIndex((spot, i) => spot.x === tile[0] && spot.y === tile[1] && !state.player.stones?.taken[i]);
   return index < 0 ? undefined : { index, kind: spots[index]!.kind };
+}
+
+/** The spot whose object lay on this tile before the map moved it (`map.moved_stones`) and is still unlifted: read for a logged lift only. */
+export function stoodHere(bundle: Bundle, state: PublicState, tile: readonly [number, number]): { index: number; kind: string } | undefined {
+  const was = bundle.map.moved_stones?.find((m) => m.x === tile[0] && m.y === tile[1] && !state.player.stones?.taken[m.spot]);
+  const spot = was && stoneSpots(bundle)[was.spot];
+  return spot ? { index: was.spot, kind: spot.kind } : undefined;
 }
 
 /** World objects set down or thrown, plus the object still at its spot. */
@@ -178,11 +186,6 @@ export function settled<T extends PublicState>(bundle: Bundle, state: T, tick: n
   const copy = structuredClone(state);
   settleStones(bundle, copy.player, tick);
   return copy;
-}
-
-/** The tick the next thrown stone goes home, or undefined with none on its way. */
-export function nextStoneReturn(state: PublicState): number | undefined {
-  return state.player.stones?.returns[0]?.at;
 }
 
 // ------------------------------------------------------------------ the throw

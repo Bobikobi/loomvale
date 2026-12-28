@@ -138,7 +138,6 @@
     "chars/skeleton_jog_left": "chars/skeleton_hit_left",
     "chars/skeleton_jump_left": "chars/skeleton_hit_left",
     "chars/skeleton_run_back": "chars/skeleton_hit_back",
-    "chars/skeleton_run_front": "chars/skeleton_hit_front",
     "chars/skeleton_sneak_left": "chars/skeleton_hit_left"
   }
 }

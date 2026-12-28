@@ -8,6 +8,7 @@ import { s1Keys, s1Window } from '@game/schema/s1';
 import { buildHubData } from '../../src/hub/build';
 import { head } from '../../src/hub/content';
 import { requestKind } from '../../src/hub/github';
+import { takeMark } from '../../src/loop/take';
 import type { UsageReader } from '../../src/hub/usage';
 import type { LoopClient } from '../../src/loop/github';
 import type { Comment, Issue, PullRequest, Review } from '../../src/loop/types';
@@ -84,6 +85,43 @@ describe('buildHubData', () => {
     expect(a.gaps!.every((g) => g.url.startsWith(`https://github.com/${REPO}/blob/develop/content/`))).toBe(true);
   });
 
+  it('carries the task pool: free or taken until a day, and never the holder\'s name', async () => {
+    const doc = await buildHubData({ client: new FakeGitHub(), now: NOW, previews: true, repository: REPO });
+    expect(validateHubData(doc)).toEqual([]);
+    expect(doc.tasks).toEqual([
+      { number: 77, title: 'Draw the well 77', url: 'https://github.test/issues/77', state: 'taken', until: '2026-10-16T12:00:00.000Z' },
+      { number: 78, title: 'Draw the well 78', url: 'https://github.test/issues/78', state: 'free' },
+    ]);
+    expect(JSON.stringify(doc)).not.toContain('ada-l');
+  });
+
+  it('cuts a long task title by whole characters, to what the schema counts', async () => {
+    const long = new FakeGitHub();
+    const list = long.list.bind(long);
+    long.list = async <T>(path: string): Promise<T[]> => {
+      const rows = await list<T>(path);
+      return path.includes('labels=task') ? (rows as Issue[]).map((i) => ({ ...i, title: 'x'.repeat(198) + '😀tail' })) as T[] : rows;
+    };
+    const doc = await buildHubData({ client: long, now: NOW, previews: true, repository: REPO });
+    expect(validateHubData(doc)).toEqual([]);
+    expect(doc.tasks![0]!.title).toBe('x'.repeat(198) + '…');
+  });
+
+  it('builds the pool empty without GitHub, and keeps the rest when the pool alone cannot be read', async () => {
+    expect((await buildHubData({ client: null, now: NOW, previews: false, repository: REPO })).tasks).toEqual([]);
+    const broken = new FakeGitHub();
+    const list = broken.list.bind(broken);
+    broken.list = async <T>(path: string): Promise<T[]> => {
+      if (path.includes('labels=task')) throw new Error('rate limited');
+      return list<T>(path);
+    };
+    const lines: string[] = [];
+    const doc = await buildHubData({ client: broken, now: NOW, previews: true, repository: REPO, log: (l) => lines.push(l) });
+    expect(doc.tasks).toEqual([]);
+    expect(doc.feed!.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).toContain('the task pool could not be read');
+  });
+
   it('builds the feed empty without GitHub', async () => {
     const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO });
     expect(doc.feed).toEqual([]);
@@ -149,6 +187,17 @@ describe('requestKind', () => {
   });
 });
 
+const taskIssue = (number: number): Issue => ({
+  number,
+  title: `Draw the well ${number}`,
+  body: null,
+  html_url: `https://github.test/issues/${number}`,
+  created_at: '2026-10-01T00:00:00Z',
+  state: 'open',
+  labels: [{ name: 'task' }],
+  user: { login: 'maintainer' },
+});
+
 function pull(number: number, title: string, login: string, sha: string, extra: Partial<PullRequest> = {}): PullRequest {
   return {
     number,
@@ -200,6 +249,7 @@ class FakeGitHub implements LoopClient {
       return { content: Buffer.from(JSON.stringify({ node: { place: { slot: 'core/west-glade' } } })).toString('base64'), encoding: 'base64' } as T;
     }
     if (path.includes('/check-runs')) return { check_runs: [{ name: config.required_checks[0], status: 'completed', conclusion: 'success' }] } as T;
+    if (path.includes('/pulls?state=closed&base=develop')) return [] as T;
     if (path.startsWith('/search/issues')) return { total_count: 0 } as T;
     if (path.startsWith('/users/')) return { login: path.split('/').at(-1), created_at: '2020-01-01T00:00:00Z' } as T;
     throw new Error(`Unexpected GET ${path}`);
@@ -209,6 +259,12 @@ class FakeGitHub implements LoopClient {
     const r = `/repos/${REPO}`;
     if (path === `${r}/issues?state=all&labels=vote&per_page=100`) return [this.vote] as T[];
     if (path === `${r}/issues?state=open&labels=request&per_page=100`) return [this.request] as T[];
+    if (path === `${r}/issues?state=open&labels=task&per_page=100`) return [taskIssue(77), taskIssue(78)] as T[];
+    if (path === `${r}/issues/77/comments?per_page=100`) {
+      const body = `${takeMark({ issue: 77, comment: 5, login: 'ada-l', at: '2026-10-09T12:00:00Z' })}\nnote`;
+      return [{ id: 9, body, user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: '2026-10-09T12:00:00Z' }] as T[];
+    }
+    if (path === `${r}/issues/78/comments?per_page=100`) return [] as T[];
     if (path === `${r}/pulls?state=open&per_page=100`) return this.open as T[];
     if (path === `${r}/pulls?state=closed&per_page=100`) return [this.merged, pull(6, 'Closed', 'gil', 'head-g', { state: 'closed' })] as T[];
     if (path === `${r}/issues?state=all&labels=weekly%20summary&per_page=100`) {

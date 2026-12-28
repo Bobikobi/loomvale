@@ -1,0 +1,19 @@
+name: Full CI on a draft
+
+# A push to a draft runs CI without the browser tests (ci.yml). The label `full-ci` on the draft plays them now, on the head it has;
+# while the label stays, each later push runs in full by itself. Any other label skips the job and takes no machine.
+# The checks of this run carry the job's name before their own ("Full run / ..."), so none of them is the required check:
+# that one comes from ci.yml's own run once the draft is lifted.
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    name: Full run
+    if: github.event.label.name == 'full-ci' && github.event.pull_request.draft
+    uses: ./.github/workflows/ci.yml

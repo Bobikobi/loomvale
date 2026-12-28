@@ -16,7 +16,7 @@ export const TREE_STEP = 1.3;
 /** Two nodes of the same depth stand at least this many steps apart. */
 export const TREE_GAP = 1.15;
 /** How big a node is drawn, as a share of a step: its radius. */
-export const NODE_RADIUS: Record<SchoolNodeDef['size'], number> = { small: 0.3, major: 0.42, corner: 0.48, keystone: 0.5 };
+export const NODE_RADIUS: Record<SchoolNodeDef['size'], number> = { small: 0.34, major: 0.42, corner: 0.48, keystone: 0.5 };
 /** The trunk's radius, in steps. */
 export const TRUNK_RADIUS = 1.1;
 

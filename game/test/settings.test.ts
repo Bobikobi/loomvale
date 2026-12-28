@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Device } from '../src/device';
 import { AUTO_SETTINGS, SETTINGS_KEY, readSettings, resolve, richOf, writeSettings, type Settings } from '../src/settings';
 
-const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false, phone = true): Device => ({ tier, headless, phone, refreshHz, p50: p95 / 2, p95 });
+const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false, phone = true): Device => ({ tier, headless, phone, refreshHz, p50: p95 / 2, p95, gpuClass: 'unknown' });
 const mem = (): { store: Record<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } => {
   const store: Record<string, string> = {};
   return { store, getItem: (k) => store[k] ?? null, setItem: (k, v) => void (store[k] = v) };
 };
 
 describe('resolve, Auto', () => {
-  it('high tier on a fast 120 Hz screen gives high and 120', () => {
-    expect(resolve(AUTO_SETTINGS, dev('high', 120, 4))).toEqual({ quality: 'high', frameCap: 120 });
+  it('high tier on a fast screen that held its rate gives high and no cap', () => {
+    expect(resolve(AUTO_SETTINGS, { ...dev('high', 120, 4), fast: true })).toEqual({ quality: 'high', frameCap: 0 });
   });
   it('high tier stays at 60 when the screen is 60, or the frames are slow, or not measured yet', () => {
     expect(resolve(AUTO_SETTINGS, dev('high', 60, 4)).frameCap).toBe(60);
@@ -87,7 +87,7 @@ describe('storage', () => {
   it('round-trips', () => {
     const m = mem();
     const s: Settings = {
-      quality: 'high', frameCap: 120, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'large',
+      quality: 'high', frameCap: 120, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'large', walkPace: 'brisk',
     };
     writeSettings(m, s);
     expect(readSettings(m)).toEqual(s);
@@ -108,13 +108,13 @@ describe('storage', () => {
       quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'up', buttonSize: 'large',
     });
     expect(readSettings(m)).toEqual({
-      quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'left', buttonSize: 'large',
+      quality: 'high', frameCap: 60, reducedMotion: true, textSize: 18, stickSide: 'left', buttonSize: 'large', walkPace: 'calm',
     });
     m.store[SETTINGS_KEY] = JSON.stringify({
-      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 2,
+      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 2, walkPace: 'fast',
     });
     expect(readSettings(m)).toEqual({
-      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'medium',
+      quality: 'low', frameCap: 30, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'medium', walkPace: 'calm',
     });
   });
   it('survives a storage that throws', () => {

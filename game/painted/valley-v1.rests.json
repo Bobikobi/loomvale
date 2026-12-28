@@ -1,9 +1,11 @@
 {
   "format": 1,
   "scene": "valley-v1",
-  "why": "How each piece meets the ground (the owner 07.12, L15 and L16), by looking at every rock and snag piece of scene.json on 07.12: logs, fallen branches and the two big rubble heaps (low mounds, 08.12) lie; low stones, stepping stones, the fire ring, small rubble, roots and stumps cut low are sunk. Boulders over about 30 art px, walls, posts and the rocks standing in the river stand. A piece not named here stands. A piece is named by the id of its picture (valley-v1.pieces.json), so a new cut of the land cannot move it.",
+  "why": "How each piece meets the ground (the owner 07.12, L15 and L16), by looking at every rock and snag piece of scene.json on 07.12: logs, fallen branches and the two big rubble heaps (low mounds, 08.12) lie; low stones, stepping stones, the fire ring, small rubble, roots and stumps cut low are sunk. Boulders over about 30 art px, walls, posts and the rocks standing in the river stand. Round: a clipped bush that sits on its ground, its shade along its curved foot (22.12). A piece not named here stands. A piece is named by the id of its picture (valley-v1.pieces.json), so a new cut of the land cannot move it.",
   "lying": ["3500c287720d", "a812f538ef2a", "e56c92ff6530", "fd372cc8cee8", "e5fe641fc21a", "4cfdc780dc15", "683252c9db7c", "e0e25f0078e7", "daf83647cc2a", "0ca904a966d7", "4b32c1c138c5", "ab51e77660d5", "9e817ff94e42", "69d3258461d3", "458a2585f9f8", "99d16a821ea1", "fcf41da0b6f5"],
+  "round": ["1b98c4ba0ec9"],
   "embedded": ["b27c27a325b6", "13bec9291d43", "1b134ffe8140", "5158ddd508c7", "9a048e82fae1", "3a1ba9c7e87c", "6d766fda3b1e", "b28877bf0d1e", "ba01f949ba7e", "0725848d0f9f", "1f45a7598820", "58de7ab551ac", "06c42097f8bf", "fa386e223631", "201277ac86f5", "7f1fdc65751c", "f44b55b2f149", "188285341e44", "8826adf732bc", "5adb797c9af5", "15dd4c1cfb66", "ae20542de8d5", "80a7d7022e46", "432c3a588c6b", "bce54d53236e", "2237318b54f3", "28231d52b1da", "d6420ad2f2dd", "5b930d00294f", "04bfb7f4c92f", "e01231185d22", "64c19f6cb440", "7808e0d2b981", "6f07c64bccaa", "f073ed9873c5", "96fe1ba1c8da", "54c9c7a7e143", "2ffe0e2e6060", "af5c27ba73bd", "942a0d7b6db3"],
-  "stands": { "core/town-lantern": [1340, 250] },
-  "hearth": { "pieces": ["8826adf732bc", "5adb797c9af5"], "foot": [876, 893] }
+  "stands": { "core/town-lantern": [1340, 250], "core/knight": [1232, 770] },
+  "hearth": { "pieces": ["8826adf732bc", "5adb797c9af5"], "foot": [876, 893], "whole": { "sizes": [[26, 36], [28, 38]], "fire": [875, 874] } },
+  "feet": ["core/arch-bowl-west", "core/arch-bowl-east"]
 }

@@ -2,12 +2,13 @@
  * The creator template must pass the check as it is, so "add a townsperson in
  * 15 minutes" starts from something that works.
  */
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { appearSlots } from '@game/kernel';
-import { runCheck } from '../src/check';
+import { assembleCore, runCheck } from '../src/check';
+import { mapSlots } from '../src/hub/content';
 import { CONTENT_DIR, REPO_ROOT } from '../src/load';
 
 describe('templates/extension', () => {
@@ -16,6 +17,8 @@ describe('templates/extension', () => {
 
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // the world lock, so the check walks the opening's legs with the townsperson standing (G59): without it a temp root is not checked
+  cpSync(join(CONTENT_DIR, 'world.lock.json'), join(root, 'world.lock.json'));
   cpSync(join(REPO_ROOT, 'templates', 'extension'), join(root, 'extensions', 'your-handle'), {
     recursive: true,
     filter: (src) => !src.endsWith('.md'),
@@ -60,33 +63,50 @@ describe('templates/extension', () => {
 });
 
 /**
- * The townsperson path depends on "core/trainers-stall" staying free. The check above holds the template against core
- * alone; here it is held against every landed extension too, so an extension that fills the stall fails before the
- * next newcomer copies the guide. The fruit path is out of scope: every resource slot is taken today.
+ * The townsperson path points at "core/trainers-stall", the one free place. Core must leave it free: that is held here and
+ * in slots.test.ts, both over core content alone. A creator who takes it turns neither red, so a townsperson made by the
+ * guide passes; the next newcomer is told by the check itself that no place is free.
  */
-describe('templates/extension beside the landed extensions', () => {
-  const root = mkdtempSync(join(tmpdir(), 'loomvale-template-valley-'));
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+describe('the trainers\' stall', () => {
+  /** A temp content root: core, the kit and one townsperson standing at the stall, filed under `folder`. */
+  function withTownsperson(folder: 'core' | 'extensions/first-creator', id: string): string {
+    const root = mkdtempSync(join(tmpdir(), 'loomvale-stall-'));
+    roots.push(root);
+    cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
+    cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+    cpSync(join(CONTENT_DIR, 'world.lock.json'), join(root, 'world.lock.json'));
+    const wren = JSON.parse(readFileSync(join(REPO_ROOT, 'templates', 'extension', 'npcs', 'wren.json'), 'utf8')) as Record<string, unknown> & {
+      npc: Record<string, unknown>;
+    };
+    const creator = id.split('/')[0]!;
+    // a townsperson and nothing else: no item of her own
+    const { $schema: _schema, items: _items, ...rest } = wren;
+    mkdirSync(join(root, folder, 'npcs'), { recursive: true });
+    writeFileSync(join(root, folder, 'npcs', 'stall.json'), JSON.stringify({ ...rest, id, creator }));
+    return root;
+  }
+  const roots: string[] = [];
+  afterAll(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 
-  cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
-  cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
-  cpSync(join(CONTENT_DIR, 'extensions'), join(root, 'extensions'), { recursive: true });
-  cpSync(join(REPO_ROOT, 'templates', 'extension', 'npcs'), join(root, 'extensions', 'your-handle', 'npcs'), {
-    recursive: true,
-    filter: (src) => !src.endsWith('.md'),
+  const freeNpcPlaces = (root: string): string[] =>
+    mapSlots(assembleCore(root).bundle!)
+      .filter((s) => s.kind === 'npc' && s.filled_by === null && s.reserved === undefined)
+      .map((s) => s.id);
+
+  it("stays free in the pinned lists when a creator's townsperson takes it, and the check passes", () => {
+    const root = withTownsperson('extensions/first-creator', 'first-creator/stall-keeper');
+    expect(runCheck(root).issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(freeNpcPlaces(root)).toEqual(['core/trainers-stall']);
   });
-  const result = runCheck(root);
 
-  it('still has a free place to stand beside every extension', () => {
-    const b = result.assembled.bundle!;
-    const wren = b.npcs['your-handle/wren']!;
-    expect(wren.place.slot).toBe('core/trainers-stall');
-    const sharing = Object.values(b.npcs)
-      .filter((n) => n.id !== wren.id && n.place.slot === wren.place.slot)
-      .map((n) => n.id);
+  it('is missed by the pinned lists when core takes it, and the template cannot stand there', () => {
+    const root = withTownsperson('core', 'core/stall-keeper');
+    expect(freeNpcPlaces(root)).toEqual([]);
+    cpSync(join(REPO_ROOT, 'templates', 'extension', 'npcs'), join(root, 'extensions', 'your-handle', 'npcs'), { recursive: true });
     expect(
-      sharing,
-      `the template's townsperson has no free place to stand: ${sharing.join(', ')} also stands at "${wren.place.slot}". Move the template's townsperson to a free "npc" slot.`,
-    ).toEqual([]);
+      runCheck(root)
+        .issues.filter((i) => i.level === 'error')
+        .map((i) => i.message),
+    ).toContainEqual(expect.stringContaining('slot "core/trainers-stall" is taken by more than one extension'));
   });
 });

@@ -13,14 +13,16 @@
  *
  * `art:drafts push` is what clears a stray: it adds the picture's hash to `tools/kit-gen/drafts.jsonl`. A picture counts
  * as indexed when any worktree's index holds its hash (the index only ever grows, so a worktree's own newer lines count).
- * `pnpm check` prints the count as a `!` line (warning, never an error).
+ * `pnpm check` looks only in the worktree it runs in, against that worktree's own index (`ownStrays`), and prints the count as a
+ * `!` line (warning, never an error): reading every worktree and its index took minutes at each check.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { foldIndex, parseIndex, sha256Hex } from './drafts.js';
+import { isAmendment, parseIndex, sha256Hex } from './drafts.js';
+import { PUBLIC_INDEX, indexHome } from './drafts-home.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const ART_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.glb']);
@@ -55,11 +57,11 @@ export function registeredWorktrees(repo: string = REPO): string[] {
 /** Every hash the drafts indexes of these worktrees hold: the raw, full and imported file of each draft. A removed draft's hashes count too: its picture must not turn up as a stray file. */
 export function indexedHashes(worktrees: readonly string[]): Set<string> {
   const hashes = new Set<string>();
-  for (const wt of worktrees) {
-    const path = join(wt, 'tools/kit-gen/drafts.jsonl');
+  // the private rows are one file for every worktree: read once
+  for (const path of new Set(worktrees.flatMap((wt) => indexHome(join(wt, PUBLIC_INDEX)).read))) {
     if (!existsSync(path)) continue;
-    for (const draft of foldIndex(parseIndex(readFileSync(path, 'utf8'))).values()) {
-      for (const ref of Object.values(draft.files)) if (ref) hashes.add(ref.sha256);
+    for (const line of parseIndex(readFileSync(path, 'utf8'))) {
+      if (!isAmendment(line)) for (const ref of Object.values(line.files)) if (ref) hashes.add(ref.sha256);
     }
   }
   return hashes;
@@ -129,6 +131,17 @@ export function strayArt(repo: string = REPO, cachePath: string | undefined = jo
   const worktrees = registeredWorktrees(repo);
   if (worktrees.length === 0) return [];
   return findStrays(worktrees, indexedHashes(worktrees), cachePath);
+}
+
+/**
+ * Strays of the one worktree `pnpm check` runs in, against its own index, which is read only when there is a picture to look up. A picture
+ * that only another worktree's index holds is told here too; `strayArt` is the look that knows them all. Its cache is its own file, so it
+ * never cuts the full look's cache down to one worktree.
+ */
+export function ownStrays(repo: string = REPO, cachePath: string | undefined = join(repo, '.scratch/stray-cache-own.json')): Stray[] {
+  const benches = WORKBENCHES.map((bench) => join(repo, bench)).filter((dir) => existsSync(dir) && statSync(dir).isDirectory());
+  if (benches.every((dir) => artFiles(dir).length === 0)) return [];
+  return findStrays([repo], indexedHashes([repo]), cachePath);
 }
 
 export function runStray(repo: string = REPO, say: (text: string) => void = (t) => process.stdout.write(`${t}\n`)): number {
