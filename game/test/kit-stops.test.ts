@@ -244,7 +244,8 @@ test.each(APPROACHES)('the town bowl stops her at its foot from the $side and sh
     const at = body.tile();
     const entered = body.frame(way, 2, 280, open, discs);
     const tiles = [at, ...entered].some(([x, y]) => ground.beside(x, y)) ? ground.told(body.x, body.y, told) : entered;
-    told = tiles.at(-1) ?? told;
+    const [tx, ty] = tiles.at(-1) ?? told;
+    told = [tx, ty];
     metBowl = bowlFeet.some((d) => Math.hypot(d.x - body.x, d.y - body.y) < d.r + FOOT_RADIUS + 0.5);
     if (!body.moving || metBowl) break;
   }
