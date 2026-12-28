@@ -366,6 +366,8 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   outside one lights the player's torch, once per night, and opens no box:
   the countdown before dark, the clock and the torch are the warning (the
   owner, 2026-12-25). A burning camp warns before its fire goes out.
+  On a way the player opens by work the torch burns on its safe row too, and
+  goes out on the town's first tile (DECISIONS 2026-12-28).
   The torch is the sign that the night has begun, not a shield: its light
   keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
   its light, which tells a real wolf from one the mist shows. The player
