@@ -148,7 +148,7 @@ import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { frameTime } from '../frame-time';
-import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
+import { aliveWith, newMind, noticeFall, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { JUMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
@@ -7915,7 +7915,7 @@ export class WorldScene extends Phaser.Scene {
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
     sound.sfx('stone-split', { heard: this.heardAt(x, y, 'self') });
-    this.crash([inst.x, inst.y]);
+    this.crash([inst.x, inst.y], true);
     this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
@@ -7923,8 +7923,13 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** What the work brings down, the trunk as it lands or the rock as it splits, is as loud as a thrown stone: the animals near it run and the birds go up (#2009). */
-  private crash(tile: readonly [number, number]): void {
+  private crash(tile: readonly [number, number], treeOrRock: boolean): void {
     if (this.session) this.wild?.noise(tile, this.session.tick);
+    if (!treeOrRock) return;
+    for (const a of this.alive) {
+      if (a.walking || !a.img.visible || this.talkingTo === a.mind.id) continue;
+      noticeFall(a.mind, this.time.now, tile[0] + 0.5 - a.x / T, tile[1] + 1 - a.y / T);
+    }
   }
 
   /** Whether what is felled stood as a tree: its kind grows up from a sapling; a lying log does not. */
@@ -7946,7 +7951,7 @@ export class WorldScene extends Phaser.Scene {
       const landed = this.heardAt(x, y, 'self', 'fall');
       if (tree) sound.sfx('treehit', { heard: landed });
       else sound.sfx('log-drop', { heard: landed });
-      this.crash([inst.x, inst.y]);
+      this.crash([inst.x, inst.y], tree);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
