@@ -274,7 +274,8 @@ describe('bags', () => {
   });
 
   test('the back holds one thing: today a satchel or a frame pack', () => {
-    expect(Object.keys(b.items).filter((id) => b.items[id]!.wear?.slot === 'back').sort()).toEqual(['core/frame-pack', 'core/satchel']);
+    // Pin the core back-slot items so contributors can add their own.
+    expect(Object.keys(b.items).filter((id) => id.startsWith('core/') && b.items[id]!.wear?.slot === 'back').sort()).toEqual(['core/frame-pack', 'core/satchel']);
   });
 
   test('the first bag is made at the valley workshop, and Pell sells it too', () => {

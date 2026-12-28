@@ -244,6 +244,22 @@ export function wildCrownPlacement(x: number, place: ReturnType<typeof wildFligh
   return { x: at, near, y, depth: crown.foot * tilePx - 0.5, lift: place.ground[1] - y, ground: [at, place.ground[1]] };
 }
 
+/**
+ * Where a bird is drawn near the roof seat it goes up to, sits on or came off (`roof`, over `tile`): its feet rise from the ground at (x, y) to the seat as it comes near, and it is drawn before the
+ * house all the way, so it is seen on the ridge. `up`, 0 to 1, is how far it has left the ground at the ground's end of the flight. Its ground point is behind the house's foot, so the shadow it
+ * casts from up there lies under the house. `near` is 0 out of the roof's reach, where the placement is the flight's own.
+ */
+export function wildRoofPlacement(x: number, y: number, place: ReturnType<typeof wildFlightPlacement>, roof: Crown, tile: readonly [number, number], up: number, tilePx: number): { x: number; near: number } & ReturnType<typeof wildFlightPlacement> {
+  const [gx, gy] = [(tile[0] + 0.5) * tilePx, (tile[1] + 1) * tilePx];
+  const t = Math.max(0, 1 - Math.hypot(x - gx, y - gy) / (CROWN_REACH * tilePx));
+  const near = t * t * (3 - 2 * t) * up;
+  if (near === 0) return { x, near, ...place };
+  const at = x + (roof.x * tilePx - gx) * near;
+  const top = place.y + (roof.y * tilePx - gy) * near;
+  const ground = y + ((roof.foot - 0.25) * tilePx - gy) * near;
+  return { x: at, near, y: top, depth: Math.max(place.depth, roof.foot * tilePx + 0.5), lift: ground - top, ground: [at, ground] };
+}
+
 /** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
 export function wildRuns(tiles: number, walkStepMs: number): boolean {
   return tiles > Math.ceil(THINK_MS / walkStepMs);
