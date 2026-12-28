@@ -21,7 +21,8 @@
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
@@ -249,8 +250,42 @@ const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; cons
     const mid = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[${INSIDE_FRAMES / 2}]; ok({ draws: mid(0), binds: mid(1), fbos: T.fbos - first.fbos, uploads: T.ups - first.ups }); };
   requestAnimationFrame(f); })`;
 
+const FILM_FPS = 30;
+/** The room at its true pace, on a machine too slow to show it so: the game's loop stands still, each picture is one step of 1/30 s, and the film plays them at 30 a second. */
+async function film(page: Page, name: string, seconds: number, folder: string, rain?: 'comes' | 'goes'): Promise<void> {
+  const fps = rain ? 12 : FILM_FPS;
+  const dir = join(folder, `${name}-film`);
+  mkdirSync(dir, { recursive: true });
+  const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
+  await page.eval('(window.__filmAt = window.__game.world.time.now, 1)');
+  const from = Date.now();
+  const n = Math.round(seconds * fps);
+  // the day's second spell falls at night: the first strong one the sky's own draws give, from two seconds before its first drop or from a little before its last
+  const clock = rain ? await page.eval<{ from: number; spell: unknown; clip: { x: number; y: number; width: number; height: number; scale: number } }>(`(() => { const g = window.__game, w = g.world, s = g.session, D = g.bundle.params.day_length_ms, h = D / 24;
+    w.skyForce = null; w.gloomForce = null; window.__sky = Object.hasOwn(s, 'sky') ? s.sky : undefined; s.sky = () => 'rain';
+    for (let n = 1; n < 2000; n++) { s.tick = n * D + 10; w.air.read(s, null, null, null); const spell = w.air.plan?.spells[1];
+      if (!spell || spell.peak < 900) continue;
+      const cam = w.room.cameras.main, win = w.room.house.room.glass, dpr = cam.zoom, x = (win.x - cam.worldView.x) * dpr, y = (win.y - cam.worldView.y) * dpr, W = 960, H = 640;
+      return { from: n * D + (${JSON.stringify(rain)} === 'comes' ? spell.first - 2000 : spell.first + spell.onset + spell.body - 0.75 * h - 2000), spell,
+        clip: { x: Math.max(0, Math.round(x + 48 - W / 2)), y: Math.max(0, Math.round(y - 180)), width: W, height: H, scale: 1 } }; }
+    throw new Error('no strong second spell in 2000 days'); })()`) : undefined;
+  if (clock) console.log(`${name}: ${JSON.stringify(clock)}`);
+  for (let i = 0; i < n; i++) {
+    if (clock) await page.eval(`(() => { const g = window.__game, tick = ${Math.round(clock.from + (i * 1000) / fps)}; g.session.tick = tick; if (window.__painted?.frozenTick !== undefined) window.__painted.frozenTick = tick; return 1; })()`);
+    await page.eval(`(window.__game.world.game.step(window.__filmAt += ${1000 / fps}, ${1000 / fps}), 1)`);
+    if (clock && i % (5 * fps) === 0) console.log(`${name}: ${i / fps} s: ${await page.eval<string>(`JSON.stringify({ minute: window.__game.world.room.seen.minute, rain: window.__game.world.room.seen.rain, misted: window.__game.world.room.seen.misted })`)}`);
+    const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: rain ? 90 : 97, ...(clock ? { clip: clock.clip } : {}) });
+    writeFileSync(join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
+  }
+  console.log(`${name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
+  const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(fps), '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', `${dir}.mp4`], { encoding: 'utf8' });
+  // no ffmpeg on the machine: its pictures come home instead
+  if (made.status === 0) rmSync(dir, { recursive: true });
+  else console.log(`${name}: no film was put together (${made.error?.message ?? made.stderr}); its pictures are kept`);
+}
+
 /** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. Rain is a storm here with or without a stroke, so two such scenes differ by the stroke. The fire, the drops and the dust stand wherever their clock is: a picture to look at, not to compare by pixels. */
-async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number): Promise<{ png: Buffer; facts: Facts }> {
+async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number, folder: string): Promise<{ png: Buffer; facts: Facts }> {
   const wait = async (what: string, asked: string) => {
     const end = Date.now() + SETTLE_MS;
     while (!(await page.eval<boolean>(asked))) {
@@ -261,6 +296,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   };
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
+  if (inside.date) await page.eval(`(() => { window.__realDate = ${Date.parse(inside.date)}; window.__game.world.realDate = undefined; return 1; })()`);
   await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} window.__made = {};
     const make = w.textures.createCanvas; w.textures.createCanvas = function (key, ...size) { const from = performance.now(), tex = make.call(this, key, ...size);
       if (tex) { const up = tex.refresh; tex.refresh = function () { window.__made[key] ??= Math.round((performance.now() - from) * 10) / 10; return up.call(this); }; } return tex; };
@@ -269,6 +305,17 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
   await page.eval(`(() => { const r = window.__game.world.room; window.__game.world.placePlayer.call(r, ...${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.faceFrame(); r.nextLook = 0;
     delete window.__game.world.textures.createCanvas;
     const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
+  if (inside.step) {
+    // the whole room shows at its own step, so the view's middle is the room's
+    const view = await page.eval<string>(`(() => { const r = window.__game.world.room, cam = r.cameras.main, { centerX, centerY, width, height } = cam.worldView, was = cam.zoom;
+      r.follow = r.fit = () => {}; cam.setZoom(${inside.step * 4}); cam.centerOn(centerX, centerY); return [centerX, centerY] + ' at zoom ' + cam.zoom + ' (its own: ' + was + ', ' + width + 'x' + height + ')'; })()`);
+    console.log(`${s.name}: the view is set on ${view}`);
+  }
+  if (inside.empty) {
+    await page.eval(`(() => { const r = window.__game.world.room; r.player.setVisible(false); r.contact?.setVisible(false); for (const p of r.air?.people ?? []) p.setVisible(false); return 1; })()`);
+    const seen = await page.eval<string[]>(`window.__game.world.room.children.list.filter((o) => o.visible && o.texture && /walk|idle|npc|race|figure|contact/.test(o.texture.key)).map((o) => o.texture.key)`);
+    console.log(`${s.name}: people and patches still shown in the room: ${seen.length ? seen.join(', ') : 'none'}`);
+  }
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
   await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
@@ -282,15 +329,17 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     const off = Math.abs(facts.minute - minuteOf(s.hour));
     if (Math.min(off, 1440 - off) > 6) throw new NotTaken(`${s.name} did not take: the hour is minute ${Math.round(facts.minute)}, not ${s.hour}`);
     if (s.sky === 'rain' ? !(facts.rain > 0.6) : facts.rain > 0.01) throw new NotTaken(`${s.name} did not take: the rain is at ${facts.rain}`);
-    return { png: await shot(page), facts };
+    const png = await shot(page);
+    if (inside.film) await film(page, s.name, inside.film, folder, inside.rain);
+    return { png, facts };
   } finally {
     await page.eval(GO);
-    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
+    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); if (${!!inside.rain}) delete window.__game.session.sky; delete w.room.setFlash; delete w.room.nearThunder; delete w.room.follow; delete w.room.fit; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
     await wait('the way out', `!window.__game.world.room`);
   }
 }
 
-async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
@@ -324,7 +373,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  if (s.inside) return takeInside(page, s, s.inside, before);
+  if (s.inside) return takeInside(page, s, s.inside, before, folder);
   const pieces = await settle(page, s, before);
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
@@ -391,7 +440,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           for (const [i, s] of group.entries()) {
             let got: Awaited<ReturnType<typeof take>>;
             try {
-              got = await take(page, s);
+              got = await take(page, s, join(out, build.id));
             } catch (e) {
               const why = e instanceof Error ? e.message : String(e);
               missed.push(`${build.id ? `${build.id}/` : ''}${why.startsWith(s.name) ? why : `${s.name}: ${why}`}`);
