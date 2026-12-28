@@ -37,6 +37,16 @@ describe('a film rig cleans up after itself', () => {
     expect(readdirSync(dir)).toHaveLength(5);
   });
 
+  it('keeps the pictures where a tool cannot start', () => {
+    const dir = join(root, 'a-film');
+    pictures(dir, 5);
+    for (const missing of ['ffmpeg', 'ffprobe']) {
+      const some = (command: string, args: readonly string[]) => (command === missing ? { status: null, stdout: null, stderr: null, error: new Error(`spawnSync ${missing} ENOENT`) } : tools(5)(command, args));
+      expect(filmOf({ dir, fps: 10, out: `${dir}.mp4` }, some)).toContain(`${missing} ENOENT`);
+    }
+    expect(readdirSync(dir)).toHaveLength(5);
+  });
+
   it('leaves what is not a picture of the film where it is', () => {
     const dir = join(root, 'frames');
     pictures(dir, 3);

@@ -18,8 +18,9 @@ export interface FilmAsk {
   keep?: boolean;
 }
 
-type Tool = (command: string, args: readonly string[]) => { status: number | null; stdout: string; stderr: string; error?: Error };
-const tool: Tool = (command, args) => spawnSync(command, args, { encoding: 'utf8' });
+type Ended = { status: number; stdout: string; stderr: string; error?: Error } | { status: null; stdout: string | null; stderr: string | null; error?: Error };
+type Tool = (command: string, args: readonly string[]) => Ended;
+const tool: Tool = (command, args) => spawnSync(command, args, { encoding: 'utf8' }) as Ended;
 
 const PICTURE = /^(\d+)\.(jpg|png)$/;
 
@@ -40,10 +41,12 @@ export function filmOf(ask: FilmAsk, run: Tool = tool): string | undefined {
   const pics = picturesOf(readdirSync(ask.dir));
   if (typeof pics === 'string') return pics;
   const made = run('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(ask.fps), '-i', join(ask.dir, pics.pattern), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-crf', String(ask.crf ?? 12), '-pix_fmt', 'yuv420p', ask.out]);
-  if (made.status !== 0) return made.error?.message ?? (made.stderr.trim() || `ffmpeg ended with ${made.status}`);
+  if (made.status !== 0) return made.error?.message ?? (made.stderr?.trim() || `ffmpeg ended with ${made.status}`);
   const seen = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', ask.out]);
+  // a tool that could not start has no output at all
+  if (seen.status !== 0) return `the film could not be counted: ${seen.error?.message ?? (seen.stderr?.trim() || `ffprobe ended with ${seen.status}`)}`;
   const count = Number(seen.stdout.replace(/\D/g, ''));
-  if (seen.status !== 0 || count !== pics.count) return `the film holds ${seen.status === 0 ? count : 'an unknown number'} of ${pics.count} pictures`;
+  if (count !== pics.count) return `the film holds ${count} of ${pics.count} pictures`;
   if (ask.keep) return undefined;
   for (const n of readdirSync(ask.dir)) if (PICTURE.test(n)) rmSync(join(ask.dir, n));
   if (readdirSync(ask.dir).length === 0) rmdirSync(ask.dir);
