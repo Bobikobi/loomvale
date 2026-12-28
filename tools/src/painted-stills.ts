@@ -234,6 +234,8 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
       continue;
     }
     litLeft = 0;
+    // a film's land runs on (wind, water, smoke, rain): its light need never hold still, and the lead steps it on anyway
+    if (s.film) break;
     const mean = meanOf(rgba(await shot(page)).data);
     calm = holds(seen, mean) ? calm + 1 : 0;
     seen.push(mean);
