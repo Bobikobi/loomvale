@@ -75,7 +75,7 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  * Effects that belong to the one who caused them: a coin, a pickup, a page of the journal, a press. Another
  * player's are never heard (CR-113): their chop is in the world, their purse is not.
  */
-export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'map', 'papers', 'drawer']);
+export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'cloth', 'map', 'papers', 'drawer']);
 
 /**
  * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world

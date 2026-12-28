@@ -139,6 +139,12 @@ bag.mp3: gear in a full bag, built from three recordings, not one recording of a
   "Belt Buckle" by IndigoRay, https://freesound.org/people/IndigoRay/sounds/331719/ , played slower, in every take
   "Game Carrying Equipment.wav" by CapsLok, https://freesound.org/people/CapsLok/sounds/181924/ , a leather bag, under the first three
   "Tools_Backpack_RattleMovement_001.wav" by duckduckpony, https://freesound.org/people/duckduckpony/sounds/204049/ - CC BY 4.0, a backpack, under the last three
+latch.mp3: "DoorClose.wav" by Hotlavaman, https://freesound.org/people/Hotlavaman/sounds/108671/
+  "Door open and close interior x3" by peridactyloptrix, https://freesound.org/people/peridactyloptrix/sounds/195849/
+  "small_door_open_close.wav" by j1987, https://freesound.org/people/j1987/sounds/72676/
+  "Creak 12.wav" by jameswrowles, https://freesound.org/people/jameswrowles/sounds/323553/
+  "Door opening and closing with creaking - Tascam DR1 Stereo.wav" by evsecrets, https://freesound.org/people/evsecrets/sounds/337153/
+cloth.mp3: "Vårjacka.wav" and "Skinnjacka.wav" by Ryding, https://freesound.org/people/Ryding/sounds/97171/ and 97167/
 
 CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
 CC BY 2.5: Creative Commons Attribution 2.5, https://creativecommons.org/licenses/by/2.5/
