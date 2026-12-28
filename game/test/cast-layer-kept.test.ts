@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
 import { SUN_TODAY, footRows, sunAt, sunKey, type Shadow, type Sun } from '../src/cast';
-import { daySun, noonStep } from '../src/day-light';
+import { daySun } from '../src/day-light';
 import { wearsBodyLight } from '../src/light';
 
 vi.mock('phaser', () => {
@@ -83,7 +83,7 @@ function land(): Caster[] {
 
 /** The rule as it was: every caster in reach gives its key and its draw anew. */
 function oldRule(l: Rig, minute: number): Record<Name, { sig: string; draws: Drawn[] }> {
-  const day = noonStep(daySun(sunAt(SUN_TODAY, minute), 0), minute);
+  const day = daySun(sunAt(SUN_TODAY, minute), 0);
   const shear = day.up ? sunKey(day) : 'night';
   const SNAP = 64;
   const [ox, oy] = [Math.floor(l.view.x / SNAP) * SNAP, Math.floor(l.view.y / SNAP) * SNAP];
