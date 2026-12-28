@@ -58,6 +58,28 @@ describe('the ground her body walks on that the map calls shut', () => {
     }
   });
 
+  test('a named tile of a way that opens (a bridge, an arch) is walked on from every open side once it is open, and told as itself', () => {
+    const rule = stepRuleFor(b);
+    const met: string[] = [];
+    for (const r of Object.values(b.restores).filter((way) => way.passable)) {
+      const player = { ...down.player, restored: [...new Set(['core/old-bridge', r.id])] };
+      const now = bodyGroundOf(b, walkable, undefined, () => player);
+      const land: Open = (x, y, from) => walkable(x, y, player) && rule(from[0]!, from[1]!, x, y);
+      const slot = b.map.slots.find((q) => q.id === r.place.slot)!;
+      for (const [x, y] of named.tiles as [number, number][]) {
+        if (x < slot.x || x >= slot.x + slot.w || y < slot.y || y >= slot.y + slot.h || !walkable(x, y, player)) continue;
+        met.push(`${r.id} ${x},${y}`);
+        for (const [dx, dy] of AROUND.slice(0, 4)) {
+          const from: [number, number] = [x + dx, y + dy];
+          if (!land(x, y, from) || !walkable(from[0], from[1], player)) continue;
+          expect(now.open(land, x, y, from), `${r.id}: ${x},${y} from ${from}`).toBe(true);
+          expect(now.told((x + 0.5) * 64, (y + 0.5) * 64, from), `${r.id}: ${x},${y} told from ${from}`).toEqual([[x, y]]);
+        }
+      }
+    }
+    expect(met).toContain('core/arch-way 24,15');
+  });
+
   test('a row of told is a tile named or water, not one a wall cuts, or an open cut tile no step leads to; the tile she comes from is open and at most two away', () => {
     const rule = stepRuleFor(b);
     for (const [x, y, tx, ty] of toldBy as [number, number, number, number][]) {
