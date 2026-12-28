@@ -5,7 +5,7 @@
 import type * as Phaser from 'phaser';
 import { T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
-import { sendAway, sendNext } from './halo-away';
+import { handedOver, sendAway, sendNext } from './halo-away';
 import { type HaloPicture, haloOfSolid, solidOf } from './halo-picture';
 import { bandsLaid } from './tex-bands';
 import { ART_PX } from './walking';
@@ -60,8 +60,9 @@ export class HaloPictures {
     });
   }
 
-  /** One frame's piece of the work: lays a picture that is back, or sends the next one out. True when it did either. */
+  /** One frame's piece of the work: lays a picture that is back, or sends the next one out. True when it did either, or when a picture was handed over just before this frame. */
   step(): boolean {
+    if (handedOver()) return true;
     for (const [key, q] of this.wanted) {
       if (!q.picture && !q.here) continue;
       this.wanted.delete(key);

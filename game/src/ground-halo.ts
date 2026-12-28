@@ -181,7 +181,7 @@ export class GroundHalos {
 
   /**
    * One frame: each thing's halo at its strength now; whatever is no longer listed goes out. A thing's picture is asked for as soon as it is listed, near or not. A frame does
-   * one thing that costs: it sends for a picture, lays one that is back, or asks what hides a thing.
+   * one thing that costs: it sends for a picture, lays one that is back, or asks what hides a thing; none of them right after a picture was handed to the worker.
    */
   frame(things: readonly HaloThing[], her: Spot, sky: HaloSky): void {
     this.frames++;

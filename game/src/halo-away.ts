@@ -17,11 +17,20 @@ type Done = (made: AwayMade | undefined) => void;
 const line: { errand: Errand; done: Done }[] = [];
 let out: { id: number; done: Done } | undefined;
 let ids = 0;
+/** a cut picture went to the worker since the last frame */
+let handed = false;
 /** undefined until the first errand, null where there is none or it failed */
 let worker: Worker | null | undefined;
 
 export function sendAway(errand: Errand, done: Done): void {
   line.push({ errand, done });
+}
+
+/** True once after a cut picture went to the worker: that is between two frames, when the browser has cut it, and up to 1.3 ms the next frame has already spent. */
+export function handedOver(): boolean {
+  const was = handed;
+  handed = false;
+  return was;
 }
 
 /** Sends the next errand, unless one is out; true when it sent one. */
@@ -43,8 +52,9 @@ export function sendNext(): boolean {
   cutOf(frame).then(
     (bitmap) => {
       // the worker may have been lost since
-      if (out?.id === id) maker.postMessage({ id, ...what, bitmap } as AwayAsk, [bitmap]);
-      else bitmap.close();
+      if (out?.id !== id) return bitmap.close();
+      handed = true;
+      maker.postMessage({ id, ...what, bitmap } as AwayAsk, [bitmap]);
     },
     () => back({ id }),
   );

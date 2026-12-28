@@ -155,7 +155,7 @@ describe('a dropped thing', () => {
     return { ...s, things };
   }
 
-  test('is asked for far from her and laid when back, a frame doing one or the other; the frame she comes near makes nothing', async () => {
+  test('is asked for far from her and laid when back, a frame doing one or the other and resting after a hand-over; the frame she comes near makes nothing', async () => {
     const maker = hire();
     const { GroundHalos: Halos } = await fresh();
     const { kept, scene, things } = drops(3, 9);
@@ -169,11 +169,11 @@ describe('a dropped thing', () => {
     // the first frame lists them, the next sends one; no second while one is out
     expect([await run(), await run(), await run()]).toEqual([[0, 0], [1, 0], [1, 0]]);
     const course: [number, number][] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       maker.answer();
       course.push(await run());
     }
-    expect(course).toEqual([[1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [3, 3]]);
+    expect(course).toEqual([[1, 1], [2, 1], [2, 1], [2, 2], [3, 2], [3, 2], [3, 3], [3, 3]]);
     const laid = vi.spyOn((scene as { textures: { addCanvas(): void } }).textures, 'addCanvas');
     for (let i = 0; i < 5; i++) await run({ x: her.x + 9, y: her.y });
     expect([maker.sent(), laid.mock.calls.length]).toEqual([3, 0]);
@@ -195,6 +195,29 @@ describe('a dropped thing', () => {
       maker.answer();
     }
     expect(haloAt(kept)).toHaveLength(4);
+  });
+
+  test('the frame after a picture was handed over between two frames asks, lays and sends nothing', async () => {
+    const maker = hire();
+    const { GroundHalos: Halos } = await fresh();
+    const { kept, scene, things } = drops(4, 1);
+    const halos = new Halos(scene);
+    let now = 0;
+    let after = 0;
+    let handed = false;
+    for (let i = 0; i < 80; i++) {
+      const before = [maker.sent(), haloAt(kept).length];
+      let asked = 0;
+      halos.frame(things, her, { ...sky, now: (now += 1000), cover: () => void asked++ });
+      const did = [maker.sent() - before[0]!, haloAt(kept).length - before[1]!, asked];
+      if (handed) expect(did).toEqual([0, 0, 0]);
+      after += handed ? 1 : 0;
+      await turn();
+      handed = maker.sent() > before[0]!;
+      // the answer may be back before the next frame
+      maker.answer();
+    }
+    expect([after, haloAt(kept).length]).toEqual([4, 4]);
   });
 
   test("a start's tool hands its silhouette over and reads no picture", async () => {
@@ -241,7 +264,8 @@ describe('a dropped thing', () => {
     for (let i = 0; i < 32; i++) halos.frame(a.things, her, sky);
     await turn();
     maker.fail();
-    halos.frame(a.things, her, sky);
+    // the first rests after the hand-over
+    for (let i = 0; i < 2; i++) halos.frame(a.things, her, sky);
     const [key] = haloAt(a.kept);
     vi.stubGlobal('Worker', undefined);
     const b = drops(1, 1);
