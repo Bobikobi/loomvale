@@ -179,6 +179,11 @@ export function walkProblems(ours: object, today: object): string[] {
   return problems;
 }
 
+function shownSheets(meta: object): string[] | undefined {
+  const sheets = record((meta as { measured_from?: unknown }).measured_from)?.sheets;
+  return Array.isArray(sheets) && sheets.length > 0 && sheets.every((s) => typeof s === 'string') ? (sheets as string[]) : undefined;
+}
+
 /** The compare line of a clip about something else than the walk in it (`compare.about`). `clip` is the clip's own path, `root` a checkout that knows `develop`. */
 export function checkSubject(meta: object & { compare?: unknown; body?: string }, clip: string, root: string, body = meta.body, develop = DEVELOP): { pass: boolean; value: unknown } {
   const block = record(meta.compare) ?? {};
@@ -186,8 +191,6 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
   const beside = words(block.beside);
   const named = record(block.builds) ?? {};
   const folders = { today: words(named.today), ours: words(named.ours) };
-  const sheets = record((meta as { measured_from?: unknown }).measured_from)?.sheets;
-  const shown = Array.isArray(sheets) && sheets.length > 0 && sheets.every((s) => typeof s === 'string') ? (sheets as string[]) : undefined;
   const problems: string[] = [];
   const read: Record<string, unknown> = {};
   if (!about) problems.push('compare.about must say what the clip is about');
@@ -209,7 +212,7 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
       else if (missing.length > 0) problems.push(...missing.map(([side, dir]) => `the build of ${side} is not there: ${dir}`));
       else {
         read.develop = git(root, ['rev-parse', '--short=9', `${develop}^{commit}`]).trim();
-        const found = sheetProblems(builds, root, develop, shown);
+        const found = sheetProblems(builds, root, develop, shownSheets(meta));
         read.walk_sheets = found.sheets;
         if (found.older.length > 0) read.not_shown_and_older_than_develop = found.older;
         problems.push(...found.problems);
@@ -230,27 +233,32 @@ export function stepsBeside(meta: { compare?: unknown }, clip: string, root: str
   const here = dirname(resolve(clip));
   const named = record(record(meta.compare)?.builds) ?? {};
   const builds = [named.today, named.ours].map((dir) => resolve(here, String(dir)));
+  let held: Map<string, DevelopSheet> | undefined;
+  const liveSheets = () => held ??= developSheets(root, develop);
   // develop's picture now, and the one both takes were filmed with: a sheet the clip does not name may be an older one in the builds
-  const shipped = (tex: string): boolean => {
-    const live = developSheets(root, develop).get(tex);
-    if (live === undefined || cells.sheet === undefined || (cells.width !== undefined && cells.width !== live.laid.w)) return false;
+  const shipped = (tex: string, width = cells.width): boolean => {
+    const live = liveSheets().get(tex);
+    if (live === undefined || cells.sheet === undefined || (width !== undefined && width !== live.laid.w)) return false;
     const files = builds.map((dir) => join(dir, 'kit', `${tex.replace(':', '/')}.png`));
     return live.blob === blobOf(cells.sheet) && files.every((file) => existsSync(file) && readFileSync(file).equals(cells.sheet!));
   };
-  if (steps === undefined) return { shipped };
+  const shippedHold = (width: number): boolean =>
+    Array.from(shownSheets(meta) ?? liveSheets().keys()).some((tex) => shipped(tex, width));
+  const today = { shipped, shippedHold };
+  if (steps === undefined) return today;
   const path = resolve(here, steps);
-  if (!existsSync(path)) return { shipped, problem: `the log of the clip beside it is not there: ${steps}` };
-  if (cells.log !== undefined && existsSync(cells.log) && realpathSync(path) === realpathSync(cells.log)) return { shipped, problem: 'compare.steps is the log of this clip itself' };
+  if (!existsSync(path)) return { ...today, problem: `the log of the clip beside it is not there: ${steps}` };
+  if (cells.log !== undefined && existsSync(cells.log) && realpathSync(path) === realpathSync(cells.log)) return { ...today, problem: 'compare.steps is the log of this clip itself' };
   try {
     // the two takes come from the two builds of the pair, one each
     const shas = builds.map(buildSha);
     const log = readFileSync(path, 'utf8');
     const [own, other] = [cells.log === undefined ? '{}' : readFileSync(cells.log, 'utf8'), log].map((text) => shas.indexOf(String(record(JSON.parse(text))?.build)));
-    if (own === -1) return { shipped, problem: 'the log of this clip carries no `build`, or one that is not named in compare.builds' };
-    if (other === -1) return { shipped, problem: 'the log of the clip beside it carries no `build`, or one that is not named in compare.builds' };
-    if (own === other) return { shipped, problem: 'both logs were taken on one build' };
-    return { shipped, log };
+    if (own === -1) return { ...today, problem: 'the log of this clip carries no `build`, or one that is not named in compare.builds' };
+    if (other === -1) return { ...today, problem: 'the log of the clip beside it carries no `build`, or one that is not named in compare.builds' };
+    if (own === other) return { ...today, problem: 'both logs were taken on one build' };
+    return { ...today, log };
   } catch (error) {
-    return { shipped, problem: `the logs or the builds could not be read: ${(error as Error).message.split('\n')[0]}` };
+    return { ...today, problem: `the logs or the builds could not be read: ${(error as Error).message.split('\n')[0]}` };
   }
 }
