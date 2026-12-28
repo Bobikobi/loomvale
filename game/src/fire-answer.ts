@@ -167,7 +167,9 @@ export function stepSmokeThread(thread: SmokeThread, gain: number, lean: number,
     thread.gain = thread.relightGain * (1 - thread.hot);
   } else {
     thread.relightAt = -Infinity;
-    thread.gain = gain * (1 - FIRE_ANSWER_LOOK.rainSmoke * thread.rain);
+    // it rises out of the hot smoke in the time that takes to go, never whole in one frame; a fire found already out (a loaded game, back in view) has it at once
+    const share = gain * (1 - FIRE_ANSWER_LOOK.rainSmoke * thread.rain);
+    thread.gain = Math.min(share, toward(thread.gain, share, elapsed * FIRE_ANSWER_LOOK.threadSmoke / SMOKE_THREAD_LOOK.crossfadeMs));
     thread.hot = toward(thread.hot, 0, elapsed / SMOKE_THREAD_LOOK.crossfadeMs);
   }
 }

@@ -609,6 +609,21 @@ describe('the scene’s fire response', () => {
     expect(smokeThreadPiece(thread, 0, 3, 32, 32, 600).x).toBe(32);
   });
 
+  it('comes up as the hot smoke goes when the flame falls to embers, and stands at once on a fire found already out', () => {
+    const thread = newSmokeThread();
+    stepSmokeThread(thread, 0, 0, 0, 1000, true);
+    let before = thread.gain;
+    for (let time = 1016; time <= 1700; time += 16) {
+      stepSmokeThread(thread, 0.5, 0, 0, time);
+      expect(thread.gain - before, `at ${time}`).toBeLessThan(0.02);
+      before = thread.gain;
+    }
+    expect(thread.gain).toBe(0.5);
+    const found = newSmokeThread();
+    stepSmokeThread(found, 0.5, 0, 0, 1000);
+    expect(found.gain).toBe(0.5);
+  });
+
   it('damps a thread even when rain arrives late and stays out when the rain clears', () => {
     const { world, step } = coolingFire();
     const dry = step(20000)!.thread!.gain;
