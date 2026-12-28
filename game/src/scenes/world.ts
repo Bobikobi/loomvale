@@ -74,7 +74,9 @@ import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { RANK, type SheetQueue, sheetQueue } from '../sheet-queue';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
-import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
+import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
+import { catchTorch } from '../lain';
+import { GroundHalos, HaloPlants, type HaloThing, coverPoints, letsHaloThrough } from '../ground-halo';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -100,7 +102,7 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteBeside, toolsLying } from '../mist';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, startsTool, toolsLying } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -154,7 +156,7 @@ import { frameTime } from '../frame-time';
 import { aliveWith, newMind, noticeFall, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { LEFT_OUTSIDE, homeClockJumped, homeFootfalls, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
-import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
+import { SensesFind } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
 import { SnareLayer } from './snares';
@@ -649,8 +651,8 @@ export class WorldScene extends Phaser.Scene {
   /** the town's chimney tops in world px, and the one column of single puffs that stands for the town's smoke (NEXT 16 d) */
   private chimneys: { x: number; y: number }[] = [];
   private smokeMark: Phaser.GameObjects.Image[] = [];
-  /** the stars over the start's own tools while they lie on the ground, by spot */
-  private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
+  /** the halos of things on the ground (ground-halo.ts) */
+  private readonly halos = new GroundHalos(this);
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
   private veil!: Phaser.GameObjects.Container;
   /** the player's shape in the stencil that keeps the haze and the frame off the player, a copy of every frame */
@@ -2539,6 +2541,11 @@ export class WorldScene extends Phaser.Scene {
       if (restAt) caster.restAt = restAt;
       if (walks.has(obj)) this.wolfCast.set(obj, caster);
     }
+    // the trial's tools (lain.ts): what lies on the ground as an object casts by the hour's light
+    for (const img of this.digs.values()) {
+      const rest = img.getData('lain') as Rest | undefined;
+      if (rest) this.cast.add(img, 'standing', 'drawn', wearsBodyLight(false, !!app.painted), rest);
+    }
     const her = this.cast.add(this.player, 'standing', 'moving', wearsBodyLight(true, !!app.painted));
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
@@ -2593,6 +2600,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
+    this.haloPlants = new HaloPlants();
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
@@ -2612,7 +2620,7 @@ export class WorldScene extends Phaser.Scene {
         const t = this.b.treasures[inst.source];
         // a find picked up by hand lies half-buried, and the senses lead to it
         const look = t && !t.tool
-          ? new SensesFind(this, cx, bottom, this.b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE, DEPTH.dig, () => this.player, RICH.motion).find
+          ? new SensesFind(this, cx, bottom, this.b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE, DEPTH.dig, () => this.player, RICH.motion, startsTool(this.b, t)).find
           : kitImage(this, cx, bottom, DIG_SPOT_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.dig);
         this.digs.set(id, look.setAlpha(0));
       }
@@ -4698,7 +4706,6 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterAdvance(s.tick);
     this.fightFrame(s);
     const clears = this.drawMist(s, real);
-    this.placeToolStars(s, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
     if (this.wild) {
@@ -4777,6 +4784,7 @@ export class WorldScene extends Phaser.Scene {
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
+    this.placeHalos(s);
     this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
     this.workTick(s);
@@ -6033,34 +6041,34 @@ export class WorldScene extends Phaser.Scene {
   }
 
 
-  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour. */
-  private placeToolStars(s: GameSession, time: number): void {
-    const lying = new Set(toolsLying(this.b, s.state).map((t) => t.id));
-    for (const [id, star] of this.toolStars) if (!lying.has(id)) star.setVisible(false);
-    for (const id of lying) {
-      const inst = this.b.instances[id];
-      if (!inst) continue;
-      // in the middle of the tool's tile, and on a painted land at the top right edge of its picture
-      const [dx, dy] = app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : [0, 0];
-      let star = this.toolStars.get(id);
-      if (!star) this.toolStars.set(id, (star = this.makeStar()));
-      this.showStar(star, { x: inst.x + 0.5 + dx, y: inst.y + 0.5 + dy }, time);
+  private haloPlants = new HaloPlants<Phaser.GameObjects.Sprite>();
+
+  /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
+  private placeHalos(s: GameSession): void {
+    const painted = app.painted;
+    if (!painted) return;
+    const things: HaloThing[] = this.packs?.lying() ?? [];
+    for (const tool of toolsLying(this.b, s.state)) {
+      const image = this.digs.get(tool.id);
+      if (image?.getData('lain')) things.push({ image, rarity: this.b.items[tool.item]?.rarity });
     }
-  }
-
-  private makeStar(): Phaser.GameObjects.Image {
-    makeSensesTextures(this);
-    // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
-    return app.painted
-      ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
-      : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
-  }
-
-  private showStar(star: Phaser.GameObjects.Image, at: { x: number; y: number }, time: number): void {
-    const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
-    // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
-    const low = 0.75 - 0.35 * this.night;
-    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
+    // by night: the light she holds, listed once a frame, and every light for what lies within her reach
+    const lights = this.night > 0 ? (this.pool?.lastLights ?? []) : [];
+    const held = lights.filter((l) => l.held);
+    this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
+      night: this.night,
+      mist: painted.mistOn,
+      levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
+      anyAt: (x, y) => poolLevelAt(x, y, lights, this.night, POOL_ART),
+      now: this.time.now,
+      cover: (image) => {
+        const plants = this.haloPlants;
+        if (plants.relist(this.nodes, (id) => letsHaloThrough(resourceOf(this.b, id)))) return 'unread';
+        // whatever else stands and could lie under a halo lifted over the night's pool: the same bodies `unlitBodies` lists, and the sign boards, which the pool's list leaves out
+        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.has(g) && !LYING_PIECES.test(g.texture.key))];
+        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, plants.list, bodies);
+      },
+    });
   }
 
   /**
@@ -7000,6 +7008,11 @@ export class WorldScene extends Phaser.Scene {
     return hers;
   }
 
+  /** A sheet's alpha where the normal maps have read it already (frame-masks.ts). */
+  sheetAlpha(key: string): { alpha: Uint8Array; aw: number; ah: number } | undefined {
+    return this.normals?.alphaOf(key);
+  }
+
   /**
    * The kit's standing pieces in view that carry a normal map (a tree, a rock, a bush, a house, a fence, a lamp's post: tools/src/kit/normals.ts `normalsCover`), on the
    * painted land, where the hour's light reaches them through the lights pipeline (kitart.ts `takesHour`). Listed again twice a second: the scene holds thousands of things.
@@ -7616,6 +7629,8 @@ export class WorldScene extends Phaser.Scene {
       if (lit && !painted) this.player.setTint(LIGHT.tint);
       else this.player.clearTint();
     }
+    const her = { x: this.body.x / ART_PX, y: this.body.y / ART_PX };
+    for (const img of this.digs.values()) if (img.getData('edges')) catchTorch(img, lit && this.torchHeld ? this.player : undefined, this.halos.open(img, her));
     if (!(painted && this.pool)) this.twinLifts?.clear();
     if (painted && this.pool) {
       // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now
