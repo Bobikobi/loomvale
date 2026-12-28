@@ -127,6 +127,6 @@ test('a tree and a rock that come down are told to whoever stands near, with the
 
   const rock = worked('mine').id;
   const person = beside(rock);
-  scene([person]).w.breakStone(rock);
+  scene([person]).w.breakStone(b.instances[rock]!);
   expect(person.mind.fall?.noise).toEqual(east);
 });
