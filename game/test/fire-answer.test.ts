@@ -1,6 +1,6 @@
 import { OWN_FIRE, campTile, newState } from '@game/kernel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { campAir, type AirSource } from '../src/air-core';
+import { campAir, WIND_DRIFT, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { nightAt } from '../src/light';
@@ -600,7 +600,7 @@ describe('the scene’s fire response', () => {
     scene();
     const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
     const painted = Object.assign(Object.create(PaintedMount.prototype), {
-      hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0,
+      hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, wind: { k: 1 },
       world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
       chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
       minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
@@ -617,6 +617,11 @@ describe('the scene’s fire response', () => {
     expect(frame(easeMs, 1)).toEqual([1 - rainSmoke, (1 - rainSmoke) / 2]);
     expect(frame(easeMs * 1.5, 0)).toEqual([1 - rainSmoke / 2, (1 - rainSmoke / 2) / 2]);
     expect(frame(easeMs * 2, 0)).toEqual([1, 0.5]);
+    const drifts = () => draw.mock.lastCall![0].sources.map(({ drift }) => drift);
+    expect(drifts()).toEqual([0, 0]);
+    painted.wind.k = 1.5;
+    painted.stepAir(easeMs * 2);
+    expect(drifts()).toEqual([WIND_DRIFT.smoke / 2, WIND_DRIFT.smoke / 2]);
     RICH.motion = false;
     painted.stepAir(easeMs * 3);
     expect(draw.mock.lastCall![0].sources).toEqual([]);
