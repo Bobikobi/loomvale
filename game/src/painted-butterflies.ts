@@ -19,15 +19,15 @@ export class PaintedButterflies {
   private readonly flight: Butterflies;
   private readonly bodies: Phaser.GameObjects.Image[] = [];
   private readonly shadows: Phaser.GameObjects.Image[] = [];
+  private ready: boolean;
 
   constructor(private readonly scene: Phaser.Scene, rate: { every: number; cap: number }, rng: () => number) {
     this.flight = new Butterflies(rate, rng, (b) => scene.events.emit(BUTTERFLY_ON_HER, b));
-    this.make();
+    this.ready = this.make();
   }
 
   /** the sheet and every image, made together and before any flies: false while the kit has not loaded them */
   private make(): boolean {
-    if (this.bodies.length) return true;
     const { textures, add } = this.scene;
     if (!textures.exists(KEY)) {
       if (!textures.exists(BUTTERFLY.side.ref) || !textures.exists(BUTTERFLY.rest.ref)) return false;
@@ -57,7 +57,11 @@ export class PaintedButterflies {
   }
 
   step(now: ButterflyNow): void {
-    if (!this.make()) return;
+    // The loading build makes the sheet and images. Retry only while the kit art is late.
+    if (!this.ready) {
+      this.ready = this.make();
+      if (!this.ready) return;
+    }
     this.flight.step(now);
     // no sun, no shadow: it goes as the rain comes, before the butterfly has sat down
     const sun = Math.max(0, 1 - now.wet / BUTTERFLY_SHELTER.wet);

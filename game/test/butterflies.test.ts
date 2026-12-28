@@ -1,7 +1,7 @@
 /** The meadow's butterflies (track #1307; the owner, 28.12): the side in flight, from above at rest, on a flower, a thing or her; never at one pace, no snap, gone when she moves. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { REPO_ROOT } from '../../tools/src/load';
 import { BODY_MAX_SHARE, FIREFLY_DARKNESS } from '../src/air-core';
@@ -101,6 +101,27 @@ describe('the flight', () => {
 });
 
 describe('the rest', () => {
+  test('two due butterflies search on successive frames and keep their flight records', () => {
+    const { flight } = run(1, { cap: 2 });
+    const [first, second] = flight.all as [Butterfly, Butterfly];
+    Object.assign(second, first);
+    first.next = second.next = 100;
+    const perches = [flower];
+    const search = vi.spyOn(perches, Symbol.iterator);
+    const now: ButterflyNow = { time: 100, day: true, spot: undefined, perches, her: undefined, wet: 0, wind: 0, view: VIEW };
+
+    flight.step(now);
+    expect(search).toHaveBeenCalledOnce();
+    expect(first.on).toBe(flower);
+    expect(second.next).toBe(100);
+    now.time += FRAME;
+    flight.step(now);
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(second.next).toBe(now.time + 1500);
+    expect(flight.all[0]).toBe(first);
+    expect(flight.all[1]).toBe(second);
+  });
+
   test('is on the perch itself, its wings opening and closing slowly, and then it flies on', () => {
     let sat = 0;
     let flew = 0;

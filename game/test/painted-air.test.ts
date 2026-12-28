@@ -18,7 +18,9 @@ const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = aw
 const { GLINT, SPECK_PX } = await import('../src/air-core');
 const { BUTTERFLY } = await import('../src/butterflies');
 const { PaintedButterflies } = await import('../src/painted-butterflies');
+const { PaintedMount } = await import('../src/painted');
 const { MARK_DEPTH } = await import('../src/painted-rain');
+const { AIR_PREFIX } = await import('../src/idle-air');
 
 function fakeImage(frame = -1) {
   const img = {
@@ -241,6 +243,38 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(made(30000)).toBe(made(1));
   });
 
+  test('the butterfly sheet is baked once during air setup and make is skipped in flight', () => {
+    const { scene } = air(() => false);
+    const drawImage = vi.fn();
+    const refresh = vi.fn();
+    const add = vi.fn();
+    const createCanvas = vi.fn(() => ({
+      getContext: () => ({ drawImage, fillRect: vi.fn() }),
+      refresh, add, setFilter: vi.fn(),
+    }));
+    const textures = {
+      exists: (key: string) => key !== `${AIR_PREFIX}butterfly` || createCanvas.mock.calls.length > 0,
+      createCanvas,
+      get: () => ({ getSourceImage: () => ({}) }),
+    };
+    const a = new PaintedAir({ ...scene, textures } as never, () => false);
+    expect(createCanvas).toHaveBeenCalledExactlyOnceWith(`${AIR_PREFIX}butterfly`, 117, 9);
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(add).toHaveBeenCalledTimes(13);
+
+    const renderer = (a as unknown as { butterflies: { make(): boolean; flight: { step(now: unknown): void } } }).butterflies;
+    const make = vi.spyOn(renderer, 'make');
+    const step = vi.spyOn(renderer.flight, 'step');
+    for (const time of [0, 17]) {
+      a.step({ time, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], zones: meadow });
+    }
+    expect(make).not.toHaveBeenCalled();
+    expect(createCanvas).toHaveBeenCalledOnce();
+    expect(step).toHaveBeenCalledTimes(2);
+    expect(step.mock.calls[1]![0]).toBe(step.mock.calls[0]![0]);
+  });
+
   test('none is born in the rain, a leaf falls on, and what flies fades with it and loses its shadow', () => {
     expect(shown(fly(meadow, false, 4000, 0.6)).length).toBe(0);
     expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
@@ -265,6 +299,41 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     for (let t = 0; t < 3000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
     expect(shown(a as never).length).toBe(0);
   });
+});
+
+test('the shoulder uses cached foot rows and reuses its record, including after a cold sheet', () => {
+  const p = {
+    ...body(40, 30),
+    scaleX: 1,
+    frame: { name: '0', cutHeight: 64 },
+    texture: { key: 'body', getFrameNames: () => ['0'], getSourceImage: () => ({ width: 64, height: 64 }) },
+  };
+  const her = { x: 0, y: 0, ground: 0, facing: '', stillSince: 0 };
+  const feetOff = new Map<string, { x: number; sole: Map<string, number> }>();
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    world: { player: p, stillSince: 100 },
+    session: { facing: 'down' },
+    feetOff,
+    her,
+  }) as { herPerch(): typeof her | undefined };
+  const getImageData = vi.fn(() => { throw new Error('read pixels in play'); });
+  const createElement = vi.fn(() => ({ getContext: () => ({ drawImage: vi.fn(), getImageData }) }));
+  vi.stubGlobal('document', { createElement });
+  try {
+    expect(mount.herPerch()).toBeUndefined();
+    feetOff.set('body', { x: 2, sole: new Map([['0', 56]]) });
+    expect(mount.herPerch()).toBe(her);
+    expect(her).toEqual({ x: 44.25, y: 19.5, ground: 70, facing: 'down', stillSince: 100 });
+    p.x += 1;
+    expect(mount.herPerch()).toBe(her);
+    expect(her.x).toBe(45.25);
+    p.frame.name = '1';
+    expect(mount.herPerch()).toBeUndefined();
+    expect(createElement).not.toHaveBeenCalled();
+    expect(getImageData).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('pollen and fireflies in the rain', () => {

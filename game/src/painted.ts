@@ -1945,6 +1945,8 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
+    // The kit is in and the title still covers the world. Make the air's sheets and butterfly images here.
+    if (!this.hold.has('air')) this.airOf();
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
@@ -5840,7 +5842,7 @@ export class PaintedMount {
     return this.cloudShade?.depthAt(x, y) ?? 0;
   }
 
-  /** this land's air, made at its first frame or at the first thing a moment throws */
+  /** this scene's air, prepared during the loading build */
   private airOf(): PaintedAir {
     return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
   }
@@ -5895,7 +5897,15 @@ export class PaintedMount {
   private herPerch(): HerPerch | undefined {
     const { player: p, stillSince, room, falling } = this.world;
     if (!p.visible || !this.session || room || falling || stillSince === undefined) return undefined;
-    const [x, sole] = this.drawnSole(p);
+    // The contact and shadow paths keep the foot geometry. A cold sheet offers no shoulder yet.
+    const feet = this.feetOff.get(p.texture.key);
+    if (!feet) return undefined;
+    const gait = this.gaitRow(p);
+    const row = feet.sole.get(String(p.frame.name));
+    if (gait === undefined && row === undefined) return undefined;
+    const middle = p.x + (0.5 - p.originX) * p.displayWidth;
+    const x = middle + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
+    const sole = gait ?? worldRow(p, p.frame.cutHeight, row!);
     const { facing } = this.session;
     this.her.x = x + (facing === 'left' || facing === 'right' ? 0 : PERCH_ON_HER.aside) / ART;
     this.her.y = sole - PERCH_ON_HER.up / ART;

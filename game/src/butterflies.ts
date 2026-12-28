@@ -123,6 +123,7 @@ export class Butterflies {
   private nextBirth = 0;
   private herNext = 0;
   private facing = '';
+  private searched = false;
 
   constructor(
     readonly rate: { every: number; cap: number },
@@ -143,6 +144,7 @@ export class Butterflies {
     if (her) this.facing = her.facing;
     const herStill = !!her && !turned && time - her.stillSince >= BUTTERFLY_HER.still;
     const shelter = now.wet >= BUTTERFLY_SHELTER.wet || now.wind >= BUTTERFLY_SHELTER.wind;
+    this.searched = false;
     for (const b of this.all) if (b.live) this.move(b, now, dt, herStill, shelter);
     if (!now.day || !now.spot || shelter || time < this.nextBirth) return;
     const b = this.free();
@@ -202,7 +204,11 @@ export class Butterflies {
       else return this.sit(b, time);
     }
     if (shelter && !b.on) b.next = Math.min(b.next, time + 1500);
-    if (!b.on && !b.leaving && time >= b.next) this.seek(b, now, herStill && !shelter);
+    // Leave the other due butterflies' times as they are, so they can look on the following frames.
+    if (!this.searched && !b.on && !b.leaving && time >= b.next) {
+      this.searched = true;
+      this.seek(b, now, herStill && !shelter);
+    }
     this.fly(b, time, dt);
   }
 
@@ -247,7 +253,8 @@ export class Butterflies {
     let near = 1;
     b.heading += (0.6 * Math.sin(t * 1.7) + 0.4 * Math.sin(t * 4.3 + b.own)) * F.wander * dt;
     if (b.on) {
-      const [dx, dy] = [b.on.x - b.x, b.on.ground - b.ground];
+      const dx = b.on.x - b.x;
+      const dy = b.on.ground - b.ground;
       const far = Math.hypot(dx, dy);
       near = Math.min(1, far / F.near);
       // the nearer it is the straighter it goes, so it comes down and does not circle
