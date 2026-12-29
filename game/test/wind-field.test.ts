@@ -6,7 +6,7 @@ import { FIGURE_ART, WIND_DEPTH, WIND_STEP_X, WIND_STEP_Y, WindDrift, WindField,
 describe('valley wind', () => {
   const weather = { strength: 1, direction: 0.8, gustiness: 0.5 };
 
-  it('finds the same gust after a jump and outside the view', () => {
+  it('finds the same gust after a jump', () => {
     const field = new WindField();
     const grid = new WindGrid(field);
     const x = 3600, y = 7100;
@@ -16,7 +16,36 @@ describe('valley wind', () => {
     grid.build(-400, -800, 1200, 800);
     field.set(73.25, weather, 0, 0);
     grid.build(200, 300, 1400, 600);
-    expect(grid.at(x, y, windSample())).toEqual(expected);
+    expect(field.at(x, y, windSample())).toEqual(expected);
+  });
+
+  it('gives a reader past the view the wind at its rim, and searches no gusts of its own for it', () => {
+    const field = new WindField();
+    const grid = new WindGrid(field);
+    field.set(73.25, weather, 0, 0);
+    grid.build(200, 300, 1400, 600);
+    field.at = () => { throw new Error('a point of its own'); };
+    const far = grid.at(90_000, 450, windSample()), rim = grid.at(grid.left + (grid.width - 1.001) * WIND_STEP_X, 450, windSample());
+    expect(far).toEqual(rim);
+  });
+
+  it('asks the sky once a slot while the view walks, and a jump of the clock for eighty moments at most', () => {
+    const field = new WindField();
+    const grid = new WindGrid(field);
+    let asked = 0;
+    const source: WindWeatherAt = (t, out) => { asked++; Object.assign(out, weather, { direction: 0.8 + t / 5000 }); };
+    field.set(9000.2, weather, 0, 0, source, 0);
+    grid.build(0, 0, 640, 360);
+    expect(asked).toBeLessThanOrEqual(12);
+    asked = 0;
+    for (let i = 0; i < 60; i++) {
+      field.set(9000.2 + i / 60, weather, 0, 0, source, 0);
+      grid.build(i * 40, 0, i * 40 + 640, 360);
+    }
+    expect(asked).toBeLessThanOrEqual(1);
+    asked = 0;
+    new WindDrift().at(107 * 1200 + 1199.5, weather, source);
+    expect(asked).toBeLessThanOrEqual(80);
   });
 
   it('matches the direct field at lattice nodes and packs both signed components', () => {

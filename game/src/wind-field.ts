@@ -28,6 +28,8 @@ const CELL = 4;
 const SLOT = 1.5;
 const PAST = 8;
 const PAD = 10;
+/** one list asks for PAST + 3 slots in a row; the ring holds them all at once */
+const SLOTS_KEPT = 16;
 
 interface WindTuning {
   speed: number; often: number; width: number; travel: number; rise: number; fall: number; settle: number;
@@ -89,8 +91,8 @@ class Gusts {
 /** Reusable scratch. Candidate patches are a cache of the same hash query used for any point. */
 export class WindField implements WindReader {
   private weather: WindWeather = { strength: 0, direction: 0, gustiness: 0 };
-  private readonly born: WindWeather = { strength: 0, direction: 0, gustiness: 0 };
-  private readonly birthHeading: WindWeather = { strength: 0, direction: 0, gustiness: 0 };
+  /** the weather at each slot's first moment, kept while the slot is asked for: a list built again (a new slot, a walk) asks the sky for the new slot only */
+  private readonly slots = Array.from({ length: SLOTS_KEPT }, () => ({ slot: NaN, weather: { strength: 0, direction: 0, gustiness: 0 } }));
   private readonly birthTuning = { ...light };
   private source?: WindWeatherAt;
   private readonly view = new Gusts(Math.ceil((WIND_TEXTURE_SIDE * WIND_STEP_X / FIGURE_ART + 2 * PAD) / CELL) + 4);
@@ -123,6 +125,7 @@ export class WindField implements WindReader {
     if (source !== this.source || revision !== this.revision || (!source &&
       (weather.strength !== this.weather.strength || weather.direction !== this.weather.direction || weather.gustiness !== this.weather.gustiness))) {
       this.view.slot = this.point.slot = -Infinity;
+      for (const kept of this.slots) kept.slot = NaN;
     }
     this.source = source;
     this.revision = revision;
@@ -139,6 +142,15 @@ export class WindField implements WindReader {
     this.s = Math.sin(way);
   }
 
+  private slotWeather(i: number, source: WindWeatherAt): WindWeather {
+    const kept = this.slots[((i % SLOTS_KEPT) + SLOTS_KEPT) % SLOTS_KEPT]!;
+    if (kept.slot !== i) {
+      kept.slot = i;
+      source(i * SLOT, kept.weather);
+    }
+    return kept.weather;
+  }
+
   private prepare(list: Gusts, x0: number, y0: number, x1: number, y1: number): Gusts {
     const slot = Math.floor(this.time / SLOT);
     if (list.slot === slot && x0 >= list.x0 && y0 >= list.y0 && x1 <= list.x1 && y1 <= list.y1) return list;
@@ -153,11 +165,9 @@ export class WindField implements WindReader {
     const top = Math.floor((list.y0 - PAD) / CELL);
     const bottom = Math.floor((list.y1 + PAD) / CELL);
     for (let i = slot - PAST; i <= slot + 1; i++) {
-      const weather = this.source ? this.born : this.weather;
-      this.source?.(i * SLOT, weather);
+      const weather = this.source ? this.slotWeather(i, this.source) : this.weather;
       const w = windTuning(weather.strength, this.birthTuning);
-      this.source?.((i + 1) * SLOT, this.birthHeading);
-      const turn = this.source ? this.birthHeading.direction - weather.direction : 0;
+      const turn = this.source ? this.slotWeather(i + 1, this.source).direction - weather.direction : 0;
       const turnArc = Math.atan2(Math.sin(turn), Math.cos(turn));
       const chance = w.often * CELL * CELL * SLOT / (60 * w.width * .62 * w.travel);
       for (let y = top; y <= bottom; y++) {
@@ -432,8 +442,9 @@ export class WindGrid implements WindReader {
   }
 
   at(x: number, y: number, out: WindSample): WindSample {
-    const gx = (x - this.left) / WIND_STEP_X, gy = (y - this.top) / WIND_STEP_Y;
-    if (gx < 0 || gy < 0 || gx >= this.width - 1 || gy >= this.height - 1) return this.field.at(x, y, out);
+    if (this.width < 2 || this.height < 2) return this.field.at(x, y, out);
+    // past the view a reader feels the wind at the view's rim, as the shader does (WIND_GLSL): nobody sees it, and a point of its own would search the gusts again
+    const gx = Math.max(0, Math.min(this.width - 1.001, (x - this.left) / WIND_STEP_X)), gy = Math.max(0, Math.min(this.height - 1.001, (y - this.top) / WIND_STEP_Y));
     const i = Math.floor(gx), j = Math.floor(gy);
     const tx = gx - i, ty = gy - j;
     const a = j * this.width + i, b = a + this.width;
@@ -466,6 +477,9 @@ vec2 windAt(vec2 artPx) {
 /** Seconds of past weather a drift counts at most when it begins: a game day. An old save opens as fast as a new one. */
 const CATCH_UP = 1200;
 
+/** The past is counted a minute at a time, so a load or a jump of the clock asks the sky for 80 moments at most in its one frame. */
+const COARSE = 60;
+
 /** Integral of the regional weather on the world clock, in ground figure heights. It begins at the last whole `CATCH_UP`; a game that goes on keeps its own count past the next one.
  * Whole seconds are cached. The fractional part uses the same segment whichever frame asks.
  */
@@ -484,9 +498,9 @@ export class WindDrift {
   private source?: WindWeatherAt;
   private revision = -1;
 
-  private velocity(t: number, current: WindWeather, source?: WindWeatherAt): void {
+  private velocity(t: number, current: WindWeather, source?: WindWeatherAt, span = 1): void {
     const w = source ? this.weather : current;
-    source?.(t + .5, w);
+    source?.(t + span / 2, w);
     windTuning(w.strength, this.tuning);
     const v = this.tuning.speed * Math.min(1, w.strength / .35);
     this.vx = v * Math.cos(w.direction);
@@ -507,6 +521,12 @@ export class WindDrift {
       this.revision = revision;
       this.tick = Math.floor(end / CATCH_UP) * CATCH_UP;
       this.baseX = this.baseY = this.baseBreath = 0;
+      for (; this.tick + COARSE <= end; this.tick += COARSE) {
+        this.velocity(this.tick, current, source, COARSE);
+        this.baseX += this.vx * COARSE;
+        this.baseY += this.vy * COARSE;
+        this.baseBreath += this.tuning.breath * COARSE;
+      }
       this.velocity(this.tick, current, source);
     }
     while (this.tick < end) {
