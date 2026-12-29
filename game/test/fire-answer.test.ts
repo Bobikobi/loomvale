@@ -542,8 +542,11 @@ describe('the scene’s fire response', () => {
     expect([piece.x, piece.y]).toEqual([fire.spr.x, fire.spr.y]);
     expect(piece.alpha).toBeGreaterThan(0);
     expect(fire.threadImages[0]).toMatchObject({ x: fire.spr.x, y: fire.spr.y, visible: true });
-    const thinGain = step(9999)!.thread!.gain;
-    expect(step(10000)?.thread?.gain).toBeCloseTo(thinGain);
+    const thinGain = FIRE_ANSWER_LOOK.threadSmoke;
+    const rising = step(9999)!.thread!.gain;
+    expect(rising).toBeGreaterThan(first.thread!.gain - 1e-9);
+    expect(step(10000)!.thread!.gain).toBeGreaterThanOrEqual(rising);
+    expect(step(10300)?.thread?.gain).toBeCloseTo(thinGain);
     expect(fire.answer.flameHeight).toBe(0);
     expect(fire.answer.hiss).toBe(0);
     RICH.motion = false;
