@@ -6092,8 +6092,10 @@ export class WorldScene extends Phaser.Scene {
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
     // in fiftieths: under a hundredth of the panes' light a step
     const misted = Math.round(this.air.misted(s, air.sun, air.season, this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
-    const windX = this.windAtFire((x + 0.5) * T, (y + 0.5) * T);
-    return { minute, night: nightAt(minute), misted, light: air.light, dim: this.air.moving ? air.dim : undefined, moonLift: air.moonLift, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    const cent = (n: number): number => Math.round(n * 100) / 100;
+    // in twentieths and hundredths: a pane is worked out again when something on it can be seen to change
+    const windX = Math.round(this.windAtFire((x + 0.5) * T, (y + 0.5) * T) * 20) / 20;
+    return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
