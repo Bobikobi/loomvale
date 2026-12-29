@@ -1178,7 +1178,7 @@ export class WorldScene extends Phaser.Scene {
     this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood }, app.painted ? (x, y) => this.effects.ring(x, y, this.time.now, RICH.motion ? 'splash' : 'still') : undefined);
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
-    this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
+    this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade).setVisible(false);
     // the night outside the lantern's light: the hole is the light, the dark reaches past any screen
     const far = 2048;
     const h = HOLE / 2;
@@ -1196,6 +1196,8 @@ export class WorldScene extends Phaser.Scene {
       .setDepth(DEPTH.shade + 10)
       .setVisible(false);
     const cam = this.cameras.main;
+    // Phaser keeps submitting completed fades, including a fade-in whose alpha is zero.
+    cam.on(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => cam.fadeEffect.reset());
     cam.on(Phaser.Cameras.Scene2D.Events.POST_RENDER, () => {
       const reduced = document.documentElement.dataset.motion === 'reduced';
       if (this.fightWords.active) this.fightWords.update(performance.now(), reduced);
@@ -4489,7 +4491,7 @@ export class WorldScene extends Phaser.Scene {
       const alpha = shade * (1 - flash) + flash;
       const white = alpha > 0 ? flash / alpha : 0;
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
-      this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
+      this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha).setVisible(alpha > 0);
     }
     this.stepEndsWork(s);
     this.walk(s, this.hopFrame(s, real));
@@ -5869,7 +5871,8 @@ export class WorldScene extends Phaser.Scene {
     const minute = minuteOfDay(this.b, s.tick);
     this.night = nightAt(minute);
     // with the light layer on, the hour's shade is the layer's (params light.keys); the plain valley keeps its veil
-    this.shade.setFillStyle(0x172a52, this.light ? 0 : shadeAt(this.night));
+    const alpha = this.light ? 0 : shadeAt(this.night);
+    this.shade.setFillStyle(0x172a52, alpha).setVisible(alpha > 0);
     this.frameLook = frameAt(this.night, RICH.light);
     this.drawFrame();
     for (const d of this.dapples) d.setAlpha(dappleAt(this.night));
