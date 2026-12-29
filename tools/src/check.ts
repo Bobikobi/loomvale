@@ -40,6 +40,7 @@ import { accentsOf, allowedColors, rampProblems } from './kit/ramps';
 import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
+import { ROOT_KINDS, rootKindProblem } from './kit/root-kinds';
 import { scaleProblems } from './kit/scale';
 import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
@@ -1472,8 +1473,14 @@ export function checkKits(a: Assembled): Issue[] {
       if (strideIssue) issues.push({ file: kitFile, where, message: strideIssue, level: 'error' });
       const rich = richProblem(kitId, name, s);
       if (rich) issues.push({ file: kitFile, where, message: rich, level: 'error' });
+      // A tree on other roots is the first drawing's size as long as its crown and trunk are that drawing's (tools/src/kit/root-kinds.ts); if not, it is judged on its own
+      const firstOf = kitId === 'core/base-kit' ? kit.sprites[ROOT_KINDS[name]?.first ?? ''] : undefined;
+      const pair = firstOf && [firstOf.file, s.file].map((f) => join(kit.dir, f));
+      const rooted = pair?.every((f) => existsSync(f)) ? { problem: rootKindProblem(name, readPng(pair[0]!), readPng(pair[1]!)) } : undefined;
+      if (rooted?.problem) issues.push({ file: kitFile, where, message: rooted.problem, level: 'error' });
+      const sized = rooted !== undefined && rooted.problem === undefined;
       // A declared height in characters is held to its kind's floor (NATURE section 1, STYLE 1b).
-      for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
+      if (!sized || s.scale === undefined) for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) {
         issues.push({ file: kitFile, where, message: `missing file ${kit.rel}/${s.file}`, level: 'error' });

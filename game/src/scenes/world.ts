@@ -205,7 +205,7 @@ import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
-import { footOf, kitFeetOf, type Foot } from '../kit-feet';
+import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
 import { frameBoxShare } from '../painted-scale';
@@ -1011,7 +1011,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** the scene is built in slices, behind the title (`build`, `drive`): false until the last one has run */
-  private built = false;
+  built = false;
   /** the frame counters (B14 to B16), only on a page that asked for them (`?stats=1`, `?counters=1`) */
   private counters: FrameCounters | undefined;
   private steps: Generator<void> | undefined;
@@ -1099,8 +1099,8 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => {
-      const foot = this.readKitFoot(ref, lying);
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying, rise) => {
+      const foot = this.readKitFoot(ref, lying, rise);
       if (foot && !lying) this.kitBelow.set(ref, foot.below);
       return foot;
     }, app.painted.hearth(), app.painted.propFeet()) : undefined;
@@ -1274,6 +1274,13 @@ export class WorldScene extends Phaser.Scene {
     yield;
     // the first frame's work is the last step, so what "ready" says is a valley that draws at once: first the ground under the view
     yield* this.primeGround();
+    if (app.painted) {
+      // and the first trees' colours, one a slice: under the title's view, and where a new game wakes
+      const spawn = this.b.map.spawn;
+      this.priming = true;
+      yield* app.painted.firstTrees([this.attractAt(), { x: spawn.x * T, y: spawn.y * T }]);
+      this.priming = false;
+    }
     this.built = true;
     this.update(this.game.loop.time, 16);
     cam.setVisible(true);
@@ -1719,7 +1726,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly kitBelow = new Map<string, number>();
 
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
-  private readKitFoot(ref: string, lying = false): Foot | undefined {
+  private readKitFoot(ref: string, lying = false, rise = 0): Foot | undefined {
     const info = this.b.sprites[ref];
     if (!info || !this.textures.exists(ref)) return undefined;
     const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
@@ -1731,7 +1738,7 @@ export class WorldScene extends Phaser.Scene {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return undefined;
     ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
-    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref), lying);
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref), lying, rise);
   }
 
   /**
@@ -3419,6 +3426,20 @@ export class WorldScene extends Phaser.Scene {
     this.wasNight = undefined;
     this.bedNow = undefined;
     this.refresh();
+    app.painted?.wakeTrees();
+  }
+
+  /** The tree the axe works on now (painted.ts: its stump's picture is made before the last blow). */
+  felling(): string | undefined {
+    return this.auto?.kind === 'fell' ? this.auto.node : undefined;
+  }
+
+  queueTreeNormal(key: string): void {
+    if (!this.noKitNormals) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).also([key]);
+  }
+
+  treeNormal(key: string, immediate: boolean, waitedMs: number): boolean {
+    return this.noKitNormals || (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).warmCopy(key, immediate, waitedMs);
   }
 
   /** When the waking began to wait in the dark for her own sheets (`wakeUp`), scene ms; undefined when it does not. */
@@ -4328,10 +4349,11 @@ export class WorldScene extends Phaser.Scene {
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
       // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
+      const standing = drawingAt(this.b, id) ?? r.sprite;
+      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      let ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      let ref = app.painted?.nodeSkin(id, look.sprite, img.x, img.y) ?? look.sprite;
       // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
       const sheet = r.hours ? r.sprite_hours : undefined;
       let frame: number | undefined;
@@ -4345,7 +4367,8 @@ export class WorldScene extends Phaser.Scene {
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
       if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
-      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rowRise(id, this.kitBelow.get(look.sprite) ?? 0) * (T / ART_PX)), DEPTH.flat));
+      const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -7640,6 +7663,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
+    if (w.kind === 'fell' && w.unit + 1 >= w.units) app.painted?.readyStump(w.node);
     this.workFrame(false);
     if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch', 'log-drop'] as const));
     else if (w.kind === 'dig') sound.near('shovel');

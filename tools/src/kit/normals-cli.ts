@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { LEAF_MARK, NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, leafMark, reliefOf, type OpenEdges } from './normals';
+import { LEAF_MARK, NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, rootKindSheet, leafMark, reliefOf, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -44,7 +44,7 @@ function withPartner(dir: string, sprites: Record<string, KitSprite>, name: stri
 /** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h; `key` (`<kit>:<sprite name>`) says which relief it takes (reliefOf). */
 export function writeNormalBeside(abs: string, w: number, h: number, key: string, open?: OpenEdges): void {
   const src = PNG.sync.read(readFileSync(abs));
-  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open, reliefOf(key, src))));
+  writeFileSync(normalFileOf(abs), encodeNormal(rootKindSheet(key, src) ?? normalSheet(src, w, h, open, reliefOf(key, src))));
 }
 
 /**

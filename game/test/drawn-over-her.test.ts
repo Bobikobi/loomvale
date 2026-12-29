@@ -23,7 +23,7 @@ import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
 import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
@@ -166,7 +166,7 @@ function treesToFell(b: Bundle, stage?: (r: Bundle['resources'][string], standin
     const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
     const standing = r?.solid ? drawingAt(b, id)! : undefined;
     const ref = r && standing && stage ? stage(r, standing) : standing;
-    const foot = ref && readFoot(b)(ref);
+    const foot = r && standing && ref && readFoot(b)(trunkRef(r, standing, ref));
     if (!r || !ref || !foot) return [];
     const f = frameOf(b, ref);
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
