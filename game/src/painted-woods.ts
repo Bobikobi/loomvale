@@ -1,7 +1,7 @@
 /**
  * The woods of a painted land (the owner's pick of 05.12, "S3": a thinned natural forest with the shade under its crowns; notes of 06.12: trees off the paths, none up
  * toward the town, no bush over a crown). The trees are the land's own: each is one whole painted tree cut out of the plate's objects with its own pixels, the young and
- * the mid ones the same drawing reduced (docs/art/reuse/painted-woods/, no drawing, no model: docs/art/REUSE.md step 3), packed in a small sheet (`woods.png`) with
+ * the mid ones the same drawing reduced (docs/art/reuse/painted-woods/, no drawing, no model: docs/art/REUSE.md step 3), and three low pines drawn for it (low_pines.py there), packed in a small sheet (`woods.png`) with
  * the places as data (`woods.json`, scene px), both read beside the scene like the occluders. Nothing here touches the kernel or the map: a tree is scenery of the painted
  * land, drawn at its foot's row, lit by the hour and shadowed by the cast pass as every painted piece is; its trunk refuses the body the way the plate's own do (`feet`).
  * The shade under a crown is a soft ellipse in the shadow's own multiply tint (the walls' shade layer's), under everything that stands; the kit's oaks and a few of the plate's
@@ -21,8 +21,10 @@ const SEAT_WIDTH = 1.8;
 
 export interface WoodsTree {
   id: string;
-  /** the plate object the drawing was cut from (a record, not read by the game) */
-  src: number;
+  /** the plate object the drawing was cut from, or the name of a drawing made for the land (a record, not read by the game) */
+  src: number | string;
+  /** what it is called where a tool asks (its relief: tools/src/kit/normals.ts reliefOf); none for a tree cut from the plate */
+  kind?: string;
   age: 'young' | 'mid' | 'old';
   /** the foot: the first row under the tree and the middle of its last rows, scene px */
   x: number;
@@ -42,7 +44,7 @@ export interface WoodsTree {
 }
 
 /** A fallen stone of the land, or many in one picture, cut from its plate like the trees (docs/art/reuse/painted-woods/stones.py). It lies: no shade of a crown under it and no trunk that stops a body (what stops one there is a line of the blocks file, or the map). */
-export type WoodsStone = Omit<WoodsTree, 'src' | 'age' | 'cw' | 'r'> & { src: number[]; kind: string };
+export type WoodsStone = Omit<WoodsTree, 'src' | 'kind' | 'age' | 'cw' | 'r'> & { src: number[]; kind: string };
 
 export interface WoodsData {
   format: 1;

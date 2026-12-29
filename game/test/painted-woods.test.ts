@@ -70,6 +70,26 @@ describe('the valley\'s woods file', () => {
   });
 });
 
+describe('the low pines (the owner\'s yes of 28.12: drawn for the valley, in its own pines\' colours)', () => {
+  const pines = data.trees.filter((t) => t.kind === 'props/low_pine');
+
+  it('are three drawings, each set once: a shape this plain to know has no twin in the valley', () => {
+    expect(pines.map((t) => t.id)).toEqual(['low-pine-spreading', 'low-pine-layered', 'low-pine-narrow']);
+    expect(new Set(pines.map((t) => t.src)).size).toBe(3);
+    // the sizes the owner chose, art px
+    expect(pines.map((t) => [t.w, t.h])).toEqual([[145, 112], [123, 115], [102, 110]]);
+  });
+
+  it('replace no tree: the plate\'s own 21 stand beside them', () => {
+    expect(data.trees.filter((t) => typeof t.src === 'number')).toHaveLength(21);
+  });
+
+  it('stop her by a trunk as every tree of the woods does', () => {
+    const feet = woodsFeet(data);
+    for (const t of pines) expect(feet).toContainEqual([t.x, t.y - 1, t.r]);
+  });
+});
+
 describe('the stones laid again from the plate', () => {
   const stones = data.stones ?? [];
 
@@ -85,8 +105,8 @@ describe('the stones laid again from the plate', () => {
       expect(s.fy).toBeLessThan(s.h);
       for (const o of frames) if (o !== s && !(o.sx === s.sx && o.sy === s.sy)) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
     }
-    // the sheet stays inside one 1024 x 128 texture
-    expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);
+    // the sheet stays inside one 1024 x 256 texture: the plate's trees and stones in its first 128 rows, the low pines under them
+    expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 256);
   });
 
   it('the fall is drawn from the north to the south, and no picture\'s lowest row lies under one drawn after it', () => {
