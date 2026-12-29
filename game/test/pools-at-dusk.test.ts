@@ -133,9 +133,10 @@ test('a full fire lights the ground while the camp-fire loop stands in for its o
   const own = lit(fire(true, false));
   expect(own).toHaveLength(1);
   expect(lit(fire(false, true))).toEqual(own);
-  // hidden with nothing in its place, or burnt out: no light
   expect(lit(fire(false, false))).toEqual([]);
-  expect(lit({ ...fire(false, true), stage: 'out' })).toEqual([]);
+  const fading = { ...fire(true, true), stage: 'out', stageRise: { shown: { glow: 0.06 } } };
+  expect(lit(fading)).toEqual([expect.objectContaining({ share: 0.06 / FIRE_STAGE_LOOK.full.glow })]);
+  expect(lit({ ...fading, pvOn: false })).toEqual([]);
 });
 
 test('the marker of a camp fire not built is no body of the night: its copy shows it over the pools, and it is a plain picture by day; a built ring is a body', () => {

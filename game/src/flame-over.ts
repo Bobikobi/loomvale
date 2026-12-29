@@ -51,7 +51,7 @@ export class FlameOver {
    * `spr` may be answered (scaled `sx` x `sy` against its own frame, and turned about its origin: a fire's flare, lean and breath): the cut is keyed to the
    * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is.
    */
-  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers): void {
+  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers, wood = true): void {
     const dw = spr.displayWidth / sx;
     const dh = spr.displayHeight / sy;
     const x = Math.round((spr.x - spr.originX * dw) * art);
@@ -61,7 +61,7 @@ export class FlameOver {
     const fr = spr.frame;
     const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
     if (shown === this.shown && this.img) {
-      this.place(spr, x, y, w, h, art, sx, sy, split, shifts);
+      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood);
       return;
     }
     if (!this.tex || this.tex.width !== w || this.tex.height !== h) {
@@ -86,12 +86,12 @@ export class FlameOver {
     ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art, low && { row: Math.round((low.row * h) / fr.cutHeight), covers: low.covers }), w, h), 0, 0);
     this.tex.refresh();
     this.img ??= this.scene.add.image(0, 0, this.key);
-    this.place(spr, x, y, w, h, art, sx, sy, split, shifts);
+    this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood);
     this.shown = shown;
   }
 
   /** The image on the art grid at the unanswered frame's place, then the answer on it: its origin is the sprite's, so the scale and the turn are about the same foot. */
-  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split?: FlameSplit, shifts?: readonly number[]): void {
+  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split: FlameSplit | undefined, shifts: readonly number[] | undefined, wood: boolean): void {
     const img = this.img!;
     img.setOrigin(spr.originX, spr.originY)
       .setPosition((x + spr.originX * w) / art, (y + spr.originY * h) / art)
@@ -100,6 +100,8 @@ export class FlameOver {
       .setDepth(this.depth)
       .setAlpha(spr.alpha)
       .setVisible(true);
+    const tint = split && !wood ? spr.tintTopLeft : 0xffffff;
+    if (tint !== (img.isTinted ? img.tintTopLeft : 0xffffff)) img.setTint(tint);
     if (!split) {
       img.setCrop();
       this.logs?.setVisible(false);
@@ -118,7 +120,9 @@ export class FlameOver {
     while (this.bands.length < low) this.bands.push(this.scene.add.image(0, 0, this.key));
     for (let i = 0; i < low; i++) {
       const [from, to] = bandRows(split, i);
-      this.bands[i]!.setTexture(this.key).setOrigin(spr.originX, spr.originY)
+      const band = this.bands[i]!;
+      if (tint !== (band.isTinted ? band.tintTopLeft : 0xffffff)) band.setTint(tint);
+      band.setTexture(this.key).setOrigin(spr.originX, spr.originY)
         .setPosition((x + spr.originX * w) / art + (shifts?.[i] ?? 0), (y + spr.originY * h) / art)
         .setScale(sx / art, sy / art)
         .setRotation(0)
@@ -126,6 +130,10 @@ export class FlameOver {
         .setDepth(this.depth)
         .setAlpha(spr.alpha)
         .setVisible(true);
+    }
+    if (!wood) {
+      this.logs?.setVisible(false);
+      return;
     }
     const logs = (this.logs ??= this.scene.add.image(0, 0, this.key));
     logs.setTexture(this.key);

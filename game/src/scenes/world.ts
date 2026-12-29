@@ -333,7 +333,7 @@ interface LoopFlame {
   /** in a painted ring: the depth just under its stones, where the logs lie so the front stones cover their foot (the flame stands on `baseDepth`, before the back ones), and the mark's own logs there (`spr` is then its flame) */
   logsUnder?: number;
   markLogs?: Phaser.GameObjects.Sprite;
-  /** the pack's camp-fire loop (effects.ts), shown in place of the kit's burning look while the wood is full or steady, and whether it is up now */
+  /** the pack's camp-fire loop (effects.ts), shown over the hearth, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
   /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
   logs?: Phaser.GameObjects.Sprite;
@@ -424,10 +424,7 @@ function fireParticleAlpha(peak: number, gain: () => number) {
 }
 /** The ember tint at the burn's end: the flame cools before it goes. */
 const EMBER_TINT = 0xe09050;
-/**
- * How each stage of a burn shows (NEXT 21b): the kit's own campfire while the wood is full or steady, then a drawn
- * tongue that shrinks as the last logs go, and the light with it. Nothing here counts logs or minutes.
- */
+/** The flame cools as the last logs go. */
 const STAGE_LOOK: Record<FireStage, { alpha: number; tint?: number }> = {
   full: { alpha: 1 },
   steady: { alpha: 1 },
@@ -2149,18 +2146,15 @@ export class WorldScene extends Phaser.Scene {
     return this.b.params.fire.flicker;
   }
 
-  /**
-   * The pack's camp fire (effects.ts) over a fire's hearth: shown in place of the kit's burning look while the wood is full or
-   * steady, a little smaller when it settles, at the night's height over the shade; the kit's look comes back when it is not up.
-   * Without motion it stands on its first frame.
-   */
+  /** The pack's loop over a hearth. The burnt ring supplies its own wood. */
   private campfireFlame(f: LoopFlame, on: boolean, stage: FireStage, night: boolean, gone: boolean): void {
     if (on) {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
-      f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+      const wood = stage === 'full' || stage === 'steady';
+      if (wood) f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       const [fw, fh] = EFFECTS.campfire.frame;
-      const depth = night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth;
+      const depth = wood ? (night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth) : f.spr.depth + 0.01;
       // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
       // (the lowest band, on the logs, is this sprite; the bands above it are `f.bands`, level pieces of the same frame that a lean moves sideways)
       const nb = CAMPFIRE_CUT.bands - 1;
@@ -2178,20 +2172,34 @@ export class WorldScene extends Phaser.Scene {
       });
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setDepth(depth).setVisible(true);
-      f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setDepth(f.logsUnder ?? depth + 0.01).setVisible(true);
+      if (wood) f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setDepth(f.logsUnder ?? depth + 0.01);
+      f.logs?.setVisible(wood);
       f.pvOn = true;
-      this.sizeLoop(f, stage);
+      if (!RICH.motion) f.bendShifts?.fill(0);
+      if (stage !== 'out') {
+        this.sizeLoop(f, stage);
+        if (!wood || f.pv.isTinted) {
+          const { alpha, tint } = STAGE_LOOK[stage];
+          for (const sprite of [f.pv, ...bands]) {
+            sprite.setAlpha(alpha);
+            if (tint === undefined) sprite.clearTint();
+            else sprite.setTint(tint);
+          }
+        }
+      } else {
+        this.placeBands(f);
+      }
       if (!RICH.motion) {
         f.pv.setFrame(0);
         f.logs?.setFrame(0);
         for (const band of bands) band.setFrame(0);
       }
       // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
-      const dark = night && !!app.painted?.baseMode && !!this.pool;
+      const dark = night && !!app.painted?.baseMode && !!this.pool && (wood || f.spr.depth === f.baseDepth);
       f.pv.setLighting(dark);
       f.logs?.setLighting(dark);
       for (const band of bands) band.setLighting(dark);
-      f.spr.setVisible(false);
+      f.spr.setVisible(!wood);
     } else if (f.pvOn) {
       f.pv?.setVisible(false);
       f.logs?.setVisible(false);
@@ -2332,15 +2340,16 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, shownOf(s), id, s.tick);
       const l = STAGE_LOOK[stage];
-      this.riseTo(f, f.stageRise, stage, s);
+      const loop = !f.own && this.effects.has('campfire');
+      const paintedLoop = !!app.painted && loop;
+      this.riseTo(f, f.stageRise, stage, s, paintedLoop);
       const full = stage === 'full' || stage === 'steady';
       // by day the kit's own flame shows while the wood is full; at night the shade would hide it, so the drawn tongue
       // carries the flame over the dark at every stage
       const night = this.night > 0.15;
-      // the pack's camp-fire loop stands in for the kit's burning look while the wood is full or steady, by day and by night, so
-      // the drawn tongue is not laid over it too
-      const pvOn = !f.own && full && this.effects.has('campfire');
-      const drawn = !f.own && !pvOn && (stage === 'low' || stage === 'embers' || (night && full));
+      const pvOn = full ? loop : paintedLoop && (stage !== 'out' || (!!f.pvOn && f.stageRise.rising));
+      const lastWood = stage === 'low' || stage === 'embers';
+      const drawn = !f.own && !pvOn && (lastWood || (night && full));
       const look = full ? f.lit : f.unlit;
       if (f.spr.texture.key !== look) {
         retex(f.spr, look, 0);
@@ -2354,15 +2363,15 @@ export class WorldScene extends Phaser.Scene {
       const sx = FIRE_SHARE * (nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1);
       const sy = FIRE_SHARE * FIRE_STAGE_LOOK[stage][night ? 'tall' : 'size'];
       f.flame.setVisible(drawn);
-      const paintedTongue = this.fireAnswers && RICH.motion && stage === 'low';
-      if (paintedTongue) keptInPainted.add(f.flame);
+      const paintedFallback = !!app.painted && drawn && lastWood;
+      if (paintedFallback) keptInPainted.add(f.flame);
       else keptInPainted.delete(f.flame);
-      // the lean is the answer's to give, at the painted tongue's stage only
-      if (!paintedTongue && app.painted && f.flame.rotation !== 0) f.flame.setRotation(0);
+      if (!paintedFallback && app.painted && f.flame.rotation !== 0) f.flame.setRotation(0);
       f.flame.setAlpha(l.alpha);
       f.baseX = sx;
       f.baseY = sy;
       // (a basket that is out takes the hour like any piece; the ring's cold look is drawn over the shade)
+      if (paintedLoop && !full && !f.spr.visible) f.spr.setVisible(true);
       f.spr.setDepth(!this.fireCasts(f.spr, this.fireHour(s)) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
       if (f.own) {
         const t = f.own.tongue.setVisible(stage !== 'out').setAlpha(l.alpha).setDepth(night ? over + 1 : f.baseDepth + 0.01);
@@ -2370,7 +2379,7 @@ export class WorldScene extends Phaser.Scene {
         else t.setTint(l.tint);
       }
       this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && shownOf(s).player.own === null);
-      f.flame.setDepth(night && !(paintedTongue && app.painted) ? over + 1 : f.baseDepth + 0.01);
+      f.flame.setDepth(night && !paintedFallback ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // the last wood cools the tongue; a change from one tint to another (low to embers) is a tint too
       if (f.tint !== l.tint) {
@@ -2378,8 +2387,8 @@ export class WorldScene extends Phaser.Scene {
         if (l.tint === undefined) f.flame.clearTint();
         else f.flame.setTint(l.tint);
       }
-      if (f.glow) f.glow.lit = stage !== 'out';
-      if (f.light) f.light.on = stage !== 'out';
+      if (f.glow) f.glow.lit = stage !== 'out' || pvOn;
+      if (f.light) f.light.on = stage !== 'out' || pvOn;
       this.showFireRise(f, stage);
       if (f.sparks) {
         f.sparks.emitting = stage !== 'out' && stage !== 'embers';
@@ -2430,11 +2439,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Takes a fire to its stage: a higher one rises, unless the page has just opened on it. With the flame's answers held, or motion off, it all comes at once, as the flame does. */
-  private riseTo(key: Fire | string, rise: FireRise, stage: FireStage, s: GameSession): void {
+  /** Show the settled stage on load or with motion off. */
+  private riseTo(key: Fire | string, rise: FireRise, stage: FireStage, s: GameSession, easeLoopDown = false): void {
     // a fire lit where she stands makes the ground safe, and her lantern goes out in the same frame (text.ts lanternNight)
     const lanternOut = this.lanternLit && lanternNight(this.b, shownOf(s), s.pos, s.tick) === undefined;
-    setFireStage(rise, stage, s.tick, !this.firesShown || !this.fireAnswers || !RICH.motion, lanternOut);
+    setFireStage(rise, stage, s.tick, !this.firesShown || (!this.fireAnswers && !easeLoopDown) || !RICH.motion, lanternOut, easeLoopDown);
     if (rise.rising) this.risingFires.add(key);
     else this.risingFires.delete(key);
   }
@@ -2466,11 +2475,23 @@ export class WorldScene extends Phaser.Scene {
   private riseFires(tick: number): void {
     for (const key of this.risingFires) {
       const rise = typeof key === 'string' ? this.campRises.get(key)! : key.stageRise;
+      const previousHeight = rise.shown.loop;
       if (stepFireRise(rise, tick)) {
         if (typeof key === 'string') this.showCampRise(key, rise);
         else {
           this.showFireRise(key, key.stage);
-          this.sizeLoop(key, key.stage);
+          if (key.stage !== 'out') this.sizeLoop(key, key.stage);
+          else if (key.pv && rise.rising) {
+            // Keep the last weather answer as the flame shrinks.
+            const share = rise.shown.loop / previousHeight;
+            key.pv.setScale(key.pv.scaleX, key.pv.scaleY * share);
+            if (key.bendShifts) for (let i = 0; i < key.bendShifts.length; i++) key.bendShifts[i]! *= share;
+            this.placeBands(key);
+          } else {
+            this.campfireFlame(key, false, 'out', false, false);
+            if (key.glow) key.glow.lit = false;
+            if (key.light) key.light.on = false;
+          }
         }
       }
       if (!rise.rising) this.risingFires.delete(key);
@@ -4922,10 +4943,9 @@ export class WorldScene extends Phaser.Scene {
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
       this.answerSmokeThread(f, rain, time, f.stage === 'embers' ? FIRE_ANSWER_LOOK.threadSmoke : 0);
-      // the weather's share of the stage's height, then the fed log's flare on it
-      const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
       this.bendFlame(f, f.stage, a, seconds);
-      if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
+      if (f.flame.visible && (!painted || keptInPainted.has(f.flame)) && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
+        const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
       }
       if (!painted) {
@@ -5016,7 +5036,7 @@ export class WorldScene extends Phaser.Scene {
   private loopFlame(f: LoopFlame, time: number): void {
     if (!f.pv || !f.pvOn || !RICH.motion) return;
     this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
-    if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
+    if (f.logs?.visible) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
     for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
   }
 
@@ -5028,7 +5048,7 @@ export class WorldScene extends Phaser.Scene {
     this.stepGrade();
     this.effects.update(time);
     this.liveWalker(time);
-    for (const f of this.fires.values()) if (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
+    for (const f of this.fires.values()) if (f.pvOn && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2))) this.loopFlame(f, time);
     for (const f of this.ringFires.values()) if (this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainOnFires() : 0);
     for (const d of this.drifting) d.update(time);
@@ -7084,8 +7104,7 @@ export class WorldScene extends Phaser.Scene {
     const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps);
     let seed = 21;
     for (const f of this.fires.values()) {
-      // the pack's camp fire stands in for a full or steady fire's own sprite and hides it (campfireFlame): the light is the fire's, whichever picture shows it
-      if ((!f.spr.visible && !f.pvOn) || f.stage === 'out') continue;
+      if (!f.pvOn && (!f.spr.visible || f.stage === 'out')) continue;
       const share = (f.stageRise.shown.glow / FIRE_STAGE_LOOK.full.glow) * hours;
       if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share });
     }
@@ -7703,7 +7722,8 @@ export class WorldScene extends Phaser.Scene {
   /** A burning loop's copy over the night's pool, or none (`on` false, or the loop is not up). */
   private flameCopy(f: LoopFlame, stage: FireStage, on: boolean): void {
     let over = this.flamesOver.get(f);
-    if (!on || !f.pv?.visible) {
+    const wood = stage === 'full' || stage === 'steady';
+    if (!on || !f.pv?.visible || (!wood && !f.pv.lighting)) {
       over?.hide();
       return;
     }
@@ -7714,7 +7734,7 @@ export class WorldScene extends Phaser.Scene {
     const h = f.pv.scaleY / base;
     const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
     box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
-    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts, this.logCovers(f, f.pv, box));
+    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts, wood ? this.logCovers(f, f.pv, box) : undefined, wood);
   }
 
   /** What stands before the logs of a loop in a painted ring: the ring's stones too, which the flame over them stands before. */

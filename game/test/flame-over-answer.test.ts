@@ -29,6 +29,9 @@ function rig() {
     setScale(x: number, y: number) { this.scaleX = x; this.scaleY = y; return this; },
     setRotation(r: number) { this.rotation = r; return this; },
     setDepth(d: number) { this.depth = d; return this; },
+    isTinted: false, tint: 0xffffff,
+    get tintTopLeft() { return this.tint; },
+    setTint(tint: number) { this.tint = tint; this.isTinted = tint !== 0xffffff; return this; },
     setAlpha(a: number) { this.alpha = a; return this; },
     setVisible(v: boolean) { this.visible = v; return this; },
     setTexture() { return this; },
@@ -87,6 +90,26 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     over.show(loop(1, 1) as never, [], ART);
     over.show(loop(1.2, 1.2) as never, [{ key: 'a-bush#1', view: { bx: 0, by: 0, bw: 1, bh: 1, cutX: 0, cutY: 0, cutW: 1, cutH: 1, flipX: false }, alpha: new Uint8Array(1), aw: 1, ah: 1 }] as never, ART, 1.2, 1.2);
     expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it('cools the flame and hides its logs without changing the cut', () => {
+    const { over, put, img, bands, logs } = rig();
+    const split = { ...CAMPFIRE_SPLIT, foot: 50 };
+    const sprite = loop(1, 1, 0, 40 / 56);
+    over.show(sprite as never, [], ART, 1, 1, split);
+    expect(logs.visible).toBe(true);
+    const cool = { ...sprite, alpha: 0.8, isTinted: true, tintTopLeft: 0xe09050 };
+    over.show(cool as never, [], ART, 1, 1, split, undefined, undefined, false);
+    for (const band of [img, ...bands]) {
+      expect(band.tint).toBe(0xe09050);
+      expect(band.alpha).toBe(0.8);
+    }
+    expect(logs.visible).toBe(false);
+    expect(logs.tint).toBe(0xffffff);
+    over.show({ ...sprite, tintTopLeft: 0xffffff } as never, [], ART, 1, 1, split);
+    expect([img, ...bands].every((band) => band.tint === 0xffffff && band.alpha === 1)).toBe(true);
+    expect(logs.visible).toBe(true);
+    expect(put).toHaveBeenCalledTimes(1);
   });
 
   it('a split frame is drawn in pieces from one cut: the flame in level bands bent from the cut line, the logs unanswered at the foot', () => {

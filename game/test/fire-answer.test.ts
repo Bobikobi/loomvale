@@ -7,7 +7,8 @@ import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadInk, smokeThreadPiece, stepSmokeThread } from '../src/fire-answer';
-import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
+import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
+import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
@@ -166,7 +167,13 @@ function image(x: number, y: number, key: string) {
     x, y, texture: { key }, scaleX: 1, scaleY: 1, rotation: 0, alpha: 1, visible: true, active: true,
     getData() { return undefined; },
     setOrigin() { return this; },
-    setDepth() { return this; },
+    depth: 0, tint: undefined as number | undefined, frame: { name: '0' },
+    setDepth(depth: number) { this.depth = depth; return this; },
+    setCrop() { return this; },
+    setLighting() { return this; },
+    setFrame(frame: number) { this.frame.name = String(frame); return this; },
+    setTexture(key: string) { this.texture.key = key; return this; },
+    setData() { return this; },
     setBlendMode() { return this; },
     setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
     setDisplaySize() { return this; },
@@ -175,9 +182,10 @@ function image(x: number, y: number, key: string) {
     setRotation(rotation: number) { this.rotation = rotation; return this; },
     setAlpha(alpha: number) { this.alpha = Math.min(1, alpha); return this; },
     setVisible(visible: boolean) { this.visible = visible; return this; },
-    setTint() { return this; },
+    get isTinted() { return this.tint !== undefined; },
+    setTint(tint: number) { this.tint = tint; return this; },
     destroy() { this.visible = false; },
-    clearTint() { return this; },
+    clearTint() { this.tint = undefined; return this; },
   };
 }
 
@@ -209,6 +217,133 @@ function scene() {
   world.refreshFires(session);
   return { world, fire, session, ui };
 }
+
+function paintedFire() {
+  const rig = scene();
+  const { world, fire, session } = rig;
+  const list = [fire.flame];
+  app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list } } });
+  world.pool = {};
+  world.effects = {
+    has: () => true, scale: 0.25,
+    make: vi.fn((_id: string, x: number, y: number) => {
+      const sprite = image(x, y, EFFECTS.campfire.texture);
+      list.push(sprite);
+      return sprite;
+    }),
+    loop: vi.fn((sprite: ReturnType<typeof image>, _id: string, time: number, phase: number) => {
+      sprite.setFrame(frameAt(EFFECTS.campfire, time + phase)!);
+    }),
+  };
+  world.b.params.fire.warn_min = 2;
+  world.firesShown = false;
+  const draw = (stage: FireStage, tick = 600) => {
+    const left = { full: 900, steady: 700, low: 400, embers: 100, out: 0 };
+    session.tick = tick;
+    session.state.player.fires[hearth] = { lit: 0, until: tick + left[stage] };
+    world.refreshFires(session);
+    expect(fire.stage).toBe(stage);
+  };
+  return { ...rig, draw };
+}
+
+describe('a map fire’s pictures', () => {
+  it.each([
+    ['full', false, true], ['steady', false, true], ['low', true, false], ['embers', true, false], ['out', false, false],
+  ] as const)('shows the expected pictures at %s on each page without motion', (stage, tongue, logs) => {
+    const { world, fire, draw } = paintedFire();
+    RICH.motion = false;
+    draw(stage);
+    expect(fire.flame.visible).toBe(false);
+    expect(!!fire.pv?.visible).toBe(stage !== 'out');
+    expect(!!fire.logs?.visible).toBe(logs);
+    expect(fire.spr.visible).toBe(!logs);
+    if (fire.pv?.visible) {
+      expect(fire.pv.frame.name).toBe('0');
+      expect(fire.pv.scaleY).toBeCloseTo(world.effects.scale * 51 / 40 * FIRE_STAGE_LOOK[stage].loop);
+      for (const band of [fire.pv, ...fire.bands]) {
+        expect(band.tint).toBe(stage === 'low' ? 0xf0b060 : stage === 'embers' ? 0xe09050 : undefined);
+        expect(band.alpha).toBe(stage === 'low' ? 0.95 : stage === 'embers' ? 0.8 : 1);
+      }
+    }
+    if (tongue) {
+      expect(fire.spr.texture.key).toBe(fire.unlit);
+      expect(fire.pv.y).toBeCloseTo(fire.spr.y - 1 - (EFFECTS.campfire.pivot[1] - CAMPFIRE_SPLIT.row) * world.effects.scale * 51 / 40 * 0.9);
+      expect(fire.pv.depth).toBeGreaterThan(fire.spr.depth);
+    }
+    expect(world.risingFires.size).toBe(0);
+
+    world.effects.has = () => false;
+    draw(stage);
+    expect(!!fire.pv?.visible).toBe(false);
+    if (tongue) expect(fire.flame.visible).toBe(true);
+
+    delete app.painted;
+    world.night = 0;
+    draw(stage);
+    expect(fire.spr.texture.key).toBe(logs ? fire.lit : fire.unlit);
+    expect(fire.flame.visible).toBe(tongue);
+    world.night = 1;
+    draw(stage);
+    expect(fire.flame.visible).toBe(tongue || logs);
+    world.effects.has = () => true;
+    draw(stage);
+    expect(!!fire.pv?.visible).toBe(logs);
+    expect(fire.spr.visible).toBe(!logs);
+    expect(fire.flame.visible).toBe(tongue);
+  });
+
+  it('eases the height through every falling stage and stops moving at out', () => {
+    const { world, fire, draw } = paintedFire();
+    draw('full');
+    fire.glow = { lit: true };
+    const sprites = world.effects.make.mock.calls.length;
+    let previous = fire.pv.scaleY;
+    let tick = 600;
+    for (const next of ['steady', 'low', 'embers', 'out'] as const) {
+      draw(next, tick);
+      expect(fire.pv.scaleY).toBeCloseTo(previous);
+      expect(fire.pv.visible).toBe(true);
+      expect(fire.light.on).toBe(true);
+      for (let elapsed = 16; elapsed < 400; elapsed += 16) {
+        world.riseFires(tick + elapsed);
+        expect(fire.pv.scaleY).toBeLessThan(previous);
+        expect(previous - fire.pv.scaleY).toBeLessThan(0.02);
+        previous = fire.pv.scaleY;
+      }
+      tick += FIRE_STAGE_RISE_MS;
+      world.riseFires(tick);
+      previous = fire.pv.visible ? fire.pv.scaleY : 0;
+    }
+    expect(fire.pv.visible).toBe(false);
+    expect(fire.light.on).toBe(false);
+    expect(fire.glow.lit).toBe(false);
+    expect(fire.glow.strength).toBe(0);
+    expect(world.risingFires.size).toBe(0);
+    const move = vi.spyOn(fire.pv, 'setScale');
+    world.riseFires(tick + 16);
+    world.loopFlame(fire, tick + 16);
+    expect(move).not.toHaveBeenCalled();
+    expect(world.effects.loop).not.toHaveBeenCalled();
+    expect(world.effects.make).toHaveBeenCalledTimes(sprites);
+  });
+
+  it('grows from the displayed embers when fed', () => {
+    const { world, fire, draw } = paintedFire();
+    draw('embers');
+    world.answerFires(600, 600);
+    const height = fire.pv.scaleY;
+    fire.fedAt = 600;
+    draw('full');
+    world.answerFires(600, 600);
+    expect(fire.pv.scaleY).toBeCloseTo(height);
+    world.riseFires(616);
+    world.answerFires(616, 600);
+    expect(fire.pv.scaleY).toBeGreaterThan(height);
+    expect(fire.pv.scaleY - height).toBeLessThan(0.02);
+    expect(fire.logs.visible).toBe(true);
+  });
+});
 
 describe('the scene’s fire response', () => {
   it.each([
@@ -385,59 +520,34 @@ describe('the scene’s fire response', () => {
     hiss.mockRestore();
   });
 
-  it('keeps the painted low tongue visible and eases it and the steam through rain and back at night', () => {
-    const { world, fire, session } = scene();
-    const mount = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
-    app.painted = mount;
-    world.pool = {};
-    world.refreshFires(session);
-    mount.hideAir();
-    expect(fire.flame.visible).toBe(true);
+  it('animates the painted low flame and eases it and the steam through rain and back at night', () => {
+    const { world, fire, draw } = paintedFire();
+    draw('low');
+    expect(fire.flame.visible).toBe(false);
+    world.loopFlame(fire, 75);
+    const frame = fire.pv.frame.name;
+    world.loopFlame(fire, 150);
+    expect(fire.pv.frame.name).not.toBe(frame);
+    expect(fire.bands.every((band: typeof fire.pv) => band.frame.name === fire.pv.frame.name)).toBe(true);
     world.answerFires(600, 600);
-    const dry = fire.flame.scaleY;
+    const dry = fire.pv.scaleY;
     world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => 1;
     world.answerFires(616, 600);
-    const first = fire.flame.scaleY;
+    const first = fire.pv.scaleY;
     for (let tick = 632; tick < 1200; tick += 16) world.answerFires(tick, 600);
     expect(first).toBeLessThan(dry);
-    expect(fire.flame.scaleY).toBeLessThan(first);
-    expect(fire.flame.rotation).toBeGreaterThan(0);
+    expect(fire.pv.scaleY).toBeLessThan(first);
+    expect(fire.pv.rotation).toBe(0);
+    expect(fire.bendShifts[0]).toBeGreaterThan(0);
+    expect(fire.bendShifts.at(-1)).toBe(0);
     expect(world.airSources()[0].steam).toBeGreaterThan(0);
     world.rainNow = world.rainHeard = 0;
     world.windAtFire = () => 0;
     for (let tick = 1200; tick <= 1800; tick += 16) world.answerFires(tick, 600);
-    expect(fire.flame.scaleY).toBeCloseTo(dry);
-    expect(fire.flame.rotation).toBe(0);
+    expect(fire.pv.scaleY).toBeCloseTo(dry);
+    expect(fire.bendShifts[0]).toBeCloseTo(0);
     expect(world.airSources()[0].steam).toBe(0);
-
-    fire.stage = 'full';
-    fire.pv = image(32, 32, 'fx-pvfx-campfire').setScale(1.25);
-    world.effects.scale = 1;
-    world.rainNow = world.rainHeard = 1;
-    world.windAtFire = () => 1;
-    world.answerFires(2000, 600);
-    // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop bends from
-    // its logs (the bands above them move, the one on the logs never does, and nothing is turned) and grows lower and narrower in rain, whatever the hour
-    expect(fire.pv.rotation).toBe(0);
-    expect(fire.bendShifts[0]).toBeGreaterThan(0);
-    expect(fire.bendShifts.at(-1)).toBe(0);
-    expect(fire.pv.scaleY).toBeLessThan(fire.pv.scaleX);
-  });
-
-  it('lets a painted fire that leaves the low stage stand upright again', () => {
-    const { world, fire, session } = scene();
-    app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
-    world.pool = {};
-    world.refreshFires(session);
-    world.rainNow = world.rainHeard = 1;
-    world.windAtFire = () => 1;
-    for (let tick = 600; tick < 1200; tick += 16) world.answerFires(tick, 600);
-    expect(fire.flame.rotation).toBeGreaterThan(0);
-    session.state.player.fires[hearth] = { lit: 0, until: 100000 };
-    world.refreshFires(session);
-    expect(fire.stage).not.toBe('low');
-    expect(fire.flame.rotation).toBe(0);
   });
 
   it('keeps the painted source heights relative to the ring when a kindled fire moves', () => {
