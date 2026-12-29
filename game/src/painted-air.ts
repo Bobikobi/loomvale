@@ -1,6 +1,6 @@
 /**
  * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
- * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
+ * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney). The classic door's
  * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
  * it (a measure's before). The bodies (a falling leaf, a butterfly) are the exception: kit sprites in art px, never smooth, from the grove's and the
  * meadow's tiles.

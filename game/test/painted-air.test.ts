@@ -255,15 +255,15 @@ describe('fireflies in the rain', () => {
   });
 
   test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
-    const dry = drift(0, 20_000).filter((i) => i.visible);
-    expect(dry.length).toBeGreaterThan(0);
-    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
-    const a = air(() => false);
-    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: 0 });
-    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: 0.5 });
-    const half = top(a.images.filter((i) => i.visible));
-    expect(half).toBeGreaterThan(0);
-    expect(half).toBeLessThan(top(dry) * 0.6);
+    // the same night twice, to the same moment: a firefly glows and dims by itself, so two moments cannot be compared
+    const glow = (last: number) => {
+      const a = air(() => false);
+      for (let t = 0; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: t < 20_000 ? 0 : last });
+      return Math.max(0, ...a.images.filter((i) => i.visible).map((i) => i.alpha));
+    };
+    const dry = glow(0);
+    expect(dry).toBeGreaterThan(0);
+    expect(glow(0.5)).toBeCloseTo(dry * 0.5, 5);
   });
 });
 
