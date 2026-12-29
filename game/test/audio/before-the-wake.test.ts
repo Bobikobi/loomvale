@@ -85,7 +85,7 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
   session.state.player.race = 'core/human';
   expect(session.started).toBe(true);
   frames();
-  expect(asked).toContain('sounds/fire.mp3');
+  expect(asked).toContain('sounds/fire-synced.wav');
   expect(asked.some((file) => file.startsWith('sounds/rain-'))).toBe(true);
   expect(asked.some((file) => file.startsWith('sounds/thunder-'))).toBe(true);
 });

@@ -313,7 +313,14 @@ export class RoomScene extends Phaser.Scene {
       app.ui.setPrompt('');
     });
     const sheet = this.house?.room.data;
-    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar));
+    let sparks: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
+    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar), (x, y, count) => {
+      sparks ??= this.add.particles(0, 0, 'fx-spark', {
+        emitting: false, speedX: { min: -6, max: 6 }, speedY: { min: -16, max: -7 },
+        lifespan: 420, alpha: { start: 1, end: 0 }, maxAliveParticles: 12,
+      }).setDepth(GLOW_DEPTH + 1);
+      return !!sparks.explode(count, x, y);
+    });
     // the fire's voice begins here, behind the fade, and never on a step
     this.ear.listen(0, this.player.x, this.player.y);
     this.fit();

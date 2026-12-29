@@ -188,27 +188,30 @@ describe('the open flame as one field of heat', () => {
     const counts = (strength: number, wind: number, rain: number, cap = 24) => {
       const sparks = new FireSparks(seed);
       const fire: SparkFire = { x: 0, y: -2, ground: 0, strength, wind, rain, heat: 0.6, fedAt: -Infinity, tear: 0, tipX: 2, tipY: -5, cap };
-      const counts: number[] = [], bursts: number[] = [];
+      const counts: number[] = [], bursts: number[] = [], cracks: number[] = [];
       for (let t = 0; t < 61_000; t += 50) {
         if (t === 1500) fire.fedAt = t;
+        fire.sinceFeed = t - fire.fedAt!;
         if (t === 3000) fire.tear = 1;
-        sparks.step(t, fire);
+        if (sparks.step(t, fire)) cracks.push(t);
         const alive = sparks.grains.filter((p) => p && t - p.born < p.life);
         expect(alive.length).toBeLessThanOrEqual(cap);
         counts.push(alive.length);
         bursts.push(alive.filter((p) => p?.born === t).length);
       }
-      const p = sparks.grains.find((p) => Number.isFinite(p.born))!;
-      const out = newSparkPlace();
-      const palette = Array.from({ length: 20 }, (_, i) => {
-        sparkPlace(out, p, p.born + p.life * i / 20);
-        return FIRE_SPARK_TINTS.indexOf(out.tint as (typeof FIRE_SPARK_TINTS)[number]);
-      });
-      expect(palette).toEqual([...palette].sort((a, b) => a - b));
-      expect(sparkLanding(p).y).toBe(fire.ground);
-      sparks.clear();
-      expect(sparks.grains.every((p) => p.born === -Infinity)).toBe(true);
-      return { mean: mean(counts.slice(100)), bursts };
+      if (strength > 0) {
+        const p = sparks.grains.find((p) => Number.isFinite(p.born))!;
+        const out = newSparkPlace();
+        const palette = Array.from({ length: 20 }, (_, i) => {
+          sparkPlace(out, p, p.born + p.life * i / 20);
+          return FIRE_SPARK_TINTS.indexOf(out.tint as (typeof FIRE_SPARK_TINTS)[number]);
+        });
+        expect(palette).toEqual([...palette].sort((a, b) => a - b));
+        expect(sparkLanding(p).y).toBe(fire.ground);
+        sparks.clear();
+        expect(sparks.grains.every((p) => p.born === -Infinity)).toBe(true);
+      }
+      return { mean: mean(counts.slice(100)), bursts, cracks };
     };
     const low = counts(0.6, 0, 0), one = counts(1, 0, 0), high = counts(1.5, 0, 0);
     const storm = counts(1.5, 2.5, 0), rain = counts(1.5, 2.5, 0.9, 10);
@@ -217,14 +220,11 @@ describe('the open flame as one field of heat', () => {
     expect(one.mean).toBeLessThan(high.mean);
     expect(high.mean).toBeLessThan(storm.mean);
     expect(rain.mean).toBeLessThan(low.mean);
-    expect(high.bursts[30]).toBeGreaterThanOrEqual(8);
     expect(high.bursts[60]).toBeGreaterThanOrEqual(2);
-    const cracks = high.bursts.flatMap((count, index) => index > 60 && count >= 5 ? [index * 50] : []);
-    expect(cracks.length).toBeGreaterThanOrEqual(3);
-    for (let i = 1; i < cracks.length; i++) {
-      expect(cracks[i]! - cracks[i - 1]!).toBeGreaterThanOrEqual(3950);
-      expect(cracks[i]! - cracks[i - 1]!).toBeLessThanOrEqual(15_050);
-    }
+    expect(high.cracks.some((time) => time >= 1500 && time <= 1600)).toBe(true);
+    expect(high.cracks.length).toBeGreaterThan(one.cracks.length);
+    expect(rain.cracks.length).toBeLessThan(high.cracks.length);
+    expect(counts(0, 0, 0).cracks).toHaveLength(0);
   });
 
   it('is drawn once a step, in well under a millisecond', () => {

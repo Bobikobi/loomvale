@@ -95,6 +95,7 @@ import { bandRows, bendShifts } from '../flame-bend';
 import { FlameLife, type FlameTint, flameTint } from '../flame-life';
 import { easeStrength, FIRE_STRENGTH_LIT, fireStrength } from '../fire-strength';
 import { type FlameAir, LIVE_FLAME } from '../flame-outline';
+import { FireCracks, type FireAir, type FireCrack } from '../fire-cracks';
 import { FIRE_SPARKS_FULL, FIRE_SPARKS_LITE, FireSparks, newSparkPlace, sparkPlace, type SparkFire } from '../fire-sparks';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, bodyInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
@@ -146,7 +147,7 @@ import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
-import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
+import { FireFlicker, FlameClock, emberEvery, seedOf, seeded } from '../flicker';
 import { campAir, campSmokeCap, fireAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke } from '../painted-air';
 import type { AirNow } from '../painted-air';
@@ -5871,54 +5872,150 @@ export class WorldScene extends Phaser.Scene {
   /** The campfire, the stream and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
     const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5);
-    for (const id of ['fire', 'stream'] as const) sound.bed(id, scape[id].level, scape[id].pan, scape[id].highs);
+    sound.bed('stream', scape.stream.level, scape.stream.pan);
     this.crackle = scape.crackle;
-    sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan, scape.crackle.highs);
+    this.heardCamp = scape.fire;
+    this.crackleAt = -Infinity;
     // the rain's hiss on the fire that crackles or on the camp's built fire, the louder of the two; a crackling one takes the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
     const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
     // a stone bowl's fire hisses as one at full wood, and is as quiet as the others while the answers rest (a pause, a room, motion off)
     const whole = this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainOnFires()) : 0;
     const crackling = scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : scape.crackle.bowl ? whole : 0);
-    // the camp's built fire always burns at full wood and is no crackle but a bed of its own: it hisses as near as that bed sounds; of two fires the louder hiss is heard, so they never add up
+    // The camp's built fire hisses at full wood. The louder hiss is heard.
     const camp = scape.fire.level * whole;
     sound.hiss(Math.max(crackling, camp), camp > crackling ? scape.fire.pan : scape.crackle.pan);
     this.hearThreats(s);
   }
 
-  /**
-   * A living fire breathes (CR-110): each burning fire's light moves its strength and radius inside the band around
-   * the ladder's value, the crackle heard follows the same breath, and a spark pops now and then. The light's breath
-   * is the crackle's visual twin for a muted player (G24, G27); with reduced motion the light holds still and the
-   * crackle still breathes.
-   */
+  /** A burning fire's light breathes. One recorded crack can also put sparks in that frame. */
   private breatheFires(time: number): void {
-    if (!this.flicker) return;
-    for (const f of this.fires.values()) {
+    const active = this.session?.started && !this.room && !globalThis.document?.hidden;
+    const rain = active ? this.rainOnFires() : 0;
+    const read = time >= this.crackleAt;
+    const { id, bowlIndex } = this.crackle;
+    const fire = id === undefined ? undefined : this.fires.get(id);
+    const camp = this.heardCamp.id;
+    const campArt = camp !== undefined && this.campLit.has(camp) ? this.campArt.get(camp) : undefined;
+    const outdoor = active && fire?.stage !== 'out' ? fire?.spr ?? (bowlIndex === undefined ? undefined : this.bowls[bowlIndex]?.post) : undefined;
+    const campSource = active ? campArt : undefined;
+    if ((read && (outdoor || campSource)) || outdoor !== this.lastCrackle || campSource !== this.lastCampCrackle) {
+      this.crackleAt = time + 50;
+      this.lastCrackle = outdoor;
+      this.lastCampCrackle = campSource;
+      const campAir = campSource && this.fireAir(campSource, rain, true);
+      const air = outdoor && this.fireAir(outdoor, rain, true, id, fire, fire ? 1 : 0.65);
+      sound.fires(
+        { ...this.heardCamp, level: campAir ? this.heardCamp.level : 0, air: campAir },
+        { ...this.crackle, id: id ?? (bowlIndex === undefined ? undefined : `bowl-${bowlIndex}`),
+          level: air ? this.crackle.level * this.crackleGain(time) : 0, air },
+      );
+    }
+    for (const [id, f] of this.fires) {
       const burning = f.stage !== 'out';
       const b = burning && f.breath ? f.breath.at(time) : undefined;
-      if (f.light) f.light.breath = b && RICH.motion ? { gain: b.gain, radius: b.radius } : undefined;
-      if (f.glow) f.glow.gain = b && RICH.motion ? 0.9 * b.gain : undefined;
-      if (f.wild || !f.pop || !burning || f.stage === 'embers' || !f.flame.visible && !f.spr.visible) continue;
-      if (f.nextPop === 0) f.nextPop = time + sparkGap(this.flicker, f.rng);
-      if (time < f.nextPop) continue;
-      f.popN = 1 + Math.floor(f.rng() * 3);
-      f.popSeq++;
-      f.pop.setPosition(f.spr.x, f.spr.y - f.rise.pop).explode(f.popN);
-      f.nextPop = time + sparkGap(this.flicker, f.rng);
+      if (this.flicker) {
+        if (f.light) f.light.breath = b && RICH.motion ? { gain: b.gain, radius: b.radius } : undefined;
+        if (f.glow) f.glow.gain = b && RICH.motion ? 0.9 * b.gain : undefined;
+      }
+      if (!active) continue;
+      if (!burning) {
+        this.smallCracks.get(f.spr)?.clear();
+        continue;
+      }
+      const heard = this.crackle.id === id;
+      const visible = (f.pv?.visible || f.flame.visible || f.spr.visible) && this.fireInView(f.spr.x, f.spr.y, FIRE_SPRITE_PAD);
+      if (!heard && !visible) continue;
+      const air = this.fireAir(f.spr, rain, read && !heard, id, f);
+      if (visible && f.wild && this.fireAnswers && RICH.motion && f.pv?.visible) {
+        f.wild.source.crackAir = air;
+        f.wild.sparks.onCrack ??= (event) => {
+          if (this.crackle.id === id) sound.fireCrack('fire', event);
+        };
+      } else {
+        const event = this.smallFireCrack(f.spr, time, f.spr.x, f.spr.y - f.rise.pop, air, !!visible, app.painted ? undefined : f.pop);
+        if (event && heard) sound.fireCrack('fire', event);
+      }
     }
-    // the crackle breathes on a short beat, not every frame
-    if (this.crackle.level > 0 && time >= this.crackleAt) {
-      this.crackleAt = time + 50;
-      sound.crackle(this.crackle.level * this.crackleGain(time), this.crackle.pan, this.crackle.highs);
+    if (active) {
+      for (const id of this.campLit) {
+        if (this.b.camps[id]?.slot !== 'fire') continue;
+        const fire = this.campArt.get(id);
+        if (!fire) continue;
+        const heard = this.heardCamp.id === id;
+        const visible = this.fireInView(fire.x, fire.y, FIRE_SPRITE_PAD);
+        if (!heard && !visible) continue;
+        const air = this.fireAir(fire, rain, read && !heard);
+        const ring = this.ringFires.get(id);
+        if (visible && ring?.wild && this.fireAnswers && RICH.motion && ring.pv?.visible) {
+          ring.wild.source.crackAir = air;
+          ring.wild.sparks.onCrack ??= (event) => {
+            if (this.heardCamp.id === id) sound.fireCrack('camp', event);
+          };
+          continue;
+        }
+        const event = this.smallFireCrack(fire, time, fire.x, fire.y - 4, air, visible);
+        if (event && heard) sound.fireCrack('camp', event);
+      }
+      for (const [i, { flame, post }] of this.bowls.entries()) {
+        const heard = this.crackle.bowlIndex === i;
+        const visible = this.fireInView(post.x, post.y, FIRE_SPRITE_PAD);
+        if (!heard && !visible) continue;
+        const air = this.fireAir(post, rain, read && !heard, undefined, undefined, 0.65);
+        const event = this.smallFireCrack(post, time, flame.x, flame.y, air, visible);
+        if (event && heard) sound.fireCrack('fire', event);
+      }
     }
   }
 
-  /** The breath of the fire whose crackle is heard, as a factor on its level; 1 with no flicker, and a stone bowl's own size. */
-  private crackleGain(time = this.time.now): number {
+  private crackleGain(time: number): number {
     if (this.crackle.bowl) return BOWL_CRACKLE;
-    const f = this.crackle.id === undefined ? undefined : this.fires.get(this.crackle.id);
-    // a fire just lit is heard as far as it has caught
-    return (f?.breath && f.stage !== 'out' ? f.breath.at(time).gain : 1) * (f?.stageRise?.shown.lit ?? 1);
+    const fire = this.crackle.id === undefined ? undefined : this.fires.get(this.crackle.id);
+    return (fire?.breath?.at(time).gain ?? 1) * (fire?.stageRise?.shown.lit ?? 1);
+  }
+
+  private heardCamp: Scape['fire'] = { level: 0, pan: 0 };
+  private lastCampCrackle?: Phaser.GameObjects.Sprite;
+  private lastCrackle?: Phaser.GameObjects.GameObject;
+  private readonly smallCracks = new WeakMap<Phaser.GameObjects.GameObject, FireCracks>();
+  private readonly fireSoundAir = new WeakMap<Phaser.GameObjects.GameObject, FireAir>();
+
+  private fireAir(sprite: Phaser.GameObjects.GameObject & { x: number; y: number }, rain: number, read: boolean,
+    id?: string, fire?: Fire, strength = 1): FireAir {
+    let air = this.fireSoundAir.get(sprite);
+    if (air && !read && air.stage === (fire?.stage ?? 'full')) return air;
+    if (!air) {
+      air = { strength, wind: 0, rain };
+      this.fireSoundAir.set(sprite, air);
+    }
+    const s = this.session!;
+    const sheltered = fire?.sheltered;
+    air.wind = sheltered ? 0 : (app.painted?.windAtWorld(sprite.x, sprite.y, this.localWind).strength ?? this.air.windStrength);
+    air.rain = sheltered ? 0 : rain;
+    air.sheltered = sheltered;
+    air.stage = fire?.stage ?? 'full';
+    if (fire && id !== undefined) {
+      const state = shownOf(s);
+      const burn = fireOf(state, id);
+      const fuel = ((burn?.until ?? s.tick) - s.tick) / logMsOf(this.b, state, id);
+      air.strength = fireStrength(Math.min(this.b.params.fire.cap, fuel));
+      air.sinceLit = s.tick - (burn?.lit ?? -Infinity);
+      air.fedAt = fire.fedAt;
+      air.sinceFeed = s.tick - fire.fedAt;
+    }
+    return air;
+  }
+
+  private smallFireCrack(from: Phaser.GameObjects.GameObject, time: number, x: number, y: number, air: FireAir,
+    visible: boolean, emitter?: Emitter): FireCrack | undefined {
+    let cracks = this.smallCracks.get(from);
+    if (!cracks) {
+      cracks = new FireCracks(hash(Math.floor(x), Math.floor(y)));
+      this.smallCracks.set(from, cracks);
+    }
+    const event = cracks.step(time, air);
+    if (!event?.sparks || !visible) return event;
+    const born = emitter ? emitter.setPosition(x, y).explode(event.sparks) : this.effects.burst('fx-spark', x, y, event.sparks);
+    if (born) return event;
   }
 
   /** Where the threats are heard from: the player as drawn, in tiles. */

@@ -1,6 +1,30 @@
 Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
 
 fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
+fire-synced.wav: quiet takes, ticks, snaps and pops cut from fire.mp3 above, CC0 1.0.
+  Times below are seconds in the decoded mono 44.1 kHz file, in cut-sheet order.
+  Grains are faded in playback. Events have 0.5 ms fade in and 17 ms fade out.
+  Quiet takes (20):
+    1.360000–1.710000, 3.280000–3.630000, 4.200000–4.550000, 8.640000–8.990000
+    10.840000–11.190000, 13.360000–13.710000, 15.280000–15.630000, 15.840000–16.190000
+    18.200000–18.550000, 18.600000–18.950000, 19.080000–19.430000, 19.960000–20.310000
+    21.640000–21.990000, 22.280000–22.630000, 24.440000–24.790000, 25.120000–25.470000
+    26.600000–26.950000, 27.560000–27.910000, 28.720000–29.070000, 31.160000–31.510000
+  Ticks (25):
+    29.865556–29.907551, 14.001293–14.043288, 10.352404–10.394399, 4.903379–4.945374
+    11.834762–11.876757, 33.274059–33.316054, 7.153469–7.195465, 25.747959–25.789955
+    5.049592–5.091587, 35.587800–35.629796, 31.118753–31.160748, 23.560159–23.602154
+    28.328141–28.370136, 34.521587–34.563583, 31.680952–31.722948, 35.075896–35.117891
+    22.203039–22.245034, 21.090794–21.132789, 32.432676–32.474671, 0.434150–0.476145
+    12.236644–12.278639, 24.403107–24.445102, 5.950544–5.992540, 4.085669–4.127664
+    9.444558–9.486553
+  Snaps (12):
+    31.019093–31.079093, 27.314354–27.374354, 29.489773–29.549773, 31.802063–31.862063
+    14.932494–14.992494, 6.843311–6.903311, 13.709615–13.769615, 20.433447–20.493447
+    10.054966–10.114966, 13.227959–13.287959, 23.269569–23.329569, 28.611565–28.671565
+  Pops (6):
+    14.152676–14.232676, 8.371701–8.451701, 30.362245–30.442245, 14.271905–14.351905
+    30.693515–30.773515, 36.510317–36.590317
 thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0
 thunder-close-1.mp3: "thunder20010505.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/27074/ - CC BY 3.0
 thunder-close-2.mp3: "WEATHER-LIGHTNING, CLOSE-Very close lightnin, 10-20 meters away, gunshot like-0001.wav" by JoniHeinonen, https://freesound.org/people/JoniHeinonen/sounds/169155/ - CC BY 3.0

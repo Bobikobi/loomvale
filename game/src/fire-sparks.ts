@@ -1,3 +1,4 @@
+import { FireCracks, type FireAir, type FireCrack } from './fire-cracks';
 import { fireNoise } from './flame-outline';
 import { windSample, type WindAt } from './wind-field';
 
@@ -41,16 +42,12 @@ export function sparkLanding(p: FireSpark, wind?: WindAt): { x: number; y: numbe
   return { x: out.x, y: out.y };
 }
 
-export interface SparkFire {
+export interface SparkFire extends FireAir {
+  crackAir?: FireAir;
   x: number;
   y: number;
   ground: number;
-  strength: number;
-  wind: number;
-  rain: number;
   heat: number;
-  fedAt: number;
-  sinceFeed?: number;
   tear: number;
   tipX: number;
   tipY: number;
@@ -59,33 +56,28 @@ export interface SparkFire {
 
 export class FireSparks {
   readonly grains = Array.from({ length: FIRE_SPARKS_FULL }, spark);
+  onCrack?: (event: FireCrack) => void;
   private steady = -Infinity;
-  private crack = -Infinity;
-  private feed = -Infinity;
+  private readonly cracks: FireCracks;
   private torn = 0;
   private serial = 0;
 
-  constructor(private readonly seed: number) {}
+  constructor(private readonly seed: number) {
+    this.cracks = new FireCracks(seed);
+  }
 
   clear(): void {
     for (const p of this.grains) p.born = -Infinity;
-    this.steady = this.crack = -Infinity;
+    this.steady = -Infinity;
+    this.cracks.clear();
   }
 
-  step(time: number, fire: SparkFire): void {
+  step(time: number, fire: SparkFire): FireCrack | undefined {
     const gust = Math.min(1, Math.abs(fire.wind) / 2.5);
     const dry = 1 - 0.90 * fire.rain;
     const rate = fire.strength * (0.75 + 0.5 * fire.heat) * (1 + 0.65 * gust) * dry;
-    if (this.crack === -Infinity) this.crack = time + this.crackDelay();
-    if (time >= this.crack) {
-      const size = 5 + Math.floor(8 * fireNoise(this.seed + 1, this.serial));
-      this.emit(time, fire, Math.round(size * dry), fire.x, fire.ground - 1);
-      this.crack = time + this.crackDelay();
-    }
-    if (fire.fedAt !== this.feed) {
-      if ((fire.sinceFeed ?? time - fire.fedAt) < 500) this.emit(time, fire, Math.round(12 * dry), fire.x, fire.ground - 1);
-      this.feed = fire.fedAt;
-    }
+    const event = this.cracks.step(time, fire.crackAir ?? fire);
+    const paired = event && (!event.sparks || this.emit(time, fire, event.sparks, fire.x, fire.ground - 1, true));
     if (fire.tear !== this.torn) {
       if (fire.tear) this.emit(time, fire, Math.round((2 + 3 * gust) * dry), fire.tipX, fire.tipY);
       this.torn = fire.tear;
@@ -95,16 +87,24 @@ export class FireSparks {
       this.steady = time + (235 + 210 * fireNoise(this.seed + 2, this.serial)) / rate;
     }
     for (let i = fire.cap; i < this.grains.length; i++) this.grains[i]!.born = -Infinity;
+    if (!event || !paired) return;
+    this.onCrack?.(event);
+    return event;
   }
 
-  private crackDelay(): number {
-    return 4000 + 11_000 * fireNoise(this.seed + 3, this.serial);
-  }
-
-  private emit(time: number, fire: SparkFire, count: number, x: number, y: number): void {
-    for (let i = 0; i < fire.cap && count > 0; i++) {
-      const p = this.grains[i]!;
-      if (time - p.born < p.life) continue;
+  private emit(time: number, fire: SparkFire, count: number, x: number, y: number, burst = false): boolean {
+    const requested = count;
+    let slot = 0;
+    while (count > 0 && slot < fire.cap) {
+      let at = slot++;
+      if (burst) {
+        // Make room for the crack when a shower or the flying embers have filled the pool.
+        for (let i = 0; i < fire.cap; i++) {
+          if (this.grains[i]!.born < this.grains[at]!.born) at = i;
+        }
+      }
+      const p = this.grains[at]!;
+      if (p.born === time || (!burst && time - p.born < p.life)) continue;
       const n = ++this.serial;
       p.born = time;
       p.life = 500 + 1500 * fireNoise(this.seed, n, 1);
@@ -117,5 +117,6 @@ export class FireSparks {
       p.px = fireNoise(this.seed, n, 6) < 0.7 ? 1 : 2;
       count--;
     }
+    return count < requested;
   }
 }
