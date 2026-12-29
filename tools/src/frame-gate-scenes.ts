@@ -41,7 +41,6 @@ export const SCENE_RULES: readonly SceneRule[] = [
     paths: [
       'game/src/air-core.ts',
       'game/src/ambient.ts',
-      'game/src/drift.ts',
       'game/src/idle-air.ts',
       'game/src/lightning-look.json',
       'game/src/lightning.ts',
@@ -75,7 +74,6 @@ export const SCENE_RULES: readonly SceneRule[] = [
       'game/src/painted-wind.ts',
       'game/src/painted-woods.ts',
       'game/src/plantlook.ts',
-      'game/src/swaymask.ts',
       'game/src/wind.ts',
     ],
     scenes: ['meadow-wind'],

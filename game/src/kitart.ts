@@ -17,8 +17,7 @@ type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
 /** Art pixels per tile side of a kit sprite (1 or 4); 1 for anything the bundle does not name, such as the fx textures. */
 export function densityOf(ref: string): number {
-  // a leaning sprite's sheared copy (swaymask.ts) is drawn at the density of the picture it was made from
-  return app.bundle?.sprites[ref.replace(/~mask$/, '')]?.density ?? 1;
+  return app.bundle?.sprites[ref]?.density ?? 1;
 }
 
 /** A kit sprite's size in world units (a frame's w x h at its density), or undefined for one the bundle lacks. */
@@ -131,8 +130,7 @@ export function baseOf(o: Phaser.GameObjects.GameObject): number {
   return (o.getData('base') as number | undefined) ?? 1;
 }
 
-/** The bundle's entry of a sprite or of its leaning sheared copy (swaymask.ts). */
-const entryOf = (ref: string) => app.bundle?.sprites[ref.replace(/~mask$/, '')];
+const entryOf = (ref: string) => app.bundle?.sprites[ref];
 
 /**
  * A kit piece that is a light itself (a flame, a lamp's lit glass: the bundle marks it `emissive`, its mask lies beside its sheet): on a painted land's base it keeps its own

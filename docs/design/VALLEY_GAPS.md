@@ -92,8 +92,8 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Butterflies, falling leaves | 6 and 10 at most, over the meadow and grove zones; both need motion (`world.ts:2107`) | Same | Off |
 | Birds crossing the sky | 1 or 2 silhouettes of 3 x 2 px every 20 to 40 s by day (`flyBirds`, `world.ts:3107`); motion only | Same | Off |
 | The birds' cue over a find, the fish's rise at dusk | 2 cues (`CUES`); birds are 3 sprites, a still shape without motion | Same | A still shape |
-| Chimney smoke | Only the prop `house_small` (`world.ts:1371`); motion only. `drift.ts` can drive any sheet but is behind `?drift=sheet` | Same | Off |
-| Wind on trees, grass and flowers | Sway of the two lightest greens by a mask (`motion.ts`, `swaymask.ts`), classic door only and motion only | Pieces lean and the figure parts the cover (`painted-wind.ts`, no preset flag) | Classic: off. Painted: on |
+| Chimney smoke | Puffs from the `house_small` prop (`world.ts`), motion only | Smooth air (`air-core.ts`, `painted-air.ts`) | Classic: off. Painted: on |
+| Wind on trees, grass and flowers | Sway of the two lightest greens by a mask (`motion.ts`), classic door only and motion only | Pieces lean and the figure parts the cover (`painted-wind.ts`, no preset flag) | Classic: off. Painted: on |
 | Water: ripples, glints, reflections | Layered water (`waterlayers.ts`) | Shader: two ripple layers, depth, mirror, glitter (`painted.ts`) | Painted: on |
 | Fire: flicker, embers, the flame's lick | `flicker.ts`, `fires.ts`; the campfire effect loop needs motion (`world.ts:2932`) | Same scene | Flicker on, loop off |
 | Effects of moments (#924) | 56 of 57 moments (`docs/design/VALLEY_EFFECTS.md`); 4 sheets in `EFFECTS` (`effects.ts:40`) and code-drawn bursts | Same | Only the light and the flash play |
