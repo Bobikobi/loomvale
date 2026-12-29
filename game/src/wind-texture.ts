@@ -3,6 +3,8 @@ import { WIND_TEXTURE_SIDE, type WindGrid } from './wind-field';
 
 type Renderer = Phaser.Renderer.WebGL.WebGLRenderer;
 
+const PLAIN: Phaser.Types.Renderer.WebGL.WebGLGlobalParameters = { texturing: { flipY: false, premultiplyAlpha: false } };
+
 /** One nearest RGBA8 texture shared by the existing draw paths. */
 export class WindTexture {
   readonly texture: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
@@ -31,6 +33,8 @@ export class WindTexture {
     const gl = renderer.gl;
     renderer.glTextureUnits.bind(this.texture, this.uploadUnit, false, false);
     renderer.glWrapper.updateBindingsActiveTexture(this.uploadBinding);
+    // the numbers go up as they are: the flip and the multiply a picture leaves on would turn the rows over and break every number
+    renderer.glWrapper.updateTexturing(PLAIN);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, grid.width, grid.height, gl.RGBA, gl.UNSIGNED_BYTE, grid.rgba);
     this.width = grid.width;
     this.height = grid.height;
