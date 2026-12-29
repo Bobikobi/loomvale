@@ -1030,6 +1030,11 @@ export class WorldScene extends Phaser.Scene {
   private stepsRun = 0;
   private priming = false;
 
+  /** The mount is chosen before Phaser starts and stays with this world, including while its units stream in. */
+  private get pixelAir(): boolean {
+    return !app.painted;
+  }
+
   create(): void {
     // the camera shows nothing until the valley is whole: the title's backdrop stays plain until then, never a half-built world
     this.cameras.main.setVisible(false);
@@ -1180,7 +1185,7 @@ export class WorldScene extends Phaser.Scene {
       this.frameAlpha?.stopAhead();
       this.frameAlpha = undefined;
     });
-    this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
+    this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist).setVisible(this.pixelAir);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
     this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood }, app.painted ? (x, y) => this.effects.ring(x, y, this.time.now, RICH.motion ? 'splash' : 'still') : undefined);
     this.rings.reset();
@@ -2823,6 +2828,7 @@ export class WorldScene extends Phaser.Scene {
 
   private buildFog(): void {
     this.empty = emptySlots(this.b);
+    if (!this.pixelAir) return;
     const baked = this.bakeFog();
     for (const s of this.empty) {
       // two thin layers swaying against each other read as mist, not as clouds; each is baked with a soft,
@@ -2944,11 +2950,7 @@ export class WorldScene extends Phaser.Scene {
       .setDepth(DEPTH.motes);
   }
 
-  /**
-   * The air over the valley (sky.ts, STYLE section 7 cue 3): one patch of ink at 12% that drifts across the ground
-   * by day, and two pale banks that gather before dawn and after dusk. Both are drawn under the mist's veil, so the
-   * player is cut out of them as the player is cut out of the haze.
-   */
+  /** The day's drifting cloud patches and the three banks below the mist's veil. */
   private buildAir(): void {
     if (!RICH.light) return;
     // the sun dust: motes along one line of the sun, laid across the view while it drifts (placeSunDust)
@@ -2994,6 +2996,7 @@ export class WorldScene extends Phaser.Scene {
         this.clouds.push(img);
       }
     }
+    if (!this.pixelAir) return;
     const banks = [
       { key: 'fx-bank-high', tile: BANK_TILE.high, drift: BANK_DRIFT.high, seed: 1.7 },
       { key: 'fx-bank-thin', tile: BANK_TILE.thin, drift: BANK_DRIFT.thin, seed: 3.1 },
@@ -3081,7 +3084,7 @@ export class WorldScene extends Phaser.Scene {
       const top = Math.floor(view.y) - CLOUD_TILE + dy;
       this.clouds.forEach((img, k) => img.setPosition(left + (k % 3) * CLOUD_TILE, top + Math.floor(k / 3) * CLOUD_TILE));
     }
-    if (view.width !== this.bankView) this.cutBanks(view.width);
+    if (this.pixelAir && view.width !== this.bankView) this.cutBanks(view.width);
     for (const b of this.banks) {
       // a reader who asked for reduced motion keeps the banks and loses only their drift (G29)
       if (RICH.motion) b.moved += (b.drift * delta) / 1000;
@@ -4377,7 +4380,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // a slot's fog sways only while it is in view: off screen it is neither moved nor drawn
     const view = this.cameras.main.worldView;
-    this.fogs.forEach((fog, i) => {
+    if (this.pixelAir) this.fogs.forEach((fog, i) => {
       const home = fog.getData('home') as number;
       const seen = home + fog.width + 3 > view.x && home - 3 < view.right && fog.y + fog.height > view.y && fog.y < view.bottom;
       fog.setVisible(seen);
@@ -4612,10 +4615,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private animate(time: number, delta: number): void {
-    this.driftAir(time, delta);
+    if (this.pixelAir || this.clouds.length > 0) this.driftAir(time, delta);
     this.tendHomes(delta);
     this.tendDoors();
     app.painted?.update(time, delta);
+    // The first texture can draw for one frame. Once the painted cut hides it, the copies stay hidden.
+    if (!this.pixelAir && this.clouds[0]?.visible === false) {
+      this.clouds.length = 0;
+      this.cloudBake.length = 0;
+    }
     this.stepGrade();
     this.effects.update(time);
     this.townspeople.liveWalker(time);
@@ -5722,6 +5730,7 @@ export class WorldScene extends Phaser.Scene {
       this.mistShown.set(at, r);
       return { ...c, r: mistStep(r) };
     });
+    if (!this.pixelAir) return clears;
     const before = this.mistDrawn;
     if (before && before.length === clears.length && clears.every((c, i) => c.x === before[i]!.x && c.y === before[i]!.y && c.r === before[i]!.r)) return clears;
     this.mistDrawn = clears;
@@ -5827,8 +5836,6 @@ export class WorldScene extends Phaser.Scene {
     this.frameLook = frameAt(this.night, RICH.light);
     this.drawFrame();
     for (const d of this.dapples) d.setAlpha(dappleAt(this.night));
-    // the cloud shade goes with the sun; the banks gather before dawn and after dusk (sky.ts)
-    const fog = fogStrength(minute);
     // the day's own sky: clear on some days, one cloud on others, heavy on a few
     const day = Math.floor(s.tick / this.b.params.day_length_ms);
     // and the region's weather over it (issue 581): under rain or fog the whole sky is cloud, drawn as one even light
@@ -5844,20 +5851,25 @@ export class WorldScene extends Phaser.Scene {
     this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
     if (this.light) this.light.storm = this.stormLamps;
     if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
-    // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
-    if (k > 0 && this.cloudShown !== k) {
-      if (this.textures.exists(`fx-cloud-${k}`)) {
-        this.cloudShown = k;
-        for (const c of this.clouds) c.setTexture(`fx-cloud-${k}`);
-      } else this.wantCloud(k);
+    if (this.pixelAir || this.clouds.length > 0) {
+      // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
+      if (k > 0 && this.cloudShown !== k) {
+        if (this.textures.exists(`fx-cloud-${k}`)) {
+          this.cloudShown = k;
+          for (const c of this.clouds) c.setTexture(`fx-cloud-${k}`);
+        } else this.wantCloud(k);
+      }
+      // the night kept readable (the owner, 30.10): the cloud shade is gone by 20:00, so it never stacks on the night
+      const clear = k === 0 || this.cloudShown !== k ? 0 : cloudAt(this.night);
+      for (const c of this.clouds) c.setAlpha(this.overcast ? 0 : clear);
     }
-    // the night kept readable (the owner, 30.10): the cloud shade is gone by 20:00, so it never stacks on the night
-    const clear = k === 0 || this.cloudShown !== k ? 0 : cloudAt(this.night);
-    for (const c of this.clouds) c.setAlpha(this.overcast ? 0 : clear);
-    // the banks keep their pale tone through the dark, so the night's one shade does not swallow them
-    // and a bank cannot stack on it past the fog's cap at night (light.read)
-    const fogCap = (this.b.params.light?.read?.fog ?? READ.fog) / 100;
-    this.banks.forEach((b, i) => b.img.setAlpha(bankAt(bankFog(fog, air.mist, this.air.fogLook), BANK_WEIGHT[i] ?? 0.9, this.night, fogCap)));
+    if (this.pixelAir) {
+      // the banks keep their pale tone through the dark, so the night's one shade does not swallow them
+      // and a bank cannot stack on it past the fog's cap at night (light.read)
+      const fog = fogStrength(minute);
+      const fogCap = (this.b.params.light?.read?.fog ?? READ.fog) / 100;
+      this.banks.forEach((b, i) => b.img.setAlpha(bankAt(bankFog(fog, air.mist, this.air.fogLook), BANK_WEIGHT[i] ?? 0.9, this.night, fogCap)));
+    }
     // the rain's light goes with the cloud shade, gone by 20:00, so the night stays the night under every weather
     if (this.rainWash) {
       const wash = sky === 'rain' ? cloudAt(this.night) : 0;
