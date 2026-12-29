@@ -15,7 +15,7 @@ import { frameRgba } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
-import { leanSignalAt, type Wind } from './wind';
+import { WindGrid, windSample, type WindReader } from './wind-field';
 import {
   LEAN,
   NE,
@@ -121,7 +121,7 @@ export interface BladesHost {
   /** the share of its light wet ground takes from what grows there, 0 (dry) to 1 */
   wet?(x: number, y: number): number;
   /** the wind now */
-  wind(): Wind;
+  wind(): WindReader;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
@@ -887,7 +887,6 @@ export class PaintedBlades {
     const world = this.world;
     if (!world || !this.pools || !this.sheet) return;
     if (!this.sown) this.manage();
-    const t = time / 1000;
     const dt = Math.min(0.1, delta / 1000);
     const step = time !== this.lastTime;
     this.lastTime = time;
@@ -925,7 +924,7 @@ export class PaintedBlades {
         b.spr.setVisible(true);
       }
       b.spr.setDepth(depth + b.spec.tie);
-      this.sway(b, pushers, t, dt, wind);
+      this.sway(b, pushers, dt, wind);
     }
     for (const [a, set] of this.logBlades) {
       const show = this.rule && this.on && a.active && a.visible && a.alpha > 0.02;
@@ -936,7 +935,7 @@ export class PaintedBlades {
         }
         if (!show) continue;
         b.spr.setDepth(a.depth + 0.002 + b.spec.tie);
-        this.sway(b, [ft], t, dt, wind);
+        this.sway(b, [ft], dt, wind);
       }
     }
     if (this.sown) this.threadsStep(time, ft, near);
@@ -980,7 +979,9 @@ export class PaintedBlades {
   }
 
   /** A blade's lean now: the gust, plus the bend away from whoever walks there, which comes and goes by its own time. */
-  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], t: number, dt: number, wind: Wind): void {
+  private readonly windSample = windSample();
+
+  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], dt: number, wind: WindReader): void {
     let target = 0;
     for (const body of bodies) {
       const dx = b.fx - body.ax;
@@ -990,7 +991,13 @@ export class PaintedBlades {
     }
     b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
     if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
-    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(LEAN * leanSignalAt(b.fx, b.fy, t, wind) + b.push)));
+    const sample = wind.at(b.fx, b.fy, this.windSample);
+    if (wind instanceof WindGrid) {
+      wind.field.poseSample(b.fx, b.fy, b.gh, LEAN, b.fx * .381 + b.fy * .618, sample);
+      const sy = sample.strength / Math.max(1, b.gh) / this.art;
+      if (b.spr.scaleY !== sy) b.spr.setScale(1 / this.art, sy);
+    }
+    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(sample.x + b.push)));
     if (k !== b.shown) {
       b.shown = k;
       b.key = this.bladeTex(b, k);

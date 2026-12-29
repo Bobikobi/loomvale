@@ -11,6 +11,7 @@ import { OVERCAST, isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
+import { leanOf } from './rain-core';
 import { MIST_INK } from './room-mist';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
@@ -22,6 +23,7 @@ export interface Outside {
   light: number;
   /** the rain's share of the decided look, 0 on a dry day */
   rain: number;
+  windX?: number;
   /** how thick the banks lie, 0 to 1 */
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
@@ -45,6 +47,7 @@ export interface WindowLook {
   /** streaks of rain on the glass now, and their colour */
   drops: number;
   dropTint: number;
+  dropLean?: number;
   /** the mist on the inside of the glass: how much of it shows, and its colour */
   mist: number;
   mistTint: number;
@@ -115,6 +118,7 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
     drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
+    dropLean: leanOf(o.windX ?? 0),
     mist: o.misted ?? 0,
     // it lies on the room's side of the glass, so the room's light is on it and not the hour's
     mistTint: hex(MIST_INK.map((v, c) => v * back[c]!)),
@@ -126,14 +130,19 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
 export type Pane = readonly [x: number, y: number, w: number, h: number];
 
 /** Where streak `i` is at a time, written into `out`: it falls down its own pane from the top edge to the bottom one and is as long as the pane has room for, so nothing of it is outside the glass. */
-export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number }): void {
+export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number; dx?: number }, lean = 0): void {
   const [x, y, w, h] = panes[i % panes.length]!;
   const long = 5;
   const fall = 520 + 90 * (i % 3);
   const turn = ms / fall + i * 0.37;
   const pass = Math.floor(turn);
   const top = Math.floor((turn - pass) * (h + long)) - long;
-  out.x = x + ((i * 5 + pass * 7) % w);
+  const start = Math.max(0, top);
+  const end = Math.min(h, top + long);
+  const dx = Math.max(-w + 1, Math.min(w - 1, Math.max(0, end - start) * lean));
+  const base = ((i * 5 + pass * 7) % w) + start * lean;
+  out.x = x + Math.max(-Math.min(0, dx), Math.min(w - 1 - Math.max(0, dx), base));
+  if (out.dx !== undefined) out.dx = dx;
   out.y = y + Math.max(0, top);
   out.h = Math.max(0, Math.min(h, top + long) - Math.max(0, top));
 }

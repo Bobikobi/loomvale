@@ -5,7 +5,8 @@ import { DISTANCES, carried, sideOf } from './audio/distance';
 import { T } from './config';
 import { seedOf } from './flicker';
 import { creakAtPeak, signAngle, signAtRest, signStepSeconds, signTuning, SIGN_SWING, signWind } from './sign-swing';
-import { TILE_PX, type Wind } from './wind';
+import { TILE_PX } from './wind';
+import type { WindReader } from './wind-field';
 
 type BoardImage = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -58,10 +59,10 @@ export class SignBoards {
     return this.boards.length === 0;
   }
 
-  step(ms: number, view: Phaser.Geom.Rectangle, wind: Wind, originX: number, originY: number,
+  step(ms: number, view: Phaser.Geom.Rectangle, wind: WindReader | undefined, originX: number, originY: number,
     motion: boolean, audible: boolean, playerX: number, playerY: number): void {
     const time = ms / 1000;
-    const windy = wind.k !== 0 && wind.speed > 0;
+    const windy = wind?.active === true;
     const art = TILE_PX / T;
     for (let i = 0; i < this.boards.length; i++) {
       const b = this.boards[i]!;
@@ -85,13 +86,12 @@ export class SignBoards {
 
       const dt = signStepSeconds(time - b.time);
       b.time = time;
-      // the wind's own way counts as a push on either side: the board swings with it, and creaks as loud
-      const side = wind.k < 0 ? -1 : 1;
-      const gust = windy ? side * signWind((image.x - originX) * art, (image.y - originY) * art, time, wind, b.tuning) : 0;
+      const push = wind ? signWind((image.x - originX) * art, (image.y - originY) * art, wind) : 0;
+      const gust = Math.abs(push);
       if (onScreen && motion && dt > 0) {
         const angle = image.rotation;
         // With screen y down, a negative rotation moves the board's lower edge right.
-        const next = signAngle(angle, b.velocity, -wind.x * side * Math.max(0, gust), dt, b.tuning);
+        const next = signAngle(angle, b.velocity, -push, dt, b.tuning);
         b.velocity = (next - angle) / dt;
         if (next !== angle) image.setRotation(next);
       }

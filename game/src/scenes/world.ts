@@ -128,7 +128,7 @@ import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
-import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
+import { windSample, type WindWeatherAt } from '../wind-field';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { noteName } from '../note-name';
@@ -181,7 +181,7 @@ import { HAZE } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldWeather, rainAnswer } from '../air';
 import type { Fall } from '../wet-core';
-import { DayAir } from '../day-air';
+import { DayAir, type UnderSky } from '../day-air';
 import { eveningShows } from '../evening';
 import { isOvercast } from '../painted-sun';
 import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
@@ -244,7 +244,6 @@ const MAPS_PUMP_MS = 2;
 const KEEP_LIT_MS = 100;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
-const CALM_SIGN_WIND: Wind = { ...DEFAULT_WIND, k: 0 };
 const PALETTE = {
   ink: 0x1b1a2e,
   cream: 0xebd3a2,
@@ -691,6 +690,46 @@ export class WorldScene extends Phaser.Scene {
   private overcast = false;
   /** the air over the player (day-air.ts): read on `shadeFor`'s beat, and every reader of the weather takes its number here */
   private air!: DayAir;
+  private windAir?: DayAir;
+  private readonly localWind = windSample();
+  private readonly windTile: [number, number] = [0, 0];
+  private windTick = 0;
+  private windDay = -Infinity;
+  private windSky?: UnderSky['state']['sky'];
+  private windWord?: ReturnType<GameSession['sky']>;
+  private windReading?: { tick: number; pos: readonly number[]; state: UnderSky['state']; sky: UnderSky['sky'] };
+  private readonly windWeatherAt: WindWeatherAt = (seconds, out) => {
+    const s = this.session;
+    const painted = app.painted;
+    if (!s || !painted) {
+      Object.assign(out, this.air.wind);
+      return;
+    }
+    this.windTick = Math.max(0, seconds * 1000);
+    this.windTile[0] = painted.x0 + Math.floor(painted.scene.width / 128);
+    this.windTile[1] = painted.y0 + Math.floor(painted.scene.height / 128);
+    const day = Math.floor(this.windTick / this.b.params.day_length_ms);
+    if (day !== this.windDay || s.state.sky !== this.windSky) {
+      this.windDay = day;
+      this.windSky = s.state.sky;
+      this.windWord = s.skyOn?.(day, this.windTile) ?? s.sky();
+    }
+    const reading = this.windReading ??= {
+      tick: 0,
+      pos: this.windTile,
+      state: s.state,
+      sky: () => this.windWord,
+    };
+    reading.tick = this.windTick;
+    reading.state = s.state;
+    const air = this.windAir ??= new DayAir(this.b);
+    air.read(reading, this.skyForce, this.cloudForce, this.gloomForce);
+    Object.assign(out, air.wind);
+    if (this.pushForce !== null) {
+      out.strength = Math.abs(this.pushForce);
+      if (this.pushForce < 0) out.direction += Math.PI;
+    }
+  };
   /** the bucket whose patch the clouds show now (-1: none yet): a patch is baked a few rows a frame, so it can come after the day asks */
   private cloudShown = -1;
   /** the patches still to bake, the first the next: the one the sky asks for goes first, the others fill the idle frames (#843) */
@@ -1083,6 +1122,8 @@ export class WorldScene extends Phaser.Scene {
     this.lamps.length = 0;
     this.lampPosts.length = 0;
     this.bowls.length = 0;
+    this.windAir = undefined;
+    this.windDay = -Infinity;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
@@ -3780,8 +3821,17 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The flame on the torch's head, a sprite of its own that keeps its drawn colours; none while she shows a sheet with no torch. */
+  private torchLastX = 0;
+  private torchLastAt = -Infinity;
+
   private placeFlame(time: number): void {
     const p = this.player;
+    const elapsed = time - this.torchLastAt;
+    const walk = RICH.motion && this.body.moving && elapsed > 0 && elapsed < 100
+      ? Math.max(-.08, Math.min(.08, .08 * (p.x - this.torchLastX) / elapsed / .05))
+      : 0;
+    this.torchLastX = p.x;
+    this.torchLastAt = time;
     const at = p.texture.key.startsWith(TORCH_PREFIX) && p.visible ? torchFlameAt(p.texture.key, Number(p.frame.name)) : undefined;
     if (!at || !this.textures.exists(at.flame)) {
       this.torchFlame?.setVisible(false);
@@ -3793,6 +3843,7 @@ export class WorldScene extends Phaser.Scene {
     const down = at.y - p.originY * p.frame.cutHeight;
     this.torchFlame.setTexture(at.flame, Math.floor(time / TORCH_FLAME_MS) % TORCH_FLAME_FRAMES);
     this.torchFlame.setPosition(p.x + across * p.scaleX, p.y + down * p.scaleY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX);
+    this.torchFlame.setRotation(this.windAtFire(this.torchFlame.x, this.torchFlame.y) * FIRE_ANSWER_LOOK.flameLean - walk);
     this.torchFlame.setDepth(p.depth + 0.001).setAlpha(p.alpha).setVisible(true);
   }
 
@@ -4457,12 +4508,12 @@ export class WorldScene extends Phaser.Scene {
       // a pack whose game day is over goes the same way
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
-      const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
+      const wind = app.painted?.gustAtPlayer() ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
       nature.hush = this.air.now.hush;
       nature.recovery = this.air.now.recovery;
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, app.painted ? wind : this.air.windStrength);
       if (s.started) sound.stepsAhead(this.b, () => app.painted?.deferredDone() ?? true);
       if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
       this.showSignatures(s);
@@ -4539,20 +4590,13 @@ export class WorldScene extends Phaser.Scene {
    * following the camera, birds now and then. Empty lists cost nothing.
    */
   /** the wind at the hour now: the painted door's own when it is mounted; none on the classic door, which sways by its own gust (richground.ts `GUST`) until the owner moves it to the table's wind */
-  private windNow(): Wind | undefined {
-    return app.painted?.windNow;
-  }
-
   private fireInView(x: number, y: number, pad: number): boolean {
     const view = this.cameras.main.worldView;
     return x >= view.x - pad && x <= view.right + pad && y >= view.y - pad && y <= view.bottom + pad;
   }
 
-  private windAtFire(x: number, y: number, seconds: number): number {
-    const painted = app.painted;
-    if (painted?.hold.has('wind')) return 0;
-    const wind = this.windNow() ?? DEFAULT_WIND;
-    return leanSignalAt(x * (ART_PX / T) - (painted?.x0 ?? 0) * ART_PX, y * (ART_PX / T) - (painted?.y0 ?? 0) * ART_PX, seconds, wind) * wind.x;
+  private windAtFire(x: number, y: number): number {
+    return app.painted?.windAtWorld(x, y, this.localWind).x ?? 0;
   }
 
   private answerFires(tick: number, time: number): void {
@@ -4575,7 +4619,7 @@ export class WorldScene extends Phaser.Scene {
       }
       if (!near || f.stage === 'out') continue;
       const a = f.answer;
-      fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
+      fireAnswer(a, f.stage, this.windAtFire(x, y), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
       // the weather's share of the stage's height, then the fed log's flare on it
       const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
@@ -4596,7 +4640,7 @@ export class WorldScene extends Phaser.Scene {
       const [smoke, ember] = camp.sources;
       if (!this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
       const a = camp.answer;
-      fireAnswer(a, 'full', this.windAtFire(smoke.x, smoke.ground, seconds), rain, Infinity, tick - camp.answerAt);
+      fireAnswer(a, 'full', this.windAtFire(smoke.x, smoke.ground), rain, Infinity, tick - camp.answerAt);
       camp.answerAt = tick;
       smoke.drift = a.smokeLean;
       smoke.gain = a.smokeAmount;
@@ -4657,11 +4701,15 @@ export class WorldScene extends Phaser.Scene {
     this.townspeople.liveWalker(time);
     for (const f of this.fires.values()) if (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const f of this.ringFires.values()) if (this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
-    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainOnFires() : 0);
+    for (const b of this.bowls) {
+      if (!this.fireInView(b.flame.x, b.flame.y, T * 2)) continue;
+      stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainOnFires() : 0);
+      b.flame.setRotation(this.windAtFire(b.flame.x, b.flame.y) * FIRE_ANSWER_LOOK.flameLean);
+    }
     if (!this.signBoards.empty) {
       const painted = app.painted;
       const windHeld = painted?.hold.has('wind') === true;
-      this.signBoards.step(time, this.cameras.main.worldView, windHeld ? CALM_SIGN_WIND : this.windNow() ?? DEFAULT_WIND,
+      this.signBoards.step(time, this.cameras.main.worldView, windHeld ? undefined : painted?.wind,
         (painted?.x0 ?? 0) * T, (painted?.y0 ?? 0) * T, RICH.motion && !windHeld,
         !!this.session?.started && !this.room && !sound.muted && !document.hidden,
         this.player.x, this.player.y - T / 2);
@@ -4704,12 +4752,14 @@ export class WorldScene extends Phaser.Scene {
     if (this.gust) {
       const cam = this.cameras.main;
       this.gust.time = time / 1000;
-      this.gust.wind = this.windNow();
+      const painted = app.painted;
+      this.gust.wind = painted?.windTexture;
+      this.gust.windOrigin[0] = (painted?.x0 ?? 0) * ART_PX;
+      this.gust.windOrigin[1] = (painted?.y0 ?? 0) * ART_PX;
       this.gust.artPx = cam.zoom / 4;
       this.gust.scroll = [cam.worldView.x * cam.zoom, cam.worldView.y * cam.zoom];
     }
     if (RICH.motion) {
-      const wind = this.fireAnswers ? 0 : fireWind(time);
       for (const f of this.fires.values()) {
         if (!f.flame.visible || this.fireAnswers && !this.fireInView(f.spr.x, f.spr.y, FIRE_SPRITE_PAD)) continue;
         if (!f.lick && this.gust) this.lickFlame(f);
@@ -4721,6 +4771,8 @@ export class WorldScene extends Phaser.Scene {
           f.baseX * (1 + 0.07 * Math.sin(time / 130 + f.phase)),
           this.fireAnswers ? f.flame.scaleY : f.baseY * tongueBreath(time, f.phase),
         );
+        const wind = this.fireAnswers ? 0 : app.painted ? this.windAtFire(f.spr.x, f.spr.y) : fireWind(time);
+        if (!this.fireAnswers && app.painted) f.flame.setRotation(wind * FIRE_ANSWER_LOOK.flameLean);
         f.flame.x = f.spr.x + 0.6 * Math.sin(time / 210 + f.phase) + wind * 1.6;
         // new smoke and embers leave the fire a little downwind, so the flame's lean and the drift agree
         f.smoke?.setPosition(f.spr.x + wind * 1.5, f.spr.y - f.rise.smoke);
@@ -5879,7 +5931,7 @@ export class WorldScene extends Phaser.Scene {
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night), this.air.moving ? air : undefined);
-    app.painted?.setWind(this.pushForce ?? this.air.windPush);
+    app.painted?.setWind(this.air.wind, this.windWeatherAt, s.state.sky ?? 0);
     this.stormLamps = stormShare(air.gloom, this.night);
     this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
     if (this.light) this.light.storm = this.stormLamps;
@@ -6039,7 +6091,8 @@ export class WorldScene extends Phaser.Scene {
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
     // in fiftieths: under a hundredth of the panes' light a step
     const misted = Math.round(this.air.misted(s, air.sun, air.season, this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
-    return { minute, night: nightAt(minute), misted, light: air.light, dim: this.air.moving ? air.dim : undefined, moonLift: air.moonLift, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    const windX = this.windAtFire((x + 0.5) * T, (y + 0.5) * T);
+    return { minute, night: nightAt(minute), misted, light: air.light, dim: this.air.moving ? air.dim : undefined, moonLift: air.moonLift, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */

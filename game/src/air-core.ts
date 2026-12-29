@@ -375,6 +375,9 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
+  windX?: number;
+  windY?: number;
+  windAt?: number;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);

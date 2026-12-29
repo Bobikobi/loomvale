@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { FIELD_SLACK, cellsOf, serves } from '../src/mist-field';
 import { MIST, MIST_FIELD, MIST_REACH, fieldKept, mistFieldShader, mistShader } from '../src/mist-form';
-import { DEFAULT_WIND } from '../src/wind';
 
 const reads = (src: string): number => src.match(/texture2D\(/g)!.length;
 
 describe('the mist\'s kept fields (public #1307)', () => {
-  const field = mistFieldShader(DEFAULT_WIND, 256);
-  const kept = mistShader(DEFAULT_WIND, 256, true);
-  const full = mistShader(DEFAULT_WIND, 256, false);
+  const field = mistFieldShader(256);
+  const kept = mistShader(256, true);
+  const full = mistShader(256, false);
 
   it('works the noise out once, in its own small pass: the mist over the view reads no noise', () => {
     expect(field.match(/= noiseN\(/g)).toHaveLength(9);
     expect(kept).not.toContain('noise');
-    expect(kept).not.toContain('uTime');
+    expect(kept).not.toContain('uDrift');
+    expect(field).toContain('uniform vec2 uDrift');
+    expect(full).toContain('uniform vec2 uDrift');
     // the heights, and the fields' one reader: called once over open ground, three times more over a tree
     expect(reads(kept)).toBe(2);
     expect(kept.match(/= fieldAt\(p\)|fieldAt\(vec2\(/g)).toHaveLength(4);

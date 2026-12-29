@@ -7,7 +7,8 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SPECK_PX, WIND_DRIFT, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, CAMP_EMBER, bodyInto, DUST, duskShade, EMBER, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, POP, pieceAt, pieceInto, shaftSpot, SPECK_PX, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -78,8 +79,7 @@ export interface AirNow {
   wet?: number;
   /** how much of the morning haze is in the air, 0 to 1 (morning-haze.ts): its specks fade with it */
   haze?: number;
-  /** the live wind's strength and side (wind.ts blowInto); the valley's own when left out */
-  push?: number;
+  wind?: WindAt;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
 }
@@ -90,7 +90,7 @@ interface BodyKind {
   flight: AirFlight;
   imgs: Phaser.GameObjects.Image[];
   /** where its next piece is born, made once: a closure made in each frame would be garbage each frame */
-  pick: () => readonly [number, number];
+  pick: () => readonly [number, number] | undefined;
 }
 
 interface Kind {
@@ -374,6 +374,21 @@ function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
 }
 
 export class PaintedAir {
+  private wind?: WindAt;
+  private readonly windSample = windSample();
+
+  private carry(piece: AirPiece, now: { x: number; y: number }, time: number, speed: number): number {
+    if (!this.wind) return 0;
+    const x = piece.windX ?? 0, y = piece.windY ?? 0;
+    const wind = this.wind(now.x + x, piece.ground + y, this.windSample);
+    const dt = Math.max(0, Math.min(100, time - (piece.windAt ?? piece.born))) / 1000;
+    piece.windAt = time;
+    piece.windX = x + wind.x * speed * dt;
+    piece.windY = y + wind.y * speed * dt * 0.5;
+    now.x += piece.windX;
+    now.y += piece.windY;
+    return wind.strength;
+  }
   private readonly rng = seeded(1307);
   /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
   private readonly sourceRng = seeded(1308);
@@ -412,7 +427,15 @@ export class PaintedAir {
     this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng, (p) => bothEndsLit(p, this.shaded));
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
-    const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
+    const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({
+      spec,
+      flight: new AirFlight(spec, rate, this.rng),
+      imgs: [],
+      pick: () => {
+        const at = this.bodyZones![spec.zone]!.pick(this.rng);
+        return spec === BUTTERFLY && (this.wind?.(at[0], at[1], this.windSample).strength ?? 0) >= 1 ? undefined : at;
+      },
+    });
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
   }
 
@@ -457,16 +480,16 @@ export class PaintedAir {
 
   /** The thrown pieces of this frame; a pool with nothing in the air costs one test. */
   private stepThrown(time: number, darkness: number): void {
-    for (const t of this.thrown.values()) {
+    for (const [id, t] of this.thrown) {
       if (!t.live) continue;
       if (t.kind === 'medium') this.draw(t.of, time, false, NOWHERE, darkness);
-      else this.drawBits(t.spec, t.flight, t.imgs, time);
+      else this.drawBits(t.spec, t.flight, t.imgs, time, id.startsWith('fx-leaf|'));
       t.live = (t.kind === 'medium' ? t.of.flight : t.flight).alive(time);
     }
   }
 
   /** thrown bodies: each turns by quarters while it flies, so its pixels stay on the art grid, and lies where it came down until it fades */
-  private drawBits(spec: BitSpec, flight: AirFlight, imgs: Phaser.GameObjects.Image[], time: number): void {
+  private drawBits(spec: BitSpec, flight: AirFlight, imgs: Phaser.GameObjects.Image[], time: number, leaf: boolean): void {
     flight.step(time, false, NOWHERE);
     const now = this.bitNow;
     for (let i = 0; i < flight.slots.length; i++) {
@@ -479,6 +502,7 @@ export class PaintedAir {
       const down = p.born + 1000 * landsAt(p.ground - p.y, p.vy, spec.ay ?? 0);
       const { alpha } = now;
       if (time > down) pieceInto(now, p, spec, down);
+      if (leaf) this.carry(p, now, Math.min(time, down), 9);
       img ??= imgs[i] = this.scene.add.image(0, 0, spec.key, 0);
       img
         .setFrame(i % spec.cuts.length)
@@ -491,7 +515,8 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, push = 1 }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, wind }: AirNow): void {
+    this.wind = wind;
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
@@ -505,11 +530,11 @@ export class PaintedAir {
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
-    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet, push);
+    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
 
   /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
-  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0, push = 1): void {
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
     if (!zones) {
@@ -518,7 +543,7 @@ export class PaintedAir {
     }
     this.bodyZones = zones;
     // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
-    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick, spec === LEAF ? WIND_DRIFT.leaf * (push - 1) : 0);
+    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = this.bodyNow;
@@ -527,6 +552,8 @@ export class PaintedAir {
         img?.setVisible(false);
         continue;
       }
+      const local = this.carry(piece, now, time, spec === LEAF ? 9 : 4);
+      const shelter = spec === BUTTERFLY ? Math.max(0, Math.min(1, (1.2 - local) / 0.4)) : 1;
       img ??= imgs[i] = this.scene.add.image(0, 0, spec.key, 0);
       img
         .setFrame(now.frame)
@@ -535,7 +562,7 @@ export class PaintedAir {
         .setPosition(now.x, now.y)
         // a wing-beat narrows the body to whole art px, never to a fraction of one
         .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
-        .setAlpha(now.alpha * (spec.day ? 1 - wet : 1))
+        .setAlpha(now.alpha * (spec.day ? 1 - wet : 1) * shelter)
         .setDepth(piece.ground + 0.005)
         .setVisible(true);
     }
@@ -587,6 +614,9 @@ export class PaintedAir {
       if (!now || (falls && now.y > piece.ground)) {
         img?.setVisible(false);
         continue;
+      }
+      if (spec === EMBER || spec === CAMP_EMBER || spec === POP || spec === MOTE || spec === HAZE_MOTE || spec === FLY) {
+        this.carry(piece, now, time, spec === POP ? 14 : 6);
       }
       if (!img) {
         img = imgs[i] = this.scene.add.image(0, 0, spec.key);

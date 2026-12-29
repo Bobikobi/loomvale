@@ -167,7 +167,7 @@ export class HouseRoom {
   private readonly fire: Phaser.GameObjects.Image;
   private readonly flames: Phaser.GameObjects.Image[] = [];
   private readonly drops: Phaser.GameObjects.Image[] = [];
-  private readonly at = { x: 0, y: 0, h: 0 };
+  private readonly at = { x: 0, y: 0, h: 0, dx: 0 };
   private readonly mote = { x: 0, y: 0, a: 0 };
   private shown: WindowLook | undefined;
   /** the stroke in the window now: how much of the panes and of the patch is its light */
@@ -175,6 +175,7 @@ export class HouseRoom {
   private fireFrame = 0;
   /** the time the dust was last laid at: without motion it hangs where it is */
   private when = 0;
+  private paneLean = 0;
 
   /** `add`: Phaser's own ADD blend mode, handed in so this file loads no Phaser. */
   constructor(private readonly scene: Phaser.Scene, readonly data: RoomSheet, private readonly add: number) {
@@ -268,6 +269,8 @@ export class HouseRoom {
       this.fire.setFrame(`fire${f}`);
     }
     for (let i = 0; i < this.flames.length; i++) this.flames[i]!.setAlpha(0.88 + 0.12 * Math.sin(time / 170 + i * 2) * Math.sin(time / 430 + i));
+    const dt = this.when > 0 ? Math.min(100, Math.max(0, time - this.when)) : 100;
+    this.paneLean += ((this.shown?.dropLean ?? 0) - this.paneLean) * (1 - Math.exp(-dt / 90));
     this.rain(time, this.shown?.drops ?? 0);
     this.when = time;
     if (this.shaft?.visible) this.drift(time);
@@ -287,10 +290,10 @@ export class HouseRoom {
   private rain(time: number, wet: number): void {
     const { window: w, inside, px } = this.data;
     for (let i = 0; i < wet; i++) {
-      dropAt(w.panes, i, time, this.at);
+      dropAt(w.panes, i, time, this.at, this.paneLean);
       const d = this.drops[i]!;
       d.setPosition((w.at[0] + this.at.x - inside[0]) / px, (w.at[1] + this.at.y - inside[1]) / px);
-      d.setScale(1 / px, this.at.h / w.drop[3] / px);
+      d.setRotation(-Math.atan2(this.at.dx, this.at.h)).setScale(1 / px, Math.hypot(this.at.h, this.at.dx) / w.drop[3] / px);
     }
   }
 }

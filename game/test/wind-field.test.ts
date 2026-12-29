@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { leanOf } from '../src/rain-core';
+import { FIGURE_ART, WIND_DEPTH, WIND_STEP_X, WIND_STEP_Y, WindDrift, WindField, WindGrid, windSample, type WindWeatherAt } from '../src/wind-field';
+
+describe('valley wind', () => {
+  const weather = { strength: 1, direction: 0.8, gustiness: 0.5 };
+
+  it('finds the same gust after a jump and outside the view', () => {
+    const field = new WindField();
+    const grid = new WindGrid(field);
+    const x = 3600, y = 7100;
+    field.set(73.25, weather, 0, 0);
+    const expected = field.at(x, y, windSample());
+    field.set(201, weather, 0, 0);
+    grid.build(-400, -800, 1200, 800);
+    field.set(73.25, weather, 0, 0);
+    grid.build(200, 300, 1400, 600);
+    expect(grid.at(x, y, windSample())).toEqual(expected);
+  });
+
+  it('matches the direct field at lattice nodes and packs both signed components', () => {
+    const field = new WindField();
+    const grid = new WindGrid(field);
+    const a = windSample(), b = windSample();
+    field.set(73.25, { ...weather, strength: 2.5 }, 32, -118);
+    grid.build(3700, 5100, 4340, 5460);
+    for (let row = 0; row < grid.height - 1; row += 3) {
+      for (let col = 0; col < grid.width - 1; col += 3) {
+        const x = grid.left + col * WIND_STEP_X, y = grid.top + row * WIND_STEP_Y;
+        grid.at(x, y, a);
+        field.at(x, y, b);
+        expect(a.x).toBeCloseTo(b.x, 5);
+        expect(a.y).toBeCloseTo(b.y, 5);
+        const offset = 4 * (row * grid.width + col);
+        const component = (i: number) => ((grid.rgba[i]! * 256 + grid.rgba[i + 1]! - 32768) / 8192);
+        expect(component(offset)).toBeCloseTo(b.x, 3);
+        expect(component(offset + 2)).toBeCloseTo(b.y, 3);
+      }
+    }
+  });
+
+  it('holds every place at zero strength', () => {
+    const field = new WindField();
+    const grid = new WindGrid(field);
+    field.set(300, { ...weather, strength: 0 }, 50, 80);
+    grid.build(0, 0, 1200, 600);
+    expect(grid.at(7, 17, windSample())).toEqual(windSample());
+    expect(grid.at(-77, 6000, windSample())).toEqual(windSample());
+  });
+});
+
+it('keeps regional turns continuous through the circle and a rising storm far from the origin', () => {
+  const poses = [
+    [70_123, 123_223], [70_294, 123_335], [70_536, 123_421],
+  ] as const;
+  const travel = new WindDrift();
+  const field = new WindField();
+  const grid = new WindGrid(field);
+  const weather = { strength: 0, direction: 0, gustiness: .5 };
+  const at = windSample();
+  let measured: number[] = [];
+  let previous: number[] = [];
+  const run = (frames: number, source: WindWeatherAt) => {
+    const max = [0, 0, 0, 0, 0, 0];
+    previous = [];
+    for (let i = 0; i <= frames; i++) {
+      const t = 300 + i / 60;
+      source(t, weather);
+      travel.at(t, weather, source);
+      field.set(t, weather, travel.x, travel.y, source, 0, travel.breath);
+      grid.build(70_100, 123_100, 70_750, 123_470);
+      measured = [travel.x * FIGURE_ART, travel.y * FIGURE_ART * WIND_DEPTH];
+      for (const [x, y] of poses) {
+        const sample = grid.at(x, y, at);
+        const sideways = sample.x;
+        const magnitude = sample.strength;
+        const rain = leanOf(sideways);
+        field.poseSample(x, y, 28, 9, x, sample);
+        measured.push(sample.x, sample.y, sample.strength, sideways, magnitude, rain);
+      }
+      if (previous.length) for (let k = 0; k < measured.length; k++) {
+        // The first two values are drift displacement, the remainder are the
+        // blade, sideways sprite force, wind magnitude and rain projections.
+        const slot = k < 2 ? 0 : [1, 1, 2, 3, 4, 5][(k - 2) % 6]!;
+        max[slot] = Math.max(max[slot]!, Math.abs(measured[k]! - previous[k]!));
+      }
+      previous = measured;
+    }
+    return max;
+  };
+  const steady = [0, Math.PI / 2, Math.PI, Math.PI * 1.5].map(direction => run(3000, (_t, out) => {
+    out.strength = 2.5;
+    out.direction = direction;
+  }));
+  const circle = run(360 * 8, (t, out) => {
+    out.strength = 2.5;
+    out.direction = (t - 300) * Math.PI / 24;
+  });
+  const storm = run(3000, (t, out) => {
+    const f = Math.max(0, Math.min(1, (t - 300) / 50));
+    out.strength = .5 + 2 * f;
+    out.direction = f * 2 * Math.PI / 3;
+  });
+  for (const [i, value] of circle.entries()) {
+    const envelope = Math.max(...steady.map(s => s[i]!));
+    expect.soft(value, `turn projection ${i}`).toBeLessThanOrEqual(envelope + .001);
+    expect.soft(storm[i]!, `storm projection ${i}`).toBeLessThanOrEqual(envelope + .001);
+  }
+});
+
+it('keeps the old fixed direction out of the valley runtime', () => {
+  const src = new URL('../src/', import.meta.url);
+  const ownSide = /\b(?:DEFAULT_WIND|WIND_NONE)\b|(?<![\d.])0?\.97\s*,\s*0?\.24(?!\d)/;
+  const allowed = new Set(['wind.ts', 'wind-field.ts']);
+  const paths = readdirSync(src, { recursive: true }).flatMap(file => {
+    const name = file.toString();
+    return /\.[cm]?[jt]sx?$/.test(name) && !allowed.has(name) && !name.startsWith('generated/') && ownSide.test(readFileSync(new URL(name, src), 'utf8'))
+      ? [name] : [];
+  });
+  expect(paths).toEqual([]);
+});

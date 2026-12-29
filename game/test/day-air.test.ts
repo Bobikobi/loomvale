@@ -7,7 +7,6 @@ import { airCard, FULL_RAIN, gloomShare, frontsOf } from '../src/air';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
 import { Session } from '../src/session';
-import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 let b: kernel.Bundle;
@@ -175,7 +174,7 @@ describe('the air over the player', () => {
       const bearing = ((wind.direction % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
       directions.add(Math.floor(bearing / (Math.PI / 2)));
       expect(day.windStrength).toBe(wind.strength);
-      if (before !== undefined) expect(Math.abs(wind.direction - before)).toBeLessThan(PUSH_RATE);
+      if (before !== undefined) expect(Math.abs(wind.direction - before)).toBeLessThan(0.6); // radians a second: the wind turns, it never flips
       before = wind.direction;
     }
     expect(directions.size).toBe(4);

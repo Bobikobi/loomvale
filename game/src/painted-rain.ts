@@ -1,3 +1,4 @@
+import type { WindAt } from './wind-field';
 /**
  * The painted page's rain on the screen (rain-core.ts holds the drops): fine streaks baked at the screen's pixel and drawn over the world, and the marks the drops leave on the ground,
  * baked from the classic's marks (rain.ts) and drawn in art px under every standing piece. Two textures, so a rain frame costs two draws (streaks, then marks) and a dry one none: the
@@ -162,12 +163,9 @@ export interface RainNow {
   view: { x: number; y: number; width: number; height: number };
   /** the strength asked for (0 on a dry day or in a room); the preset's share is not in it */
   rain: number;
-  /** the wind field's x (wind.ts) */
-  windX: number;
-  /** the gust's strength at the view's centre now (wind.ts gustStrengthAt: the grass's own reading) */
-  gust: number;
-  /** the live wind's strength and side (wind.ts blowInto) */
-  push?: number;
+  wind: WindAt;
+  windMean: number;
+  windSpan: number;
   /** the hour's shade, 0 by day */
   darkness: number;
   /** the pool's lights now: a streak that falls near one is lit by it (no pass of its own: the pool's own curve at the streak's place) */
@@ -270,7 +268,7 @@ export class PaintedRain {
     return rainAnswer(this.wet);
   }
 
-  step({ time, view, rain, windX, gust, push, darkness, lights }: RainNow): void {
+  step({ time, view, rain, wind, windMean, windSpan, darkness, lights }: RainNow): void {
     const zoom = this.scene.cameras.main.zoom;
     if (rain > 0) {
       bakeStreak(this.scene);
@@ -281,7 +279,7 @@ export class PaintedRain {
     const f = this.field;
     // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, push, more: scaleAt('drops', s, night) / s });
+    f.step({ now: time, view, zoom, target: rain * this.share, wind, windMean, windSpan, more: scaleAt('drops', s, night) / s });
     const lift = liftOf(night);
     const wideK = scaleAt('width', s, night);
     const dark = scaleAt('streak', s, 1);

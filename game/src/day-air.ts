@@ -12,6 +12,7 @@ import { lightRowsOf } from './painted-table';
 import { RealDate } from './real-date';
 import { seasonOf } from './season';
 import { cloudBucket } from './sky';
+import type { WindWeather } from './wind-field';
 import { wholeDay, type Fall } from './wet-core';
 
 const NO_FALLS: readonly Fall[] = [];
@@ -31,7 +32,8 @@ const LOOKS = 8;
 export class DayAir {
   /** the air as the last `read` left it */
   readonly now: Air = newAir();
-  readonly wind = this.now.wind;
+  /** the wind the land is drawn and heard by: `now.wind` itself */
+  readonly wind: WindWeather = this.now.wind;
   moving = false;
   /** Undefined selects the established strike clock for held skies and other regions. */
   strikes: readonly ThunderStrike[] | undefined;
@@ -114,9 +116,6 @@ export class DayAir {
     air.evening.grey = air.eveningMix;
     air.evening.calm = 1 - air.eveningMix;
     air.evening.haze = air.evening.afterRain = 0;
-    air.wind.strength = this.windStrength;
-    air.wind.direction = this.windPush < 0 ? Math.PI : 0;
-    air.wind.gustiness = this.airOf(this.region)?.['wind.gust'] ?? 0;
     return air;
   }
 
@@ -189,6 +188,7 @@ export class DayAir {
   private readWind(s: UnderSky, day: number, moving: boolean): void {
     this.windStrength = 0;
     this.windPush = 1;
+    this.wind.strength = this.wind.direction = this.wind.gustiness = 0;
     const card = this.airOf(this.region);
     if (!card) return;
     const { sky } = s.state;
@@ -212,6 +212,9 @@ export class DayAir {
     const blown = Math.max(rain.strength, card['wind.storm'] * this.now.gloom);
     this.windStrength = Math.max(calmWindAt(card, kept.today, kept.tomorrow, at, length), blown);
     this.windPush = Math.max(1, blown) * (1 - 2 * rain.turn);
+    this.wind.strength = Math.max(1, blown);
+    this.wind.direction = card['wind.from'] + (Math.PI - 2 * card['wind.from']) * rain.turn;
+    this.wind.gustiness = card['wind.gust'];
   }
 
   private airOf(own: RegionCardDef | undefined): AirCard | undefined {
