@@ -115,7 +115,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, figureDepth, propDepth } from '../prop-depth';
+import { airRow, figureDepth, propDepth, resourceRow } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -189,7 +189,7 @@ import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
-import { footOf, kitFeetOf, type Foot } from '../kit-feet';
+import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
 import { frameBoxShare } from '../painted-scale';
@@ -1019,7 +1019,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** the scene is built in slices, behind the title (`build`, `drive`): false until the last one has run */
-  private built = false;
+  built = false;
   /** the frame counters (B14 to B16), only on a page that asked for them (`?stats=1`, `?counters=1`) */
   private counters: FrameCounters | undefined;
   private steps: Generator<void> | undefined;
@@ -1101,7 +1101,11 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth(), app.painted.propFeet()) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying, rise) => {
+      const foot = this.readKitFoot(ref, lying, rise);
+      if (foot && !lying) this.kitBelow.set(ref, foot.below * (T / ART_PX));
+      return foot;
+    }, app.painted.hearth(), app.painted.propFeet()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();
@@ -1264,6 +1268,13 @@ export class WorldScene extends Phaser.Scene {
     yield;
     // the first frame's work is the last step, so what "ready" says is a valley that draws at once: first the ground under the view
     yield* this.primeGround();
+    if (app.painted) {
+      // and the first trees' colours, one a slice: under the title's view, and where a new game wakes
+      const spawn = this.b.map.spawn;
+      this.priming = true;
+      yield* app.painted.firstTrees([this.attractAt(), { x: spawn.x * T, y: spawn.y * T }]);
+      this.priming = false;
+    }
     this.built = true;
     this.update(this.game.loop.time, 16);
     cam.setVisible(true);
@@ -1705,8 +1716,11 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /** how far over its tile's lower edge each kit picture's drawn foot stands, world units, as read for the feet's circles; empty off a painted land */
+  private readonly kitBelow = new Map<string, number>();
+
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
-  private readKitFoot(ref: string, lying = false): Foot | undefined {
+  private readKitFoot(ref: string, lying = false, rise = 0): Foot | undefined {
     const info = this.b.sprites[ref];
     if (!info || !this.textures.exists(ref)) return undefined;
     const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
@@ -1718,7 +1732,7 @@ export class WorldScene extends Phaser.Scene {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return undefined;
     ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
-    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref), lying);
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref), lying, rise);
   }
 
   /**
@@ -3589,6 +3603,12 @@ export class WorldScene extends Phaser.Scene {
     this.wasNight = undefined;
     this.bedNow = undefined;
     this.refresh();
+    app.painted?.wakeTrees();
+  }
+
+  /** The tree the axe works on now (painted.ts: its stump's picture is made before the last blow). */
+  felling(): string | undefined {
+    return this.auto?.kind === 'fell' ? this.auto.node : undefined;
   }
 
   /** When the waking began to wait in the dark for her own sheets (`wakeUp`), scene ms; undefined when it does not. */
@@ -4403,11 +4423,12 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
+      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
+      const standing = drawingAt(this.b, id) ?? r.sprite;
+      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      let ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      let ref = app.painted?.nodeSkin(id, look.sprite, img.x, img.y) ?? look.sprite;
       // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
       const sheet = r.hours ? r.sprite_hours : undefined;
       let frame: number | undefined;
@@ -4421,7 +4442,7 @@ export class WorldScene extends Phaser.Scene {
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
       if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
-      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -7539,8 +7560,8 @@ export class WorldScene extends Phaser.Scene {
   /** The work is over; `out` when the thing ran out (the tree falls, the stone splits, the spot is dug), else the player or the kernel ended it. */
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
     const img = this.nodes.get(w.node);
-    // the tree that falls is a copy of the standing one, so the stump can be there under it at once
-    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
+    // the tree that falls is a copy of the standing one, so the stump can be there under it at once; the stump's row may be the tile's lower edge, below the tree's own
+    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.y + 1).setAngle(img.angle) : undefined;
     this.endWork(w);
     this.refreshNodes();
     this.faceFrame();

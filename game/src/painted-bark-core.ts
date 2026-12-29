@@ -90,14 +90,16 @@ export function liftInk(q: number, floor: number): number {
 
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const delin = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+/** `lin` of the 256 values a channel can have */
+const LIN = Float64Array.from({ length: 256 }, (_, c) => lin(c / 255));
 const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
 const finv = (t: number): number => (t > 0.206893 ? t * t * t : (t - 16 / 116) / 7.787);
 
 /** CIELAB (D65) of an sRGB colour, 0 to 255 per channel. */
 export function labOf(r: number, g: number, b: number): [number, number, number] {
-  const R = lin(r / 255);
-  const G = lin(g / 255);
-  const B = lin(b / 255);
+  const R = LIN[r] ?? lin(r / 255);
+  const G = LIN[g] ?? lin(g / 255);
+  const B = LIN[b] ?? lin(b / 255);
   const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
   const y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
   const z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
@@ -117,6 +119,11 @@ export function rgbOf(L: number, a: number, b: number): [number, number, number]
 /** What a pixel is by its colour: the plate's reading (red fruit, a leaf's green, a wood's brown, a stone's grey, else other). */
 export function classOf(r: number, g: number, b: number): 'red' | 'leaf' | 'wood' | 'stone' | 'other' {
   const [, a, bb] = labOf(r, g, b);
+  return classOfLab(a, bb);
+}
+
+/** The same reading from the colour's a* and b*, for a caller that has them. */
+function classOfLab(a: number, bb: number): 'red' | 'leaf' | 'wood' | 'stone' | 'other' {
   const C = Math.hypot(a, bb);
   const h = ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
   if (C > 30 && (h < 40 || h > 340)) return 'red';
@@ -132,11 +139,24 @@ type Pick = (cls: ReturnType<typeof classOf>, L: number, y: number) => BarkClass
 const oakPick: Pick = (k, L, y) => (k === 'leaf' ? 'leaf' : k === 'wood' || (L < 14 && y > 0.68) ? 'wood' : 'leaf');
 /** the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12) */
 const stonePick: Pick = (k) => (k === 'leaf' || k === 'red' ? null : 'stone');
+/** A felled tree's stump: its bark is wood, and the fresh cut on top (lighter than any bark of the drawing, L*) is no bark; ranked with it, the cut took the bark's brown. */
+const stumpPick: Pick = (_k, L) => (L > 60 ? null : 'wood');
+/** The fresh cut's brightest tone: the cut wood of a fallen log on the valley's grass, a little fresher, and by a torch no brighter than the face over it. Its rings keep their own share of the light. */
+export const FRESH_CUT: Rgb = [213, 154, 73];
+const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** The cut takes FRESH_CUT, each pixel by its lightness against the cut's lightest (in place). */
+function dressCut(out: Uint8ClampedArray, cls: readonly (BarkClass | null)[], L0: Float32Array): void {
+  const at = cls.flatMap((k, i) => (k === null && L0[i]! >= 0 ? [i * 4] : []));
+  const light = at.map((p) => luma(out[p]!, out[p + 1]!, out[p + 2]!));
+  const top = light.reduce((a, b) => Math.max(a, b), 1);
+  at.forEach((p, n) => FRESH_CUT.forEach((c, k) => { out[p + k] = Math.round((c * light[n]!) / top); }));
+}
 export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   tree_oak: oakPick,
   young_tree: oakPick,
   sapling: oakPick,
-  stump: () => 'wood',
+  stump: stumpPick,
+  oak_stump: stumpPick,
   log_fallen: () => 'wood',
   dead_tree: () => 'wood',
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
@@ -278,13 +298,19 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   if (!pick || !kind) return { data: data.slice(), trunk: new Int32Array(0) };
   const out = data.slice();
   const L0 = new Float32Array(w * h).fill(-1);
-  for (let i = 0; i < w * h; i++) if (data[i * 4 + 3]! >= 8) L0[i] = labOf(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!)[0];
   const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [], stone: [] };
   const cls: (BarkClass | null)[] = [];
   for (let i = 0; i < w * h; i++) {
     const p = i * 4;
-    cls.push(L0[i]! < 0 ? null : pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h));
+    if (data[p + 3]! < 8) {
+      cls.push(null);
+      continue;
+    }
+    const [L, a, b] = labOf(data[p]!, data[p + 1]!, data[p + 2]!);
+    L0[i] = L;
+    cls.push(pick(classOfLab(a, b), L0[i]!, Math.floor(i / w) / h));
   }
+  if (pick === stumpPick) dressCut(out, cls, L0);
   // a speck stays in the bark's ranking, so every other pixel keeps the tone it had; only its own colour is replaced, below
   const marks = kind.crack === undefined ? undefined : marksOf(L0, w, h, cls);
   const dotted = pick === oakPick || piece.startsWith('fig_tree') ? specks(data, w, h, cls) : new Map<number, number[]>();
@@ -410,12 +436,15 @@ export function trunkShift(kind: Kind, v: number, spread = SPREAD): Shift {
   return { dL: kind.bark[0] + dL * kind.spread * spread, dHue: kind.bark[1] + dH * kind.spread * spread, chroma: kind.chroma };
 }
 
+/** each ramp's reach, read once: a ramp is thousands of steps and never changes */
+const BOUNDS = new WeakMap<Ramp, ReturnType<typeof rampBounds>>();
 /** The piece with its trunk shifted: lightness added, the colour's hue turned about the neutral axis, chroma multiplied (1 keeps it), then held inside the wood ramp's reach. Everything outside the trunk is as it was. */
 export function shiftTrunk(base: Recoloured, shift: Shift, wood: Ramp): Uint8ClampedArray {
   const out = base.data.slice();
   const { dL, dHue: dH, chroma: k } = shift;
   if (!dL && !dH && k === 1) return out;
-  const bounds = rampBounds(wood);
+  let bounds = BOUNDS.get(wood);
+  if (!bounds) BOUNDS.set(wood, (bounds = rampBounds(wood)));
   const rad = (dH * Math.PI) / 180;
   const c = Math.cos(rad);
   const s = Math.sin(rad);

@@ -11,6 +11,7 @@ import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
 import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
 import carriedData from './painted-carried.json';
+import { CopyCounts, type Why } from './tree-copies';
 import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from './painted-carried-core';
 
 /** The kit's picture of the large stone, the one the lift and carry clips hold. */
@@ -39,6 +40,9 @@ export class PaintedBark {
   /** milliseconds spent making the copies, and how many (a rig reads them) */
   spent = 0;
   made = 0;
+  /** the same copies by why they were made, and the copies seated on stone (painted.ts `stoneSkin`), each with its longest */
+  readonly counts = new CopyCounts();
+  why: Why = 'other';
 
   constructor(private readonly textures: Phaser.Textures.TextureManager, private readonly set: BarkSet, private readonly spread = SPREAD) {}
 
@@ -52,6 +56,21 @@ export class PaintedBark {
     const nk = `bark${v}:${key}`;
     if (this.textures.exists(nk) || this.make(key, name, nk, v)) return nk;
     return key;
+  }
+
+  /** The key `skin` would give, without making anything: undefined while its copy has still to be made. */
+  had(key: string, x: number, y: number): string | undefined {
+    if (/^(?:stone:)?bark\d+:/.test(key)) return key;
+    const name = barkNameOf(familyOf(app.bundle, key));
+    const kind = name ? kindOf(this.set, name) : undefined;
+    if (!kind || this.base.get(key) === null) return key;
+    const nk = `bark${kind.spread > 0 ? variantOf(x, y) : 0}:${key}`;
+    return this.textures.exists(nk) ? nk : undefined;
+  }
+
+  /** Counts one copy under why it was made. */
+  count(of: string, ms: number): void {
+    this.counts.add(this.why, of, ms);
   }
 
   /** A kit piece takes the painting's colours: its texture is swapped for the recoloured copy. */
@@ -69,16 +88,16 @@ export class PaintedBark {
 
   /**
    * The large stone in a figure's lift and carry sheets takes the colours it has on this land's ground (painted-carried-core.ts), one sheet a call, each once, as the sheets of a race arrive:
-   * asked at the slow beat, never by the frame; the sheet on screen (`shown`) goes first. The sheet's own texture is written over (every reader of a clip knows it by its key, and its silhouette is the same), so nothing is drawn or kept more.
+   * asked at the slow beat, never by the frame; the sheet on screen (`shown`) goes first. True when it did one. The sheet's own texture is written over (every reader of a clip knows it by its key, and its silhouette is the same), so nothing is drawn or kept more.
    */
-  stepCarried(shown: string): void {
+  stepCarried(shown: string): boolean {
     const sprites = app.bundle?.sprites;
-    if (!sprites) return;
+    if (!sprites) return false;
     this.carried ??= Object.keys(sprites).filter((k) => ZONES[carriedSheetOf(k) ?? '']);
     const key = this.carried.includes(shown) ? shown : this.carried.find((k) => this.textures.exists(k));
-    if (!key || !(this.tones ??= this.stoneTones())) return; // the ground's stone is not here yet: asked again
+    if (!key || !(this.tones ??= this.stoneTones())) return false; // the ground's stone is not here yet: asked again
     const sheet = this.pixels(key);
-    if (!sheet) return;
+    if (!sheet) return false;
     this.carried.splice(this.carried.indexOf(key), 1);
     const t0 = performance.now();
     const { width, height } = sheet;
@@ -91,8 +110,11 @@ export class PaintedBark {
     source.image = c as unknown as HTMLImageElement;
     const g = source.glTexture as unknown as SheetStore | null;
     g?.update(c, width, height, g.flipY, g.wrapS, g.wrapT, g.minFilter, g.magFilter, g.format);
-    this.spent += performance.now() - t0;
+    const ms = performance.now() - t0;
+    this.spent += ms;
     this.made++;
+    this.counts.add('other', key, ms);
+    return true;
   }
 
   private stoneTones(): Map<number, number> | undefined {
@@ -144,8 +166,10 @@ export class PaintedBark {
     this.textures.addCanvas(nk, c)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
     const sprites = app.bundle?.sprites as Record<string, unknown> | undefined;
     if (sprites && sprites[key] && !sprites[nk]) sprites[nk] = sprites[key];
-    this.spent += performance.now() - t0;
+    const ms = performance.now() - t0;
+    this.spent += ms;
     this.made++;
+    this.count(nk, ms);
     return true;
   }
 }

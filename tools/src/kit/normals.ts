@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
+import { ROOT_KINDS, ROOT_KIT, rootKindProblem } from './root-kinds';
 
 /** The generator's settings and their version: a change to either makes every map stale until `pnpm kit:normals` runs again. */
 export const NORMALS = { version: 3, lumK: 0.5, lumSigma: 4, smooth: 2, strength: 0.8 } as const;
@@ -40,8 +41,46 @@ export const LEAF_MARK = '+leaf2';
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
-  if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
+  if (DOMED_CROWNS.has(key.replace(/#.*$/, '')) || waitsWithItsTree(key, pic)) return NORMALS;
   return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
+}
+
+/** The pictures of the trees that root kinds belong to, each read once. */
+const firsts = new Map<string, PNG>();
+/**
+ * A root kind (root-kinds.ts) is its tree on other roots, so it is lit as its tree is: it keeps the dome while its tree waits on `DOMED_CROWNS` and loses it on the same day. Only a picture whose
+ * crown and trunk are the tree's pixel for pixel has that right; any other takes the rule of a new drawing.
+ */
+export function waitsWithItsTree(key: string, pic: PNG, waiting: ReadonlySet<string> = DOMED_CROWNS): boolean {
+  const name = key.startsWith(ROOT_KIT) ? key.slice(ROOT_KIT.length) : '';
+  const rule = ROOT_KINDS[name];
+  if (!rule || !waiting.has(ROOT_KIT + rule.first)) return false;
+  let first = firsts.get(rule.first);
+  if (!first) firsts.set(rule.first, first = PNG.sync.read(readFileSync(new URL(`../../../content/kit/core/${rule.first}.png`, import.meta.url))));
+  return rootKindProblem(name, first, pic) === undefined;
+}
+
+/** How a root kind's own roots are lit: by the bark's lines alone, with no dome. The new roots lie broad to the front, and domed they shone at noon as if wet. */
+export const ROOT_RELIEF: Relief = { ...LEAF_RELIEF, strength: 1 };
+/** The rows of the map in which the tree's light passes into the roots' own. */
+const ROOT_FADE = 5;
+/** What such a map's row in the lock ends with: raise it with any change to ROOT_RELIEF or ROOT_FADE. */
+export const ROOT_MARK = '+root1';
+
+/** The map of a root kind that waits with its tree: the tree's own over the roots, the roots' relief below; undefined for any other picture. */
+export function rootKindSheet(key: string, pic: PNG): PNG | undefined {
+  if (!waitsWithItsTree(key, pic)) return undefined;
+  const rule = ROOT_KINDS[key.slice(ROOT_KIT.length)]!;
+  const tree = normalSheet(firsts.get(rule.first)!);
+  const out = normalSheet(pic, undefined, undefined, undefined, ROOT_RELIEF);
+  const top = (pic.height - rule.roots) * (out.height / pic.height);
+  for (let i = 0; i < out.data.length; i += 4) {
+    const t = Math.min(1, Math.max(0, (Math.floor(i / 4 / out.width) + 0.5 - top) / ROOT_FADE));
+    const v = [0, 1, 2].map((c) => (tree.data[i + c]! / 127.5 - 1) * (1 - t) + (out.data[i + c]! / 127.5 - 1) * t);
+    const l = Math.hypot(...v) || 1;
+    v.forEach((n, c) => { out.data[i + c] = t === 0 ? tree.data[i + c]! : Math.round((n / l) * 127.5 + 127.5); });
+  }
+  return out;
 }
 
 const INF = 1e20;
@@ -477,10 +516,11 @@ export function mapHash(spriteAbs: string, partnerAbs?: string): string {
 }
 
 /** One covered sprite's map against the lock: undefined when current, else what is wrong. */
-/** The end of a sprite's row in the lock: the leaf relief's own version for a crown, nothing for the rest. */
+/** The end of a sprite's row in the lock: the leaf relief's own version for a crown, the roots' for a root kind that waits with its tree, nothing for the rest. */
 export function leafMark(key: string, spriteAbs: string): string {
   if (!key.includes(':props/')) return '';
-  return reliefOf(key, PNG.sync.read(readFileSync(spriteAbs))).flat ? LEAF_MARK : '';
+  const pic = PNG.sync.read(readFileSync(spriteAbs));
+  return waitsWithItsTree(key, pic) ? ROOT_MARK : reliefOf(key, pic).flat ? LEAF_MARK : '';
 }
 
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {

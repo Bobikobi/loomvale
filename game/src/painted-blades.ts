@@ -162,7 +162,7 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
+const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree|oak_stump)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -301,7 +301,8 @@ export class PaintedBlades {
     if (!world) return false;
     const f = o.frame;
     let m = this.maskOf(f);
-    if (!m || this.seats.has(o)) return false;
+    const had = this.seats.get(o);
+    if (!m || had?.getData('of') === f.texture.key) return false;
     // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
     const from = under?.from ?? 0;
     const whole = m.h;
@@ -314,9 +315,11 @@ export class PaintedBlades {
     const fresh = !world.textures.exists(key);
     if (fresh && !mayBake) return false;
     if (fresh) this.makeSeat(world, key, m);
+    // an oak that is felled, or grown again, stands in another drawing: the shade of the one before goes
+    had?.destroy();
     const h = m.h + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
-    // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
+    // a tree's seat shows only while the tree stands in that drawing: the sapling that follows a stump has none
     im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);

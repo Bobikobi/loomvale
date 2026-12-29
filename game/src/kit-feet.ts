@@ -3,7 +3,9 @@ import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
 import { nodeLook } from './growth';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
+import { resourceRow } from './prop-depth';
 import type { GameSession } from './session-surface';
+import { rootedKit } from './tree-seat-core';
 import { ART_PX, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
 
 const NONE: readonly Disc[] = [];
@@ -34,11 +36,11 @@ export interface Ground {
   bottom: number;
 }
 
-/** Reads a sprite's foot; `lying` asks for its depth on the ground too. */
-export type ReadFoot = (ref: string, lying?: boolean) => Foot | undefined;
+/** Reads a sprite's foot; `lying` asks for its depth on the ground too, `rise` is how far over its lowest drawn row the piece's trunk meets the ground (`trunkRef`). */
+export type ReadFoot = (ref: string, lying?: boolean, rise?: number) => Foot | undefined;
 
 /** The opaque base across the last four art pixels of a frame (one row on a legacy 16 px tile). */
-export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: number, lying = false): Foot | undefined {
+export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: number, lying = false, rise = 0): Foot | undefined {
   let bottom = -1;
   let left = w;
   let right = 0;
@@ -55,7 +57,7 @@ export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: n
   if (bottom < 0) return undefined;
   const below = (h - 1 - bottom) * scale;
   const gapAt = (x: number) => {
-    for (let y = bottom; y >= 0 && (bottom - y) * scale <= GAP; y--) if (pixels[(y * w + x) * 4 + 3] === 255) return (bottom - y) * scale;
+    for (let y = bottom; y >= 0 && (bottom - y) * scale <= GAP + rise; y--) if (pixels[(y * w + x) * 4 + 3] === 255) return (bottom - y) * scale;
     return undefined;
   };
   let [from, to] = [left, right];
@@ -105,6 +107,16 @@ export interface Hearth {
 }
 
 /**
+ * The drawing whose lowest rows are the trunk of the one a node shows at a stage. A tree's further drawings (`sprite_more`) differ in the roots alone, and the lowest rows of a long root are
+ * its tip, far from the trunk: every kind meets the ground, stops her and sorts where the first one does, standing and felled. Any other thing is its own.
+ */
+export function trunkRef(r: Bundle['resources'][string], standing: string, ref: string): string {
+  if (!rootedKit(r.sprite)) return ref;
+  if (ref === standing) return r.sprite;
+  return r.sprite_empty !== undefined && ref === emptyOf(r, standing) ? r.sprite_empty : ref;
+}
+
+/**
  * Measure each used frame once and place its foot with the same origin and flip as its drawing. `footed`: the map's props that stop a body at their drawn foot on this land
  * although the map keeps their tile open (painted-rests.ts `feet`).
  */
@@ -114,18 +126,29 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     if (!measured.has(ref)) measured.set(ref, read(ref));
     return measured.get(ref);
   };
-  const upright = (foot: Foot, x: number, front: number, deep: number, flip = false, under = 0): Disc[] => {
-    const bottom = front + under - foot.below;
-    const left = x + (flip ? -foot.right : foot.left);
-    const right = x + (flip ? -foot.left : foot.right);
+  // the foot of a piece whose trunk stands over its lowest rows: its ragged edge is read as far up from the trunk as any other's is from its foot
+  const measureOver = (ref: string, trunk: Foot | undefined) => {
+    const own = measure(ref);
+    const rise = own && trunk ? trunk.below - own.below : 0;
+    if (rise <= 0) return own;
+    const key = `${ref} +${rise}`;
+    if (!measured.has(key)) measured.set(key, read(ref, false, rise));
+    return measured.get(key);
+  };
+  // `trunk`: the foot that says where the piece meets the ground, when its own drawing's lowest rows do not
+  const upright = (foot: Foot, x: number, front: number, deep: number, flip = false, under = 0, trunk = foot): Disc[] => {
+    const bottom = front + under - trunk.below;
+    const left = x + (flip ? -trunk.right : trunk.left);
+    const right = x + (flip ? -trunk.left : trunk.right);
     const { hem } = foot;
     const sill = { bottom: front - foot.below, left: x + (flip ? -hem.right : hem.left), right: x + (flip ? -hem.left : hem.right), gaps: flip ? [...hem.gaps].reverse() : hem.gaps };
     return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
-  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
-    const foot = measure(ref);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2) : [];
+  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, trunkOf = ref) => {
+    const trunk = measure(trunkOf);
+    const foot = measureOver(ref, trunk);
+    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2, trunk ?? foot) : [];
   };
   const props = b.map.props
     .filter((p) => isKitFootProp(p) || (p.id !== undefined && footed.includes(p.id)))
@@ -138,11 +161,13 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     const empty = emptyOf(resource, standing);
     if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => {
-      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite);
+      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite, trunkRef(resource, standing, ref));
       // a small plant (a herb, a mushroom patch) has a foot of a quarter tile at most: she leans past it. A trunk, a rock and a wide bush stop her as before.
       const [first, last] = [feet[0], feet.at(-1)];
       const small = !resource.solid && first && last && last.x - first.x + 2 * first.r <= ART_PX / 4;
-      return [ref, small ? [{ ...first, lean: last.x }, ...feet.slice(1)] : feet];
+      if (small) return [ref, [{ ...first, lean: last.x }, ...feet.slice(1)]];
+      // its circles name the row its picture sorts by (world.ts refreshNodes)
+      return [ref, feet.map((d) => ({ ...d, front: resourceRow(resource.solid === true, d.front!, measure(trunkRef(resource, standing, ref))!.below) }))];
     }));
     return [{ id, resource, standing, stages }];
   });

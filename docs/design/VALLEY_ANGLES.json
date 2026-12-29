@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 63 sprites, 3 measured (3 of 274 placements), 0 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 76 sprites, 3 measured (3 of 280 placements), 0 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,12 +11,12 @@
   "placed": 3
  },
  "total": {
-  "sprites": 63,
-  "placed": 274
+  "sprites": 76,
+  "placed": 280
  },
  "by_class": {
   "upright-organic": {
-   "sprites": 21,
+   "sprites": 27,
    "placed": 100
   },
   "figure-or-animal": {
@@ -32,8 +32,8 @@
    "placed": 72
   },
   "upright-solid": {
-   "sprites": 10,
-   "placed": 14
+   "sprites": 17,
+   "placed": 20
   },
   "flat-round": {
    "sprites": 3,
@@ -748,6 +748,111 @@
    "drawn_by": "small-props-r2.json"
   },
   {
+   "sprite": "core/props/oak_stump",
+   "sheet": "content/kit/core/props/oak_stump.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_b",
+   "sheet": "content/kit/core/props/oak_stump_b.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_c",
+   "sheet": "content/kit/core/props/oak_stump_c.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_d",
+   "sheet": "content/kit/core/props/oak_stump_d.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_e",
+   "sheet": "content/kit/core/props/oak_stump_e.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_f",
+   "sheet": "content/kit/core/props/oak_stump_f.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/oak_stump_g",
+   "sheet": "content/kit/core/props/oak_stump_g.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
    "sprite": "core/props/pebbles",
    "sheet": "content/kit/core/props/pebbles.png",
    "kinds": [
@@ -903,10 +1008,9 @@
    "sprite": "core/props/stump",
    "sheet": "content/kit/core/props/stump.png",
    "kinds": [
-    "camp",
-    "node stage"
+    "camp"
    ],
-   "placed": 2,
+   "placed": 1,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -936,7 +1040,7 @@
    "kinds": [
     "node"
    ],
-   "placed": 17,
+   "placed": 3,
    "class": "upright-organic",
    "pitch": null,
    "band": null,
@@ -944,6 +1048,96 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_b",
+   "sheet": "content/kit/core/props/tree_oak_b.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 3,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_c",
+   "sheet": "content/kit/core/props/tree_oak_c.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 3,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_d",
+   "sheet": "content/kit/core/props/tree_oak_d.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_e",
+   "sheet": "content/kit/core/props/tree_oak_e.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 2,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_f",
+   "sheet": "content/kit/core/props/tree_oak_f.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 2,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_g",
+   "sheet": "content/kit/core/props/tree_oak_g.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 3,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "oak-root-kinds.json"
   },
   {
    "sprite": "core/props/young_tree",

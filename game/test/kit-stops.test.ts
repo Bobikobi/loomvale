@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
 import { drawingAt } from '../src/nodedrawing';
 import { beforePiece, behindTrunk, footRow } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
@@ -21,16 +21,17 @@ const whole: Bundle = loadBundle();
 const BAR = 3.5;
 const feet = new Map<string, Foot | undefined>();
 
-function read(ref: string): Foot | undefined {
-  if (!feet.has(ref)) {
+function read(ref: string, lying = false, rise = 0): Foot | undefined {
+  const key = `${ref} ${lying} ${rise}`;
+  if (!feet.has(key)) {
     const info = whole.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
     const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
     const frame = new Uint8Array(info.w * info.h * 4);
     for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
-    feet.set(ref, footOf(frame, info.w, info.h, 4 / info.density));
+    feet.set(key, footOf(frame, info.w, info.h, 4 / info.density, lying, rise));
   }
-  return feet.get(ref);
+  return feet.get(key);
 }
 
 const started = step(whole, newState(whole, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -40,20 +41,25 @@ const FIELD: Open = () => true;
 
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED: readonly string[] = JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted/valley-v1.rests.json'), 'utf8')).feet;
+/** Every node's feet in the drawing it wears on the valley (nodedrawing.ts picks by the neighbours, so a node alone may wear another). */
+const nodeFeet = kitFeetOf({ ...whole, map: { ...whole.map, props: [] } }, read, {}, FOOTED)(s);
 const pieces = [
-  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
+  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, trunk: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, tree: false, discs: kitFeetOf({ ...whole, instances: {}, map: { ...whole.map, props: [p] } }, read, {}, FOOTED)(s) })),
   ...Object.entries(whole.instances).flatMap(([id, i]) => {
     const r = i.kind === 'resource' ? whole.resources[i.source] : undefined;
     if (!r) return [];
-    const b = { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } };
+    const discs = nodeFeet.filter((d) => Math.abs(d.front! - (i.y + 1) * ART_PX) < ART_PX / 2 && Math.abs(d.x - (i.x + 0.5) * ART_PX) < ART_PX / 2);
     // a flat thing (a flower, a tuft) has no foot and stops nobody
-    return kitFeetOf(b, read, {}, FOOTED)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, b }] : [];
+    return discs.length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, trunk: trunkRef(r, drawingAt(whole, id)!, drawingAt(whole, id)!), facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, tree: r.solid === true, discs }] : [];
   }),
 ].map((p) => {
-  const foot = read(p.ref)!;
+  // the foot she meets: an oak on long roots has its first drawing's, the trunk (kit-feet.ts trunkRef)
+  const foot = read(p.trunk)!;
   const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
   const cx = (p.x + p.w / 2) * ART_PX;
-  return { ...p, bottom: (p.y + p.h) * ART_PX - foot.below, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
+  const edge = (p.y + p.h) * ART_PX;
+  // the row it sorts by: its tile's lower edge, a tree to fell by its drawn foot
+  return { ...p, bottom: edge - foot.below, row: p.tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
 /** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
@@ -133,8 +139,7 @@ function passes(p: (typeof pieces)[number], all: readonly { x: number; y: number
 }
 
 describe('a kit piece stops her at its drawn foot', () => {
-  test.each(pieces)('$at', ({ b, bottom, left, right }) => {
-    const discs = kitFeetOf(b, read, {}, FOOTED)(s);
+  test.each(pieces)('$at', ({ discs, bottom, left, right }) => {
     const mid = (left + right) / 2;
     for (const off of [-3, 0, 3]) {
       const south = meet(discs, mid + off, bottom + 90, [0, -1]).y + SOLE_DRAWN - FOOT_TALL - bottom;
@@ -155,9 +160,9 @@ describe('a kit piece stops her at its drawn foot', () => {
   test('at her stop from the south she is drawn before the piece', () => {
     const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
-      const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
+      const { x, y } = meet(p.discs, (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
       const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
-      return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
+      return Math.min(y + SOLE_DRAWN, cap) + 1 > p.row ? [] : [p.at];
     }));
     expect(under).toEqual([]);
   });
@@ -175,9 +180,13 @@ describe('a kit piece stops her at its drawn foot', () => {
 
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
     for (const p of pieces) {
-      const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
-      const front = (p.y + p.h) * ART_PX;
-      const { hem } = read(p.ref)!;
+      const discs = p.discs;
+      // the row the piece sorts by: its tile's lower edge, for a tree to fell its drawn foot
+      const front = p.row;
+      // the drawn edge is the piece's own, roots and all, read from the trunk's row up
+      const own = read(p.ref)!;
+      const { hem } = read(p.ref, false, Math.max(0, read(p.trunk)!.below - own.below))!;
+      const lowest = (p.y + p.h) * ART_PX - own.below;
       const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
       const cx = (p.x + p.w / 2) * ART_PX;
       const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
@@ -188,7 +197,7 @@ describe('a kit piece stops her at its drawn foot', () => {
       // wherever both feet are behind the drawn edge, the cut is over every column of ground they would show through
       for (let x = left + 12; x <= right - 12; x++) {
         const highest = Math.max(...gaps.slice(Math.max(0, Math.floor(x - 12 - left)), Math.ceil(x + 12 - left)));
-        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.bottom - highest : undefined]);
+        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? lowest - highest : undefined]);
       }
       // once one foot is seen beside it on either side, no toe is cut off
       expect([p.at, at(right - 5, y, front - 4), at(left + 5, y, front - 4)]).toEqual([p.at, undefined, undefined]);

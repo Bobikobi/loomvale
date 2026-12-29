@@ -61,7 +61,7 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
 import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
-import { familyOf } from './nodedrawing';
+import { drawingAt, emptyOf, familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -89,6 +89,7 @@ import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, s
 export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
+import { COPY_BEAT_MS, meets, nextCopy, type Sides, type Waits } from './tree-copies';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -304,6 +305,14 @@ export interface PaintedScene {
   tiles?: PaintedTiles;
 }
 
+/** A tree to fell: the drawing it stands in grown, the one it wears now and its stump's, by the kit's own names. */
+interface Tree extends Waits {
+  readonly img: Phaser.GameObjects.Sprite;
+  readonly grown: string;
+  ref: string;
+  readonly stump: string | undefined;
+}
+
 interface WorldShape extends Phaser.Scene {
   /** the rows whose grade the frame goes through now, the day's own evening's (world.ts); absent until it has chosen them */
   readonly gradedRows?: readonly GradedRow[];
@@ -322,6 +331,10 @@ interface WorldShape extends Phaser.Scene {
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
   readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
+  /** the tree the axe works on now (world.ts); absent on a scene without work */
+  felling?(): string | undefined;
+  /** false while the world is still built in slices behind the title (world.ts); absent on a scene that is built in one go */
+  readonly built?: boolean;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the row she is not drawn from, behind a kit piece's ragged foot (world.ts sortPlayer); absent on a scene without kit pieces */
@@ -1935,7 +1948,7 @@ export class PaintedMount {
     });
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
-      this.stepSeats();
+      this.stepKitTrees();
       this.stepContact(this.lastDelta);
       this.stepCircle();
       this.standStep();
@@ -4846,29 +4859,188 @@ export class PaintedMount {
     const set = this.hold.has('nobark') ? undefined : barkSetOf(this.scene.id);
     if (set && !this.bark) this.bark = new PaintedBark(this.world.textures, set, this.hold.has('barkflat') ? 0 : undefined);
     if (this.cutsLoad && !this.cuts) this.cuts = new PaintedCuts(this.world.textures, this.bundle, this.cutsLoad, this.x0, this.y0);
+    const trees = this.lineUpTrees();
+    if (this.bark) this.bark.why = 'load';
     for (const o of this.world.children.list) {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       // the painting's own thing where the land has one, else the kit's in the painting's colours
-      if (!this.cuts?.dress(o)) this.bark?.dress(o);
+      if (!this.cuts?.dress(o) && !trees.has(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
-      if (/props\/(tree_oak|dead_tree|young_tree|sapling|stump)$/.test(family)) this.mistKit.push(o);
+      if (/props\/(tree_oak|dead_tree|young_tree|sapling|(?:oak_)?stump)$/.test(family)) this.mistKit.push(o);
     }
     this.stepSeats(true);
+    if (this.bark) this.bark.why = 'other';
   }
 
-  /** The slow beat: a lift or carry sheet that has arrived gets the ground's stone in it (one a beat), and the kit's oaks and dead trees on stone take their seat once the ground under them can be read (a streamed unit comes late): looked at twice a second. */
-  private stepSeats(now = false): void {
-    if (!now && this.world.time.now - this.seatsAt < 500) return;
+  /** The trees to fell, each waiting for the copy of its own drawing and of its stump (tree-copies.ts); gives their images. */
+  private lineUpTrees(): Set<Phaser.GameObjects.GameObject> {
+    this.trees.clear();
+    this.uncoloured.clear();
+    this.stumps.clear();
+    const images = new Set<Phaser.GameObjects.GameObject>();
+    if (!this.bark) return images;
+    for (const [id, img] of this.world.nodes ?? []) {
+      const inst = this.bundle.instances[id];
+      const r = inst?.kind === 'resource' ? this.bundle.resources[inst.source] : undefined;
+      if (!r || !seatsOnEarth(r.sprite)) continue;
+      const drawing = drawingAt(this.bundle, id) ?? r.sprite;
+      const b = img.getBounds();
+      const tree: Tree = { id, img, x: img.x, y: img.y, box: { l: b.left, t: b.top, r: b.right, b: b.bottom }, grown: drawing, ref: drawing, stump: emptyOf(r, drawing) };
+      images.add(img);
+      this.trees.set(id, tree);
+      if (this.bark.had(drawing, img.x, img.y) !== drawing) this.uncoloured.add(tree);
+      if (tree.stump) this.stumps.add(tree);
+    }
+    return images;
+  }
+
+  /** The view when it looks at a point (world units), as the camera's own bounds hold it. */
+  private viewAt(x: number, y: number): Sides {
+    const cam = this.world.cameras.main;
+    const held = cam.getBounds();
+    const w = cam.width / cam.zoom / 2;
+    const h = cam.height / cam.zoom / 2;
+    const mid = (at: number, half: number, from: number, to: number): number => Math.max(from + half, Math.min(to - half, at));
+    const cx = mid(x, w, held.x, held.right);
+    const cy = mid(y, h, held.y, held.bottom);
+    return { l: cx - w, t: cy - h, r: cx + w, b: cy + h };
+  }
+
+  /** The trees of the first views get their copies during the load, one a slice: what the title shows, and where a new game wakes. */
+  *firstTrees(at: readonly { x: number; y: number }[]): Generator<void> {
+    for (const p of at) {
+      const view = this.viewAt(p.x, p.y);
+      for (const t of [...this.uncoloured]) {
+        if (!meets(t.box, view)) continue;
+        this.copyTree(t, 'load');
+        yield;
+      }
+    }
+  }
+
+  /** A saved game may wake her elsewhere: the trees there get their copies before the waking light, with what a felled one shows now. */
+  wakeTrees(): void {
+    const { x, y } = this.world.player;
+    for (const _ of this.firstTrees([{ x, y }]));
+    this.treeTurned = false;
+  }
+
+  /** The copy of the drawing a tree wears now. */
+  private copyTree(t: Tree, why: 'load' | 'beat' | 'need'): void {
+    const bark = this.bark;
+    this.uncoloured.delete(t);
+    if (!bark) return;
+    bark.why = why;
+    // the picture on the tree may be the state's before (a tree at work keeps its look): then only the copy is made, and the next look at the nodes puts it on
+    if (t.img.active && t.img.texture.key === t.ref) bark.dress(t.img);
+    else bark.skin(t.ref, t.x, t.y);
+    bark.why = 'other';
+  }
+
+  /** One of the copies a tree's stump needs: its colours, then its seat on stone. False when there is none to make now. */
+  private copyStump(t: Tree): boolean {
+    const bark = this.bark;
+    const done = (): false => {
+      this.stumps.delete(t);
+      return false;
+    };
+    if (!bark || !t.stump) return done();
+    const key = bark.had(t.stump, t.x, t.y);
+    bark.why = 'beat';
+    try {
+      // a drawing that gives no copy keeps the kit's own colours and is not asked again
+      if (key === undefined) return bark.skin(t.stump, t.x, t.y) !== t.stump || done();
+      const stone = this.onStone(t.x, t.y);
+      if (stone === undefined) return false; // the ground there has not come: asked again
+      if (!stone || this.seated.has(`stone:${key}`)) return done();
+      return this.stoneSkin(key, t.x, t.y) !== undefined || done();
+    } finally {
+      bark.why = 'other';
+    }
+  }
+
+  /** One frame of the line of copies (tree-copies.ts), after the seats' beat: `worked` says that one made a picture in this frame, and the line makes none beside it. */
+  private stepTrees(worked: boolean): void {
+    // frames pass while the world is built, and nothing of it is shown yet: the load gives the first trees theirs (firstTrees)
+    if (this.world.built === false || worked || (this.uncoloured.size === 0 && this.stumps.size === 0)) return;
+    const w = this.world;
+    const now = w.time.now;
+    const beat = now - this.copyAt >= COPY_BEAT_MS;
+    const felling = w.felling?.();
+    if (!beat && this.uncoloured.size === 0 && felling === undefined) return;
+    const v = w.cameras.main.worldView;
+    const at = this.herSpot();
+    // a stump that waits only for its ground does not hold the ones behind it
+    const stumps = new Set(this.stumps);
+    for (;;) {
+      const next = nextCopy({ standing: this.uncoloured, stumps, felling, view: { l: v.x, t: v.y, r: v.right, b: v.bottom }, x: at.x, y: at.y, beat });
+      if (!next) break;
+      if (!next.stump) {
+        this.copyTree(next.of, next.need ? 'need' : 'beat');
+        break;
+      }
+      if (this.copyStump(next.of)) break;
+      stumps.delete(next.of);
+    }
+    if (beat) this.copyAt = now;
+  }
+
+  /** Where she stands, or before a game where a new one wakes her (world units). */
+  private herSpot(): { x: number; y: number } {
+    if (this.session) return this.world.player;
+    const { x, y } = this.bundle.map.spawn;
+    return { x: x * T, y: y * T };
+  }
+
+  /**
+   * The key a node is drawn from (world.ts refreshNodes): `skinOf`, but for a tree to fell nothing is made here. One without its copy keeps the kit's own picture until its turn, off the screen,
+   * and the frame in which it falls makes no picture. A sapling or a young tree that comes up on the screen is made at once, as every other piece is.
+   */
+  nodeSkin(id: string, ref: string, x: number, y: number): string {
+    const t = this.trees.get(id);
+    if (!t || !this.bark) return this.skinOf(ref, x, y);
+    if (t.ref !== ref) {
+      t.ref = ref;
+      this.uncoloured.delete(t);
+      this.treeTurned = true;
+    }
+    const key = this.bark.had(ref, x, y);
+    if (key !== undefined) return (this.onStone(x, y) === true && this.seated.get(`stone:${key}`)?.key) || key;
+    const v = this.world.cameras.main.worldView;
+    if (ref !== t.grown && ref !== t.stump && meets(t.box, { l: v.x, t: v.y, r: v.right, b: v.bottom })) return this.skinOf(ref, x, y);
+    this.uncoloured.add(t);
+    return ref;
+  }
+
+  /** The slow beat: a lift or carry sheet that has arrived gets the ground's stone in it (one a beat), and the kit's oaks and dead trees on stone take their seat once the ground under them can be read (a streamed unit comes late): looked at twice a second. True when it made a picture. */
+  private stepSeats(now = false): boolean {
+    if (!now && this.world.time.now - this.seatsAt < 500) return false;
     this.seatsAt = this.world.time.now;
-    this.bark?.stepCarried(this.world.player.texture.key);
-    // one new shade picture a beat, so a land with several drawings in view never bakes them all in one frame; a tree whose picture is there already is seated at once
+    const carried = this.bark?.stepCarried(this.world.player.texture.key) ?? false;
+    // one new shade picture a beat, the nearest tree's first, so a land with several drawings in view never bakes them all in one frame; a tree whose picture is there already is seated at once
     let mayBake = true;
-    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key)) && this.seatOnStone(o, mayBake)) mayBake = false;
+    const at = this.herSpot();
+    this.kitTrees.sort((a, b) => (a.x - at.x) ** 2 + (a.y - at.y) ** 2 - (b.x - at.x) ** 2 - (b.y - at.y) ** 2);
+    for (const o of this.kitTrees) {
+      if (!o.active || !seatsOnStone(familyOf(this.bundle, o.texture.key))) continue;
+      if (this.bark && this.bark.had(o.texture.key, o.x, o.y) === undefined) continue; // its colours come first
+      if (this.seatOnStone(o, mayBake)) mayBake = false;
+    }
+    return carried || !mayBake;
+  }
+
+  /** One frame of the kit's trees. The frame in which one is felled carries the fall and the stump's turn: no picture is made in it. */
+  private stepKitTrees(): void {
+    if (this.treeTurned) {
+      this.treeTurned = false;
+      return;
+    }
+    this.stepTrees(this.stepSeats());
   }
 
   /**
@@ -4882,6 +5054,7 @@ export class PaintedMount {
     const nk = `stone:${plain}`;
     const had = this.seated.get(nk);
     if (had) return had;
+    const t0 = performance.now();
     const textures = this.world.textures;
     const frame = textures.get(plain).get('__BASE');
     const img = frame?.source.image as CanvasImageSource | undefined;
@@ -4905,6 +5078,7 @@ export class PaintedMount {
     if (sprites[plain] && !sprites[nk]) sprites[nk] = sprites[plain];
     const made = { key: nk, from: band.top, open: faded };
     this.seated.set(nk, made);
+    this.bark?.count(nk, performance.now() - t0);
     return made;
   }
 
@@ -7414,6 +7588,13 @@ export class PaintedMount {
   private readonly rootTop = new Map<string, number>();
   private readonly kitTrees: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   private seatsAt = 0;
+  /** the trees to fell, by instance id; those whose drawing has no copy yet, and those whose stump has not all of its own */
+  private readonly trees = new Map<string, Tree>();
+  private readonly uncoloured = new Set<Tree>();
+  private readonly stumps = new Set<Tree>();
+  private copyAt = 0;
+  /** a tree changed its drawing in this frame */
+  private treeTurned = false;
   /** the stone-seated copies made so far, by key */
   private readonly seated = new Map<string, { key: string; from: number; open: number[] }>();
 

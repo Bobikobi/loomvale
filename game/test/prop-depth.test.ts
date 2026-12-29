@@ -87,11 +87,12 @@ test('the scene lays every prop a body can cross at that depth, by the name it r
   expect(laid.map((d, i) => `${crossed[i]?.sprite} ${crossed[i]?.x},${crossed[i]?.y}: ${d}`)).toEqual(crossed.map((p) => `${p.sprite} ${p.x},${p.y}: ${depthOf(p)}`));
 });
 
-test('a picked node and every stage of its way back stand, so they sort by their foot row too', () => {
+test('a picked node and every stage of its way back stand, so they sort by their foot row too, a tree to fell by the foot it is drawn on', () => {
   const kinds = Object.entries(bundle.resources).filter(([, r]) => !r.hours);
   /** each kind's stages, by the share of its way back still to go: just gathered, half way, all but there, ready */
   const cases = kinds.flatMap(([id, r]) => [1, 0.5, 0.01, 0].map((share) => ({ id: `${id}#${share}`, source: id, left: Math.ceil(r.respawn_ms * share) })));
   const FOOT = 160;
+  const BELOW = 2.75;
   const depths = new Map<string, number>();
   const node = (id: string): unknown => {
     const self: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depths.set(id, d); return self; } : k === 'y' ? FOOT : k === 'x' ? 0 : k === 'scaleX' || k === 'scaleY' ? 1 : k === 'getData' ? () => 1 : k === 'texture' ? { key: '' } : () => self) });
@@ -101,10 +102,13 @@ test('a picked node and every stage of its way back stand, so they sort by their
     b: { ...bundle, instances: Object.fromEntries(cases.map((c) => [c.id, { kind: 'resource', source: c.source, x: 0, y: 9 }])) },
     session: { pos: [0, 0], tick: 0, state: { ...newState(bundle, 1), nodes: Object.fromEntries(cases.map((c) => [c.id, { readyAt: c.left }])) } },
     nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), ready: () => false,
+    kitBelow: new Map(Object.keys(bundle.sprites).map((ref) => [ref, BELOW])),
   });
   (scene as unknown as { refreshNodes(): void }).refreshNodes();
   expect(cases.length).toBeGreaterThan(20);
-  expect([...depths].filter(([, d]) => d !== FOOT)).toEqual([]);
+  const solid = new Set(cases.filter((c) => bundle.resources[c.source]!.solid).map((c) => c.id));
+  expect(solid.size).toBeGreaterThan(0);
+  expect([...depths].filter(([id, d]) => d !== (solid.has(id) ? FOOT - BELOW : FOOT))).toEqual([]);
   expect(depths.size).toBe(cases.length);
 });
 
