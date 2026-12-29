@@ -3,8 +3,8 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { FIRE_FILE, FIRE_TOP, FIRE_VOICES, FIRE_WAIT, FireFile, FireSound, ROOM_RUMBLE } from '../../src/audio/fire';
-import { FIRE_GRAIN, FIRE_RATE } from '../../src/audio/fire-cuts';
+import { FIRE_FILE, FIRE_TOP, FIRE_VOICES, FIRE_WAIT, FireFile, FireSound, ROAR_JOIN, ROAR_TAKE, ROOM_RUMBLE } from '../../src/audio/fire';
+import { FIRE_RATE, FIRE_ROAR, ROAR_PACE } from '../../src/audio/fire-cuts';
 import { FireSparks, type SparkFire } from '../../src/fire-sparks';
 import { hissBuffers, RainHiss } from '../../src/audio/rain-hiss';
 
@@ -195,52 +195,59 @@ describe('a fire', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  test('recorded grains overlap, fade to zero, and keep their pitch and look-ahead bounded', async () => {
+  test('the roar is long takes of the recording laid one into the next, never one place twice running', async () => {
     const { context, bus, fire } = await burning();
-    const offsets = new Map<number, number>();
-    let overlapping = 0;
-    for (let frame = 0; frame < 500; frame++) {
+    const life = (take: FakeSource) => take.started!.seconds! / take.playbackRate.value;
+    for (let frame = 0; frame < 6000; frame++) {
       context.currentTime = 20 + frame * 0.05;
-      const now = context.currentTime;
-      for (const grain of context.sources) {
-        const { at, seconds } = grain.started!;
-        if (at + seconds! / grain.playbackRate.value <= now) grain.end();
-      }
-      const before = context.sources.length;
+      for (const take of context.sources) if (take.started!.at + life(take) <= context.currentTime) take.end();
       fire.set(0.5, -0.4);
-      for (const grain of context.sources.slice(before)) {
-        const { at, offset, seconds } = grain.started!;
-        const pitch = grain.playbackRate.value;
-        expect(at - now).toBeLessThanOrEqual(0.076);
-        expect(at).toBeGreaterThanOrEqual(now);
-        expect(pitch).toBeGreaterThanOrEqual(0.96);
-        expect(pitch).toBeLessThanOrEqual(1.04);
-        const duration = seconds! / pitch;
-        expect(duration).toBeGreaterThanOrEqual(0.080 - 1e-8);
-        expect(duration).toBeLessThanOrEqual(0.300 + 1e-8);
-        expect(FIRE_GRAIN.some(([from, length]) =>
-          offset >= from / FIRE_RATE && offset + seconds! <= (from + length) / FIRE_RATE)).toBe(true);
-        expect(at - (offsets.get(offset) ?? -Infinity)).toBeGreaterThanOrEqual(10);
-        offsets.set(offset, at);
-        const level = grain.outputs[0] as FakeGain;
-        expect(level.gain.envelope[0]).toEqual({ value: 0, at });
-        expect(level.gain.envelope.at(-1)).toEqual({ value: 0, at: at + duration });
-        expect(grain.loop).toBe(false);
-        if (context.sources.some((other) => other !== grain && other.started!.at < at &&
-          other.started!.at + other.started!.seconds! / other.playbackRate.value > at)) overlapping++;
-      }
     }
-    expect(offsets.size).toBeGreaterThan(100);
-    expect(overlapping).toBeGreaterThan(100);
-    const [gain] = context.gains;
-    const [tone] = context.filters;
+    const takes = context.sources;
+    // five minutes, a take every 2.5 to 5.5 s
+    expect(takes.length).toBeGreaterThan(50);
+    expect(takes.length).toBeLessThan(120);
+    const starts = takes.map((take) => take.started!.offset / ROAR_PACE);
+    takes.forEach((take, i) => {
+      const { at, offset, seconds } = take.started!;
+      expect(take.playbackRate.value).toBe(ROAR_PACE);
+      expect(life(take)).toBeGreaterThanOrEqual(ROAR_TAKE[0] - 1e-8);
+      expect(life(take)).toBeLessThanOrEqual(ROAR_TAKE[1] + 1e-8);
+      expect(offset).toBeGreaterThanOrEqual(FIRE_ROAR[0] / FIRE_RATE);
+      expect(offset + seconds!).toBeLessThanOrEqual((FIRE_ROAR[0] + FIRE_ROAR[1]) / FIRE_RATE + 1e-8);
+      expect(take.loop).toBe(false);
+      if (i === 0) return;
+      const before = takes[i - 1]!;
+      expect(before.started!.at + life(before) - at).toBeCloseTo(ROAR_JOIN, 6);
+      expect(Math.abs(starts[i]! - starts[i - 1]!)).toBeGreaterThanOrEqual(5);
+    });
+    // the fades of a join are of equal power: the squares of the two add up to one
+    const [one, two] = context.gains.filter((gain) => gain.gain.envelope.length > 0).map((gain) => gain.gain.envelope);
+    const at = (envelope: FakeParam['envelope'], time: number) => {
+      const next = envelope.findIndex((point) => point.at >= time - 1e-9);
+      const [a, b] = [envelope[Math.max(0, next - 1)]!, envelope[next]!];
+      return b.at === a.at ? b.value : a.value + (b.value - a.value) * (time - a.at) / (b.at - a.at);
+    };
+    for (let share = 0; share <= 1; share += 0.05) {
+      const time = two![0]!.at + share * ROAR_JOIN;
+      expect(at(one!, time) ** 2 + at(two!, time) ** 2).toBeCloseTo(1, 1);
+    }
+    const tone = context.filters[0]!.node;
     const [pan] = context.panners;
-    expect([gain!.outputs, tone!.node.outputs, pan!.outputs]).toEqual([[tone!.node], [pan], [bus]]);
-    expect(tone!.frequency.value).toBe(context.sampleRate / 2);
+    const [gain, roar] = context.gains.filter((node) => node.outputs[0] === tone);
+    expect([tone.outputs, pan!.outputs]).toEqual([[pan], [bus]]);
+    expect(context.filters[0]!.frequency.value).toBe(context.sampleRate / 2);
     expect(gain!.gain.targets.at(-1)!.value).toBeCloseTo(0.5 * FIRE_TOP);
     fire.set(1, 2);
     expect(gain!.gain.targets.at(-1)!.value).toBeCloseTo(FIRE_TOP);
     expect(pan!.pan.targets.at(-1)!.value).toBe(1);
+    // the roar goes by the flame's heat, over about a second
+    const heard = (heat: number) => {
+      fire.set(1, 0, undefined, { strength: 1, wind: 0, rain: 0, heat });
+      return roar!.gain.targets.at(-1)!;
+    };
+    expect(heard(1).value).toBeGreaterThan(1.5 * heard(0).value);
+    expect(heard(1).constant).toBe(1);
   });
 
   test('behind iron it loses its highs', async () => {
@@ -318,7 +325,8 @@ describe('a fire', () => {
     const pop = { kind: 'pop', gain: 1, sparks: 9 } as const;
     const firstCut = context.sources.length;
     for (let i = 0; i < 20; i++) (i % 2 ? fire : room).crack(pop);
-    expect(context.sources).toHaveLength(FIRE_VOICES);
+    // four of the twelve are kept for the roar and its joins, so no crack can stop it
+    expect(context.sources).toHaveLength(firstCut + FIRE_VOICES - 4);
     const cuts = context.sources.slice(firstCut);
     cuts.forEach((cut, i) => { if (i) expect(cut.started!.offset).not.toBe(cuts[i - 1]!.started!.offset); });
     fire.set(1, 0, undefined, { strength: 0, wind: 0, rain: 0, stage: 'out' });

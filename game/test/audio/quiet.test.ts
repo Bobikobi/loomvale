@@ -1,6 +1,8 @@
 /** Nothing lies under the sounds (the owner, 26.12): the game's own sound code is rendered, and the samples are asked for a steady tone and, in a room at rest, for anything at all. */
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { FireCracks, HEARTH_AIR } from '../../src/fire-cracks';
 import { BED_IDS } from '../../src/audio/beds';
 import { DISTANCES } from '../../src/audio/distance';
 import { type NatureFrame, OWL_CALLS } from '../../src/audio/nature-schedule';
@@ -28,11 +30,12 @@ async function game() {
   let x = 7;
   vi.spyOn(Math, 'random').mockImplementation(() => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296);
   const context = new Offline(RATE);
-  // the fire's file: a stand-in as loud as the real one, so a fire that comes through a wall is heard
+  // every file is the fire's own sheet: its roar and its cracks lie at their real levels, so a fire that comes through a wall is heard
+  const sheet = readFileSync(new URL('../../public/sounds/fire-synced.wav', import.meta.url));
   Object.assign(context, { decodeAudioData: () => {
-    const file = context.createBuffer(1, RATE * 40, RATE);
+    const file = context.createBuffer(1, (sheet.length - 44) / 2, 44_100);
     const samples = file.getChannelData(0);
-    for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() - 0.5) * 0.3;
+    for (let i = 0; i < samples.length; i += 1) samples[i] = sheet.readInt16LE(44 + i * 2) / 32768;
     return Promise.resolve(file);
   } });
   vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
@@ -176,9 +179,16 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   expect(inside).toBeLessThan(open - 4);
   for (let s = 0; s < 10; s += 1) { sound.hearth(0.9); hear(1); }
   await fileComes();
-  const fireInside = () => sound.hearth(0.9);
+  // as the room plays it (room-sound.ts): the roar under it is low, its cracks are what is heard
+  const cracks = new FireCracks(124);
+  let now = 0;
+  const fireInside = () => {
+    sound.hearth(0.9);
+    const event = cracks.step(now += 128_000 / RATE, HEARTH_AIR);
+    if (event) sound.fireCrack('hearth', event);
+  };
   fireInside();
-  expect(loudest(hear(3, fireInside), RATE)).toBeGreaterThan(-45);
+  expect(loudest(hear(15, fireInside), RATE)).toBeGreaterThan(-55);
 });
 
 test('the renderer agrees with what Web Audio promises: a sine at half gain, a filter and a ramp', () => {

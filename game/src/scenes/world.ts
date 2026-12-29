@@ -5903,6 +5903,7 @@ export class WorldScene extends Phaser.Scene {
       this.lastCrackle = outdoor;
       this.lastCampCrackle = campSource;
       const campAir = campSource && this.fireAir(campSource, rain, true);
+      if (campAir) campAir.heat = this.ringFires.get(camp!)?.life?.heat;
       const air = outdoor && this.fireAir(outdoor, rain, true, id, fire, fire ? 1 : 0.65);
       sound.fires(
         { ...this.heardCamp, level: campAir ? this.heardCamp.level : 0, air: campAir },
@@ -5993,6 +5994,7 @@ export class WorldScene extends Phaser.Scene {
     air.rain = sheltered ? 0 : rain;
     air.sheltered = sheltered;
     air.stage = fire?.stage ?? 'full';
+    air.heat = fire?.life?.heat;
     if (fire && id !== undefined) {
       const state = shownOf(s);
       const burn = fireOf(state, id);

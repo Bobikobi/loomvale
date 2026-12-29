@@ -1,15 +1,11 @@
 Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
 
 fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
-fire-synced.wav: quiet takes, ticks, snaps and pops cut from fire.mp3 above, CC0 1.0.
+fire-synced.wav: a low roar, ticks, snaps and pops cut from fire.mp3 above, CC0 1.0.
   Times below are seconds in the decoded mono 44.1 kHz file, in cut-sheet order.
-  Grains are faded in playback. Events have 0.5 ms fade in and 17 ms fade out.
-  Quiet takes (20):
-    1.360000–1.710000, 3.280000–3.630000, 4.200000–4.550000, 8.640000–8.990000
-    10.840000–11.190000, 13.360000–13.710000, 15.280000–15.630000, 15.840000–16.190000
-    18.200000–18.550000, 18.600000–18.950000, 19.080000–19.430000, 19.960000–20.310000
-    21.640000–21.990000, 22.280000–22.630000, 24.440000–24.790000, 25.120000–25.470000
-    26.600000–26.950000, 27.560000–27.910000, 28.720000–29.070000, 31.160000–31.510000
+  The roar is faded in playback. Events have 0.5 ms fade in and 17 ms fade out.
+  Roar (1), 30 to 450 Hz alone, every tenth sample, its level raised 2.80 times:
+    0.250000–32.250000
   Ticks (25):
     29.865556–29.907551, 14.001293–14.043288, 10.352404–10.394399, 4.903379–4.945374
     11.834762–11.876757, 33.274059–33.316054, 7.153469–7.195465, 25.747959–25.789955

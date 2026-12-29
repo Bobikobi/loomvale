@@ -5,6 +5,8 @@ export interface FireAir {
   strength: number;
   wind: number;
   rain: number;
+  /** The flame's own heat now, 0..1, half at rest: only the roar goes by it. */
+  heat?: number;
   stage?: FireStage;
   sheltered?: boolean;
   sinceLit?: number;
@@ -25,8 +27,8 @@ const STAGES = {
   full: [1, 1, 1],
 } as const;
 
-/** The fire's event rate (per second), size mix, crack level and recorded breath. */
-export function fireVoice({ strength, wind, rain, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir) {
+/** The fire's event rate (per second), size mix, crack level and the roar's. */
+export function fireVoice({ strength, wind, rain, heat = 0.5, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir) {
   const [pace, size, breath] = STAGES[stage];
   const gust = sheltered ? 0 : Math.min(1, Math.abs(wind) / 2.5);
   const wet = sheltered ? 0 : Math.max(0, Math.min(1, rain));
@@ -39,7 +41,7 @@ export function fireVoice({ strength, wind, rain, stage = 'full', sheltered, sin
     pop: size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh),
     snap: size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh),
     gain: Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter,
-    breath: breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh),
+    breath: breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat),
   };
 }
 

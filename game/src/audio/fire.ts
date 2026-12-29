@@ -1,11 +1,22 @@
 import { fireVoice, type FireAir, type FireCrack } from '../fire-cracks';
-import { FIRE_GRAIN, FIRE_POP, FIRE_RATE, FIRE_SNAP, FIRE_TICK } from './fire-cuts';
+import { FIRE_POP, FIRE_RATE, FIRE_ROAR, FIRE_SNAP, FIRE_TICK, ROAR_PACE } from './fire-cuts';
 
 export const FIRE_FILE = 'sounds/fire-synced.wav';
 export const FIRE_VOICES = 12;
-const GRAIN_VOICES = 7;
-const LOOK_AHEAD = 0.075;
-const BREATH_LEVEL = 1.21;
+/** Two fires, each with a join under way. The cracks have the rest: a cut under 84 ms, at most one in 17 ms, needs five. */
+const ROAR_VOICES = 4;
+/** The roar is long takes laid one into the next, s: no short piece, so nothing in it beats. */
+export const ROAR_TAKE = [4, 7] as const;
+export const ROAR_JOIN = 1.5;
+const ROAR_AHEAD = 0.5;
+/** A take starts at least this far from the two before it, s of the recording. */
+const ROAR_APART = 5;
+/** Set by the balance of the recording itself: its roar stands 19 dB over its crackle. */
+const ROAR_LEVEL = 0.09;
+/** The roar follows the flame's heat, the wood and the wind this slowly, s. */
+const ROAR_GLIDE = 1;
+/** An equal-power fade in straight pieces. */
+const FADE = Array.from({ length: 6 }, (_, i) => Math.sin(((i + 1) / 6) * Math.PI / 2));
 const CUTS = { tick: FIRE_TICK, snap: FIRE_SNAP, pop: FIRE_POP } as const;
 const CUT_LEVEL = { tick: 0.36, snap: 0.62, pop: 0.86 } as const;
 export const CALM_FIRE: FireAir = { strength: 1, wind: 0, rain: 0 };
@@ -32,7 +43,7 @@ interface Take {
   source: AudioBufferSourceNode;
   level: GainNode;
   destination: AudioNode;
-  grain: boolean;
+  roar: boolean;
   endsAt: number;
 }
 
@@ -45,7 +56,7 @@ export class FireFile {
   private lastCut = -1;
   private lastKind?: FireCrack['kind'];
   private readonly voices = new Set<Take>();
-  private readonly recentGrains = new Map<number, number>();
+  private readonly roarStarts = [-Infinity, -Infinity];
 
   constructor(private readonly context: BaseAudioContext, private readonly fetcher: typeof fetch = (input, init) => fetch(input, init)) {}
 
@@ -61,7 +72,7 @@ export class FireFile {
   }
 
   crack(event: FireCrack, destination: AudioNode, draw: () => number): void {
-    if (!this.ready() || this.voices.size >= FIRE_VOICES) return;
+    if (!this.ready() || this.sounding(false) >= FIRE_VOICES - ROAR_VOICES) return;
     const cuts = CUTS[event.kind];
     const last = this.lastKind === event.kind ? this.lastCut : -1;
     const pick = Math.floor(draw() * (cuts.length - Number(last >= 0)));
@@ -73,29 +84,18 @@ export class FireFile {
     this.lastCut = cut;
   }
 
-  grain(at: number, seconds: number, pitch: number, gain: number, destination: AudioNode, draw: () => number): void {
-    if (!this.ready() || this.voices.size >= FIRE_VOICES) return;
-    let grains = 0;
-    for (const take of this.voices) if (take.grain) grains++;
-    if (grains >= GRAIN_VOICES) return;
-
-    for (const [from, began] of this.recentGrains) {
-      if (at - began < 10) break;
-      this.recentGrains.delete(from);
-    }
-    const [start, frames] = FIRE_GRAIN[Math.floor(draw() * FIRE_GRAIN.length)]!;
-    const earliest = Math.ceil(start * 1000 / FIRE_RATE);
-    const latest = Math.floor((start + frames) * 1000 / FIRE_RATE - seconds * pitch * 1000);
-    const span = latest - earliest + 1;
-    let offset = Math.floor(draw() * span);
-    // Keep even the same millisecond of a take from coming around again within ten seconds.
-    for (let i = 0; i < span; i++, offset = (offset + 1) % span) {
-      const from = earliest + offset;
-      if (this.recentGrains.has(from)) continue;
-      this.recentGrains.set(from, at);
-      this.play(destination, at, from / 1000, seconds * pitch, pitch, gain, true);
-      return;
-    }
+  /** Lays one long take of the roar from `at`; gives back when the next one joins it. */
+  roar(at: number, destination: AudioNode, draw: () => number): number | undefined {
+    if (!this.ready() || this.sounding(true) >= ROAR_VOICES) return;
+    const [first, frames] = FIRE_ROAR;
+    const seconds = ROAR_TAKE[0] + draw() * (ROAR_TAKE[1] - ROAR_TAKE[0]);
+    const room = frames / FIRE_RATE / ROAR_PACE - seconds;
+    let from = draw() * room;
+    for (let i = 0; i < 12 && this.roarStarts.some((start) => Math.abs(start - from) < ROAR_APART); i++) from = draw() * room;
+    this.roarStarts.shift();
+    this.roarStarts.push(from);
+    this.play(destination, at, first / FIRE_RATE + from * ROAR_PACE, seconds * ROAR_PACE, ROAR_PACE, 1, true);
+    return at + seconds - ROAR_JOIN;
   }
 
   stop(destination: AudioNode): void {
@@ -106,6 +106,12 @@ export class FireFile {
     }
   }
 
+  private sounding(roar: boolean): number {
+    let count = 0;
+    for (const take of this.voices) if (take.roar === roar) count++;
+    return count;
+  }
+
   private ready(): boolean {
     if (!this.buffer || this.context.state !== 'running' || globalThis.document?.hidden) return false;
     const now = this.context.currentTime;
@@ -113,20 +119,26 @@ export class FireFile {
     return true;
   }
 
-  private play(destination: AudioNode, at: number, from: number, duration: number, pitch: number, gain: number, grain: boolean): void {
+  private play(destination: AudioNode, at: number, from: number, duration: number, pitch: number, gain: number, roar: boolean): void {
     const source = this.context.createBufferSource();
     const level = this.context.createGain();
     source.buffer = this.buffer;
     source.playbackRate.value = pitch;
     const seconds = duration / pitch;
-    const fade = grain ? seconds * 0.42 : 0.0005;
     level.gain.value = 0;
     level.gain.setValueAtTime(0, at);
-    level.gain.linearRampToValueAtTime(gain, at + fade);
-    level.gain.setValueAtTime(gain, at + seconds - fade);
+    if (roar) {
+      const step = ROAR_JOIN / FADE.length;
+      FADE.forEach((share, i) => level.gain.linearRampToValueAtTime(gain * share, at + (i + 1) * step));
+      level.gain.setValueAtTime(gain, at + seconds - ROAR_JOIN);
+      for (let i = FADE.length - 2; i >= 0; i--) level.gain.linearRampToValueAtTime(gain * FADE[i]!, at + seconds - (i + 1) * step);
+    } else {
+      level.gain.linearRampToValueAtTime(gain, at + 0.0005);
+      level.gain.setValueAtTime(gain, at + seconds - 0.0005);
+    }
     level.gain.linearRampToValueAtTime(0, at + seconds);
     source.connect(level).connect(destination);
-    const take = { source, level, destination, grain, endsAt: at + seconds };
+    const take = { source, level, destination, roar, endsAt: at + seconds };
     this.voices.add(take);
     source.onended = () => this.release(take);
     source.start(at, from, duration);
@@ -148,6 +160,7 @@ export class FireFile {
 
 interface Voice {
   gain: GainNode;
+  roar: GainNode;
   pan: StereoPannerNode;
   tone: BiquadFilterNode;
   filters: BiquadFilterNode[];
@@ -156,7 +169,7 @@ interface Voice {
 
 export class FireSound {
   private voice: Voice | null = null;
-  private nextGrain = 0;
+  private nextRoar = 0;
   private id?: string;
 
   constructor(
@@ -167,7 +180,7 @@ export class FireSound {
     private readonly rumble?: number,
   ) {}
 
-  /** Refresh while heard. Keep only the next few milliseconds of breath on the audio clock. */
+  /** Refresh while heard. The roar's next take is laid half a second before it joins. */
   set(level: number, pan = 0, cutoff?: number, air = CALM_FIRE, id?: string): void {
     if (id !== this.id) {
       this.silence();
@@ -187,13 +200,9 @@ export class FireSound {
     voice.gain.gain.setTargetAtTime(Math.min(1, level) * FIRE_TOP, now, now < voice.rising ? RISE : GLIDE);
     voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, GLIDE);
 
-    const { breath } = fireVoice(air);
-    this.nextGrain = Math.max(now, this.nextGrain);
-    while (this.nextGrain <= now + LOOK_AHEAD) {
-      const seconds = 0.080 + this.draw() * 0.220;
-      const pitch = 0.96 + this.draw() * 0.08;
-      this.file.grain(this.nextGrain, seconds, pitch, breath * BREATH_LEVEL, voice.gain, this.draw);
-      this.nextGrain += seconds * (0.46 + this.draw() * 0.16);
+    voice.roar.gain.setTargetAtTime(Math.min(1, level) * FIRE_TOP * fireVoice(air).breath * ROAR_LEVEL, now, ROAR_GLIDE);
+    if (this.nextRoar <= now + ROAR_AHEAD) {
+      this.nextRoar = this.file.roar(Math.max(now, this.nextRoar), voice.roar, this.draw) ?? this.nextRoar;
     }
   }
 
@@ -205,8 +214,10 @@ export class FireSound {
     const { voice } = this;
     if (!voice) return;
     this.voice = null;
-    this.nextGrain = 0;
+    this.nextRoar = 0;
     this.file.stop(voice.gain);
+    this.file.stop(voice.roar);
+    voice.roar.disconnect();
     voice.gain.disconnect();
     for (const filter of voice.filters) filter.disconnect();
     voice.pan.disconnect();
@@ -228,10 +239,14 @@ export class FireSound {
     tone.type = 'lowpass';
     tone.frequency.value = cutoff ?? this.context.sampleRate / 2;
     filters.push(tone);
+    // the roar has a level of its own, slower than the cracks': it goes by the flame's heat, not by its flicker
+    const roar = this.context.createGain();
+    roar.gain.value = 0;
+    roar.connect(filters[0]!);
     let end: AudioNode = gain;
     for (const node of filters) end = end.connect(node);
     end.connect(pan).connect(this.destination);
-    const voice = { gain, pan, tone, filters, rising: now + 3 * RISE };
+    const voice = { gain, roar, pan, tone, filters, rising: now + 3 * RISE };
     this.voice = voice;
     return voice;
   }
