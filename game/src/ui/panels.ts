@@ -51,7 +51,7 @@ import type { SignInfo } from '../scenes/world';
 import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
 import { shownOf, type ActResult, type GameSession } from '../session-surface';
-import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
+import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
@@ -732,9 +732,9 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   if (item.tool) {
     const uses = item.tool.uses;
     const left = uses === undefined ? 'It lasts.' : `${uses - (shownOf(s).player.wear[id] ?? 0)} uses left.`;
-    const speedBonus = item.tool.tier > 1 ? ` (+${15 * (item.tool.tier - 1)}% gathering speed)` : '';
+    const pace = toolPace(b, shownOf(s), id);
     // the tier is in the head with the class; the check keeps a tool's tier the tier of its "tool"
-    facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}${speedBonus}. ${left}`);
+    facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}. ${pace ? `${pace}. ` : ''}${left}`);
   }
   // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
   if (s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
@@ -935,7 +935,7 @@ export function openShop(ui: UI, npcId: string): void {
           'div',
           { class: 'grow' },
           itemTitle(it?.rarity, it?.name ?? o.item),
-          h('div', { class: 'muted' }, itemBenefit(b, o.item)),
+          h('div', { class: 'muted' }, itemBenefit(b, st, o.item)),
           opens.length ? h('div', { class: 'muted', 'data-opens': '' }, `Opens: ${opens.join(', ')}`) : null,
           known ? h('div', { class: 'muted', 'data-known': '' }, 'You know this recipe.') : null,
         ),
