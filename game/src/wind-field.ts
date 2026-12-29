@@ -453,7 +453,7 @@ export const WIND_GLSL = `
 uniform highp sampler2D uWindField;
 uniform highp vec4 uWindBox;
 vec2 windTexel(vec2 cell) {
-  vec4 p = texelFetch(uWindField, ivec2(cell), 0) * 255.0;
+  vec4 p = texture2D(uWindField, (cell + 0.5) / ${WIND_TEXTURE_SIDE}.0) * 255.0;
   return (vec2(dot(p.rg, vec2(256.0, 1.0)), dot(p.ba, vec2(256.0, 1.0))) - ${PACK_ZERO}.0) / ${PACK_SCALE}.0;
 }
 vec2 windAt(vec2 artPx) {
