@@ -82,6 +82,7 @@ export class LightningClock {
   private tick: number | undefined;
   private upcoming: ThunderStrike | undefined;
   private active: ActiveStrike | undefined;
+  private planned: readonly ThunderStrike[] | undefined;
   private flashAfter = -Infinity;
   /** how many thunders have come so far, heard or muted: whoever stands outside answers one when this grows */
   rolls = 0;
@@ -93,22 +94,28 @@ export class LightningClock {
   reset(): void {
     this.tick = undefined;
     this.upcoming = this.active = undefined;
+    this.planned = undefined;
   }
 
   /** This frame's light, and the strike that falls in it: its sound is laid ahead from here (audio/thunder.ts), to arrive when `rolls` grows. `cut`: the clock jumped away from a strike under way, whose thunder must not come. */
-  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean): { lift: number; struck?: ThunderStrike; rolled?: ThunderStrike; cut?: boolean } {
+  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean, strikes?: readonly ThunderStrike[]): { lift: number; struck?: ThunderStrike; rolled?: ThunderStrike; cut?: boolean } {
     const previous = this.tick;
     const continuous = this.seed === seed && previous !== undefined && tick >= previous && tick - previous <= MAX_CONTINUOUS_STEP_MS;
     const cut = (!continuous && this.active !== undefined) || undefined;
     if (!continuous) this.reset();
     this.seed = seed;
     this.tick = tick;
-    this.upcoming ??= nextThunderStrike(seed, charge, continuous ? previous : tick);
+    const after = continuous ? previous : tick;
+    if (strikes !== this.planned) {
+      this.upcoming = strikes?.find((s) => s.atMs > after);
+      this.planned = strikes;
+    }
+    if (!strikes) this.upcoming ??= nextThunderStrike(seed, charge, after);
     const next = this.upcoming;
     let struck: ThunderStrike | undefined;
     if (next && next.atMs <= tick) {
-      this.upcoming = nextThunderStrike(seed, charge, tick);
-      if (charge >= THUNDER_CHARGE) {
+      this.upcoming = strikes ? strikes.find((s) => s.atMs > tick) : nextThunderStrike(seed, charge, tick);
+      if (strikes || charge >= THUNDER_CHARGE) {
         const strokes = lightningStrokes(next);
         const flash = !reducedMotion && now >= this.flashAfter;
         this.active = { strike: next, strokes, started: now, flash, rolled: false };

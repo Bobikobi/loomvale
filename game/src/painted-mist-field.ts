@@ -2,7 +2,6 @@ import * as Phaser from 'phaser';
 import { FIELD_SLACK, type FieldCells, cellsOf, serves } from './mist-field';
 import { MIST_FIELD, mistFieldShader } from './mist-form';
 import { type CamLook, cameraView, type PxView } from './water-rects';
-import { DEFAULT_WIND } from './wind';
 
 /**
  * The valley's three mists before the hole and the cut, worked out once a frame into one small target over the view (mist-form.ts MIST_FIELD): the drift moves them in every frame, so they are not
@@ -21,7 +20,7 @@ export class MistField {
 
   /**
    * @param at the land's origin in world px, `art` its scene px a world px
-   * @param noise the noise tile's key and `texels` its side; `time` the mists' clock, seconds
+   * @param noise the noise tile's key and `texels` its side; `drift` the air travel in scene pixels
    * @param shown whether the mist is drawn at all this frame
    * @param made told the key of each target made, before the frame that draws from it
    */
@@ -31,7 +30,7 @@ export class MistField {
     private readonly art: number,
     noise: string,
     texels: number,
-    time: () => number,
+    drift: () => readonly [number, number],
     private readonly shown: () => boolean,
     private readonly made: (key: string) => void,
   ) {
@@ -39,11 +38,11 @@ export class MistField {
       world,
       {
         name: 'painted-mist-field',
-        fragmentSource: mistFieldShader(DEFAULT_WIND, texels),
+        fragmentSource: mistFieldShader(texels),
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           set('uNoise', 0);
           set('uBox', this.box);
-          set('uTime', time());
+          set('uDrift', drift());
         },
       } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
       0,

@@ -4,7 +4,7 @@
  */
 import * as Phaser from 'phaser';
 import { FLECK, LEAF_KINDS, STAND_TOP, faceGain, fleckAt, glintColour, leafSpots } from './painted-shine-core';
-import { leanSignal, type Wind } from './wind';
+import { windSample, type WindReader } from './wind-field';
 
 const ART = 4;
 const TEX = 'painted:fleck';
@@ -46,7 +46,7 @@ export class PaintedFlecks {
     }
   }
 
-  step(on: boolean, elev: number, sun: readonly number[], s: (x: number, y: number) => number, seconds: number, wind: Wind): void {
+  step(on: boolean, elev: number, sun: readonly number[], s: (x: number, y: number) => number, seconds: number, wind: WindReader): void {
     const view = this.world.cameras.main.worldView;
     const gain = on ? faceGain(elev, sun) * FLECK.alpha : 0;
     const colour = glintColour(sun);
@@ -62,7 +62,7 @@ export class PaintedFlecks {
         reads -= 1;
         this.read(c);
       }
-      const swing = seen ? leanSignal(c.o, seconds, wind) : 0; // 0 in a held wind and while the wind turns
+      const swing = seen ? wind.at(c.o.fx, c.o.fy, this.windSample).strength : 0;
       for (const p of c.spots) {
         const x = left + (p.x + 0.5) / ART;
         const y = top + (p.y + 0.5) / ART;
@@ -80,6 +80,8 @@ export class PaintedFlecks {
       }
     }
   }
+
+  private readonly windSample = windSample();
 
   private read(c: Crown): void {
     c.read = c.spr.texture.key;

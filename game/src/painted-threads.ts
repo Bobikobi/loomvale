@@ -5,9 +5,9 @@
  * shader's, so a swaying meadow costs the CPU nothing. One atlas of thread shapes is drawn once at load.
  */
 import Phaser from 'phaser';
-import { WAVE, WAVE_OWN, waveRows, type GrassTrial } from './grass-trial';
-import { GUST_WAVES } from './look';
-import { TILE_PX, type Wind } from './wind';
+import type { GrassTrial } from './grass-trial';
+import { FIGURE_ART, WIND_DEPTH, WIND_GLSL } from './wind-field';
+import type { WindTexture } from './wind-texture';
 import { FOOT_BAND, restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
 import type { CasterCover } from './pool-casters';
@@ -106,7 +106,7 @@ export interface ThreadsHost {
   shadeVersion(): number;
   /** moves when the ground's wetness moved on enough to be seen on the grass */
   wetVersion?(): number;
-  wind(): Wind;
+  wind(): WindTexture | undefined;
   /** the wave one can see (a trial, absent by default) */
   wave?: GrassTrial['wave'];
   /** the other people of the land */
@@ -292,22 +292,29 @@ uniform vec2 uReach;
 uniform vec4 uBox;
 uniform vec4 uMover[${MAX_MOVERS}];
 uniform vec4 uMark[${MAX_MARKS}];
-uniform vec4 uWave[3];
-uniform vec3 uOwn;
 uniform vec3 uLand;
-uniform vec2 uWind;
+uniform vec4 uBladeWay;
+uniform vec4 uBladePose;
+uniform float uWindOn;
+${WIND_GLSL}
 void main ()`;
 
 const VERT_LEAN = `float frame = animate(inFrame);
+vec2 tip;
+float front;
 {
   vec2 root = vec2(positionX, positionY);
   vec2 art = (root - uLand.xy) * uLand.z;
   float own = fract(sin(dot(floor(art), vec2(12.9898, 78.233))) * 43758.5453);
-  float g = 0.0;
-  g += uWave[0].x * sin(uWave[0].y - dot(art, uWave[0].zw) - own * uOwn.x);
-  g += uWave[1].x * sin(uWave[1].y - dot(art, uWave[1].zw) - own * uOwn.y);
-  g += uWave[2].x * sin(uWave[2].y - dot(art, uWave[2].zw) - own * uOwn.z);
-  float signal = (0.3 + 0.62 * g) * uWind.x + 0.2 * sin((2.1 + own) * uWind.y + own * 6.283);
+  vec2 signal = uWindOn > 0.5 ? windAt(art) : vec2(0.0);
+  float strong = length(signal);
+  vec2 ground = art / vec2(${FIGURE_ART}, ${FIGURE_ART * WIND_DEPTH}) - uBladePose.xy;
+  float phase = own * 6.2831853;
+  float idle = uBladeWay.w > 0.0 ? 0.14 * sin(phase + uBladeWay.z) : 0.0;
+  idle += 2.0 * uBladePose.z * (0.35 + 0.65 * strong / max(0.001, uBladeWay.w))
+    * sin(6.2831853 * (ground.x + 0.43 * ground.y) / 0.7 + 0.9 * phase);
+  tip = 2.0 * signal + idle * uBladeWay.xy;
+  front = strong;
   float push = 0.0;
   for (int i = 0; i < ${MAX_BENDS}; i++) {
     vec4 b = uBend[i];
@@ -318,15 +325,18 @@ const VERT_LEAN = `float frame = animate(inFrame);
     float to = (d.x >= 0.0 ? 2.0 : -2.0) * min(1.0, q * 1.5) * b.z;
     if (abs(to) > abs(push)) push = to;
   }
-  frame += floor(clamp(2.0 * signal + push, -2.0, 2.0) + 0.5);
+  frame += floor(clamp(push, -2.0, 2.0) + 0.5);
 }`;
 
-/** The trial's wave in the same three rows: the blade's own sway and the tone's share come from outside, and the tone moves with the front. The shader is today's own, word for word, without it. */
-const waved = (lean: string): string =>
-  lean
-    .replace('float frame = animate(inFrame);', 'float frame = animate(inFrame);\nfloat front = 0.0;')
-    .replace('+ 0.2 * sin(', '+ uOwnWave.x * sin(')
-    .replace('  float push = 0.0;', '  front = g * uWind.x;\n  float push = 0.0;');
+const VERT_POSE = `if (y < 0.0) {
+      float longBlade = height / 0.87;
+      tip *= min(1.0, min(2.0, 0.9 * longBlade) / max(0.001, length(tip)));
+      float rise = max(0.1 * height, 0.87 * sqrt(longBlade * longBlade - dot(tip, tip)) - 0.5 * tip.y);
+      position.x += -y * tip.x * scaleX;
+      position.y *= rise / max(0.001, height);
+    }
+    mat3 viewMatrix =`;
+
 const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
 
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
@@ -484,11 +494,9 @@ export class PaintedThreads {
   private flowers?: (x: number, y: number) => boolean;
   private readonly trail = new Trail();
   private readonly bend = new Float32Array(MAX_BENDS * 4);
-  private readonly waves = new Float32Array(12);
-  private readonly own = new Float32Array(3);
-  private readonly windNow = new Float32Array(2);
+  private readonly bladeWay = new Float32Array(4);
+  private readonly bladePose = new Float32Array(4);
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
-  private readonly gusts: readonly (readonly [number, number, number])[];
   private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
   private readonly reach: Float32Array;
@@ -499,8 +507,7 @@ export class PaintedThreads {
     this.slotSize = host.realRoot ? REAL_SLOT : SLOT;
     this.half = host.realRoot ? 18 : HALF;
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
-    this.gusts = host.wave ? waveRows(host.wave.rest) : GUST_WAVES;
-    if (host.wave) this.ownWave.set([WAVE_OWN.sway, host.wave.tone]);
+    if (host.wave) this.ownWave.set([0, host.wave.tone]);
   }
 
   /** (x, y) is the land's origin in world px. */
@@ -586,16 +593,20 @@ export class PaintedThreads {
     };
     const wave = this.host.wave;
     swap('void main ()', `${wave ? 'uniform vec2 uOwnWave;\n' : ''}${real ? REAL_BEND : ''}${VERT_HEAD}`);
-    let lean = wave ? waved(VERT_LEAN) : VERT_LEAN;
+    let lean = VERT_LEAN;
+    let pose = VERT_POSE;
     if (real) {
+      // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
       lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\n' + lean.replace(
         'frame +=',
-        'if (inRotation.y > 0.0) bladePose = bendBlade(inRotation.y, vec2(signal, 0.0) + vec2(0.5 * push, 0.0));\n  else frame +=',
+        'if (inRotation.y > 0.0) bladePose = bendBlade(inRotation.y, signal + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n  else frame +=',
       );
+      pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
       const position = 'position = viewMatrix * transformMatrix * position;';
       swap(position, `position.x -= y * bladePose.x * scaleX;\n    position.y *= bladePose.y;\n    ${position}`);
     }
     swap('float frame = animate(inFrame);', lean);
+    swap('mat3 viewMatrix =', pose);
     if (wave || real) swap(VERT_TINT, `${VERT_TINT}${wave ? '\n    outTint.rgb *= 1.0 + uOwnWave.y * front;' : ''}${real ? '\n    outTint.rgb *= bladePose.z;' : ''}`);
     swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', real ? VERT_REAL_CUT : VERT_CUT);
     node.programManager.setBaseShader(real ? 'SpriteGPULayerRealGrass' : 'SpriteGPULayerThreads', vs, base.fragmentShader);
@@ -608,10 +619,14 @@ export class PaintedThreads {
       p.setUniform('uBox', out.box);
       p.setUniform('uMover[0]', out.movers);
       p.setUniform('uMark[0]', out.marks);
-      p.setUniform('uWave[0]', this.waves);
-      p.setUniform('uOwn', this.own);
       p.setUniform('uLand', this.land);
-      p.setUniform('uWind', this.windNow);
+      const wind = this.host.wind();
+      wind?.bind(3);
+      p.setUniform('uWindField', 3);
+      p.setUniform('uWindOn', wind ? 1 : 0);
+      if (wind) p.setUniform('uWindBox', wind.grid.box);
+      p.setUniform('uBladeWay', this.bladeWay);
+      p.setUniform('uBladePose', this.bladePose);
       if (wave) p.setUniform('uOwnWave', this.ownWave);
     };
     this.lean(layer, out);
@@ -649,7 +664,7 @@ export class PaintedThreads {
       }
       full.call(sub, context);
       own = sub.programManager.getCurrentProgramSuite();
-      textures = [gpu.frame.source.glTexture, gpu.frameDataTexture, sub.manager.renderer.normalTexture];
+      textures = [gpu.frame.source.glTexture, gpu.frameDataTexture, sub.manager.renderer.normalTexture, this.host.wind()?.texture];
       if (own) this.drawn = { context, camera: context.camera };
     };
   }
@@ -1324,23 +1339,8 @@ export class PaintedThreads {
     else if (p.lb < p.ub) this.dirty = true;
   }
 
-  private uniforms(frame: ThreadFrame): void {
-    const w = this.host.wind();
-    const on = w.k !== 0 && w.speed > 0;
-    const wave = this.host.wave;
-    const now = frame.time / 1000;
-    const t = wave?.at ?? now;
-    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX * (w.way ?? 1);
-    const way = wave ? WAVE : w;
-    // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
-    const late = wave ? WAVE_OWN.lag : 0.35;
-    this.gusts.forEach(([amp, period, phase], i) => {
-      const per = (2 * Math.PI) / period;
-      const px = on ? per / speed : 0;
-      this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
-      this.own[i] = per * late;
-    });
-    this.windNow.set([on ? w.k : 0, t % 3600]);
+  private uniforms(frame: ThreadFrame, now: number): void {
+    this.host.wind()?.grid.field.bladeUniforms(this.bladeWay, this.bladePose);
     this.bend.fill(0);
     let n = 0;
     const put = (ax: number, ay: number, k: number): void => {
@@ -1416,7 +1416,7 @@ export class PaintedThreads {
     this.skirts(frame);
     this.layers(frame);
     this.overFeet(frame);
-    this.uniforms(frame);
+    this.uniforms(frame, frame.time);
     this.sight();
     this.cuts(frame);
     this.cost.frame += performance.now() - t0;

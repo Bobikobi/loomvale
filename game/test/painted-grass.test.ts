@@ -11,7 +11,7 @@ import { GUST_WAVES, gust } from '../src/look.js';
  * mask names.
  */
 describe('the meadow shader', () => {
-  test('the gust is one table: the three waves of look.ts, summing to a swing of -1 to 1', () => {
+  test('the classic door still has its bounded legacy sway', () => {
     expect(GUST_WAVES.reduce((a, w) => a + w[0], 0)).toBeCloseTo(1, 9);
     for (let t = 0; t < 40; t += 0.37) {
       const by = GUST_WAVES.reduce((a, [k, period, shift]) => a + k * Math.sin((2 * Math.PI * t) / period + shift), 0);
@@ -20,22 +20,18 @@ describe('the meadow shader', () => {
     }
   });
 
-  test('the shader reads the same lean signal as the pieces: 0.3 + 0.62 x the gust, in the same waves', () => {
-    expect(GRASS_FS).toContain('0.3 + 0.62 * g');
-    // the pieces' signal is 0.3 + 0.62 x gust(t - u) (painted.ts leanSignal), u the front's arrival at the place: the shader's `g` is that same sum of the same waves at t - u
-    expect(GRASS_FS).toContain('float t = uTime - u;');
-    expect(GRASS_FS).toContain('float g = wave(uWave0, t) + wave(uWave1, t) + wave(uWave2, t);');
-    expect(GRASS_FS).toContain('float wave(vec3 w, float t) { return w.x * sin(TAU * t / w.y + w.z); }');
-    // the shader's three waves come in as uniforms from GUST_WAVES (painted-meadow.ts setupUniforms), none are written in the text
-    expect(GRASS_FS).not.toMatch(/\b(5\.3|2\.9|1\.7)\b/);
+  test('the meadow samples the shared texture in land art coordinates', () => {
+    expect(GRASS_FS).toContain('uniform highp sampler2D uWindField');
+    expect(GRASS_FS).toContain('vec2 shift = clamp(windAt(sc)');
+    expect(GRASS_FS).toContain('uAt + vec2(px.x');
   });
 
   test('a pixel is moved only from a pixel the mask names, and a pixel the mask does not name is returned as it is', () => {
     expect(GRASS_FS).toMatch(/uAmp == 0\.0 \|\| inside < 0\.5\) return tc;/);
-    expect(GRASS_FS).toMatch(/shift == 0\.0 \|\| maskAt\(px\.x - shift, rowB\) < 0\.5\) return tc;/);
+    expect(GRASS_FS).toMatch(/all\(equal\(shift, vec2\(0\.0\)\)\) \|\| maskAt\(px\.x - shift\.x, rowB \+ shift\.y\) < 0\.5\) return tc;/);
     // the last line of the function is the only one that gives a coordinate from elsewhere, and it comes after both guards
     const last = GRASS_FS.lastIndexOf('return from;');
-    expect(last).toBeGreaterThan(GRASS_FS.indexOf('maskAt(px.x - shift, rowB)'));
+    expect(last).toBeGreaterThan(GRASS_FS.indexOf('maskAt(px.x - shift.x, rowB + shift.y)'));
     expect(GRASS_FS.match(/return from;/g)).toHaveLength(1);
     // a unit held off (uOn 0) is drawn as it is
     expect(GRASS_FS).toMatch(/if \(uOn < 0\.5\) return tc;/);

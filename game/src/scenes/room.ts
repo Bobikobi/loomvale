@@ -628,15 +628,17 @@ export class RoomScene extends Phaser.Scene {
   /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
   private daylight(s: GameSession, time: number): void {
     const night = this.world.darkness;
+    const { shade, sun, lamp } = this.cellar ? { shade: 0, sun: 1, lamp: 0 } : this.world.roomWeather;
+    const windowSun = Math.round(sun * 20) / 20;
     const hour = Math.floor(minuteOfDay(this.b, s.tick) / 60);
     this.window?.setFrame(night > 0.5 ? 1 : 0);
     // redrawn when the hour turns or the dusk deepens a step
-    const look = `${hour}:${Math.round(night * 10)}`;
+    const look = `${hour}:${Math.round(night * 10)}:${windowSun}`;
     if (this.light && look !== this.lastLight) {
       this.lastLight = look;
       // each shape is laid five times, a little smaller each time, so its edge is soft; the beam goes out toward the floor (the canvas renderer has no gradient, so no beam)
       const g = this.light.clear();
-      const day = 1 - night;
+      const day = (1 - night) * windowSun;
       if (0.04 * day > 0.001) {
         const beams = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined)?.type === Phaser.WEBGL;
         for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
@@ -652,11 +654,12 @@ export class RoomScene extends Phaser.Scene {
       }
     }
     // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
-    const dark = Math.round(night * 100) / 100;
+    const dark = Math.round((night + (1 - night) * shade) * 100) / 100;
     if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
       this.shade.setAlpha(dark).setVisible(dark > 0);
     }
-    const lit = night > LAMP_LIT;
+    const lampStrength = Math.max(night, lamp);
+    const lit = lampStrength > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
     if (this.house) {
       // the weather is read four times a second: nothing outside turns faster, and the reading is not free
@@ -670,10 +673,13 @@ export class RoomScene extends Phaser.Scene {
       }
       this.house.room.step(time, lit, RICH.motion);
     }
-    this.air?.step(time, lit ? night : 0, RICH.motion);
+    this.air?.step(time, lit ? lampStrength : 0, RICH.motion);
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-    this.glow?.setVisible(lit).setAlpha(this.glowMost * night * (0.92 + 0.08 * flicker));
-    if (this.motes) this.motes.emitting = night < 0.5;
+    this.glow?.setVisible(lit).setAlpha(this.glowMost * lampStrength * (0.92 + 0.08 * flicker));
+    if (this.motes) {
+      this.motes.emitting = night < 0.5 && windowSun > 0.2;
+      this.motes.setAlpha(Math.max(0, (windowSun - 0.2) / 0.8));
+    }
   }
 
   /** Nobody's skin burns white by the fire: everyone in the room is drawn darker by what its glow would lift past white where they stand. */

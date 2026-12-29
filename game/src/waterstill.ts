@@ -9,7 +9,6 @@
  * The streaks and the foam are carried along the gust (the table's wind, wind.ts: the one the trees and the grass use) and are read from a hash that has no period,
  * so nothing repeats and nothing restarts. The foam's coverage, its width and its breathing are the numbers of STILL below, taken from the references.
  */
-import { DEFAULT_WIND } from './wind';
 import { groundLightOf, waterHold, waterHoldTwilight, sparkleOf, warmthOf, type GroundLight } from './look';
 import { burnOf } from './fogform';
 import { SWEEP } from './painted-shine-core';
@@ -157,7 +156,7 @@ uniform float uFieldCell; // scene pixels per baked texel
 uniform float uArt; // scene pixels per effect cell
 uniform float uTime;
 uniform float uPass;
-uniform vec2 uWind;
+uniform vec2 uWindDrift;
 uniform vec3 uLight;
 uniform float uNightK;
 uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken back off the water (1 by day)
@@ -179,8 +178,8 @@ vec2 unitUv(vec2 s) { return clamp((s - uUnit.xy) / uUnit.zw, 0.0, 1.0); }
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // round 14 (switch darkmarks): ripples on dark water, signed L* step (asked 4 to 10, about 3 to 7 comes out on the dark water) of horizontal bands 1 to 3 rows thick; about one row in seven starts one, cut into pieces 15 to 54 long that drift with the gust
 // round 15: a piece is 2 to 4 segments (gaps 2 to 6 art px), each fading in and out over its outer third; three in ten pieces step one row up or down once or twice along their length; three neighbouring tones, dithered by art pixel; strength asked 10 to 19 (was 4 to 10: the fades and gaps take about half the marked pixels), short segments (under 9 px) held to 11 so they do not read as specks
-float ripSeg(vec2 a, vec2 W, float t, float yy, float d) {
-  float x = a.x - W.x * t * 0.4 + 64.0 * hash(vec2(yy, 47.1));
+float ripSeg(vec2 a, float t, float yy, float d) {
+  float x = a.x + 64.0 * hash(vec2(yy, 47.1));
   float cx = floor(x / 64.0);
   vec2 c = vec2(cx, yy);
   float len = 15.0 + floor(hash(c + 5.3) * 40.0);
@@ -196,11 +195,11 @@ float ripSeg(vec2 a, vec2 W, float t, float yy, float d) {
   float tone = floor(clamp(3.0 * hash(vec2(floor(x / 5.0), yy + cx * 7.0)) + (hash(vec2(floor(x), yy + cx)) - 0.5) * 0.8, 0.0, 2.999));
   return min(10.0 + 9.0 * hash(c + 23.7), sl < 9.0 ? 11.0 : 16.0) * (0.85 + 0.075 * tone) * pow(clamp((min(q, sl - 1.0 - q) + 0.3) / (sl / 3.0), 0.0, 1.0), 1.5) * (hash(c + 31.1) < 0.5 ? -1.0 : 1.0);
 }
-float ripple(vec2 a, float t, vec2 W) {
+float ripple(vec2 a, float t) {
   float r = 0.0;
   for (int k = 0; k < 3; k++) for (int d = -1; d <= 1; d++) {
     float yy = a.y - float(k) - float(d);
-    if (hash(vec2(yy, 41.3)) < 0.15 && float(k) < 1.0 + step(0.7, hash(vec2(yy, 43.9)))) r += ripSeg(a, W, t, yy, float(d));
+    if (hash(vec2(yy, 41.3)) < 0.15 && float(k) < 1.0 + step(0.7, hash(vec2(yy, 43.9)))) r += ripSeg(a, t, yy, float(d));
   }
   return clamp(r, -16.0, 16.0);
 }
@@ -269,13 +268,12 @@ void main () {
   float soft = stone * smoothstep(${S.edge[0].toFixed(1)}, ${S.edge[1].toFixed(1)}, dS); // what the layer does fades out to the painting's own colour at the bank, so its outline draws no line
   float hour = mix(${S.night.k.toFixed(2)}, 1.0, smoothstep(${S.night.from.toFixed(2)}, ${S.night.to.toFixed(2)}, (uLight.x + uLight.y + uLight.z) / 3.0)); // the foam and the dashes give back less light than the water's own share once the day is gone
   float t = uTime;
-  vec2 W = uWind;
-  vec2 X = vec2(-W.y, W.x);
-  float u = dot(a, W);
-  float v = dot(a, X);
-  // streaks: two noises long along the gust and thin across it, each carried by the gust, cut into three tones; weaker toward the bank, where the foam is
-  float n1 = vnoise(vec2(u / ${S.streak.along.toFixed(1)} - t * ${(S.streak.speed / S.streak.along).toFixed(4)}, v / ${S.streak.across.toFixed(2)}) + 17.3);
-  float n2 = vnoise(vec2(u / ${(S.streak.along * 0.55).toFixed(2)} - t * ${((S.streak.speed * 1.7) / (S.streak.along * 0.55)).toFixed(4)}, v / ${(S.streak.across * 0.6).toFixed(2)}) + 91.7);
+  vec2 drift = uWindDrift / (2.5 * 0.594 * 64.0);
+  // Move the noise lattice through ground coordinates. Its origin never rotates with the wind.
+  vec2 s1 = a - drift * ${S.streak.speed.toFixed(4)};
+  vec2 s2 = a - drift * ${(S.streak.speed * 1.7).toFixed(4)};
+  float n1 = vnoise(s1 / vec2(${S.streak.along.toFixed(1)}, ${S.streak.across.toFixed(2)}) + 17.3);
+  float n2 = vnoise(s2 / vec2(${(S.streak.along * 0.55).toFixed(2)}, ${(S.streak.across * 0.6).toFixed(2)}) + 91.7);
   float n = 0.62 * n1 + 0.38 * n2;
   float sMid = smoothstep(${S.streak.fromShore[0].toFixed(1)}, ${S.streak.fromShore[1].toFixed(1)}, dA) * stone;
   float darkS = (n < ${S.streak.dark.toFixed(2)} ? 1.0 : 0.0) * sMid;
@@ -298,7 +296,7 @@ void main () {
   float wetS = (dS > width && dS <= width + ${S.wet.width.toFixed(1)}) ? 1.0 : 0.0;
   float wetT = 1.0 - smoothstep(${(S.wet.thing - 1).toFixed(1)}, ${(S.wet.thing + 1.5).toFixed(1)}, dT); // round 16: the wet band round a thing fades over 2.5 art px instead of ending on a step
   // patches: slow broad noise cut into steps, carried by the gust; the deeper part takes a little light off, the shallower part gives a little back
-  float np = vnoise(a / ${S.patch.scale.toFixed(1)} - W * t * ${(S.patch.speed / S.patch.scale).toFixed(4)} + 41.7);
+  float np = vnoise(a / ${S.patch.scale.toFixed(1)} - drift * ${(S.patch.speed / S.patch.scale).toFixed(4)} + 41.7);
   // order v11b: the patch edge is a soft step (width soft of the noise), not a cut: a cut patch of 22 art px reads as a dark blotch at midday (bar F7w)
   float deepP = smoothstep(${S.patch.cut.toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${S.patch.cut.toFixed(2)} + ${S.patch.soft.toFixed(2)}, np) * sMid;
   float liftP = (1.0 - smoothstep(${(S.patch.cut - 0.28).toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${(S.patch.cut - 0.28).toFixed(2)} + ${S.patch.soft.toFixed(2)}, np)) * sMid;
@@ -316,7 +314,7 @@ void main () {
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-  vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
+  vec2 dq = a - drift * ${S.dash.speed.toFixed(2)};
   float dcx = floor(dq.x / ${S.dash.cell.toFixed(1)});
   float dh = hash(vec2(dcx, dq.y) + 3.1);
   float dlen = ${S.dash.minLen.toFixed(1)} + floor(hash(vec2(dcx, dq.y) + 9.7) * ${(S.dash.maxLen - S.dash.minLen + 1).toFixed(1)});
@@ -326,7 +324,7 @@ void main () {
   float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
   float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
-  float rip = ripple(a, t, W) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
+  float rip = ripple(a - drift * 0.4, t) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
   if (rip < 0.0 && litD * dim < ${S.floor.toFixed(3)}) rip = -rip; // the floor forbids darkening this water: that piece is a lighter one
   float lcR = 116.0 * pow(max(litD * dim, 0.001), 2.2 / 3.0);
   vec3 darkOut = vec3(1.0); // what the darks pass leaves of this pixel (a multiplier); the lights pass recomputes it for the outline lift
@@ -362,7 +360,7 @@ ${DARK}
   vec2 Ls = normalize(uL);
   float perp = pn.x * Ls.y - pn.y * Ls.x;
   float road = exp(-pow(perp / 0.32, 2.0)) * (0.55 + 0.45 * smoothstep(-0.6, 0.6, dot(pn, Ls)));
-  vec2 ra = a - W * 2.1 * t;
+  vec2 ra = a - drift * 2.1;
   vec2 cell = floor(ra / vec2(1.0 + 2.0 * uMarks, 1.0)); // darkmarks: a glint is a run of 3 px along the row
   float ph = hash(cell) * 7.0 + t * 0.55;
   float fire = step(1.0 - (0.004 + 0.035 * uSparkle) * laneK * markK, hash(cell + floor(ph) * 3.7)) * sin(3.14159 * fract(ph));
@@ -537,8 +535,8 @@ export function nightOf(light: readonly [number, number, number]): number {
 }
 
 /** What the passes read of the hour: the flat ground light, the sun, its direction, and the glint's and warm road's strengths (the table's `spec` and the sun's warmth). */
-export function stillLightOf(l: GroundLight & { waterTwilight?: [number, number, number]; spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
-  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), l.waterTwilight ?? waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], wind: [l.wind?.x ?? DEFAULT_WIND.x, l.wind?.y ?? DEFAULT_WIND.y], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)) };
+export function stillLightOf(l: GroundLight & { waterTwilight?: [number, number, number]; spec: number; L3: readonly number[] }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
+  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), l.waterTwilight ?? waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)) };
 }
 
 export { fieldPixels };
