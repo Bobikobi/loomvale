@@ -164,6 +164,10 @@ describe('the fall quickens with the wind (the owner, 29.12)', () => {
     for (const d of born(22, 4000, { wind: side(1.05) })) expect(d.length).toBeGreaterThan((d.speed / 60) * 1.5);
   });
 
+  test('a streak runs in at the speed it fell with: no stop at the ground in a gust', () => {
+    for (const d of born(24, 2000, { wind: side(1.05) })) expect(d.length / (d.tail / 1000)).toBeCloseTo(d.speed, 3);
+  });
+
   test('a gust does not thin the rain: as many drops in the air as in still air', () => {
     const alive = (w: number): number => {
       const f = new RainField(seeded(23), kindAt, () => false);
@@ -335,7 +339,7 @@ describe('drops are born as a Poisson stream and the count is the decided one', 
 });
 
 describe('a drop falls to its landing point and the streak runs into it', () => {
-  const d: Drop = { lean: 0, live: true, born: 0, life: 800, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
+  const d: Drop = { lean: 0, live: true, born: 0, life: 800, tail: TAIL_MS, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
 
   test('it is on its line to the landing point, faint at birth, and its head is on the point at the end of its life', () => {
     const out = newDropNow();
@@ -550,7 +554,8 @@ describe('gusts redistribute rain at the same rate', () => {
       const a = liveDrops(gust).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width);
       ratio += a.filter((d) => d.x > VIEW.width / 2).length / (a.length || 1);
     }
-    expect(ratio / 1000).toBeGreaterThan(.65);
+    // twice as many are born there, and each is gone sooner, its fall and its streak's run into the ground both: what is seen at once is over six in ten
+    expect(ratio / 1000).toBeGreaterThan(.6);
     // more are born than fall in still air, for those the wind carries land past the view's far side: what lands inside it is the count asked for
     expect(seen[1]! / seen[0]!).toBeGreaterThan(.9);
     expect(seen[1]! / seen[0]!).toBeLessThan(1.15);
