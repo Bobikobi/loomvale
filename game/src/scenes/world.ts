@@ -91,7 +91,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
@@ -131,6 +131,7 @@ import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
+import { noteName } from '../note-name';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { StrikeWatch } from '../room-strike';
@@ -1946,7 +1947,7 @@ export class WorldScene extends Phaser.Scene {
       for (let y = p.y; y < p.y + p.h; y++) {
         for (let x = p.x; x < p.x + p.w; x++) {
           if (p.sign) this.signs.set(key(x, y), p.sign);
-          if (p.note) this.notes.set(key(x, y), { text: p.note, name: spriteName(p.sprite) });
+          if (p.note) this.notes.set(key(x, y), { text: p.note, name: noteName(p.sprite, (ref) => this.b.sprites[ref] !== undefined) });
           const searchable = p.id === undefined ? undefined : searchableOn(this.b, p.id);
           if (searchable) this.searches.set(key(x, y), searchable);
           if (p.lit_by) this.litBy.set(key(x, y), p.lit_by);
@@ -4137,8 +4138,8 @@ export class WorldScene extends Phaser.Scene {
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
   }
 
-  /** The painted rest sheet once its texture is ready. */
-  private restStand(s: GameSession): ReturnType<typeof restSheet> {
+  /** The painted rest sheet once its texture is ready (painted.ts asks it for the body the see-through window looks for). */
+  restStand(s: GameSession): ReturnType<typeof restSheet> {
     if (!app.painted) return undefined;
     return restSheet(this.b, s.state, s.facing, window.location.search, (key) => this.textures.exists(key));
   }
@@ -7222,17 +7223,27 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** A cover as a steady piece reads it (its key without a blade's lean): made once for a cover record that stays, not for each piece each frame. */
+  /** A cover as a steady piece reads it (its key without a blade's lean, a tree on the wind sheet at rest): made once for a cover record that stays, not for each piece each frame. */
   private readonly steadyOf = new WeakMap<object, CasterCover & { key: string }>();
 
   private steadyCovers(covers: NonNullable<PoolCaster['covers']>): NonNullable<PoolCaster['covers']> {
     const out: (CasterCover & { key: string })[] = [];
     for (const c of covers) {
       let s = this.steadyOf.get(c);
-      if (!s) this.steadyOf.set(c, (s = { ...c, key: steadyCoverKey(c.key) }));
+      if (!s) this.steadyOf.set(c, (s = { ...c, ...this.restAlpha(c), key: steadyCoverKey(c.key) }));
       out.push(s);
     }
     return out;
+  }
+
+  /** The alpha of a leaning piece's own frame at rest, the size of every lean's (restFrameOf); nothing for a cover that stands on no wind sheet, nor for a plant of the ground cover: the night's light lays none on it, so there is no light at rest to meet. */
+  private restAlpha(c: CasterCover & { key: string }): Pick<CasterCover, 'alpha'> | undefined {
+    const at = restFrameOf(c.key);
+    if (!at || app.painted?.pieceIsGroundCover(at.piece)) return undefined;
+    const sheet = this.textures.get(at.texture);
+    if (!sheet?.has(at.frame)) return undefined;
+    const a = this.frameAlpha?.of(sheet.get(at.frame));
+    return a && a.w === c.aw && a.h === c.ah ? { alpha: a.alpha } : undefined;
   }
 
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
@@ -9315,11 +9326,6 @@ const DIRS_4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 function key(x: number, y: number): string {
   return `${x},${y}`;
-}
-
-/** "core/base-kit:props/standing_stone" -> "standing stone" */
-function spriteName(ref: string): string {
-  return (ref.split('/').pop() ?? ref).replace(/_/g, ' ');
 }
 
 /** "core/base-kit:props/standing_stone" -> "standing_stone" */
