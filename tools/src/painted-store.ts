@@ -303,7 +303,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -376,6 +376,12 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       if (!existsSync(file)) continue;
       copyPainted(file, join(opts.out, m.scene, to));
       lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
+    }
+    const crownMends = join(opts.manifestDir, `${m.scene}.crown-mends.json`);
+    if (existsSync(crownMends)) {
+      const { applyCrownMends } = await import('./painted-crown-mends');
+      await applyCrownMends(join(opts.out, m.scene), crownMends, writeWhole);
+      lines.push(`painted ${m.scene}: crown mends applied`);
     }
   }
   lines.push(...placeRooms(opts.manifestDir, opts.out));
