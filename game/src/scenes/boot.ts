@@ -2,7 +2,6 @@
 import * as Phaser from 'phaser';
 import { app } from '../app';
 import { bootSprites, type ClipSprites } from '../clips';
-import { CHIMNEY_SMOKE, DRIFT_TEXTURE, driftOn } from '../drift';
 import { EFFECTS, EFFECT_IDS } from '../effects';
 
 export class BootScene extends Phaser.Scene {
@@ -25,8 +24,6 @@ export class BootScene extends Phaser.Scene {
     }
     // the effects' sheets (effects.ts): one-shots and the camp fire's loop; a sheet that does not load plays nothing and the old look stays
     for (const id of EFFECT_IDS) this.load.spritesheet(EFFECTS[id].texture, EFFECTS[id].url, { frameWidth: EFFECTS[id].frame[0], frameHeight: EFFECTS[id].frame[1] });
-    // the driver's sheet, only when `?drift=sheet` asks for it; a missing file leaves the kit's own smoke (world.ts checks the texture)
-    if (driftOn(window.location.search)) this.load.spritesheet(DRIFT_TEXTURE, CHIMNEY_SMOKE.sheet.url, { frameWidth: CHIMNEY_SMOKE.sheet.cell[0], frameHeight: CHIMNEY_SMOKE.sheet.cell[1] });
   }
 
   /** One sprite from its own file, as the loader makes it: an image, or a sheet cut into frames when it has more than one. */

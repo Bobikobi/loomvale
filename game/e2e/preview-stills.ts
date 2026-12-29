@@ -2,7 +2,7 @@
  * The stills and the boot of the private preview (S1 of the smoothness steps, valley lane, tracker #44): the same frames of the painted world, taken from a build, to be compared with the same
  * frames from another build (0 changed pixels, or each difference named), and what the device pays to get there.
  *
- *   [PREVIEW_MINUTES=780,1050] [STILLS_CPU=1|4] [STILLS_FOG=1: the fog asked for on every hour (hold fogland), so the noise tile is in the frames] [E2E_GPU=1] tsx game/e2e/preview-stills.ts BASE_URL PASSWORD OUT_DIR
+ *   [PREVIEW_MINUTES=780,1050] [STILLS_CPU=1|4] [E2E_GPU=1] tsx game/e2e/preview-stills.ts BASE_URL PASSWORD OUT_DIR
  *
  * Signs in, starts in the valley, walks out into the block and times the boot in the page's own clock: from the first frame the standing unit is lit (`lit`) to the end of everything the mount does after
  * first light (`done`, deferredDone()), with the main thread's task time over that stretch (CDP Performance TaskDuration, sampled every 100 ms). STILLS_CPU=4 slows the CPU 4x from before the page loads. Then, per minute, the moving
@@ -24,7 +24,7 @@ async function signIn(page: Page, base: string, password: string): Promise<void>
 }
 
 async function toTheValley(page: Page, base: string): Promise<void> {
-  await page.goto(`${base}/preview/?preview&debug&seed=7&hold=${process.env.STILLS_FOG === '1' ? 'clock,fogland' : 'clock'}`);
+  await page.goto(`${base}/preview/?preview&debug&seed=7&hold=clock`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 120_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 30_000);
@@ -125,7 +125,7 @@ async function main(): Promise<number> {
     try {
       await page.waitFor('window.__boot.done !== undefined', 'the mount\'s work after first light', 240_000);
     } catch (e) {
-      console.log('DIAG', JSON.stringify(await page.eval(`(() => { const p = window.__painted, st = p.stream; return { litMinute: p.litMinute, body: [window.__game.world.body.x, window.__game.world.body.y], x0: p.x0, standingLit: st.standingLit(), settled: p.settled(), alphaQ: p.alphaQueue.length, shadeQ: p.shadeQueue.length, alphaJob: !!p.alphaJob, windJob: !!p.windJob, coverJob: !!p.coverJob, fogNoiseJob: !!p.fogNoiseJob, laterQ: p.laterQ.length, still: p.stillState, cover: p.coverState, fog: p.fogState, boot: window.__boot }; })()`)));
+      console.log('DIAG', JSON.stringify(await page.eval(`(() => { const p = window.__painted, st = p.stream; return { litMinute: p.litMinute, body: [window.__game.world.body.x, window.__game.world.body.y], x0: p.x0, standingLit: st.standingLit(), settled: p.settled(), alphaQ: p.alphaQueue.length, shadeQ: p.shadeQueue.length, alphaJob: !!p.alphaJob, windJob: !!p.windJob, coverJob: !!p.coverJob, laterQ: p.laterQ.length, still: p.stillState, cover: p.coverState, mistOn: p.mistOn, boot: window.__boot }; })()`)));
       throw e;
     }
     await sleep(400);
@@ -140,9 +140,7 @@ async function main(): Promise<number> {
     for (let r = 0; r < scene.rows; r++) for (let c = 0; c < scene.cols; c++) points.push([c * scene.uw + scene.uw / 2, r * scene.uh + scene.uh / 2]);
     for (let r = 0; r < scene.rows; r++) for (let c = 1; c < scene.cols; c++) points.push([c * scene.uw, r * scene.uh + scene.uh / 2]);
     for (let r = 1; r < scene.rows; r++) for (let c = 0; c < scene.cols; c++) points.push([c * scene.uw + scene.uw / 2, r * scene.uh]);
-    await page.eval(`(window.__painted.setHold('clock,wind,water,grass,air,fog${process.env.STILLS_FOG === '1' ? ',fogland' : ''}'), window.__painted.seekLook(5), window.__game.world.player.setVisible(false), 1)`);
-    // the valley's own hours have no fog (river table): with STILLS_FOG the table's rows are given the bone moor's thickness so the fog's noise tile is in the frames
-    if (process.env.STILLS_FOG === '1') await page.eval(`(window.__painted.rows.forEach((r) => { r.fog = { bottom: 0.14, top: 0.46 }; }), 1)`);
+    await page.eval(`(window.__painted.setHold('clock,wind,water,grass,air,fog'), window.__painted.seekLook(5), window.__game.world.player.setVisible(false), 1)`);
     // the dialog's blinking arrow and the HUD are not the world: the page's own overlays are hidden for the stills
     await page.eval(`(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(#game):not(canvas):not(script) { visibility: hidden !important; } .title-screen, .dialog, .story-box, .hud, #hud, #ui { visibility: hidden !important; }'; document.head.appendChild(st); return 1; })()`);
     let shots = 0;
@@ -159,8 +157,8 @@ async function main(): Promise<number> {
         shots += 1;
       }
     }
-    const fogSeen = await page.eval<unknown>('(() => { const p = window.__painted; return { state: p.fogState, of: p.fogOf, quads: [...p.fogUnits.values()].filter((u) => u.quad).length }; })()');
-    console.log(JSON.stringify({ bar: 'stills', boot: bootOut, fog: fogSeen, shots, points: points.length, minutes }));
+    const mist = await page.eval<unknown>('(() => { const p = window.__painted; return { on: p.mistOn, ready: p.mist?.done ?? false }; })()');
+    console.log(JSON.stringify({ bar: 'stills', boot: bootOut, mist, shots, points: points.length, minutes }));
     return 0;
   } finally {
     await browser.close();

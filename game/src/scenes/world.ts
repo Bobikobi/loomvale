@@ -129,7 +129,6 @@ import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth, resourceRow, r
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
-import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { noteName } from '../note-name';
@@ -142,7 +141,6 @@ import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
-import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
@@ -475,19 +473,11 @@ interface Glow {
   gain?: number;
 }
 
-/** An emitter that only runs while its patch of the valley is on screen. */
-/** What the on-screen rule needs of a thing that emits: a particle emitter, or the drift driver's pieces. */
-interface Switch {
-  emitting: boolean;
-  start(): unknown;
-  stop(): unknown;
-  destroy(): unknown;
-}
-
 const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
 
+/** An emitter that only runs while its patch of the valley is on screen. */
 interface Local {
-  emitter: Switch;
+  emitter: Emitter;
   rect: Phaser.Geom.Rectangle;
 }
 
@@ -738,8 +728,6 @@ export class WorldScene extends Phaser.Scene {
   private fogMotes: Emitter[] = [];
   private dapples: Phaser.GameObjects.TileSprite[] = [];
   private cycles: Cycle[] = [];
-  /** the sprites that lean in the gust by a mask of their own height, not by colour (swaymask.ts) */
-  private maskSway = new MaskSway();
   private readonly signBoards = new SignBoards();
   /** the crackle heard now, from the soundscape, and when the breath next moves it (CR-110) */
   private crackle: Scape['crackle'] = { level: 0, pan: 0 };
@@ -749,8 +737,6 @@ export class WorldScene extends Phaser.Scene {
   /** the recording trial's walker (townwalk.ts, `?debug&walker=<person>`): FOR RECORDING ONLY, off by default, no NPC and no route use it */
   private glows: Glow[] = [];
   private locals: Local[] = [];
-  /** the drift driver's pieces (drift.ts), moved every frame; only behind `?drift=sheet` */
-  private drifting: Drifters[] = [];
   /** sparks over the targets of the first open step of the main task; rebuilt by refresh() */
   private glints: Local[] = [];
   private glintSpots: { x: number; top: number; ground: number }[] = [];
@@ -2450,10 +2436,6 @@ export class WorldScene extends Phaser.Scene {
    */
   private standing(ref: string, cx: number, bottom: number, seed: number): Standing {
     const frames = this.b.sprites[ref]?.frames ?? 1;
-    if (RICH.motion && frames < 2 && MASKED.has(ref)) {
-      const leaning = this.maskSway.add(this, ref, cx, bottom, densityOf(ref));
-      if (leaning) return leaning;
-    }
     if (!RICH.motion || frames < 2) return kitImage(this, cx, bottom, ref).setOrigin(0.5, 1);
     const spr = kitSprite(this, cx, bottom, ref, 0).setOrigin(0.5, 1);
     const name = baseName(ref);
@@ -2489,7 +2471,7 @@ export class WorldScene extends Phaser.Scene {
     // through its own image, a thing on a beat (a sway, a flame, a blink) from its first frame
     const walks = new Set<Phaser.GameObjects.GameObject>([...this.hazards.map((h) => h.spr), ...(this.walker ? [this.walker.img] : [])]);
     // (the town's people are on one, whoever they are: one who idles from a sheet shows another frame eight times a second)
-    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.maskSway.sprites, ...this.people]);
+    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.people]);
     for (const obj of this.children.list) {
       if (!(obj instanceof Phaser.GameObjects.Image) && !(obj instanceof Phaser.GameObjects.Sprite)) continue;
       if (obj === this.player || obj === this.cutout) continue;
@@ -2552,13 +2534,6 @@ export class WorldScene extends Phaser.Scene {
   /** A thin thread of smoke rising from (x, y), only while that chimney is on screen. */
   private smoke(x: number, y: number, depth: number): void {
     const rect = new Phaser.Geom.Rectangle(x - 16, y - 40, 48, 56);
-    // `?drift=sheet` and its sheet loaded: the driver's pieces; otherwise (the default) the kit's own puff below
-    if (driftOn(window.location.search) && this.textures.exists(DRIFT_TEXTURE)) {
-      const drifters = new Drifters(this, CHIMNEY_SMOKE.spec, x, y, depth, seedOf(`chimney-${x}-${y}`));
-      this.drifting.push(drifters);
-      this.locals.push({ emitter: drifters, rect });
-      return;
-    }
     const emitter = this.smokePuffs(x, y, depth, {
       speedY: { min: -7, max: -3 },
       speedX: { min: 1, max: 3 },
@@ -4646,8 +4621,6 @@ export class WorldScene extends Phaser.Scene {
     for (const f of this.fires.values()) if (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const f of this.ringFires.values()) if (this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainOnFires() : 0);
-    for (const d of this.drifting) d.update(time);
-    if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {
       const painted = app.painted;
       const windHeld = painted?.hold.has('wind') === true;
@@ -4884,7 +4857,7 @@ export class WorldScene extends Phaser.Scene {
     for (const l of this.locals) this.setEmitting(l.emitter, Phaser.Geom.Rectangle.Overlaps(l.rect, this.viewRect));
   }
 
-  private setEmitting(emitter: Switch, on: boolean): void {
+  private setEmitting(emitter: Emitter, on: boolean): void {
     if (emitter.emitting === on) return;
     if (on) emitter.start();
     else emitter.stop();

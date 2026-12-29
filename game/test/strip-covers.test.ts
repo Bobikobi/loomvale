@@ -17,7 +17,7 @@ const sprite = (key: string) => ({ texture: { key }, frame: { cutWidth: 16, cutH
 
 /** A figure and a painted bush at one place behind a wall in the land's second unit, whose corner is far to the left; the wall has a gap in its columns 1290 to 1293. */
 function land() {
-  const player = sprite('painted:figure');
+  const player = sprite('core/base-kit:chars/elf_down');
   const bush = sprite('painted:objects');
   const units = [{ ux: 0, uy: 0, x: 0, y: 0, w: 1024, h: 512 }, { ux: 1, uy: 0, x: 1024, y: 0, w: 1024, h: 512 }];
   const strip = { setCrop: () => strip, setDepth: () => strip, setVisible: () => strip };

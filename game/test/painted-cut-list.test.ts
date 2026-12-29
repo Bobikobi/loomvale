@@ -95,7 +95,6 @@ const CUT: Record<string, Fate> = {
   'fx-wolf-seen': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'fx-wolf-eye': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'senses-glow': hidden(PIXEL_AIR),
-  'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so
   // 16 px drawings, not particles: they would show as squares, but the ruling on the air does not name them and nothing stands in their place

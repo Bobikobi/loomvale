@@ -53,7 +53,6 @@ describe('the painted page falls back to B when an idle is unavailable', () => {
 
   test('a sprite that is not a race walk sheet has no stand of its own', () => {
     expect(standSheet(`${PREFIX}chars/human_hit_front`, 'down')).toBeUndefined();
-    expect(standSheet('painted:figure_down', 'down')).toBeUndefined();
   });
 });
 

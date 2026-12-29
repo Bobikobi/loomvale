@@ -19,6 +19,16 @@ import { RAMPS } from '../src/light';
 
 const FULL = ambientOf({ motion: true, motionFull: true });
 
+describe('opacity across a life', () => {
+  test('keys are spread evenly and clamped at the ends', () => {
+    expect(air.across([1, 0.5, 0], 0)).toBe(1);
+    expect(air.across([1, 0.5, 0], 0.5)).toBe(0.5);
+    expect(air.across([1, 0.5, 0], 0.75)).toBe(0.25);
+    expect(air.across([1, 0.5, 0], 2)).toBe(0);
+    expect(air.across([0.4], 0.3)).toBe(0.4);
+  });
+});
+
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());

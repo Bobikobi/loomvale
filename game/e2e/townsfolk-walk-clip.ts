@@ -73,7 +73,7 @@ try {
   const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await aim(); };
   if (!(await page.eval<boolean>(`!!__game.world.walker`))) throw new Error('no walker: the sheet is not in the build, or the lever is off');
   await place(DIR === 'ew' ? AX + Math.floor(LEN / 2) : AX + 2, DIR === 'ew' ? AY + 2 : AY + Math.floor(LEN / 2));
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
   await frames(30);
   // from here the frame clock is ours: rAF callbacks queue and run once per step, with a virtual time that grows by exactly dt

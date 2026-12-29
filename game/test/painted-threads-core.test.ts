@@ -394,7 +394,7 @@ describe('what stands in the grass', () => {
   it('is every kind of standing picture the valley draws, and nothing that lies flat or hangs in the air', () => {
     for (const key of ['core/base-kit:props/oak', 'bark3:core/base-kit:props/log_fallen', 'core/base-kit:items/stone_small', 'core/base-kit:buildings/hut', 'painted:objects@0,0', 'painted:wind@1,0', 'painted:wind-low@0,1', 'painted:lip@0,0', 'painted:walls@0,0', 'painted:woods'])
       expect(STANDING.test(key), key).toBe(true);
-    for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'painted:fog-wall', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
+    for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
       expect(STANDING.test(key), key).toBe(false);
   });
 });

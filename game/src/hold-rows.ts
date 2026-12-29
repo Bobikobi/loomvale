@@ -1,5 +1,5 @@
 /**
- * Measuring switches, off by default, for what the GPU split could not name (`?hold=nofootrow,nopools,fogflat,groundflat,waterstale`, with the other `hold=` levers of painted.ts's header). A player never sets them, and
+ * Measuring switches, off by default, for what the GPU split could not name (`?hold=nofootrow,nopools,groundflat,waterstale`, with the other `hold=` levers of painted.ts's header). A player never sets them, and
  * a build with none set draws exactly what it drew before they existed.
  *
  * - `nofootrow`: nothing whose depth is a foot's row is drawn: the painted pieces, the woods' trees, the kit's props, people, creatures and her, and what is laid at their rows with them (strips in front of
@@ -8,8 +8,6 @@
  *   It takes the off-view cull off too (both use the camera's bit), so since #1596 (21.12) the main thread walks the whole list under it and its main-thread saving reads too small; draws and GPU time are not touched.
  * - `nopools`: the night pools whole: the light map, the bodies lit by it and its passes over the view. The pool is given no light, so it does what it does where no lamp burns: the night shadows it lays go with it,
  *   the fires and lamps burn on without lighting the ground, and the lamps' added light (light-layer.ts) stays. Set it from the page's query, not in a running page.
- * - `fogflat`: the lit fog without its drifting noise: one even bank value in its place, the rest of its shader and its quads as they are. What is saved is the noise's twelve texture reads a pixel and their sums, the most that
- *   working the noise out once a block could save. The fog looks even under it; `nofog` takes the whole fog off. The program is made with the quad, so set it from the page's query.
  * - `groundflat`: a streamed land's ground units drawn unlit, without their relief, the light's loop or the meadow's program: each pixel is the plate's own colour, so the picture is wrong (too bright or too dark
  *   for the hour). What is saved is the most a ground lit once and kept (one read a pixel, no light) could save, plus the meadow's bend at the meadow (`grass` alone measures that). Set it from the page's query.
  *   The meadow's mask is still read, so the grass blades stand as ever. Until 21.12 the lever skipped the mask too and took the blades off with it
@@ -55,14 +53,3 @@ export const groundLit = (hold: ReadonlySet<string>): boolean => !hold.has(GROUN
 
 /** Whether the still water's cells are worked out this frame: always, except under `hold=waterstale` once they have been drawn into this same target (a new or resized target, or a first frame with no cell in view, draws again). */
 export const cellsDue = (stale: boolean, drawnHere: boolean): boolean => !stale || !drawnHere;
-
-export const FOG_FLAT_LEVER = 'fogflat';
-/** The bank value that stands for the noise: between the two ends the shader's banks are cut at (painted.ts `fogBank`), so the fog is drawn at about half its strength and its later sums still run. */
-export const FOG_FLAT_VALUE = 0.36;
-
-/** The fog's shader with its noise line taken out, not skipped by a branch: the reads are gone from the program. Throws when the line is not there once, so the lever can never measure nothing. */
-export function flatFog(source: string, noise: string): string {
-  const parts = source.split(noise);
-  if (parts.length !== 2) throw new Error(`hold=${FOG_FLAT_LEVER}: the fog's noise is in its shader ${parts.length - 1} times, not once`);
-  return parts.join(`f = ${FOG_FLAT_VALUE.toFixed(2)};`);
-}
