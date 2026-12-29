@@ -15,7 +15,7 @@ import { frameRgba } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
-import { leanSignalAt, type Wind } from './wind';
+import { WindGrid, windSample, type WindReader } from './wind-field';
 import {
   LEAN,
   NE,
@@ -118,8 +118,10 @@ export interface BladesHost {
   meadow(x: number, y: number): boolean;
   /** how much of the sun a shadow takes at a scene px, 0 (full sun) to 1 */
   shade(x: number, y: number): number;
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1 */
+  wet?(x: number, y: number): number;
   /** the wind now */
-  wind(): Wind;
+  wind(): WindReader;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
@@ -303,27 +305,41 @@ export class PaintedBlades {
     const world = this.world;
     if (!world) return false;
     const f = o.frame;
-    let m = this.maskOf(f);
-    if (!m || this.seats.has(o)) return false;
-    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
-    const from = under?.from ?? 0;
-    const whole = m.h;
-    if (under) {
-      const d = m.d.slice(from * m.w);
-      for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
-      m = { w: m.w, h: m.h - from, d };
-    }
-    const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
+    const had = this.seats.get(o);
+    if (had?.getData('of') === f.texture.key) return false;
+    // Bark tones share a silhouette. Keep stone's faded footprint separate from earth's.
+    const footprint = f.texture.key.replace(/^(stone:)?bark\d+:/, '$1');
+    const key = `${SEAT_KEY}:${footprint}|${f.name}`;
     const fresh = !world.textures.exists(key);
     if (fresh && !mayBake) return false;
-    if (fresh) this.makeSeat(world, key, m);
-    const h = m.h + SEAT.pad;
+    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
+    const from = under?.from ?? 0;
+    const whole = f.cutHeight;
+    if (fresh) {
+      let m = this.maskOf(f);
+      if (!m) return false;
+      if (under) {
+        const d = m.d.slice(from * m.w);
+        for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
+        m = { w: m.w, h: m.h - from, d };
+      }
+      this.makeSeat(world, key, m);
+    }
+    // an oak that is felled, or grown again, stands in another drawing: the shade of the one before goes
+    if (had) this.dropSeat(had);
+    const h = whole - from + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
-    // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
+    // a tree's seat shows only while the tree stands in that drawing: the sapling that follows a stump has none
     im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);
     return fresh;
+  }
+
+  /** A shade that goes leaves the scene's list of what casts nothing too, or every felling would keep one more picture there. */
+  private dropSeat(im: Phaser.GameObjects.Image): void {
+    this.world?.noCast.delete(im);
+    im.destroy();
   }
 
   /** Whether a thing has its shade. */
@@ -498,7 +514,7 @@ export class PaintedBlades {
     spr.name = 'blade';
     world.noCast.add(spr);
     const shade = this.host.shade(spec.ax, spec.ay);
-    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    const v = this.grey(shade, spec.ax, spec.ay);
     spr.setTint((v << 16) | (v << 8) | v);
     return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
   }
@@ -765,7 +781,7 @@ export class PaintedBlades {
         im.setVisible(this.on && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
         continue;
       }
-      im.destroy();
+      this.dropSeat(im);
       this.seats.delete(a);
     }
     for (const [a, set] of this.logBlades) {
@@ -850,13 +866,18 @@ export class PaintedBlades {
     return t;
   }
 
+  /** A blade's grey (0 to 255) under this much shadow, on ground as wet as it is at a scene px. */
+  private grey(shade: number, x: number, y: number): number {
+    return Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)) * (1 - (this.host.wet?.(x, y) ?? 0)));
+  }
+
   /** How much of the sun is on each blade's foot: from the engine's shadows, twice a second at most. */
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
     for (const b of [...this.live, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
-      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
+      const k = this.grey(b.shade, b.fx, b.fy);
       b.spr.setTint((k << 16) | (k << 8) | k);
     }
   }
@@ -866,7 +887,6 @@ export class PaintedBlades {
     const world = this.world;
     if (!world || !this.pools || !this.sheet) return;
     if (!this.sown) this.manage();
-    const t = time / 1000;
     const dt = Math.min(0.1, delta / 1000);
     const step = time !== this.lastTime;
     this.lastTime = time;
@@ -904,7 +924,7 @@ export class PaintedBlades {
         b.spr.setVisible(true);
       }
       b.spr.setDepth(depth + b.spec.tie);
-      this.sway(b, pushers, t, dt, wind);
+      this.sway(b, pushers, dt, wind);
     }
     for (const [a, set] of this.logBlades) {
       const show = this.rule && this.on && a.active && a.visible && a.alpha > 0.02;
@@ -915,7 +935,7 @@ export class PaintedBlades {
         }
         if (!show) continue;
         b.spr.setDepth(a.depth + 0.002 + b.spec.tie);
-        this.sway(b, [ft], t, dt, wind);
+        this.sway(b, [ft], dt, wind);
       }
     }
     if (this.sown) this.threadsStep(time, ft, near);
@@ -959,7 +979,9 @@ export class PaintedBlades {
   }
 
   /** A blade's lean now: the gust, plus the bend away from whoever walks there, which comes and goes by its own time. */
-  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], t: number, dt: number, wind: Wind): void {
+  private readonly windSample = windSample();
+
+  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], dt: number, wind: WindReader): void {
     let target = 0;
     for (const body of bodies) {
       const dx = b.fx - body.ax;
@@ -969,7 +991,13 @@ export class PaintedBlades {
     }
     b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
     if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
-    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(LEAN * leanSignalAt(b.fx, b.fy, t, wind) + b.push)));
+    const sample = wind.at(b.fx, b.fy, this.windSample);
+    if (wind instanceof WindGrid) {
+      wind.field.poseSample(b.fx, b.fy, b.gh, LEAN, b.fx * .381 + b.fy * .618, sample);
+      const sy = sample.strength / Math.max(1, b.gh) / this.art;
+      if (b.spr.scaleY !== sy) b.spr.setScale(1 / this.art, sy);
+    }
+    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(sample.x + b.push)));
     if (k !== b.shown) {
       b.shown = k;
       b.key = this.bladeTex(b, k);

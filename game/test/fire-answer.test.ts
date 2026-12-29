@@ -261,6 +261,7 @@ function image(x: number, y: number, key: string) {
     get displayHeight() { return 0; },
     get isTinted() { return this.tint !== undefined; },
     setTint(tint: number) { this.tint = tint; return this; },
+    setTintMode() { return this; },
     destroy() { this.visible = false; },
     clearTint() { this.tint = undefined; return this; },
   };
@@ -613,6 +614,8 @@ describe('the scene’s fire response', () => {
     expect(fire.bands.every((band: typeof fire.pv) => band.frame.name === fire.pv.frame.name)).toBe(true);
     world.answerFires(600, 600);
     const dry = fire.pv.scaleY;
+    // a flame sways a little of itself (flame-life.ts): the wind's lean comes on top of it
+    const own = fire.bendShifts[0];
     world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => 1;
     world.answerFires(616, 600);
@@ -621,14 +624,14 @@ describe('the scene’s fire response', () => {
     expect(first).toBeLessThan(dry);
     expect(fire.pv.scaleY).toBeLessThan(first);
     expect(fire.pv.rotation).toBe(0);
-    expect(fire.bendShifts[0]).toBeGreaterThan(0);
+    expect(fire.bendShifts[0]).toBeGreaterThan(own + 1);
     expect(fire.bendShifts.at(-1)).toBe(0);
     expect(world.airSources()[0].steam).toBeGreaterThan(0);
     world.rainNow = world.rainHeard = 0;
     world.windAtFire = () => 0;
     for (let tick = 1200; tick <= 1800; tick += 16) world.answerFires(tick, 600);
     expect(fire.pv.scaleY).toBeCloseTo(dry);
-    expect(fire.bendShifts[0]).toBeCloseTo(0);
+    expect(fire.bendShifts[0]).toBeCloseTo(own);
     expect(world.airSources()[0].steam).toBe(0);
   });
 
@@ -645,6 +648,18 @@ describe('the scene’s fire response', () => {
     world.ensureOwnFire(session);
     expect(world.airSources().map((source: { ground: number; y: number }) => [source.ground, source.y]))
       .toEqual(offsets.map((offset: number) => [at.bottom, at.bottom - offset]));
+  });
+
+  it('fills the supplied painted air list without changing the default snapshots', () => {
+    const { world } = scene();
+    const sources: AirSource[] = [];
+    const snapshot: AirSource[] = world.airSources();
+    expect(world.airSources(sources)).toBe(sources);
+    expect(sources).toEqual(snapshot);
+    world.fires.clear();
+    expect(world.airSources(sources)).toBe(sources);
+    expect(sources).toHaveLength(0);
+    expect(snapshot).toHaveLength(3);
   });
 
   it('updates the painted fire particle caps when the graphics preset changes', () => {
@@ -803,7 +818,7 @@ describe('the scene’s fire response', () => {
     scene();
     const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
     const painted = Object.assign(Object.create(PaintedMount.prototype), {
-      hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, wind: { k: 1 },
+      hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, windWeather: { strength: 1, direction: 0, gustiness: 0 },
       world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
       chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
       minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
@@ -822,7 +837,7 @@ describe('the scene’s fire response', () => {
     expect(frame(easeMs * 2, 0)).toEqual([1, 0.5]);
     const drifts = () => draw.mock.lastCall![0].sources.map(({ drift }) => drift);
     expect(drifts()).toEqual([0, 0]);
-    painted.wind.k = 1.5;
+    painted.windWeather.strength = 1.5;
     painted.stepAir(easeMs * 2);
     expect(drifts()).toEqual([WIND_DRIFT.smoke / 2, WIND_DRIFT.smoke / 2]);
     RICH.motion = false;

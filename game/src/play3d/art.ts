@@ -17,6 +17,7 @@ const BY_SPRITE: Record<string, ModelFor> = {
   mushroom_patch: { model: 'mushroom_redGroup', height: 0.45 },
   tree_oak: { model: 'tree_oak', height: 3.2 },
   stump: { model: 'stump_oldTall', height: 0.7 },
+  oak_stump: { model: 'stump_oldTall', height: 0.7 },
   sapling: { model: 'plant_bushLarge', height: 0.6 },
   young_tree: { model: 'tree_oak', height: 1.5 },
   rock_small: { model: 'rock_smallA', height: 0.3 },

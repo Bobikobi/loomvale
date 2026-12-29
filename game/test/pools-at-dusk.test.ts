@@ -8,6 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { FIRE_STAGE_LOOK } from '../src/fire-rise';
 import { nightAt, poolHour } from '../src/light';
+import type { GameSession } from '../src/session-surface';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
@@ -71,6 +72,39 @@ beforeEach(() => {
 afterEach(() => {
   delete app.painted;
   vi.unstubAllGlobals();
+});
+
+test('rest cards check texture readiness again for the same facing and look', () => {
+  const { w } = town();
+  const world = w as unknown as WorldScene;
+  const state = { player: { race: 'core/human', look: 0 } };
+  const session = { state, facing: 'down' } as unknown as GameSession;
+  const ready = new Set<string>();
+  w.textures = { exists: (key: string) => ready.has(key) };
+  expect(world.restStand(session)).toBeUndefined();
+  ready.add('core/base-kit:chars/human_hit_front');
+  const base = world.restStand(session);
+  expect(base?.key).toBe('core/base-kit:chars/human_hit_front');
+  expect(world.restStand(session)).toBe(base);
+  ready.add('core/base-kit:chars/human_idle_front');
+  expect(world.restStand(session)?.key).toBe('core/base-kit:chars/human_idle_front');
+  session.facing = 'up';
+  expect(world.restStand(session)).toBeUndefined();
+});
+
+test('painted casters test the reach of their drop before making a view', () => {
+  const near = { visible: true, alpha: 1, texture: { key: 'near' }, depth: 1 };
+  const far = { ...near, depth: 2 };
+  const castlessOf = vi.fn(() => ({}));
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    hold: new Set(), origin: [0, 0], sprites: [near, far],
+    scene: { width: 12000, height: 4096 },
+    spriteObj: [{ i: 0, x0: 0, y0: 0, w: 16, h: 16, fy: 16 }, { i: 1, x0: 10000, y0: 0, w: 16, h: 16, fy: 16 }],
+    dropOf: () => 300, castlessOf,
+  }) as PaintedMount;
+  const view = { x: -1, y: -1, right: 3000, bottom: 600 } as Phaser.Geom.Rectangle;
+  expect(mount.pieceCasters(view, [{ x: 1, y: 300, kind: 'lantern' }], 4).map((p) => p.spr)).toEqual([near]);
+  expect(castlessOf.mock.calls).toHaveLength(1);
 });
 
 test('a fresh page at 22:30 in the town, no lantern ever lit: the pools are there and the lamp lays its light', () => {
@@ -230,8 +264,9 @@ test('a house front, a stall and a post of the painting take the lamp whole; a p
   };
   app.painted = painted as never;
   const { w } = town();
-  Object.assign(w, { steadyCovers: () => [], coversOf: () => [] });
-  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean; heap?: boolean; roots?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
+  Object.assign(w, { steadyCovers: () => [], coversOf: () => [], plateCoverBox: { setTo() {} } });
+  const plate: { key: string; built?: boolean; heap?: boolean; roots?: boolean }[] = [];
+  (w as unknown as { plateCasters(l: unknown, out: unknown[]): void }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }], plate);
   expect(plate.filter((c) => c.built).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['house', 'stall', 'rock', 'snag']);
   // only the trees throw their shadow from an oval foot (#1978)
   expect(plate.filter((c) => c.roots).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['oak', 'pine', 'dead-tree', 'fir', 'tree']);

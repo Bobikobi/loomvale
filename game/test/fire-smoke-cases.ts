@@ -1,7 +1,7 @@
 import { newAir } from '../src/air';
 import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
-import { blowInto, DEFAULT_WIND, leanSignalAt } from '../src/wind';
+import { WindDrift, WindField, windSample, type WindWeather } from '../src/wind-field';
 
 function airOf(sun: number, warm: number, strength: number, gustiness: number) {
   const air = newAir();
@@ -22,6 +22,17 @@ export const smokeCases = [
 export const FIRE_X = 1536, FIRE_Y = 896;
 export const FRAME = 1000 / 30;
 
+/** The sideways wind the hearth feels in the game, frame by frame. */
+function windAtHearth(): (seconds: number, wind: WindWeather, side?: number) => number {
+  const field = new WindField(), travel = new WindDrift(), out = windSample();
+  return (seconds, { strength, gustiness }, side = 1) => {
+    const weather = { strength, gustiness, direction: side > 0 ? 0 : Math.PI };
+    travel.at(seconds, weather);
+    field.set(seconds, weather, travel.x, travel.y, undefined, 0, travel.breath);
+    return field.at(FIRE_X, FIRE_Y, out).x;
+  };
+}
+
 export function sampleSmoke(smoke: FireSmoke) {
   let height = 0, ink = 0, tone = 0, life = 0, lean = 0;
   for (const p of smoke.wisps) {
@@ -39,15 +50,14 @@ export function sampleSmoke(smoke: FireSmoke) {
 export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke, frame: number, gust: number) => void, frames = 360, side = 1) {
   const { air, heat, fed } = smokeCases[index]!;
   const smoke = newFireSmoke(seeded(seed));
-  const wind = { ...DEFAULT_WIND };
-  blowInto(wind, DEFAULT_WIND, air.wind.strength * side);
+  const wind = windAtHearth();
   smoke.air = air;
   smoke.heat = heat;
   smoke.rain = air.rain;
   for (let frame = 0; frame < frames; frame++) {
     const time = frame * FRAME;
     smoke.sinceFeed = fed ? time : Infinity;
-    smoke.lean = leanSignalAt(FIRE_X, FIRE_Y, time / 1000, wind);
+    smoke.lean = wind(time / 1000, air.wind, side);
     stepFireSmoke(smoke, time, SMOKE_FULL);
     visit(smoke, frame, smoke.lean);
   }
@@ -125,14 +135,13 @@ export function weatherJump(seeds = 60) {
   let worst = { jump: 0, seed: 0 };
   for (let seed = 1; seed <= seeds; seed++) {
     const smoke = newFireSmoke(seeded(seed));
-    const wind = { ...DEFAULT_WIND };
+    const wind = windAtHearth();
     let peak = 0, jump = 0, last = 0;
     for (let frame = 0; frame < 360; frame++) {
       const { air } = smokeCases[frame < 180 ? 1 : 4]!;
       const time = frame * FRAME;
-      blowInto(wind, DEFAULT_WIND, air.wind.strength);
       smoke.air = air;
-      smoke.lean = leanSignalAt(FIRE_X, FIRE_Y, time / 1000, wind);
+      smoke.lean = wind(time / 1000, air.wind);
       smoke.rain = air.rain;
       stepFireSmoke(smoke, time, SMOKE_FULL);
       const { ink } = sampleSmoke(smoke);

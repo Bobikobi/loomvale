@@ -7,21 +7,16 @@
 import { type Pieces, pieceOf } from './painted-pieces';
 import type { PointBox } from './see-box';
 
-/** A straight side: which side of the piece's box, and its first and last row in the box, art px. */
-export type CutSide = readonly [side: 'left' | 'right', top: number, bottom: number];
+/** A straight side: which side of the piece's box, its first and last row in the box, and how far inside the box's edge it lies (none: on the edge), art px. */
+export type CutSide = readonly [side: 'left' | 'right', top: number, bottom: number, inset?: number];
 
 /** By picture id (painted-pieces.ts), which stays when the land is cut again. */
 export const CUT_SIDES: Readonly<Record<string, readonly CutSide[]>> = {
-  '6800b6377f8e': [['left', 10, 43]],   // a bush at the wood's edge, 944,1480
-  '589dca75aba3': [['right', 1, 19]],   // grass and moss
-  'bafd128a87b2': [['right', 26, 41]],  // a bush
-  '743b9bd96d4a': [['left', 50, 82]],   // a bush under a trunk
-  '5b1019c5bcea': [['right', 6, 18]],   // a small dark tree
-  '479bcab0c1ef': [['right', 1, 13]],   // a tuft
+  '6800b6377f8e': [['left', 10, 42, 9]],   // a bush at the wood's edge, 944,1480
+  'bafd128a87b2': [['right', 29, 46, 4]],  // a bush
   '88b4373c7400': [['left', 26, 48]],   // a pine
-  '692a7ed257e8': [['right', 0, 61]],   // an oak's crown
-  'ae0c9a7838a0': [['left', 5, 24], ['right', 8, 22]],  // the plants on both sides of a stump
-  '3efb90a5a6ff': [['left', 1, 20]],    // a strip of grass
+  '692a7ed257e8': [['right', 0, 61, 8]],   // an oak's crown
+  'ae0c9a7838a0': [['left', 10, 29], ['right', 13, 27]],  // the plants on both sides of a stump
 };
 
 /** art px: her body as drawn (half its width with the arms, its height over the soles); the line counts once it is more than `in` inside it, over `rows` of its rows or more */
@@ -30,7 +25,7 @@ export const CUT = { half: 11, tall: 52, in: 1, rows: 12 } as const;
 /**
  * The box of her body as she is drawn, in world units: `x` her middle, `sole` her DRAWN sole, `k` her size over the reference figure's, `art` px to the unit. Neither the row she sorts by nor the points sampled
  * on her sheet will do: beside a trunk that row lies over her soles (world.ts sortCap; 8 art px at the stump, 1196,1376), and the sheet's first frame is a step, with nearly no point on her left leg
- * (one covered, where two were asked, at the moss, 264,884): the window stayed shut at both places. A jump's lift is not in it.
+ * (one covered, where two were asked, at a patch of moss that is no piece since): the window stayed shut at both places. A jump's lift is not in it.
  */
 export function drawnBody(x: number, sole: number, k: number, art: number): PointBox {
   return { left: x - (CUT.half * k) / art, right: x + (CUT.half * k) / art, top: sole - (CUT.tall * k) / art, bottom: sole };
@@ -48,8 +43,8 @@ export function cutSidesOf(pieces: Pieces | undefined): ReadonlyMap<number, read
 
 /** Whether a straight side of a piece crosses her: `box` is her body as drawn, the piece's corner is (left, top) in the same units, `w` art px wide, `art` px to the unit. */
 export function cutSideCrosses(sides: readonly CutSide[], box: PointBox, left: number, top: number, w: number, art: number): boolean {
-  for (const [side, first, last] of sides) {
-    const x = left * art + (side === 'left' ? 0 : w);
+  for (const [side, first, last, inset = 0] of sides) {
+    const x = left * art + (side === 'left' ? inset : w - inset);
     if (x <= box.left * art + CUT.in || x >= box.right * art - CUT.in) continue;
     if (Math.min(box.bottom * art, top * art + last + 1) - Math.max(box.top * art, top * art + first) >= CUT.rows) return true;
   }

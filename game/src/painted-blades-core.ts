@@ -9,7 +9,7 @@ import { COPIED } from './nodedrawing';
 /** What is placed on the ground: the kit's props and items, under every name a painted land's copy of one wears (COPIED), and the plate's own objects and trees. A blade never covers one above its foot band (`occluderOf`). */
 export const PLACED = new RegExp(`^(${COPIED}core/base-kit:(props/(?!fog|grass)|items/)|painted:(objects|wind)@)`);
 /** The kit's posts, signs, stones and dead trees, whose foot the grass hides by its own height. */
-export const STANDS_KIT = new RegExp(`^${COPIED}core/base-kit:props/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$`);
+export const STANDS_KIT = new RegExp(`^${COPIED}core/base-kit:props/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree|oak_stump)$`);
 
 /** the lean steps either way, and the room the sheared top needs at each side of a blade */
 export const LEAN = 2;

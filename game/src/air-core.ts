@@ -14,7 +14,6 @@ import type { FireSmoke } from './fire-smoke';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
-import { across } from './drift';
 import { RAMPS } from './light';
 import { FIRE_RISE, FIRE_SHARE } from './fires';
 
@@ -382,6 +381,9 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
+  windX?: number;
+  windY?: number;
+  windAt?: number;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -458,6 +460,15 @@ export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number)
 export function bodyAt(p: AirPiece, spec: BodySpec, now: number): BodyNow | undefined {
   const out = newBodyNow();
   return bodyInto(out, p, spec, now) ? out : undefined;
+}
+
+/** The value of `keys` (evenly spaced) at `u` in 0..1. */
+export function across(keys: readonly number[], u: number): number {
+  if (keys.length === 0) return 1;
+  if (keys.length === 1) return keys[0]!;
+  const at = Math.min(Math.max(u, 0), 1) * (keys.length - 1);
+  const i = Math.min(Math.floor(at), keys.length - 2);
+  return keys[i]! + (keys[i + 1]! - keys[i]!) * (at - i);
 }
 
 /** Where a piece is at `now`, written into `out` (nothing allocated), or false once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */

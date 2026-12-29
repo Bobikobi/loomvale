@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { PAINTED_DEFAULT, paintedQuery } from '../src/trial';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { presenceOf } from '../src/painted-presence';
 
 /**
  * Every page mounts one valley, the painted one (public #919): the default query names it on its own map with the phone camera, nothing but main.ts
@@ -44,6 +45,7 @@ function closure(roots: string[]): Set<string> {
 describe('the painted valley is the first place', () => {
   test('a page with no query, or with only its own options, mounts the painted valley on its own map; its own options come first and win', () => {
     expect(PAINTED_DEFAULT).toBe('?painted=valley-v1&base=1&zoom=auto&seethrough=1');
+    expect(presenceOf(PAINTED_DEFAULT).base).toBe(true);
     for (const q of ['', '?']) expect(paintedQuery(q), q).toBe(PAINTED_DEFAULT);
     const q = new URLSearchParams(paintedQuery('?debug&seed=7&zoom=3'));
     expect([q.get('painted'), q.get('base'), q.get('zoom'), q.get('seed')]).toEqual(['valley-v1', '1', '3', '7']);

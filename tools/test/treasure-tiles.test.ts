@@ -26,7 +26,7 @@ function said(tiles: [number, number][], change: (slot: (id: string) => Slot) =>
 }
 
 describe('the tiles a slot names', () => {
-  const good: [number, number][] = [[27, 21], [25, 19], [28, 21], [27, 22], [27, 19], [28, 19]];
+  const good: [number, number][] = [[23, 19], [25, 19], [24, 18], [27, 22], [27, 19], [28, 19]];
 
   it('are where its spots stand, in their order', () => {
     const b = runCheck().assembled.bundle!;
@@ -39,8 +39,7 @@ describe('the tiles a slot names', () => {
     expect(said(good.slice(1))).toEqual([expect.stringContaining('names 5 tiles for the 6 spots')]);
   });
   it('are refused outside the slot, on shut ground and named twice', () => {
-    // the slot is laid a row higher here, so that it holds shut ground: every tile of the shipped one is open
-    const lines = said([[29, 18], [25, 18], [28, 21], [28, 21], [27, 19], [28, 19]], (slot) => { slot('core/ruins-hall').y = 18; });
+    const lines = said([[29, 18], [25, 18], [28, 21], [28, 21], [27, 19], [28, 19]]);
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain('lies outside the slot "core/ruins-hall"');
     expect(lines[1]).toContain('25,18 is a path or shut ground');

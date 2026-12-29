@@ -128,10 +128,10 @@ export function yearEveningRowsOf(scene: { id: string; hourset?: string }, name:
 }
 
 /** The rows of a land on a day's own evening (evening.ts): between its season's two ends by the day and its weather, and between two seasons while one turns to the next. `season` is the real year's number (season.ts), `day` the world's. */
-export function eveningRowsOf(scene: { id: string; hourset?: string }, season: number, day: number, sky: WeatherName | undefined, cloud: number): GradedRow[] {
+export function eveningRowsOf(scene: { id: string; hourset?: string }, season: number, day: number, sky: WeatherName | undefined, cloud: number, moment?: number): GradedRow[] {
   const own = eveningsOf(scene);
   if (!own) return lightRowsOf(scene) as GradedRow[];
-  const wet = wetness(sky, cloud);
+  const wet = moment ?? wetness(sky, cloud);
   const of = (s: Season): GradeRow => {
     const [dry, rainy] = SEASON_ENDS[s];
     return gradeBetween(gradeOf(own.year[dry]), gradeOf(own.year[rainy]), placeOf(s, own.gap[s], day, wet));
@@ -178,6 +178,5 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
     waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
-    fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
 }

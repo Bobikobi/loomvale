@@ -127,29 +127,29 @@ describe("the valley's stand file", () => {
   });
 
   test('a cut crown is lit from the foot row of the piece under it, but for another tree beside it in its picture', () => {
-    // 392 over 424, as they lie on the land: its foot row 56, the tree's 1196
-    const o = { y0: 1048, w: 101, h: 57 };
-    const lit = lightRows(cutCrown(o, { fy: 1196 }, CUT_CROWNS['a31e8ce5b926']), 56, o.w, o.h)!;
+    // 392 over 424, as they lie on the land: its foot row 61, the tree's 1196
+    const o = { y0: 1043, w: 101, h: 62 };
+    const lit = lightRows(cutCrown(o, { fy: 1196 }, CUT_CROWNS['a31e8ce5b926']), 61, o.w, o.h)!;
     const last = [...lit.d.subarray(o.w * (o.h - 1))];
-    expect(last.map((d) => 1048 + 56 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
+    expect(last.map((d) => 1043 + 61 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
     // with no column named the whole picture is the crown
-    expect([...lightRows(cutCrown(o, { fy: 1196 }), 56, o.w, o.h)!.d].every((d) => d === 92)).toBe(true);
+    expect([...lightRows(cutCrown(o, { fy: 1196 }), 61, o.w, o.h)!.d].every((d) => d === 92)).toBe(true);
   });
 
-  // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
+  // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 152, its foot row 151), so a body walks behind
   // and in front of it. A pixel is drawn over a body whose feet are on a row behind the ground row the pixel stands over (the rule at the top of painted-stand.ts).
   describe("the hut's new yard fence (piece 403)", () => {
     const st = raw.pieces['a7d128923c96']!;
-    const FOOT = 149;
+    const FOOT = 151;
     const over = (x: number, y: number, feet: number): boolean => {
       const g = groundAt(st, FOOT, x, y);
       return g !== undefined && g > feet;
     };
     // pixels of the fence as the piece holds them, each with the row its post (or rail) stands on: post 1 (the westmost) and post 4 (the eastmost), a rail between
     const cases: [string, number, number, number][] = [
-      ['post 1', 26, 100, 116],
-      ['post 4', 95, 140, 149],
-      ['the rail between posts 2 and 3', 73, 130, 147],
+      ['post 1', 26, 102, 118],
+      ['post 4', 95, 142, 151],
+      ['the rail between posts 2 and 3', 73, 132, 149],
     ];
 
     test.each(cases)('%s stands over its own foot row, not over baked ground', (_name, x, y, foot) => {
@@ -216,6 +216,24 @@ describe("the land's own readings", () => {
     const wall = groundAt({ base: st.base! }, -1, (x0 + x1) >> 1, y0)!;
     const near = (st.parts ?? []).filter((p) => p.box[0] <= x1 && p.box[2] >= x0 - 1 && p.box[1] <= y1 && p.box[3] >= y0 - 1 && p.ground > wall + 3);
     expect(near).toEqual([]);
+  });
+});
+
+describe("the well yard's fence and the rubble by the long wall (the land cut whole, 22.12)", () => {
+  const pieces = (JSON.parse(readFileSync(new URL('../painted/valley-v1.stand.json', import.meta.url), 'utf8')) as Stands).pieces;
+  // the piece's id, its number and corner in the land, its foot row there, a pixel of it (land px), and a body's feet in front of what that pixel draws and behind it
+  const CASES: [name: string, id: string, corner: [number, number], foot: number, px: [number, number], front: number, behind: number][] = [
+    ['657, the middle post', '2b793c977061', [1908, 1191], 1241, [1946, 1215], 1240, 1222],
+    ['656, the left post', 'ec6e23acb1cc', [1849, 1194], 1232, [1854, 1220], 1231, 1218],
+    ['658, the right post', 'c6f5af3d967d', [1963, 1220], 1269, [1991, 1245], 1268, 1250],
+    ['314, the stones right of the broken column', '64f30154408a', [1556, 720], 878, [1674, 850], 862, 846],
+  ];
+  test.each(CASES)('%s covers a body behind it and not one in front', (_name, id, [x0, y0], foot, [x, y], front, behind) => {
+    const row = y0 + groundAt(pieces[id], foot - y0, x - x0, y - y0)!;
+    expect(row).toBeGreaterThan(behind);
+    expect(row).toBeLessThanOrEqual(front);
+    // one row for the whole piece, as these were before, draws it over the body in front
+    expect(foot).toBeGreaterThan(front);
   });
 });
 

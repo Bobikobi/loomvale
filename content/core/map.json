@@ -116,6 +116,12 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/forest-mushrooms#7",
+        "x": 22,
+        "y": 24,
+        "last_content": "0.1.23"
+      },
+      {
         "id": "core/forest-mushrooms#9",
         "x": 17,
         "y": 28,
@@ -200,16 +206,34 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/lantern-foot#0",
+        "x": 29,
+        "y": 20,
+        "last_content": "0.1.23"
+      },
+      {
         "id": "core/ruins-hall#0",
         "x": 26,
         "y": 21,
         "last_content": "0.1.22"
       },
       {
+        "id": "core/ruins-hall#0",
+        "x": 27,
+        "y": 21,
+        "last_content": "0.1.23"
+      },
+      {
         "id": "core/ruins-hall#1",
         "x": 24,
         "y": 21,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/ruins-hall#2",
+        "x": 28,
+        "y": 21,
+        "last_content": "0.1.23"
       },
       {
         "id": "core/ruins-hall#3",
@@ -2610,8 +2634,8 @@
         },
         {
           "kind": "core/sparrow",
-          "x": 30,
-          "y": 19
+          "x": 31,
+          "y": 18
         },
         {
           "kind": "core/crow",
@@ -3123,7 +3147,7 @@
         "id": "core/lone-mushrooms-5",
         "kind": "resource",
         "tag": "grove",
-        "x": 22,
+        "x": 23,
         "y": 24,
         "w": 1,
         "h": 1
@@ -3288,22 +3312,22 @@
         "kind": "ruin",
         "tag": "grove",
         "label": "Collapsed hall",
-        "x": 24,
-        "y": 19,
-        "w": 5,
-        "h": 4,
+        "x": 23,
+        "y": 18,
+        "w": 6,
+        "h": 5,
         "tiles": [
           {
-            "x": 27,
-            "y": 21
+            "x": 23,
+            "y": 19
           },
           {
             "x": 25,
             "y": 19
           },
           {
-            "x": 28,
-            "y": 21
+            "x": 24,
+            "y": 18
           },
           {
             "x": 27,
@@ -3369,8 +3393,8 @@
         "id": "core/lantern-foot",
         "kind": "ruin",
         "tag": "grove",
-        "x": 29,
-        "y": 20,
+        "x": 30,
+        "y": 19,
         "w": 1,
         "h": 1
       },

@@ -1,5 +1,5 @@
 import { SOFTWARE_GPU } from './device';
-import { frontArrival, type Wind } from './wind';
+import { windSample, type WindReader } from './wind-field';
 
 /**
  * The ground's rich detail, worked out without Phaser so it can be tested: the
@@ -244,20 +244,16 @@ export function groundMask(data: Uint8ClampedArray | Uint8Array, width: number, 
  * How far the gust leans a meadow pixel at art pixel (x, y) at `time` seconds, in whole art px: 2 at its heart, 1 at
  * its edge, 0 between gusts, and a row band every 6 px a step less. The shader runs the same sum.
  */
-export function leanAt(x: number, y: number, time: number, wind?: Wind): 0 | 1 | 2 {
+export function leanAt(x: number, y: number, time: number, wind?: WindReader): 0 | 1 | 2 {
   const lean = gustAt(x, y, time, wind);
   return (Math.floor(y / 6) % 2 === 1 ? Math.max(0, lean - 1) : lean) as 0 | 1 | 2;
 }
 
-/** The swing at art pixel (x, y) at `time` s: a sine along the wind's front, one period `SWAY.period` long, as hard as the wind leans. The shader runs the same sum. */
-export function swing(x: number, y: number, time: number, wind: Wind): number {
-  const phase = frontArrival(wind, x, y) / SWAY.period - ((time / SWAY.period) % 1);
-  return Math.sin(2 * Math.PI * phase) * wind.k;
-}
+const sample = windSample();
 
 /** The gust alone at art pixel (x, y), before the row band: 2 at its heart, 1 at its edge, 0 between gusts. A whole tree leans by this, at its top. Without a wind: the classic door's own gust (`GUST`). */
-export function gustAt(x: number, y: number, time: number, wind?: Wind): 0 | 1 | 2 {
-  const g = wind ? swing(x, y, time, wind) : Math.sin(x * GUST.scale + y * GUST.scale * 0.6 - time * GUST.speed);
+export function gustAt(x: number, y: number, time: number, wind?: WindReader): 0 | 1 | 2 {
+  const g = wind ? wind.at(x, y, sample).x : Math.sin(x * GUST.scale + y * GUST.scale * 0.6 - time * GUST.speed);
   return g > 0.85 ? 2 : g > 0.55 ? 1 : 0;
 }
 

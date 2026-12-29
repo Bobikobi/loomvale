@@ -4,7 +4,7 @@
  * The river's tiles are squares of 64 art px and the drawn bank runs through them, and her soles are drawn 44 px under the point the tiles stop, so by the tiles alone she stood
  * up to 56 px out in the water. The lines are the walker's alone: the kernel's tiles, the fishing and the drinking stay as they are.
  *
- * Read from the field's alpha in `game/test/fixtures/valley-shore-alpha.json`: runs of the exporter's still-water field, the night water's (sha 7e4f58c8, a little wider than the one
+ * Read from the field's alpha in `game/test/fixtures/valley-shore-alpha.json`: runs of the exporter's still-water field, the night water's (sha dafc2589, a little wider than the one
  * before it, so it holds on both). Bring a new field's runs there and run this again when the field changes: `game/test/painted-shore.test.ts` fails until the lines agree with it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -100,7 +100,7 @@ export type SmokeWisp = ReturnType<typeof newWisp>;
 export function newFireSmoke(rng: () => number, camp = false) {
   return {
     rng, camp, air: VALLEY_AIR as SmokeAir, x: 0, y: 0, depth: 0,
-    heat: 0.9, flare: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
+    heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
     pace: rng(), mass: rng(), pigment: rng(), bias: rng() * 2 - 1, reach: rng(),
     walk: 0, walkFrom: rng() * 2 - 1, walkTo: rng() * 2 - 1,
     thermal: 0, rainLoad: 0, damp: 0, veil: 0, winter: 0, storm: 0, gustiness: 0, wind: 0,
@@ -178,6 +178,12 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.tall = mix(1.26, 0.96, thermal) * (1 + (r() - 0.5) * 0.44 * spread) * mix(0.83, 1, smooth(p.shade / 0.25));
   p.strength = (0.64 + 0.15 * thermal + 0.55 * damp + 0.57 * feed + 0.84 * mass + 0.08 * s.flutter)
     * (1 - 0.18 * s.glow) * (1 - 0.37 * embers) * (1 - 0.14 * steam) * (s.camp ? 0.88 : 1);
+  // The flame over it burns its own smoke: a strong one leaves little, thin and dark, a weak one much and pale, and one that sinks lets go a puff.
+  const weak = 0.5 - s.flame;
+  p.size *= 1 + 0.3 * weak + 0.38 * s.sink;
+  p.strength *= 1 + 0.46 * weak + 0.5 * s.sink;
+  p.speed *= 1 - 0.3 * weak;
+  p.shade = clamp(p.shade + 0.34 * weak);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers;
   p.tear = clamp(mix(0.79, 0.43, thermal) - 0.25 * shred + (r() - 0.5) * spread * 0.26);
   p.split = mix(0.19, 0.45, r());
@@ -242,7 +248,7 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
   followAir(smoke, gap, entered && !smoke.stopped);
   const interval = (mix(530, 395, Math.max(smoke.damp, smoke.shred, smoke.feed))
     + (smoke.mass - 0.5) * 275 * smoke.variation + 60 * smoke.flutter)
-    * mix(1.25, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.15 : 1);
+    * mix(1.25, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.15 : 1) * (1 - 0.35 * smoke.sink);
   const wisps = smoke.wisps;
   const cadence = 1 - 0.64 * smooth((smoke.coolAge - 6000) / 15_000);
   if (entered && !smoke.stopped) {

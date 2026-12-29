@@ -10,8 +10,15 @@ import type { HiddenBody } from './see-hidden';
 export type Points = readonly (readonly [number, number])[];
 
 /** Her silhouette's points ([across, height over her soles], art px) in world units, over the sole at (x, sole); `flip` -1 for a mirrored sheet, `art` px to the unit, `up` the share of their height she is drawn at now (`drawnShare`). */
-export function figurePoints(points: Points, x: number, sole: number, flip: number, art: number, up = 1): [number, number][] {
-  return points.map(([dx, dy]) => [x + (dx * flip) / art, sole - (dy * up) / art]);
+export function figurePoints(points: Points, x: number, sole: number, flip: number, art: number, up = 1, into: [number, number][] = []): [number, number][] {
+  for (let i = 0; i < points.length; i++) {
+    const from = points[i]!;
+    const to = into[i] ?? (into[i] = [0, 0]);
+    to[0] = x + (from[0] * flip) / art;
+    to[1] = sole - (from[1] * up) / art;
+  }
+  into.length = points.length;
+  return into;
 }
 
 /**

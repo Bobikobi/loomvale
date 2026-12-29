@@ -59,6 +59,8 @@ export interface PoolLight {
   kind: PaintedLightKind;
   /** a number that tells one light's flame from another's (the same kind of light does not flicker in step) */
   seed?: number;
+  /** the step its flame stands at now, when the flame is a living one that is drawn (flame-life.ts): the light then rises and falls with what is seen, and not by a wander of its own */
+  level?: number;
   /** the one she holds: it lights her and her ground and what stands there, and of her own only the torch casts a shadow (her-shadow.ts) */
   held?: boolean;
   /** a held light's flame and her sole (light.ts heldLight) */
@@ -959,7 +961,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const row = PAINTED_LIGHTS[l.kind];
-      const level = flameLevel(row, world.clock, l.seed ?? k);
+      const level = l.level ?? flameLevel(row, world.clock, l.seed ?? k);
       const now = lightNow(row, level);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(Math.round(now.radius));

@@ -77,6 +77,7 @@ function night(race: string, look = 0) {
   const own: Record<string, unknown> = {
     b, unbind: [], look: 'down', time, player, night: 1, normals: undefined, wild: undefined, people: [], torchHeld: false, heldBack: new Map(),
     textures: {
+      game: { loop: { get frame() { return frame; } } },
       exists: () => true,
       get: (key: string) => ({
         getSourceImage: () => ({ width: sprites[key]!.w * sprites[key]!.frames, height: sprites[key]!.h }),
