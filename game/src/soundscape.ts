@@ -18,11 +18,11 @@ interface Placed {
 }
 
 export interface Scape {
-  fire: Placed;
+  fire: Placed & { id?: string };
   /** the nearest brook; the wide river is calm and has no sound (audio/distance.ts) */
   stream: Placed;
   /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
-  crackle: Placed & { id?: string; bowl?: true };
+  crackle: Placed & { id?: string; bowl?: true; bowlIndex?: number };
 }
 
 interface GroundSpots {
@@ -124,9 +124,9 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   const scape: Scape = { fire: none, stream: none, crackle: none };
 
   // the campfire sounds only once it is built
-  const fireBuilt = Object.entries(b.camps).some(([id, c]) => c.slot === 'fire' && state.player.camp.includes(id));
-  const fire = fireBuilt ? campTile(b, 'fire') : undefined;
-  if (fire) scape.fire = placed(DISTANCES.bigFire, fire[0] + 0.5 - x, fire[1] + 0.5 - y);
+  const fireId = Object.keys(b.camps).find((id) => b.camps[id]?.slot === 'fire' && state.player.camp.includes(id));
+  const fire = fireId === undefined ? undefined : campTile(b, 'fire');
+  if (fire) scape.fire = { ...placed(DISTANCES.bigFire, fire[0] + 0.5 - x, fire[1] + 0.5 - y), id: fireId };
 
   const { spot: brook } = nearest(tiles(b).brook, x, y);
   if (brook) scape.stream = placed(DISTANCES.brook, brook.x + 0.5 - x, brook.y + 0.5 - y);
@@ -134,15 +134,16 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b), each as far as its size
   // carries: the loudest alone is heard, and of two as loud the nearer, so two never add up
   let closest = Infinity;
-  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true; bowlIndex?: number }): void => {
     const at = placed(row, cx - x, cy - y);
     const d = Math.hypot(cx - x, cy - y);
     if (at.level <= 0 || at.level < scape.crackle.level || (at.level === scape.crackle.level && d >= closest)) return;
     closest = d;
     scape.crackle = { ...at, ...who };
   };
+  let bowlIndex = 0;
   for (const p of b.map.props) {
-    if (p.sprite in BOWL_FLAMES) hear(DISTANCES.bowl, p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
+    if (p.sprite in BOWL_FLAMES) hear(DISTANCES.bowl, p.x + p.w / 2, p.y + p.h / 2, { bowl: true, bowlIndex: bowlIndex++ });
     else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(DISTANCES.bigFire, p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
   }
   const own = state.player.own;

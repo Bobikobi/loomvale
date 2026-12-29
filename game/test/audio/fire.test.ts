@@ -1,9 +1,10 @@
-/** A burning fire is one recording: asked for late, looped with random snaps over it, and nothing left running once it is quiet; and the rain's hiss on it. */
+/** A burning fire is one recording: asked for late, a quiet loop and snaps timed to the sparks, and nothing left running once it is quiet; and the rain's hiss on it. */
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { FIRE_BED, FIRE_FILE, FIRE_POPS, FIRE_TOP, FIRE_WAIT, FireFile, FireSound, nextPop, POP_GAP, ROOM_RUMBLE } from '../../src/audio/fire';
+import { FIRE_BED, FIRE_FILE, FIRE_POPS, FIRE_TOP, FIRE_WAIT, FireFile, FireSound, nextPop, ROOM_RUMBLE } from '../../src/audio/fire';
+import { FireSparks, type SparkFire } from '../../src/fire-sparks';
 import { hissBuffers, RainHiss } from '../../src/audio/rain-hiss';
 
 class FakeParam {
@@ -60,6 +61,7 @@ class FakeBuffer {
 
 class FakeSource extends FakeNode {
   buffer: FakeBuffer | null = null;
+  readonly playbackRate = new FakeParam();
   loop = false;
   loopStart = 0;
   loopEnd = 0;
@@ -198,7 +200,7 @@ describe('a fire', () => {
     expect(bed).toMatchObject({ loop: true, loopStart: FIRE_BED.from, loopEnd: FIRE_BED.to });
     expect(bed!.started!.offset).toBeGreaterThanOrEqual(FIRE_BED.from);
     expect(bed!.started!.offset).toBeLessThan(FIRE_BED.to);
-    expect(FIRE_BED.to - FIRE_BED.from).toBeGreaterThanOrEqual(30);
+    expect(FIRE_BED.to - FIRE_BED.from).toBeGreaterThanOrEqual(3);
     const [tone] = context.filters;
     expect([bed!.outputs, gain!.outputs, tone!.node.outputs, pan!.outputs]).toEqual([[gain], [tone!.node], [pan], [bus]]);
     // beside it nothing is taken off its top
@@ -237,30 +239,66 @@ describe('a fire', () => {
     expect(chain.every((node) => node.disconnected)).toBe(true);
   });
 
-  test('snaps now and then, at random gaps, never the same one twice in a row, and none while the page is hidden', async () => {
-    vi.useFakeTimers();
+  test('200 cracks start on the spark frame, with no repeated cut or pitch beyond 4%', async () => {
     const { context, fire } = await burning();
     fire.set(1);
-    vi.advanceTimersByTime(POP_GAP[0] * 1_000 - 1);
-    expect(context.sources).toHaveLength(1);
-    vi.advanceTimersByTime(600_000);
-    const pops = context.sources.slice(1).map((s) => s.started!);
-    expect(pops.length).toBeGreaterThan(600 / POP_GAP[1] - 1);
-    expect(pops.length).toBeLessThan(600 / POP_GAP[0] + 1);
-    pops.forEach((p, i) => { if (i > 0) expect(p.offset).not.toBe(pops[i - 1]!.offset); });
-    expect(new Set(pops.map((p) => p.offset)).size).toBeGreaterThan(5);
-    context.state = 'suspended';
-    vi.advanceTimersByTime(60_000);
-    expect(context.sources).toHaveLength(pops.length + 1);
+    const sparks = new FireSparks(124);
+    const source: SparkFire = { x: 0, y: 0, ground: 0, strength: 1, heat: 0.7, wind: 0, rain: 0,
+      tear: 0, tipX: 0, tipY: 0, fedAt: -Infinity, cap: 10 };
+    sparks.onCrack = (strength) => fire.crack(strength);
+    let previous = -1;
+    let heard = 0;
+    for (let frame = 0; frame < 200_000 && heard < 200; frame++) {
+      const time = frame * (1000 / 60);
+      context.currentTime = 20 + time / 1000;
+      const strength = sparks.step(time, source);
+      if (!strength) continue;
+      expect(sparks.grains.some((spark) => spark.born === time)).toBe(true);
+      const pop = context.sources.at(-1)!;
+      expect(Math.abs((pop.started!.at - 20) * 1000 - time)).toBeLessThanOrEqual(17);
+      expect(pop.started!.offset).not.toBe(previous);
+      expect(pop.playbackRate.value).toBeGreaterThanOrEqual(0.96);
+      expect(pop.playbackRate.value).toBeLessThanOrEqual(1.04);
+      previous = pop.started!.offset;
+      pop.end();
+      heard++;
+    }
+    expect(heard).toBe(200);
+    expect(context.sources).toHaveLength(201);
   });
 
-  test('every snap can follow every other, and lies after the loop', () => {
-    for (let last = 0; last < FIRE_POPS.length; last += 1) {
-      const next = new Set(Array.from({ length: 100 }, (_, i) => nextPop(last, () => i / 100)));
-      expect(next.size).toBe(FIRE_POPS.length - 1);
-      expect(next.has(last)).toBe(false);
+  test('outdoor and room voices share three slots and cut history, and discard cracks while suspended', async () => {
+    const { context, bus, file, fire } = await burning();
+    const room = new FireSound(context as unknown as BaseAudioContext, bus as unknown as AudioNode, file);
+    fire.set(1);
+    room.set(1);
+    fire.crack(0.2);
+    room.crack(0.2);
+    fire.crack(0.2);
+    room.crack(0.2);
+    expect(context.sources).toHaveLength(5);
+    const pops = context.sources.slice(2);
+    pops.forEach((pop, i) => { if (i) expect(pop.started!.offset).not.toBe(pops[i - 1]!.started!.offset); });
+    file.stopCracks();
+    context.state = 'suspended';
+    fire.crack(1);
+    expect(context.sources).toHaveLength(5);
+    expect(pops.every((pop) => pop.stopped === context.currentTime)).toBe(true);
+    context.state = 'running';
+    vi.stubGlobal('document', { hidden: true });
+    try {
+      fire.crack(1);
+      expect(context.sources).toHaveLength(5);
+    } finally {
+      vi.unstubAllGlobals();
     }
-    expect(FIRE_POPS.length).toBeGreaterThanOrEqual(8);
+    fire.crack(1);
+    expect(context.sources).toHaveLength(6);
+  });
+
+  test('the weakest and strongest cracks select different cuts after the bed', () => {
+    expect(FIRE_POPS).toHaveLength(12);
+    expect(nextPop(-1, 0.1, () => 0)).toBeLessThan(nextPop(-1, 1, () => 0));
     for (const [from] of FIRE_POPS) expect(from).toBeGreaterThan(FIRE_BED.to);
   });
 
@@ -286,7 +324,7 @@ describe('a fire', () => {
     vi.useFakeTimers();
     const { context, fire } = await burning();
     fire.set(0.6);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
     context.currentTime = 50;
     fire.set(0);
     fire.set(0);

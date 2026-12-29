@@ -1,6 +1,19 @@
 Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
 
 fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
+fire-synced.wav: bed and 12 snaps cut from fire.mp3 above, CC0 1.0. Times below are seconds in the decoded mono 44.1 kHz file.
+  Bed takes, in order, with 10 ms linear crossfades at each join including the wrap:
+    1.316145–1.439773, 2.660544–2.836032, 3.757642–3.968503, 5.536077–5.655918
+    6.403152–6.642789, 7.018322–7.259252, 9.190522–9.322404, 11.697846–11.849977
+    12.242744–12.534807, 13.525488–13.712154, 14.034830–14.159138, 15.418277–15.600544
+    15.710907–15.919070, 16.808753–16.935488, 17.332336–17.495760, 17.693855–17.814263
+    18.332494–18.529592, 18.838912–18.991451, 19.606054–19.731882, 24.861973–24.983855
+    29.335918–29.464671, 30.044898–30.163673, 30.447234–30.605283, 31.128186–31.281111
+  The joined loop starts 0.026961 s into that cycle, with 10 ms of the opposite end on either side in the WAV. Loop points 0.010000–3.724286 s.
+  Snaps from small to large, each 60 ms, with a 0.5 ms fade in, 15 ms fade out and a 10 ms gap in the WAV:
+    34.007483–34.067483, 24.302925–24.362925, 35.593175–35.653175, 32.618980–32.678980
+    37.520544–37.580544, 37.649070–37.709070, 34.612426–34.672426, 35.101905–35.161905
+    33.577438–33.637438, 36.233084–36.293084, 33.012109–33.072109, 36.036780–36.096780
 thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0
 thunder-close-1.mp3: "thunder20010505.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/27074/ - CC BY 3.0
 thunder-close-2.mp3: "WEATHER-LIGHTNING, CLOSE-Very close lightnin, 10-20 meters away, gunshot like-0001.wav" by JoniHeinonen, https://freesound.org/people/JoniHeinonen/sounds/169155/ - CC BY 3.0

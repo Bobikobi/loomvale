@@ -10,6 +10,7 @@ import { footfallsBetween } from './audio/steps';
 import type { Playing } from './audio/takes';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
+import { crackSparks, FireCracks } from './fire-cracks';
 import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
@@ -118,14 +119,30 @@ export class RoomSound {
   /** the stretches of the purr under way: one may still fade out as the next begins */
   private purring: Playing[] = [];
   private readonly cat: { x: number; y: number } | undefined;
+  private readonly fire?: { x: number; y: number; cracks: FireCracks };
 
-  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {
+  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[],
+    private readonly sparks?: (x: number, y: number, count: number) => boolean) {
+    if (sheet && FIRE_VOICE[sheet.fire.on] && sparks) {
+      const [x, y] = sheet.fire.at;
+      const [, , w, h] = sheet.fire.frames[0]!;
+      this.fire = {
+        x: (x + w / 2 - sheet.inside[0]) / sheet.px,
+        y: (y + h * 0.8 - sheet.inside[1]) / sheet.px,
+        cracks: new FireCracks(x + y),
+      };
+    }
     this.cat = sheet && catAt(sheet);
     if (this.cat) sound.voicesNear('purr');
   }
 
   /** The fire and the cat, from where the player stands. */
   listen(time: number, x: number, y: number): void {
+    if (this.fire && !globalThis.document?.hidden) {
+      const { x, y, cracks } = this.fire;
+      const strength = cracks.step(time, 0.8, 0);
+      if (strength && this.sparks?.(x, y, crackSparks(strength))) sound.fireCrack('hearth', strength * 0.7);
+    }
     if (!this.sheet || time < this.next) return;
     this.next = time + BEAT_MS;
     const fire = hearthHeard(this.sheet, x, y);

@@ -149,18 +149,18 @@ describe('live campfire outlines', () => {
         return state / 2 ** 32;
       });
       const fire: SparkFire = { x: 0, y: -2, ground: 0, strength, wind, rain, heat: 0.6, fedAt: -Infinity, tear: 0, tipX: 2, tipY: -5, cap };
-      const counts: number[] = [], bursts: number[] = [];
+      const counts: number[] = [], bursts: number[] = [], cracks: number[] = [];
       for (let t = 0; t < 61_000; t += 50) {
         if (t === 1500) fire.fedAt = t;
         if (t === 3000) fire.tear = 1;
         if (baseline) former.step(t, true, () => [0, -2], wind);
-        else sparks.step(t, fire);
+        else if (sparks.step(t, fire)) cracks.push(t);
         const alive = (baseline ? former.slots : sparks.grains).filter((p) => p && t - p.born < p.life);
         expect(alive.length).toBeLessThanOrEqual(cap);
         counts.push(alive.length);
         bursts.push(alive.filter((p) => p?.born === t).length);
       }
-      if (!baseline) {
+      if (!baseline && strength > 0) {
         const p = sparks.grains.find((p) => Number.isFinite(p.born))!;
         const out = newSparkPlace();
         const palette = Array.from({ length: 20 }, (_, i) => {
@@ -172,7 +172,7 @@ describe('live campfire outlines', () => {
         sparks.clear();
         expect(sparks.grains.every((p) => p.born === -Infinity)).toBe(true);
       }
-      return { mean: mean(counts.slice(100)), bursts };
+      return { mean: mean(counts.slice(100)), bursts, cracks };
     };
     const low = counts(0.6, 0, 0), one = counts(1, 0, 0), high = counts(1.5, 0, 0);
     const storm = counts(1.5, 2.5, 0), rain = counts(1.5, 2.5, 0.9, 10);
@@ -183,11 +183,14 @@ describe('live campfire outlines', () => {
     expect(rain.mean).toBeLessThan(low.mean);
     expect(high.bursts[30]).toBeGreaterThanOrEqual(8);
     expect(high.bursts[60]).toBeGreaterThanOrEqual(2);
-    const cracks = high.bursts.flatMap((count, index) => index > 60 && count >= 5 ? [index * 50] : []);
-    expect(cracks.length).toBeGreaterThanOrEqual(3);
+    expect(high.cracks.filter((time) => time >= 1500 && time < 2000)).toHaveLength(3);
+    expect(high.cracks.length).toBeGreaterThan(one.cracks.length);
+    expect(rain.cracks.length).toBeLessThan(high.cracks.length);
+    expect(counts(0, 0, 0).cracks).toHaveLength(0);
+    const cracks = high.cracks.filter((time) => time > 3000);
     for (let i = 1; i < cracks.length; i++) {
-      expect(cracks[i]! - cracks[i - 1]!).toBeGreaterThanOrEqual(3950);
-      expect(cracks[i]! - cracks[i - 1]!).toBeLessThanOrEqual(15_050);
+      expect(cracks[i]! - cracks[i - 1]!).toBeGreaterThanOrEqual(1750);
+      expect(cracks[i]! - cracks[i - 1]!).toBeLessThanOrEqual(6750);
     }
   });
 
