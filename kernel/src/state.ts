@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.71.0';
+export const KERNEL_VERSION = '0.72.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -42,6 +42,9 @@ export const NO_BASKET_KERNEL = '0.67.0';
 
 /** The first kernel where a place can be opened by the player's own work (`restore.work`): an older log walks through the broken arch that opened by itself, and that step does not play today (a replay break). */
 export const WORKED_WAY_KERNEL = '0.70.0';
+
+/** The first kernel where a tool of grade 2 or 3 works faster than 150 permille a grade: a dig or a gather with one ends earlier than an older log says, and its spot is back earlier (a replay break). */
+export const TOOL_SPEED_KERNEL = '0.72.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
