@@ -72,6 +72,8 @@ export interface AirNow {
   night: boolean;
   /** the hour's shade, 0 by day */
   darkness: number;
+  /** how dark it stands at a fire: the hour's shade or a storm's by day (world.ts `fireDark`) */
+  fireDark?: number;
   /** the sun dust's line while it drifts */
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
@@ -579,7 +581,7 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, wind }: AirNow): void {
+  step({ time, view, night, darkness, fireDark = darkness, shaft, sources, zones, wet = 0, haze = 0, wind }: AirNow): void {
     this.wind = wind;
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
@@ -592,7 +594,7 @@ export class PaintedAir {
     }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
-    this.stepSources(time, view, darkness, sources);
+    this.stepSources(time, view, fireDark, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }

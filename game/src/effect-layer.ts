@@ -14,6 +14,7 @@ import {
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { mirrorFlame, shapeColdFlame } from './flame-bend';
+import { flameDrawing, FlameOutline, type FlameDrawing } from './flame-outline';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
 import type { WaterRing } from './painted-bursts';
@@ -150,6 +151,30 @@ export class EffectLayer {
     if (f !== null && spr.frame.name !== String(f)) spr.setFrame(f);
   }
 
+  private readonly fireDrawings = new Map<string, FlameDrawing[]>();
+  private nextFlame = 0;
+
+  campfireDrawing(cold: boolean, i: number): FlameDrawing | undefined {
+    return this.fireDrawings.get(this.campfireSheet(cold))?.[i];
+  }
+
+  liveFlame(seed: number) {
+    const [w, h] = EFFECTS.campfire.frame;
+    const key = `campfire-live-${this.scene.sys.settings.key}-${this.nextFlame++}`;
+    const tex = this.scene.textures.createCanvas(key, w, h);
+    if (!tex) return;
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const ctx = tex.getContext();
+    const image = ctx.createImageData(w, h);
+    const outline = new FlameOutline(seed);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.textures.remove(key));
+    return { key, outline, upload: (bytes: Uint8ClampedArray) => {
+      image.data.set(bytes);
+      ctx.putImageData(image, 0, 0);
+      tex.refresh();
+    } };
+  }
+
   /**
    * The sheet a camp fire's flame burns from, baked once: the pack's twelve drawings, then the same twelve with the flame mirrored on its unmirrored wood (flame-life.ts `drawing`). Cold: the flame cut back over
    * its ash, and the burnt logs beside it. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
@@ -158,7 +183,18 @@ export class EffectLayer {
     const def = EFFECTS.campfire;
     const key = `${def.texture}-${cold ? 'cold' : 'both'}`;
     const textures = this.scene.textures;
-    if (textures.exists(key)) return key;
+    if (textures.exists(key)) {
+      if (!this.fireDrawings.has(key)) {
+        const tex = textures.get(key) as Phaser.Textures.CanvasTexture;
+        const ctx = tex.getContext();
+        this.fireDrawings.set(key, Array.from({ length: def.frames * 2 }, (_, i) => {
+          const frame = tex.get(String(i));
+          return flameDrawing(ctx.getImageData(frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight).data);
+        }));
+      }
+      return key;
+    }
+    const drawings: FlameDrawing[] = [];
     const [w, h] = sheetSize(def);
     const tex = textures.createCanvas(key, w, h * 2);
     if (!tex) return def.texture;
@@ -180,12 +216,16 @@ export class EffectLayer {
       const other = mirrorFlame(data, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]);
       if (cold) data = shapeColdFlame(data, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]);
       ctx.putImageData(new ImageData(data, fw, fh), x, y);
-      ctx.putImageData(new ImageData(cold ? shapeColdFlame(other, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]) : other, fw, fh), x, y + h);
+      const flipped = cold ? shapeColdFlame(other, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]) : other;
+      ctx.putImageData(new ImageData(flipped, fw, fh), x, y + h);
+      drawings[i] = flameDrawing(data);
+      drawings[def.frames + i] = flameDrawing(flipped);
       tex.add(String(i), 0, x, y, fw, fh);
       tex.add(String(def.frames + i), 0, x, y + h, fw, fh);
     }
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     tex.refresh();
+    this.fireDrawings.set(key, drawings);
     return key;
   }
 

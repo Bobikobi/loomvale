@@ -102,7 +102,7 @@ export type SmokeWisp = ReturnType<typeof newWisp>;
 export function newFireSmoke(rng: () => number, camp = false) {
   return {
     rng, camp, air: VALLEY_AIR as SmokeAir, x: 0, y: 0, depth: 0,
-    heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
+    woodStrength: 1, heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
     pace: rng(), mass: rng(), pigment: rng(), bias: rng() * 2 - 1, reach: rng(),
     walk: 0, walkFrom: rng() * 2 - 1, walkTo: rng() * 2 - 1,
     thermal: 0, rainLoad: 0, damp: 0, veil: 0, winter: 0, storm: 0, gustiness: 0, wind: 0,
@@ -256,7 +256,8 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
   const interval = (mix(475, 295, Math.max(smoke.damp, smoke.shred, smoke.feed))
     + (smoke.mass - 0.5) * 192 * smoke.variation + 50 * smoke.flutter)
     * mix(1.33, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.09 : 1)
-    * (1 + mix(0.12, 0.40, 1 - smoke.hang) * (smoke.flame - 0.5) - 0.45 * smoke.sink);
+    * (1 + mix(0.12, 0.40, 1 - smoke.hang) * (smoke.flame - 0.5) - 0.45 * smoke.sink)
+    / Math.max(0.2, smoke.woodStrength);
   const wisps = smoke.wisps;
   const cadence = 1 - 0.64 * smooth((smoke.coolAge - 6000) / 15_000);
   if (entered && !smoke.stopped) {

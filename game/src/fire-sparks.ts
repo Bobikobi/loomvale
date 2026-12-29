@@ -1,0 +1,121 @@
+import { fireNoise } from './flame-outline';
+import { windSample, type WindAt } from './wind-field';
+
+export const FIRE_SPARKS_FULL = 24;
+export const FIRE_SPARKS_LITE = 10;
+export const FIRE_SPARK_TINTS = [0xfff2bc, 0xffbd54, 0xff842d, 0xd94a21, 0x761c16] as const;
+
+export interface FireSpark {
+  born: number;
+  life: number;
+  x: number;
+  y: number;
+  ground: number;
+  vx: number;
+  lift: number;
+  phase: number;
+  px: number;
+}
+
+const spark = (): FireSpark => ({ born: -Infinity, life: 0, x: 0, y: 0, ground: 0, vx: 0, lift: 0, phase: 0, px: 1 });
+export const newSparkPlace = () => ({ x: 0, y: 0, alpha: 0, tint: 0, wind: windSample() });
+type SparkPlace = ReturnType<typeof newSparkPlace>;
+
+export function sparkPlace(out: SparkPlace, p: FireSpark, time: number, wind?: WindAt): void {
+  const age = Math.max(0, Math.min(1, (time - p.born) / p.life));
+  const s = age * p.life / 1000;
+  const drift = p.vx * s + (Math.sin(p.phase + s * 7) - Math.sin(p.phase)) * 0.7;
+  const x = p.x + drift;
+  const y = p.y + (p.ground - p.y) * age - p.lift * 4 * age * (1 - age);
+  const local = wind?.(x, y, out.wind);
+  out.x = x + (local?.x ?? 0) * s * 4;
+  out.y = y + (local?.y ?? 0) * s * 2 * (1 - age);
+  out.tint = FIRE_SPARK_TINTS[Math.min(FIRE_SPARK_TINTS.length - 1, Math.floor(age * FIRE_SPARK_TINTS.length))]!;
+  out.alpha = Math.min(1, (1 - age) * 4);
+}
+
+/** The last ground point of the spark, using the same wind field as its flight. */
+export function sparkLanding(p: FireSpark, wind?: WindAt): { x: number; y: number } {
+  const out = newSparkPlace();
+  sparkPlace(out, p, p.born + p.life, wind);
+  return { x: out.x, y: out.y };
+}
+
+export interface SparkFire {
+  x: number;
+  y: number;
+  ground: number;
+  strength: number;
+  wind: number;
+  rain: number;
+  heat: number;
+  fedAt: number;
+  sinceFeed?: number;
+  tear: number;
+  tipX: number;
+  tipY: number;
+  cap: number;
+}
+
+export class FireSparks {
+  readonly grains = Array.from({ length: FIRE_SPARKS_FULL }, spark);
+  private steady = -Infinity;
+  private crack = -Infinity;
+  private feed = -Infinity;
+  private torn = 0;
+  private serial = 0;
+
+  constructor(private readonly seed: number) {}
+
+  clear(): void {
+    for (const p of this.grains) p.born = -Infinity;
+    this.steady = this.crack = -Infinity;
+  }
+
+  step(time: number, fire: SparkFire): void {
+    const gust = Math.min(1, Math.abs(fire.wind) / 2.5);
+    const dry = 1 - 0.90 * fire.rain;
+    const rate = fire.strength * (0.75 + 0.5 * fire.heat) * (1 + 0.65 * gust) * dry;
+    if (this.crack === -Infinity) this.crack = time + this.crackDelay();
+    if (time >= this.crack) {
+      const size = 5 + Math.floor(8 * fireNoise(this.seed + 1, this.serial));
+      this.emit(time, fire, Math.round(size * dry), fire.x, fire.ground - 1);
+      this.crack = time + this.crackDelay();
+    }
+    if (fire.fedAt !== this.feed) {
+      if ((fire.sinceFeed ?? time - fire.fedAt) < 500) this.emit(time, fire, Math.round(12 * dry), fire.x, fire.ground - 1);
+      this.feed = fire.fedAt;
+    }
+    if (fire.tear !== this.torn) {
+      if (fire.tear) this.emit(time, fire, Math.round((2 + 3 * gust) * dry), fire.tipX, fire.tipY);
+      this.torn = fire.tear;
+    }
+    if (time >= this.steady && rate > 0) {
+      this.emit(time, fire, 1, fire.x, fire.y);
+      this.steady = time + (235 + 210 * fireNoise(this.seed + 2, this.serial)) / rate;
+    }
+    for (let i = fire.cap; i < this.grains.length; i++) this.grains[i]!.born = -Infinity;
+  }
+
+  private crackDelay(): number {
+    return 4000 + 11_000 * fireNoise(this.seed + 3, this.serial);
+  }
+
+  private emit(time: number, fire: SparkFire, count: number, x: number, y: number): void {
+    for (let i = 0; i < fire.cap && count > 0; i++) {
+      const p = this.grains[i]!;
+      if (time - p.born < p.life) continue;
+      const n = ++this.serial;
+      p.born = time;
+      p.life = 500 + 1500 * fireNoise(this.seed, n, 1);
+      p.x = x + (fireNoise(this.seed, n, 2) - 0.5) * 4;
+      p.y = y;
+      p.ground = fire.ground;
+      p.vx = (fireNoise(this.seed, n, 3) - 0.5) * 13 + fire.wind * 1.8;
+      p.lift = 3 + fireNoise(this.seed, n, 4) * 9;
+      p.phase = fireNoise(this.seed, n, 5) * 6.28;
+      p.px = fireNoise(this.seed, n, 6) < 0.7 ? 1 : 2;
+      count--;
+    }
+  }
+}

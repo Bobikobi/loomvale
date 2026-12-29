@@ -94,6 +94,7 @@ export class FlameLife {
   sink = 0;
   /** the step its light stands at (light.ts FLAME_LEVELS), read off the heat on the light's own slow beat, so the pool is drawn no more often than before */
   level = 0;
+  fuelLevel = 0;
   /** on the stage's own size */
   height = 1;
   width = 1;
@@ -136,7 +137,7 @@ export class FlameLife {
   }
 
   /** On to `time` (ms). `wind`: how hard it blows at the fire (0 still, 1 the valley's gust, 2.5 a storm); `rain` 0 to 1; `flare`: a fed log's, 0 to 1. */
-  step(time: number, wind: number, rain: number, flare: number): void {
+  step(time: number, wind: number, rain: number, flare: number, strength = 1): void {
     const look = FLAME_LIFE_LOOK;
     // a clock that stood still or was set back (a visit indoors, a held page) goes on from here
     const gap = time < this.last || time - this.last > 1000 ? 16 : time - this.last;
@@ -158,6 +159,7 @@ export class FlameLife {
     this.sink = mix(this.sink, clamp(lost), 1 - Math.exp(-gap / 350));
     if (Math.floor(time / look.lightEvery) !== this.beat) {
       this.beat = Math.floor(time / look.lightEvery);
+      this.fuelLevel = Math.round((strength - 1) * FLAME_LEVELS);
       this.level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
     }
     this.hue = 0.5 + 0.5 * wander(seed + 2, this.slow);

@@ -370,6 +370,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
+  /** how dark it stands at a fire: the hour's shade, or a storm's by day */
+  readonly fireDark: number;
   /** how much of the morning haze there is now, 0 to 1 (morning-haze.ts) */
   readonly hazeShare: number;
   /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
@@ -6069,6 +6071,7 @@ export class PaintedMount {
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
+      fireDark: w.fireDark,
       shaft: w.sunDustLine,
       sources,
       zones: RICH.motion ? w.airZones() : undefined,

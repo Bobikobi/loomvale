@@ -279,7 +279,7 @@ function scene() {
   const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
   const session = { state, tick: 600 };
   const world = Object.assign(Object.create(WorldScene.prototype), {
-    session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
+    session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, stormLamps: 0, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
     textures: { exists: () => true },
     add: {
@@ -849,6 +849,14 @@ describe('the scene’s fire response', () => {
     world.answerFires(1080, 2002);
     expect(plume.depth).toBeGreaterThan(NIGHT_LAYERS.pool);
     expect(plume.depth).toBeLessThan(NIGHT_LAYERS.pool + 0.4);
+    // a storm by day lights the same pool: smoke left under it was lifted as ground is, a cream cloud with cut edges
+    world.night = 0;
+    world.stormLamps = 0.9;
+    world.answerFires(1080, 2004);
+    expect(plume.depth).toBeGreaterThan(NIGHT_LAYERS.pool);
+    world.stormLamps = 0;
+    world.answerFires(1080, 2006);
+    expect(plume.depth).toBeLessThan(fire.pv.depth);
   });
 
   it('uses the saved burnout time and remembers rain that shortened cooling', () => {

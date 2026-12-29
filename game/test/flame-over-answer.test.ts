@@ -35,7 +35,8 @@ function rig() {
     setTint(tint: number) { this.tint = tint; this.isTinted = tint !== 0xffffff; return this; },
     setAlpha(a: number) { this.alpha = a; return this; },
     setVisible(v: boolean) { this.visible = v; return this; },
-    setTexture() { return this; },
+    texture: { key: '' },
+    setTexture(key: string) { this.texture.key = key; return this; },
     setCrop(...c: number[]) { this.crop = c.length ? c : undefined; return this; },
   });
   const img = mk();
@@ -43,7 +44,7 @@ function rig() {
   const logs = mk();
   // made in the order the copy asks: the lowest band, the upper bands (top first), the logs
   const made = [img, ...bands, logs];
-  const scene = { textures, add: { image: () => made.shift() } };
+  const scene = { textures, add: { image: (_x: number, _y: number, key: string) => made.shift()?.setTexture(key) } };
   return { over: new FlameOver(scene as never, 'flame-over-test', 1), ctx, put, img, bands, logs };
 }
 
@@ -91,6 +92,25 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     over.show(loop(1, 1) as never, [], ART);
     over.show(loop(1.2, 1.2) as never, [{ key: 'a-bush#1', view: { bx: 0, by: 0, bw: 1, bh: 1, cutX: 0, cutY: 0, cutW: 1, cutH: 1, flipX: false }, alpha: new Uint8Array(1), aw: 1, ah: 1 }] as never, ART, 1.2, 1.2);
     expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the live texture directly until a cover needs the current pixels', () => {
+    const { over, img, put } = rig();
+    const sprite = loop(1, 1);
+    const cover = { key: 'bush', view: { bx: 0, by: 0, bw: 1, bh: 1, cutX: 0, cutY: 0, cutW: 1, cutH: 1, flipX: false }, alpha: new Uint8Array(1), aw: 1, ah: 1 };
+    const show = (revision: number, covers: typeof cover[]) =>
+      over.show(sprite as never, covers, ART, 1, 1, undefined, undefined, undefined, true, undefined, 1, revision);
+    show(1, []);
+    show(2, []);
+    expect(img.texture.key).toBe('campfire');
+    expect(put).not.toHaveBeenCalled();
+    show(2, [cover]);
+    show(2, [cover]);
+    expect(put).toHaveBeenCalledTimes(1);
+    show(3, [cover]);
+    expect(put).toHaveBeenCalledTimes(2);
+    show(3, []);
+    expect(img.texture.key).toBe('campfire');
   });
 
   it('reads the cold silhouette even when the hot sheet had the same frame number', () => {
