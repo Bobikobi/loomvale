@@ -18,11 +18,11 @@ export const EASE_MS = 4000;
 /** screen px a world px at the reference view (3 screen px an art px, 4 art px a world px) */
 export const REF_ZOOM = 12;
 /**
- * The lean, by the wind a blade of grass feels where the drop lands (wind-field.ts: about 0.1 between a calm day's gusts, 0.5 as a storm comes in, 1.1 in its middle and 1.5 in its gusts). A drop goes with
- * the wind it falls through: 3 degrees off the vertical in still air, 18 as the storm comes in, 47 in its middle and 56 in a gust, never past 61 (the owner, 29.12: the rain's slant and pace must
- * be the grass's wind; it stood at 24 degrees over grass laid flat).
+ * The lean, by the wind a blade of grass feels where the drop lands (wind-field.ts: about 0.1 between a calm day's gusts, 0.45 as a storm comes in, 0.75 in its middle and 1.05 in its gusts, as
+ * read off a film of the valley). A drop goes with the wind it falls through: 6 degrees off the vertical in still air, 28 as the storm comes in, 47 in its middle and 58 in a gust, never past 61
+ * (the owner, 29.12: the rain's slant and pace must be the grass's wind; it stood at 24 degrees over grass laid flat).
  */
-export const LEAN = { slack: 0.55, taut: 0.45, most: 1.8 } as const;
+export const LEAN = { slack: 0.95, taut: 0.6, most: 1.8 } as const;
 /** how much thicker the rain falls where a gust passes, and thinner between two: a share of the count */
 export const GUST_DENSITY = 0.55;
 /** how fast the mean lean follows the drops born, a share a drop */

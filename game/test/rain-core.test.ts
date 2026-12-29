@@ -56,11 +56,11 @@ describe('local wind leans the rain', () => {
     expect(leanOf(0)).toBe(0);
     expect(leanOf(-GUST_REF)).toBe(-leanOf(GUST_REF));
     // the wind a blade feels between a calm day's gusts, as a storm comes in, in its middle and in its gusts
-    expect(degrees(0.1)).toBeLessThan(5);
-    expect(degrees(0.44)).toBeGreaterThan(14);
-    expect(degrees(0.44)).toBeLessThan(24);
-    expect(degrees(1.06)).toBeGreaterThan(43);
-    expect(degrees(1.5)).toBeGreaterThan(52);
+    expect(degrees(0.1)).toBeLessThan(7);
+    expect(degrees(0.44)).toBeGreaterThan(22);
+    expect(degrees(0.44)).toBeLessThan(33);
+    expect(degrees(0.76)).toBeGreaterThan(43);
+    expect(degrees(1.05)).toBeGreaterThan(54);
     expect(degrees(4)).toBeLessThan(62);
     expect(leanOf(2.5)).toBeGreaterThan(leanOf(1));
     expect(leanOf(-2.5)).toBe(-leanOf(2.5));
