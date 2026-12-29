@@ -102,7 +102,7 @@ import { COPY_BEAT_MS, SOON, CopySlice, copyPaused, meets, nearest as nearestTre
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
-import { gloomShare } from './air';
+import { gloomShare, type Air } from './air';
 import { stormLit, stormMist, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
@@ -378,6 +378,7 @@ interface WorldShape extends Phaser.Scene {
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
+  readonly weatherHush?: number;
   /** the clock and a day's rain strength, for the wet ground (world.ts) */
   rainTick(): number;
   rainOn(day: number, x: number, y: number): readonly Fall[] | undefined;
@@ -972,6 +973,9 @@ export class PaintedMount {
   /** how dark a storm makes the day (storm-light.ts dayGloom), and the share it lights the lamps and the windows with; world.ts hands it over by `setSky` */
   storm = 0;
   private stormNext = 0;
+  private movingSky = false;
+  private skyShare = 1;
+  private moonLift = 0;
   private stormLamps = 0;
   /** the share of direct sun the air leaves (air.ts `light`): 1 in a clear sky, the overcast floor under rain or fog; world.ts hands it over by `setSky` */
   private sunShare = 1;
@@ -5255,14 +5259,20 @@ export class PaintedMount {
 
   /**
    * The day's sky, from the air the world scene read: `light` is the share of direct sun. Under rain or fog it is the overcast floor (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
-   * patches of the days that have clouds (`clouds`). `storm` is the dark of a storm by day (storm-light.ts dayGloom). A change lays the light again at once.
+   * patches of the days that have clouds. The moving sky shares the existing minute update for shadow and light maps. Held skies apply immediately.
    */
-  setSky(light: number, clouds: boolean, storm = 0): void {
-    this.cloudShade?.setOn(this.hold.has('nosun') || (!isOvercast(light) && clouds));
+  setSky(light: number, clouds: boolean, storm = 0, air?: Pick<Air, 'patches' | 'moonLift'>): void {
+    const moving = air !== undefined;
+    const heldChanged = this.movingSky && !moving;
+    this.movingSky = moving;
+    const patches = this.hold.has('nosun') ? 1 : air?.patches ?? Number(!isOvercast(light) && clouds);
+    this.cloudShade?.setOn(patches > 0, patches);
+    this.skyShare = light;
+    this.moonLift = air?.moonLift ?? 0;
     // the storm's dark waits for the clock's next minute (applyLight): a storm comes slower than that, so it lays the light no more often than any day
     this.stormNext = storm;
     this.stormLamps = gloomShare(storm);
-    if (light === this.sunShare && clouds === this.clouds) return;
+    if (moving || (!heldChanged && light === this.sunShare && clouds === this.clouds)) return;
     this.sunShare = light;
     this.clouds = clouds;
     this.sunWeather = this.hold.has('nosun') ? 1 : light;
@@ -5378,16 +5388,21 @@ export class PaintedMount {
     const minute = Math.floor(this.minuteNow());
     // the day's evening may be chosen, or a new sky may change it, within a minute: the mist takes its tones from that evening's grade
     const graded = this.world.gradedRows;
-    if (!force && minute === this.litMinute && graded === this.litGraded) {
+    if (!force && minute === this.litMinute && (this.movingSky || graded === this.litGraded)) {
       // the minutes round this one, one a frame after a jump of the clock or a new piece; the tints are laid again once all are in
       if (this.lit && this.shadeShare?.next()) this.shadeObjects(this.lit);
       return;
     }
     this.litMinute = minute;
     this.litGraded = graded;
+    if (this.movingSky) {
+      this.sunShare = this.skyShare;
+      this.sunWeather = this.hold.has('nosun') ? 1 : this.sunShare;
+    }
     const table = sunTableOf(this.bundle.params.light?.sun as never);
     this.storm = this.stormNext;
     const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
+    if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
     this.lit = l;
     this.blow();
     const w = this.world;
@@ -5422,6 +5437,7 @@ export class PaintedMount {
     if (shade) {
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
+    const moved = dx !== this.shadeLook?.dx || dy !== this.shadeLook?.dy;
     this.shadeLook = { dx, dy, tint };
     this.blades?.light(tint, !this.hold.has('shadow'));
     // the crowns' shade follows the sun's table (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's).
@@ -5446,8 +5462,11 @@ export class PaintedMount {
     this.mist?.readLevers();
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
-    this.shadeAt = -1;
-    this.waterShadeAt = -1;
+    // The water copies alpha and wall positions. A tint alone leaves those pixels in place.
+    if (!this.movingSky || moved) {
+      this.shadeAt = -1;
+      this.waterShadeAt = -1;
+    }
     this.lightCover(minute, packRgb(shadeTint(l, 1 - al).map((c) => c ** this.coverDepthOf(l))));
     this.shadeObjects(l);
   }
@@ -6009,7 +6028,7 @@ export class PaintedMount {
       sources,
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
-      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
+      wet: w.room || this.hold.has('air') ? 0 : Math.max(this.rain?.heard ?? 0, w.weatherHush ?? 0),
       haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
       push: this.wind.k,
     });

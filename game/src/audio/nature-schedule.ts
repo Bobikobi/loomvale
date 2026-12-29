@@ -1,6 +1,6 @@
 import type { Area } from './areas';
 import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
-import { FULL_RAIN } from '../air';
+import { FULL_RAIN, NEAREST } from '../air';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -55,6 +55,8 @@ export interface NatureFrame {
   minute: number;
   sunrise: number;
   cover: number;
+  hush?: number;
+  recovery?: number;
   /** the nearest meadow that is not a cold land's: its insects by day, its crickets by night */
   meadow: NearbyGround;
   water: NearbyGround;
@@ -109,15 +111,16 @@ export class NightHush {
     this.pouring = rain >= (this.pouring ? POUR_UNDER : POUR_FROM);
     this.blows = this.blows.filter((blow) => tick < blow + BLOW_SILENT_MS + BLOW_FIRST_MS);
     const since = this.blows.map((blow) => tick - blow).filter((ms) => ms >= 0);
+    const weatherHush = (frame.hush ?? 0) >= 0.5;
     const silent = since.some((ms) => ms < BLOW_SILENT_MS);
-    const daring = !silent && since.length > 0;
+    const daring = !silent && (since.length > 0 || (frame.recovery ?? 0) >= 0.1);
     // the first to dare is heard by someone: the frogs where their water is near, else the crickets
     const frogsFirst = daring && frogLevel(frame.minute, frame.water.distance) > 0;
     const wolf = tick < this.wolfUntil;
     return {
       frogs: tick < this.frogsUntil || silent || (daring && !frogsFirst),
-      crickets: wolf || silent || frogsFirst || this.pouring,
-      owl: wolf || silent || daring || this.pouring,
+      crickets: wolf || silent || weatherHush || frogsFirst || this.pouring,
+      owl: wolf || silent || weatherHush || daring || this.pouring,
       wolf,
     };
   }
@@ -190,7 +193,7 @@ export function leafLevel(wind: number, distance: number): number {
 export const THUNDER_CHARGE = 0.5;
 export const STRIKE_DISTANCE = THUNDER_METRES;
 /** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
-export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
+export { NEAREST } from '../air';
 /** How bright a flash is inside a house; how loud its thunder is there is `THROUGH_WALLS` (thunder.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
 const SOUND_METRES_PER_SECOND = 343;

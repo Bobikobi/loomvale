@@ -30,6 +30,14 @@ describe('a near blow', () => {
     expect(said(hush.look(night(2_000 + BLOW_SILENT_MS + BLOW_FIRST_MS)))).toEqual(none);
   });
 
+  test('the front hushes the dry night and gives the first call to the water after rain', () => {
+    const hush = new NightHush();
+    expect(said(hush.look({ ...night(0), hush: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(100), recovery: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(200, 40), recovery: 0.5 }, 0))).toEqual({ frogs: true, crickets: false, owl: true });
+    expect(said(hush.look(night(300), 0))).toEqual(none);
+  });
+
   test('away from the water the crickets are the first', () => {
     const hush = new NightHush();
     hush.blow(0);

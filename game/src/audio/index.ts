@@ -142,7 +142,7 @@ export interface SoundApi {
   /** She went down into a cellar, or came up: under ground no rain is heard and only the low roll of a near strike. */
   underground(on: boolean): void;
   /** Advances the strike shared by lighting and thunder, calls `heard` on sound arrival, and returns this frame's extra light. */
-  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings, heard?: (strike: ThunderStrike) => void): number;
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings, heard?: (strike: ThunderStrike) => void, strikes?: readonly ThunderStrike[], night?: number): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1, with its highs up to `highs` Hz; at 0 it stops and holds no node. */
@@ -589,19 +589,19 @@ function rain(level: number, sheltered: boolean): void {
   }
 }
 
-function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS, heard?: (strike: ThunderStrike) => void): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS, heard?: (strike: ThunderStrike) => void, strikes?: readonly ThunderStrike[], night?: number): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, strikes);
   if (cut) graph?.nature.dropThunder();
-  audible?.updateThunder(struck, sheltered, cellarRequest);
-  if (charge >= THUNDER_CHARGE) audible?.stormNear();
+  audible?.updateThunder(struck, sheltered, cellarRequest, strikes !== undefined);
+  if (charge >= THUNDER_CHARGE || (strikes?.length && lightning.nextStrike && lightning.nextStrike.atMs - tick < 20_000)) audible?.stormNear();
   if (rolled) heard?.(rolled);
-  return lift;
+  return night === undefined ? lift : lift * (0.65 + 0.35 * night);
 }
 
 function crackle(level: number, pan = 0, highs?: number): void {

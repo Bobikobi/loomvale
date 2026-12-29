@@ -177,14 +177,12 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { HAZE, morningHaze } from '../morning-haze';
+import { HAZE } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
-import { gloomShare, rainAnswer, sunOf } from '../air';
+import { gloomShare, heldWeather, rainAnswer } from '../air';
 import type { Fall } from '../wet-core';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
-import { RealDate } from '../real-date';
-import { seasonOf } from '../season';
 import { isOvercast } from '../painted-sun';
 import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
@@ -642,11 +640,10 @@ export class WorldScene extends Phaser.Scene {
   private grade: GradePass | undefined;
   /** the land's rows on the day's own evening (evening.ts), with the day, the sky and the clouds they were chosen by */
   private gradeRows: GradedRow[] | undefined;
-  /** the real date, for the season of the evening */
-  private realDate: RealDate | undefined;
   private eveningDay = -1;
   private eveningSky: WeatherName | undefined;
   private eveningCloud = -1;
+  private eveningMix: number | undefined;
   /** the sky it was chosen by was the day's own: the last state a server answered with may be from the day before */
   private eveningFresh = false;
   private frameLook = { strength: 0.3, radius: 0.8 };
@@ -2968,8 +2965,7 @@ export class WorldScene extends Phaser.Scene {
     if (new URLSearchParams(location.search).has('debug')) {
       const asked = Number(new URLSearchParams(location.search).get('cloud'));
       if (Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length) this.cloudForce = asked;
-      const sky = new URLSearchParams(location.search).get('sky');
-      if (sky === 'clear' || sky === 'rain' || sky === 'fog') this.skyForce = sky;
+      this.skyForce = heldWeather(new URLSearchParams(location.search).get('sky')) ?? null;
       const gloom = new URLSearchParams(location.search).get('gloom');
       if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
       const push = new URLSearchParams(location.search).get('push');
@@ -3190,13 +3186,14 @@ export class WorldScene extends Phaser.Scene {
 
   /** how much of the morning haze there is now, 0 to 1: its specks (painted-air.ts) */
   get hazeShare(): number {
-    return this.haze / HAZE.top;
+    return this.air.now.haze / HAZE.top;
   }
 
-  /** the morning haze's strength (morning-haze.ts), and the minute and the day's word it was read for */
-  private haze = 0;
-  private hazeMinute = -1;
-  private hazeWord: WeatherName | undefined;
+  /** The first drop has yet to fall, but the air is already in the storm's hush. */
+  get weatherHush(): number {
+    return this.air.now.hush;
+  }
+
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
   private stepGrade(): void {
     const g = this.grade;
@@ -3206,13 +3203,7 @@ export class WorldScene extends Phaser.Scene {
     const rows = (this.gradeRows ??= lightRowsOf(m.scene) as GradedRow[]);
     const row = m.hold.has('grade') ? undefined : stormGrade(gradeAt(rows, Math.floor(m.minuteNow())), m.storm);
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
-    const minute = Math.floor(m.minuteNow());
-    if (minute !== this.hazeMinute || this.air.word !== this.hazeWord) {
-      this.hazeMinute = minute;
-      this.hazeWord = this.air.word;
-      this.haze = morningHaze(this.air.word, minute);
-    }
-    g.haze = this.room ? 0 : this.haze;
+    g.haze = this.room ? 0 : this.air.now.haze;
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
@@ -4469,6 +4460,8 @@ export class WorldScene extends Phaser.Scene {
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
+      nature.hush = this.air.now.hush;
+      nature.recovery = this.air.now.recovery;
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       if (s.started) sound.stepsAhead(this.b, () => app.painted?.deferredDone() ?? true);
       if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
@@ -4476,7 +4469,7 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
       this.hearWild(nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings, s.paused ? undefined : this.hearThunder);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings, s.paused ? undefined : this.hearThunder, this.air.strikes, this.air.moving ? this.night : undefined);
     this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
@@ -4488,8 +4481,8 @@ export class WorldScene extends Phaser.Scene {
     else {
       // Fold the light into the existing hour tint, including on the canvas renderer.
       const shade = this.light ? 0 : shadeAt(this.night);
-      const alpha = shade * (1 - flash) + flash;
-      const white = alpha > 0 ? flash / alpha : 0;
+      const alpha = shade * (1 - flash) + (this.air.moving ? 0 : flash);
+      const white = alpha > 0 && !this.air.moving ? flash / alpha : 0;
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha).setVisible(alpha > 0);
     }
@@ -4892,7 +4885,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
       // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
-      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(rainAnswer(this.rainNow) >= 0.5));
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && Math.max(rainAnswer(this.rainNow), this.weatherHush) < 0.5);
     }
     if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
@@ -5853,18 +5846,18 @@ export class WorldScene extends Phaser.Scene {
    * The day's evening, chosen when the day or its sky changes. While the evening shows, a changed sky waits until it is over, so the colour never turns in one frame; a server's
    * first word on the day's sky does not wait (until it comes, the phone holds yesterday's), nor does a sky a still or a test picks.
    */
-  private chooseEvening(s: GameSession, day: number, sky: WeatherName | undefined, cloud: number, minute: number): void {
+  private chooseEvening(s: GameSession, day: number, sky: WeatherName | undefined, cloud: number, minute: number, moment?: number): void {
     const m = app.painted;
     if (!m) return;
     const forced = this.skyForce !== null || this.cloudForce !== null;
-    if (day === this.eveningDay && this.eveningSky !== undefined && this.eveningFresh && !forced && eveningShows(minute)) return;
+    if (day === this.eveningDay && this.eveningSky !== undefined && this.eveningFresh && !forced && moment === undefined && eveningShows(minute)) return;
     this.eveningDay = day;
     this.eveningSky = sky;
     this.eveningCloud = cloud;
+    this.eveningMix = moment;
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
-    const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
     // the world's own number of the day, not the player's: everyone under one sky has one evening
-    this.gradeRows = eveningRowsOf(m.scene, seasonOf(date.at(s.tick)), skyNumber(s.state, day), sky, cloud);
+    this.gradeRows = eveningRowsOf(m.scene, this.air.now.season, skyNumber(s.state, day), sky, cloud, moment);
   }
 
   private shadeFor(s: GameSession): void {
@@ -5885,12 +5878,14 @@ export class WorldScene extends Phaser.Scene {
     this.cloudDay = k;
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
-    app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night));
+    app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night), this.air.moving ? air : undefined);
     app.painted?.setWind(this.pushForce ?? this.air.windPush);
     this.stormLamps = stormShare(air.gloom, this.night);
     this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
     if (this.light) this.light.storm = this.stormLamps;
-    if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
+    const moment = this.air.moving ? Math.round(air.eveningMix * 40) / 40 : undefined;
+    const changed = this.air.moving ? moment !== this.eveningMix && eveningShows(minute) : sky !== this.eveningSky || k !== this.eveningCloud || this.eveningMix !== undefined;
+    if (day !== this.eveningDay || changed) this.chooseEvening(s, day, sky, k, minute, moment);
     if (this.pixelAir || this.clouds.length > 0) {
       // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
       if (k > 0 && this.cloudShown !== k) {
@@ -5912,7 +5907,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // the rain's light goes with the cloud shade, gone by 20:00, so the night stays the night under every weather
     if (this.rainWash) {
-      const wash = sky === 'rain' ? cloudAt(this.night) : 0;
+      const wash = air.wash * cloudAt(this.night);
       this.rainWash.setVisible(wash > 0).setAlpha(wash);
     }
     this.showRain(air.rain);
@@ -6025,6 +6020,12 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
+  /** Daylight lost in the room while its windows face the front. */
+  get roomWeather(): { shade: number; sun: number; lamp: number } {
+    const air = this.air.now;
+    return this.air.moving ? { shade: air.dim, sun: air.light, lamp: this.stormLamps } : { shade: 0, sun: 1, lamp: 0 };
+  }
+
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
@@ -6036,10 +6037,9 @@ export class WorldScene extends Phaser.Scene {
     const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
     // in fiftieths: under a hundredth of the panes' light a step
-    const misted = Math.round(this.air.misted(s, sunOf(lightRowsOf({ id: '' }), minute), seasonOf(date.at(s.tick)), this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
-    return { minute, night: nightAt(minute), misted, light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    const misted = Math.round(this.air.misted(s, air.sun, air.season, this.skyForce !== null || this.gloomForce !== null) * 50) / 50;
+    return { minute, night: nightAt(minute), misted, light: air.light, dim: this.air.moving ? air.dim : undefined, moonLift: air.moonLift, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */

@@ -56,6 +56,7 @@ const FRAME_GAP_MS = 1_000;
 
 export class NaturePlayer {
   private readonly outdoors: GainNode;
+  private readonly birdVoice: GainNode;
   /** the frogs, which a wolf near silences */
   private readonly nightVoices: GainNode;
   /** the owl, which a wolf silences too */
@@ -101,6 +102,8 @@ export class NaturePlayer {
     this.thunderWalls.type = 'lowpass';
     this.thunderWalls.frequency.value = context.sampleRate / 2;
     this.thunder.connect(this.thunderWalls).connect(destination);
+    this.birdVoice = context.createGain();
+    this.birdVoice.connect(this.outdoors);
     this.rainWay = context.createGain();
     this.rainWay.connect(way('rain'));
     this.thunderTakes = new ThunderSound(context, this.thunder, undefined, undefined, this.rainWay.gain);
@@ -175,17 +178,25 @@ export class NaturePlayer {
     this.frogs.reset();
   }
 
+  private birdsRest = false;
+
   private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
     const bird = birdSchedule(frame.minute, frame.sunrise, rain);
-    if (bird.level <= 0 || !BIRDS.length) this.birds.reset();
+    const hush = (frame.hush ?? 0) >= 0.5;
+    if (hush !== this.birdsRest) {
+      this.birdsRest = hush;
+      this.hushVoice(this.birdVoice, hush);
+    }
+    if (hush || bird.level <= 0 || !BIRDS.length) this.birds.reset();
     else {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
       for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
         const own = birdsOf(tree.area);
         const voice = own[Math.floor(kind * own.length)]!;
-        this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.outdoors);
+        this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.birdVoice);
+        if ((frame.recovery ?? 0) >= 0.1) break;
       }
     }
 
@@ -244,8 +255,8 @@ export class NaturePlayer {
   }
 
   /** The walls between the thunder and the player, and the strike that flashes in this frame. A cellar hears only a near one, as a low roll. */
-  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean, cellar = false): void {
-    if (strike && strike.distanceMetres <= BLOW_NEAR.gone && this.previous) this.hush.blow(this.previous.tick + strike.leadMs + thunderDelayMs(strike.distanceMetres));
+  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean, cellar = false, planned = false): void {
+    if (strike && strike.distanceMetres <= BLOW_NEAR.gone && this.previous) this.hush.blow(planned ? strike.soundAtMs : this.previous.tick + strike.leadMs + thunderDelayMs(strike.distanceMetres));
     // a far strike is not heard under ground, and leaves a roll that still sounds as it is
     const heard = cellar && strike && strike.distanceMetres > CELLAR.metres ? undefined : strike;
     if (heard) this.strikeMetres = heard.distanceMetres;

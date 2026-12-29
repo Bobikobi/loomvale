@@ -175,7 +175,7 @@ export class CloudShade {
 
   /** One frame: bake a little more of the patch while it is unbaked, then drift it on the wind and fade it with the sun. `elev` is the hour's sun height. */
   step(dtMs: number, wind: Wind, elev: number): void {
-    const strength = shadeStrength(elev);
+    const strength = shadeStrength(elev) * this.cover;
     this.strength = strength;
     // a second mount of the land finds the patch already in the texture manager
     if (!this.baked && this.scene.textures.exists('painted:cloud-shade')) this.baked = true;
@@ -208,7 +208,10 @@ export class CloudShade {
   private mask?: HTMLCanvasElement;
 
   /** Turns the patches on or off with the sky (weather and the day's cover): off, every image hides and the depth reads 0. */
-  setOn(on: boolean): void {
+  private cover = 1;
+
+  setOn(on: boolean, cover = 1): void {
+    this.cover = cover;
     if (this.on === on) return;
     this.on = on;
     if (!on) for (const img of this.images) img.setVisible(false);

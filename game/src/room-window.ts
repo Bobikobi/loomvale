@@ -7,7 +7,7 @@ import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
 import { rainAnswer, type SteadyAir } from './air';
-import { isOvercast, sunStrength } from './painted-sun';
+import { OVERCAST, isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
@@ -30,6 +30,8 @@ export interface Outside {
   cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
   gloom?: number;
+  dim?: number;
+  moonLift?: number;
   /** how much mist a cold rain leaves on a window with a fire behind it, 0 to 1 (day-air.ts `misted`); left out, none */
   misted?: number;
 }
@@ -91,9 +93,9 @@ export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
 
 /** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist, and dimmed by a passing cloud as the shadows outside are. */
 export function sunPatch(rows: readonly LightRow[], o: Outside): number {
-  if (isOvercast(o.light)) return 0;
+  if (o.dim === undefined && isOvercast(o.light)) return 0;
   const most = Math.max(...rows.map((r) => r.al));
-  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0)) : 0;
+  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0) * (o.dim === undefined ? 1 : Math.max(0, (o.light - OVERCAST) / (1 - OVERCAST)))) : 0;
 }
 
 /**
@@ -105,7 +107,7 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
   const now = landTone(rows, o.minute, o.light, o.gloom);
   // a room that lays no night of its own leaves the view as it is outside
   const back = now.map((_, c) => shade ? 1 / Math.max(0.05, 1 + (shade[c]! - 1) * o.night) : 1);
-  const light = now.map((v, c) => (v / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
+  const light = now.map((v, c) => (v * (1 + (o.moonLift ?? 0)) / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
   return {
     glass: tint([1, 1, 1]),

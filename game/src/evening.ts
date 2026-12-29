@@ -9,7 +9,7 @@
 import type { WeatherName } from '@game/schema';
 
 import type { Season } from './season';
-import { CLOUD_BUCKETS } from './sky';
+import { steadyEveningMix } from './air';
 
 /** The two ends of each season's evenings: under a clear sky, and with rain or cloud in it. */
 export const SEASON_ENDS = {
@@ -27,7 +27,7 @@ const EVEN_IS_DRY: Readonly<Record<Season, boolean>> = { winter: true, spring: f
 export const TURN = 1 / 6;
 
 /** How much of rain and cloud the day's sky has, 0 to 1 (none from a server that sends no word). */
-export const wetness = (sky: WeatherName | undefined, cloud: number): number => (sky === 'rain' || sky === 'fog' ? 1 : cloud / CLOUD_BUCKETS.length);
+export const wetness = (sky: WeatherName | undefined, cloud: number): number => steadyEveningMix(sky, cloud);
 
 /** The place of a day between its season's two ends, 0 the first and 1 the second. `day` is the world's own number and may lie below 0. */
 export function placeOf(season: Season, gap: number, day: number, wet: number): number {
