@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CAMPFIRE_SPLIT } from '../src/effects';
+import { shapeColdFlame } from '../src/flame-bend';
 import { FlameOver } from '../src/flame-over';
 
 vi.mock('phaser', () => {
@@ -43,12 +44,12 @@ function rig() {
   // made in the order the copy asks: the lowest band, the upper bands (top first), the logs
   const made = [img, ...bands, logs];
   const scene = { textures, add: { image: () => made.shift() } };
-  return { over: new FlameOver(scene as never, 'flame-over-test', 1), put, img, bands, logs };
+  return { over: new FlameOver(scene as never, 'flame-over-test', 1), ctx, put, img, bands, logs };
 }
 
 /** A loop sprite 10 x 14 world px at its frame, origin on the foot (0.5, 0.9), answered by scale (sx, sy) and a turn. */
 function loop(sx: number, sy: number, rotation = 0, originY = 0.9) {
-  return { x: 100, y: 50, originX: 0.5, originY, displayWidth: 10 * sx, displayHeight: 14 * sy, rotation, alpha: 1, frame: { name: '3', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 40, cutHeight: 56 } };
+  return { x: 100, y: 50, originX: 0.5, originY, displayWidth: 10 * sx, displayHeight: 14 * sy, rotation, alpha: 1, frame: { texture: { key: 'campfire' }, name: '3', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 40, cutHeight: 56 } };
 }
 
 describe('the night copy of a fire answers by transform, not by a new cut', () => {
@@ -90,6 +91,20 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     over.show(loop(1, 1) as never, [], ART);
     over.show(loop(1.2, 1.2) as never, [{ key: 'a-bush#1', view: { bx: 0, by: 0, bw: 1, bh: 1, cutX: 0, cutY: 0, cutW: 1, cutH: 1, flipX: false }, alpha: new Uint8Array(1), aw: 1, ah: 1 }] as never, ART, 1.2, 1.2);
     expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the cold silhouette even when the hot sheet had the same frame number', () => {
+    const { over, ctx, put } = rig();
+    const split = { ...CAMPFIRE_SPLIT, foot: 50 };
+    const sprite = loop(1, 1, 0, 40 / 56);
+    over.show(sprite as never, [], ART, 1, 1, split);
+    sprite.frame.texture.key = 'cold-campfire';
+    const cold = shapeColdFlame(new Uint8ClampedArray(40 * 56 * 4).fill(255), 40, 56, split.row, 20);
+    // The day sheet and the night copy use the same pixels ahead of any cover.
+    ctx.getImageData = () => ({ data: cold });
+    over.show(sprite as never, [], ART, 1, 1, split, undefined, undefined, false);
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put.mock.lastCall?.[0].data).toEqual(cold);
   });
 
   it('cools the flame and hides its logs without changing the cut', () => {

@@ -128,9 +128,13 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
 const SMOKE_THREAD_LOOK = {
   // World px at 12 screen px per world px.
   height: 14.5,
-  // Bottom, top, width in world px, opacity. Overlap keeps the soft edges joined.
-  lite: [[0, 0.75, 3.1, 0.93], [0.43, 1, 5.9, 0.52]],
-  full: [[0, 0.55, 3.1, 0.93], [0.23, 0.80, 3.3, 0.79], [0.51, 1, 5.9, 0.52]],
+  // Bottom and top shares of the rise. Keep the same wind samples and overlap.
+  lite: [[0, 0.75], [0.43, 1]],
+  full: [[0, 0.55], [0.23, 0.80], [0.51, 1]],
+  footWidth: 3.1,
+  tipWidth: 4.4,
+  footFade: 0.095,
+  opacity: 0.86,
   // Rain shortens and narrows the thread at full strength.
   rainHeight: 0.28,
   rainWidth: 0.19,
@@ -144,13 +148,11 @@ const SMOKE_THREAD_LOOK = {
   swayReach: 1.1,
   // Seconds of drift at the tip.
   leanReach: 0.64,
-  // The soft edge sits just inside the ring.
-  footOrigin: 0.86,
   // Handoff to hot smoke, in ms.
   crossfadeMs: 600,
 } as const;
 
-export const newSmokeThread = () => ({ gain: 0, hot: 1, lean: 0, rain: 0, at: -Infinity, relightAt: -Infinity, relightGain: 0 });
+export const newSmokeThread = () => ({ x: 0, y: 0, depth: 0, gain: 0, hot: 1, lean: 0, rain: 0, at: -Infinity, relightAt: -Infinity, relightGain: 0 });
 export type SmokeThread = ReturnType<typeof newSmokeThread>;
 
 export function stepSmokeThread(thread: SmokeThread, gain: number, lean: number, rain: number, time: number, burning = false): void {
@@ -176,11 +178,42 @@ export function stepSmokeThread(thread: SmokeThread, gain: number, lean: number,
 
 export const smokeThreadCount = (cap: number): number => cap > SMOKE_THREAD_LOOK.full.length ? SMOKE_THREAD_LOOK.full.length : SMOKE_THREAD_LOOK.lite.length;
 
+export const smokeThreadSpans = (count: number) => count === SMOKE_THREAD_LOOK.full.length ? SMOKE_THREAD_LOOK.full : SMOKE_THREAD_LOOK.lite;
+export const smokeThreadWidth = (t: number): number => SMOKE_THREAD_LOOK.footWidth + (SMOKE_THREAD_LOOK.tipWidth - SMOKE_THREAD_LOOK.footWidth) * t;
+export const smokeThreadStrength = (t: number): number => SMOKE_THREAD_LOOK.opacity * (1 - t) * Math.min(1, t / SMOKE_THREAD_LOOK.footFade);
+
+/** Bake a share of one soft ribbon into each overlapping piece. `x` runs across the frame and `up` from its bottom to top. */
+export function smokeThreadTexel(count: number, index: number, x: number, up: number): number {
+  const spans = smokeThreadSpans(count);
+  const [bottom, top] = spans[index]!;
+  const t = bottom + up * (top - bottom);
+  const edge = Math.max(0, 1 - (x * SMOKE_THREAD_LOOK.tipWidth / smokeThreadWidth(t)) ** 2);
+  const alpha = smokeThreadStrength(t) * edge * edge;
+  if (!alpha) return 0;
+  let total = 0;
+  let lower = 0;
+  let own = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const [from, to] = spans[i]!;
+    if (t < from || t > to) continue;
+    const previous = spans[i - 1];
+    const next = spans[i + 1];
+    const fadeIn = previous ? (t - from) / (previous[1] - from) : 1;
+    const fadeOut = next ? (to - t) / (to - next[0]) : 1;
+    const share = Math.min(1, fadeIn, fadeOut);
+    total += share;
+    if (i < index) lower += share;
+    if (i === index) own = share;
+  }
+  // Normalize through the joins, including where three pieces meet, and account for the ink already drawn below this piece.
+  return alpha * own / (total - alpha * lower);
+}
+
 export const newSmokeThreadPiece = () => ({ x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, origin: 1 });
 
 export function smokeThreadPiece(thread: SmokeThread, index: number, count: number, x: number, y: number, time: number, out = newSmokeThreadPiece()): ReturnType<typeof newSmokeThreadPiece> {
   const look = SMOKE_THREAD_LOOK;
-  const [bottom, top, width, opacity] = (count === look.full.length ? look.full : look.lite)[index]!;
+  const [bottom, top] = smokeThreadSpans(count)[index]!;
   const height = look.height * (1 - thread.rain * look.rainHeight);
   const phase = time / look.swayMs * 2 * Math.PI;
   const lean = thread.lean * look.leanReach;
@@ -189,11 +222,10 @@ export function smokeThreadPiece(thread: SmokeThread, index: number, count: numb
   const rise = (top - bottom) * height;
   out.x = x + from;
   out.y = y - bottom * height;
-  out.width = width * (1 - thread.rain * look.rainWidth);
-  out.origin = index === 0 ? look.footOrigin : 1;
-  out.height = Math.hypot(rise, side) / out.origin;
+  out.width = look.tipWidth * (1 - thread.rain * look.rainWidth);
+  out.height = Math.hypot(rise, side);
   out.rotation = Math.atan2(side, rise);
-  out.alpha = Math.min(1, thread.gain / FIRE_ANSWER_LOOK.threadSmoke) * opacity;
+  out.alpha = Math.min(1, thread.gain / FIRE_ANSWER_LOOK.threadSmoke);
   return out;
 }
 

@@ -37,3 +37,14 @@ export function bendShifts(out: number[], bands: number, lean: number, rise: num
 
 /** The share of the flame part's rise a flame's tip usually reaches (the sheet's loop: its lit body is about 0.7 of the rows above the log line). */
 const TIP_REACH = 0.7;
+
+/** Cut the bare flame back on either side of the ash, with a steeper lip on the right. Bake on the sheet's own pixel grid. */
+export function shapeColdFlame(rgba: Uint8ClampedArray, w: number, h: number, row: number, pivot: number): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(rgba);
+  for (let x = 0; x < w; x++) {
+    const side = x + 0.5 - pivot;
+    const edge = row - Math.floor(Math.abs(side) * (side < 0 ? 0.61 : 0.74));
+    for (let y = edge; y < h; y++) out[(y * w + x) * 4 + 3] = 0;
+  }
+  return out;
+}

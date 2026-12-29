@@ -10,9 +10,10 @@
  */
 import * as Phaser from 'phaser';
 import {
-  ART_PER_TILE, BURST_FLIGHT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, frameAt, originOf,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, frameAt, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
+import { shapeColdFlame } from './flame-bend';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
 import type { WaterRing } from './painted-bursts';
@@ -147,6 +148,32 @@ export class EffectLayer {
   loop(spr: Phaser.GameObjects.Sprite, id: EffectId, now: number, phase = 0): void {
     const f = frameAt(EFFECTS[id], now + phase);
     if (f !== null && spr.frame.name !== String(f)) spr.setFrame(f);
+  }
+
+  /** Swap the flame bands at a stage change, keeping the same frame numbers and crops. */
+  campfireSheet(cold: boolean): string {
+    const def = EFFECTS.campfire;
+    if (!cold) return def.texture;
+    const key = `${def.texture}-cold`;
+    const textures = this.scene.textures;
+    if (textures.exists(key)) return key;
+    const [w, h] = sheetSize(def);
+    const tex = textures.createCanvas(key, w, h);
+    if (!tex) return def.texture;
+    const ctx = tex.getContext();
+    ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
+    const [fw, fh] = def.frame;
+    for (let i = 0; i < def.frames; i++) {
+      const [col, row] = cellOf(def, i);
+      const x = col * fw;
+      const y = row * fh;
+      const rgba = shapeColdFlame(ctx.getImageData(x, y, fw, fh).data, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]);
+      ctx.putImageData(new ImageData(rgba, fw, fh), x, y);
+      tex.add(String(i), 0, x, y, fw, fh);
+    }
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    tex.refresh();
+    return key;
   }
 
   // ------------------------------------------------------------ the code-drawn parts

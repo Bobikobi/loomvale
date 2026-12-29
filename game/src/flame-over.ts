@@ -59,7 +59,8 @@ export class FlameOver {
     const w = Math.round(dw * art);
     const h = Math.round(dh * art);
     const fr = spr.frame;
-    const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
+    const sourceFrame = `${fr.texture?.key}:${fr.name}`;
+    const shown = `${sourceFrame}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
     if (shown === this.shown && this.img) {
       this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood);
       return;
@@ -74,7 +75,7 @@ export class FlameOver {
       for (const band of this.bands) band.setTexture(this.key);
     }
     const ctx = this.tex.getContext();
-    const frame = `${fr.name}|${w}x${h}`;
+    const frame = `${sourceFrame}|${w}x${h}`;
     let rgba = this.frames.get(frame);
     if (!rgba) {
       ctx.imageSmoothingEnabled = false;

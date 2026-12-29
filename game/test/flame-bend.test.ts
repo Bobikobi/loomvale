@@ -1,13 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPFIRE_SPLIT } from '../src/effects';
 import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
-import { bandRows, bendShifts } from '../src/flame-bend';
+import { bandRows, bendShifts, shapeColdFlame } from '../src/flame-bend';
 
 const UNIT = 3.4;
 const RISE = CAMPFIRE_SPLIT.row * UNIT;
 const shifts = (lean: number, rise = RISE) => bendShifts([], CAMPFIRE_SPLIT.bands, lean, rise, UNIT, FIRE_ANSWER_LOOK.bendPower);
 
 describe('the flame bends from its logs instead of turning on them', () => {
+  it('bows the lowest opaque row with at most six art pixels level', () => {
+    const raw = new Uint8ClampedArray(40 * 56 * 4).fill(255);
+    const shaped = shapeColdFlame(raw, 40, 56, CAMPFIRE_SPLIT.row, 20);
+    const edge = Array.from({ length: 40 }, (_, x) => {
+      let y = 55;
+      while (!shaped[(y * 40 + x) * 4 + 3]) y--;
+      return y;
+    });
+    expect(edge[19]).toBe(39);
+    expect(edge[0]).toBeLessThan(edge[19]! - 8);
+    expect(edge[39]).toBeLessThan(edge[19]! - 8);
+    expect(edge.join(',')).not.toBe([...edge].reverse().join(','));
+    let level = 1;
+    for (let x = 1; x < edge.length; x++) {
+      level = edge[x] === edge[x - 1] ? level + 1 : 1;
+      expect(level * 51 / 40).toBeLessThanOrEqual(6);
+    }
+    expect(raw.every((channel) => channel === 255)).toBe(true);
+  });
+
   it('cuts the flame part into whole rows of level bands that tile it down to the seam', () => {
     const { row, seam, bands } = CAMPFIRE_SPLIT;
     expect(Number.isInteger(row / bands)).toBe(true);

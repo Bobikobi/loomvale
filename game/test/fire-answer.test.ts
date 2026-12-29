@@ -6,7 +6,7 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
-import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadInk, smokeThreadPiece, stepSmokeThread } from '../src/fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadInk, smokeThreadPiece, smokeThreadSpans, smokeThreadTexel, stepSmokeThread } from '../src/fire-answer';
 import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
@@ -182,6 +182,7 @@ function image(x: number, y: number, key: string) {
     setRotation(rotation: number) { this.rotation = rotation; return this; },
     setAlpha(alpha: number) { this.alpha = Math.min(1, alpha); return this; },
     setVisible(visible: boolean) { this.visible = visible; return this; },
+    get displayHeight() { return 0; },
     get isTinted() { return this.tint !== undefined; },
     setTint(tint: number) { this.tint = tint; return this; },
     destroy() { this.visible = false; },
@@ -226,6 +227,7 @@ function paintedFire() {
   world.pool = {};
   world.effects = {
     has: () => true, scale: 0.25,
+    campfireSheet: (cold: boolean) => cold ? `${EFFECTS.campfire.texture}-cold` : EFFECTS.campfire.texture,
     make: vi.fn((_id: string, x: number, y: number) => {
       const sprite = image(x, y, EFFECTS.campfire.texture);
       list.push(sprite);
@@ -268,7 +270,8 @@ describe('a map fire’s pictures', () => {
     }
     if (tongue) {
       expect(fire.spr.texture.key).toBe(fire.unlit);
-      expect(fire.pv.y).toBeCloseTo(fire.spr.y - 1 - (EFFECTS.campfire.pivot[1] - CAMPFIRE_SPLIT.row) * world.effects.scale * 51 / 40 * 0.9);
+      // in the middle of the ring's ash, 9.5 art px above its front rim
+      expect(fire.pv.y).toBeCloseTo(fire.spr.y - 9.5 / 4);
       expect(fire.pv.depth).toBeGreaterThan(fire.spr.depth);
     }
     expect(world.risingFires.size).toBe(0);
@@ -306,7 +309,10 @@ describe('a map fire’s pictures', () => {
       expect(fire.pv.visible).toBe(true);
       expect(fire.light.on).toBe(true);
       for (let elapsed = 16; elapsed < 400; elapsed += 16) {
+        const previousWidth = fire.pv.scaleX;
+        const previousHeight = fire.pv.scaleY;
         world.riseFires(tick + elapsed);
+        if (next === 'out') expect(fire.pv.scaleX / previousWidth).toBeCloseTo(fire.pv.scaleY / previousHeight);
         expect(fire.pv.scaleY).toBeLessThan(previous);
         expect(previous - fire.pv.scaleY).toBeLessThan(0.02);
         previous = fire.pv.scaleY;
@@ -649,16 +655,17 @@ describe('the scene’s fire response', () => {
     expect(first.rate.every).toBe(fullRate);
     const started = first.thread!.gain;
     expect(started).toBeGreaterThan(0);
-    const piece = smokeThreadPiece(first.thread!, 0, smokeThreadCount(first.rate.cap), first.x, first.ground, 9600);
-    expect([piece.x, piece.y]).toEqual([fire.spr.x, fire.spr.y]);
-    expect(piece.alpha).toBeGreaterThan(0);
-    expect(fire.threadImages[0]).toMatchObject({ x: fire.spr.x, y: fire.spr.y, visible: true });
+    expect(first.ground).toBe(fire.spr.y);
+    expect(fire.threadImages[0].visible).toBe(true);
     const thinGain = FIRE_ANSWER_LOOK.threadSmoke;
     const rising = step(9999)!.thread!.gain;
     expect(rising).toBeGreaterThan(started);
     expect(rising).toBeLessThan(thinGain);
     expect(step(10000)!.thread!.gain).toBeGreaterThanOrEqual(rising);
     expect(step(10300)?.thread?.gain).toBeCloseTo(thinGain);
+    expect(fire.threadImages[0]).toMatchObject({
+      x: fire.spr.x, y: fire.spr.y - 9.5 / 4, depth: fire.baseDepth + 0.005, visible: true,
+    });
     expect(fire.answer.flameHeight).toBe(0);
     expect(fire.answer.hiss).toBe(0);
     RICH.motion = false;
@@ -702,6 +709,47 @@ describe('the scene’s fire response', () => {
     expect(draw(10300).length).toBeLessThanOrEqual(cold.rate.cap);
     expect(step(10600)?.thread).toMatchObject({ gain: 0, hot: 1 });
     expect(fire.smoke.maxAliveParticles).toBe(cold.rate.cap);
+  });
+
+  it('starts the painted thread high in the flame and keeps its row on either side of dusk', () => {
+    const { world, fire, draw } = paintedFire();
+    world.time = { now: 2000 };
+    draw('embers');
+    world.riseFires(1080);
+    for (const night of [0, 1]) {
+      world.night = night;
+      world.answerFires(1080, 2000 + night);
+      const thread = fire.air[0].thread!;
+      expect(thread.gain).toBeGreaterThan(0);
+      expect((fire.pv.y - thread.y) / (fire.pv.scaleY * CAMPFIRE_SPLIT.row)).toBeCloseTo(0.7);
+      expect(thread.depth).toBeLessThan(fire.pv.depth);
+      expect(Math.abs(thread.depth - fire.baseDepth)).toBeLessThan(0.01);
+    }
+  });
+
+  it.each([2, 3])('fades one slowly widening ribbon across %i pieces', (count) => {
+    const alpha = (x: number, t: number) => smokeThreadSpans(count).reduce((under, [bottom, top], i) => {
+      if (t < bottom || t > top) return under;
+      const a = smokeThreadTexel(count, i, x, (t - bottom) / (top - bottom));
+      return a + under * (1 - a);
+    }, 0);
+    expect(alpha(0, 0)).toBe(0);
+    expect(alpha(0, 1)).toBe(0);
+    expect(alpha(0, 4 / 58)).toBeLessThan(alpha(0, 5.5 / 58));
+    expect(alpha(0, 6 / 58)).toBeLessThan(alpha(0, 5.5 / 58));
+    let lastWidth = 0;
+    for (let y = 6; y <= 54; y += 4) {
+      const t = y / 58;
+      const peak = alpha(0, t);
+      expect(peak / (1 - t)).toBeCloseTo(0.86);
+      let width = 0;
+      while (alpha(width / 1000, t) > peak / 4) width++;
+      if (lastWidth) {
+        expect(width).toBeGreaterThan(lastWidth);
+        expect(width / lastWidth).toBeLessThanOrEqual(1.15);
+      }
+      lastWidth = width;
+    }
   });
 
   it('stays dark at night, when no fire is left to light it', () => {

@@ -14,7 +14,7 @@ import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
-import { FIRE_ANSWER_LOOK, newSmokeThreadPiece, smokeThreadCount, smokeThreadInk, smokeThreadPiece, type SmokeThread } from './fire-answer';
+import { FIRE_ANSWER_LOOK, newSmokeThreadPiece, smokeThreadCount, smokeThreadInk, smokeThreadPiece, smokeThreadTexel, type SmokeThread } from './fire-answer';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS, SUN_DUST } from './light';
 import { frameNow } from './view';
@@ -85,19 +85,50 @@ export interface AirNow {
 }
 
 const threadPiece = newSmokeThreadPiece();
+const SMOKE_THREAD_TEXTURE = 'fx-air-smoke-thread';
 
-export function drawSmokeThread(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], thread: SmokeThread, first: number, count: number, x: number, y: number, depth: number, darkness: number, time: number): void {
+function bakeSmokeThread(scene: Phaser.Scene): void {
+  if (scene.textures.exists(SMOKE_THREAD_TEXTURE)) return;
+  const w = 64;
+  const h = 128;
+  const tex = scene.textures.createCanvas(SMOKE_THREAD_TEXTURE, 5 * w, h);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  const rgba = ctx.createImageData(w, h);
+  let frame = 0;
+  for (const count of [2, 3]) {
+    for (let i = 0; i < count; i++) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const at = (y * w + x) * 4;
+          rgba.data[at] = rgba.data[at + 1] = rgba.data[at + 2] = 255;
+          rgba.data[at + 3] = Math.round(255 * smokeThreadTexel(count, i, 2 * (x + 0.5) / w - 1, 1 - (y + 0.5) / h));
+        }
+      }
+      tex.add(String(count * 10 + i), 0, frame * w, 0, w, h);
+      ctx.putImageData(rgba, frame++ * w, 0);
+    }
+  }
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  tex.refresh();
+}
+
+export function drawSmokeThread(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], thread: SmokeThread, first: number, count: number, darkness: number, time: number): void {
   const tint = smokeThreadInk(darkness);
   for (let i = 0; i < count; i++) {
+    const frame = String(count * 10 + i);
     let img = imgs[first + i];
     if (!img) {
-      bake(scene, SMOKE);
-      img = imgs[first + i] = scene.add.image(0, 0, SMOKE.key);
+      bakeSmokeThread(scene);
+      img = imgs[first + i] = scene.add.image(0, 0, SMOKE_THREAD_TEXTURE, frame);
       img.vertexRoundMode = 'off';
+    } else if (img.texture.key !== SMOKE_THREAD_TEXTURE || img.frame.name !== frame) {
+      bakeSmokeThread(scene);
+      img.setTexture(SMOKE_THREAD_TEXTURE, frame);
     }
-    const p = smokeThreadPiece(thread, i, count, x, y, time, threadPiece);
+    const p = smokeThreadPiece(thread, i, count, thread.x, thread.y, time, threadPiece);
     img.setOrigin(0.5, p.origin).setPosition(p.x, p.y).setDisplaySize(p.width, p.height).setRotation(p.rotation)
-      .setTint(tint).setAlpha(p.alpha).setDepth(depth).setVisible(true);
+      .setTint(tint).setAlpha(p.alpha).setDepth(thread.depth).setVisible(true);
   }
 }
 
@@ -585,8 +616,7 @@ export class PaintedAir {
       const hotCap = s.rate.cap - count;
       this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam, count ? hotCap : undefined);
       if (count) {
-        const depth = darkness > 0.15 ? LIT_SOURCE_DEPTH : s.ground + 0.005;
-        drawSmokeThread(this.scene, kind.imgs, s.thread!, hotCap, count, s.x, s.ground, depth, darkness, time);
+        drawSmokeThread(this.scene, kind.imgs, s.thread!, hotCap, count, darkness, time);
       }
     }
     // a source gone or out of view lets what it sent up live out, then its images go
@@ -624,7 +654,10 @@ export class PaintedAir {
         img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
-      if (smoke?.thread && (img.originY !== 0.5 || img.rotation !== 0)) img.setOrigin(0.5).setRotation(0);
+      if (smoke?.thread) {
+        if (img.texture.key !== spec.key) img.setTexture(spec.key);
+        if (img.originY !== 0.5 || img.rotation !== 0) img.setOrigin(0.5).setRotation(0);
+      }
       if (piece.tint !== undefined) img.setTint(piece.tint);
       else if (dusk) img.setTint(dusk.tint);
       img

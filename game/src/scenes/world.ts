@@ -408,6 +408,8 @@ const campfireFit = (stage: FireStage, fit = CAMPFIRE_FIT, rise?: FireRise): num
 const answeredHeight = (a: FireAnswer, stage: FireStage): number => (a.flameHeight / FIRE_ANSWER_LOOK.height[stage]) * (1 + FIRE_ANSWER_LOOK.feedHeight * a.flare);
 /** The loop's frame split into its flame and its logs (effects.ts CAMPFIRE_SPLIT), the rows of the frame the pivot (the foot) lies on. */
 const CAMPFIRE_CUT: FlameSplit = { ...CAMPFIRE_SPLIT, foot: EFFECTS.campfire.pivot[1] };
+/** How far above the burnt ring's front rim its ash has its middle (row 22.5 of the art's 32): a dying flame and the smoke after it stand there, not on the stones behind. */
+const COLD_FOOT = 9.5 * (T / ART_PX);
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
@@ -2114,9 +2116,12 @@ export class WorldScene extends Phaser.Scene {
         if (!band) break;
         bands.push(band);
       }
+      const sheet = this.effects.campfireSheet(!wood);
+      if (f.pv.texture.key !== sheet) f.pv.setTexture(sheet, f.pv.frame.name);
       const [lowFrom, lowTo] = bandRows(CAMPFIRE_CUT, nb);
       f.pv.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, lowFrom, fw, lowTo - lowFrom);
       bands.forEach((band, i) => {
+        if (band.texture.key !== sheet) band.setTexture(sheet, band.frame.name);
         const [from, to] = bandRows(CAMPFIRE_CUT, i);
         band.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, from, fw, to - from);
       });
@@ -2164,7 +2169,8 @@ export class WorldScene extends Phaser.Scene {
   private sizeLoop(f: LoopFlame, stage: FireStage): void {
     if (!f.pvOn || !f.pv) return;
     const base = this.effects.scale * campfireFit(stage, f.fit, f.stageRise);
-    f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base, base * loopGrown(f.stageRise));
+    const line = stage === 'low' || stage === 'embers' ? COLD_FOOT : 1 + (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base;
+    f.pv.setPosition(f.spr.x, f.spr.y - line).setScale(base, base * loopGrown(f.stageRise));
     f.logs?.setScale(base);
     this.placeBands(f);
   }
@@ -2434,7 +2440,7 @@ export class WorldScene extends Phaser.Scene {
           else if (key.pv && rise.rising) {
             // Keep the last weather answer as the flame shrinks.
             const share = previousHeight > 0 ? rise.shown.loop / previousHeight : 0;
-            key.pv.setScale(key.pv.scaleX, key.pv.scaleY * share);
+            key.pv.setScale(key.pv.scaleX * share, key.pv.scaleY * share);
             if (key.bendShifts) for (let i = 0; i < key.bendShifts.length; i++) key.bendShifts[i]! *= share;
             this.placeBands(key);
           } else {
@@ -4627,12 +4633,12 @@ export class WorldScene extends Phaser.Scene {
       const a = f.answer;
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
-      this.answerSmokeThread(f, rain, time, f.stage === 'embers' ? FIRE_ANSWER_LOOK.threadSmoke : 0);
       this.bendFlame(f, f.stage, a, seconds);
       if (f.flame.visible && (!painted || keptInPainted.has(f.flame)) && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
         const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
       }
+      this.answerSmokeThread(f, rain, time, f.stage === 'embers' ? FIRE_ANSWER_LOOK.threadSmoke : 0);
       if (!painted) {
         // Only these soft images can change strength without dirtying the light layer or the painted pool.
         if (!f.light) f.nightLight.setAlpha(f.stageRise.shown.nightLight * this.night * a.lightStrength);
@@ -4669,6 +4675,23 @@ export class WorldScene extends Phaser.Scene {
       thread.lean = f.answer.smokeLean;
       thread.rain = rain;
     }
+    if (thread.gain > 0) {
+      // Keep the fire's sorting row while the thread's visible foot moves up from the ash to the upper flame.
+      thread.x = f.spr.x;
+      thread.y = f.spr.y - COLD_FOOT;
+      thread.depth = f.baseDepth + 0.005;
+      if (f.pv?.visible) {
+        thread.x = f.pv.x + (f.bendShifts?.[2] ?? 0);
+        thread.y = f.pv.y - f.pv.scaleY * CAMPFIRE_CUT.row * 0.7;
+        thread.depth = Math.min(thread.depth, f.pv.depth - 0.005);
+      } else {
+        const flame = f.own?.tongue ?? f.flame;
+        if (flame.visible) {
+          thread.y = Math.min(thread.y, flame.y - flame.displayHeight * 0.7);
+          thread.depth = Math.min(thread.depth, flame.depth - 0.005);
+        }
+      }
+    }
     if (app.painted || !f.smoke) return;
     const cap = ambientOf(RICH).fireSmoke;
     const count = thread.gain > 0 && this.fireInView(f.spr.x, f.spr.y, 0) ? smokeThreadCount(cap) : 0;
@@ -4685,8 +4708,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (count) {
       if (thread.relightAt === time) f.smoke.emitParticle(1);
-      const depth = this.night > 0.15 ? this.fireNightDepth() + 0.7 : f.baseDepth + 0.005;
-      drawSmokeThread(this, f.threadImages ??= [], thread, 0, count, f.spr.x, f.spr.y, depth, this.night, time);
+      drawSmokeThread(this, f.threadImages ??= [], thread, 0, count, this.night, time);
     }
     for (let i = count; i < (f.threadImages?.length ?? 0); i++) f.threadImages![i]?.setVisible(false);
   }
