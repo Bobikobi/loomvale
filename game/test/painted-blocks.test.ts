@@ -79,6 +79,11 @@ const walkerOn = (land: readonly Disc[]): Walker => {
 const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + OY * ART_PX];
 const feetOf = (w: { x: number; y: number }): P => [w.x - O * ART_PX, w.y + FOOT_DRAWN - OY * ART_PX];
 const segments = (pts: P[], closed?: boolean): [P, P][] => pts.slice(0, -1).map((p, i) => [p, pts[i + 1]!] as [P, P]).concat(closed ? [[pts[pts.length - 1]!, pts[0]!]] : []);
+/** Whether two open lines meet end to end: a fence cut into pieces is several lines, and the next one begins where this one ends. */
+const goesOn = (a: { pts: readonly unknown[]; closed?: boolean }, b: { pts: readonly unknown[]; closed?: boolean }): boolean => {
+  const ends = ({ pts }: { pts: readonly unknown[] }): P[] => [pts[0] as P, pts[pts.length - 1] as P];
+  return !a.closed && !b.closed && ends(a).some((p) => ends(b).some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1));
+};
 const cross = (a: P, b: P, c: P, d: P): boolean => {
   const s = (p: P, q: P, r: P): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
   return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
@@ -653,7 +658,9 @@ describe('sliding along a line', () => {
           // within the same reach as a bend of one line: she comes to rest up to 4 px off both
           const touches = (l: (typeof blocks.lines)[number]): boolean => chainOf(l).some(([x, y]) => Math.hypot(fx - x, fy - y) < reach);
           const between = touches(line) && blocks.lines.some((other) => other !== line && touches(other));
-          if (between || segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && (sharp(seg) || headOn(seg)) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
+          // a fence cut into pieces goes on in the piece that begins where this one ends: their bend is a bend of one line (the well rail's peak, 29.12)
+          const run = blocks.lines.filter((l) => l === line || goesOn(l, line));
+          if (between || run.flatMap((l) => segments(l.pts as P[], l.closed)).some((seg) => seg[0] !== a && (sharp(seg) || headOn(seg)) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}, feet at ${fx.toFixed(1)},${fy.toFixed(1)}`);
       }
@@ -833,7 +840,7 @@ describe('what the walk tests left unjudged', () => {
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair;
     // 27.12: the broken wall against its pier, from both sides of the wall, the moor wall beside the stone before it, the fallen beams beside the wall's end, and the terraces' rim where it meets the bend; and the bends of the town wall, met from inside the bend; and the knoll's cliff where its lip begins
-    expect(tally.cornerOf.sort()).toEqual(['knoll-cliff -1,-1', 'moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-rim-top 1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    expect(tally.cornerOf.sort()).toEqual(['knoll-cliff -1,-1', 'moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-rim-top 1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence-657 -1,-1', 'well-fence-657 0,-1']);
   });
 
   // the list may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
