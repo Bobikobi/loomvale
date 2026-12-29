@@ -210,13 +210,13 @@ describe('the fetch', () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
     put(join(manifests, 'test-vale.json'), JSON.stringify(m));
-    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual([`painted test-vale: no store named (PAINTED_STORE or the manifest's store), so its 6 pictures are not placed`]);
+    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual([`painted test-vale: no store named (PAINTED_STORE or the manifest's store), so its 4 pictures are not placed`]);
     expect(existsSync(out)).toBe(false);
     await expect(fetchAll({ manifestDir: manifests, cache, out, required: true })).rejects.toThrow('no store named');
-    expect(await fetchAll({ manifestDir: manifests, cache, out, store })).toEqual(['painted test-vale: 6 files, 0.0 MB (0 in place, 0 from the cache, 6 from the store)']);
+    expect(await fetchAll({ manifestDir: manifests, cache, out, store })).toEqual(['painted test-vale: 4 files, 0.0 MB (0 in place, 0 from the cache, 4 from the store)']);
     // the manifest's own store, when nothing overrides it
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
-    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual(['painted test-vale: 6 files, 0.0 MB (6 in place, 0 from the cache, 0 from the store)']);
+    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual(['painted test-vale: 4 files, 0.0 MB (4 in place, 0 from the cache, 0 from the store)']);
     // no manifests folder: nothing to do
     expect(await fetchAll({ manifestDir: join(root, 'none'), cache, out })).toEqual([]);
   });
@@ -302,7 +302,7 @@ describe('the fetch', () => {
     // whole again, the same run passes
     writeFileSync(join(store, unit.sha256), blob);
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
-    expect(await run()).toEqual(['painted test-vale: 6 files, 0.0 MB (0 in place, 0 from the cache, 6 from the store)']);
+    expect(await run()).toEqual(['painted test-vale: 4 files, 0.0 MB (0 in place, 0 from the cache, 4 from the store)']);
   });
 });
 

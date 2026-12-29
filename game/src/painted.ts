@@ -407,6 +407,7 @@ interface WorldShape extends Phaser.Scene {
 interface SessionShape {
   pos: [number, number];
   tick: number;
+  facing: string;
   state: { player: { at: [number, number]; race?: string } };
   report: (at: readonly [number, number], again?: boolean, gait?: never) => void;
 }
