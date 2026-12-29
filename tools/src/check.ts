@@ -584,6 +584,12 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
   for (let i = 1; i < wornCaps.length; i++) {
     if (wornCaps[i]! < wornCaps[i - 1]!) err(PARAMS_FILE, `params.wear_effect_max_pct.${i}`, 'the cap on a worn effect never falls with the tier');
   }
+  // a better tool is never a slower one (COLLECTING.md 3)
+  for (const key of ['tool_speed_permille', 'helper_speed_permille'] as const) {
+    p[key].forEach((v, i) => {
+      if (i > 0 && v < p[key][i - 1]!) err(PARAMS_FILE, `params.${key}.${i}`, 'the speed a tool adds never falls with its tier');
+    });
+  }
   // the wear requirement starts at level 1 and the attribute bonus cap never falls (PROGRESSION 5.6; CLOTHING 7.4, 7.5)
   const reqLevels = p.wear_req_level;
   if (reqLevels[0] !== 1) err(PARAMS_FILE, 'params.wear_req_level.0', 'tier 1 asks level 1');

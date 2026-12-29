@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, mulDiv, newState, payFor, step } from '@game/kernel';
-import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
+import { type Bundle, type State, digMs, gatherMs, mulDiv, newState, payFor, step } from '@game/kernel';
+import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt } from '../src/text';
 import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
@@ -10,10 +10,20 @@ beforeAll(() => {
   bundle = loadBundle();
 });
 
+/** A player of this character level (raised by cooking) with no agility and bare of clothes: a tool's seconds read its grade and the power cap alone. */
+function worker(level: number): State {
+  const r = step(bundle, newState(bundle, 1), { t: 'start', race: 'core/elf', name: 'Tess' }, 0);
+  if (!r.ok) throw new Error(r.error);
+  r.state.player.worn = {};
+  r.state.player.attrs.agility = 0;
+  if (level > 1) r.state.player.xp['core/cooking'] = bundle.professions['core/cooking']!.xp_levels[level - 2]! * 1000;
+  return r.state;
+}
+
 describe('tool benefits', () => {
   test('derives resource and dig-site lists from the bundle', () => {
-    expect(itemBenefit(bundle, 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses');
-    expect(itemBenefit(bundle, 'core/trowel')).toBe('Tier 1 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · 40 uses');
+    expect(itemBenefit(bundle, worker(1), 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses · Oak trees: 3s each');
+    expect(itemBenefit(bundle, worker(1), 'core/trowel')).toBe('Tier 1 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · 40 uses · Hall rubble: 5s a dig');
 
     const withReeds: Bundle = {
       ...bundle,
@@ -22,7 +32,23 @@ describe('tool benefits', () => {
         'test/reeds': { ...bundle.resources['core/oak-trees']!, id: 'test/reeds', title: 'Reeds' },
       },
     };
-    expect(itemBenefit(withReeds, 'core/axe')).toContain('fells fallen logs & oak trees & reeds');
+    expect(itemBenefit(withReeds, worker(1), 'core/axe')).toContain('fells fallen logs & oak trees & reeds');
+  });
+
+  test("a tool says its pace in the player's own seconds, never in percent", () => {
+    const [novice, skilled] = [worker(1), worker(6)];
+    // the easiest thing it works, then the one with the most places in the land
+    expect(toolPace(bundle, novice, 'core/flint-trowel')).toBe('Hall rubble: 5s a dig');
+    expect(toolPace(bundle, skilled, 'core/flint-trowel')).toBe('Hall rubble: 3.8s a dig');
+    expect(toolPace(bundle, skilled, 'core/stone-trowel')).toBe('Hall rubble: 3.3s a dig');
+    expect(digMs(bundle, skilled, bundle.treasures['core/ruins-hall']!, 'core/flint-trowel')).toBe(3847);
+    // a pick or a hammer only helps on the river stones: bare hands take 2.5 s
+    for (const id of ['core/knapped-pick', 'core/hammerstone']) expect(toolPace(bundle, skilled, id)).toBe('River stones: 2.2s each');
+    expect(gatherMs(bundle, skilled, bundle.resources['core/river-stones']!)).toBe(2500);
+    // no work asks for a staff, and an item that is no tool has no pace
+    expect(toolPace(bundle, skilled, 'core/walking-staff')).toBe('');
+    expect(toolPace(bundle, skilled, 'core/berry')).toBe('');
+    for (const it of Object.values(bundle.items).filter((x) => x.tool)) expect(itemBenefit(bundle, skilled, it.id), it.id).not.toContain('%');
   });
 });
 
@@ -83,8 +109,8 @@ describe('the opening recut B', () => {
   });
 
   test('a tool with no uses lasts', () => {
-    expect(itemBenefit(bundle, 'core/stone-trowel')).toBe('Tier 3 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · lasts · +30% gathering speed');
-    expect(itemBenefit(bundle, 'core/flint-trowel')).toContain(' · 80 uses · ');
+    expect(itemBenefit(bundle, worker(6), 'core/stone-trowel')).toBe('Tier 3 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · lasts · Hall rubble: 3.3s a dig');
+    expect(itemBenefit(bundle, worker(1), 'core/flint-trowel')).toContain(' · 80 uses · ');
   });
 });
 
@@ -100,24 +126,24 @@ describe('what a node asks of the player', () => {
   });
 
   test('the axe says it fells, and what', () => {
-    expect(itemBenefit(bundle, 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses');
+    expect(itemBenefit(bundle, worker(1), 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses · Oak trees: 3s each');
   });
 });
 
 describe('food benefits', () => {
   test('speak in health points, never in minutes of work (no hunger clock, G28)', () => {
-    expect(itemBenefit(bundle, 'core/berry')).toBe('+4 health');
-    expect(itemBenefit(bundle, 'core/berry-mash')).toBe('+15 health');
+    expect(itemBenefit(bundle, worker(1), 'core/berry')).toBe('+4 health');
+    expect(itemBenefit(bundle, worker(1), 'core/berry-mash')).toBe('+15 health');
   });
 
   test('with no hunger clock nothing divides by it, and a food that hurts says so on its Eat button', () => {
     const b = structuredClone(bundle);
-    expect(itemBenefit(b, 'core/berry')).toBe('+4 health');
+    expect(itemBenefit(b, worker(1), 'core/berry')).toBe('+4 health');
     const stamina = attributeEffects(b, newState(b, 1)).find((fx) => fx.attr === 'stamina')!;
     expect(stamina.next).toMatch(/^\d+ points$/);
 
     b.items['core/berry'] = { ...b.items['core/berry']!, food: { satiety: 2, hurt: 10 } };
-    expect(itemBenefit(b, 'core/berry')).toBe('+2 health · hurts: -10 health');
+    expect(itemBenefit(b, worker(1), 'core/berry')).toBe('+2 health · hurts: -10 health');
     expect(eatLabel(b, 'core/berry')).toBe('Eat (+2, -10)');
     b.items['core/berry'] = { ...b.items['core/berry']!, food: { satiety: 0, hurt: 10 } };
     expect(eatLabel(b, 'core/berry')).toBe('Eat (-10)');
