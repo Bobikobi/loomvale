@@ -12,6 +12,8 @@ import { seeded } from '../src/flicker';
 import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
+import { newSparkPlace } from '../src/fire-sparks';
+import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
@@ -859,8 +861,68 @@ describe('the scene’s fire response', () => {
     expect(plume.depth).toBeLessThan(fire.pv.depth);
   });
 
+  it('leaves a live flame in the open to its own picture: one piece at one size through gust, rain, feed and burnout, on its own logs', () => {
+    const { world, session } = paintedFire();
+    const unlit = 'core/base-kit:props/campfire_unlit';
+    const fire = world.fireAtTile(image(32, 32, unlit), unlit, 32, hearth);
+    world.fires = new Map([[hearth, fire]]);
+    world.b.params.fire.cap = 3;
+    world.sparkAt = newSparkPlace();
+    const { width, height, split } = LIVE_FLAME;
+    const picture = { key: `${EFFECTS.campfire.texture}-live-0`, outline: new FlameOutline(1), wood: flameWood([new Uint8ClampedArray(40 * 56 * 4)]), upload: vi.fn() };
+    world.effects.liveFlame = () => picture;
+    const lit = () => {
+      const { bytes } = picture.outline;
+      let count = 0;
+      for (let i = 3; i < width * split.row * 4; i += 4) if (bytes[i]) count++;
+      return count;
+    };
+    const draw = (tick: number, left: number) => {
+      session.tick = tick;
+      session.state.player.fires[hearth] = { lit: 0, until: tick + left };
+      world.refreshFires(session);
+    };
+    draw(600, 900);
+    // the wood is held at what is left, so the weather alone changes
+    const hold = (from: number, left: number) => { for (let t = from; t < from + 6000; t += 50) { session.state.player.fires[hearth].until = t + left; world.answerFires(t, t); } };
+    hold(6600, 900);
+    expect(fire.pv.texture.key).toBe(picture.key);
+    expect(fire.logs.texture.key).toBe(picture.key);
+    expect(fire.logs.visible).toBe(true);
+    expect(fire.bands.some((band: { visible: boolean }) => band.visible)).toBe(false);
+    const size = [fire.pv.scaleX, fire.pv.scaleY], calm = lit();
+    expect(size[0]).toBe(size[1]);
+    expect(calm).toBeGreaterThan(60);
+    const plume = fire.air[0].fireSmoke;
+    expect(plume.y).toBeLessThan(fire.pv.y);
+    world.windAtFire = () => 2.5;
+    world.rainNow = world.rainHeard = 1;
+    hold(12600, 900);
+    expect([fire.pv.scaleX, fire.pv.scaleY, fire.pv.rotation]).toEqual([...size, 0]);
+    expect(lit()).toBeLessThan(calm);
+    expect(plume.x).toBeGreaterThan(fire.pv.x);
+    // the last wood burns on the bare ash, in the same picture at the same size
+    world.windAtFire = () => 0;
+    world.rainNow = world.rainHeard = 0;
+    draw(18600, 400);
+    expect(fire.stage).toBe('low');
+    hold(18600, 400);
+    expect(fire.logs.visible).toBe(false);
+    expect([fire.pv.scaleX, fire.pv.scaleY]).toEqual(size);
+    expect(lit()).toBeLessThan(calm);
+    expect(height).toBeGreaterThan(split.foot);
+    // burnt out, it shrinks in its picture and is gone
+    draw(24600, 0);
+    expect(fire.stage).toBe('out');
+    for (let t = 24600; t <= 24950; t += 50) world.riseFires(t);
+    expect([fire.pv.scaleX, fire.pv.scaleY]).toEqual(size);
+    expect(fire.wild.air.strength).toBeLessThan(0.1);
+    world.riseFires(25100);
+    expect(fire.pv.visible).toBe(false);
+  });
+
   it('uses the saved burnout time and remembers rain that shortened cooling', () => {
-    const { world, fire, step } = coolingFire();
+    const { fire, step } = coolingFire();
     app.painted = { hold: new Set() } as unknown as PaintedMount;
     fire.spr.x = 1000;
     expect(step(12000)).toBeUndefined();
