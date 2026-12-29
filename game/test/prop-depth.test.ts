@@ -6,6 +6,7 @@ import classesFile from '../../tools/src/angles/classes.json' with { type: 'json
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { app } from '../src/app';
 import { variantBase } from '../src/cast';
+import { firstRow } from '../src/map-shift';
 import { TUFTS, plantLook } from '../src/plantlook';
 import { LIES_FLAT, airRow, figureDepth, propDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
@@ -30,7 +31,7 @@ const bundle = loadBundle();
 const props = bundle.map.props;
 const crossed = props.filter((p) => !p.solid);
 /** A tuft is drawn a few units off its tile's foot (plantlook.ts), and that is its foot. */
-const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y).dy : 0);
+const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y - firstRow(bundle.map)).dy : 0);
 const depthOf = (p: (typeof props)[number]): number => propDepth(nameOf(p.sprite), p.solid, footOf(p), FLAT);
 /** A body on a tile stands on its lower edge (world.ts sortPlayer). */
 const bodyOn = (row: number, feet: number): number => figureDepth((row + 1) * T, feet, Infinity);
@@ -78,7 +79,7 @@ test('the scene lays every prop a body can cross at that depth, by the name it r
   app.bundle = bundle;
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { ...bundle, map: { ...bundle.map, props: crossed } }, signBoards: new SignBoards(), noCast: new Set(), hazards: [], cycles: [], lampPosts: [],
-    signs: new Map(), notes: new Map(), searches: new Map(), litBy: new Map(), fireAt: new Map(), tops: new Map(),
+    signs: new Map(), notes: new Map(), searches: new Map(), litBy: new Map(), fireAt: new Map(), tops: new Map(), impactProps: new Map(),
     drawnCreature: () => undefined, addLamp: () => undefined,
     add: { image: () => thing(), sprite: next },
     standing: next,
@@ -91,8 +92,11 @@ test('a picked node and every stage of its way back stand, so they sort by their
   const kinds = Object.entries(bundle.resources).filter(([, r]) => !r.hours);
   /** each kind's stages, by the share of its way back still to go: just gathered, half way, all but there, ready */
   const cases = kinds.flatMap(([id, r]) => [1, 0.5, 0.01, 0].map((share) => ({ id: `${id}#${share}`, source: id, left: Math.ceil(r.respawn_ms * share) })));
+  // two that stand on the land: one whose row is held below its drawn foot's height, one whose row stays on its tile's edge (ROW_HELD)
+  for (const id of ['core/oak-trees#13', 'core/oak-trees#16']) cases.push({ id, source: bundle.instances[id]!.source, left: 0 });
   const FOOT = 160;
-  const BELOW = 2.75;
+  /** the drawn foot's height over the tile's lower edge, art px, as the scene keeps it; a row is in world units */
+  const BELOW = 11;
   const depths = new Map<string, number>();
   const node = (id: string): unknown => {
     const self: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depths.set(id, d); return self; } : k === 'y' ? FOOT : k === 'x' ? 0 : k === 'scaleX' || k === 'scaleY' ? 1 : k === 'getData' ? () => 1 : k === 'texture' ? { key: '' } : () => self) });
@@ -108,8 +112,24 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(cases.length).toBeGreaterThan(20);
   const solid = new Set(cases.filter((c) => bundle.resources[c.source]!.solid).map((c) => c.id));
   expect(solid.size).toBeGreaterThan(0);
-  expect([...depths].filter(([id, d]) => d !== (solid.has(id) ? FOOT - BELOW : FOOT))).toEqual([]);
+  expect([...depths].filter(([id, d]) => d !== (solid.has(id) ? FOOT - (id.endsWith('#13') ? 4 : id.endsWith('#16') ? 0 : BELOW) / 4 : FOOT))).toEqual([]);
   expect(depths.size).toBe(cases.length);
+});
+
+test('the copy of a felled tree falls in the tree\'s own row, over its stump, and not before whoever stood in front of the tree', () => {
+  for (const [tree, stump] of [[157.25, 157], [157.25, 159]] as const) {
+    const img = { x: 8, y: 160, depth: tree as number, angle: 0, texture: { key: 'core/base-kit:props/tree_oak' }, frame: { name: '__BASE' } };
+    let depth = NaN;
+    const copy: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depth = d; return copy; } : k === 'texture' ? img.texture : k === 'scaleX' || k === 'scaleY' ? 1 : () => copy) });
+    const fell = vi.fn();
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+      b: bundle, nodes: new Map([['core/oak-trees#11', img]]), add: { sprite: () => copy },
+      endWork: () => undefined, refreshNodes: () => { img.depth = stump; }, faceFrame: () => undefined, fall: fell,
+    });
+    (scene as unknown as { finishWork(s: unknown, w: unknown, out: boolean): void }).finishWork({}, { node: 'core/oak-trees#11', kind: 'fell', facing: 'left' }, true);
+    expect(fell).toHaveBeenCalledOnce();
+    expect(depth).toBeCloseTo(Math.max(tree, stump) + 0.01, 5);
+  }
 });
 
 test('the row of a jumping figure goes from the take-off to the landing and never back, whatever the ground under it answers on the way', () => {

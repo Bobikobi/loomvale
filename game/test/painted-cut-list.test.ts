@@ -54,8 +54,7 @@ const CUT: Record<string, Fate> = {
   'fx-bang': shown('the alarm over a hunting wolf: `markOver` sets it each frame'),
   'fx-wolf-eye1': shown('the drawn wolf\'s red point: `placePredators` sets it each frame'),
   'fx-wolf-**': shown('the same point, by view and by whether the wolf sees the player'),
-  'senses-glint': shown('a tool\'s star off a painted land; the glints of `Senses` stay cut'),
-  'senses-mote': shown('a tool\'s star on a painted land: `placeToolStars` sets it each frame'),
+  'senses-glint': hidden('the glints of `Senses` stay cut'),
   // no object of the world scene's own list wears it
   'fx-pool-box': apart('a canvas the pool draws from'),
   'fx-pool-caster': apart('a canvas the pool draws from'),
@@ -96,8 +95,6 @@ const CUT: Record<string, Fate> = {
   'fx-wolf-seen': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'fx-wolf-eye': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'senses-glow': hidden(PIXEL_AIR),
-  'fx-pack-halo': hidden('switched off in the game (`setHalos` has no caller); it must be kept by hand the day it is switched on'),
-  'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so
   // 16 px drawings, not particles: they would show as squares, but the ruling on the air does not name them and nothing stands in their place

@@ -13,6 +13,7 @@ import {
   attrBonusMax,
   computeValues,
   huntGoods,
+  areaKey,
   idiv,
   itemCategory,
   makeWalkable,
@@ -28,7 +29,7 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
-import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { MANY_POSES_PER_S_MAX, checkDrawings, mayShowMany } from './clip-gate-many';
 import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
@@ -41,6 +42,7 @@ import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { ROOT_KINDS, rootKindProblem } from './kit/root-kinds';
 import { scaleProblems } from './kit/scale';
+import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
@@ -53,7 +55,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -102,6 +104,15 @@ export interface CheckResult {
   otherGamesSummary?: string;
 }
 
+/**
+ * The content without any creator's extension (content/extensions/). A pinned list and a generated page are read from this,
+ * so a creator's file adds nothing to either and asks its author to update nothing. The check itself reads everything: runCheck.
+ */
+export function assembleCore(root?: string): Assembled {
+  const files = loadAll(root).files.filter((f) => !f.rel.startsWith('extensions/'));
+  return assemble(files, root ? {} : readBoard());
+}
+
 /** `root` is the content folder; tests point it at a copy with extra files. */
 export function runCheck(root?: string): CheckResult {
   const { files, issues } = loadAll(root);
@@ -115,6 +126,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReactions(b, assembled.origin));
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
+    issues.push(...checkSideFinds(b, assembled.origin));
     issues.push(...checkWear(b));
     issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
@@ -130,8 +142,10 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkDrift(b));
     issues.push(...checkRetiredWords());
     issues.push(...checkKits(assembled));
+    // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
+    issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
@@ -321,6 +335,11 @@ function computedRarity(b: Bundle, itemId: string, visiting: Set<string> = new S
     const gated = (r.hours ? 1 : 0) + (r.level >= 4 ? 1 : 0) + (r.respawn_ms >= SLOW_RESPAWN_MS ? 1 : 0);
     take(Math.min(3, gated));
   }
+  for (const r of Object.values(b.resources)) {
+    if (r.find?.item !== itemId) continue;
+    const bp = r.find.chance_bp;
+    take(bp >= 3000 ? 0 : bp >= 1000 ? 1 : bp >= 300 ? 2 : 3);
+  }
   for (const c of Object.values(b.recipes)) {
     if (!c.outputs.some((o) => o.item === itemId)) continue;
     const inputs = c.inputs.map((s) => computedRarity(b, s.item, visiting) ?? 0);
@@ -397,6 +416,83 @@ function checkEconomy(b: Bundle, origin: Record<string, string>): Issue[] {
   return issues;
 }
 
+/** The effects and attributes that raise the chance of a rare find (kernel/src/step.ts rareFindPermille). */
+const raisesFinds = (b: Bundle, id: string): boolean => {
+  const wear = b.items[id]?.wear;
+  const set = wear?.set === undefined ? undefined : b.sets[wear.set];
+  return (wear?.effects ?? []).some((e) => e.effect === 'rare_find_pct') || set?.effect === 'rare_find_pct' || (wear?.attrs?.luck ?? 0) > 0;
+};
+
+/** Every item that can be had with no node's rare find: from another source, or made of such. */
+function hadWithoutFinds(b: Bundle): Set<string> {
+  const had = new Set([...itemSources(b)].filter(([, how]) => [...how].some((h) => h !== 'found while gathering' && h !== 'made')).map(([id]) => id));
+  for (const r of Object.values(b.reactions)) if ('appear' in r.then) had.add(r.then.appear.output);
+  for (const r of Object.values(b.races)) for (const o of r.outfit ?? []) had.add(o.item);
+  for (const p of Object.values(b.passages)) for (const id of rewardItems(p.events.map((e) => e.reward))) had.add(id);
+  for (let grew = true; grew; ) {
+    grew = false;
+    const add = (id: string) => {
+      if (had.has(id)) return;
+      had.add(id);
+      grew = true;
+    };
+    for (const c of Object.values(b.recipes)) if (c.inputs.every((i) => had.has(i.item))) c.outputs.forEach((o) => add(o.item));
+    // a finer grade comes out of the same hunt as the plain one
+    for (const [id, it] of Object.entries(b.items)) if (it.grade && had.has(it.grade.of)) add(id);
+  }
+  return had;
+}
+
+/**
+ * A node's rare find is a bonus and stays one (docs/design/COLLECTING.md 2): it is no second helping of the node's own
+ * output, its chance is under the ceiling, it is never above the node's tier (G41), nothing asks for an item that only
+ * such a find gives, and neither it nor what is made of it raises a find's chance (PROGRESSION 4.7 (a): no loop).
+ */
+export function checkSideFinds(b: Bundle, origin: Record<string, string>): Issue[] {
+  const issues: Issue[] = [];
+  const holders = Object.values(b.resources).filter((r) => r.find !== undefined);
+  if (holders.length === 0) return issues;
+  const had = hadWithoutFinds(b);
+  const asked = new Map<string, string>();
+  const ask = (item: string, by: string) => {
+    if (!asked.has(item)) asked.set(item, by);
+  };
+  // a template makes one recipe for each item that fits: it needs none of them while another of them can be had
+  const open = new Set(Object.values(b.recipes).filter((c) => c.template !== undefined && c.inputs.every((i) => had.has(i.item))).map((c) => c.template));
+  for (const c of Object.values(b.recipes)) if (c.template === undefined || !open.has(c.template)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const c of Object.values(b.camps)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const r of Object.values(b.restores)) for (const i of r.inputs) ask(i.item, r.id);
+  for (const q of Object.values(b.quests)) for (const st of q.steps) if (st.kind === 'bring' || st.kind === 'find') ask(st.item, q.id);
+  for (const p of Object.values(b.passages)) {
+    if (p.fare) ask(p.fare.item, p.id);
+    for (const e of p.events) if (e.act.kind === 'bring') ask(e.act.item, p.id);
+  }
+
+  for (const r of holders) {
+    const { item, chance_bp } = r.find!;
+    const err = (where: string, message: string) => issues.push({ file: origin[r.id] ?? r.file, where: `node.find.${where}`, message, level: 'error' });
+    if (item === r.output) err('item', `"${item}" is what the node surely gives: a rare find is another thing`);
+    if (chance_bp > b.params.find_chance_max_bp) err('chance_bp', `a chance of ${chance_bp} is over find_chance_max_bp (${b.params.find_chance_max_bp})`);
+    const tier = b.items[item]?.tier ?? 1;
+    const own = b.items[r.output]?.tier ?? 1;
+    if (tier > own) err('item', `"${item}" is tier ${tier} and the node gives tier ${own}: a find is never above its node's tier (G41)`);
+
+    // the roll does not know what the player has learned, and a page that keeps coming is no find (a dig leaves it out)
+    if (b.items[item]?.fragment) err('item', `"${item}" is a recipe's page: pages are dug, searched for or given, never a node's find`);
+
+    // what the find can become
+    const reach = new Set([item]);
+    for (const id of reach) {
+      for (const c of Object.values(b.recipes)) if (c.inputs.some((i) => i.item === id)) c.outputs.forEach((o) => reach.add(o.item));
+    }
+    const needed = [...reach].find((id) => asked.has(id) && !had.has(id));
+    if (needed !== undefined) err('item', `${asked.get(needed)} asks for "${needed}", which only a rare find gives: nobody may need one (COLLECTING 1)`);
+    const loop = [...reach].find((id) => raisesFinds(b, id));
+    if (loop !== undefined) err('item', `"${loop}" raises the chance of rare finds, and this find ${loop === item ? 'is it' : 'leads to it'}: no find feeds its own chance (PROGRESSION 4.7 (a))`);
+  }
+  return issues;
+}
+
 const PARAMS_FILE = 'content/core/params.json';
 /** From this tier up an item comes only from a gated source (DECISIONS.md, 2026-10-09). */
 const GATED_TIER = 3;
@@ -444,7 +540,7 @@ export function checkNodeTools(b: Bundle, origin: Record<string, string>): Issue
     if (tool === undefined) continue;
     const file = origin[id] ?? x.file;
     if (MINED_TOOLS.includes(tool)) {
-      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name a basket, an axe or a rod, or none (QUARRYING 2)`);
+      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name an axe or a rod, or none (QUARRYING 2)`);
     }
     if (!reachable(tool)) err(file, 'reaction.then.appear.tool', locked(id, tool));
   }
@@ -488,6 +584,12 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
   const wornCaps = p.wear_effect_max_pct;
   for (let i = 1; i < wornCaps.length; i++) {
     if (wornCaps[i]! < wornCaps[i - 1]!) err(PARAMS_FILE, `params.wear_effect_max_pct.${i}`, 'the cap on a worn effect never falls with the tier');
+  }
+  // a better tool is never a slower one (COLLECTING.md 3)
+  for (const key of ['tool_speed_permille', 'helper_speed_permille'] as const) {
+    p[key].forEach((v, i) => {
+      if (i > 0 && v < p[key][i - 1]!) err(PARAMS_FILE, `params.${key}.${i}`, 'the speed a tool adds never falls with its tier');
+    });
   }
   // the wear requirement starts at level 1 and the attribute bonus cap never falls (PROGRESSION 5.6; CLOTHING 7.4, 7.5)
   const reqLevels = p.wear_req_level;
@@ -965,7 +1067,7 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     if (!walkable(spot.x, spot.y, { restored: [], camp: [] }) || tagAt(b.map, spot.x, spot.y) === 'water') err(mapFile, where, `(${key}) is not ground a foot stands on: a stone lies where it can be lifted`);
     if (seen.has(key)) err(mapFile, where, `two stones lie at ${key}: one spot a tile`);
     seen.add(key);
-    const area = `${idiv(spot.x, c.area_tiles)},${idiv(spot.y, c.area_tiles)}`;
+    const area = areaKey(b, spot.x, spot.y);
     perArea[area] = (perArea[area] ?? 0) + 1;
   });
   for (const [area, n] of Object.entries(perArea).sort(([x], [y]) => (x < y ? -1 : 1))) {
@@ -980,15 +1082,16 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
  * protected kind is never dressed; a grade is a plain good's twin; and no good of the hunt is sold.
  */
 /**
- * A map of a later frame says how a save of the frame before is carried (kernel/src/adapt.ts): by one shift (`moved`) or slot by
- * slot (`remap`), never both, and a remap names each old slot once, by an id that is still a slot today (a slot that left the
- * map carries nothing, so naming it is a mistake to catch here, not a tile lost quietly on the phone).
+ * A map of a later frame says how every earlier save is carried (kernel/src/adapt.ts): the ordered `earlier` steps,
+ * then today's one shift (`moved`) or slot-by-slot carry (`remap`). A remap names each source and target slot once,
+ * and a source id must still be a target in that step (a slot that left the map carries nothing, so naming it is a
+ * mistake to catch here, not a tile lost quietly on the phone).
  */
 export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
   const issues: Issue[] = [];
   const file = origin[b.map.id] ?? 'content';
   const err = (where: string, message: string) => issues.push({ file, where, message, level: 'error' });
-  const { frame, moved, remap } = b.map;
+  const { frame, moved, remap, earlier } = b.map;
   if (moved && remap) err('map.remap', 'a map carries saves by `moved` or by `remap`, not both');
   if ((moved || remap) && (frame ?? 1) <= 1) err(remap ? 'map.remap' : 'map.moved', 'only a map of frame 2 or more carries saves: raise `frame` with it');
   const today = new Set(b.map.slots.map((s) => s.id));
@@ -998,6 +1101,72 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
     seen.add(s.id);
     if (!today.has(s.id)) err(`map.remap.slots.${i}.id`, `"${s.id}" is no slot of today's map, so nothing saved in it can be carried`);
   });
+  const now = frame ?? 1;
+  if (now >= 2 || earlier) {
+    if (now >= 2 && !moved && !remap) err('map', `a map of frame ${frame} needs a \`moved\` or \`remap\` step into today's frame`);
+    const frames = new Set<number>();
+    let previous = 1;
+    for (const [i, step] of (earlier ?? []).entries()) {
+      const where = `map.earlier.${i}`;
+      if (step.frame < 2) err(`${where}.frame`, 'an earlier step starts at frame 2, not frame 1');
+      if (step.frame >= now) err(`${where}.frame`, `frame ${step.frame} is not earlier than today's frame ${now}`);
+      if (frames.has(step.frame)) err(`${where}.frame`, `frame ${step.frame} is listed twice: each earlier frame has one step`);
+      else frames.add(step.frame);
+      if (step.frame < previous) err(`${where}.frame`, `earlier steps ascend by frame: ${step.frame} comes after ${previous}`);
+      previous = step.frame;
+
+      if (step.moved && step.remap) err(where, 'an earlier step carries saves by `moved` or by `remap`, not both');
+      else if (!step.moved && !step.remap) err(where, 'an earlier step needs `moved` or `remap` to carry saves');
+
+      if (step.moved && step.slots) err(`${where}.slots`, 'a moved step has no slots: its whole frame shifts together');
+      if (step.remap) {
+        if (!step.slots) err(`${where}.slots`, 'a remap step needs the slots of its own frame as targets');
+        const fromSeen = new Set<string>();
+        step.remap.slots.forEach((slot, n) => {
+          if (fromSeen.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier remap`);
+          fromSeen.add(slot.id);
+        });
+        const targets = new Set<string>();
+        (step.slots ?? []).forEach((slot, n) => {
+          if (targets.has(slot.id)) err(`${where}.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier frame's slots`);
+          targets.add(slot.id);
+        });
+        step.remap.slots.forEach((slot, n) => {
+          if (!targets.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is no slot of frame ${step.frame}, so nothing saved in it can be carried`);
+        });
+        (step.slots ?? []).forEach((slot, n) => {
+          if (slot.x + slot.w > step.width || slot.y + slot.h > step.height) err(`${where}.slots.${n}`, `"${slot.id}" reaches outside frame ${step.frame} (${step.width}x${step.height})`);
+        });
+        // the next remap lists the same ground, moved by the steps between: the two may not disagree. Where only moves follow, today's
+        // slots stand in for it loosely, since a slot may have been given a new place: slots copied from today without the move are caught
+        let n = i + 1;
+        let dx = 0;
+        let dy = 0;
+        while (earlier![n]?.moved) {
+          dx += earlier![n]!.moved!.dx;
+          dy += earlier![n]!.moved!.dy;
+          n++;
+        }
+        const into = earlier![n]?.frame ?? now;
+        const source = earlier![n]?.remap ?? (n === earlier!.length ? remap : undefined);
+        if (n === earlier!.length && moved) {
+          dx += moved.dx;
+          dy += moved.dy;
+          const last = new Map(b.map.slots.map((s) => [s.id, s]));
+          const at = (ox: number, oy: number) => (step.slots ?? []).filter((s) => last.get(s.id)?.x === s.x + ox && last.get(s.id)?.y === s.y + oy).length;
+          if ((dx !== 0 || dy !== 0) && at(0, 0) > at(dx, dy)) err(`${where}.slots`, `these are today's slots, already moved by ${dx},${dy}: give them where they lay in frame ${step.frame}`);
+        }
+        const later = new Map((source?.slots ?? []).map((s) => [s.id, s]));
+        (step.slots ?? []).forEach((slot, k) => {
+          const same = later.get(slot.id);
+          if (into > step.frame && same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
+            err(`${where}.slots.${k}`, `"${slot.id}" lies elsewhere in the remap into frame ${into}: both name where it lay in frame ${step.frame}`);
+          }
+        });
+      }
+    }
+    for (let n = 2; n < now; n++) if (!frames.has(n)) err('map.earlier', `no earlier step carries saves into frame ${n}`);
+  }
   return issues;
 }
 
@@ -1226,7 +1395,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
 export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
 
 /**
- * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk, or a slow walk from the side, that `pnpm clip:gate` would let past 30 drawings a second: the same
  * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
  * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
  */
@@ -1235,14 +1404,36 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
   if (s.clip.hold_ms === undefined) {
     if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
-    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk or a side slow walk of close drawings may show more, and it names its hold_ms`;
   }
-  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (!mayShowMany(s.clip.verb === 'jog' ? 'figure-walk' : `figure-${s.clip.verb}`, s.clip.view === 'left' ? 'side' : s.clip.view)) return `only a front walk (jog or slow_walk) or a side slow_walk may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
   if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
   if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
   const joints = jointsFileOf(abs);
   const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, cellHeight: s.h, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
   return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
+}
+
+/** The longer side a drawn item must pass: the smallest item of the core at 64 px spans 28, a drawing shrunk by mistake about 10. */
+const SPECK_PX = 20;
+
+/** An item picture at 64 px whose whole drawing is a speck, or undefined. */
+export function speckProblem(name: string, s: { w: number; h: number; density?: number; frames: number }, png: PNG): string | undefined {
+  if (!name.startsWith('items/') || s.density !== 4 || s.frames !== 1) return undefined;
+  let left = png.width, right = -1, top = png.height, bottom = -1;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      if ((png.data[(y * png.width + x) * 4 + 3] ?? 0) === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  if (right < 0 || Math.max(w, h) > SPECK_PX) return undefined;
+  return `the drawing fills only ${w}x${h} pixels of its ${s.w}x${s.h} picture, so in the bag it is a speck. If "pnpm kit:import" shrank a drawing made at its own size, import it again with --blocks=1.`;
 }
 
 /**
@@ -1380,6 +1571,9 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       }
+      // A bag picture of a few pixels is what an import that shrank a drawing leaves behind, and every other line passes it (27.12).
+      const speck = speckProblem(name, s, png);
+      if (speck) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: speck, level: 'warning' });
       // A see-through speck inside the drawing at density 4 is the importer's, not the drawing's (tools/src/kit/holes.ts).
       for (const message of holeProblems(s, png, `${kit.rel}/${s.file}`)) issues.push({ file: `${kit.rel}/${s.file}`, where, message, level: 'error' });
       // A ground tile is its ramp plus at most two accents (STYLE section 9).

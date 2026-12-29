@@ -7,7 +7,7 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { WALK_PACE } from '../../game/src/townwalk';
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkSky, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
 type MotionComparison = Extract<NonNullable<ClipMeta['compare']>, { refs: unknown }>;
 
@@ -28,6 +28,7 @@ const wolf = (): ClipMeta => {
     body: 'core/bank-wolf',
     elev_deg: CAMERA_DEG,
     art_px_scale: 1,
+    studio: 'a test render',
     pace_ms_per_tile: game.ms,
     poses: 16,
     cycle_ms: 800,
@@ -106,7 +107,7 @@ describe('the meta checks', () => {
 
   test('no meta at all fails; a clip in which nothing walks needs only the camera and the scale', () => {
     expect(failed(undefined)).toEqual(['meta']);
-    expect(failed({ body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 })).toEqual([]);
+    expect(failed({ body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render' })).toEqual([]);
   });
 
   test('a field of the wrong shape fails its check, it does not stop the run', () => {
@@ -240,6 +241,57 @@ describe('the measured motion comparison', () => {
   });
 });
 
+describe('films for the public', () => {
+  const marketing = { kind: 'marketing', body: 'none' } as const;
+  const upright = { width: 1080, height: 1920, seconds: 52 };
+  const room = { width: 1920, height: 1080, seconds: 17 };
+  const source = 'a film for the public, 28.12.2026';
+
+  test.each([
+    { film: 'upright valley', info: upright, reason: 'An aerial view follows the valley.', bad: ['framing', 'frame-size', 'length'] },
+    { film: 'room', info: room, reason: 'The room is empty during the storm.', bad: ['framing', 'length'] },
+  ])('$film keeps the ordinary failures and passes the marketing bars', ({ info, reason, bad }) => {
+    const ordinary = { body: 'none', no_figure: reason };
+    const film = { ...ordinary, ...marketing };
+    expect([checkFraming(ordinary, info), ...checkClip(info)].filter((c) => !c.pass).map((c) => c.id)).toEqual(bad);
+    expect(checkFraming(film, info)).toMatchObject({ pass: true, value: 'no figure is followed', note: reason });
+    expect(checkClip(info, film.kind)).toMatchObject([{ id: 'frame-size', pass: true, source }, { id: 'length', pass: true, source }]);
+  });
+
+  test.each([4, 91])('a marketing film of %i seconds fails length', (seconds) => {
+    expect(checkClip({ ...room, seconds }, marketing.kind)).toMatchObject([{ pass: true }, { id: 'length', pass: false, bar: '5 to 90 s' }]);
+  });
+
+  test.each([5, 90])('a marketing film of %i seconds passes length', (seconds) => {
+    expect(checkClip({ ...room, seconds }, marketing.kind).every((c) => c.pass)).toBe(true);
+  });
+
+  test('a square marketing film fails size, and an ordinary 52-second clip still fails length', () => {
+    expect(checkClip({ ...room, height: 1080, width: 1080 }, marketing.kind)).toMatchObject([{ id: 'frame-size', pass: false }, { pass: true }]);
+    expect(checkClip({ ...room, seconds: 52 })).toMatchObject([{ pass: true }, { id: 'length', pass: false }]);
+  });
+
+  test('a walking body still owes feet points and is measured in its own orientation', () => {
+    const walking = { kind: marketing.kind, body: 'figure-walk', no_figure: 'The valley is the subject.' };
+    expect(checkFraming(walking, upright)).toMatchObject({ pass: false, value: expect.stringContaining('framing unmeasured') });
+    expect(checkFraming({ ...walking, subject_feet_px: [{ frame: 0, x: 540, y: 1400 }] }, upright).pass).toBe(true);
+  });
+
+  test('a body-none film without a reason still owes feet points, even when the figure is seen', () => {
+    for (const meta of [marketing, { ...marketing, no_figure: ' ' }, { ...marketing, figure_seen: [{ frame: 0, share: 1 }] }]) {
+      expect(checkFraming(meta, room)).toMatchObject({ pass: false, value: expect.stringContaining('framing unmeasured') });
+    }
+    expect(checkFraming({ ...marketing, fixed_subjects: [{ name: 'fire', x: 540, y: 1400 }] }, upright).pass).toBe(true);
+  });
+
+  test.each(['trailer', '', null, 1])('an unknown kind (%j) fails its own line', (kind) => {
+    const meta = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render' };
+    const checks = checkMeta({ ...meta, kind } as ClipMeta);
+    expect(checks.filter((c) => !c.pass)).toMatchObject([{ id: 'kind', bar: 'marketing' }]);
+    expect(checkMeta(meta).some((c) => c.id === 'kind')).toBe(false);
+  });
+});
+
 describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G of the torch walk left the bottom from frame 9)', () => {
   const full = { width: 1920, height: 1080, seconds: 12 };
   const feet = (...points: [number, number, number][]): ClipMeta => ({ ...wolf(), subject_feet_px: points.map(([frame, x, y]) => ({ frame, x, y })) });
@@ -297,7 +349,7 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
   });
 
   test('a clip in which no body walks fails as unmeasured unless its fixed subjects are named', () => {
-    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 };
+    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render' };
     expect(checkFraming(none, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
     expect(checkFraming({ ...none, subject_feet_px: [] }, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
     expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: false });
@@ -308,7 +360,7 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
   });
 
   test('a fire and a standing NPC at fixed feet points are measured against the middle 60%', () => {
-    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 };
+    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render' };
     expect(checkFraming({ ...none, fixed_subjects: [{ name: 'fire', x: 960, y: 500 }, { name: 'her', x: 1100, y: 700 }] }, full)).toMatchObject({ pass: true, value: { points: 2, fixed_subjects: ['fire', 'her'] } });
     expect(checkFraming({ ...none, fixed_subjects: [{ name: 'fire', x: 670, y: 510 }, { name: 'Maru', x: 1700, y: 600 }] }, full)).toMatchObject({ pass: false, value: 'subject Maru at (1700,600) is outside the middle 60% (x 384-1536)' });
   });
@@ -327,7 +379,7 @@ test('the record and the sheet are named after the whole file name', () => {
 // The three in-place front walks of the r7 round (13.12), the numbers of their render metas (trial-video-sprite, .scratch/ingame/r7d/meta-*.json):
 // A today's slow walk, B the slow-step version, C the quick-step version. Every line of the gate passes for them but the two foot lines.
 const r7 = (stride: Record<string, number>, drift: Record<string, number>, poses: number, cycle_ms: number): ClipMeta => ({
-  body: 'figure-slow_walk', elev_deg: 30, art_px_scale: 1, pace_ms_per_tile: 522.1, ground_speed_art_px_per_s: 122.59, poses, cycle_ms, facings: 4,
+  body: 'figure-slow_walk', elev_deg: 30, art_px_scale: 1, studio: 'a test render', pace_ms_per_tile: 522.1, ground_speed_art_px_per_s: 122.59, poses, cycle_ms, facings: 4,
   heading_samples: [{ heading_deg: 180, facing_deg: 180 }, { heading_deg: 180, facing_deg: 180 }],
   compare: 'A today (left), B slow (middle), C quick (right), the same route, seed and hour, in the real valley',
   stride_art_px: stride, planted_drift_art_px_per_s: drift,
@@ -346,7 +398,7 @@ const roeWalk = (chains: readonly (readonly [number, number])[], over = 1): Clip
   const cycle = 270;
   const named = chains.map(([holds, slip], i) => [`c${i}`, holds, slip * over] as const);
   return {
-    body: 'core/roe', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 406, poses: 8, cycle_ms: cycle, ground_speed_art_px_per_s: speed, facings: 4, view: 'side', compare: 'x',
+    body: 'core/roe', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render', pace_ms_per_tile: 406, poses: 8, cycle_ms: cycle, ground_speed_art_px_per_s: speed, facings: 4, view: 'side', compare: 'x',
     stride_art_px: Object.fromEntries(named.map(([f, , slip]) => [f, (speed * (1 - slip) * cycle) / 1000])),
     planted_drift_art_px_per_s: Object.fromEntries(named.map(([f, , slip]) => [f, speed * slip])),
     foot_holds: Object.fromEntries(named.map(([f, holds]) => [f, holds])),
@@ -419,7 +471,7 @@ describe('a four-legged body on the clip gate: its chains of 6 holds or more are
 });
 
 // The hare's valley clip of 15.12 (the chaser on, 12 s, stepped 30 fps): its meta as recorded.
-const HARE: ClipMeta = { body: 'hare', elev_deg: CAMERA_DEG, art_px_scale: 1, ground_speed_art_px_per_s: 156, pace_ms_per_tile: 410.3, poses: 8, cycle_ms: 698.2, facings: 4, view: 'side', compare: 'wild animals before the chaser, same seed and hour' };
+const HARE: ClipMeta = { body: 'hare', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render', ground_speed_art_px_per_s: 156, pace_ms_per_tile: 410.3, poses: 8, cycle_ms: 698.2, facings: 4, view: 'side', compare: 'wild animals before the chaser, same seed and hour' };
 
 describe('a wild animal on the clip gate (the manager, 15.12)', () => {
   test("the hare's pace is the walk step it walks at, not 800 ms a tile", () => {
@@ -461,7 +513,7 @@ function corner(n: number, a: number, b: number, r: number): [number, number][] 
 
 // A sparrow's take-off as the valley recorder measures it (15.12): the escape path the kernel sampled, the path the clip drew, and the lift through the two lead poses.
 const TAKE_OFF: ClipMeta = {
-  body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, view: 'side', poses: 6, cycle_ms: 300, facings: 4,
+  body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render', view: 'side', poses: 6, cycle_ms: 300, facings: 4,
   compare: 'the same take-off with ?birdflight=off: the faster walk, same build, seed and hour',
   heading_samples: [{ heading_deg: 0, facing_deg: 0 }, { heading_deg: 180, facing_deg: 180 }],
   flight: {
@@ -634,6 +686,26 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     expect([sheet.width, sheet.height]).toEqual([160 * 4, (90 + 42) * 3]);
   }, 60_000);
 
+  test('a marketing film is marked on the first line of the output and record even when it fails', () => {
+    const meta = join(dir, 'marketing.json');
+    writeFileSync(meta, JSON.stringify({ kind: 'marketing', body: 'none', no_figure: 'An empty room.', elev_deg: CAMERA_DEG, art_px_scale: 1 }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      expect(main([clip, '--meta', meta])).toBe(1);
+      expect(log.mock.calls[0]).toEqual(['kind: marketing']);
+      const text = readFileSync(gatePath(clip), 'utf8');
+      expect(text.split('\n')[0]).toContain('"kind": "marketing"');
+      expect(JSON.parse(text)).toMatchObject({ kind: 'marketing', checks: expect.arrayContaining([
+        expect.objectContaining({ id: 'sky', pass: false }),
+        expect.objectContaining({ id: 'figure-seen', pass: true }),
+        expect.objectContaining({ id: 'one-place' }),
+        expect.objectContaining({ id: 'compare' }),
+      ]) });
+    } finally {
+      log.mockRestore();
+    }
+  }, 60_000);
+
   test('a clip that cannot be read is a usage failure and leaves no passing record behind', () => {
     const broken = join(dir, 'broken.mp4');
     writeFileSync(broken, 'not a clip');
@@ -721,6 +793,17 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
     expect(r.pass).toBe(true);
     expect(r.derived.parents).toEqual([expect.objectContaining({ path: parent, pass: true, clip_sha256: sha256File(parent) })]);
     expect(r.checks.map((c: { id: string }) => c.id)).toEqual(['parent-gate', 'window', 'frames-match']);
+  }, 60_000);
+
+  test('a cut of a marketing film carries the kind into its own record', () => {
+    const child = cut('marketing-cut.mp4');
+    passRecord(parent, { kind: 'marketing' });
+    try {
+      expect(run(args(child))).toBe(0);
+      expect(record(child).kind).toBe('marketing');
+    } finally {
+      passRecord(parent);
+    }
   }, 60_000);
 
   test('a cut that starts a few frames off fails', () => {
@@ -856,7 +939,7 @@ describe('a townsperson on their own stroll (the manager, 22.12; public #1523)',
     const p = WALK_PACE[who]!;
     const cycle = (p.poses * p.stepArtPx * 1000) / p.paceArtPxS;
     return {
-      body: `townsperson-${who}`, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
+      body: `townsperson-${who}`, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render', pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
       stride_art_px: p.poses * p.stepArtPx, planted_drift_art_px_per_s: 0, ground_speed_art_px_per_s: p.paceArtPxS, facings: 2,
       heading_samples: [{ heading_deg: 180, facing_deg: 180 }], compare: comparison(), ...over,
     };
@@ -892,5 +975,28 @@ describe('a townsperson on their own stroll (the manager, 22.12; public #1523)',
   test('a person who is not in WALK_PACE names the table in the failure', () => {
     const game = gamePace('townsperson-nobody');
     expect('why' in game && game.why).toMatch(/townwalk\.ts/);
+  });
+});
+
+describe('the sky a clip was taken under (the manager, 27.12: a noon clip in rain nobody named)', () => {
+  const none = (over: Partial<ClipMeta> = {}): ClipMeta => ({ body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, ...over });
+
+  test('a meta that says nothing fails, and the line names both ways out', () => {
+    expect(failed(none())).toEqual(['sky']);
+    expect(checkSky(none()).bar).toContain('"sky"');
+    expect(checkSky(none()).bar).toContain('"studio"');
+  });
+
+  test('the same clip taken clear passes, and so does a studio clip or a day taken as it comes', () => {
+    expect(failed(none({ sky: 'clear', query: '&sky=clear&cloud=0' }))).toEqual([]);
+    expect(failed(none({ sky: 'as the day gives it: rain at 12:00' }))).toEqual([]);
+    expect(failed(none({ studio: 'the sheet on a flat ground' }))).toEqual([]);
+  });
+
+  test('what the meta says agrees with what the page was asked', () => {
+    expect(failed(none({ sky: 'clear', query: '&hold=air' }))).toEqual(['sky']);
+    expect(failed(none({ sky: 'clear', url: 'http://127.0.0.1:1/?debug&sky=rain' }))).toEqual(['sky']);
+    expect(failed(none({ sky: 'as the day gives it', query: '&sky=clear' }))).toEqual(['sky']);
+    expect(failed(none({ sky: 'clear', studio: 'both' }))).toEqual(['sky']);
   });
 });

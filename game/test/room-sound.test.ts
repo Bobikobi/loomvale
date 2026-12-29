@@ -6,10 +6,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { app } from '../src/app';
 import { sound } from '../src/audio';
+import { heardBy } from '../src/audio/heard';
 import { type ClipSprites, gaitPose } from '../src/clips';
 import { type RoomSheet, flameLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseReach } from '../src/room-house';
-import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
+import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, PURR, Purr, RoomSound, catAt, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
 import { ART_PX } from '../src/walking';
@@ -32,8 +33,7 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   const fire = flameLights(d)[0]!;
   const spots = [...houseReach(house)].map(soles).sort((a, b) => Math.hypot(a[0] - fire.x, a[1] - fire.y) - Math.hypot(b[0] - fire.x, b[1] - fire.y));
 
-  // a stove is silent until a fire has a sound of its own; every other fire has a voice
-  test.skipIf(d.fire.on === 'iron_stove')('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
+  test('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
     expect(FIRE_VOICE[d.fire.on]).toBeDefined();
     let last = 2;
     for (const [x, y] of spots) {
@@ -62,9 +62,9 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   });
 });
 
-test("Maru's hearth is heard, and a fire in something with no voice is silent: the shop's stove, for now", () => {
+test("Maru's hearth is heard, and a stove's is dull, and a fire in something with no voice is silent", () => {
   expect(hearthHeard(maru.d, 60, 80)!.cutoff).toBeUndefined();
-  expect(FIRE_VOICE.iron_stove).toBeUndefined();
+  expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'iron_stove' } }, 60, 80)!.cutoff).toBeLessThan(1_000);
   expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'nothing' } }, 60, 80)).toBeUndefined();
 });
 
@@ -87,6 +87,43 @@ test('the fire follows the player on a beat, not every frame, and goes quiet wit
   hearth.mockClear();
   new RoomSound(undefined, []).listen(0, 0, 0);
   expect(hearth).not.toHaveBeenCalled();
+});
+
+test('the cat on the counter purrs from where it lies, a while and then not, and is heard only close by', () => {
+  const voice = vi.spyOn(sound, 'voice').mockImplementation(() => undefined);
+  const shop = JSON.parse(readFileSync(join(__dirname, '../painted/rooms/pell-shop.json'), 'utf8')) as RoomSheet;
+  const cat = catAt(shop)!;
+  expect(catAt(maru.d)).toBeUndefined();
+  const ear = new RoomSound(shop, []);
+  for (let t = 1; t < 600_000; t += 100) ear.listen(t, cat.x - 16, cat.y);
+  expect(voice.mock.calls.length).toBeGreaterThan(10);
+  // ten minutes of it without a rest would be 292
+  expect(voice.mock.calls.length).toBeLessThan(200);
+  // while it purrs, its stretches meet: the looks come every 100 ms and lay none of them later than one look
+  const purr = new Purr(() => 0);
+  const begins = Array.from({ length: 200 }, (_, i) => 1 + i * 100).filter((t) => purr.due(t)).slice(0, 10);
+  begins.forEach((t, i) => expect(Math.abs(t - begins[0]! - i * PURR.stretch)).toBeLessThanOrEqual(100));
+  expect(voice.mock.calls[0]).toEqual(['purr', 'purr', { tiles: 1, dx: 1 }]);
+  expect(heardBy('purr', { tiles: 1, dx: 1 })!.pan).toBeGreaterThan(0);
+  expect(heardBy('purr', { tiles: 2 })!.gain).toBeLessThan(heardBy('purr', { tiles: 1 })!.gain);
+  expect(heardBy('purr', { tiles: 3 })).toBeNull();
+});
+
+test('nothing of a room is heard on the street: a purr under way ends as she leaves', () => {
+  vi.spyOn(sound, 'hearth').mockImplementation(() => undefined);
+  const levels: number[][] = [];
+  vi.spyOn(sound, 'voice').mockImplementation(() => {
+    const told: number[] = [1];
+    levels.push(told);
+    return { until: Infinity, move: ({ level }) => { told.push(level); } };
+  });
+  const shop = JSON.parse(readFileSync(join(__dirname, '../painted/rooms/pell-shop.json'), 'utf8')) as RoomSheet;
+  const cat = catAt(shop)!;
+  const ear = new RoomSound(shop, []);
+  for (let t = 1; levels.length < 3; t += 100) ear.listen(t, cat.x, cat.y);
+  expect(levels.at(-1)).toEqual([1]);
+  ear.end();
+  expect(levels.slice(-2).map((told) => told.at(-1))).toEqual([0, 0]);
 });
 
 test("the room's fire is heard while the scene runs, louder as the player walks up to it", () => {

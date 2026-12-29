@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { BED_IDS } from '../../src/audio/beds';
-import type { NatureFrame } from '../../src/audio/nature-schedule';
+import { DISTANCES } from '../../src/audio/distance';
+import { type NatureFrame, OWL_CALLS } from '../../src/audio/nature-schedule';
+import { OWLS, Singers, spellAt } from '../../src/audio/singers';
 import { decibels, loudest, Offline, steadyTones } from './offline';
 
 const RATE = 24_000;
@@ -16,6 +18,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** What was asked for is fetched and decoded. */
+const fileComes = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
+
 /** The game's sound on the renderer, unlocked; chance is a fixed draw. */
 async function game() {
   vi.useFakeTimers();
@@ -23,6 +28,14 @@ async function game() {
   let x = 7;
   vi.spyOn(Math, 'random').mockImplementation(() => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296);
   const context = new Offline(RATE);
+  // the fire's file: a stand-in as loud as the real one, so a fire that comes through a wall is heard
+  Object.assign(context, { decodeAudioData: () => {
+    const file = context.createBuffer(1, RATE * 40, RATE);
+    const samples = file.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() - 0.5) * 0.3;
+    return Promise.resolve(file);
+  } });
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
   vi.stubGlobal('AudioContext', function () { return context; });
   const { sound } = await import('../../src/audio');
   sound.unlock();
@@ -37,8 +50,10 @@ async function game() {
 }
 
 /** A look at a clear night, `minute` of the day, far from the water. */
+/** The same list every time, as the game hands it. */
+const TREES = [{ x: 7, y: 5, area: 'wood' as const }];
 const night = (tick: number, minute = 22 * 60): NatureFrame => ({
-  seed: 7, tick, minute, sunrise: 330, cover: 0, warmMeadow: true, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
+  seed: 7, tick, minute, sunrise: 330, cover: 0, meadow: { distance: 0, pan: 0 }, trees: TREES, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
 });
 
 describe('the ear itself', () => {
@@ -92,7 +107,7 @@ test('a night has no steady tone under it, and its crickets are heard', async ()
 test('by the river, a fire and a wolf, in a strong wind and rain, no steady tone lies under the night either', async () => {
   const { sound, hear } = await game();
   sound.ambience('night');
-  for (const id of BED_IDS) sound.bed(id, 1);
+  for (const id of [...BED_IDS, 'fire'] as const) sound.bed(id, 1);
   sound.crackle(1);
   sound.weather(0, 1, false, night(0), 1.2);
   hear(3);
@@ -115,13 +130,17 @@ test('by the river in rain and a strong wind nothing made of noise goes on: betw
 test("a room at rest is silent, whatever lies outside its door: the crickets, the stream, a fire, a wolf's breath, a light wind", async () => {
   const { sound, hear } = await game();
   const outside = (sheltered: boolean) => {
-    for (const id of BED_IDS) sound.bed(id, 1);
+    for (const id of [...BED_IDS, 'fire'] as const) sound.bed(id, 1);
     sound.crackle(1);
     sound.weather(0, 1, sheltered, night(0), 0.9);
   };
   sound.ambience('night');
+  // the game says what is heard several times a second; the file is asked for after a while beside a fire
+  for (let s = 0; s < 10; s += 1) { outside(false); hear(1); }
+  await fileComes();
   outside(false);
-  expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);
+  hear(2);
+  expect(loudest(hear(3), RATE)).toBeGreaterThan(-40);
   outside(true);
   hear(4);
   const room = hear(12);
@@ -133,16 +152,28 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   const { sound, hear } = await game();
   const listen = (sheltered: boolean) => {
     let top = -Infinity;
-    // an owl calls every 25 to 70 s
+    // an owl calls every 20 to 45 s
     for (let i = 0; i < 320; i += 1) { tick += 250; sound.weather(0, 0, sheltered, night(tick), 0); top = Math.max(top, loudest(hear(0.25), RATE)); }
     return top;
   };
-  let tick = 0;
+  // an owl keeps its tree for a spell and sings in some of them only: from a minute of the clock it is heard in, right through both halves
+  const calls = (from: number) => {
+    const owls = new Singers(OWLS, () => 0.5);
+    return Array.from({ length: 640 }, (_, i) => owls.look({ trees: TREES, at: [5, 5], seed: 7, tick: from + i * 250, row: DISTANCES.owl, ...OWL_CALLS, seconds: 0.25 }).length);
+  };
+  const heardAt = Array.from({ length: 60 }, (_, i) => i * 60_000).find((from) => {
+    const told = calls(from);
+    return spellAt(7, 0, from, OWLS.spell) === spellAt(7, 0, from + 160_000, OWLS.spell) && told.some((n) => n > 0);
+  });
+  expect(heardAt).toBeDefined();
+  let tick = heardAt!;
   const open = listen(false);
   const inside = listen(true);
   console.info(`the owl: ${open.toFixed(1)} dB outside, ${inside.toFixed(1)} dB in a room`);
   expect(inside).toBeGreaterThan(SILENT);
   expect(inside).toBeLessThan(open - 4);
+  for (let s = 0; s < 10; s += 1) { sound.hearth(0.9); hear(1); }
+  await fileComes();
   sound.hearth(0.9);
   expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);
 });

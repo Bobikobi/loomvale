@@ -29,6 +29,7 @@ async function setup() {
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', {
     body,
+    documentElement: { dataset: { motion: 'reduced' } }, // the notice is asked about here, not how a window moves
     createElement: () => new MiniElement(),
     createTextNode: (text: string) => new MiniNode(text),
   });
@@ -115,6 +116,18 @@ it('shows the slow walk HUD chip only while the keyboard toggle is on', async ()
   expect(cue.hidden).toBe(false);
   app.controls.setPaused(false);
   game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.hidden).toBe(true);
+});
+
+it('in the calm way the walk key and its chip give the brisk walk, and a new pace ends both', async () => {
+  const game = await setup();
+  const cue = game.root.querySelector('.hud-slow-walk')!;
+  app.controls.setWalkPace('calm');
+  expect(cue.hidden).toBe(true);
+  game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.hidden).toBe(false);
+  expect(cue.textContent).toBe('Brisk walk');
+  app.controls.setWalkPace('brisk');
   expect(cue.hidden).toBe(true);
 });
 

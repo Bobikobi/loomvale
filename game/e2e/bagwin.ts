@@ -5,6 +5,7 @@
  * - no cell, picture or count lies under a corner knot of the frame, nothing leaves the frame, no two boxes overlap, no word is cut, and the
  *   window never scrolls (every row of the bag is shown);
  * - on the phone every tap target meets its floor (48 px on a touch screen, the worn stage's short slots 44), and a slot's name keeps 4 px to its box on both sides;
+ * - the same on the smaller desktops (SMALL_DESKTOPS), where the window is narrow or low;
  * - the bare bag, the satchel nearly full, and a frame pack put on and taken off while the window stays open;
  * - arrange and sort: a thing dragged to a free spot (desktop) or lifted by a tap and put down by a tap (phone) lies there and the kernel's
  *   layout says so; a refused spot leaves the layout as it was; Sort repacks and the foot's count does not change.
@@ -26,10 +27,12 @@ const DIST = join(GAME_DIR, 'dist');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const DESKTOP = { width: 1920, height: 1080, mobile: false, scale: 1 };
+/** The desktops whose Gear window is narrow or low: the foot's line lay under the frame on the first two, and the slots on each other on the third. */
+const SMALL_DESKTOPS: [number, number][] = [[1366, 768], [1440, 900], [1280, 1024], [1680, 1050], [1024, 768], [1920, 950], [1660, 961]];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The opening's fullest bag with no pack: nine things (the axe in the hand and the basket at the belt take no cell). In small cells it no longer fills the bag: its small things are small. */
-const FULL = { 'core/axe': 1, 'core/basket': 1, 'core/log': 1, 'core/reed-basket': 1, 'core/trowel': 1, 'core/bellberry': 2, 'core/herb': 4, 'core/old-coin': 1, 'core/pottery-shard': 6, 'core/sunleaf': 1, 'core/berry': 2 };
+/** The opening's fullest bag with no pack: nine things (the axe in the hand and the hammerstone at the belt take no cell). In small cells it no longer fills the bag: its small things are small. */
+const FULL = { 'core/axe': 1, 'core/hammerstone': 1, 'core/log': 1, 'core/work-hammer': 1, 'core/trowel': 1, 'core/bellberry': 2, 'core/herb': 4, 'core/old-coin': 1, 'core/pottery-shard': 6, 'core/sunleaf': 1, 'core/berry': 2 };
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -85,14 +88,16 @@ const LOOK = `(() => {
   if (phone) for (const e of slots) { const l = e.querySelector('.lab'); if (l) boxes.push(named(l, 'label:' + e.dataset.slot)); }
   for (const e of panel.querySelectorAll('.bw-hwrap, .bw-sort, .bw-filter, .bw-foot > *, .worn-stage .kit-toggle')) if (vis(e)) boxes.push(named(e, e.className.toString().split(' ')[0] + ':' + (e.dataset.filter || e.textContent.trim().slice(0, 12))));
   const P = r(panel);
-  const kw = phone ? 28 : 88, kt = phone ? 24 : 80, kb = phone ? 24 : 76;
+  // a short desktop wears the frame once at its own pixels, a tall one twice
+  const short = !phone && window.innerHeight <= 960;
+  const kw = phone ? 28 : short ? 44 : 88, kt = phone ? 24 : short ? 40 : 80, kb = phone ? 24 : short ? 38 : 76;
   const G = r(grid);
   boxes.push({ name: 'grid', rect: G });
   for (const [n, x, y, h] of [['tl', P.x, P.y, kt], ['tr', P.x + P.w - kw, P.y, kt], ['bl', P.x, P.y + P.h - kb, kb], ['br', P.x + P.w - kw, P.y + P.h - kb, kb]]) boxes.push({ name: 'knot:' + n, rect: { x, y, w: kw, h } });
   for (const e of panel.querySelectorAll('.worn-stage .kit-slot, .bw-hwrap, .bw-foot > *, .bw-grid, .bw-item, .bw-sort, .bw-filter')) if (vis(e)) inside.push(named(e, e.className.toString().split(' ')[0] + ':' + (e.dataset.item || e.dataset.slot || e.dataset.filter || e.textContent.trim().slice(0, 10))));
   // a thing in a small cell (about 31 px on the phone) is under the 48 px floor on purpose: the phone's reach (bagwin-fit REACH_PX) takes a tap that lands within 24 px of it
   const taps = [...panel.querySelectorAll('.bw-filter, .bw-sort, .kit-slot, .kit-toggle button')].filter(vis).map((e) => ({ name: e.className.toString().split(' ')[0] + ':' + (e.dataset.item || e.dataset.slot || e.dataset.filter || e.textContent.trim()), w: r(e).w, h: r(e).h, min: e.matches('.kit-slot') ? 44 : touch ? 48 : 44 }));
-  const fi = phone ? 6 : 24;
+  const fi = phone ? 6 : short ? 12 : 24;
   return {
     phone, panel: P, grid: G, frame: { x: P.x + fi, y: P.y + fi, w: P.w - 2 * fi, h: P.h - 2 * fi },
     cols: Number(getComputedStyle(grid).getPropertyValue('--cols')), rows: Number(getComputedStyle(grid).getPropertyValue('--rows')),
@@ -102,7 +107,12 @@ const LOOK = `(() => {
     boxes, inside,
     labels: slots.filter((e) => e.querySelector('.lab')).map((e) => ({ name: e.dataset.slot, slot: r(e), label: r(e.querySelector('.lab')) })),
     taps,
-    scroll: [...panel.querySelectorAll('.panel-body, .bw-foot')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className.toString().split(' ')[0]),
+    scroll: [...panel.querySelectorAll('.panel-body, .bw-foot')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => {
+      // named with what sticks out the farthest: "it scrolls" alone does not say what to mend
+      const box = e.getBoundingClientRect();
+      const out = [...e.querySelectorAll('*')].filter(vis).map((x) => { const b = x.getBoundingClientRect(); return { x, by: Math.round(Math.max(b.right - box.right, b.bottom - box.bottom)) }; }).sort((a, b) => b.by - a.by)[0];
+      return e.className.toString().split(' ')[0] + ' (' + [e.scrollWidth, e.scrollHeight] + ' in ' + [e.clientWidth, e.clientHeight] + (out ? ', ' + (out.x.className || out.x.tagName) + ' by ' + out.by + ' px' : '') + ')';
+    }),
     words: [...panel.querySelectorAll('.lab, .bw-hlab, .bw-filter, .bw-sort, .bw-free')].filter((e) => vis(e) && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()),
   };
 })()`;
@@ -201,7 +211,22 @@ async function main(): Promise<void> {
         let l = await look('bare-full');
         const bareFree = l.freeText;
         expect(l.cols === 8 && l.rows === 6 && bareFree >= 0 && bareFree < 48, `${view}: bare bag is 8 x 6 (${l.cols} x ${l.rows}, ${bareFree} free)`);
-        expect(l.items.length === 9, `${view}: nine things in cells, the axe and the basket hung (${l.items.length})`);
+        expect(l.items.length === 9, `${view}: nine things in cells, the axe and the hammerstone hung (${l.items.length})`);
+
+        // 1a. the same bag on the smaller desktops
+        if (!phone) {
+          const size = (width: number, height: number) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+          for (const [width, height] of SMALL_DESKTOPS) {
+            await closeGear(page, phone);
+            await size(width, height);
+            await openGear(page, phone);
+            await look(`${width}x${height}`);
+            // a tool with a long name: its label at the widest the style lets it be
+            await page.eval(`(() => { document.querySelector('.panel.bagwin .bw-hlab').style.width = '100px'; return 1; })()`);
+            await look(`${width}x${height}-long-name`);
+          }
+          await size(DESKTOP.width, DESKTOP.height);
+        }
 
         // 1b. the same bag with the satchel on the back: 12 x 8, the 48 new cells free
         await closeGear(page, phone);
@@ -225,7 +250,7 @@ async function main(): Promise<void> {
         // 3. a frame pack put on and taken off while the window stays open
         await closeGear(page, phone);
         // (a full 8 x 6 bag could not take the pack off: it would need a hole of its own, and the kernel refuses)
-        await page.eval(stock({ 'core/axe': 1, 'core/basket': 1, 'core/log': 1, 'core/berry': 2, 'core/trowel': 1 }));
+        await page.eval(stock({ 'core/axe': 1, 'core/hammerstone': 1, 'core/log': 1, 'core/berry': 2, 'core/trowel': 1 }));
         await page.eval(`__game.session.state.player.bag['core/frame-pack'] = 1`);
         await openGear(page, phone);
         await page.tap('.bw-item[data-item="core/frame-pack"]');

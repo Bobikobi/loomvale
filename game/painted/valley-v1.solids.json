@@ -3,31 +3,39 @@
  "scene": "valley-v1",
  "why": "Every solid-looking thing with nothing of its own to stop a body: painted into the ground picture (ground) or a cut piece with no foot (pieces). Each names its line in valley-v1.blocks.json or the reason it has none. A changed ground picture or piece has to be looked over again: painted-solids.test.ts.",
  "groundRead": {
-  "tiles/ground-0-0.webp": "322d26ac6085",
-  "tiles/ground-0-1.webp": "ee477f12c7e0",
-  "tiles/ground-1-0.webp": "b1735cc194ce",
-  "tiles/ground-1-1.webp": "48f43e601c16"
+  "tiles/ground-0-0.webp": "d3c3dd4b9e3b",
+  "tiles/ground-0-1.webp": "d5206f803418",
+  "tiles/ground-1-0.webp": "cc5bf236eb2b",
+  "tiles/ground-1-1.webp": "e935324c013f"
  },
  "ground": [
+  {
+   "at": [785, 230],
+   "line": "town-wall-west"
+  },
+  {
+   "at": [1250, 286],
+   "line": "town-wall-mid"
+  },
+  {
+   "at": [1536, 288],
+   "line": "town-wall-east"
+  },
+  {
+   "at": [220, 1316],
+   "line": "water-1"
+  },
   {
    "at": [1890, 546],
    "line": "water-3"
   },
   {
+   "at": [640, 1440],
+   "line": "water-4"
+  },
+  {
    "at": [400, 915],
    "line": "reeds-river"
-  },
-  {
-   "at": [1900, 1250],
-   "line": "well-ring"
-  },
-  {
-   "at": [1980, 1290],
-   "line": "well-barrel"
-  },
-  {
-   "at": [1942, 1228],
-   "line": "well-fence"
   },
   {
    "at": [60, 1285],
@@ -128,9 +136,237 @@
   {
    "at": [1360, 735],
    "line": "ruin-ring"
+  },
+  {
+   "at": [399, 411],
+   "line": "bridge-south"
+  },
+  {
+   "at": [2395, 523],
+   "line": "terr-back"
+  },
+  {
+   "at": [2400, 630],
+   "line": "terr-front"
+  },
+  {
+   "at": [2428, 750],
+   "line": "terr-encl"
+  },
+  {
+   "at": [2408, 824],
+   "line": "terr-L"
+  },
+  {
+   "at": [1999, 816],
+   "line": "scarecrow-ring"
+  },
+  {
+   "at": [2020, 834],
+   "line": "ring-barrel"
+  },
+  {
+   "at": [2010, 641],
+   "line": "hut-table"
+  },
+  {
+   "at": [1974, 648],
+   "line": "hut-rail"
+  },
+  {
+   "at": [1786, 503],
+   "line": "ruin-n-wall"
+  },
+  {
+   "at": [1506, 702],
+   "line": "ruin-frag-sw"
+  },
+  {
+   "at": [1579, 645],
+   "line": "ruin-col-1578"
+  },
+  {
+   "at": [1386, 1397],
+   "line": "ruin-gate-w"
+  },
+  {
+   "at": [1482, 1396],
+   "line": "ruin-gate-e"
+  },
+  {
+   "at": [2142, 1152],
+   "line": "yard-stone"
+  },
+  {
+   "at": [2156, 1190],
+   "line": "boulder-moor-wall"
+  },
+  {
+   "at": [2440, 826],
+   "line": "terr-L-top"
+  },
+  {
+   "at": [2225, 1100],
+   "line": "moor-wall-north"
+  },
+  {
+   "at": [1822, 846],
+   "line": "ruin-stub-east"
+  },
+  {
+   "at": [1704, 1398],
+   "line": "ruin-north-break"
+  },
+  {
+   "at": [1322, 630],
+   "line": "ruin-fall-mid"
+  },
+  {
+   "at": [1398, 560],
+   "line": "ruin-stones-west"
+  },
+  {
+   "at": [1144, 1739],
+   "line": "boulder-fall-south"
+  },
+  {
+   "at": [2376, 1024],
+   "line": "moor-wall-one"
+  },
+  {
+   "at": [2349, 1058],
+   "line": "moor-fall"
+  },
+  {
+   "at": [2281, 1098],
+   "line": "moor-wall-two"
+  },
+  {
+   "at": [2292, 1082],
+   "line": "moor-wall-two-top"
+  },
+  {
+   "at": [2172, 1172],
+   "line": "moor-wall-mid"
+  },
+  {
+   "at": [2281, 1133],
+   "line": "moor-wall-join"
+  },
+  {
+   "at": [2384, 1328],
+   "line": "moor-wall-south"
+  },
+  {
+   "at": [2230, 1513],
+   "line": "terr-fall"
+  },
+  {
+   "at": [2382, 1630],
+   "line": "terr-low-east"
+  },
+  {
+   "at": [2298, 1475],
+   "line": "terr-mid-east"
+  },
+  {
+   "at": [2255, 492],
+   "line": "terr-rim"
+  },
+  {
+   "at": [2267, 382],
+   "line": "terr-rim-bend"
+  },
+  {
+   "at": [2328, 182],
+   "line": "terr-rim-top"
+  },
+  {
+   "at": [2038, 618],
+   "line": "hut-walls"
+  },
+  {
+   "at": [2030, 1030],
+   "line": "yard-hut-walls"
+  },
+  {
+   "at": [1962, 1152],
+   "line": "yard-rock-back"
+  },
+  {
+   "at": [134, 1020],
+   "line": "west-hut-walls"
+  },
+  {
+   "at": [102, 1042],
+   "line": "west-hut-stones"
+  },
+  {
+   "at": [183, 1028],
+   "line": "west-hut-lamp"
+  },
+  {
+   "at": [172, 992],
+   "line": "west-hut-fence"
+  },
+  {
+   "at": [405, 440],
+   "line": "bridge-end-south-west"
+  },
+  {
+   "at": [588, 424],
+   "line": "bridge-end-south-east"
+  },
+  {
+   "at": [400, 340],
+   "line": "bridge-wing-north-west"
+  },
+  {
+   "at": [580, 348],
+   "line": "bridge-wing-north-east"
+  },
+  {
+   "at": [460, 725],
+   "line": "knoll-cliff"
+  },
+  {
+   "at": [530, 680],
+   "line": "knoll-lip"
+  },
+  {
+   "at": [1060, 1490],
+   "line": "hall-north-ledge"
+  },
+  {
+   "at": [1200, 1791],
+   "line": "land-end-south"
+  },
+  {
+   "at": [870, 1497],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [1010, 1490],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [1706, 1422],
+   "reason": "low rubble: stepped over"
+  },
+  {
+   "at": [1741, 1620],
+   "reason": "low rubble: stepped over"
   }
  ],
  "pieces": {
+  "40": {
+   "hash": "1e83126e03b2",
+   "reason": "an empty cut: bare heather and flowers"
+  },
+  "49": {
+   "hash": "96c07c4634b0",
+   "reason": "a plant: she walks through it"
+  },
   "65": {
    "hash": "1282a8ce61b9",
    "reason": "an empty cut: bare heather"
@@ -139,6 +375,10 @@
    "hash": "76423574f4dc",
    "reason": "an empty cut: bare paving"
   },
+  "79": {
+   "hash": "2886d7a62e64",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
   "89": {
    "hash": "c1424c18f53a",
    "reason": "an empty cut: bare grass"
@@ -146,6 +386,10 @@
   "100": {
    "hash": "89005ef206a7",
    "reason": "the stones and the wall round it keep her off: no sole reaches its foot"
+  },
+  "120": {
+   "hash": "3efb90a5a6ff",
+   "reason": "an empty cut: grass and flowers"
   },
   "126": {
    "hash": "3d0f0355f263",
@@ -179,6 +423,10 @@
    "hash": "8b44f5b185f7",
    "reason": "a plant: she walks through it"
   },
+  "176": {
+   "hash": "b28877bf0d1e",
+   "reason": "low rubble: stepped over"
+  },
   "215": {
    "hash": "e10ce596eb80",
    "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
@@ -207,6 +455,18 @@
    "hash": "5adb797c9af5",
    "reason": "the ring of low stones where the camp lights its fire: stepped over"
   },
+  "331": {
+   "hash": "80a7d7022e46",
+   "reason": "two low loose stones: stepped over"
+  },
+  "333": {
+   "hash": "4631989aea6c",
+   "reason": "a plant: she walks through it"
+  },
+  "337": {
+   "hash": "be9df68306de",
+   "reason": "a plant: she walks through it"
+  },
   "401": {
    "hash": "aa4924da2c16",
    "reason": "a plant: she walks through it"
@@ -215,9 +475,17 @@
    "hash": "c17c029c9f08",
    "reason": "a plant: she walks through it"
   },
+  "475": {
+   "hash": "51b578f4c24d",
+   "reason": "a plant on the wall, and the wall has its line"
+  },
   "505": {
    "hash": "ce6a502bd3d6",
    "reason": "two low loose stones under a bush: stepped over, like the slabs round them"
+  },
+  "561": {
+   "hash": "4262c50fea0f",
+   "reason": "a row of stones one course high: stepped over"
   },
   "569": {
    "hash": "1c453672fefc",
@@ -226,6 +494,14 @@
   "570": {
    "hash": "0dd395507a18",
    "reason": "its wall and its fallen beams have their lines; the rest is an edging one stone high, stepped over"
+  },
+  "583": {
+   "hash": "96fe1ba1c8da",
+   "reason": "its big stone has its line; the small one under it is stepped over"
+  },
+  "593": {
+   "hash": "af5c27ba73bd",
+   "reason": "a row of stones one course high: stepped over"
   },
   "596": {
    "hash": "457fcbefd7af",

@@ -7,6 +7,8 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { T } from './config';
+import { firstRow } from './map-shift';
 import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
 import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
@@ -52,7 +54,7 @@ export class PaintedBark {
     if (!name) return key;
     const kind = kindOf(this.set, name);
     if (!kind) return key;
-    const v = kind.spread > 0 ? variantOf(x, y) : 0;
+    const v = kind.spread > 0 ? this.variantAt(x, y) : 0;
     const nk = `bark${v}:${key}`;
     if (this.textures.exists(nk) || this.make(key, name, nk, v)) return nk;
     return key;
@@ -64,8 +66,13 @@ export class PaintedBark {
     const name = barkNameOf(familyOf(app.bundle, key));
     const kind = name ? kindOf(this.set, name) : undefined;
     if (!kind || this.base.get(key) === null) return key;
-    const nk = `bark${kind.spread > 0 ? variantOf(x, y) : 0}:${key}`;
+    const nk = `bark${kind.spread > 0 ? this.variantAt(x, y) : 0}:${key}`;
     return this.textures.exists(nk) ? nk : undefined;
+  }
+
+  private variantAt(x: number, y: number): number {
+    // Count from the map's first row so the tone survives rows being added above it.
+    return variantOf(x, y - firstRow(app.bundle!.map) * T);
   }
 
   /** Counts one copy under why it was made. */
@@ -119,10 +126,10 @@ export class PaintedBark {
 
   private stoneTones(): Map<number, number> | undefined {
     if (!this.textures.exists(GROUND_STONE)) return undefined;
-    this.skin(GROUND_STONE, 0, 0); // makes the ground's copy where none lies in sight yet
+    this.skin(GROUND_STONE, 0, firstRow(app.bundle!.map) * T); // makes the ground's copy where none lies in sight yet
     const to = this.base.get(GROUND_STONE);
     const from = to && this.pixels(GROUND_STONE);
-    return from && to ? carriedTones(from.data, to.data) : undefined;
+    return from && to ? carriedTones(from.data, to.data, from.width) : undefined;
   }
 
   /** A whole texture's pixels, or undefined where it has no picture to read. */

@@ -9,21 +9,28 @@
  * of hidden nodes knows: the plate's pieces, the woods, the map's props and the standing nodes. The point it stands at is the one nearest its tile's own, at most `LEAN` of a tile
  * from it, so the game draws it there and the kernel's tile stays true. One animal a tile, one tile a tree.
  *
+ * It writes the places on its roofs a bird sits at on a dry day beside them (`ROOFS`, chosen by eye on the ridges the plate shows whole: a house whose roof the plate's top edge cuts has none).
+ *
  * `pnpm check` holds every row to the drawing of today: a prop set before a sheltering animal, or a new plate, asks for the file again.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
-import { type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
+import { type Stands, groundAt } from '../../game/src/painted-stand';
+import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
-import { type Cover, type CrownsFile, pieceCover, setCovers } from './node-crowns';
+import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers } from './node-crowns';
 import { openPaintedScene } from './painted-store';
 import { CELL, SCENE } from './valley-overlap';
 
 export const SHELTER = `game/painted/${SCENE}.shelter.json`;
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
+/** each piece's id by its number, and the ground rows of the pieces drawn by their parts */
+const PIECES = `game/painted/${SCENE}.pieces.json`;
+const STAND = `game/painted/${SCENE}.stand.json`;
 const CROWNED = /^(?:oak|pine) /;
 /** The feet of the painting's stone faces are kept with the trunks', by this radius (painted-wild.ts shutTiles). */
 const FACE = 0.5;
@@ -46,6 +53,15 @@ export const HIDDEN = 0.25;
 const BODIES = [[40, 56], [18, 20]] as const;
 
 type Point = readonly [number, number];
+
+/** The seats, by the drawn piece: in the piece's own px, clear of its chimney. A bird's feet are drawn 3 px over it (the pictures of the game, 27.12), so it lies that far under the top edge of the roof. */
+const ROOFS: readonly (readonly [piece: string, x: number, y: number])[] = [
+  ['house #67', 55, 53],
+  ['house #85', 18, 3], ['house #85', 62, 3],
+  ['house #162', 57, 12],
+  ['house #359', 68, 37],
+  ['house #403', 90, 20],
+];
 
 /** The share of the points of a box over a foot that `is` says yes to. */
 function share(at: Point, half: number, from: number, to: number, step: number, is: (x: number, y: number) => boolean): number {
@@ -117,10 +133,48 @@ export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers:
   return [...out].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
 }
 
+/**
+ * The roof seats of the drawing. The tile is the one under the point on the house's front row, so a bird comes down on it from the side it is seen from. A house of the stand file is drawn by its
+ * parts, each at its own ground row: where the part under the bird stands lower than the house's one foot row, the bird is drawn by that row, or the roof lies over its feet (house #162, 28.12).
+ */
+export function roofSeats(pieces: readonly Cover[], repo = REPO_ROOT): RoofSeat[] {
+  const ids = read<{ pieces: Record<string, string> }>(repo, PIECES).pieces;
+  const stands = read<Stands>(repo, STAND).pieces;
+  return ROOFS.map(([who, x, y]) => {
+    const house = pieces.find((p) => p.who === who);
+    if (!house || !on(house, house.x + x, house.y + y + 4)) throw new Error(`${who} has no roof under (${x}, ${y}): the drawing changed, choose the seats of ROOFS again`);
+    const top: Point = [house.x + x, house.y + y];
+    const stand = stands[ids[who.split('#')[1]!]!];
+    let foot = house.foot;
+    for (let py = y - 14; py <= y + 4; py++) for (let px = x - 8; px <= x + 8; px++) foot = Math.max(foot, house.y + (groundAt(stand, house.foot - house.y, px, py) ?? 0));
+    return { cell: [Math.floor(top[0] / CELL), Math.round(house.foot / CELL) - 1], top, foot: foot + 1, piece: who };
+  });
+}
+
+/**
+ * The seats a bird would not stand on a roof at, read from the drawing's own colours. The shape of a piece does not tell: a cottage is cut out with the grass and the leaves round it, and a bird
+ * stood in the air beside its roof on them. Under the feet nearly every pixel is drawn, and is no green: the roofs are of clay, wood and slate, all of them redder than green (0 to 2% green under a
+ * good seat, 84% under the one in the air).
+ */
+export async function offRoof(read: ReturnType<typeof openPaintedScene>, seats: typeof ROOFS = ROOFS): Promise<string[]> {
+  const { pieces } = await platePieces(read);
+  return seats.flatMap(([who, x, y]) => {
+    const house = pieces.find((p) => p.who === who);
+    let [all, roof] = [0, 0];
+    for (let py = y; py < y + 7; py++) for (let px = x - 4; px <= x + 4; px++) {
+      all++;
+      if (!house || px < 0 || py < 0 || px >= house.o.w || py >= house.o.h) continue;
+      const [r, g, , a] = house.rgba(px, py);
+      if (a! >= 128 && r! > g!) roof++;
+    }
+    return roof >= 0.9 * all ? [] : [`${who} (${x}, ${y}): ${Math.round((100 * roof) / all)}% roof under the feet`];
+  });
+}
+
 const read = <T>(repo: string, file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
 
-/** The map's tile of a tree: the land lies at (1, 1), as `footOf` has it. */
-const tileOf = (t: ShelterTree): string => t.cell.map((v) => v + 1).join(',');
+/** The map's tile of a tree: the land lies below the reserved rows, as `footOf` has it. */
+const tileOf = (t: ShelterTree): string => `${t.cell[0] + 1},${t.cell[1] + 1 + PAINTED_TOP_ROWS}`;
 
 /** Every row of the file stands as it was read: from the shapes of today, before the props and nodes of today. */
 export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
@@ -132,15 +186,31 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const shapes = read<CrownsFile>(repo, CROWNS);
   if (JSON.stringify(kept.from) !== JSON.stringify(shapes.from)) return [{ file: SHELTER, where: 'from', level: 'error', message: `the trees were read from another drawing than ${CROWNS}: ${again}` }];
   const covers = [...shapes.pieces.map(pieceCover), ...setCovers(b, repo)];
-  return kept.trees.flatMap((t): Issue[] => {
+  let seats: RoofSeat[];
+  try {
+    seats = roofSeats(shapes.pieces.map(pieceCover), repo);
+  } catch (e) {
+    return [{ file: SHELTER, where: 'roofs', level: 'error', message: (e as Error).message }];
+  }
+  if (JSON.stringify(kept.roofs) !== JSON.stringify(seats)) return [{ file: SHELTER, where: 'roofs', level: 'error', message: `the seats on the roofs are not the ones of ROOFS (tools/src/shelter-trees.ts): ${again}` }];
+  const roofs = seats.flatMap((r): Issue[] => {
+    // a bird up there is drawn with its house: only what stands before the house can hide it
+    const { share: part, by } = hiddenAt(r.top, covers.filter((c) => c.foot > r.foot));
+    if (part <= HIDDEN) return [];
+    return [{ file: SHELTER, where: `roof:${r.piece}`, level: 'error', message: `a bird on the roof of ${r.piece} is ${Math.round(100 * part)}% hidden by ${by.join(', ')}: move the thing, or choose the seat again in ROOFS (tools/src/shelter-trees.ts)` }];
+  });
+  return roofs.concat(kept.trees.flatMap((t): Issue[] => {
     const { share: part, by } = hiddenAt(t.stand, covers);
     if (part <= HIDDEN) return [];
     return [{ file: SHELTER, where: `tree:${tileOf(t)}`, level: 'error', message: `an animal that shelters at ${t.piece} (tile ${tileOf(t)}) is ${Math.round(100 * part)}% hidden by ${by.join(', ')}: ${again}, which leaves the tree out` }];
-  });
+  }));
 }
 
 export async function writeShelter(repo = REPO_ROOT): Promise<number> {
-  const scene = JSON.parse(Buffer.from(await openPaintedScene(SCENE)('scene.json')).toString()) as WildGround;
+  const plate = openPaintedScene(SCENE);
+  const off = await offRoof(plate);
+  if (off.length > 0) throw new Error(`a bird would stand beside the roof at ${off.join('; ')}: choose the seat again in ROOFS`);
+  const scene = JSON.parse(Buffer.from(await plate('scene.json')).toString()) as WildGround;
   // asked for here alone: the check reads this file
   const { runCheck } = await import('./check');
   const bundle = runCheck().assembled.bundle;
@@ -149,7 +219,7 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
   const pieces = shapes.pieces.map(pieceCover);
   const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
   const head = { format: 1, scene: SCENE, from: shapes.from };
-  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ]\n}\n`);
+  writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces, repo).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);
   return trees.length;
 }
 

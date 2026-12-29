@@ -67,7 +67,7 @@ Counted: 11 meat families, 10 hide families, 9 bone families, sinew, feather, an
 
 ## 3. Processing: the chain of short steps
 
-Every step is one recipe or template, active for less than `max_action_ms` (15 s); the longest existing craft is 12 s (`content/core/recipes/fine-basket.json`). A wait on a rack is capacity, never paid time (R6), so the cure and the drying cost nothing and the active seconds are the hanging. A miss keeps 50% of the inputs by default (`craft_miss_keep_pct`). Status: **today** nothing of this exists; **content** means a recipe or template at the fire or the workshop, which a creator may add (G45); **core** means a new station, which only a core release brings (HUNTING 7, G45). The grade of the input is the grade of the output on every step, so a fine hide makes fine leather (proposed).
+Every step is one recipe or template, active for less than `max_action_ms` (15 s); the longest existing craft is 12 s (`content/core/recipes/stone-trowel.json`). A wait on a rack is capacity, never paid time (R6), so the cure and the drying cost nothing and the active seconds are the hanging. A miss keeps 50% of the inputs by default (`craft_miss_keep_pct`). Status: **today** nothing of this exists; **content** means a recipe or template at the fire or the workshop, which a creator may add (G45); **core** means a new station, which only a core release brings (HUNTING 7, G45). The grade of the input is the grade of the output on every step, so a fine hide makes fine leather (proposed).
 
 ### 3.1 Meat
 

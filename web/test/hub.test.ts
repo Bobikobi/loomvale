@@ -15,10 +15,21 @@ const servedFrom = (href: string): string => {
 };
 
 describe('the developer area', () => {
-  it('has one button, the copy button, and no form', () => {
-    expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).toMatch(/<button[^>]*data-copy="prompt"/);
-    expect(html).not.toContain('<form');
+  it('has one button of its own, the copy button, and no form', () => {
+    const page = html.match(/<main[\s\S]*<\/main>/)![0];
+    expect(page.match(/<button/g)).toHaveLength(1);
+    expect(page).toMatch(/<button[^>]*data-copy="prompt"/);
+    expect(page).not.toContain('<form');
+  });
+
+  it.each([
+    ['hub/index.html', '/hub/'],
+    ['docs/index.html', '/docs/'],
+  ])("wears the developers' frame and marks its own entry: %s", (file, entry) => {
+    const framed = readFileSync(join(DIST, file), 'utf8');
+    expect(framed).toContain('<nav class="menu" aria-label="Developers"');
+    expect(framed).toMatch(new RegExp(`<a href="${entry}" aria-current="page"`));
+    expect(framed).not.toContain('<header class="top"');
   });
 
   it('renders the prompt without JavaScript, naming llms.txt and the pnpm check', () => {
@@ -77,7 +88,8 @@ describe('the project tree', () => {
   it('is linked from the developer area and wears the site frame', () => {
     expect(html).toContain('href="/hub/tree/"');
     expect(tree).toContain('class="wordmark"');
-    expect(tree).toMatch(/<a href="\/hub\/" aria-current="page"/);
+    // a page of the section, not the page the entry leads to: the entry is marked as the section's
+    expect(tree).toMatch(/<a href="\/developers\/" aria-current="true"/);
   });
 
   it('draws in the browser from its data file, with a gate for the sealed branches and nothing sealed in the page', () => {

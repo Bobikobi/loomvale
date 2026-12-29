@@ -19,12 +19,13 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
-import type { Bundle, QuestDef, RecipeDef, SearchDef, Verb } from './bundle';
+import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
@@ -34,6 +35,7 @@ import {
   huntGoods, huntGoodsExpiry, huntOf, placeCarcass, preyKey, recordHuntBatches, snareAt, snareGround, snareKind, snarePrey,
   flightHits, stonePrey, takeHuntBatches,
 } from './hunt';
+import { nextStage } from './quarried';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
@@ -47,6 +49,7 @@ import {
   type OnceFind,
   type Pack,
   type HuntStock,
+  type NodeState,
   LEGACY_STARTERS,
   legacyNodeId,
   legacyStoneKind,
@@ -276,7 +279,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`), a step beside a character or a home's door where they stood (`map.moved_people`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -369,12 +372,24 @@ function refuse(message: string): never {
 /** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
 function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
-  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
-  if (name === undefined) refuse('No room for what is here.');
+  if (new Set(items).size !== 1) refuse('No room for what is here.');
+  refuse(`No room for ${theThing(b, items[0]!)}.`);
+}
+
+/** A thing as a line of text names it. */
+function theThing(b: Bundle, item: string): string {
+  const name = b.items[item]?.name ?? item;
   // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
   const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
   const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
-  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
+  return person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+}
+
+/** A giver's reward that does not fit waits with them: the line names it and says what is short, so the player knows what to make room for. */
+function refuseReward({ b, s }: Ctx, item: string): never {
+  if (weightRoom(b, s, item) < 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
+  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse(`Your bag is full: no room for ${theThing(b, item)}.`);
+  refuse(`No room for ${theThing(b, item)}. Make room in your bag first.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -802,6 +817,20 @@ function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile)
   return { x, y, w: 1, h: 1 };
 }
 
+/** The tile a character is met on. One the map moved is met on their old tiles too, for a logged action only (`map.moved_people`): a live one finds them where they stand now. */
+function metAt(ctx: Ctx, npcId: string, tile: Tile, at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  const [x, y] = was ? [was.x, was.y] : tile;
+  return { x, y, w: 1, h: 1 };
+}
+
+/** The tile of a home's door, by the same rule (`map.moved_people`, `door`). */
+function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && m.door !== undefined && near(at, { x: m.door[0], y: m.door[1], w: 1, h: 1 })) : undefined;
+  const [x, y] = was?.door ?? door;
+  return { x, y, w: 1, h: 1 };
+}
+
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
@@ -828,13 +857,12 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  const toolBonus = tool ? 150 * (toolTier(ctx, tool) - 1) : helper ? 150 * toolTier(ctx, helper) : 0;
-  const speed = speedPermille(ctx, toolBonus + agilityBonus(ctx) + 10 * effectValue(b, s, 'gather_speed_pct'));
   // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
-  const total = duration(ctx, r.active_ms, speed);
+  const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
+  if (r.find) sideFind(ctx, nodeId, node, r.find);
   const last = done + 1 >= r.yield;
   if (last) {
     // the node is worked out: the tool wears once for the whole node, and the respawn starts
@@ -846,6 +874,21 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
+}
+
+/** The node's rare find, rolled once a unit after the unit itself is taken: one draw every time, so the order is fixed (R4). */
+function sideFind(ctx: Ctx, nodeId: string, node: NodeState, find: NonNullable<ResourceDef['find']>): void {
+  const { b, s } = ctx;
+  const roll = drawBasisPoints(s.seed, nodeId, node.draws);
+  node.draws += 1;
+  const bp = sideFindBp(find.chance_bp, rarityRank(b.items[find.item]?.rarity ?? 'common'), rareFindPermille(b, s), b.params.find_chance_max_bp);
+  const { found, dry } = rollSideFind(roll, bp, s.player.dry ?? 0, b.params.first_find_acts);
+  s.player.dry = dry;
+  // no room for it: it lies at the feet, as a dig's find does
+  if (found && take(ctx, find.item, 1, true) < 1) {
+    layRest(ctx, find.item, 1);
+    markFinds(ctx, find.item, 1);
+  }
 }
 
 /** Whether a dig's find is a recipe scrap of a recipe the player already knows or carries (DECISIONS.md, 2026-10-10: a dig draws only among recipes neither known nor carried). */
@@ -877,7 +920,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuseRoom(ctx, d.tool ? [] : d.finds.map((f) => f.item)); // what lies buried is not named before it is dug
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
 
-  const ms = duration(ctx, d.active_ms, speedPermille(ctx, (tool ? 150 * (toolTier(ctx, tool) - 1) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'dig_speed_pct')));
+  const ms = digMs(b, s, d, tool);
   // luck and the rare-find technique raise only rare and legendary chances, inside the power cap
   const luck = rareFindPermille(b, s);
   const roll = drawBasisPoints(s.seed, spotId, node.draws);
@@ -942,7 +985,7 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
   if (!home) refuse('There is nothing to search here.');
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, homeId!, home.door, at));
   return def;
 }
 
@@ -967,7 +1010,7 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   const home = b.npcs[placeId]?.home;
   if (!home?.bed) refuse('There is no bed here.');
   if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, placeId, home.door, at));
   const until = sleepUntil(b, ctx.tick);
   if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
   if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
@@ -1146,7 +1189,7 @@ function treat(ctx: Ctx, npcId: string, at: Tile): void {
   const gift = b.npcs[npcId]?.treat;
   const tile = npcTile(b, npcId);
   if (!gift || !tile) refuse('Nobody offers that.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   if (s.player.treated?.includes(npcId)) refuse('You already had that.');
   // full, the offer is kept: it is not spent on a body that needs nothing
   checkHungry(ctx, gift.item);
@@ -1361,7 +1404,7 @@ function shopOf(ctx: Ctx, npcId: string, at: Tile) {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!npc || !shop) refuse('Nobody is trading here.');
   const tile = npcTile(b, npcId)!;
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   return shop;
 }
 
@@ -1436,7 +1479,8 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   const slot = findSlot(b.map, r.place.slot);
   if (!slot) refuse('Its place is missing from the map.');
   checkAt(ctx, at, slot);
-  // a restore with no inputs opens only as a quest's reward (reward.opens)
+  if (r.work) return quarry(ctx, r, slot, at);
+  // a restore with no inputs and no work opens only as a quest's reward (reward.opens)
   if (r.inputs.length === 0) refuse('This does not open by hand.');
   for (const input of r.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
@@ -1446,6 +1490,38 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   s.player.restored = [...s.player.restored, restoreId].sort();
   ctx.events.push({ e: 'restore', restore: restoreId });
   busy(ctx, 'restore', ms);
+}
+
+/**
+ * One thing out of the way of a place opened by work: the end nearest the player goes, and it stays gone. The time, the
+ * tool and the experience follow a mined node's rules (`gather`), split evenly over the things; the last one opens the place.
+ */
+function quarry(ctx: Ctx, r: RestoreDef, slot: Rect, at: Tile): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  const work = r.work!;
+  if (work.when && work.when.at !== (isNight(b, ctx.tick) ? 'night' : 'day')) refuse(work.when.shut);
+  const gone = p.quarried?.[r.id];
+  const next = nextStage(r, slot, gone, at);
+  if (!next) refuse('There is nothing left to break here.');
+  const parts = work.stages.length;
+  const helper = bestTool(ctx, MINE_TOOLS);
+  const ms = unitShare(gatherMs(b, s, { active_ms: r.active_ms }, helper), parts, next.done);
+  const book = { ...p.quarried };
+  if (next.done + 1 >= parts) {
+    // the way is open: the place is restored like any other, and the tool wears once for the whole of it
+    if (helper) wearTool(ctx, helper);
+    delete book[r.id];
+    p.restored = [...p.restored, r.id].sort();
+    ctx.events.push({ e: 'restore', restore: r.id });
+  } else {
+    const [first, last] = gone ?? [0, 0];
+    book[r.id] = next.from === 'first' ? [first + 1, last] : [first, last + 1];
+  }
+  if (Object.keys(book).length > 0) p.quarried = book;
+  else delete p.quarried;
+  busy(ctx, 'restore', ms, helper);
+  gainXp(ctx, 'dig', unitShare(r.active_ms, parts, next.done));
 }
 
 function build(ctx: Ctx, campId: string, at: Tile): void {
@@ -1483,7 +1559,7 @@ function accept(ctx: Ctx, questId: string, at: Tile): void {
   if (!(q.requires ?? []).every((r) => s.player.quests[r] === 'done')) refuse('Not yet.');
   const tile = npcTile(b, q.giver);
   if (!tile) refuse('Nobody offers that task.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   s.player.quests[questId] = 'active';
   ctx.events.push({ e: 'quest', quest: questId, state: 'active' });
 }
@@ -1514,7 +1590,7 @@ export function questSatisfied(bundle: Bundle, state: PublicState, questId: stri
         } else bring[st.item] = (bring[st.item] ?? 0) + 1;
         break;
       case 'riddle':
-        if (!p.solved.includes(riddleKey(questId, i))) return false;
+        if (!riddleAnswered(bundle, state, questId, i)) return false;
         break;
       case 'make':
         if ((p.made[st.recipe] ?? 0) < 1) return false;
@@ -1544,7 +1620,7 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   if (q.giver && explicit) {
     const tile = npcTile(b, q.giver);
     if (!tile || !at) refuse('Bring it to whoever asked.');
-    checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+    checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   }
   // a task nobody gave is handed to nobody: what it asked for stays in the bag
   for (const st of q.giver ? q.steps : []) {
@@ -1568,18 +1644,25 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
 
 /**
  * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
- * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
- * the player's tile, as what a dressed animal gives does.
+ * hands over (`handed`) waits with them (the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other
+ * lies on the player's tile, as what a dressed animal gives does. A bag a giver hands to a bare back is hung there at once
+ * and takes no place.
  */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) {
-    const item = rewardItem(b, s.player.pocket, stack);
-    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
-    if (rest > 0 && waits) {
-      if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
-      refuse(TOO_HEAVY);
+  // a bag first: hung, it holds what comes after it
+  const stacks = (reward.items ?? []).map((stack) => ({ item: rewardItem(b, s.player.pocket, stack), qty: stack.qty }));
+  const isBag = (item: string): boolean => b.items[item]?.wear?.grid !== undefined && !b.items[item]!.wear!.look;
+  for (const stack of stacks.sort((x, y) => Number(isBag(y.item)) - Number(isBag(x.item)))) {
+    const { item } = stack;
+    let { qty } = stack;
+    if (handed && isBag(item) && s.player.worn.back === undefined && weightRoom(b, s, item) >= 1) {
+      gain(ctx, item, 1);
+      wear(ctx, item, 'back');
+      qty -= 1;
     }
+    const rest = qty - addItem(ctx, item, qty, true);
+    if (rest > 0 && handed) refuseReward(ctx, item);
     if (rest > 0) layRest(ctx, item, rest);
   }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
@@ -1750,6 +1833,16 @@ export function riddleKey(questId: string, step: number): string {
   return `${questId}#${step}`;
 }
 
+/**
+ * Whether a riddle step is answered: it was solved, or the step after it is a place opened by work and that work is done.
+ * The work is what the riddle leads to, so whoever already did it, from the far side or before the quest was offered, is never sent back to be told where it is.
+ */
+export function riddleAnswered(bundle: Bundle, state: PublicState, questId: string, step: number): boolean {
+  if (state.player.solved.includes(riddleKey(questId, step))) return true;
+  const next = bundle.quests[questId]?.steps[step + 1];
+  return next?.kind === 'restore' && bundle.restores[next.restore]?.work !== undefined && state.player.restored.includes(next.restore);
+}
+
 type RiddleHit = { kind: 'dig'; treasure: string } | { kind: 'visit'; slot: string; at: 'day' | 'night' };
 
 /** A riddle completes on its answer's event and on nothing else (GRUNT P-2). */
@@ -1781,7 +1874,7 @@ export function riddleSlots(bundle: Bundle, state: PublicState): Set<string> {
   for (const id of Object.keys(state.player.quests)) {
     if (state.player.quests[id] !== 'active') continue;
     bundle.quests[id]?.steps.forEach((st, i) => {
-      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !state.player.solved.includes(riddleKey(id, i))) out.add(st.answer.slot);
+      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !riddleAnswered(bundle, state, id, i)) out.add(st.answer.slot);
     });
   }
   return out;
@@ -2430,20 +2523,48 @@ export function workSpeedPermille(bundle: Bundle, state: PublicState): number {
   return clamp(1000 + agilityWorkPermille(bundle, state), 1000, powerCap(bundle, state));
 }
 
-function agilityBonus(ctx: Ctx): number {
-  return agilityWorkPermille(ctx.b, ctx.s);
-}
-
 /** Rule R9: every speed bonus goes through this one clamp. */
 function speedPermille(ctx: Ctx, bonusPermille: number): number {
-  return clamp(1000 + bonusPermille, 1000, powerCap(ctx.b, ctx.s));
+  return cappedSpeed(ctx.b, ctx.s, bonusPermille);
+}
+
+function cappedSpeed(bundle: Bundle, state: PublicState, bonusPermille: number): number {
+  return clamp(1000 + bonusPermille, 1000, powerCap(bundle, state));
 }
 
 function duration(ctx: Ctx, baseMs: number, speed: number): number {
-  let ms = Math.max(ctx.b.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
+  return lasting(ctx.b, ctx.s, baseMs, speed);
+}
+
+function lasting(bundle: Bundle, state: PublicState, baseMs: number, speed: number): number {
+  let ms = Math.max(bundle.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
   // low health slows work (G32): at or below hp_low_pct of the bar, and 0 means only when it is empty
-  if (ctx.s.player.hp * 100 <= hpCap(ctx.b, ctx.s) * ctx.b.params.hp_low_pct) ms = idivUp(ms * 3, 2);
+  if (state.player.hp * 100 <= hpCap(bundle, state) * bundle.params.hp_low_pct) ms = idivUp(ms * 3, 2);
   return ms;
+}
+
+/**
+ * What a tool adds to the speed of the work, in permille, before the power cap (docs/design/COLLECTING.md 3): by its
+ * grade, from one table when the work asks for the tool and from the other when it only helps bare hands (a pick or a
+ * hammer on a mined node). The last entry holds for the grades above it; no tool adds nothing.
+ */
+export function toolSpeedPermille(bundle: Bundle, item: string | undefined, helps: boolean): number {
+  if (item === undefined) return 0;
+  const table = helps ? bundle.params.helper_speed_permille : bundle.params.tool_speed_permille;
+  const tier = bundle.items[item]?.tool?.tier ?? 1;
+  return table[Math.min(tier, table.length) - 1] ?? 0;
+}
+
+/** How long a node takes this player from its first unit to its last with `item` in hand (none: bare hands): the kernel's own time, and the seconds a tool's card shows. */
+export function gatherMs(bundle: Bundle, state: PublicState, r: Pick<ResourceDef, 'active_ms' | 'tool'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, !r.tool) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'gather_speed_pct');
+  return lasting(bundle, state, r.active_ms, cappedSpeed(bundle, state, bonus));
+}
+
+/** How long a dig takes this player with `item` in hand (none: a find picked up by hand); see `gatherMs`. */
+export function digMs(bundle: Bundle, state: PublicState, d: Pick<TreasureDef, 'active_ms'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, false) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'dig_speed_pct');
+  return lasting(bundle, state, d.active_ms, cappedSpeed(bundle, state, bonus));
 }
 
 function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
@@ -2451,12 +2572,8 @@ function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
-function toolTier(ctx: Ctx, itemId: string): number {
-  return ctx.b.items[itemId]?.tool?.tier ?? 1;
-}
-
 /** The tool kinds that help break a mined node; none is needed. */
-const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
+export const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
 
 /**
  * The highest-tier tool of these kinds in the bag; on a tier tie a lasting one (no `uses`) wins, then the first id
@@ -2853,24 +2970,28 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   ctx.events.push({ e: 'dress', kind: c.kind, grade: c.grade, goods, left: 0 });
 }
 
+/** The units are the player's: counted in the bag and known to the journal. Asks no room: the caller did, or hangs it on the body. */
+function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
+  const { b, s } = ctx;
+  s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + qty;
+  const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
+  if (until !== undefined) {
+    const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
+    recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
+  }
+  ctx.events.push({ e: 'gain', item: itemId, qty });
+  if (!s.player.journal.includes(itemId)) {
+    s.player.journal = [...s.player.journal, itemId].sort();
+    ctx.events.push({ e: 'discover', item: itemId });
+  }
+}
+
 /** Put something into the bag; returns how many fit. */
 function addItem(ctx: Ctx, itemId: string, qty: number, quiet = false, fresh = true): number {
   const { b, s } = ctx;
   const room = Math.min(placeRoom(b, s, itemId), weightRoom(b, s, itemId));
   const kept = Math.min(qty, room);
-  if (kept > 0) {
-    s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + kept;
-    const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
-    if (until !== undefined) {
-      const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
-      recordHuntBatches(stock.bag, itemId, [{ qty: kept, until }]);
-    }
-    ctx.events.push({ e: 'gain', item: itemId, qty: kept });
-    if (!s.player.journal.includes(itemId)) {
-      s.player.journal = [...s.player.journal, itemId].sort();
-      ctx.events.push({ e: 'discover', item: itemId });
-    }
-  }
+  if (kept > 0) gain(ctx, itemId, kept, fresh);
   // quiet: the caller says itself where the rest went
   if (kept < qty && !quiet) ctx.events.push({ e: 'bag_full', item: itemId, qty: qty - kept });
   return kept;

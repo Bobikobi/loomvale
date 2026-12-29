@@ -394,7 +394,7 @@ describe('what stands in the grass', () => {
   it('is every kind of standing picture the valley draws, and nothing that lies flat or hangs in the air', () => {
     for (const key of ['core/base-kit:props/oak', 'bark3:core/base-kit:props/log_fallen', 'core/base-kit:items/stone_small', 'core/base-kit:buildings/hut', 'painted:objects@0,0', 'painted:wind@1,0', 'painted:wind-low@0,1', 'painted:lip@0,0', 'painted:walls@0,0', 'painted:woods'])
       expect(STANDING.test(key), key).toBe(true);
-    for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'painted:fog-wall', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
+    for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
       expect(STANDING.test(key), key).toBe(false);
   });
 });
@@ -407,7 +407,7 @@ describe('a copy of a kit picture', () => {
     .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{[^}`]*\b(?:key|plain|family|ref|sprite|tk)\b[^}`]*\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
 
   it('stands and lies in the grass as the picture itself does, on paving too', () => {
-    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:']));
+    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:', 'lain:']));
     for (const one of ['', ...made])
       for (const two of ['', ...made]) {
         const key = `${one}${two}core/base-kit:props/tree_oak`;
@@ -447,7 +447,7 @@ describe('the spring back', () => {
 
 describe('what lies under the grass, and how wide a thread is', () => {
   it('a dropped thing, a dig spot and a loose prop lie; grass, fog, walls and figures do not', () => {
-    for (const k of ['core/base-kit:items/basket', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
+    for (const k of ['core/base-kit:items/satchel', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
     for (const k of ['core/base-kit:props/grass_tall', 'core/base-kit:props/fog', 'painted:walls@0,0', 'painted:ground@0,0', 'core/base-kit:chars/human_hit_front', 'cast:core/base-kit:props/stump']) expect(LIES.test(k), k).toBe(false);
   });
 

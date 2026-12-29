@@ -24,6 +24,13 @@ concurrency:
   # so the branches' own verdicts are not lost to the next landing
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# A fetch of the repo now and then stalls on the way to a runner: the connection stays open and nothing comes. git waits for ever by itself,
+# so the job stood until its own limit and the whole run was lost. With these two, git gives a dead line up after a minute and the checkout
+# step's own second and third try take over.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   # A batch passes the full run on its own pull request, and its merge pushes the very same tree to develop minutes later. This job asks GitHub
   # which merged pull request the pushed commit is, and names it in `pr` only when that pull request's required check proved this tree;
@@ -172,7 +179,7 @@ jobs:
           retention-days: 1
 
   unit:
-    name: Test (shard ${{ matrix.shard }}/4)
+    name: Test (shard ${{ matrix.shard }}/6)
     needs: bundle
     # said out loud: the default condition reads the skipped `proven` behind the bundle and would skip this too
     if: ${{ !cancelled() && needs.bundle.result == 'success' }}
@@ -181,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       # the NEXT status test reads the whole history
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,7 +218,7 @@ jobs:
       - name: Root test shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm test --silent=false --shard="$SHARD/4"
+        run: pnpm test --silent=false --shard="$SHARD/6"
 
   build:
     name: Check types and build

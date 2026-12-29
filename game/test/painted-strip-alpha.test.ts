@@ -16,11 +16,11 @@ function sprite(key: string, x: number) {
 }
 
 function fakeScene() {
-  const player = sprite('painted:figure', 50);
-  const lynx = sprite('painted:lynx-idle-down', 50);
+  const player = sprite('core/base-kit:chars/elf_down', 50);
+  const roe = sprite('core/base-kit:creatures/roe_idle_front', 50);
   const bush = sprite('core/base-kit:props/bush_berry', 90);
   const contact = sprite('painted:contact-6-1', 50);
-  const list = [player, lynx, { ...lynx, x: 49 }, bush, sprite('fx-smoke', 50), sprite('senses-glint', 50), contact];
+  const list = [player, roe, { ...roe, x: 49 }, bush, sprite('fx-smoke', 50), sprite('senses-glint', 50), contact];
   const unit = { x: 0, y: 0, w: 512, h: 512 };
   const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
     occ: new OccIndex({ format: 1, scene: 'test', rects: [[180, 80, 40, 32, 129]] }, [unit]),
@@ -56,7 +56,7 @@ function fakeScene() {
     }),
   });
   return {
-    bush, lynx, pending, reads,
+    bush, roe, pending, reads,
     step: () => (mount as unknown as { stepStrips(): void }).stepStrips(),
     asked: (o: ReturnType<typeof sprite>) => { list.splice(0, list.length, o); (mount as unknown as { stepStrips(): void }).stepStrips(); return mount.stripWant.size; },
     queued: () => mount.boxQueue.map((tex: { key: string }) => tex.key),
@@ -70,11 +70,11 @@ describe('painted strips sheet readback', () => {
     const { pending, reads, step, queued } = fakeScene();
     step();
     if (process.env['TRACE_STRIP_ALPHA'] === '1') console.log(JSON.stringify({ immediate: reads, queued: queued() }));
-    expect(reads).toEqual(['painted:figure']);
-    expect(queued()).toEqual(['painted:lynx-idle-down']);
+    expect(reads).toEqual(['core/base-kit:chars/elf_down']);
+    expect(queued()).toEqual(['core/base-kit:creatures/roe_idle_front']);
     expect(pending).toHaveLength(1);
     pending.shift()!();
-    expect(reads).toEqual(['painted:figure', 'painted:lynx-idle-down']);
+    expect(reads).toEqual(['core/base-kit:chars/elf_down', 'core/base-kit:creatures/roe_idle_front']);
     expect(pending).toHaveLength(0);
     step();
     expect(queued()).toEqual([]);
@@ -85,20 +85,20 @@ describe('painted strips sheet readback', () => {
     step();
     bush.x = 50;
     step();
-    expect(queued()).toEqual(['painted:lynx-idle-down', 'core/base-kit:props/bush_berry']);
+    expect(queued()).toEqual(['core/base-kit:creatures/roe_idle_front', 'core/base-kit:props/bush_berry']);
     pending.shift()!();
-    expect(reads).toEqual(['painted:figure', 'painted:lynx-idle-down']);
+    expect(reads).toEqual(['core/base-kit:chars/elf_down', 'core/base-kit:creatures/roe_idle_front']);
     expect(pending).toHaveLength(1);
     pending.shift()!();
-    expect(reads).toEqual(['painted:figure', 'painted:lynx-idle-down', 'core/base-kit:props/bush_berry']);
+    expect(reads).toEqual(['core/base-kit:chars/elf_down', 'core/base-kit:creatures/roe_idle_front', 'core/base-kit:props/bush_berry']);
     expect(pending).toHaveLength(0);
   });
 
   it('uses alpha the shadow pass has already read without queuing or reading it again', () => {
-    const { lynx, pending, reads, step, queued } = fakeScene();
-    sheetAlpha(lynx.frame.source.image as unknown as CanvasImageSource);
+    const { roe, pending, reads, step, queued } = fakeScene();
+    sheetAlpha(roe.frame.source.image as unknown as CanvasImageSource);
     step();
-    expect(reads).toEqual(['painted:lynx-idle-down', 'painted:figure']);
+    expect(reads).toEqual(['core/base-kit:creatures/roe_idle_front', 'core/base-kit:chars/elf_down']);
     expect(queued()).toEqual([]);
     expect(pending).toHaveLength(0);
   });
@@ -108,7 +108,7 @@ describe('painted strips sheet readback', () => {
 describe('who asks for the walls\' strips', () => {
   it('a body does; a bush of the painting does not, as its sprite or as its mesh', () => {
     const { asked } = fakeScene();
-    expect(asked(sprite('painted:lynx-idle-down', 50))).toBe(1);
+    expect(asked(sprite('core/base-kit:creatures/roe_idle_front', 50))).toBe(1);
     expect(asked(sprite('painted:wind@0,0', 50))).toBe(0);
     expect(asked(sprite('painted:clumpmesh@0,0', 50))).toBe(0);
   });

@@ -21,7 +21,8 @@ export type ActResult = { ok: true; events: GameEvent[] } | { ok: false; error: 
 
 export interface SessionEvents {
   /** an action started that keeps the player busy for `ms` */
-  busy: { verb: string; ms: number };
+  /** `what`: the camp part or the place a build or a mend is of */
+  busy: { verb: string; ms: number; what?: string };
   /** what an action produced, shown once the player is free again */
   events: GameEvent[];
   /** the state changed: redraw what depends on it */
@@ -68,6 +69,8 @@ export interface GameSession {
   appears(id: string): boolean;
   /** The day's weather over the player, as their region's card draws it (issue 581). The server says; the game that holds a seed works it out; an old server says nothing. */
   sky(): WeatherName | undefined;
+  /** another day's weather over a tile, where this game can tell it: a server's game knows today's alone, over the player */
+  skyOn?(day: number, at?: readonly [number, number]): WeatherName;
   /** Ask whether an action would be accepted, when the caller can ask. The phone alone cannot. */
   check(action: Action): string | undefined;
   /** Tell the kernel which tile the player stands on. A time-sensitive report can go straight to the server. */

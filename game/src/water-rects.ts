@@ -1,7 +1,7 @@
 /**
  * Where the still water's shader can write (#1204 speed, "the still water is drawn only where there is water"). STILL_FS (waterstill.ts) returns the identity (1 for the
  * darks pass, 0 for the lights pass) at every pixel with no water in the four texels nearest it, and near the bank at every pixel whose 4 x 4 texels round it hold less than
- * half a coverage; so the two quads of a unit need cover only the pixels that can leave that rule. This file is the pure reading of that: from the baked field's alpha it makes,
+ * half a coverage (a twentieth beside what hangs over the water, water-overhang.ts); so the two quads of a unit need cover only the pixels that can leave that rule. This file is the pure reading of that: from the baked field's alpha it makes,
  * once when the field loads, the few tight rectangles of each unit, and nothing else (no engine, no texture).
  */
 import { STILL, STILL_CELL, type StillScene } from './waterstill';

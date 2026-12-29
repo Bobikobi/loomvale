@@ -23,7 +23,7 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W, 'update', 'scene.update (all)');
   wrap(W, 'animate', 'scene.animate');
   wrap(W, 'drawMist', 'mist');
-  wrap(W, 'placeToolStars', 'motes');
+  wrap(W, 'placeHalos', 'halos');
   wrap(W, 'placeSmoke', 'smoke');
   wrap(W, 'placePredators', 'predators');
   wrap(W, 'walk', 'figure.walk');
@@ -37,11 +37,10 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W.cast, 'placeOwn', 'shadows.placeOwn (moving)');
   wrap(W.chunks, 'update', 'ground.chunks');
   wrap(W.stream, 'update', 'ground.stream');
-  wrap(W.maskSway, 'update', 'sway mask');
   if (P) {
     wrap(P, 'update', 'painted.update (all)');
     wrap(P, 'afterAdvance', 'painted.afterAdvance');
-    for (const n of ['budgeted', 'copyShade', 'copyShadeUnits', 'stepWind', 'stepCover', 'stepGrass', 'stepFigure', 'stepAnimal', 'hideAir']) wrap(P, n, 'painted.' + n);
+    for (const n of ['budgeted', 'copyShade', 'copyShadeUnits', 'stepWind', 'stepCover', 'stepGrass', 'hideAir']) wrap(P, n, 'painted.' + n);
   }
   // Phaser's own phases
   wrap(G.scene, 'update', 'phaser.scenes.update (all)');

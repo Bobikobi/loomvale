@@ -51,7 +51,7 @@ export const Rarity = Type.Union(RARITIES.map((r) => Type.Literal(r)), {
  * (`work: "mine"`) may require a hammer or a pick, a dig spot never (QUARRYING 2).
  * The hammer and the pick are the human's and the skeleton's outfit tools (DECISIONS.md, 2026-10-22).
  */
-export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
+export const TOOL_KINDS = ['trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
 export const ToolKind = Type.Union(TOOL_KINDS.map((k) => Type.Literal(k)));
 
 export const STATIONS = ['fire', 'workshop'] as const;
@@ -399,12 +399,26 @@ const Place = Type.Object(
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
 );
 
+export const SideFind = Type.Object(
+  {
+    item: Id,
+    chance_bp: Int(1, 10_000, 'Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.'),
+    share_pct: Int(1, 50, 'Part of the unit\'s cost this find carries in the value table; the node\'s output carries the rest.'),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe\'s page. No quest, recipe or camp part may ask for an item only such a find gives.',
+  },
+);
+
 export const ResourceBody = Type.Object(
   {
     output: Id,
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
     sprite_more: Type.Optional(
@@ -1117,6 +1131,42 @@ export const PassageBody = Type.Object(
   },
 );
 
+/** One thing that stands in the way of a place opened by work: it leaves whole, and stays gone for that player. */
+export const WorkStage = Type.Object(
+  {
+    id: Type.String({ pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 32, description: 'Its name inside this place. A drawing that goes with it names "<restore id>#<this id>".' }),
+    x: Int(0, 63, 'Tiles from the left edge of the place\'s slot to where it lies.'),
+    y: Int(0, 63, 'Tiles from the top edge of the place\'s slot to where it lies.'),
+    w: Int(1, 64, 'How many tiles wide it lies.'),
+    h: Int(1, 64, 'How many tiles tall it lies.'),
+  },
+  { additionalProperties: false },
+);
+
+export const RestoreWork = Type.Object(
+  {
+    kind: Type.Literal('mine', { description: 'Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.' }),
+    when: Type.Optional(
+      Type.Object(
+        {
+          at: Type.Union([Type.Literal('day'), Type.Literal('night')]),
+          shut: { ...Text, description: 'What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1).' },
+        },
+        { additionalProperties: false, description: 'The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.' },
+      ),
+    ),
+    start: Type.Optional({ ...Text, description: 'What the narrator says on the first blow at this place, once and never again.' }),
+    clue: { ...Text, description: 'The step in the journal of the quest that asks for it.' },
+    stages: Type.Array(WorkStage, {
+      minItems: 1,
+      maxItems: 8,
+      description:
+        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.',
+    }),
+  },
+  { additionalProperties: false, description: 'The place is opened by the player\'s own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest\'s reward.' },
+);
+
 export const RestoreBody = Type.Object(
   {
     place: Place,
@@ -1124,9 +1174,10 @@ export const RestoreBody = Type.Object(
     after: SpriteRef,
     inputs: Type.Array(Stack, {
       maxItems: 6,
-      description: 'What the player brings to restore it. Empty: it does not open by hand, only as a quest\'s reward.opens.',
+      description: 'What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest\'s reward.opens.',
     }),
-    active_ms: Ms('Time the player is busy restoring it.'),
+    work: Type.Optional(RestoreWork),
+    active_ms: Ms('Time the player is busy restoring it: all of it, for a place opened by work.'),
     passable: Type.Boolean({ description: 'Whether the restored thing can be walked over (a bridge).' }),
     sign: Type.Optional(Name),
     mist: Type.Optional(
@@ -1818,6 +1869,30 @@ export const ParamsBody = Type.Object(
       { additionalProperties: false },
     ),
     drift_budget_permille: Bounded,
+    find_chance_max_bp: Type.Optional({
+      ...Bounded,
+      description: 'The highest chance a node\'s rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000.',
+    }),
+    first_find_acts: Type.Optional({
+      ...Bounded,
+      description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
+    }),
+    tool_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'What a tool the work asks for adds to its speed, in permille, by the tool\'s tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).',
+      }),
+    ),
+    helper_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.',
+      }),
+    ),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
@@ -2201,7 +2276,7 @@ export const ClipBody = Type.Object(
       Int(
         12,
         32,
-        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+        'The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
@@ -3097,6 +3172,42 @@ export const RegionCard = Type.Object(
   { additionalProperties: false },
 );
 
+const MapFrameMove = Type.Object(
+  {
+    dx: Int(-1023, 1023),
+    dy: Int(-1023, 1023),
+  },
+  {
+    additionalProperties: false,
+    description: 'How far one frame\'s tiles moved into the next frame, in tiles.',
+  },
+);
+
+const MapFrameSlot = Type.Object(
+  {
+    id: Id,
+    x: Int(0, 1023),
+    y: Int(0, 1023),
+    w: Int(1, 1024),
+    h: Int(1, 1024),
+  },
+  { additionalProperties: false },
+);
+
+const MapFrameRemap = Type.Object(
+  {
+    slots: Type.Array(MapFrameSlot, {
+      minItems: 1,
+      description:
+        'Where the frame before this step\'s slots lay, by id. A slot in the step\'s target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.',
+    }),
+  },
+  {
+    additionalProperties: false,
+    description: 'A frame redrawn rather than moved: saved tiles are carried slot by slot from the frame before it.',
+  },
+);
+
 export const MapBody = Type.Object(
   {
     climate: Type.Optional(
@@ -3170,6 +3281,25 @@ export const MapBody = Type.Object(
         },
       ),
     ),
+    moved_people: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            npc: { ...Id, description: 'The id of the character, e.g. "core/trader".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            door: Type.Optional(Type.Tuple([Int(0, 1023), Int(0, 1023)], { description: 'The tile the door of their home stood on then, when it moved too.' })),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the character on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.',
+        },
+      ),
+    ),
     moved_stones: Type.Optional(
       Type.Array(
         Type.Object(
@@ -3229,46 +3359,47 @@ export const MapBody = Type.Object(
       Type.Integer({
         minimum: 1,
         maximum: 99,
-        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.',
+        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in any earlier frame is carried through `earlier`, then shifted by `moved` or carried slot by slot by `remap` into this frame. Left out: 1.',
       }),
     ),
     moved: Type.Optional(
-      Type.Object(
-        {
-          dx: Int(-1023, 1023),
-          dy: Int(-1023, 1023),
-        },
-        {
-          additionalProperties: false,
-          description: 'How far the previous frame\'s tiles moved to reach this frame\'s, in tiles: a saved tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the whole step from the frame just before it.',
-        },
-      ),
+      Type.Object(MapFrameMove.properties, {
+        additionalProperties: false,
+        description: 'How far the previous frame\'s tiles moved to reach this frame\'s, in tiles: a tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the last step into today\'s frame.',
+      }),
     ),
     remap: Type.Optional(
-      Type.Object(
-        {
-          slots: Type.Array(
-            Type.Object(
-              {
-                id: Id,
-                x: Int(0, 1023),
-                y: Int(0, 1023),
-                w: Int(1, 1024),
-                h: Int(1, 1024),
-              },
-              { additionalProperties: false },
+      Type.Object(MapFrameRemap.properties, {
+        additionalProperties: false,
+        description:
+          'The last step into today\'s frame when its ground was redrawn rather than moved: tiles are carried slot by slot from the previous frame after any `earlier` steps. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.',
+      }),
+    ),
+    earlier: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            frame: Type.Integer({ minimum: 2, maximum: 98, description: 'The frame this older step carries saved tiles into.' }),
+            width: Int(8, 1024, 'The width of that frame, whose edge clamps every carried tile.'),
+            height: Int(8, 1024, 'The height of that frame, whose edge clamps every carried tile.'),
+            moved: Type.Optional(MapFrameMove),
+            remap: Type.Optional(MapFrameRemap),
+            slots: Type.Optional(
+              Type.Array(MapFrameSlot, {
+                minItems: 1,
+                description: 'With `remap` only: where the slots of this step\'s own target frame lay, by id.',
+              }),
             ),
-            {
-              minItems: 1,
-              description:
-                'Where the previous frame\'s slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.',
-            },
-          ),
-        },
+          },
+          {
+            additionalProperties: false,
+            description: 'One older step into the named frame, with that frame\'s own size and, for a remap, its own target slots. Exactly one of `moved` and `remap` is given.',
+          },
+        ),
         {
-          additionalProperties: false,
-          description:
-            'A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.',
+          minItems: 1,
+          maxItems: 97,
+          description: 'The ordered steps into every older frame from 2 up to the frame before today. The map\'s own `moved` or `remap` is the last step, into today.',
         },
       ),
     ),
@@ -3529,6 +3660,26 @@ export const SchoolFile = record('school', 'school', SchoolBody);
 /** A story file is core-only: the generator's input, never in the bundle (the chunks it writes are). */
 export const StoryFile = record('story', 'story', StoryBody);
 
+/**
+ * What each drawn kind of a kit sounds like (docs/creators/SOUNDS.md). A kind is `<family>/<name>` with its drawings' variant and facing suffixes left off. A moment holds the name of a
+ * sound the game plays for the kind, or `silent: <why>`; `silent` alone says it for the whole kind; `same` takes another kind's row. `pnpm check` holds every drawn kind to it.
+ */
+const SoundWord = Type.String({ minLength: 1, maxLength: 200, description: 'A sound the game plays for this kind (for example "sfx:pluck" or "fire"), or "silent: <why>".' });
+const SoundKindKey = '^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$';
+export const SoundRow = Type.Object(
+  {
+    lives: Type.Optional(SoundWord),
+    moves: Type.Optional(SoundWord),
+    acted: Type.Optional(SoundWord),
+    falls: Type.Optional(SoundWord),
+    silent: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: 'Why nothing about this kind makes a sound.' })),
+    same: Type.Optional(Type.String({ pattern: SoundKindKey, description: 'Another kind whose row this one takes.' })),
+  },
+  { additionalProperties: false },
+);
+const SoundsBody = Type.Record(Type.String({ pattern: SoundKindKey }), SoundRow, { additionalProperties: false });
+export const SoundsFile = record('sounds', 'sounds', SoundsBody);
+
 export const CREATOR_TYPES = ['resource', 'treasure', 'recipe', 'template', 'npc', 'quest', 'expedition', 'passage', 'restore', 'camp', 'race', 'items', 'creator', 'reaction', 'set'] as const;
 export const CORE_ONLY_TYPES = ['shop', 'profession', 'params', 'kit', 'map', 'pocket', 'school', 'story'] as const;
 
@@ -3555,6 +3706,7 @@ export const ExtensionFile = Type.Union([
   PocketFile,
   SchoolFile,
   StoryFile,
+  SoundsFile,
 ]);
 
 export type ClipInfo = Static<typeof ClipBody>;
@@ -3621,6 +3773,8 @@ export type TreeTint = (typeof TREE_TINTS)[number];
 export type SchoolFile = Static<typeof SchoolFile>;
 export type Story = Static<typeof StoryBody>;
 export type StoryFile = Static<typeof StoryFile>;
+export type SoundRow = Static<typeof SoundRow>;
+export type SoundsFile = Static<typeof SoundsFile>;
 export type StoryWorld = (typeof STORY_WORLDS)[number];
 export type Side = (typeof SIDES)[number];
 export type Profession = Static<typeof ProfessionBody>;
@@ -3683,6 +3837,7 @@ export const SCHEMAS = {
   pocket: PocketFile,
   school: SchoolFile,
   story: StoryFile,
+  sounds: SoundsFile,
 } as const;
 
 export { validateFile, type SchemaIssue } from './validate';

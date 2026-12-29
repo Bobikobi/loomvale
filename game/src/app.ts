@@ -31,6 +31,8 @@ export interface WorldView {
   throwPress?(): void;
   /** B released: the charged throw leaves at the power reached */
   throwRelease?(): void;
+  /** Esc while a throw is aimed or waits: it is taken back and the stone stays; true when there was one */
+  throwCancel?(): boolean;
   /** the phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved */
   throwDrag?(dx: number, dy: number): void;
   signText(slotId: string): SignInfo;
@@ -38,6 +40,8 @@ export interface WorldView {
   /** the player's figure in the page's pixels, for what must not stand over it; a view without it is not asked */
   figureOnPage?(): Box | undefined;
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
+  /** work that opens a place (`restore.work`); a view without it takes one thing a press (`confirmRestore`) */
+  startClearing?(restoreId: string): void | Promise<void>;
   dropWork(): void;
   /** Renderer settings for a world with its own frame loop. */
   applyGraphics?(effective: Effective): void;

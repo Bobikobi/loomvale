@@ -32,7 +32,7 @@ function page() {
   const particles = vi.fn();
   const scene = {
     time: { now: 1000 },
-    cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+    cameras: { main: { zoom: 12, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
     children: { list: [] },
     textures: { exists: () => true },
     add: {

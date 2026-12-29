@@ -1,9 +1,12 @@
 /** Ground contact for standing kit sprites on the painted walk. */
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
+import { T } from './config';
+import { FIRE_LOOKS, type FireLook } from './fires';
 import { nodeLook } from './growth';
+import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
-import { resourceRow } from './prop-depth';
+import { resourceRow, rowRise } from './prop-depth';
 import type { GameSession } from './session-surface';
 import { rootedKit } from './tree-seat-core';
 import { ART_PX, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
@@ -145,14 +148,17 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
-  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, trunkOf = ref) => {
+  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, look?: FireLook, trunkOf = ref) => {
     const trunk = measure(trunkOf);
     const foot = measureOver(ref, trunk);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2, trunk ?? foot) : [];
+    const cx = (x + w / 2) * ART_PX + (look?.dx ?? 0) * (ART_PX / T);
+    const front = (y + h) * ART_PX + (look?.dy ?? 0) * (ART_PX / T);
+    const flip = !look && mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y - firstRow(b.map));
+    return foot ? upright(foot, cx, front, 0, flip, 2, trunk ?? foot) : [];
   };
   const props = b.map.props
     .filter((p) => isKitFootProp(p) || (p.id !== undefined && footed.includes(p.id)))
-    .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
+    .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h, p.sprite, FIRE_LOOKS[p.sprite]));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
     if (!resource) return [];
@@ -161,13 +167,14 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     const empty = emptyOf(resource, standing);
     if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => {
-      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite, trunkRef(resource, standing, ref));
+      const trunk = trunkRef(resource, standing, ref);
+      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite, undefined, trunk);
       // a small plant (a herb, a mushroom patch) has a foot of a quarter tile at most: she leans past it. A trunk, a rock and a wide bush stop her as before.
       const [first, last] = [feet[0], feet.at(-1)];
       const small = !resource.solid && first && last && last.x - first.x + 2 * first.r <= ART_PX / 4;
       if (small) return [ref, [{ ...first, lean: last.x }, ...feet.slice(1)]];
       // its circles name the row its picture sorts by (world.ts refreshNodes)
-      return [ref, feet.map((d) => ({ ...d, front: resourceRow(resource.solid === true, d.front!, measure(trunkRef(resource, standing, ref))!.below) }))];
+      return [ref, feet.map((d) => ({ ...d, front: resourceRow(resource.solid === true, d.front!, rowRise(id, measure(trunk)!.below)) }))];
     }));
     return [{ id, resource, standing, stages }];
   });

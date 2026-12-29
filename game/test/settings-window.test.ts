@@ -60,7 +60,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile', fast: true };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
@@ -94,6 +94,8 @@ class MiniElement extends MiniNode {
   readonly attributes: Record<string, string> = {};
   private readonly listeners: Record<string, EventListener[]> = {};
   constructor(readonly tagName: string) { super(); }
+  get hidden(): boolean { return 'hidden' in this.attributes; }
+  set hidden(on: boolean) { if (on) this.attributes.hidden = ''; else delete this.attributes.hidden; }
   get value(): string { return this.attributes.value ?? ''; }
   get valueAsNumber(): number { return Number(this.value); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
@@ -160,6 +162,7 @@ function mockWindows(): { ui: UI; root: MiniElement } {
     state: { player: { race: 'elf', looks: {}, worn: {}, quests: {}, journal: [] } },
   } as unknown as typeof app.session;
   app.perf = setup().perf;
+  app.controls = { walkPace: 'calm', canCalm: true, setWalkPace: () => undefined } as unknown as typeof app.controls;
   app.sound = sound;
   return { ui, root };
 }
@@ -170,13 +173,14 @@ const namedButton = (root: MiniNode, name: string) => elements(root).find((el) =
 describe('window and title cues', () => {
   it.each([
     ['Gear', openBag], ['Journal', openJournal], ['Map', openMap], ['Skills', openSkills], ['Settings', openSettings],
-  ] as const)('%s sounds at its shared open and close', (_name, open) => {
+  ] as const)('%s sounds at its shared open and close', (name, open) => {
     miniDom();
     const { ui, root } = mockWindows();
     const sfx = vi.spyOn(sound, 'sfx');
     open(ui);
     namedButton(root, 'Close').click();
-    expect(sfx.mock.calls).toEqual([cue('ui'), cue('back')]);
+    // the map is a sheet of paper: its own recording opens it
+    expect(sfx.mock.calls).toEqual([name === 'Map' ? ['map'] : cue('ui'), cue('back')]);
   });
 
   it('changing a journal tab or switching windows sounds once', () => {
@@ -246,7 +250,7 @@ describe('settings survive a reload', () => {
     const storage = mem();
     const t = setup(storage);
     const chosen = {
-      quality: 'low', frameCap: 60, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'small',
+      quality: 'low', frameCap: 60, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'small', walkPace: 'brisk',
     } as const;
     t.apply.set(chosen);
     expect(JSON.parse(storage.store[SETTINGS_KEY]!)).toEqual(chosen);
@@ -260,7 +264,7 @@ describe('settings survive a reload', () => {
     t.apply.reset();
     expect(t.storage.store[SETTINGS_KEY]).toBeUndefined();
     expect(t.apply.settings).toEqual({
-      quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium',
+      quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm',
     });
     expect(t.root.dataset.textSize).toBe('16');
     expect(t.root.dataset.stickSide).toBe('left');
@@ -277,7 +281,7 @@ describe('applied at once', () => {
     expect(root.dataset).toMatchObject({ motion: 'reduced', textSize: '18' });
     expect(readSettings(storage)).toMatchObject({ quality: 'medium', frameCap: 30 });
     apply.reset();
-    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 120 });
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 0 });
   });
 
   it('the quality groups and the page attributes follow the press', () => {
@@ -293,7 +297,7 @@ describe('applied at once', () => {
   });
   it('reduced motion set by the player wins; unset, the phone decides', () => {
     const root: Root = { dataset: {} };
-    const base = { quality: 'auto', frameCap: 'auto', textSize: 16, stickSide: 'left', buttonSize: 'medium' } as const;
+    const base = { quality: 'auto', frameCap: 'auto', textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm' } as const;
     applyDisplay(root, { ...base, reducedMotion: false }, false);
     expect(root.dataset.motion).toBe('full');
     applyDisplay(root, { ...base, reducedMotion: false }, true);
@@ -322,6 +326,22 @@ describe('the Controls section', () => {
     const selected = elements(touch).find((el) => el.tagName === 'button' && el.textContent === 'Right');
     expect(selected?.className.split(' ')).toContain('on');
     expect(selected?.attributes['aria-checked']).toBe('true');
+  });
+
+  it('offers the walk where the page has a choice of it, with no touch controls too, and hands it to the controls at once', () => {
+    miniDom();
+    const t = setup();
+    const walk = vi.fn();
+    (t.apply as unknown as { host: { walk?: unknown } }).host.walk = { set: walk, canCalm: () => true };
+    const body = settingsBody(t.apply, undefined, undefined, false) as unknown as MiniElement;
+    expect(elements(body).map((el) => el.textContent)).not.toContain('Stick side');
+    expect(t.apply.settings.walkPace).toBe('calm');
+    elements(body).find((el) => el.tagName === 'button' && el.textContent === 'Brisk')!.click();
+    expect(walk).toHaveBeenCalledWith('brisk');
+    walk.mockClear();
+    t.apply.set({ textSize: 20 });
+    expect(walk).not.toHaveBeenCalled();
+    expect(t.apply.settings.walkPace).toBe('brisk');
   });
 });
 

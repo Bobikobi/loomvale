@@ -126,14 +126,20 @@ test('an oak stops her at its trunk whatever roots it stands on, grown and felle
   expect(new Set(places.map(([id]) => drawingAt(base, id)))).toEqual(new Set(drawingsOf(oak)));
   // the roots do differ: the lowest rows of some lie all to one side of the trunk
   expect(drawingsOf(oak).map((ref) => readKitFoot(ref)!).some((f) => f.left > 0 || f.right < 0)).toBe(true);
-  const feet = kitFeetOf({ ...base, map: { ...base.map, props: [] } }, readKitFoot);
-  const at = (id: string, x: number, y: number, felled: boolean) => {
+  const b = { ...base, map: { ...base.map, props: [] } };
+  const feet = kitFeetOf(b, readKitFoot);
+  const plain = kitFeetOf({ ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_more: undefined, sprite_empty_more: undefined } } }, readKitFoot);
+  const at = (read: typeof feet, id: string, x: number, y: number, felled: boolean) => {
     const s = { tick: 0, state: { ...player, camp: [], nodes: felled ? { [id]: { readyAt: oak.respawn_ms, draws: 1 } } : {} } };
-    return feet(s).filter((d) => Math.abs(d.front! - (y + 1) * ART_PX) < ART_PX / 4 && Math.abs(d.x - (x + 0.5) * ART_PX) < ART_PX / 2).map((d) => [d.x - (x + 0.5) * ART_PX, d.y - y * ART_PX, d.r, d.front! - y * ART_PX].map((v) => Math.round(v * 1000) / 1000));
+    return read(s).filter((d) => Math.abs(d.front! - (y + 1) * ART_PX) < ART_PX / 4 && Math.abs(d.x - (x + 0.5) * ART_PX) < ART_PX / 2).map(({ x, y, r, front }) => ({ x, y, r, front }));
   };
-  const all = places.flatMap(([id, i]) => [at(id, i.x, i.y, false), at(id, i.x, i.y, true)]);
-  for (const one of all) expect(one).toEqual(all[0]);
-  expect(all[0]!.length).toBeGreaterThan(0);
+  for (const [id, { x, y }] of places) {
+    for (const felled of [false, true]) {
+      const expected = at(plain, id, x, y, felled);
+      expect(expected.length, id).toBeGreaterThan(0);
+      expect(at(feet, id, x, y, felled), id).toEqual(expected);
+    }
+  }
 });
 
 test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {

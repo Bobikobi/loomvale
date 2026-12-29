@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from plate_soften import GRID, UNIT_H, UNIT_W, load  # noqa: E402
+from plate_soften import GRID, UNIT_H, UNIT_W, load, write_image  # noqa: E402
 
 THR = 130          # median luma under which a row (column) across a flight is a riser
 CONTRAST = 25      # levels a segmented flight's riser line must be darker than the rows beside it
@@ -196,7 +196,7 @@ def save_changed(before, after, name, out):
             cut = np.s_[uy * UNIT_H:(uy + 1) * UNIT_H, ux * UNIT_W:(ux + 1) * UNIT_W]
             if (before[cut] != after[cut]).any():
                 f = f'{name}-{ux}-{uy}.webp'
-                Image.fromarray(after[cut]).save(f'{out}/{f}', lossless=True, quality=100, method=4)
+                write_image(after[cut], f'{out}/{f}', lossless=True, quality=100, method=4)
                 written.append(f)
     return written
 

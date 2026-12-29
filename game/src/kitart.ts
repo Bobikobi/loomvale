@@ -17,8 +17,7 @@ type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
 /** Art pixels per tile side of a kit sprite (1 or 4); 1 for anything the bundle does not name, such as the fx textures. */
 export function densityOf(ref: string): number {
-  // a leaning sprite's sheared copy (swaymask.ts) is drawn at the density of the picture it was made from
-  return app.bundle?.sprites[ref.replace(/~mask$/, '')]?.density ?? 1;
+  return app.bundle?.sprites[ref]?.density ?? 1;
 }
 
 /** A kit sprite's size in world units (a frame's w x h at its density), or undefined for one the bundle lacks. */
@@ -89,6 +88,17 @@ export function feetBelow(spr: Art): number {
   return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight / bodyOf(spr.texture.key);
 }
 
+/**
+ * How tall a sheet draws its standing figure, in world units at the size a sprite shows it with no effect on it (a squash or a stretch does not count): from the drawn sole's row to the highest row. 0 for a sheet
+ * that names no ground point: `feetBelow` has not read its pixels, and this reads none for it.
+ */
+export function standingTall(ref: string, tex: Phaser.Textures.Texture): number {
+  const info = app.bundle?.sprites[ref] as ClipSprite | undefined;
+  if (!info?.stride?.anchor && !info?.clip?.anchor) return 0;
+  const { top, bottom } = standingRows(tex);
+  return top < 0 || bottom <= top ? 0 : (bottom - top) * baseScale(ref);
+}
+
 /** `feetBelow` of a sheet that is not on a sprite now, at the size a sprite shows it with no effect on it: where a walking figure will stand. */
 export function feetBelowSheet(ref: string, tex: Phaser.Textures.Texture): number {
   return (feetRowsOf(ref, tex) * baseScale(ref)) / bodyOf(ref);
@@ -120,8 +130,7 @@ export function baseOf(o: Phaser.GameObjects.GameObject): number {
   return (o.getData('base') as number | undefined) ?? 1;
 }
 
-/** The bundle's entry of a sprite or of its leaning sheared copy (swaymask.ts). */
-const entryOf = (ref: string) => app.bundle?.sprites[ref.replace(/~mask$/, '')];
+const entryOf = (ref: string) => app.bundle?.sprites[ref];
 
 /**
  * A kit piece that is a light itself (a flame, a lamp's lit glass: the bundle marks it `emissive`, its mask lies beside its sheet): on a painted land's base it keeps its own

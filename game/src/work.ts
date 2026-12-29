@@ -90,9 +90,9 @@ export interface Swings {
   period: number;
 }
 
-/** A whole number of equal swings (at least two) that fills `ms`, so the last blow lands as the work ends. */
+/** A whole number of equal swings (at least one: a good axe takes a log a blow, COLLECTING.md 3) that fills `ms`, so the last blow lands as the work ends. */
 export function swingsFor(ms: number): Swings {
-  const count = Math.max(2, Math.round(ms / SWING_MS));
+  const count = Math.max(1, Math.round(ms / SWING_MS));
   return { count, period: Math.max(1, ms) / count };
 }
 
@@ -165,6 +165,11 @@ export function poseFrame(walked: number, travel: number, frames: number, stepMs
   if (poses < 1 || !(travel > 0)) return 0;
   const every = poseEvery(travel, stepMs);
   return (Math.floor(Math.max(0, walked) / (travel * every) + 0.5) * every) % poses;
+}
+
+/** How far, in art pixels, `poseFrame` shows its poses ahead of the distance walked: half the way between two shown. */
+export function poseAhead(travel: number, stepMs?: number): number {
+  return (travel * poseEvery(travel, stepMs)) / 2;
 }
 
 /** The frame of a body at rest: the last of a stride sheet, `fallback` for a time-based one. */

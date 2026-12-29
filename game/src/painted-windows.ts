@@ -50,6 +50,7 @@ interface Head {
 
 export class PaintedWindows {
   readonly entries: Entry[] = [];
+  private readonly byPiece = new Map<number, Entry[]>();
   /** the lamps' glass, which has a picture of its own only in a storm by day: at night the pool lights it (pool-casters.ts glassTexel) */
   readonly heads: Head[] = [];
   /** the depth a pane lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
@@ -71,7 +72,12 @@ export class PaintedWindows {
     this.ranks = houseRanks(windows.map((w) => w.house), seed);
     for (const win of windows) {
       const spr = sprites[win.obj];
-      if (spr) this.entries.push({ win, spr, tex: `painted:window:${this.entries.length}`, built: '' });
+      if (!spr) continue;
+      const e: Entry = { win, spr, tex: `painted:window:${this.entries.length}`, built: '' };
+      this.entries.push(e);
+      const on = this.byPiece.get(win.obj);
+      if (on) on.push(e);
+      else this.byPiece.set(win.obj, [e]);
     }
   }
 
@@ -109,6 +115,11 @@ export class PaintedWindows {
   /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */
   shareOf(house: string, minute: number, on = true, storm = 0): number {
     return on ? houseShare(house, minute, this.seed, this.ranks.get(house), this.dawn, storm, this.own.get(house)) : 0;
+  }
+
+  /** The lit panes a piece shows now, world px, each with how lit it is (a puddle's mirror picture lays them over the piece). */
+  shownOn(obj: number): { key: string; x: number; y: number; w: number; h: number; a: number }[] {
+    return (this.byPiece.get(obj) ?? []).flatMap(({ img }) => (img?.visible ? [{ key: img.texture.key, x: img.x, y: img.y, w: img.displayWidth, h: img.displayHeight, a: img.alpha }] : []));
   }
 
   /** How much smoke the chimney on a house's piece gives at `minute` (light.ts houseSmoke). A piece with no window on record has no hour to sleep by: it smokes on. */
@@ -293,5 +304,6 @@ export class PaintedWindows {
     if (this.stormTex && this.world.textures.exists(STORM_TEX)) this.world.textures.remove(STORM_TEX);
     this.stormTex = undefined;
     this.entries.length = 0;
+    this.byPiece.clear();
   }
 }

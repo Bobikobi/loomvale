@@ -1,4 +1,4 @@
-/** The air the readers share (game/src/day-air.ts): one object for the scene's life, right at once in a new region or on a new day, and the fog pass keeps its hours. */
+/** The air the readers share (game/src/day-air.ts): one object for the scene's life, right at once in a new region or on a new day. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
@@ -7,8 +7,8 @@ import { airCard, FULL_RAIN, gloomShare, spellsOf } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
-import { lightRowsOf, litAt } from '../src/painted-table';
 import { Session } from '../src/session';
+import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 let b: kernel.Bundle;
@@ -131,6 +131,36 @@ describe('the air over the player', () => {
     expect(day.fogLook).toBe(1);
   });
 
+  test('the rain the wet ground is told of is the rain a read gives, in every region and through the day, and asking leaves the read as it was', () => {
+    const day = new DayAir(twoCards());
+    const D = b.params.day_length_ms;
+    for (const at of [COAST, SOUTH]) for (let n = 0; n < 40; n++) {
+      const falls = day.fallsOn(n, 'rain', at[0], at[1], {});
+      expect(day.fallsOn(n, 'rain', at[0], at[1], {})).toBe(falls);
+      let end = 0;
+      for (const f of falls) {
+        expect(f.from).toBeGreaterThanOrEqual(end);
+        end = f.to;
+        const mid = day.read(under('rain', at, n * D + Math.floor((f.from + f.to) / 2))).rain;
+        expect(f.strength * FULL_RAIN).toBeCloseTo(mid, 3);
+      }
+      // dry where no stretch is
+      for (let t = 0; t < D; t += 5000) if (!falls.some((f) => t >= f.from && t <= f.to)) expect(day.read(under('rain', at, n * D + t)).rain).toBe(0);
+    }
+    const was = { ...day.now };
+    expect(day.fallsOn(3, 'clear', 0, 0, {})).toEqual([]);
+    expect(day.fallsOn(3, 'rain', 0, 0, {}, true)).toEqual([{ from: 0, to: D, strength: lookOf('bay-coast').rain / 1000 }]);
+    expect(day.now).toEqual(was);
+  });
+
+  test('any day\'s word over a tile is the one the rules read, with no session asked; a day from before the world\'s sky is not told', () => {
+    const day = new DayAir(b);
+    const s = Session.fresh(b, 5);
+    for (let n = 0; n < 60; n++) for (const [x, y] of [[20, 20], [5, 12], [35, 25]] as const) expect(day.wordOn(n, x, y, s.state)).toBe(s.skyOn(n, [x, y]));
+    expect(day.wordOn(2, 20, 20, { sky: -3 })).toBeUndefined();
+    expect(day.wordOn(3, 20, 20, { sky: -3 })).toBeDefined();
+  });
+
   test('the day\'s wind: windy days and storms pass what the wind\'s sound asks for, the others do not', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;
@@ -144,6 +174,52 @@ describe('the air over the player', () => {
     expect(windy).toBeLessThan(100);
     day.read(under('rain', COAST), 'rain', null, 1);
     expect(day.windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
+  });
+
+  test('the drawn wind: a dry day keeps the valley\'s own to the last bit, a rain is never under it but where it turns, a storm is 2.5 at its darkest and half the rains blow to the left', () => {
+    const day = new DayAir(b);
+    const D = b.params.day_length_ms;
+    const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
+    let left = 0;
+    let right = 0;
+    let hardest = 0;
+    let worst = 0;
+    const bad: string[] = [];
+    for (let d = 0; d < 300; d++) {
+      const next = kernel.worldSky(b, under('clear', COAST, 0).state, 0, 0, d + 1).word;
+      let last: number | undefined;
+      let least = 9;
+      for (let at = 0; at < D; at += 1000) {
+        // the wind of tomorrow's rain is up for the last hour and a half before it
+        day.read(under('clear', COAST, d * D + at));
+        if ((next !== 'rain' || at < D * (22.5 / 24)) && day.windPush !== 1) bad.push(`clear day ${d} at ${at}: ${day.windPush}`);
+        if (d > 60) continue;
+        day.read(under('rain', COAST, d * D + at));
+        const push = day.windPush;
+        if (last !== undefined) worst = Math.max(worst, Math.abs(push - last));
+        last = push;
+        least = Math.min(least, push);
+        hardest = Math.max(hardest, Math.abs(push));
+      }
+      if (d > 60) continue;
+      if (least < 0) left++;
+      else {
+        right++;
+        expect(least).toBeGreaterThanOrEqual(1);
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+    expect(hardest).toBeLessThanOrEqual(card['wind.storm']);
+    expect(hardest).toBeGreaterThan(2);
+    expect(left).toBeGreaterThan(15);
+    expect(right).toBeGreaterThan(15);
+    // a second moves it by less than the live wind may follow in that time
+    expect(worst).toBeLessThan(PUSH_RATE);
+    // held skies are drawn as they were, and a held storm at its darkest blows as hard as it sounds
+    expect(day.read(under('rain', COAST), 'rain') && day.windPush).toBe(1);
+    day.read(under('rain', COAST), 'rain', null, 1);
+    expect(day.windPush).toBe(card['wind.storm']);
+    expect(day.windStrength).toBe(card['wind.storm']);
   });
 
   test('a held sky and a held cloud win over the day\'s own', () => {
@@ -162,12 +238,4 @@ test('the session draws a day\'s word once and again on the next day, the same w
     expect(session.sky()).toBe(word);
     expect(session.sky()).toBe(word);
   }
-});
-
-test('the painted valley\'s fog reads the hour alone, and is off from 10:30 to 13:00', () => {
-  const rows = lightRowsOf({ id: 'river' });
-  const thick = (minute: number) => Math.max(...Object.values(litAt(rows, minute).fog ?? { none: 0 }).map(Number));
-  for (let minute = 630; minute <= 780; minute++) expect(thick(minute), `minute ${minute}`).toBe(0);
-  expect(thick(390)).toBeGreaterThan(0);
-  expect(thick(1170)).toBeGreaterThan(0);
 });

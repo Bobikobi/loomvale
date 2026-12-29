@@ -19,6 +19,7 @@ import {
   type State,
   adaptState,
   appears,
+  carryLog,
   dayOf,
   groundSpots,
   hourOf,
@@ -41,7 +42,9 @@ import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
 import type { ActResult, Facing, GameSession, LogEntry, SessionEvents } from './session-surface';
 import { s1 } from './net/s1';
 import { STALL_SLOT, canPlaceStall, chunkKey, slotContent } from './places';
+import { firstRow } from './map-shift';
 import { STEP_ENDS } from './work';
+import { builtOf } from './work-sounds';
 
 /**
  * The save file's version. 2 came with the new opening (the axe, the three
@@ -188,7 +191,8 @@ export class Session implements GameSession {
    */
   seeAt(): void {
     const [x, y] = this.pos;
-    this.seenChunks.add(chunkKey(x, y));
+    // a save keeps these squares, so they are counted from the row the ground began at when the first ones were written
+    this.seenChunks.add(chunkKey(x, y, firstRow(this.bundle.map)));
     for (const slot of this.bundle.map.slots) if (inRect(x, y, slot)) this.seen.add(slot.id);
   }
 
@@ -332,6 +336,8 @@ export class Session implements GameSession {
     }
     stampDemo();
     const stoodAt = state.player.at.join();
+    // read before the adapt stamps today's: the log below still names the tiles of this frame
+    const frame = state.frame;
     // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
     const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
@@ -356,9 +362,10 @@ export class Session implements GameSession {
     // an opening kept before kernel 0.20 holds a 32-bit seed and was played under the old draw: no replay can
     // land on it now, so it is let go and the sign-up starts the account fresh, as it would have anyway.
     // A release that changed the content is no reason to let it go: the server plays the log under its own content
-    // and starts the account fresh, with its reason, when that does not land on the phone's state (DECISIONS 2026-12-20)
+    // and starts the account fresh, with its reason, when that does not land on the phone's state (DECISIONS 2026-12-20).
+    // Where the release moved the whole map, the log's tiles move with the state's; a log no shift carries stays as it was
     if (kept && isSeed(kept.seed) && Array.isArray(kept.log)) {
-      session.opening = { seed: kept.seed, log: kept.log, full: kept.full === true };
+      session.opening = { seed: kept.seed, log: carryLog(bundle, frame, kept.log) ?? kept.log, full: kept.full === true };
     }
     const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;
@@ -371,7 +378,8 @@ export class Session implements GameSession {
     }
     for (const id of state.player.visited) session.seen.add(id);
     for (const key of Array.isArray(file.seenChunks) ? file.seenChunks : []) {
-      if (/^\d+,\d+$/.test(key)) session.seenChunks.add(key);
+      // a square above the row the ground began at has a row below 0
+      if (/^\d+,-?\d+$/.test(key)) session.seenChunks.add(key);
     }
     session.stall =
       typeof file.stall === 'string' && bundle.map.slots.some((slot) => slot.id === file.stall) && slotContent(bundle, file.stall) === undefined
@@ -542,6 +550,11 @@ export class Session implements GameSession {
     return word;
   }
 
+  /** The weather of any game day over a tile: the wet ground reads back over the days it rained (painted-wet.ts). */
+  skyOn(day: number, [x, y]: readonly [number, number] = this.pos): WeatherName {
+    return weatherOn(this.bundle, this.state, x, y, day);
+  }
+
   /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
   private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 
@@ -601,7 +614,7 @@ export class Session implements GameSession {
     if (busy && busy.e === 'busy') {
       this.undo = before;
       this.deferred.push(...r.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms });
+      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(r.events) });
     } else {
       this.emit('events', r.events);
       this.emit('change', undefined);

@@ -206,20 +206,6 @@
         "frames": 2,
         "scale": 1.37
       },
-      "items/basket": {
-        "file": "items/basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:3"
-        }
-      },
       "items/berry": {
         "file": "items/berry.png",
         "w": 64,
@@ -11229,7 +11215,7 @@
           "frame_ms": 90,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -11237,7 +11223,7 @@
             97
           ]
         },
-        "scale": 0.18
+        "scale": 0.16
       },
       "creatures/crow_idle_left": {
         "file": "creatures/crow_idle_left.png",
@@ -11258,7 +11244,7 @@
           "frame_ms": 150,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -11462,7 +11448,7 @@
           "frame_ms": 150,
           "lead": 2,
           "anchor": [
-            66,
+            65,
             110
           ],
           "fit_permille": 470,
@@ -13013,7 +12999,7 @@
           "lead": 2,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -13221,20 +13207,6 @@
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:34"
-        }
-      },
-      "items/fine-basket": {
-        "file": "items/fine-basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "linen",
-          "wood"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:35"
         }
       },
       "items/bellberry-broth": {

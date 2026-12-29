@@ -10,9 +10,9 @@
  * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
  * ground row. Distances in world px, times in ms, speeds in world px a second.
  */
+import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
-import { across } from './drift';
 import { RAMPS } from './light';
 import { FIRE_RISE, FIRE_SHARE } from './fires';
 
@@ -36,6 +36,8 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
+  /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no soft edge, no halo, and `across` is only what that is at the game's own zoom */
+  pixel?: boolean;
   /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
   ring?: number;
 }
@@ -84,12 +86,19 @@ const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
 /**
+ * The side of a speck of the day's air in canvas pixels, the smallest the screen can draw (the owner's order of 28.12: at 8 screen px
+ * with a soft edge they read as white circles floating in the air). Two is the most it may be; a test holds every speck drawn by day to it.
+ */
+export const SPECK_PX = 1;
+const SPECK: Glow = { across: SPECK_PX / PAINTED_SCREEN_PX_PER_ART_PX, core: 1, ink: [PAPER, CREAM], add: false, pixel: true };
+
+/**
  * The day's pollen: a speck laid over the ground, as the dust is, no halo and no light of its own (the owner, 19.12: "fireflies by day". It was a gold glow 8 art px across,
- * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). Eight screen px across and under; a test holds every kind drawn by day to it.
+ * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). One canvas pixel (`SPECK_PX`).
  */
 export const MOTE: AirSpec = {
   key: 'fx-air-mote',
-  glow: { across: 8 / 3, core: 0.67, ink: [PAPER, CREAM], add: false },
+  glow: SPECK,
   life: [4000, 7000],
   vx: [-3, 3],
   vy: [-6, -2],
@@ -99,7 +108,7 @@ export const MOTE: AirSpec = {
 };
 
 /**
- * The soft specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
+ * The specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
  * strong, sorted by the tile row so they draw together. They are born where light falls and drift to where light falls (bothEndsLit), none in a piece's, a crown's or a cloud's shade, as in that picture.
  */
 export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
@@ -107,8 +116,7 @@ export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
   // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
-  // (eight screen px across: at six it was lost in the painted ground's own speckle)
-  glow: { across: 8 / 3, core: 0.67, ink: [PAPER, CREAM], add: false },
+  glow: SPECK,
   life: [2500, 4500],
   vx: [0.3, 1],
   vy: [-0.6, 0.2],
@@ -343,6 +351,9 @@ export function glintAir(x: number, top: number, ground: number, cap: number): A
   return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
 }
 
+/** what a wind harder than the valley's own, or one from the other side, adds sideways to what is born into it, world px a second for each strength from 1: nothing on a dry day */
+export const WIND_DRIFT = { smoke: 2, leaf: 4 } as const;
+
 /** A chimney's thread at its house's `smoke` (light.ts houseSmoke, 0 to 1): thinner as the fire burns down, no new puff once it is out. */
 export function smokeChimney(source: AirSource, smoke: number): void {
   source.gain = smoke;
@@ -369,8 +380,8 @@ export interface AirPiece {
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
 
 /** A piece that shows first at (x, y), born at `now`. */
-export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number): AirPiece {
-  return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx), vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
+export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number, drift = 0): AirPiece {
+  return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx) + drift, vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
@@ -440,6 +451,15 @@ export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number)
 export function bodyAt(p: AirPiece, spec: BodySpec, now: number): BodyNow | undefined {
   const out = newBodyNow();
   return bodyInto(out, p, spec, now) ? out : undefined;
+}
+
+/** The value of `keys` (evenly spaced) at `u` in 0..1. */
+export function across(keys: readonly number[], u: number): number {
+  if (keys.length === 0) return 1;
+  if (keys.length === 1) return keys[0]!;
+  const at = Math.min(Math.max(u, 0), 1) * (keys.length - 1);
+  const i = Math.min(Math.floor(at), keys.length - 2);
+  return keys[i]! + (keys[i + 1]! - keys[i]!) * (at - i);
 }
 
 /** Where a piece is at `now`, written into `out` (nothing allocated), or false once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */
@@ -539,7 +559,7 @@ export class AirFlight {
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
     if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

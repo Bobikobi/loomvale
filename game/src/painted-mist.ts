@@ -15,7 +15,7 @@ import { DEFAULT_WIND } from './wind';
  * budgeted); in a frame where nothing changed it sets the program's uniforms.
  */
 
-/** One byte a scene px: the only texture the mist holds beside its noise. The lit fog's four masks and its wall field (four bytes a px) are not loaded under it. */
+/** One byte a scene px: the only texture the mist holds beside its noise. */
 const HIGH_KEY = 'painted:mist-high';
 const NOISE_KEY = 'painted:mist-noise';
 /** The mist stands from the land's first frame. The trees rise out of it together, over this long, ms. */
@@ -242,6 +242,11 @@ export class PaintedMist {
   /** A tree drawn over the land by its own picture (painted-woods.ts), its box in scene px. */
   tree(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array): void {
     this.map.set(id, { ...box, foot: box.y + box.h, plant: true, tall: box.h >= TALL, alpha });
+  }
+
+  /** Stones of the woods' sheet, which lie in the plain mist as the land's own do; without their alpha they are gone. */
+  stones(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array | undefined): void {
+    this.map.set(id, alpha && { ...box, foot: box.y + box.h, plant: false, tall: false, alpha });
   }
 
   /**

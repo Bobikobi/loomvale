@@ -3,6 +3,7 @@ import type * as Phaser from 'phaser';
 import { packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
 import { app } from '../app';
 import { T } from '../config';
+import type { HaloThing } from '../ground-halo';
 import { baseScale, kitImage } from '../kitart';
 import { frameBoxShare, groundFit } from '../painted-scale';
 import { dropMotion, scatterPack, type ScatterSpot } from '../pack-scatter';
@@ -19,7 +20,6 @@ interface Drop extends ScatterSpot {
 interface ShownDrop {
   drop: Drop;
   image?: Phaser.GameObjects.Image;
-  halo?: Phaser.GameObjects.Image;
   motion?: Motion;
 }
 
@@ -31,11 +31,8 @@ interface ShownPack {
   burstAt?: number;
 }
 
-const HALO_TEXTURE = 'fx-pack-halo';
-
 export class PackLayer {
   private readonly shown = new Map<number, ShownPack>();
-  private halos = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -68,7 +65,6 @@ export class PackLayer {
       for (const [index, view] of shown.drops) {
         if (slots[index] === view.drop.item) continue;
         view.image?.destroy();
-        view.halo?.destroy();
         shown.drops.delete(index);
       }
       for (const [index, item] of slots.entries()) {
@@ -88,7 +84,6 @@ export class PackLayer {
     pack.burstAt = now;
     for (const view of pack.drops.values()) {
       view.motion = dropMotion(pack.at, view.drop);
-      view.halo?.setVisible(false);
     }
     this.frame(now);
   }
@@ -104,7 +99,6 @@ export class PackLayer {
           .setRotation(pose.spin * 2 / 3);
         if (!pose.done) continue;
         view.motion = undefined;
-        view.halo?.setVisible(this.halos);
       }
     }
   }
@@ -135,15 +129,15 @@ export class PackLayer {
     }
   }
 
-  /** The two owner stills toggle the glow on the same settled scene. */
-  setHalos(show: boolean): void {
-    this.halos = show;
-    for (const { drops } of this.shown.values()) {
-      for (const view of drops.values()) {
-        if (show && !view.halo) view.halo = this.drawHalo(view.drop);
-        view.halo?.setVisible(show && !view.motion);
+  /** The settled drops, for their halos (ground-halo.ts): the key takes one from the pack's tile, not from where its picture landed. */
+  lying(): HaloThing[] {
+    const out: HaloThing[] = [];
+    for (const { at, drops } of this.shown.values()) {
+      for (const { drop, image, motion } of drops.values()) {
+        if (image && !motion) out.push({ image, rarity: this.b.items[drop.item]?.rarity, reach: { x: at[0] + 0.5, y: at[1] + 0.5 }, passing: true });
       }
     }
+    return out;
   }
 
   destroy(): void {
@@ -154,7 +148,6 @@ export class PackLayer {
   private clear(pack: ShownPack): void {
     for (const view of pack.drops.values()) {
       view.image?.destroy();
-      view.halo?.destroy();
     }
   }
 
@@ -171,31 +164,7 @@ export class PackLayer {
     const y = drop.y * T;
     const image = kitImage(this.scene, x, y, app.painted?.skinOf(ref, x, y) ?? ref).setOrigin(0.5)
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
-    return { drop, image, halo: this.halos ? this.drawHalo(drop) : undefined };
-  }
-
-  private drawHalo(drop: Drop): Phaser.GameObjects.Image | undefined {
-    const rarity = this.b.items[drop.item]?.rarity;
-    if (!rarity || rarity === 'common') return;
-    const colour = getComputedStyle(document.documentElement).getPropertyValue(`--ui-rarity-${rarity}`).trim();
-    if (!/^#[\da-f]{6}$/i.test(colour)) return;
-    const textures = this.scene.textures;
-    if (!textures.exists(HALO_TEXTURE)) {
-      const texture = textures.createCanvas(HALO_TEXTURE, 64, 64);
-      if (!texture) return;
-      const ctx = texture.context;
-      const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gradient.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-      gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.42)');
-      gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 64, 64);
-      texture.refresh();
-    }
-    const size = drop.size * T;
-    const ground = drop.y * T + size * 0.24;
-    return this.scene.add.image(drop.x * T, ground, HALO_TEXTURE).setTint(Number.parseInt(colour.slice(1), 16))
-      .setDisplaySize(size * 2.6, size * 1.3).setDepth(drop.y * T + size / 2 - 0.1);
+    return { drop, image };
   }
 }
 

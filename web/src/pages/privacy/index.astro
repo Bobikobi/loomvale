@@ -9,7 +9,7 @@
 // Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
 import Dev from '../../layouts/Dev.astro';
 
-const UPDATED = '24 December 2026';
+const UPDATED = '27 December 2026';
 ---
 
 <Dev frame="landing" title="Privacy - Loomvale" description="What Loomvale keeps about you when you play, send feedback or sign in to the developers' area, who sees it, where it is kept, for how long, and how to ask for it to be deleted.">
@@ -49,7 +49,7 @@ const UPDATED = '24 December 2026';
     <p>No adverts, no tag manager, no social-media pixels, no session replay, no fingerprinting, no precise location, no microphone or camera, and no payment data.</p>
 
     <h2 id="developers-area">The developers' area</h2>
-    <p>The rest of this page is about the developers' area (the pages under <code>/developers/</code>): signing in, liking and commenting.</p>
+    <p>The rest of this page is about the developers' area (the pages under <code>/developers/</code>, and the guide and Start building pages, which wear the same frame): signing in, liking and commenting.</p>
 
     <h2>What we keep about you</h2>
     <p>When you sign in with Google or GitHub we keep:</p>
@@ -77,7 +77,7 @@ const UPDATED = '24 December 2026';
 
     <h2>How long</h2>
     <ul>
-      <li>Staying signed in uses one cookie, <code>__Host-dev_session</code>. It lasts 30 days and is renewed while you use the area. Signing out removes it. While you sign in, a second cookie holds a check value for 10 minutes.</li>
+      <li>Staying signed in uses one cookie, <code>__Host-dev_session</code>. It lasts 30 days and is renewed while you use the area. Signing out removes it. While you sign in, a second cookie holds a check value for 10 minutes, and notes which sign-in window you began in, so a stopped sign-in can bring you back to it.</li>
       <li>Your account, likes and comments stay until you delete them.</li>
       <li>To slow down abuse we count how often a network address or an account asks for something (for example how many comments in a day). We keep only a scrambled (hashed) form of the address or account number, for as long as the limit's window lasts: 10 minutes to one day.</li>
     </ul>

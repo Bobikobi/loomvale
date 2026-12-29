@@ -23,6 +23,10 @@
           "slot": "core/arch-mouth",
           "at": "night"
         }
+      },
+      {
+        "kind": "restore",
+        "restore": "core/arch-way"
       }
     ],
     "reward": {

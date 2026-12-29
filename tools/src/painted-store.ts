@@ -8,12 +8,15 @@
  *
  * The store is a local folder or an http(s) address that serves `<store>/<sha256>`: `PAINTED_STORE` names it, or the manifest's own `store`.
  * With neither, the run says so and places nothing (a page without the pictures cannot mount the valley, which every page mounts: game/src/trial.ts),
- * unless `PAINTED_REQUIRED=1`, which fails the run.
+ * unless `PAINTED_REQUIRED=1`, which fails the run. `LOOMVALE_BLOB_DIR` names one store for every checkout of a machine: the files
+ * are hard links into it, read-only (blob-store.ts). Without it, or where it cannot be used, each checkout holds plain files of its own.
  */
-import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { BLOB_SHA, placeBlob, putBlob, replaceFile, sha256, writableBlobStore } from './blob-store';
 import { REPO_ROOT } from './load';
+
+export { sha256 };
 
 /** the manifests, in git */
 export const PAINTED_MANIFESTS = join(REPO_ROOT, 'game', 'painted');
@@ -39,12 +42,6 @@ export interface Manifest {
   files: ManifestFile[];
 }
 
-const SHA = /^[0-9a-f]{64}$/;
-
-export function sha256(buf: Uint8Array): string {
-  return createHash('sha256').update(buf).digest('hex');
-}
-
 function walk(dir: string, base = dir): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir).sort()) {
@@ -57,14 +54,14 @@ function walk(dir: string, base = dir): string[] {
 
 /**
  * The files a page reads from a scene folder. A land cut into units (`scene.json` carries `tiles` of format 1) is read as the scene, its water's
- * means, its figures and its units (game/src/painted.ts `mountPainted` and the stream); the whole layers beside them are only read by a land laid
- * whole (`?whole`), so they stay out. A land not cut into units is read whole: every file of the folder.
+ * means and its units (game/src/painted.ts `mountPainted` and the stream); the whole layers beside them are only read by a land laid
+ * whole (`?whole`), so they stay out. An uncut land keeps its whole layers. The old trial drawings in figures/ are retired in both formats.
  */
 export function readSet(sceneDir: string): string[] {
   const scene = JSON.parse(readFileSync(join(sceneDir, 'scene.json'), 'utf8')) as { tiles?: { format?: number } };
-  const all = walk(sceneDir);
+  const all = walk(sceneDir).filter((p) => !p.startsWith('figures/'));
   if (scene.tiles?.format !== 1) return all;
-  return all.filter((p) => p === 'scene.json' || p === 'water.json' || p.startsWith('figures/') || p.startsWith('tiles/'));
+  return all.filter((p) => p === 'scene.json' || p === 'water.json' || p.startsWith('tiles/'));
 }
 
 /** The manifest of a scene folder's read set, and, with `storeDir`, every one of its files written into that folder under its sha256 (a stand-in store, or what a release then carries). */
@@ -75,7 +72,7 @@ export function makeManifest(sceneDir: string, storeDir?: string): Manifest {
   const files = readSet(sceneDir).map((path) => {
     const buf = readFileSync(join(sceneDir, path));
     const sum = sha256(buf);
-    if (storeDir && !existsSync(join(storeDir, sum))) writeFileSync(join(storeDir, sum), buf);
+    if (storeDir && !existsSync(join(storeDir, sum))) writeWhole(join(storeDir, sum), buf);
     return { path, bytes: buf.length, sha256: sum };
   });
   return { format: 1, scene: scene.id, files };
@@ -95,7 +92,7 @@ export function manifestProblems(m: unknown): string[] {
     if (!path || isAbsolute(path) || path.split('/').some((s) => s === '' || s === '.' || s === '..') || path.includes('\\')) p.push(`${path || '(no path)'}: a path inside the scene folder, with forward slashes`);
     if (seen.has(path)) p.push(`${path}: listed twice`);
     seen.add(path);
-    if (!SHA.test(String(f?.sha256 ?? ''))) p.push(`${path}: sha256 must be 64 lowercase hex`);
+    if (!BLOB_SHA.test(String(f?.sha256 ?? ''))) p.push(`${path}: sha256 must be 64 lowercase hex`);
     if (!Number.isInteger(f?.bytes) || f.bytes < 0) p.push(`${path}: bytes must be a whole number`);
   }
   return p;
@@ -171,9 +168,7 @@ export interface FetchReport {
 /** Writes through a name of its own and renames, so a run that stops halfway never leaves a short file under the real name. */
 function writeWhole(path: string, buf: Uint8Array): void {
   mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.part-${process.pid}`;
-  writeFileSync(tmp, buf);
-  renameSync(tmp, path);
+  replaceFile(path, (temp) => writeFileSync(temp, buf, { flag: 'wx' }));
 }
 
 function verifiedBytes(path: string, f: ManifestFile): Buffer | undefined {
@@ -188,14 +183,47 @@ function check(buf: Uint8Array, f: ManifestFile, where: string): void {
   }
 }
 
-async function fromCacheOrStore(f: ManifestFile, cache: string, source: BlobSource): Promise<{ bytes: Uint8Array; cached: boolean }> {
+/** A refused machine store leaves the original placement path available. */
+function sharedBlob(store: string | undefined, sum: string, bytes: Uint8Array): string | undefined {
+  if (!store) return undefined;
+  try {
+    return putBlob(store, sum, bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+function tryPlaceBlob(blob: string | undefined, path: string): boolean {
+  if (!blob) return false;
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    placeBlob(blob, path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sharedBytes(store: string | undefined, f: ManifestFile): Buffer | undefined {
+  if (!store) return undefined;
+  try {
+    return verifiedBytes(join(store, f.sha256), f);
+  } catch {
+    return undefined;
+  }
+}
+
+async function fromCacheOrStore(f: ManifestFile, cache: string, source: BlobSource, store: string | undefined): Promise<{
+  bytes: Uint8Array; cached: boolean; blob?: string;
+}> {
   const path = join(cache, f.sha256);
   const cached = verifiedBytes(path, f);
-  if (cached) return { bytes: cached, cached: true };
-  const bytes = await source(f.sha256);
-  check(bytes, f, 'store');
-  writeWhole(path, bytes);
-  return { bytes, cached: false };
+  const shared = cached ?? sharedBytes(store, f);
+  const bytes = shared ?? await source(f.sha256);
+  if (!shared) check(bytes, f, 'store');
+  const blob = sharedBlob(store, f.sha256, bytes);
+  if (!tryPlaceBlob(blob, path) && !cached) writeWhole(path, bytes);
+  return { bytes, cached: !!shared, blob };
 }
 
 export type PaintedReader = (path: string) => Promise<Uint8Array>;
@@ -210,11 +238,12 @@ export function openPaintedScene(scene: string, opts: { manifests: string; cache
   if (problems.length) throw new Error(`manifest ${scene}: ${problems.join('; ')}`);
   const files = new Map(manifest.files.map((f) => [f.path, f]));
   const store = opts.store || manifest.store;
+  const blobs = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, opts.cache);
   const source = store ? storeSource(store) : () => { throw new Error(`no painted store for ${scene}`); };
   return async (path) => {
     const file = files.get(path);
     if (!file) throw new Error(`${scene}: ${path} is missing from the painted manifest`);
-    return verifiedBytes(join(opts.out, scene, path), file) ?? (await fromCacheOrStore(file, opts.cache, source)).bytes;
+    return verifiedBytes(join(opts.out, scene, path), file) ?? (await fromCacheOrStore(file, opts.cache, source, blobs)).bytes;
   };
 }
 
@@ -227,17 +256,24 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
   const problems = manifestProblems(m);
   if (problems.length > 0) throw new Error(`manifest ${String((m as { scene?: unknown }).scene)}: ${problems.join('; ')}`);
   const root = join(opts.out, m.scene);
+  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, opts.out);
   const report: FetchReport = { scene: m.scene, files: m.files.length, bytes: 0, cached: 0, fetched: 0, kept: 0, removed: 0 };
   mkdirSync(opts.cache, { recursive: true });
   const one = async (f: ManifestFile): Promise<void> => {
     report.bytes += f.bytes;
     const dest = join(root, ...f.path.split('/'));
-    if (verifiedBytes(dest, f)) {
+    const placed = verifiedBytes(dest, f);
+    if (placed) {
+      if (store) {
+        const blob = sharedBlob(store, f.sha256, placed);
+        tryPlaceBlob(blob, join(opts.cache, f.sha256));
+        tryPlaceBlob(blob, dest);
+      }
       report.kept++;
       return;
     }
-    const { bytes, cached } = await fromCacheOrStore(f, opts.cache, opts.source);
-    writeWhole(dest, bytes);
+    const { bytes, cached, blob } = await fromCacheOrStore(f, opts.cache, opts.source, store);
+    if (!tryPlaceBlob(blob, dest)) writeWhole(dest, bytes);
     if (cached) report.cached++;
     else report.fetched++;
   };
@@ -267,7 +303,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|shelter|solids)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -313,9 +349,10 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
     // and its ground (what the ground is under each cell, for where rain lands: game/painted/<scene>.ground.json, read off the picture)
     // and its rocks that are no stone (by piece id, for the see-through window: game/painted/<scene>.notstone.json, a bridge until the land's kinds are right)
+    // and what hangs over its still water (the bridge, a jetty's planks: game/painted/<scene>.overhangs.json, drawn round by hand)
     // and its trees the animals shelter at from the rain (game/painted/<scene>.shelter.json, written by `pnpm painted:shelter`)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'shelter']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];
@@ -325,24 +362,33 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
         lines.push(`painted ${m.scene}: walls.json NOT placed, ${old.join(', ')} changed since it was made: run pnpm painted:walls`);
         continue;
       }
-      copyFileSync(file, join(opts.out, m.scene, `${side}.json`));
+      copyPainted(file, join(opts.out, m.scene, `${side}.json`));
       lines.push(`painted ${m.scene}: ${side}.json placed (${statSync(file).size} bytes)`);
     }
     const grassSheet = join(opts.manifestDir, `${m.scene}.grass.png`);
     if (existsSync(grassSheet)) {
-      copyFileSync(grassSheet, join(opts.out, m.scene, 'grass.png'));
+      copyPainted(grassSheet, join(opts.out, m.scene, 'grass.png'));
       lines.push(`painted ${m.scene}: grass.png placed (${statSync(grassSheet).size} bytes)`);
     }
     // the woods' sheet and the cuts' sheet, and the normal map beside each (tools/src/kit/normals.ts normalRects, #1204 step 4c)
     for (const [from, to] of [[`${m.scene}.woods.png`, 'woods.png'], [`${m.scene}.woods_n.png`, 'woods_n.png'], [`${m.scene}.cuts.png`, 'cuts.png'], [`${m.scene}.cuts_n.png`, 'cuts_n.png']] as const) {
       const file = join(opts.manifestDir, from);
       if (!existsSync(file)) continue;
-      copyFileSync(file, join(opts.out, m.scene, to));
+      copyPainted(file, join(opts.out, m.scene, to));
       lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
     }
   }
   lines.push(...placeRooms(opts.manifestDir, opts.out));
   return lines;
+}
+
+function copyPainted(from: string, to: string): void {
+  const store = writableBlobStore(process.env.LOOMVALE_BLOB_DIR, to);
+  if (store) {
+    const bytes = readFileSync(from);
+    if (tryPlaceBlob(sharedBlob(store, sha256(bytes), bytes), to)) return;
+  }
+  replaceFile(to, (temp) => copyFileSync(from, temp, constants.COPYFILE_EXCL));
 }
 
 /** The painted rooms (game/painted/rooms: a house's sheet and its rows, both committed) beside the lands' pictures, where the game reads them (game/src/house-room.ts). */
@@ -351,6 +397,6 @@ export function placeRooms(manifestDir: string, out: string): string[] {
   if (!existsSync(from)) return [];
   const names = readdirSync(from).filter((n) => /\.(json|png)$/.test(n)).sort();
   mkdirSync(join(out, 'rooms'), { recursive: true });
-  for (const n of names) copyFileSync(join(from, n), join(out, 'rooms', n));
+  for (const n of names) copyPainted(join(from, n), join(out, 'rooms', n));
   return [`painted rooms: ${names.length} files placed`];
 }

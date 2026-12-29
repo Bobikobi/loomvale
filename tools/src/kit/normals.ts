@@ -41,8 +41,10 @@ export const LEAF_MARK = '+leaf2';
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
-  if (DOMED_CROWNS.has(key.replace(/#.*$/, '')) || waitsWithItsTree(key, pic)) return NORMALS;
-  return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
+  // a stone first: one that lies on a waiting sheet of trees is no crown of it
+  if (STONES.test(key)) return LEAF_RELIEF;
+  if ((DOMED_CROWNS.has(key.replace(/#.*$/, '')) && !LOW_PINE.test(key)) || waitsWithItsTree(key, pic)) return NORMALS;
+  return isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
 /** The pictures of the trees that root kinds belong to, each read once. */
@@ -139,6 +141,8 @@ export const CROWN_LEAN = 0.25;
  * painted land's sheet by its key. The list only gets shorter (tools/test/kit-normals.test.ts).
  */
 export const DOMED_CROWNS: ReadonlySet<string> = new Set(['core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'painted:valley-v1.woods']);
+/** The low pines on a waiting sheet of trees: drawn after the list was made, they never had a dome (its noon light left their tops dark). */
+const LOW_PINE = /#props\/low_pine$/;
 
 /** Green pictures that are no crown of leaves: a green counter, a mossy ruin (it stands among round ones), a pot with a herb. */
 const GREEN_NO_CROWN = /:props\/(counter|ruin|potted)_/;
@@ -545,6 +549,7 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   const out = new PNG({ width: src.width, height: src.height });
   for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
   for (const r of rects) {
+    if (FLAT_PROPS.test(r.kind ?? '')) continue; // a pit is no dome: it is lit as the ground it is in
     const piece = pieceOf(src, r);
     const n = normalFrame(piece.data, r.w, r.h, key ? reliefOf(`${key}#${r.kind ?? ''}`, piece) : NORMALS);
     for (let y = 0; y < r.h; y++) {

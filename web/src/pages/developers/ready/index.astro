@@ -1,0 +1,28 @@
+---
+// "Ready to take", a place of its own (the owner, 27.12): the pool of tasks. Its menu entry shows only when it holds one.
+import Dev from '../../../layouts/Dev.astro';
+import { hub } from '../../../data/site';
+import { taskView } from '../../../data/dev';
+
+const pool = (hub.tasks ?? []).map(taskView);
+---
+
+<Dev current="ready" title="Ready to take - Loomvale" description="Small tasks of Loomvale that are free to take.">
+  <section class="sec" aria-labelledby="pool-h">
+    <h1 class="place" id="pool-h">Ready to take<span>{pool.filter((t) => t.state === 'free').length} free</span></h1>
+    {pool.length === 0 && <p class="empty">Nothing is ready to take right now. <a href="/developers/">See what is being made now</a>.</p>}
+    <ul data-t="pool-list">
+      {pool.map((t) => (
+        <li class="item pool">
+          <div class="top">
+            <span class={`chip ${t.chip}`}>{t.stateLabel}</span>
+            <span class="ref">Issue #{t.number}</span>
+            {t.until_day && <span class="ref">Until {t.until_day}</span>}
+          </div>
+          <h3><a href={t.url}>{t.title}</a></h3>
+          <p class="by">{t.state === 'taken' ? 'Someone is on it. It frees up if no work follows.' : 'To take it, write "I take this" under the issue.'}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Dev>

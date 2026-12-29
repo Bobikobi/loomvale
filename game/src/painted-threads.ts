@@ -34,6 +34,9 @@ import {
   shapes,
   skirtSeeds,
   spanOf,
+  overHeld,
+  toolCuts,
+  type ToolBox,
   stabLayers,
   threadEdge,
   tints,
@@ -67,6 +70,10 @@ const MAX_BENDS = 12;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
+/** a tool is drawn this much before or behind the body that holds it (clips.ts toolPlacement) */
+const HELD_STEP = 0.001;
+/** the pictures a tool must have come or gone for before the front layers are made again: work broken off at once makes none */
+const HELD_WAIT = 3;
 /** the time a frame may give to the chunks made ahead of the view, ms: a share of the frame, within these; one stage runs whatever it costs */
 const AHEAD = { share: 0.012, least: 0.3, most: 1 } as const;
 /** the time a frame gives to the look round for standing things, ms: walked whole it took 3 to 4 ms of one frame */
@@ -89,8 +96,12 @@ export interface ThreadsHost {
   ground(x: number, y: number, w: number, h: number): Patch;
   /** how much of the sun a shadow takes at an art px, 0 to 1 */
   shade(x: number, y: number): number;
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1: a blade is lit as the ground under it is */
+  wet?(x: number, y: number): number;
   /** moves when the shadows were drawn again */
   shadeVersion(): number;
+  /** moves when the ground's wetness moved on enough to be seen on the grass */
+  wetVersion?(): number;
   wind(): Wind;
   /** the wave one can see (a trial, absent by default) */
   wave?: GrassTrial['wave'];
@@ -113,6 +124,8 @@ export interface Body {
 export interface ThreadFrame {
   time: number;
   figure?: Body;
+  /** the box of the tool in her hand, art px: no thread is laid over it but what stands before a thing before her */
+  tool?: ToolBox;
   /** the large creatures near the walker: they bend the grass too */
   bodies: readonly Body[];
   /** every creature round the walker, nearest first */
@@ -413,8 +426,12 @@ export class PaintedThreads {
   private skirtSig = '';
   private used = 0;
   private shown = true;
-  /** the frame and the camera whose shared shader settings are already on the program (the lean draw) */
-  private drawn?: { frame: number; context: object; camera: object };
+  /** the drawing context and camera whose shared shader settings are on the program in this picture (the lean draw); `forget` empties it */
+  private drawn?: { context: object; camera: object };
+  /** a new picture: the first thread layer drawn in it is set up whole again */
+  private readonly forget = (): void => {
+    this.drawn = undefined;
+  };
   /** counts each time the threads that can cut a body were made anew (grass-rise.ts reads a standing body's cut again only then) */
   cutV = 0;
   /** the feet's edges already found, by body; emptied when the threads change */
@@ -434,7 +451,14 @@ export class PaintedThreads {
   private waiting = false;
   private skirt: Placed[] = [];
   private dirty = true;
+  /** where she stood and at what depth when the front layers were made for the tool in her hand */
+  private held?: { ax: number; ay: number; depth: number };
+  /** the pictures in a row in which the tool in her hand was not what the layers were made for */
+  private heldFor = 0;
+  /** her depth in the last picture with a tool in her hand */
+  private heldSeen?: number;
   private shadeSeen = -1;
+  private wetSeen = 0;
   private shadeAt = -1e9;
   /** the retints so far: a kept chunk tinted before the last one is tinted again when it is taken */
   private passes = 0;
@@ -472,6 +496,10 @@ export class PaintedThreads {
     const cam = world.cameras.main;
     cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
+    // the lean draw's shared settings hold for one picture: `loop.frame` alone does not say so, for only the loop's own clock moves it and a picture may be stepped by hand (`game.step`)
+    world.game.events.off(Phaser.Core.Events.PRE_RENDER, this.forget);
+    world.game.events.on(Phaser.Core.Events.PRE_RENDER, this.forget);
+    world.events.once(Phaser.Scenes.Events.SHUTDOWN, () => world.game.events.off(Phaser.Core.Events.PRE_RENDER, this.forget));
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
@@ -579,13 +607,12 @@ export class PaintedThreads {
   private lean(layer: Phaser.GameObjects.SpriteGPULayer, out: Sheet): void {
     const sub = layer.submitterNode as unknown as Submitter;
     const gpu = layer as unknown as { bufferUpdateSegments: number; frameDataTexture: unknown; frame: { source: { glTexture: unknown } }; memberCount: number };
-    const loop = this.world!.game.loop;
     const full = sub.run;
     let own: ReturnType<Submitter['programManager']['getCurrentProgramSuite']> = null;
     let textures: unknown[] = [];
     sub.run = (context) => {
       const was = this.drawn;
-      if (own && was && was.frame === loop.frame && was.context === context && was.camera === context.camera && !gpu.bufferUpdateSegments) {
+      if (own && was && was.context === context && was.camera === context.camera && !gpu.bufferUpdateSegments) {
         sub.manager.startStandAloneRender();
         own.program.setUniform('uBox', out.box);
         own.program.setUniform('uMover[0]', out.movers);
@@ -596,7 +623,7 @@ export class PaintedThreads {
       full.call(sub, context);
       own = sub.programManager.getCurrentProgramSuite();
       textures = [gpu.frame.source.glTexture, gpu.frameDataTexture, sub.manager.renderer.normalTexture];
-      if (own) this.drawn = { frame: loop.frame, context, camera: context.camera };
+      if (own) this.drawn = { context, camera: context.camera };
     };
   }
 
@@ -629,7 +656,7 @@ export class PaintedThreads {
   }
 
   private tint(t: Thread, base = baseFactor(t.h, shapes().list[t.shape]!.soft)): [number, number] {
-    return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
+    return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))) * (1 - (this.host.wet?.(t.x, t.y) ?? 0)));
   }
 
   private ready(i: number, j: number): boolean {
@@ -694,9 +721,8 @@ export class PaintedThreads {
     return c;
   }
 
-  /** A slot's ground threads written again; `placed` when its front threads stand where they did, lit anew. */
+  /** A slot's ground threads written again; `placed` when every thread stands where it did, lit anew: what is known of the feet's cuts and of what the grass covers rests on their places alone, and is kept. */
   private fill(slot: number, chunk: Chunk | undefined, placed = false): void {
-    this.covers.clear();
     const g = this.ground!;
     const was = this.slots[slot];
     const n = chunk?.threads.length ?? 0;
@@ -707,9 +733,11 @@ export class PaintedThreads {
       this.made.delete(was.key);
       this.made.set(was.key, was);
     }
+    if (placed) return;
+    this.covers.clear();
     this.edges.clear();
     this.cutV++;
-    if (!placed && ((chunk?.front.length ?? 0) || (was?.front.length ?? 0))) this.dirty = true;
+    if ((chunk?.front.length ?? 0) || (was?.front.length ?? 0)) this.dirty = true;
   }
 
   /** Where a thread stands among the sprites it overlaps: in front of the nearest at `lb`, behind the farthest at `ub`. */
@@ -865,14 +893,16 @@ export class PaintedThreads {
     const art = this.art;
     const ox = this.x;
     const oy = this.y;
-    const end = low && m ? footRow(m, win) : Infinity;
+    // a thing that presses the grass round it (lain.ts, art px) has no foot band, and no thread within that reach of it
+    const press = (low && (a.data?.get('pressed') as number | undefined)) || 0;
+    const end = low && m && !press ? footRow(m, win) : Infinity;
     const hits: Static['hits'] = !m
       ? () => true
       : (x0, y0, x1, y1) => {
-          for (let ay = y0; ay < y1; ay++) {
+          for (let ay = y0 - press; ay < y1 + press; ay++) {
             const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
             if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
-            for (let ax = x0; ax < x1; ax++) {
+            for (let ax = x0 - press; ax < x1 + press; ax++) {
               let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
               if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
               if (flip) i = m.w - 1 - i;
@@ -908,7 +938,8 @@ export class PaintedThreads {
       const low = a.depth <= GROUND_DEPTH;
       let kind = this.standing.get(key);
       if (kind === undefined) this.standing.set(key, (kind = (STANDING.test(key) ? 1 : 0) + (LIES.test(key) ? 2 : 0)));
-      if (!(kind & (low ? 2 : 1)) || people.has(a)) continue;
+      // a tool in a hand has a thing's picture but stands nowhere: grass before it would cover the blade, and move with every swing
+      if (!(kind & (low ? 2 : 1)) || people.has(a) || a.data?.get('held')) continue;
       const log = feet.get(a);
       let look = this.looks.get(a);
       if (!look || !sameLook(look, a, log?.length ?? 0)) this.looks.set(a, (look = this.makeLook(a, low, log?.length ?? 0, look)));
@@ -998,13 +1029,32 @@ export class PaintedThreads {
     this.skirtSig = placed;
   }
 
+  /** The front layers are asked for again when a tool comes into her hand and when it leaves it. By her depth alone: a swing moves her drawn feet, and asks for nothing. */
+  private hold(frame: ThreadFrame): void {
+    const f = frame.tool ? frame.figure : undefined;
+    // while her depth moves (she steps to the work, or is pushed) the wait begins again
+    if (f?.depth === this.held?.depth || f?.depth !== this.heldSeen) this.heldFor = 0;
+    this.heldSeen = f?.depth;
+    if (f?.depth !== this.held?.depth && ++this.heldFor > HELD_WAIT) {
+      this.heldFor = 0;
+      this.held = f && { ax: f.ax, ay: f.ay, depth: f.depth };
+      this.dirty = true;
+    }
+  }
+
   /** The layers of the threads that stand in front of something. */
-  private layers(): void {
+  private layers(frame?: ThreadFrame): void {
+    if (frame) this.hold(frame);
     if (!this.dirty) return;
     this.dirty = false;
     const items: Placed[] = [...this.skirt];
     for (const c of this.slots) if (c) items.push(...c.front);
+    // for the making only: the thread keeps its window, which is right again when the tool is gone
+    const under = this.held ? overHeld(items, { ...this.held, depth: this.held.depth - HELD_STEP }) : [];
+    const ubs = under.map((p) => p.ub);
+    for (const p of under) p.ub = this.held!.depth - HELD_STEP;
     const groups = stabLayers(items, EPS);
+    under.forEach((p, k) => (p.ub = ubs[k]!));
     for (let n = 0; n < groups.length; n++) {
       const g = groups[n]!;
       g.items.sort((a, b) => a.t.y - b.t.y);
@@ -1184,11 +1234,16 @@ export class PaintedThreads {
     s.layer.setDepth(world.player.depth + 0.001);
   }
 
-  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame; only a slot that changed is written. */
+  /** Each thread's tint again after the shadows were drawn again or the ground's wetness moved on, at most once a second, a slot a frame; only a slot that changed is written. */
   private shade(time: number): void {
     const fresh = this.host.shadeVersion() !== this.shadeSeen;
-    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle))) {
-      this.settle = fresh ? time + SHADE_SETTLE : 0;
+    const wet = this.host.wetVersion?.() ?? 0;
+    const settled = this.settle > 0 && time > this.settle;
+    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || settled || wet !== this.wetSeen)) {
+      // the second look is for shadows that arrive late: the wetness needs none, and leaves one that waits as it is
+      if (fresh) this.settle = time + SHADE_SETTLE;
+      else if (settled) this.settle = 0;
+      this.wetSeen = wet;
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
@@ -1233,7 +1288,7 @@ export class PaintedThreads {
     const wave = this.host.wave;
     const now = frame.time / 1000;
     const t = wave?.at ?? now;
-    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
+    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX * (w.way ?? 1);
     const way = wave ? WAVE : w;
     // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
     const late = wave ? WAVE_OWN.lag : 0.35;
@@ -1262,6 +1317,8 @@ export class PaintedThreads {
       const depth = s.layer.depth;
       s.movers.fill(0);
       let n = 0;
+      // the layer over her feet, drawn after her and so after the tool in her hand
+      if (!figure && frame.tool && frame.figure) n = toolCuts(s.movers, frame.tool, frame.figure, this.x, this.y, this.art);
       for (const b of near) {
         if (n >= MAX_MOVERS) break;
         if (b.depth >= depth || (!figure && b === frame.figure)) continue;
@@ -1315,7 +1372,7 @@ export class PaintedThreads {
     this.manage(frame);
     this.shade(frame.time);
     this.skirts(frame);
-    this.layers();
+    this.layers(frame);
     this.overFeet(frame);
     this.uniforms(frame);
     this.sight();

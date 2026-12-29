@@ -16,6 +16,7 @@ import { PNG } from 'pngjs';
 import { fieldPixels, labelComponents, waterFieldOf } from '../../game/src/waterfield';
 import { fadeTone, growToShore, SHALLOWS } from '../../game/src/waterseam';
 import type { StreamUnitMeta } from '../../game/src/painted-stream';
+import { replaceFile } from './blob-store';
 import { readLayer } from './painted-plate';
 
 /** scene pixels to a texel of the field */
@@ -23,7 +24,7 @@ const TEXEL = 4;
 /** texels a new piece of water looks for its neighbour's depth: as far as the water can grow */
 const REACH = Math.ceil((2 * SHALLOWS.reach + SHALLOWS.wet.reach) / TEXEL);
 /** the sha256 of a stored field that is this tool's own work: grown again it would creep further up the sand (5,513 scene px on the valley) and its tone would fade twice, so it is refused */
-export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', '7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c'];
+export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', '7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c', 'dafc258946e3964eff68756fa44713dc9271d98fe6696b208a91c8cdc77ae76b'];
 export const grownAlready = (file: Uint8Array): boolean => GROWN.includes(createHash('sha256').update(file).digest('hex'));
 
 /** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */
@@ -35,6 +36,9 @@ export async function wholeOf(units: readonly StreamUnitMeta[], width: number, h
   }
   return out;
 }
+
+/** The out folder may be a placed land, whose files are links into the machine's store: a new file takes the name. */
+const writeNew = (path: string, buf: Uint8Array): void => replaceFile(path, (temp) => writeFileSync(temp, buf));
 
 const png = (rgba: Uint8ClampedArray, w: number, h: number): Buffer => {
   const p = new PNG({ width: w, height: h });
@@ -158,8 +162,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const plate = await wholeOf(index.units, scene.width, scene.height, (u) => readLayer(async (f) => readFileSync(join(dir, f)), u.layers.find((l) => l.name === 'ground')!));
   const r = regrow(field, ramp, plate, scene.width, scene.height);
   mkdirSync(join(resolve(out), 'tiles'), { recursive: true });
-  writeFileSync(join(resolve(out), 'tiles', 'still-field.png'), png(r.field, field.width, field.height));
-  writeFileSync(join(resolve(out), 'tiles', 'still-ramp.png'), png(r.ramp, ramp.width, ramp.height));
+  writeNew(join(resolve(out), 'tiles', 'still-field.png'), png(r.field, field.width, field.height));
+  writeNew(join(resolve(out), 'tiles', 'still-ramp.png'), png(r.ramp, ramp.width, ramp.height));
   const files = index.still?.tone ?? [];
   const old = files.map((f) => PNG.sync.read(readFileSync(join(dir, f))));
   if (old.length) {
@@ -168,7 +172,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const [k, u] of index.units.entries()) {
       const was = Buffer.from(old[k]!.data);
       for (let y = 0; y < u.h; y++) old[k]!.data.set(tone.subarray(((u.y + y) * scene.width + u.x) * 4, ((u.y + y) * scene.width + u.x + u.w) * 4), y * old[k]!.width * 4);
-      if (!was.equals(old[k]!.data)) writeFileSync(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
+      if (!was.equals(old[k]!.data)) writeNew(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
     }
   }
   console.log(`${r.added} scene pixels of painted shallows joined the water, ${r.wood} of them wood or stone that stands in it`);

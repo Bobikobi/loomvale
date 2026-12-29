@@ -8,8 +8,8 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
-import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
-import { RAIN_HEAD, RAIN_TAIL } from './rain';
+import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, rippleRadius, type MarkShape } from './painted-rain-marks';
+import { LANDINGS, RAIN_HEAD, RAIN_TAIL } from './rain';
 import { rainAnswer } from './air';
 import { scaleAt } from './rain-scale';
 import { poolGroundLevel } from './light';
@@ -166,6 +166,8 @@ export interface RainNow {
   windX: number;
   /** the gust's strength at the view's centre now (wind.ts gustStrengthAt: the grass's own reading) */
   gust: number;
+  /** the live wind's strength and side (wind.ts blowInto) */
+  push?: number;
   /** the hour's shade, 0 by day */
   darkness: number;
   /** the pool's lights now: a streak that falls near one is lit by it (no pass of its own: the pool's own curve at the streak's place) */
@@ -253,12 +255,22 @@ export class PaintedRain {
     return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
   }
 
-  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
+  /** The water rings on the ground now, written into `out` as x, y (world px), radius (art px) and strength each: the puddles' water is broken by them (painted-wet.ts). */
+  ripples(time: number, out: number[]): number[] {
+    out.length = 0;
+    for (const m of this.field.marks) {
+      const u = (time - m.born) / m.life;
+      if (m.live && LANDINGS[m.kind] === 'ripple' && u >= 0 && u < 1) out.push(m.x, m.y, rippleRadius(m.size, u), 1 - u);
+    }
+    return out;
+  }
+
+  /** What answers the rain and is not its drawing (the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
   get heard(): number {
     return rainAnswer(this.wet);
   }
 
-  step({ time, view, rain, windX, gust, darkness, lights }: RainNow): void {
+  step({ time, view, rain, windX, gust, push, darkness, lights }: RainNow): void {
     const zoom = this.scene.cameras.main.zoom;
     if (rain > 0) {
       bakeStreak(this.scene);
@@ -269,7 +281,7 @@ export class PaintedRain {
     const f = this.field;
     // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: scaleAt('drops', s, night) / s });
+    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, push, more: scaleAt('drops', s, night) / s });
     const lift = liftOf(night);
     const wideK = scaleAt('width', s, night);
     const dark = scaleAt('streak', s, 1);

@@ -62,7 +62,7 @@ the valley's, never the calendar's.
 | 0:15-1:00 | The first work: the first tree is felled with the axe the pocket gives. | One click and the hands go on by themselves: the logs are the player's; level 1, the jingle, a skill point to spend now. | A level with nothing to spend. |
 | 1-5 min | The fire is built across the river from the felled tree. | A bell rings far off; a purse: the price of one tool, in gold only. The mist does not draw back: it stays over the valley, round her, until the valley's quests end (the owner, 21.12). | A build that only opens a panel. |
 | 5-8 min | The town: whom to help first, Maru or Pell; then Maru's coin; at dusk, the riddle. | A real choice: Maru pays with his old trowel, Pell with a recipe and coin, and Pell's shop says what each tool opens. Both plants are open from noon until dark, so neither order waits. From 19:00 the hill lantern lights the tile to dig. | A fetch with a counter and nothing to notice. |
-| 8-10 min | After dark, the broken arch at the edge of the ruins. | A way under the arch that rubble filled by day, to the threshold of the night ruins: a place that opens, the first sight of the expeditions (G36). | Something to fight or something that hunts (G35). |
+| 8-10 min | After dark, the broken arch at the edge of the ruins. | By day the stones in it grip each other; after dark the player breaks them out, four things in about ten seconds by hand, and the way under the arch leads to the threshold of the night ruins: a place the player opens, the first sight of the expeditions (G36). | Something to fight or something that hunts (G35). |
 | Session end | A visible mark of the day. | The day summary: what was found, built, learned; one open door. | Stopping in the middle of nothing. |
 | Day 2 | The morning after the first night, slept or played through: something changed overnight. Away, the valley waits at the hour it was left (G28). | The morning toast, a respawned grove, a new line from an NPC, a bell at night. | The same valley as yesterday. |
 
@@ -190,7 +190,7 @@ what it looks like in the valley.
 | Type | What the player does | Feeling | Need | Model | Here |
 |---|---|---|---|---|---|
 | `investigation` | Reads the scene, follows marks, deduces where. | "I worked it out." | Competence, curiosity | Monster contracts that use heightened senses to follow clues | Moss, footprints and a glow lead to the right dig; senses shortens the search. |
-| `discovery` | Goes where nothing sends them and finds a place. | "I found it myself." | Autonomy, wonder | Visible peaks and cave entrances that invite detours | A place in the mist that opens when you stand at the arch at night. |
+| `discovery` | Goes where nothing sends them and finds a place. | "I found it myself." | Autonomy, wonder | Visible peaks and cave entrances that invite detours | The broken arch: the stone beside it says when to come back, and by night the player clears the way under it. |
 | `fetch_twist` | Brings a thing that is not where it should be, or that someone else wants too. | "So that is where it was." | Competence, surprise | Straightforward deliveries that turn into a different task | The berries grow only where the bells rang (three-fruits after P-3). |
 | `dilemma` | Chooses between two answers with no right one; both lead on. | "That was my call." | Autonomy, meaning | Choices with consequences, including a hunt for a community's water chip | Give the old coin to Maru, or trade it with Pell; the valley remembers either. |
 | `skill` | Beats a challenge of nerve and reading that the world sets, never a work: the right moment to cross is the player's to find. | "Nailed it." | Competence, hard fun | Sneaking and aimed attacks that reward reading the situation | A moonreed crossing while the wolf's eyes are turned (G35). |
@@ -347,11 +347,13 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   follows the area's danger, the number never shown; the fire is seen to dim
   and warns before it goes out (G31; DECISIONS.md, 2026-10-19, the entry on a
   fire anywhere; [SETTLEMENT.md](SETTLEMENT.md) S2). Outside these the hazards that hunt (the
-  wolf, the hidden pit, the trap, deep water) act after dark (the clock the
+  wolf, the pit, the trap, deep water) act after dark (the clock the
   world already keeps: dark from 20:00 to 05:00, with the dusk ramp drawn
   around it) and inside the mist; by day they show and can be walked around: the
   trap is visible, the pit is lit, and the wolf is away until dusk while its
   den and its tracks along its round mark where it hunts (the owner, 18.10).
+  After dark the pit is drawn too, under the night's own shade; the trap is
+  lost in the dark (DECISIONS.md, 2026-12-26, the pit is seen at night).
   The thin mist at the valley's edge by day carries no hazard window: the
   mist that hunts is the one that comes down at dusk (the manager's ruling,
   2026-12-05; DECISIONS 2026-12-05). What the player picks or
@@ -364,6 +366,8 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   outside one lights the player's torch, once per night, and opens no box:
   the countdown before dark, the clock and the torch are the warning (the
   owner, 2026-12-25). A burning camp warns before its fire goes out.
+  On a way the player opens by work the torch burns on its safe row too, and
+  goes out on the town's first tile (DECISIONS 2026-12-28).
   The torch is the sign that the night has begun, not a shield: its light
   keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
   its light, which tells a real wolf from one the mist shows. The player
@@ -418,13 +422,13 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   snow, the dark) is answered by gear: a garment, a torch (the owner, 25.10,
   "hard places, and gear answers them"; his pick of 12.11 on the torch card;
   amended 2026-11-12, DECISIONS.md the entry on the torch). A hunting hazard
-  (the wolf, the hidden pit, the trap, deep water at night) is escaped by
+  (the wolf, the pit, the trap, deep water at night) is escaped by
   running back to a safe place (G30: the town, all ground at danger level 0,
   or a camp whose fire burns), and the run is hard and possible; once combat
   opens a predator can also be fought, which is very hard without a weapon
   (the owner's yes of 12.11 in chat to this wording); the rest
-  are avoided by knowing the rule: the trap shows by day, the pit is where the
-  floor is broken, the herb is bad raw and safe cooked, deep water is the
+  are avoided by knowing the rule: the trap shows by day, the pit shows at
+  every hour where the floor is broken, the herb is bad raw and safe cooked, deep water is the
   river without its bridge at night. No thing bought or made is the answer to
   a hunting hazard (DECISIONS.md, 9.10 and 10.10). Food, a first-aid kit and
   a bandage give health back (G32); they heal, they do not answer a hazard.

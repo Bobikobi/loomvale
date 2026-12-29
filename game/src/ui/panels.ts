@@ -23,12 +23,13 @@ import {
   setPieces,
   skillPoints,
   wornValue,
+  type Bundle,
   type DayLog,
   type WearSlot,
 } from '@game/kernel';
 import { app } from '../app';
 import type { BuildingCard } from '../building-names';
-import { CONTROLS } from './controls-list';
+import { controlsFor } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsStorage } from '../settings';
@@ -50,7 +51,7 @@ import type { SignInfo } from '../scenes/world';
 import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
 import { shownOf, type ActResult, type GameSession } from '../session-surface';
-import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
+import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
@@ -61,6 +62,7 @@ import { button, h, sprite } from './dom';
 import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
+import { cardArrived, cardLeaving } from './window-motion';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
@@ -85,7 +87,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined };
+  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -157,6 +159,14 @@ const SLOT_LABEL: Record<WearSlot, string> = {
   hand: 'Hand',
   back: 'Back',
 };
+
+/** What goes on or off with a sound of cloth: a jewel and what a hand holds have none. */
+export const isCloth = (slot: string | undefined): boolean => slot !== undefined && slot !== 'hand' && !slot.startsWith('jewel');
+
+/** The cloth of what she puts on or takes off, once the game has said yes. */
+export function clothSounds(b: Bundle, action: Parameters<GameSession['act']>[0]): void {
+  if (action.t === 'unwear' ? isCloth(action.slot) : action.t === 'wear' && isCloth(b.items[action.item]?.wear?.slot)) sound.sfx('cloth');
+}
 
 /** A set id is its creator's path and a name; the card reads the name alone. */
 function setLabel(id: string): string {
@@ -342,6 +352,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     if (anchor) anchor.removeAttribute('aria-expanded');
     anchor = undefined;
     pinned = false;
+    cardLeaving(el);
     el.hidden = true;
   };
   const position = (at: HTMLElement) => {
@@ -383,6 +394,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     el.dataset.rarity = app.bundle.items[id]?.rarity ?? 'common';
     el.replaceChildren(itemDetail(ui, p, s, id, render, worn));
     el.hidden = false;
+    cardArrived(el);
     position(at);
   };
   return { show, leave, clear, isPinned: () => pinned };
@@ -401,12 +413,14 @@ export function openBag(ui: UI): void {
   if (!s || s.waiting) return;
   const b = app.bundle;
   const p = panel(ui, 'Gear', 'bag dock-window split-window bagwin', { active: 'Gear', header: false });
+  sound.near('cloth', 'bag');
   let selected: string | undefined;
   let look = false;
   const detail = itemPlaque(ui, p, s, () => render());
   const change = async (action: Parameters<GameSession['act']>[0]) => {
     const r = await s.act(action);
-    if (!r.ok) ui.toast(r.error, 'bad');
+    if (r.ok) clothSounds(b, action);
+    else ui.toast(r.error, 'bad');
     render();
   };
   const slotButton = (slot: WearSlot): HTMLElement => {
@@ -698,15 +712,19 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     if (at) {
       facts.push(at.look ? 'You wear it as your look.' : 'You are wearing it.');
       actions.push(button('Take off', async () => {
-        const r = await s.act({ t: 'unwear', slot: at.slot, look: at.look });
-        if (!r.ok) ui.toast(r.error, 'bad');
+        const off = { t: 'unwear', slot: at.slot, look: at.look } as const;
+        const r = await s.act(off);
+        if (r.ok) clothSounds(b, off);
+        else ui.toast(r.error, 'bad');
         after();
       }));
     }
     if (!at || s.check({ t: 'wear', item: id }) === undefined) {
       actions.push(button('Wear', async () => {
-        const r = await s.act({ t: 'wear', item: id });
-        if (!r.ok) ui.toast(r.error, 'bad');
+        const on = { t: 'wear', item: id } as const;
+        const r = await s.act(on);
+        if (r.ok) clothSounds(b, on);
+        else ui.toast(r.error, 'bad');
         after();
       }));
     }
@@ -714,9 +732,9 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   if (item.tool) {
     const uses = item.tool.uses;
     const left = uses === undefined ? 'It lasts.' : `${uses - (shownOf(s).player.wear[id] ?? 0)} uses left.`;
-    const speedBonus = item.tool.tier > 1 ? ` (+${15 * (item.tool.tier - 1)}% gathering speed)` : '';
+    const pace = toolPace(b, shownOf(s), id);
     // the tier is in the head with the class; the check keeps a tool's tier the tier of its "tool"
-    facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}${speedBonus}. ${left}`);
+    facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}. ${pace ? `${pace}. ` : ''}${left}`);
   }
   // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
   if (s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
@@ -917,7 +935,7 @@ export function openShop(ui: UI, npcId: string): void {
           'div',
           { class: 'grow' },
           itemTitle(it?.rarity, it?.name ?? o.item),
-          h('div', { class: 'muted' }, itemBenefit(b, o.item)),
+          h('div', { class: 'muted' }, itemBenefit(b, st, o.item)),
           opens.length ? h('div', { class: 'muted', 'data-opens': '' }, `Opens: ${opens.join(', ')}`) : null,
           known ? h('div', { class: 'muted', 'data-known': '' }, 'You know this recipe.') : null,
         ),
@@ -1074,6 +1092,13 @@ export function confirmRestore(ui: UI, restoreId: string): void {
   const b = app.bundle;
   const r = b.restores[restoreId];
   if (!s || !r) return;
+  if (r.work) {
+    // a page with no work loop of its own (the 3D valley): one press takes one thing out of the way
+    void Promise.resolve(s.act({ t: 'restore', restore: restoreId, at: s.pos })).then((res) => {
+      if (!res.ok) ui.toast(res.error, 'bad');
+    });
+    return;
+  }
   if (r.inputs.length === 0) {
     // nothing to bring: it opens only as a quest's reward
     void say(ui, r.title, [restoreHint(b, shownOf(s), restoreId, s.tick)], []);
@@ -1502,6 +1527,7 @@ export function openSettings(ui: UI): void {
     perf, game, storage: settingsStorage(), root: document.documentElement,
     richFromUrl: new URLSearchParams(location.search).has('rich'),
     applyGraphics: (effective) => app.world?.applyGraphics?.(effective),
+    ...(app.controls.walkPace === undefined ? {} : { walk: { set: (pace) => app.controls.setWalkPace(pace), canCalm: () => app.controls.canCalm } }),
   });
   p.body.replaceChildren(settingsBody(apply, app.sound, p.close));
 }
@@ -1512,9 +1538,9 @@ function openControls(ui: UI): void {
     h(
       'table',
       { class: 'keys' },
-      CONTROLS.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
-    h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
+    h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );
 }
 

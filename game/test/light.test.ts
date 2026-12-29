@@ -265,7 +265,8 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
     const from = src.indexOf('private buildCasters(): void {');
     const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
-    expect(calls).toHaveLength(2);
+    // the kit's things, one of them lying on the ground (no person), and the figure
+    expect(calls).toHaveLength(3);
     for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
   });
 
@@ -737,11 +738,9 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
-  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
-    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
-    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
-    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
-    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
+  test('the painted mist quad takes that depth', () => {
+    const src = readFileSync(join(__dirname, '../src/painted-mist.ts'), 'utf8');
+    expect(src).toContain('setDepth(paintedFogDepth())');
   });
 });
 

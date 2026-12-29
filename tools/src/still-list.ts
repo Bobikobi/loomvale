@@ -1,5 +1,9 @@
 /** The list of scenes `pnpm stills` takes (painted-stills.ts), read and checked; pure, so `pnpm remote stills` refuses a bad list before a machine works for it. */
 import { eveningShows } from '../../game/src/evening';
+import { HOUSES, houseBlocked } from '../../game/src/room-house';
+
+/** Pictures a second of a film whose scene names no rate. */
+export const FILM_FPS = 12;
 
 export interface Still {
   name: string;
@@ -39,13 +43,20 @@ export interface Still {
   switches: string[];
   hold: string[];
   moving: boolean;
+  /** the picture is of the painted house of this character, she inside it: by the character's id, the cell of the house's walk map she stands on (room-house.ts), and the brightness of a strike's stroke, 0 (none) to 1 (the brightest). `at` is then her place on the doorstep */
+  inside?: { house: string; cell: [number, number]; strike: number };
+  /**
+   * A film beside the still, of the open land only and with `moving`: the game's loop stands still and each picture is one step of 1/fps s, so a slow machine films at the true pace (fps at least 10: parts of the game take no step over 100 ms).
+   * `seconds` of film at `fps` pictures a second (12 when left out), after `lead` seconds stepped and not filmed (5); `out`: the last wood of the scene's fires (`fire`, `hearths`) ends this many seconds into the film.
+   */
+  film?: { seconds: number; fps: number; lead: number; out?: number };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside', 'film'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -106,7 +117,26 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false } as Still;
+    const room = s.inside as { house?: unknown; cell?: unknown; strike?: unknown } | undefined;
+    const strike = room?.strike ?? 0;
+    if (room !== undefined && (!room || !ids([room.house]) || !tile(room.cell) || typeof strike !== 'number' || !(strike >= 0 && strike <= 1) || Object.keys(room).some((k) => !['house', 'cell', 'strike'].includes(k)))) throw bad('`inside` is { "house": "core/elder", "cell": [x, y], "strike": 0 to 1 }');
+    if (room) {
+      const house = Object.hasOwn(HOUSES, room.house as string) ? HOUSES[room.house as string] : undefined;
+      if (!house) throw bad(`no painted house belongs to ${String(room.house)} (${Object.keys(HOUSES).join(', ')})`);
+      const [cx, cy] = room.cell as [number, number];
+      if (cx >= house.cols || cy >= house.rows || houseBlocked(house).has(`${cx},${cy}`)) throw bad(`nobody can stand on the cell ${cx},${cy} of that house`);
+    }
+    const film = s.film as { seconds?: unknown; fps?: unknown; lead?: unknown; out?: unknown } | undefined;
+    const within = (v: unknown, from: number, to: number) => typeof v === 'number' && v >= from && v <= to;
+    const fps = film?.fps ?? FILM_FPS;
+    const lead = film?.lead ?? 5;
+    if (film !== undefined) {
+      if (!film || Object.keys(film).some((k) => !['seconds', 'fps', 'lead', 'out'].includes(k)) || !within(film.seconds, 1, 120) || !within(fps, 10, 30) || !within(lead, 0, 60) || (film.out !== undefined && !within(film.out, 0, 120))) throw bad('`film` is { "seconds": 1 to 120, "fps": 10 to 30, "lead": 0 to 60, "out": 0 to 120 }');
+      if (s.moving !== true || room !== undefined) throw bad('`film` is of the open land with `moving`: true');
+      if (film.out !== undefined && s.fire === undefined && hearths.length === 0) throw bad('`film.out` ends a fire of the scene: give `fire` or `hearths`');
+      if (film.out !== undefined && (film.out as number) >= (film.seconds as number)) throw bad('`film.out` is inside the film, before `film.seconds`');
+    }
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(room ? { inside: { ...room, strike } } : {}), ...(film ? { film: { ...film, fps, lead } } : {}) } as Still;
   });
 }
 

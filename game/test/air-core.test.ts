@@ -11,13 +11,23 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
 import { RAMPS } from '../src/light';
 
 const FULL = ambientOf({ motion: true, motionFull: true });
+
+describe('opacity across a life', () => {
+  test('keys are spread evenly and clamped at the ends', () => {
+    expect(air.across([1, 0.5, 0], 0)).toBe(1);
+    expect(air.across([1, 0.5, 0], 0.5)).toBe(0.5);
+    expect(air.across([1, 0.5, 0], 0.75)).toBe(0.25);
+    expect(air.across([1, 0.5, 0], 2)).toBe(0);
+    expect(air.across([0.4], 0.3)).toBe(0.4);
+  });
+});
 
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
@@ -31,7 +41,7 @@ describe('the kinds', () => {
 
   test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
     expect(DUST.glow.add).toBe(false);
-    // a firefly is 4.5 art px, dust 8 screen px (2.7): dust keeps a real margin under it, beside the other things that tell them apart
+    // a firefly is 4.5 art px, dust a single pixel: dust keeps a real margin under it, beside the other things that tell them apart
     expect(DUST.glow.across).toBeLessThanOrEqual(FLY.glow.across * 0.65);
     expect(DUST.glow.heart).toBeUndefined();
     expect(DUST.lit).toBe(false);
@@ -64,7 +74,7 @@ describe('the kinds', () => {
     expect([BUTTERFLY.cell[0], LEAF.cell[0]]).toEqual([9, 8]);
   });
 
-  test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, 8 screen px and under (the owner, 19.12: "fireflies by day")', () => {
+  test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, one canvas pixel, two at most (the owner, 19.12: "fireflies by day"; 28.12: "the smallest possible")', () => {
     // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
     const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
     const specs = Object.values(air).filter((v): v is AirSpec => typeof v === 'object' && v !== null && 'glow' in v && 'life' in v);
@@ -76,10 +86,11 @@ describe('the kinds', () => {
       expect(spec.glow.heart, spec.key).toBeUndefined();
       expect(spec.glow.rays, spec.key).toBeUndefined();
     }
+    expect(SPECK_PX).toBeLessThanOrEqual(2);
     for (const spec of [MOTE, HAZE_MOTE, DUST]) {
-      // a solid speck: the soft edge is under a third of its radius, about a screen px
-      expect(spec.glow.core, spec.key).toBeGreaterThanOrEqual(0.6);
-      expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(8.0001);
+      // a hard square, no soft round edge (painted-air.test.ts holds what is drawn)
+      expect(spec.glow.pixel, spec.key).toBe(true);
+      expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(SPECK_PX + 0.0001);
     }
     // and the night's glows are the only ones the engine takes for light: the firefly alone of the ambient kinds
     expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);

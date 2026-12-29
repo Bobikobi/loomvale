@@ -4,7 +4,7 @@
  * The river's tiles are squares of 64 art px and the drawn bank runs through them, and her soles are drawn 44 px under the point the tiles stop, so by the tiles alone she stood
  * up to 56 px out in the water. The lines are the walker's alone: the kernel's tiles, the fishing and the drinking stay as they are.
  *
- * Read from the field's alpha in `game/test/fixtures/valley-shore-alpha.json`: runs of the exporter's still-water field, the night water's (sha 7e4f58c8, a little wider than the one
+ * Read from the field's alpha in `game/test/fixtures/valley-shore-alpha.json`: runs of the exporter's still-water field, the night water's (sha dafc2589, a little wider than the one
  * before it, so it holds on both). Bring a new field's runs there and run this again when the field changes: `game/test/painted-shore.test.ts` fails until the lines agree with it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +35,30 @@ const LEAST = 100;
 type Point = [number, number];
 
 export const isShore = (line: Pick<BlockLine, 'kind'>): boolean => line.kind === 'water';
+
+/** The mask with every dry patch smaller than a tile that water closes in filled: reeds, a log, a stone. Nobody stands there, and left dry it cut the water beside it too thin for a line. */
+export function filled(wet: Uint8Array, w: number, h: number): Uint8Array {
+  const out = wet.slice();
+  const seen = wet.slice();
+  for (let k = 0; k < seen.length; k++) {
+    if (seen[k]) continue;
+    seen[k] = 1;
+    const patch = [k];
+    let rim = false;
+    for (let i = 0; i < patch.length; i++) {
+      const at = patch[i]!;
+      const x = at % w;
+      if (x === 0 || x === w - 1 || at < w || at >= w * (h - 1)) rim = true;
+      for (const n of [x > 0 ? at - 1 : -1, x + 1 < w ? at + 1 : -1, at - w, at + w]) {
+        if (n < 0 || n >= seen.length || seen[n]) continue;
+        seen[n] = 1;
+        patch.push(n);
+      }
+    }
+    if (!rim && patch.length < (64 / TEXEL) ** 2) for (const at of patch) out[at] = 1;
+  }
+  return out;
+}
 
 export function wetMask(alpha: WaterAlpha): Uint8Array {
   const wet = new Uint8Array(alpha.w * alpha.h);
@@ -70,7 +94,7 @@ function thin(pts: readonly Point[], by: number): Point[] {
 /** The outer outlines of the water, a foot's radius in from its edge (the land's rim is no edge), the largest first. */
 export function shoreOutlines(alpha: WaterAlpha): Point[][] {
   const { w, h } = alpha;
-  const wet = wetMask(alpha);
+  const wet = filled(wetMask(alpha), w, h);
   const at = (x: number, y: number): boolean => x < 0 || y < 0 || x >= w || y >= h || wet[y * w + x] === 1;
   const deep = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {

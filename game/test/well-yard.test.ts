@@ -15,10 +15,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
 const scene = read<{ cells: string[]; feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
 const blocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
-const YARD = ['well-ring', 'well-barrel', 'well-fence'];
+/** the rail is several lines, one for each piece it is drawn in */
+const inYard = (id: string): boolean => id === 'well-ring' || id === 'well-barrel' || id.startsWith('well-fence');
 const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...blockFeet({ ...blocks, lines })], 1, 1);
 const now = land(blocks.lines);
-const bare = land(blocks.lines.filter((l) => !YARD.includes(l.id)));
+const bare = land(blocks.lines.filter((l) => !inYard(l.id)));
 const open: Open = (x, y) => walkableCell(scene.cells[y - 1]?.[x - 1]);
 type P = [number, number];
 /** her body's point for soles drawn at scene px (x, y) */
