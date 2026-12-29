@@ -6,6 +6,7 @@ import { cardAt, dayOf, skyNumber, worldSky, type Bundle, type State } from '@ga
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
 import { airCard, calmWindAt, coldOf, fallsOf, FULL_RAIN, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
+import type { WindWeather } from './wind-field';
 import { wholeDay, type Fall } from './wet-core';
 
 const NO_FALLS: readonly Fall[] = [];
@@ -35,6 +36,7 @@ export class DayAir {
    * always was, never under that strength in a rain but where it passes through 0 to change side, and a storm's whole strength at its darkest.
    */
   windPush = 1;
+  readonly wind: WindWeather = { strength: 0, direction: 0, gustiness: 0 };
   private readonly rainWind: RainWind = { strength: 0, turn: 0 };
   /** today's and tomorrow's words and draws, kept for the day */
   private winds?: { day: number; sky: number | undefined; word: WeatherName | undefined; region: RegionCardDef | undefined; today: SkyDay; tomorrow: SkyDay; card: AirCard; ahead: readonly Spell[] };
@@ -115,6 +117,7 @@ export class DayAir {
   private readWind(s: UnderSky, day: number, moving: boolean): void {
     this.windStrength = 0;
     this.windPush = 1;
+    this.wind.strength = this.wind.direction = this.wind.gustiness = 0;
     const card = this.airOf(this.region);
     if (!card) return;
     const { sky } = s.state;
@@ -138,6 +141,9 @@ export class DayAir {
     const blown = Math.max(rain.strength, card['wind.storm'] * this.now.gloom);
     this.windStrength = Math.max(calmWindAt(card, kept.today, kept.tomorrow, at, length), blown);
     this.windPush = Math.max(1, blown) * (1 - 2 * rain.turn);
+    this.wind.strength = Math.max(1, blown);
+    this.wind.direction = card['wind.from'] + (Math.PI - 2 * card['wind.from']) * rain.turn;
+    this.wind.gustiness = card['wind.gust'];
   }
 
   private airOf(own: RegionCardDef | undefined): AirCard | undefined {

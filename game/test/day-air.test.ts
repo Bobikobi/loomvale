@@ -8,7 +8,6 @@ import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
 import { Session } from '../src/session';
-import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 let b: kernel.Bundle;
@@ -214,7 +213,7 @@ describe('the air over the player', () => {
     expect(left).toBeGreaterThan(15);
     expect(right).toBeGreaterThan(15);
     // a second moves it by less than the live wind may follow in that time
-    expect(worst).toBeLessThan(PUSH_RATE);
+    expect(worst).toBeLessThan(1);
     // held skies are drawn as they were, and a held storm at its darkest blows as hard as it sounds
     expect(day.read(under('rain', COAST), 'rain') && day.windPush).toBe(1);
     day.read(under('rain', COAST), 'rain', null, 1);

@@ -14,7 +14,7 @@ import type * as Phaser from 'phaser';
 
 import { CLOUD_ALPHA, CLOUD_DRIFT, CLOUD_INK } from './sky';
 import { LIFT, cloudDepth } from './painted-sun';
-import { WIND_NONE, type Wind } from './wind';
+import { FIGURE_ART } from './wind-field';
 
 /** Where the layer stands: over the ground (0.5) and its wall shade (0.53 is the next), under the walls (0.55) and everything that stands. */
 export const SHADE_DEPTH = 0.52;
@@ -38,7 +38,6 @@ const RIM = 0.1;
 /** `Phaser.Textures.FilterMode.LINEAR`, by its number: this module takes Phaser's types only, so a test can read its pixels. */
 const LINEAR = 0;
 /** Longest step of the clock the drift takes, ms: a stalled tab does not throw the sky across the land. */
-const MAX_STEP_MS = 100;
 
 const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 
@@ -111,16 +110,11 @@ export function shadeStrength(elev: number): number {
 /** World units a second the shade drifts at the engine's default front: the classic door's own drift. */
 const DRIFT = Math.hypot(CLOUD_DRIFT.x, CLOUD_DRIFT.y);
 
-/**
- * The patch's offset after `dtMs` of the clock on `wind`, in world units, kept inside one patch: the shade moves the way the wind goes
- * (x right, y down) at the classic drift scaled by the world's front speed against the default one and by how hard it blows, back the way it came under a push below 0. A wind of no speed leaves it where it is.
- */
-export function driftStep(at: readonly [number, number], wind: Pick<Wind, 'x' | 'y' | 'speed'> & { k?: number }, dtMs: number): [number, number] {
-  const len = Math.hypot(wind.x, wind.y);
-  const dt = Math.min(MAX_STEP_MS, Math.max(0, dtMs)) / 1000;
-  const k = len > 1e-9 ? (DRIFT * (wind.speed / WIND_NONE[2]) * (wind.k ?? 1) * dt) / len : 0;
+/** Accumulated drift wraps at the seam of the existing cloud tile. */
+export function driftStep(at: readonly [number, number], x: number, y: number): [number, number] {
+  const k = DRIFT / (2.5 * FIGURE_ART);
   const wrap = (v: number): number => ((v % SIDE) + SIDE) % SIDE;
-  return [wrap(at[0] + wind.x * k), wrap(at[1] + wind.y * k)];
+  return [wrap(at[0] + x * k), wrap(at[1] + y * k)];
 }
 
 export interface ShadeCell {
@@ -171,10 +165,12 @@ export class CloudShade {
     private readonly rect: { x: number; y: number; w: number; h: number },
     /** where the patch's corner lies before the wind has moved it, in world units */
     private off: [number, number] = [0, 0],
-  ) {}
+  ) { this.home = [...off]; }
 
   /** One frame: bake a little more of the patch while it is unbaked, then drift it on the wind and fade it with the sun. `elev` is the hour's sun height. */
-  step(dtMs: number, wind: Wind, elev: number): void {
+  private readonly home: [number, number];
+
+  step(drift: readonly [number, number], elev: number): void {
     const strength = shadeStrength(elev);
     this.strength = strength;
     // a second mount of the land finds the patch already in the texture manager
@@ -184,7 +180,7 @@ export class CloudShade {
       this.bake(1.5);
       return;
     }
-    this.off = driftStep(this.off, wind, dtMs);
+    this.off = driftStep(this.home, drift[0], drift[1]);
     const cells = strength > 0 && this.on ? shadeCells(this.rect, this.off) : [];
     for (let k = 0; k < Math.max(cells.length, this.images.length); k++) {
       const cell = cells[k];

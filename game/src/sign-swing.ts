@@ -1,5 +1,5 @@
 /** The hanging board's response to the shared wind, in seconds and radians. */
-import { leanSignalAt, type Wind } from './wind';
+import { windSample, type WindReader } from './wind-field';
 
 // OPEN proposals for the owner to judge on a clip.
 export const SIGN_SWING = {
@@ -37,8 +37,10 @@ export function signTuning(seed: number): SignTuning {
   };
 }
 
-export function signWind(x: number, y: number, time: number, wind: Wind, tuning: SignTuning): number {
-  return leanSignalAt(x, y, time - tuning.lag, wind);
+const sample = windSample();
+
+export function signWind(x: number, y: number, wind: WindReader): number {
+  return wind.at(x, y, sample).x;
 }
 
 /** A frame after a pause keeps its pose and starts a fresh crest history. */

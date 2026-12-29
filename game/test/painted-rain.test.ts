@@ -1,3 +1,4 @@
+import type { WindAt } from '../src/wind-field';
 /**
  * The painted page's rain on a scene (track #1307): a dry day makes nothing and costs nothing, a rain day draws its streaks from one texture and its marks from one, in the depth the
  * look asks, and the pool is reused.
@@ -89,12 +90,13 @@ function scene() {
   return { s, made, images };
 }
 
+const side = (x: number): WindAt => (_x, _y, out) => Object.assign(out, { x, y: 0, strength: Math.abs(x) });
 const VIEW = { x: 0, y: 0, width: 160, height: 90 };
 const kindAt = (x: number) => (x < 80 ? ('ring' as const) : ('drop' as const));
 
 function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0, lights: readonly RainLight[] = []) {
   let t = from;
-  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, gust: 0.61, darkness, lights });
+  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, wind: side(.61), windMean: 0, windSpan: 0, darkness, lights });
   return t;
 }
 
@@ -220,7 +222,7 @@ describe('a rain day', () => {
     let t = play(rain, 0, 2000, 1);
     const right = images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation;
     expect(right).toBeLessThan(0);
-    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, gust: 0.61, darkness: 0, lights: [] });
+    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, wind: side(-.61), windMean: 0, windSpan: 0, darkness: 0, lights: [] });
     expect(images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation).toBeGreaterThan(0);
   });
 
@@ -263,7 +265,7 @@ describe('the mends of the 1:1 read (19.12)', () => {
     const seen = new Set<number>();
     let t = 0;
     for (; t < 10_000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      rain.step({ time: t, view: VIEW, rain: 1, wind: side(.61), windMean: 0, windSpan: 0, darkness: 0, lights: [] });
       for (const i of images) if (i.key === MARKS_KEY && i.visible && i.x < 80) seen.add(i.frame);
     }
     const crown = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'spray');
@@ -294,7 +296,7 @@ describe('the mends of the 1:1 read (19.12)', () => {
     const rain = new PaintedRain(s as never, (x) => (x < 80 ? 'ring' : 'ripple'), () => false);
     const seen = new Map<string, Set<number>>();
     for (let t = 0; t < 8000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      rain.step({ time: t, view: VIEW, rain: 1, wind: side(.61), windMean: 0, windSpan: 0, darkness: 0, lights: [] });
       for (const i of images) {
         if (i.key !== MARKS_KEY || !i.visible) continue;
         const kind = MARK_FRAMES[i.frame]!.shape.t;
@@ -364,7 +366,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
     const up: number[] = [];
     let t = 0;
     for (; t < 6000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      rain.step({ time: t, view: VIEW, rain: 1, wind: side(.61), windMean: 0, windSpan: 0, darkness: 0, lights: [] });
       up.push(rain.wet);
     }
     for (let i = 1; i < up.length; i++) expect(up[i]!).toBeGreaterThanOrEqual(up[i - 1]!);
@@ -372,7 +374,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
     expect(up.at(-1)).toBeCloseTo(1, 2);
     const down: number[] = [];
     for (const end = t + 6000; t < end; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 0, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      rain.step({ time: t, view: VIEW, rain: 0, wind: side(.61), windMean: 0, windSpan: 0, darkness: 0, lights: [] });
       down.push(rain.wet);
     }
     for (let i = 1; i < down.length; i++) expect(down[i]!).toBeLessThanOrEqual(down[i - 1]!);
@@ -438,7 +440,7 @@ describe('the scale of the rain', () => {
       const seen = { spray: [0, 0], damp: [0, 0], ring: [0, 0], leaf: [0, 0] };
       const field = new PaintedRain(s as never, () => 'ring', () => false, undefined, () => steps);
       for (let t = 0; t < 9000; t += 16) {
-        field.step({ time: t, view: VIEW, rain, windX: 0.97, gust: 0.61, darkness: 1, lights: [] });
+        field.step({ time: t, view: VIEW, rain, wind: side(.61), windMean: 0, windSpan: 0, darkness: 1, lights: [] });
         if (t > 6000) for (const i of images) {
           if (i.key !== MARKS_KEY || !i.visible) continue;
           const of = seen[MARK_FRAMES[i.frame]!.shape.t];

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
 import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
 import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf } from '../src/painted-table';
-import { DEFAULT_WIND } from '../src/wind';
 
 const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
 const shownAt = (minute: number) => {
@@ -131,7 +130,7 @@ describe('the valley\'s mist (public #1307)', () => {
   });
 
   it('without its kept fields, reads the noise nine times and the heights once', () => {
-    const src = mistShader(DEFAULT_WIND, 256, false);
+    const src = mistShader(256, false);
     expect(src.match(/= noiseN\(/g)).toHaveLength(9);
     expect(src.match(/texture2D\(/g)).toHaveLength(2);
     for (const gone of ['uMask', 'uWall', 'uPlate']) expect(src).not.toContain(gone);
