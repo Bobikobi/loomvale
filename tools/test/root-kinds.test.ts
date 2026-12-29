@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 import { runCheck } from '../src/check';
-import { DOMED_CROWNS, NORMALS, normalSheet, reliefOf, rootKindSheet, waitsWithItsTree } from '../src/kit/normals';
+import { DOMED_CROWNS, NORMALS, ROOT_MARK, fileHash, leafMark, normalSheet, reliefOf, rootKindSheet, waitsWithItsTree } from '../src/kit/normals';
 import { crownDiffers, ROOT_KINDS, ROOT_KIT, rootKindProblem } from '../src/kit/root-kinds';
 import { CONTENT_DIR } from '../src/load';
 import { readPng } from '../src/pngcache';
@@ -31,6 +31,11 @@ describe('a root kind is its first drawing, crown and trunk', () => {
     expect(rootKindProblem(name, oak, painted(kind, 64, kind.height - roots))).toBeUndefined();
     // another tree altogether
     expect(rootKindProblem(name, oak, at('props/dead_tree'))).toContain('props/tree_oak');
+  });
+
+  test('its row in the light maps\' lock changes with its tree\'s picture, whose light it holds', () => {
+    const file = (name: string) => join(CONTENT_DIR, 'kit', 'core', `${name}.png`);
+    for (const [name, { first }] of Object.entries(ROOT_KINDS).filter(([, r]) => DOMED_CROWNS.has(ROOT_KIT + r.first))) expect(leafMark(ROOT_KIT + name, file(name)), name).toBe(`${ROOT_MARK}+${fileHash(file(first))}`);
   });
 
   test('it is lit as its tree while the tree waits for its light, and leaves the wait together with it', () => {

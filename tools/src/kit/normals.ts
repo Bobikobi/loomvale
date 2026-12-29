@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { ROOT_KINDS, ROOT_KIT, rootKindProblem } from './root-kinds';
 
@@ -47,6 +48,7 @@ export function reliefOf(key: string, pic: PNG): Relief {
   return isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
+const firstFile = (name: string): string => fileURLToPath(new URL(`../../../content/kit/core/${name}.png`, import.meta.url));
 /** The pictures of the trees that root kinds belong to, each read once. */
 const firsts = new Map<string, PNG>();
 /**
@@ -58,7 +60,7 @@ export function waitsWithItsTree(key: string, pic: PNG, waiting: ReadonlySet<str
   const rule = ROOT_KINDS[name];
   if (!rule || !waiting.has(ROOT_KIT + rule.first)) return false;
   let first = firsts.get(rule.first);
-  if (!first) firsts.set(rule.first, first = PNG.sync.read(readFileSync(new URL(`../../../content/kit/core/${rule.first}.png`, import.meta.url))));
+  if (!first) firsts.set(rule.first, first = PNG.sync.read(readFileSync(firstFile(rule.first))));
   return rootKindProblem(name, first, pic) === undefined;
 }
 
@@ -524,7 +526,8 @@ export function mapHash(spriteAbs: string, partnerAbs?: string): string {
 export function leafMark(key: string, spriteAbs: string): string {
   if (!key.includes(':props/')) return '';
   const pic = PNG.sync.read(readFileSync(spriteAbs));
-  return waitsWithItsTree(key, pic) ? ROOT_MARK : reliefOf(key, pic).flat ? LEAF_MARK : '';
+  // a root kind's map holds its tree's own light above the roots, so its row changes with the tree's picture too
+  return waitsWithItsTree(key, pic) ? `${ROOT_MARK}+${fileHash(firstFile(ROOT_KINDS[key.slice(ROOT_KIT.length)]!.first))}` : reliefOf(key, pic).flat ? LEAF_MARK : '';
 }
 
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {

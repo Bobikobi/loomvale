@@ -4607,7 +4607,7 @@ export class PaintedMount {
     const v = w.cameras.main.worldView;
     const at = this.herSpot();
     // a stump that waits only for its ground does not hold the ones behind it
-    const stumps = new Set(this.stumps);
+    let stumps = this.stumps;
     for (;;) {
       const next = nextCopy({ standing: this.uncoloured, stumps, felling, view: { l: v.x, t: v.y, r: v.right, b: v.bottom }, x: at.x, y: at.y, beat });
       if (!next) break;
@@ -4616,6 +4616,7 @@ export class PaintedMount {
         break;
       }
       if (this.copyStump(next.of)) break;
+      if (stumps === this.stumps) stumps = new Set(this.stumps);
       stumps.delete(next.of);
     }
     if (beat) this.copyAt = now;

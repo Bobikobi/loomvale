@@ -321,7 +321,7 @@ export class PaintedBlades {
     if (fresh && !mayBake) return false;
     if (fresh) this.makeSeat(world, key, m);
     // an oak that is felled, or grown again, stands in another drawing: the shade of the one before goes
-    had?.destroy();
+    if (had) this.dropSeat(had);
     const h = m.h + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     // a tree's seat shows only while the tree stands in that drawing: the sapling that follows a stump has none
@@ -329,6 +329,12 @@ export class PaintedBlades {
     world.noCast.add(im);
     this.seats.set(o, im);
     return fresh;
+  }
+
+  /** A shade that goes leaves the scene's list of what casts nothing too, or every felling would keep one more picture there. */
+  private dropSeat(im: Phaser.GameObjects.Image): void {
+    this.world?.noCast.delete(im);
+    im.destroy();
   }
 
   /** Whether a thing has its shade. */
@@ -770,7 +776,7 @@ export class PaintedBlades {
         im.setVisible(this.on && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
         continue;
       }
-      im.destroy();
+      this.dropSeat(im);
       this.seats.delete(a);
     }
     for (const [a, set] of this.logBlades) {

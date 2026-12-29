@@ -55,14 +55,21 @@ export interface Line<W extends Waits> {
  * under the axe, so the felling's frame finds it made; and on the beat the nearest standing tree, then the nearest stump.
  */
 export function nextCopy<W extends Waits>(q: Line<W>): { of: W; stump: boolean; need: boolean } | undefined {
-  const standing = [...q.standing];
-  const seen = nearest(standing.filter((w) => meets(w.box, q.view)), q.x, q.y);
+  // one walk over the trees that wait, with nothing made: this is asked every frame while any of them does
+  let seen: W | undefined;
+  let soon: W | undefined;
+  let next: W | undefined;
+  let [toSeen, toSoon, toNext] = [Infinity, Infinity, Infinity];
+  for (const w of q.standing) {
+    const d = (w.x - q.x) ** 2 + (w.y - q.y) ** 2;
+    if (d < toNext) [next, toNext] = [w, d];
+    if (d < toSoon && meets(w.box, q.view, SOON)) [soon, toSoon] = [w, d];
+    if (d < toSeen && meets(w.box, q.view)) [seen, toSeen] = [w, d];
+  }
   if (seen) return { of: seen, stump: false, need: true };
-  const soon = nearest(standing.filter((w) => meets(w.box, q.view, SOON)), q.x, q.y);
   if (soon) return { of: soon, stump: false, need: false };
   if (q.felling !== undefined) for (const w of q.stumps) if (w.id === q.felling) return { of: w, stump: true, need: false };
   if (!q.beat) return undefined;
-  const next = nearest(standing, q.x, q.y);
   if (next) return { of: next, stump: false, need: false };
   const stump = nearest(q.stumps, q.x, q.y);
   return stump && { of: stump, stump: true, need: false };
