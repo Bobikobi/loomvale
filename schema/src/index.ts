@@ -1877,6 +1877,22 @@ export const ParamsBody = Type.Object(
       ...Bounded,
       description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
     }),
+    tool_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'What a tool the work asks for adds to its speed, in permille, by the tool\'s tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).',
+      }),
+    ),
+    helper_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.',
+      }),
+    ),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
@@ -2260,7 +2276,7 @@ export const ClipBody = Type.Object(
       Int(
         12,
         32,
-        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+        'The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),

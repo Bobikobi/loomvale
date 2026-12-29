@@ -20,6 +20,8 @@ import {
   LEAN,
   NE,
   ORIGIN,
+  PLACED,
+  STANDS_KIT,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
@@ -116,6 +118,8 @@ export interface BladesHost {
   meadow(x: number, y: number): boolean;
   /** how much of the sun a shadow takes at a scene px, 0 (full sun) to 1 */
   shade(x: number, y: number): number;
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1 */
+  wet?(x: number, y: number): number;
   /** the wind now */
   wind(): Wind;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
@@ -165,7 +169,6 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -176,8 +179,6 @@ function grassHeightAt(ax: number, ay: number): number {
   return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
-const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
@@ -499,7 +500,7 @@ export class PaintedBlades {
     spr.name = 'blade';
     world.noCast.add(spr);
     const shade = this.host.shade(spec.ax, spec.ay);
-    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    const v = this.grey(shade, spec.ax, spec.ay);
     spr.setTint((v << 16) | (v << 8) | v);
     return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
   }
@@ -749,9 +750,12 @@ export class PaintedBlades {
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const lying = this.lying(a);
+      // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
+      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
-      if (this.lying(a)) {
+      if (lying) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
@@ -848,13 +852,18 @@ export class PaintedBlades {
     return t;
   }
 
+  /** A blade's grey (0 to 255) under this much shadow, on ground as wet as it is at a scene px. */
+  private grey(shade: number, x: number, y: number): number {
+    return Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)) * (1 - (this.host.wet?.(x, y) ?? 0)));
+  }
+
   /** How much of the sun is on each blade's foot: from the engine's shadows, twice a second at most. */
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
     for (const b of [...this.live, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
-      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
+      const k = this.grey(b.shade, b.fx, b.fy);
       b.spr.setTint((k << 16) | (k << 8) | k);
     }
   }

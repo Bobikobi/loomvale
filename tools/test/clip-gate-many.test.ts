@@ -1,5 +1,5 @@
 /**
- * The two lines that let a front walk past 30 drawings a second. The sheets under fixtures/clip-many are real ones with every cell's pixels put in one other order, the same in all cells
+ * The two lines that let a front walk, and a slow walk from the side, past 30 drawings a second. The sheets under fixtures/clip-many are real ones with every cell's pixels put in one other order, the same in all cells
  * (a drawing nobody picked is not published): what changes from drawing to drawing, and by how much, reads exactly as on the sheet itself.
  */
 import { createHash } from 'node:crypto';
@@ -18,6 +18,9 @@ const FIXTURES = join(import.meta.dirname, 'fixtures/clip-many');
 const sheet = (name: string): { sheet: Buffer; joints: string } => ({ sheet: readFileSync(join(FIXTURES, `${name}.png`)), joints: readFileSync(join(FIXTURES, `${name}.joints.json`), 'utf8') });
 const dropped = sheet('one-frame-drop');
 const close = sheet('close-drawings');
+const side = sheet('side-close-drawings');
+/** A side sheet of 22 drawings cut from a video and refused (December 2026): her hair and trunk drop out for one drawing at a time. It has no joints file. */
+const flashes = readFileSync(join(FIXTURES, 'side-head-flashes.png'));
 const arm = JSON.parse(readFileSync(join(FIXTURES, 'arm-join.json'), 'utf8')) as { joined_from_two: JointCell[]; one_arm: JointCell[] };
 
 /** Her slow walk from the front, 28 drawings a round, one a frame of the screen. */
@@ -35,6 +38,12 @@ describe('drawing-blink', () => {
 
   test('passes the same walk with that drop mended', () => {
     expect(readBlink(PNG.sync.read(close.sheet)).worst).toBeCloseTo(0.048, 3);
+  });
+
+  test('seen from the side: refuses the sheet whose head flashes out, passes her walk of close drawings', () => {
+    expect(readBlink(PNG.sync.read(flashes)).worst).toBeCloseTo(0.171, 3);
+    expect(readBlink(PNG.sync.read(side.sheet)).worst).toBeCloseTo(0.055, 3);
+    expect(readStepChange((JSON.parse(side.joints) as { cells: JointCell[] }).cells).worst).toBeCloseTo(2.3, 1);
   });
 
   test('sees a shade that switches on for one drawing, over the join too, and not one that stays', () => {
@@ -128,7 +137,15 @@ describe('poses-per-second over 30', () => {
     expect(failed(walk({ cycle_ms: 400 }), close)).toEqual(['poses-per-second']);
   });
 
-  test.each([['side'], ['back'], [undefined]])('seen from the %s it stays at 30', (view) => {
+  test('a slow walk from the side is held to the same two lines', () => {
+    expect(failed(walk({ view: 'side' }), side)).toEqual([]);
+    expect(rate(walk({ view: 'side' }), side)).toHaveLength(3);
+    expect(failed(walk({ view: 'side', poses: 22 }), { ...side, sheet: flashes })).toEqual(['poses-per-second', 'drawing-blink', 'step-change']);
+    expect(failed(walk({ view: 'side', body: 'figure-walk' }), side)).toEqual(['poses-per-second']);
+    expect(failed(walk({ view: 'side' }))).toEqual(['poses-per-second', 'drawing-blink', 'step-change']);
+  });
+
+  test.each([['back'], [undefined]])('seen from the %s it stays at 30', (view) => {
     expect(rate(walk({ view } as Partial<ClipMeta>), close).map((c) => [c.id, c.pass, c.bar])).toEqual([['poses-per-second', false, 'at most 30']]);
   });
 
@@ -141,17 +158,20 @@ describe('poses-per-second over 30', () => {
 describe('hold_ms in the kit', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hold-'));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
-  for (const name of ['one-frame-drop', 'close-drawings']) for (const end of ['.png', '.joints.json']) copyFileSync(join(FIXTURES, name + end), join(dir, name + end));
+  for (const name of ['one-frame-drop', 'close-drawings', 'side-close-drawings']) for (const end of ['.png', '.joints.json']) copyFileSync(join(FIXTURES, name + end), join(dir, name + end));
   copyFileSync(join(FIXTURES, 'close-drawings.png'), join(dir, 'alone.png'));
   const problem = (file: string, clip: { view?: string; verb?: string; hold_ms?: number; travel_mpx?: number } = {}) =>
     shortHoldProblem({ w: 128, h: 128, frames: 28, clip: { view: 'front', verb: 'slow_walk', hold_ms: 12, travel_mpx: 2064, ...clip } }, join(dir, file));
 
-  test('only a front walk whose drawings hold both numbers may name one', () => {
+  test('only a front walk or a side slow walk whose drawings hold both numbers may name one', () => {
     expect(jointsFileOf('chars/a.png')).toBe('chars/a.joints.json');
     expect(problem('close-drawings.png')).toBeUndefined();
     expect(problem('one-frame-drop.png')).toMatch(/drawing-blink/);
     expect(problem('alone.png')).toMatch(/no --joints/);
-    expect(problem('close-drawings.png', { view: 'left' })).toMatch(/only a front walk/);
+    expect(problem('side-close-drawings.png', { view: 'left' })).toBeUndefined();
+    expect(problem('side-close-drawings.png', { view: 'left', verb: 'jog' })).toMatch(/only a front walk/);
+    expect(problem('one-frame-drop.png', { view: 'left' })).toMatch(/drawing-blink/);
+    expect(problem('close-drawings.png', { view: 'back' })).toMatch(/only a front walk/);
     expect(problem('close-drawings.png', { verb: 'run' })).toMatch(/only a front walk/);
     expect(problem('close-drawings.png', { travel_mpx: 1500 })).toMatch(/82.1 drawings a second/);
     expect(problem('close-drawings.png', { travel_mpx: undefined })).toMatch(/no travel_mpx/);

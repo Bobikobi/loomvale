@@ -58,16 +58,24 @@ import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
+import { regionOf } from '@game/kernel';
+import { WetTargets } from './painted-wet-ground';
+import { LOOK, PaintedWet, WET_KIT, WET_PIECES, WET_PROGRAM, wetPiece, type WetBody, type WetUnit } from './painted-wet';
+import { wholeDay, type Fall } from './wet-core';
+import type { MirrorPiece } from './painted-puddle';
+import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
 import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
 import { chimneyAir, smokeChimney, WIND_DRIFT, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
+import { BASE_FRAME, walkLookSheet } from './figure-base';
 import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
+import { standingFrame } from './work';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
-import type { Bundle, MapDef } from '@game/kernel';
+import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, blowInto, easeWind, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
@@ -102,7 +110,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
-import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
+import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, groundAt, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -141,6 +149,8 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
+/** art px round a puddles' mirror box in which a piece is looked at closer: its picture at rest may stand a little off its own box */
+const MIRROR_NEAR = 32;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
@@ -327,10 +337,12 @@ export interface PaintedScene {
 }
 
 interface WorldShape extends Phaser.Scene {
+  /** the drawing she stands in the way she faces, undefined for a look without one or before it is here (world.ts) */
+  restStand(s: unknown): { key: string } | undefined;
   /** the rows whose grade the frame goes through now, the day's own evening's (world.ts); absent until it has chosen them */
   readonly gradedRows?: readonly GradedRow[];
   player: Phaser.GameObjects.Sprite;
-  body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
+  body: { x: number; y: number; walked: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
   /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
   roomDoorTiles?(): readonly (readonly [number, number])[];
@@ -373,6 +385,11 @@ interface WorldShape extends Phaser.Scene {
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
+  /** the clock and a day's rain strength, for the wet ground (world.ts) */
+  rainTick(): number;
+  rainOn(day: number, x: number, y: number): readonly Fall[] | undefined;
+  /** the game's own numbers: the day's length */
+  readonly b: Bundle;
   /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
   hearRain(level: number, strength?: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
@@ -466,6 +483,8 @@ const SHADE_SWAY = 0.6;
 
 export { gust, leanNow, leanSignal };
 
+/** how often, ms, the grass may be lit anew by the wet ground under it */
+const WET_GRASS_MS = 8000;
 const packRgb = (c: readonly number[]): number =>
   (Math.round(Math.min(1, Math.max(0, c[0]!)) * 255) << 16) | (Math.round(Math.min(1, Math.max(0, c[1]!)) * 255) << 8) | Math.round(Math.min(1, Math.max(0, c[2]!)) * 255);
 
@@ -1676,12 +1695,19 @@ export class PaintedMount {
       ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && (this.world.textures.exists(layerKey(u, 'walls')) || !u.layers.some((l) => l.name === 'walls')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
       ground: (x, y, w, h) => drawnOver('ground', x, y, w, h),
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
+      wet: (sx, sy) => this.bladeWetOf(sx, sy),
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
+      wetVersion: () => this.wetGrass,
       wind: () => this.wind,
       wave: this.grassWave,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
     });
+  }
+
+  /** the share of its light wet ground takes from a blade that grows there: the wet ground's own (painted-wet.ts) */
+  private bladeWetOf(sx: number, sy: number): number {
+    return this.wet ? LOOK.dark * this.wet.darkAt(sx, sy) : 0;
   }
 
   /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
@@ -1813,10 +1839,13 @@ export class PaintedMount {
   /** the scale of the drawn figure against the height the window and halo were tuned at (1 until the sheet is read), read once from the idle sheet facing down */
   private lastDelta = 16;
   private figK = 0;
-  /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
+  /** her silhouette sampled every SEE_SAMPLE art px (the drawing she stands in, readBody): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
   /** the highest of them */
   private figTop = 0;
+  /** the points of each drawing read, by its sheet, and the facing and sheet they were last asked for */
+  private readonly bodies = new Map<string, [number, number][]>();
+  private readonly bodyFor = { sheet: '', facing: '' };
   /** the sheet she plays and how tall it draws her against them (figShare) */
   private shareOf = { key: '', k: 1 };
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
@@ -1976,6 +2005,14 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
+    this.wet = undefined;
+    this.wetTargets = undefined;
+    this.wetStones = undefined;
+    this.wetKit.clear();
+    this.cutsKept.clear();
+    this.wetSeen = -1;
+    this.wetGrassSeen = 0;
+    this.wetGrassAt = -Infinity;
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
@@ -1987,6 +2024,7 @@ export class PaintedMount {
     w.events.on('addedtoscene', (obj: unknown) => {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
       if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+      if (this.wetOn && WET_KIT.test(key)) this.wetLies(obj as Phaser.GameObjects.Image);
     });
     if (rowsHeld) {
       const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
@@ -2026,7 +2064,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[], tool: () => w.heldTool }, this.masks);
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wet: (sx, sy) => this.bladeWetOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[], tool: () => w.heldTool }, this.masks);
       this.blades.build(w, x, y);
       if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }
@@ -2585,6 +2623,7 @@ export class PaintedMount {
   landingAt(x: number, y: number): import('./rain').Landing | undefined {
     if (!this.ground && !this.waterMask) return undefined;
     const [ox, oy] = this.origin;
+    if (this.wet?.pooled((x - ox) * ART, (y - oy) * ART)) return 'ripple';
     return kindAt(this.ground, this.waterMask, (x - ox) * ART, (y - oy) * ART);
   }
 
@@ -2684,6 +2723,11 @@ export class PaintedMount {
   /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
   pieceIsRooted(i: number): boolean {
     return ROOTED.has(this.spriteObj[i]?.kind ?? '');
+  }
+
+  /** Grass, a tuft, a fern, a plant or a flower: the night's light lays none on it (pieceCasters). */
+  pieceIsGroundCover(i: number): boolean {
+    return GROUND_COVER.has(this.spriteObj[i]?.kind ?? '');
   }
 
   pieceIsLamp(i: number): boolean {
@@ -3680,7 +3724,7 @@ export class PaintedMount {
     let want = 0;
     if (this.seeThrough && this.hasAlpha()) {
       const [ox, oy] = this.origin;
-      this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
+      this.readBody(this.world.player);
       const up = this.figShare(this.world.player);
       let n = 0;
       for (let k = 0; k < this.figPts.length; k++) {
@@ -4968,6 +5012,7 @@ export class PaintedMount {
       o.setLighting(true);
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
+      if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
@@ -5580,7 +5625,11 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (spr) {
-        const rgb = packRgb((LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v));
+        const own = (LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v);
+        const stone = this.wetStones?.get(i);
+        if (stone) stone.dry = own;
+        const wet = stone && wetPiece(stone.dark);
+        const rgb = packRgb(wet ? own.map((c, k) => c * wet[k]!) : own);
         spr.setTint(rgb);
         // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
         this.meshes.get(spr)?.setTint(rgb);
@@ -5612,8 +5661,7 @@ export class PaintedMount {
     this.woods?.crownsStand();
     // the figure's size and silhouette are the race's: read again for the session's race
     this.figK = 0;
-    this.figPts.length = 0;
-    this.shareOf = { key: '', k: 1 };
+    this.bodyFor.sheet = '';
     if (!this.link && !this.baseMode) {
       const start = this.firstFree();
       const at: [number, number] = [this.x0 + start[0], this.y0 + start[1]];
@@ -5891,6 +5939,192 @@ export class PaintedMount {
   stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
+    if (this.wetOn) this.stepWet(time);
+  }
+
+  /** the wet ground (`?wet=1`, painted-wet.ts) */
+  wetOn = false;
+  private wet?: PaintedWet;
+  /** what the wet ground draws into, made with the first lit frame and kept to the land's end */
+  private wetTargets?: WetTargets;
+  private wetForce?: { tick: number; strength: (day: number) => number };
+
+  /** A picture rig's own clock and days of rain for the wet ground; undefined gives it back the game's. */
+  forceWet(force: PaintedMount['wetForce']): void {
+    this.wetForce = force;
+    this.wetSeen = -1;
+    this.wetGrassAt = -Infinity;
+    this.wet?.destroy();
+    this.wet = undefined;
+  }
+
+  /** a picture rig's held moment of a step (painted-wet.ts `pose`), `wetpose=` in the address */
+  wetPose?: number;
+
+  /** the loose stones and fallen wood of the land by scene number, with their tint on dry ground and how dark the ground is under each; none before the first wet frame */
+  private wetStones?: Map<number, { dry: readonly number[]; dark: number }>;
+  /** the game's own things that lie on the ground (WET_KIT), and how dark the ground is under each */
+  private readonly wetKit = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, number>();
+  private wetSeen = -1;
+  /** counts each time the grass is to be lit anew by the wet under it, with the field's revision and the time of the last */
+  private wetGrass = 0;
+  private wetGrassSeen = 0;
+  private wetGrassAt = -Infinity;
+
+  /** A thing of the game's lies on the ground from now on: it is looked at in the next frame, so a stone set down in the rain is wet at once. */
+  private wetLies(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    if (!this.wetKit.has(o)) {
+      this.wetKit.set(o, 0);
+      o.once(Phaser.GameObjects.Events.DESTROY, () => this.wetKit.delete(o));
+    }
+    this.wetSeen = -1;
+  }
+
+  /** What lies on the ground is as wet as the ground at its foot. Looked at when a patch changed, at most twice a second, and tinted again only where it did. */
+  private wetPiecesTint(time = 0): void {
+    const revision = this.wet!.revision;
+    // the grass is lit anew a patch a frame (painted-threads.ts `shade`), so it is asked for seldom: the ground under it moves less than a fiftieth in that time
+    if (revision !== this.wetGrassSeen && time - this.wetGrassAt > WET_GRASS_MS) {
+      this.wetGrassSeen = revision;
+      this.wetGrassAt = time;
+      this.wetGrass++;
+    }
+    if (revision === this.wetSeen || (!revision && !this.wetStones)) return;
+    this.wetSeen = revision;
+    this.wetStones ??= new Map(this.scene.objects.flatMap((o, i) => (WET_PIECES.has(o.kind) && this.sprites[i] ? [[i, { dry: [16, 8, 0].map((k) => ((this.sprites[i]!.tintTopLeft >> k) & 255) / 255), dark: 0 }] as const] : [])));
+    // steps a tint can show
+    const under = (x: number, y: number): number => Math.round(this.wet!.darkAt(x, y) * 32) / 32;
+    const [ox, oy] = this.origin;
+    for (const [o, was] of this.wetKit) {
+      const dark = under((o.x - ox) * ART, (o.y + (1 - o.originY) * o.displayHeight - oy) * ART);
+      if (dark === was) continue;
+      this.wetKit.set(o, dark);
+      o.setTint(packRgb(wetPiece(dark)));
+    }
+    for (const [i, stone] of this.wetStones) {
+      const o = this.scene.objects[i]!;
+      const dark = under(o.fx, o.fy);
+      if (dark === stone.dark) continue;
+      stone.dark = dark;
+      const wet = wetPiece(dark);
+      this.sprites[i]!.setTint(packRgb(stone.dry.map((c, k) => c * wet[k]!)));
+    }
+  }
+
+  private stepWet(time: number): void {
+    const w = this.world;
+    const l = this.lit;
+    if (!this.ground || !l) return this.wet?.hide();
+    const [ox, oy] = this.origin;
+    const tile = (art: number, from: number): number => Math.floor((from + art / ART) / T);
+    this.wet ??= new PaintedWet(
+      w,
+      this.origin,
+      w.b.params.day_length_ms,
+      (day, x, y) => (this.wetForce ? wholeDay(this.wetForce.strength(day), w.b.params.day_length_ms) : undefined) ?? w.rainOn(day, tile(x, ox), tile(y, oy)),
+      w.noCast,
+      (this.wetTargets ??= new WetTargets(w, this.tiles ? Math.max(...this.tiles.units.map((u) => u.w)) : this.scene.width, WET_PROGRAM)),
+    );
+    this.wet.pose = this.wetPose;
+    const land = {
+      seed: this.houseSeed(),
+      width: this.scene.width,
+      height: this.scene.height,
+      ground: this.ground,
+      cover: this.coverM,
+      scene: this.scene.id,
+      regionAt: (x: number, y: number) => regionOf(w.b, tile(x, ox), tile(y, oy)),
+    };
+    const tick = this.wetForce?.tick ?? w.rainTick();
+    // indoors the day's rain is still noted: a server's game could not ask for it later
+    if (w.room) {
+      this.wet.note(land, tick);
+      return this.wet.hide();
+    }
+    const v = w.cameras.main.worldView;
+    const view = { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART };
+    let all: WetUnit[] | undefined;
+    const loaded = () =>
+      (all ??= (this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }])
+        .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
+        // a ground picture still laid by bands is there under its name, and empty where they have not come
+        .filter((u) => w.textures.exists(u.key) && !this.bandJobs.has(u.key)));
+    const units = () => loaded().filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y);
+    const still = this.tiles?.still;
+    const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height, mask: this.waterMask } : undefined;
+    const p = w.player;
+    const f = p.frame;
+    const [fx, sole] = this.drawnSole(p);
+    const [kx, ky] = [Math.abs(p.scaleX) * ART, Math.abs(p.scaleY) * ART];
+    const left = p.flipX ? f.realWidth - f.x - f.cutWidth : f.x;
+    const originX = p.flipX ? 1 - p.originX : p.originX;
+    const her: WetBody | undefined =
+      p.visible && !this.world.falling
+        ? {
+            sprite: p,
+            x: (fx - ox) * ART,
+            sole: Math.round((sole - oy) * ART),
+            ground: [w.body.x - ox * ART, w.body.y + ART_PX / 2 - oy * ART + feetBelow(p) * ART],
+            box: [(p.x - ox) * ART + (left - f.realWidth * originX) * kx, (p.y - oy) * ART + (f.y - f.realHeight * p.originY) * ky, f.cutWidth * kx, f.cutHeight * ky],
+            walked: w.body.walked,
+            stride: ART_PX,
+          }
+        : undefined;
+    const drops = (): readonly number[] => {
+      const all = this.rain?.ripples(time, this.wetDrops) ?? this.wetDrops;
+      let n = 0;
+      // a frame shows RINGS rings at most, so no more drops than that are asked where they fell
+      for (let i = 0; i < all.length && n < RINGS * 4; i += 4) {
+        const [x, y] = [(all[i]! - ox) * ART, (all[i + 1]! - oy) * ART];
+        if (!this.wet!.pooled(x, y)) continue;
+        all[n] = x;
+        all[n + 1] = y;
+        all[n + 2] = all[i + 2]!;
+        all[n + 3] = all[i + 3]!;
+        n += 4;
+      }
+      all.length = n;
+      return all;
+    };
+    this.wet.step(land, { tick, view, units, loaded, walking: this.walking(), light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
+    this.wetPiecesTint(time);
+  }
+
+  private readonly wetDrops: number[] = [];
+
+  /** a piece's parts by the rows they stand on, for the puddles' mirror, by picture; worked out once */
+  private readonly cutsKept = new Map<number, readonly MirrorCut[] | undefined>();
+  private mirrorCutsOf(pic: number, st: PieceStand, w: number, h: number, foot: number): readonly MirrorCut[] | undefined {
+    if (!this.cutsKept.has(pic)) this.cutsKept.set(pic, mirrorCuts(w, h, (x, y) => groundAt(st, foot, x, y)));
+    return this.cutsKept.get(pic);
+  }
+
+  /** What stands on the land with a picture loaded, for the puddles' mirror: each at rest, so a crown that sways does not draw the mirror again. */
+  private *wetPieces(box: MirrorBox): Generator<MirrorPiece> {
+    const [ox, oy] = this.origin;
+    const of = (s: Phaser.GameObjects.Sprite, foot: number): MirrorPiece | undefined => {
+      if (!s.active || s.alpha === 0 || s.texture.key === '__DEFAULT') return undefined;
+      const rest = s.getData('rest') as string | undefined;
+      const frame = rest !== undefined && s.texture.has(rest) ? s.texture.get(rest) : s.frame;
+      const [fw, fh] = [frame.realWidth * Math.abs(s.scaleX) * ART, frame.realHeight * Math.abs(s.scaleY) * ART];
+      return { key: s.texture.key, frame: frame.name, flipX: s.flipX, x: Math.round((s.x - ox) * ART - fw * s.originX), y: Math.round((s.y - oy) * ART - fh * s.originY), w: fw, h: fh, foot };
+    };
+    for (let k = 0; k < this.sprites.length; k++) {
+      const o = this.spriteObj[k]!;
+      // most of the land's pieces are nowhere near the water in view: puddle-core.ts `mirrored`'s own bounds, before anything is made for one
+      if (o.x0 >= box.x + box.side + MIRROR_NEAR || o.x0 + o.w <= box.x - MIRROR_NEAR || o.fy >= box.y + box.side + MIRROR_NEAR || 2 * o.fy - o.y0 <= box.y - MIRROR_NEAR) continue;
+      if (GROUND_COVER.has(o.kind) || this.massOf(o)) continue;
+      const piece = of(this.sprites[k]!, o.fy + 1);
+      if (!piece) continue;
+      const panes = this.windows?.shownOn(k).map((p) => ({ key: p.key, x: (p.x - ox) * ART, y: (p.y - oy) * ART, w: p.w * ART, h: p.h * ART, a: p.a }));
+      const id = pieceOf(this.pictureIds, o.i);
+      const st = id === undefined ? undefined : this.stands?.pieces[id];
+      yield { ...piece, ...(panes?.length && { panes }), ...(st && { cuts: () => this.mirrorCutsOf(o.i, st, o.w, o.h, o.fy - o.y0) }) };
+    }
+    for (const s of this.woods?.sprites ?? []) {
+      const piece = of(s, Math.round((s.depth - oy) * ART));
+      if (piece) yield piece;
+    }
   }
 
   private air?: PaintedAir;
@@ -6535,12 +6769,7 @@ export class PaintedMount {
     ctx.drawImage(img, 0, 0);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const rows: number[] = [];
-    const f0 = names.length ? tex.get(names[0]!) : undefined;
     const apf = baseScale(tex.key) * ART;
-    if (f0) {
-      this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
-    }
-    this.figTop = this.figPts.reduce((a, q) => Math.max(a, q[1]), 0);
     for (const n of names) {
       const f = tex.get(n);
       let top = -1;
@@ -6559,9 +6788,41 @@ export class PaintedMount {
     return this.figK;
   }
 
+  /**
+   * Her silhouette's points (figPts): the drawing she stands in the way she faces, whatever she does there, for a stride's leg and a raised axe are not where she is lost. A race's own walk sheet is another
+   * body than the one shown, on one leg in its first pose: counted by it, a crown over 0.69 of her head covered 0.48 (754,1556). Only a look with no stand of its own is read from its own walk sheet, in the
+   * pose it rests in. A drawing is read once; which one is asked when she turns or another sheet plays, and each time while no stand is here, for it may still be loading.
+   */
+  private readBody(p: Phaser.GameObjects.Sprite): void {
+    const s = this.session;
+    const facing = s?.facing ?? '';
+    if (this.bodyFor.sheet === p.texture.key && this.bodyFor.facing === facing) return;
+    const { textures } = this.world;
+    const stand = s && this.world.restStand(s)?.key;
+    this.bodyFor.sheet = stand ? p.texture.key : '';
+    this.bodyFor.facing = facing;
+    const key = stand ?? (s ? walkLookSheet(this.bundle, s.state as PublicState, window.location.search) : '');
+    const tex = textures.exists(key) ? textures.get(key) : p.texture;
+    let pts = this.bodies.get(tex.key);
+    if (!pts) {
+      const f = tex.get(standingFrame(this.bundle.sprites[tex.key], BASE_FRAME));
+      const [w, h] = [f.cutWidth, f.cutHeight];
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(tex.getSourceImage() as CanvasImageSource, f.cutX, f.cutY, w, h, 0, 0, w, h);
+      pts = silhouettePoints(ctx.getImageData(0, 0, w, h).data, w, { x: 0, y: 0, w, h }, SEE_SAMPLE, baseScale(tex.key) * ART);
+      this.bodies.set(tex.key, pts);
+    }
+    if (pts === this.figPts) return;
+    this.figPts = pts;
+    this.figTop = pts.reduce((a, q) => Math.max(a, q[1]), 0);
+    this.shareOf = { key: '', k: 1 };
+  }
+
   /** How tall the sheet she plays draws her against her points (see-marks.ts), by the rows of its standing frame, which feetBelow has read already: worked out when the sheet changes. */
   private figShare(p: Phaser.GameObjects.Sprite): number {
-    this.figScale(p);   // reads her points the first time
     const key = p.texture.key;
     if (this.shareOf.key !== key) this.shareOf = { key, k: drawnShare(standingTall(key, p.texture) * ART, this.figTop) };
     return this.shareOf.k;
@@ -6904,9 +7165,10 @@ export class PaintedMount {
     if (!this.hasAlpha()) return;
     const p = this.world.player;
     const [sx] = this.soleOf(p);
-    // her body: the points sampled on her drawn silhouette (figScale reads them with the scale), from her lowest drawn row up to the head
+    // her body: the points sampled on her drawn silhouette (readBody), from her lowest drawn row up to the head
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
+    this.readBody(p);
     const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART, this.figShare(p));
     // the middle of the body, where the mask is deepest
     const mx = sx;
@@ -7870,5 +8132,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
+  mount.wetOn = q.get('wet') === '1';
+  // for the pictures: the ground as so many seconds of full rain leave it, and a step held at so many ms
+  const [rained, posed] = [Number(q.get('wetrain')), Number(q.get('wetpose'))];
+  if (rained > 0) mount.forceWet({ tick: rained * 1000, strength: (day) => (day === 0 ? 1 : 0) });
+  if (posed > 0) mount.wetPose = posed;
   return mount;
 }

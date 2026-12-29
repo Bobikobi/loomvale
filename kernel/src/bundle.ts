@@ -154,6 +154,10 @@ export interface Params {
   find_chance_max_bp: number;
   /** a character's first side find comes by this many units taken from nodes that hold one; defaults to 150 for older content */
   first_find_acts: number;
+  /** what a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1 (the last entry holds above); defaults to [0, 300, 500] for older content */
+  tool_speed_permille: number[];
+  /** the same for a pick or a hammer on a mined node, which bare hands also break; defaults to [150, 300, 500] for older content */
+  helper_speed_permille: number[];
   /** the health bar's base top, in whole points (stamina adds to it) */
   hp_cap: number;
   day_length_ms: number;

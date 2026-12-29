@@ -367,7 +367,7 @@ Worn items are work clothes. They help the work and never protect you from a haz
 `content/core/recipes/flint-trowel.json` makes a trowel that wears out, and `stone-trowel.json` one that lasts. A tool is an item of kind `tool` and class `tool`, with `tool`:
 
 - `tool.kind` - `trowel`, `axe` or `rod`, the kinds the world uses today; `fishing-rod.json` makes the rod.
-- `tool.tier` - the same as the item's `tier`. Each tier above 1 adds 15 percent to the speed of the work, and the best tool of its kind in your bag does it.
+- `tool.tier` - the same as the item's `tier`. A better tool works faster (`tool_speed_permille` in the core params: nothing at tier 1, then 300 and 500 permille), and the best tool of its kind in your bag does the work. A pick or a hammer on a stone that bare hands also break adds 150, 300 and 500 (`helper_speed_permille`). The game shows a tool's pace in seconds, counted for the player who reads it.
 - `tool.uses` - optional: the tool breaks after this many uses. Leave it out and the tool lasts. The core's tier 2 tools wear out and its tier 3 tools last.
 
 The trader buys a made tool for its share of the value. A tool you have been using sells last: only when you sell every unit you hold does it pay just for the share of its uses left. A lasting tool always sells in full. The shop's trowel and axe have no value, and the trader never buys them back.
