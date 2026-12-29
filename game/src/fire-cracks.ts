@@ -1,56 +1,90 @@
+import type { FireStage } from './fires';
 import { fireNoise } from './flame-outline';
 
-/** One crack's strength drives both the shower and the recorded snap. */
-export const crackSparks = (strength: number): number => Math.ceil(12 * strength);
+export interface FireAir {
+  strength: number;
+  wind: number;
+  rain: number;
+  stage?: FireStage;
+  sheltered?: boolean;
+  sinceLit?: number;
+  sinceFeed?: number;
+  fedAt?: number;
+}
+
+export const HEARTH_AIR: FireAir = { strength: 0.8, wind: 0, rain: 0, sheltered: true };
+
+export type CrackKind = 'tick' | 'snap' | 'pop';
+export interface FireCrack { kind: CrackKind; gain: number; sparks: number }
+
+const STAGES = {
+  out: [0, 0, 0],
+  embers: [0.13, 0, 0.11],
+  low: [0.65, 0.45, 0.66],
+  steady: [0.9, 0.85, 0.92],
+  full: [1, 1, 1],
+} as const;
+
+/** The fire's event rate (per second), size mix, crack level and recorded breath. */
+export function fireVoice({ strength, wind, rain, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir) {
+  const [pace, size, breath] = STAGES[stage];
+  const gust = sheltered ? 0 : Math.min(1, Math.abs(wind) / 2.5);
+  const wet = sheltered ? 0 : Math.max(0, Math.min(1, rain));
+  const shelter = sheltered ? 0.72 : 1;
+  const wood = Math.max(0, Math.min(1.6, strength));
+  const fresh = sinceLit >= 0 && sinceLit < 4_500 ? 1 - sinceLit / 4_500 : 0;
+  const fed = sinceFeed >= 0 && sinceFeed < 2_200 ? 1 - sinceFeed / 2_200 : 0;
+  return {
+    rate: 1.4 * pace * wood ** 0.85 * (1 + 1.05 * gust) * (1 - 0.68 * wet) * (1 + 3 * fresh + 5 * fed) * shelter,
+    pop: size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh),
+    snap: size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh),
+    gain: Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter,
+    breath: breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh),
+  };
+}
 
 export class FireCracks {
   private last = -Infinity;
-  private left = 0;
+  private lastEvent = -Infinity;
+  private due = 0;
   private serial = 0;
-  private fed = -Infinity;
-  private shower = 0;
-  private nextFeed = Infinity;
+  private fedAt = -Infinity;
 
   constructor(private readonly seed: number) {}
 
   clear(): void {
-    this.last = -Infinity;
-    this.shower = 0;
-    this.nextFeed = Infinity;
+    this.last = this.lastEvent = -Infinity;
   }
 
-  /** In milliseconds. A missed frame or an inactive fire never pays back missed cracks. */
-  step(time: number, wood: number, rain: number, fedAt = -Infinity, sinceFeed = time - fedAt): number {
-    if (wood <= 0) {
+  /** Integrate the changing rate up to the next randomly drawn gap. Missed frames never pay back cracks. */
+  step(time: number, air: FireAir): FireCrack | undefined {
+    const voice = fireVoice(air);
+    if (voice.rate <= 0) {
       this.clear();
-      return 0;
+      return;
     }
-    const dry = 1 - 0.85 * rain;
-    if (!Number.isFinite(this.last)) this.resetGap();
-    else this.left -= Math.min(100, Math.max(0, time - this.last)) * wood * wood * dry;
+    if (time - this.last > 250 || time < this.last) this.gap();
+    else this.due -= (time - this.last) * voice.rate / 1000;
     this.last = time;
-    if (this.fed !== fedAt) {
-      this.fed = fedAt;
-      if (sinceFeed >= 0 && sinceFeed < 500) {
-        this.shower = rain > 0.6 ? 1 : 3;
-        this.nextFeed = time;
+    if (air.fedAt !== undefined && air.fedAt !== this.fedAt) {
+      this.fedAt = air.fedAt;
+      if ((air.sinceFeed ?? Infinity) < 250) {
+        this.due = Math.min(this.due, 0.04 + 0.18 * fireNoise(this.seed, this.serial, 5));
       }
     }
-    if (this.shower && time - this.nextFeed > 500) this.shower = 0;
-    if (this.shower && time >= this.nextFeed) {
-      const strength = (0.4 + 0.18 * this.shower) * dry;
-      this.shower--;
-      this.nextFeed = time + 165 / dry;
-      this.resetGap();
-      return strength;
-    }
-    if (this.left > 0) return 0;
-    const strength = (0.28 + 0.52 * fireNoise(this.seed + 1, this.serial)) * Math.min(1.25, wood) * dry;
-    this.resetGap();
-    return strength;
+    // The longest cut lasts under 84 ms. Five slots cover a new crack every 17 ms.
+    if (this.due > 0 || time - this.lastEvent < 17) return;
+    this.lastEvent = time;
+    const roll = fireNoise(this.seed, this.serial, 1);
+    const kind = roll < voice.pop ? 'pop' : roll < voice.pop + voice.snap ? 'snap' : 'tick';
+    const gain = voice.gain * (0.85 + 0.30 * fireNoise(this.seed, this.serial, 2));
+    this.gap();
+    return { kind, gain, sparks: kind === 'pop' ? 9 : kind === 'snap' ? 3 : 0 };
   }
 
-  private resetGap(): void {
-    this.left = 4_000 + 11_000 * fireNoise(this.seed + 3, ++this.serial);
+  private gap(): void {
+    const n = ++this.serial;
+    const run = fireNoise(this.seed, n, 3) < 0.38;
+    this.due = (run ? 0.18 : 1.45) * (0.1 - Math.log1p(-fireNoise(this.seed, n, 4)));
   }
 }

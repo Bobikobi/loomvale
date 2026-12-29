@@ -21,7 +21,7 @@ export interface Scape {
   fire: Placed & { id?: string };
   /** the nearest brook; the wide river is calm and has no sound (audio/distance.ts) */
   stream: Placed;
-  /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
+  /** the nearest burning fire heard, and its id, so the scene can read its local fire state; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
   crackle: Placed & { id?: string; bowl?: true; bowlIndex?: number };
 }
 
@@ -118,7 +118,7 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
   };
 }
 
-/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. In a house the position is its door's, and none of these comes in (audio/beds.ts `Walls`). */
+/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the sound levels. In a house the position is its door's, and none of these comes in (audio/beds.ts `Walls`). */
 export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
   const none = { level: 0, pan: 0 };
   const scape: Scape = { fire: none, stream: none, crackle: none };

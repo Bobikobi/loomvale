@@ -1,4 +1,4 @@
-import { crackSparks, FireCracks } from './fire-cracks';
+import { FireCracks, type FireAir, type FireCrack } from './fire-cracks';
 import { fireNoise } from './flame-outline';
 import { windSample, type WindAt } from './wind-field';
 
@@ -42,16 +42,12 @@ export function sparkLanding(p: FireSpark, wind?: WindAt): { x: number; y: numbe
   return { x: out.x, y: out.y };
 }
 
-export interface SparkFire {
+export interface SparkFire extends FireAir {
+  crackAir?: FireAir;
   x: number;
   y: number;
   ground: number;
-  strength: number;
-  wind: number;
-  rain: number;
   heat: number;
-  fedAt: number;
-  sinceFeed?: number;
   tear: number;
   tipX: number;
   tipY: number;
@@ -60,7 +56,7 @@ export interface SparkFire {
 
 export class FireSparks {
   readonly grains = Array.from({ length: FIRE_SPARKS_FULL }, spark);
-  onCrack?: (strength: number) => void;
+  onCrack?: (event: FireCrack) => void;
   private steady = -Infinity;
   private readonly cracks: FireCracks;
   private torn = 0;
@@ -76,12 +72,12 @@ export class FireSparks {
     this.cracks.clear();
   }
 
-  step(time: number, fire: SparkFire): number {
+  step(time: number, fire: SparkFire): FireCrack | undefined {
     const gust = Math.min(1, Math.abs(fire.wind) / 2.5);
     const dry = 1 - 0.90 * fire.rain;
     const rate = fire.strength * (0.75 + 0.5 * fire.heat) * (1 + 0.65 * gust) * dry;
-    const strength = this.cracks.step(time, fire.strength, fire.rain, fire.fedAt, fire.sinceFeed);
-    const born = strength > 0 && this.emit(time, fire, crackSparks(strength), fire.x, fire.ground - 1, true);
+    const event = this.cracks.step(time, fire.crackAir ?? fire);
+    const paired = event && (!event.sparks || this.emit(time, fire, event.sparks, fire.x, fire.ground - 1, true));
     if (fire.tear !== this.torn) {
       if (fire.tear) this.emit(time, fire, Math.round((2 + 3 * gust) * dry), fire.tipX, fire.tipY);
       this.torn = fire.tear;
@@ -91,9 +87,9 @@ export class FireSparks {
       this.steady = time + (235 + 210 * fireNoise(this.seed + 2, this.serial)) / rate;
     }
     for (let i = fire.cap; i < this.grains.length; i++) this.grains[i]!.born = -Infinity;
-    if (!born) return 0;
-    this.onCrack?.(strength);
-    return strength;
+    if (!event || !paired) return;
+    this.onCrack?.(event);
+    return event;
   }
 
   private emit(time: number, fire: SparkFire, count: number, x: number, y: number, burst = false): boolean {

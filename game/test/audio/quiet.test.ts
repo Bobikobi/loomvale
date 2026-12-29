@@ -41,10 +41,11 @@ async function game() {
   sound.unlock();
   await Promise.resolve();
   let owed = 0;
-  const hear = (seconds: number) => context.render(seconds, (ms) => {
+  const hear = (seconds: number, refresh?: () => void) => context.render(seconds, (ms) => {
     owed += ms;
     const whole = Math.floor(owed);
     if (whole > 0) { vi.advanceTimersByTime(whole); owed -= whole; }
+    refresh?.();
   });
   return { sound, context, hear };
 }
@@ -138,9 +139,10 @@ test("a room at rest is silent, whatever lies outside its door: the crickets, th
   // the game says what is heard several times a second; the file is asked for after a while beside a fire
   for (let s = 0; s < 10; s += 1) { outside(false); hear(1); }
   await fileComes();
-  outside(false);
-  hear(2);
-  expect(loudest(hear(3), RATE)).toBeGreaterThan(-40);
+  const fireOutside = () => sound.crackle(1);
+  fireOutside();
+  hear(2, fireOutside);
+  expect(loudest(hear(3, fireOutside), RATE)).toBeGreaterThan(-40);
   outside(true);
   hear(4);
   const room = hear(12);
@@ -174,8 +176,9 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   expect(inside).toBeLessThan(open - 4);
   for (let s = 0; s < 10; s += 1) { sound.hearth(0.9); hear(1); }
   await fileComes();
-  sound.hearth(0.9);
-  expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);
+  const fireInside = () => sound.hearth(0.9);
+  fireInside();
+  expect(loudest(hear(3, fireInside), RATE)).toBeGreaterThan(-45);
 });
 
 test('the renderer agrees with what Web Audio promises: a sine at half gain, a filter and a ramp', () => {

@@ -14,6 +14,8 @@ class FakeNode {
     this.outputs.push(node);
     return node;
   }
+
+  disconnect(): void { this.outputs.length = 0; }
 }
 
 class FakeParam extends FakeNode {
@@ -329,12 +331,28 @@ test('of the camp fire and a burning one near it the louder is heard, as one voi
   const before = context.sources.length;
   sound.bed('fire', 0.4, -0.5);
   sound.crackle(0.9, 0.3);
-  expect(context.sources).toHaveLength(before + 1);
+  expect(context.sources.length).toBeGreaterThan(before);
   expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(0.3);
   sound.crackle(0);
   expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
+  const last = context.sources.at(-1)!;
   sound.bed('fire', 0);
-  expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
+  expect(last.stop).toHaveBeenCalledWith(context.currentTime);
+});
+
+test('muting or setting volume to zero cancels the fire’s scheduled grains', async () => {
+  const { sound, context } = await startAudio();
+  await fireComes(context, () => sound.crackle(0.8));
+  sound.crackle(0.8);
+  const grains = context.sources.filter((source) => !source.loop);
+  expect(grains.length).toBeGreaterThan(0);
+  sound.setMuted(true);
+  for (const grain of grains) expect(grain.stop).toHaveBeenCalledWith(context.currentTime);
+  sound.setMuted(false);
+  const last = context.sources.at(-1)!;
+  expect(last).not.toBe(grains.at(-1));
+  sound.setVolume(0);
+  expect(last.stop).toHaveBeenCalledWith(context.currentTime);
 });
 
 test('of two fires about as near the one heard stays, however its flame flickers, until the other is clearly louder', async () => {
@@ -358,21 +376,22 @@ test("the room's own fire comes through no wall: an open hearth is bright, one b
   await fireComes(context, () => sound.hearth(0.6, 0.2));
   sound.hearth(0.6, 0.2);
   expect(context.panners.at(-1)!.outputs).toEqual([bus]);
-  const open = context.gains.at(-1)!;
+  const spatialGain = () => context.gains.filter((gain) => gain.outputs[0] instanceof FakeFilter).at(-1)!;
+  const open = spatialGain();
   // without the recording's rumble, by two filters in a row; the fire outside keeps it
   const [first, second] = [open.outputs[0] as FakeFilter, open.outputs[0]!.outputs[0] as FakeFilter];
   expect([first, second].map((f) => [(f as unknown as { type: string }).type, f.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE]]);
   const bright = second.outputs[0] as FakeFilter;
   expect(bright.outputs).toEqual([context.panners.at(-1)]);
   expect(bright.frequency.value).toBe(context.sampleRate / 2);
+  const roomVoices = context.sources.length;
   sound.crackle(0.5);
-  expect(context.gains.at(-1)).not.toBe(open);
-  expect((context.gains.at(-1)!.outputs[0] as unknown as { type: string }).type).toBe('lowpass');
-  expect(context.gains.at(-1)!.outputs[0]!.outputs[0]).toBe(context.panners.at(-1));
+  expect(context.sources).toHaveLength(roomVoices);
+  expect(spatialGain()).toBe(open);
   expect(sound.state().hearth).toBe(0.6);
   sound.hearth(0);
   sound.hearth(0.6, 0.2, 700);
-  const tone = context.gains.at(-1)!.outputs[0]!.outputs[0]!.outputs[0] as FakeFilter;
+  const tone = spatialGain().outputs[0]!.outputs[0]!.outputs[0] as FakeFilter;
   expect(tone).toBeInstanceOf(FakeFilter);
   expect(tone.frequency.value).toBe(700);
   expect(tone.outputs).toEqual([context.panners.at(-1)]);

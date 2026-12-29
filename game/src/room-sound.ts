@@ -10,7 +10,7 @@ import { footfallsBetween } from './audio/steps';
 import type { Playing } from './audio/takes';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
-import { crackSparks, FireCracks } from './fire-cracks';
+import { FireCracks, HEARTH_AIR } from './fire-cracks';
 import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
@@ -109,12 +109,14 @@ export class Purr {
   }
 }
 
-/** How often the fire's level follows the player, ms. */
+/** How often the room listens for the cat, ms. */
 const BEAT_MS = 100;
+const FIRE_LOOK_MS = 50;
 
 /** The ear of one visit to a room. */
 export class RoomSound {
   private next = 0;
+  private nextFire = 0;
   private readonly purr = new Purr();
   /** the stretches of the purr under way: one may still fade out as the next begins */
   private purring: Playing[] = [];
@@ -138,15 +140,19 @@ export class RoomSound {
 
   /** The fire and the cat, from where the player stands. */
   listen(time: number, x: number, y: number): void {
+    if (!this.sheet) return;
+    if (time >= this.nextFire) {
+      this.nextFire = time + FIRE_LOOK_MS;
+      const heard = hearthHeard(this.sheet, x, y);
+      if (heard) sound.hearth(heard.level, heard.pan, heard.cutoff);
+    }
     if (this.fire && !globalThis.document?.hidden) {
       const { x, y, cracks } = this.fire;
-      const strength = cracks.step(time, 0.8, 0);
-      if (strength && this.sparks?.(x, y, crackSparks(strength))) sound.fireCrack('hearth', strength * 0.7);
+      const event = cracks.step(time, HEARTH_AIR);
+      if (event && (!event.sparks || this.sparks?.(x, y, event.sparks))) sound.fireCrack('hearth', event);
     }
-    if (!this.sheet || time < this.next) return;
+    if (time < this.next) return;
     this.next = time + BEAT_MS;
-    const fire = hearthHeard(this.sheet, x, y);
-    if (fire) sound.hearth(fire.level, fire.pan, fire.cutoff);
     if (this.cat && time > 0 && this.purr.due(time)) {
       const dx = (this.cat.x - x) / T;
       const stretch = sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });
