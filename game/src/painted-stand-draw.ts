@@ -119,9 +119,12 @@ export class PaintedStand {
     const depth = this.off ? this.own(e.o) : seen ? SUNK : this.low;
     if (e.spr.depth !== depth) e.spr.setDepth(depth);
     const { alpha, tintTopLeft, visible } = e.spr;
-    for (const [imgs, on] of [[e.imgs, !this.off], [e.flat ?? [], seen]] as const) {
+    for (let k = 0; k < 2; k++) {
+      const imgs = k === 0 ? e.imgs : e.flat;
+      if (!imgs) continue;
+      const on = visible && (k === 0 ? !this.off : seen);
       for (const im of imgs) {
-        if (im.visible !== (visible && on)) im.setVisible(visible && on);
+        if (im.visible !== on) im.setVisible(on);
         if (im.alpha !== alpha) im.setAlpha(alpha);
         if (im.tintTopLeft !== tintTopLeft) im.setTint(tintTopLeft);
       }

@@ -92,7 +92,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, bodyInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
@@ -197,7 +197,7 @@ import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, setSheetsOn, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
@@ -3799,10 +3799,29 @@ export class WorldScene extends Phaser.Scene {
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
   }
 
+  private restFor?: {
+    bundle: Bundle; race: string; look: number | undefined; facing: Dir;
+    preferred: ReturnType<typeof restSheet>; fallback: ReturnType<typeof restSheet>;
+  };
+
   /** The painted rest sheet once its texture is ready (painted.ts asks it for the body the see-through window looks for). */
   restStand(s: GameSession): ReturnType<typeof restSheet> {
     if (!app.painted) return undefined;
-    return restSheet(this.b, s.state, s.facing, window.location.search, (key) => this.textures.exists(key));
+    const search = window.location.search;
+    // An enabled whole set can change with any worn piece.
+    if (setSheetsOn(search)) return restSheet(this.b, s.state, s.facing, search, (key) => this.textures.exists(key));
+    const { race, look } = s.state.player;
+    const { facing } = s;
+    let rest = this.restFor;
+    if (!rest || rest.bundle !== this.b || rest.race !== race || rest.look !== look || rest.facing !== facing) {
+      const preferred = restSheet(this.b, s.state, facing, search, () => true);
+      const fallback = preferred && restSheet(this.b, s.state, facing, search, (key) => key !== preferred.key);
+      this.restFor = rest = { bundle: this.b, race, look, facing, preferred, fallback };
+    }
+    // A texture can finish loading while the same pose stays on screen.
+    if (rest.preferred && this.textures.exists(rest.preferred.key)) return rest.preferred;
+    if (rest.fallback && this.textures.exists(rest.fallback.key)) return rest.fallback;
+    return undefined;
   }
 
   /** Advance the painted rest pose before its frame is read by the shadows and lights. */
@@ -4271,13 +4290,13 @@ export class WorldScene extends Phaser.Scene {
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
    * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
    */
-  airSources(): AirSource[] {
-    if (!RICH.motion) return [];
+  airSources(out: AirSource[] = []): AirSource[] {
+    out.length = 0;
+    if (!RICH.motion) return out;
     const amb = ambientOf(RICH);
     const emberCap = this.flicker ? amb.fireEmbers : amb.fireSparks;
     const campSmoke = campSmokeCap(amb.fireSmoke);
     const lean = this.fireAnswers ? 0 : fireWind(this.time.now);
-    const out: AirSource[] = [];
     for (const f of this.fires.values()) {
       const { x, y } = f.spr;
       if (this.fireAnswers && !this.fireInView(x, y, AIR_SOURCE_PAD + T)) continue;
@@ -5766,7 +5785,13 @@ export class WorldScene extends Phaser.Scene {
         const plants = this.haloPlants;
         if (plants.relist(this.nodes, (id) => letsHaloThrough(resourceOf(this.b, id)))) return 'unread';
         // whatever else stands and could lie under a halo lifted over the night's pool: the same bodies `unlitBodies` lists, and the sign boards, which the pool's list leaves out
-        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.has(g) && !LYING_PIECES.test(g.texture.key))];
+        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? [])];
+        for (const h of this.hazards) bodies.push(h.spr);
+        for (const p of this.people) bodies.push(p);
+        if (this.walker) bodies.push(this.walker.img);
+        for (const g of this.kitCasters()) {
+          if (!plants.has(g) && !LYING_PIECES.test(g.texture.key)) bodies.push(g);
+        }
         return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, plants.list, bodies);
       },
     });
@@ -6791,8 +6816,8 @@ export class WorldScene extends Phaser.Scene {
    * or ends. All of its sheets' maps are here first, or it would be lit in one pose and not in the next: a wolf with a map that could not be had stays as it was. A felled wolf's lying copy
    * (`wolfCollapse`) is not one of them: it is darkened and fades, and the pool draws a body at its full strength.
    */
-  private wolfCasters(): Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]> {
-    const out = new Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]>();
+  private wolfCasters(): Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, (typeof this.hazards)[number]> {
+    const out = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, (typeof this.hazards)[number]>();
     const n = this.normals;
     if (!n || !app.painted?.baseMode || this.noKitNormals) return out;
     for (const h of this.hazards) {
@@ -6841,18 +6866,21 @@ export class WorldScene extends Phaser.Scene {
     // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
     const people = this.townCasters();
     const wolves = this.wolfCasters();
-    const wolfBodies = [...wolves.values()].map((h) => h.spr);
-    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people, ...wolfBodies]);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...wolfBodies, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    const wild = this.wild?.sprites() ?? [];
+    const figures = new Set([this.player, ...wild, ...people, ...wolves.keys()]);
+    let bounds: Phaser.Geom.Rectangle | undefined;
+    for (const spr of [this.player, ...wild, ...people, ...wolves.keys(), ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
-      const b = spr.getBounds();
+      const b = spr.getBounds(bounds ??= new Phaser.Geom.Rectangle());
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
+      if (!bodyInReach(b.x, b.y, b.width, b.height, lights, POOL_ART)) continue;
       bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
+      if (b === bounds) bounds = undefined;
     }
-    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
+    const kit = bodies.sort((a, b) => a.depth - b.depth).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
       const wolf = wolves.get(p)?.art;
       // a crouching wolf is drawn lower with its lowest rows cut off (`dressWolf`): only the rows that show are lit, and its ground stays where it was
@@ -6886,11 +6914,11 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
-    const pieces = painted.pieceCasters(this.cameras.main.worldView);
-    const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
+    const reached = painted.pieceCasters(this.cameras.main.worldView, lights, POOL_ART);
+    reached.sort((a, b) => a.spr.depth - b.spr.depth);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];
-    for (const { p } of reached) {
+    for (const p of reached) {
       const maps = painted.pieceMaps(p.i, budget);
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);

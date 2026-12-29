@@ -34,6 +34,17 @@ const hidden = (sole: number, ...over: ReturnType<typeof picture>[]): boolean =>
 };
 
 describe('she is hidden by what is drawn over her, where she is drawn', () => {
+  test('world points reuse the supplied pairs and keep the coordinates for both facings', () => {
+    const points = [[2, 4], [-6, 8]] as const;
+    const into: [number, number][] = [];
+    expect(figurePoints(points, 10, 20, 1, ART, 0.5, into)).toEqual([[10.5, 19.5], [8.5, 19]]);
+    const first = into[0];
+    expect(figurePoints(points, 10, 20, -1, ART, 0.5, into)).toBe(into);
+    expect(into).toEqual([[9.5, 19.5], [11.5, 19]]);
+    expect(into[0]).toBe(first);
+    expect(figurePoints([], 10, 20, 1, ART, 0.5, into)).toEqual([]);
+  });
+
   test('a crown over her face opens the window; her points hung from a trunk’s row, 15 art px over her soles, miss it', () => {
     const face = crown(Math.round(TOP * 0.55), Math.round(TOP * 0.95));
     expect(hidden(0, face), 'from her drawn sole').toBe(true);

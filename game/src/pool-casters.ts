@@ -915,23 +915,34 @@ export function poolLevelAt(x: number, y: number, lights: readonly { x: number; 
   return best;
 }
 
+export type ReachLight = { x: number; y: number; kind: PaintedLightKind };
+
+const maxReach = Object.fromEntries(Object.entries(PAINTED_LIGHTS).map(([kind, row]) =>
+  [kind, lightNow(row, FLAME_LEVELS).radius],
+)) as Record<PaintedLightKind, number>;
+
+/** Whether a light's widest pool touches these bounds. */
+export function bodyInReach(x: number, y: number, w: number, h: number, lights: readonly ReachLight[], art: number): boolean {
+  const right = x + w;
+  const bottom = y + h;
+  for (const l of lights) {
+    const R = maxReach[l.kind] / art;
+    const dx = Math.max(x - l.x, 0, l.x - right);
+    // The pool lies at the camera's slant (light.ts poolGroundDistance).
+    const dy = Math.max(y - l.y, 0, l.y - bottom) / SQUASH;
+    if (dx * dx + dy * dy < R * R) return true;
+  }
+  return false;
+}
+
 /**
  * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
  * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
  */
-export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights: readonly { x: number; y: number; kind: PaintedLightKind }[], art: number): B[] {
+export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights: readonly ReachLight[], art: number): B[] {
   const out: B[] = [];
   for (const b of bodies) {
-    for (const l of lights) {
-      const R = lightNow(PAINTED_LIGHTS[l.kind], FLAME_LEVELS).radius / art;
-      const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
-      // the pool lies at the camera's slant (light.ts poolGroundDistance): the ground's distance down counts 1 / SQUASH (the box's nearest row: never past what a pixel reads)
-      const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h)) / SQUASH;
-      if (dx * dx + dy * dy < R * R) {
-        out.push(b);
-        break;
-      }
-    }
+    if (bodyInReach(b.x, b.y, b.w, b.h, lights, art)) out.push(b);
   }
   return out.sort((p, q) => p.depth - q.depth);
 }

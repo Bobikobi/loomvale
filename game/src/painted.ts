@@ -110,7 +110,7 @@ import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, groundAt, type LightR
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
-import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
+import { bodyInReach, coloursNear, type CasterView, type ReachLight, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
@@ -346,7 +346,7 @@ interface WorldShape extends Phaser.Scene {
   /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
   readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
-  airSources(): AirSource[];
+  airSources(into?: AirSource[]): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
   effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
@@ -1640,6 +1640,8 @@ export class PaintedMount {
   private figK = 0;
   /** her silhouette sampled every SEE_SAMPLE art px (the drawing she stands in, readBody): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
+  private readonly seePoints: [number, number][] = [];
+  private readonly seeLand: [number, number][] = [];
   /** the highest of them */
   private figTop = 0;
   /** the points of each drawing read, by its sheet, and the facing and sheet they were last asked for */
@@ -3222,6 +3224,8 @@ export class PaintedMount {
     }
   }
 
+  private readonly frontUsed = new Set<number>();
+
   /**
    * The figure against the mass (order 5): the mass is drawn under her, and the pixels of it whose foot row is below hers are drawn again over her, window by window (FrontCut). A standing piece gets the
    * same, once, for the mass pixels in front of its own foot. Nothing is recut while nothing moves.
@@ -3248,7 +3252,8 @@ export class PaintedMount {
     const bh = figH + 2 * FRONT_BOX.pad;
     const bx = Math.floor((sx - ox) * ART) - bw / 2;
     const by = row - figH - FRONT_BOX.pad;
-    const used = new Set<number>();
+    const used = this.frontUsed;
+    used.clear();
     if (p.visible && !this.herOff) {
       for (const o of this.massObjs) {
         if (bx + bw <= o.x0 || bx >= o.x0 + o.w || by + bh <= o.y0 || by >= o.y0 + o.h) continue;
@@ -4354,11 +4359,12 @@ export class PaintedMount {
    * The standing pieces of the land shown inside `view` (world px) that the night's pool lights by their relief, as casters: each with its sprite, its index and its rest
    * rectangle (CasterView, the piece's own cut at 0, 0). Not the ground cover (grass, tufts, ferns: they lie in the ground's light) nor the wood's mass (drawn under all).
    */
-  pieceCasters(view: Phaser.Geom.Rectangle): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number; drop: number }[] {
+  pieceCasters(view: Phaser.Geom.Rectangle, lights: readonly ReachLight[], art: number): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number; drop: number }[] {
     if (this.hold.has('noplatecast')) return [];
     const [ox, oy] = this.origin;
     const out: { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number; drop: number }[] = [];
-    for (const [k, spr] of this.sprites.entries()) {
+    for (let k = 0; k < this.sprites.length; k++) {
+      const spr = this.sprites[k]!;
       const o = this.spriteObj[k];
       if (!o || !spr.visible || spr.alpha <= 0 || spr.texture.key === '__DEFAULT' || GROUND_COVER.has(o.kind) || isMassPiece(o, this.scene)) continue;
       const bx = ox + o.x0 / ART;
@@ -4366,8 +4372,10 @@ export class PaintedMount {
       const bw = o.w / ART;
       const bh = o.h / ART;
       if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
+      const drop = this.dropOf(o.i, o.h);
+      if (!bodyInReach(bx, by, bw, bh + drop, lights, art)) continue;
       // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
-      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth, drop: this.dropOf(o.i, o.h) });
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth, drop });
     }
     return out;
   }
@@ -5553,6 +5561,7 @@ export class PaintedMount {
   private air?: PaintedAir;
   /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
   private chimneyRising?: { source: AirSource; house: string }[];
+  private readonly airSources: AirSource[] = [];
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
   private readonly airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
@@ -5591,8 +5600,10 @@ export class PaintedMount {
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
     this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house })) : [];
+    const sources = w.airSources(this.airSources);
     for (const c of this.chimneyRising) {
       smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
+      sources.push(c.source);
       c.source.drift = WIND_DRIFT.smoke * (this.wind.k - 1);
     }
     this.airOf().step({
@@ -5601,7 +5612,7 @@ export class PaintedMount {
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.sunDustLine,
-      sources: [...w.airSources(), ...this.chimneyRising.map((c) => c.source)],
+      sources,
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
@@ -6575,7 +6586,7 @@ export class PaintedMount {
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
     this.readBody(p);
-    const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART, this.figShare(p));
+    const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART, this.figShare(p), this.seePoints);
     // the middle of the body, where the mask is deepest
     const mx = sx;
     const my = this.windowMiddle(p);
@@ -6592,8 +6603,9 @@ export class PaintedMount {
       const s = piece ? sprites[k]! : woods[k - sprites.length]!;
       let want = 0;
       const o = piece ? this.spriteObj[k]! : undefined;
-      const ow = o ? o.w : this.woods!.sizeOf(s)[0];
-      const oh = o ? o.h : this.woods!.sizeOf(s)[1];
+      const size = o ? undefined : this.woods!.sizeOf(s);
+      const ow = o ? o.w : size![0];
+      const oh = o ? o.h : size![1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
       const cut = o && this.cutSides.get(o.i);
@@ -6685,7 +6697,14 @@ export class PaintedMount {
     if (!stand) return;
     const p = this.world.player;
     const [ox, oy] = this.origin;
-    const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
+    const land = this.seeLand;
+    for (let i = 0; i < pts.length; i++) {
+      const from = pts[i]!;
+      const to = land[i] ?? (land[i] = [0, 0]);
+      to[0] = (from[0] - ox) * ART;
+      to[1] = (from[1] - oy) * ART;
+    }
+    land.length = pts.length;
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
       const want = spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
