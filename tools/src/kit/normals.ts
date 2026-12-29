@@ -42,7 +42,7 @@ export const LEAF_MARK = '+leaf2';
 export function reliefOf(key: string, pic: PNG): Relief {
   // a stone first: one that lies on a waiting sheet of trees is no crown of it
   if (STONES.test(key)) return LEAF_RELIEF;
-  if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
+  if (DOMED_CROWNS.has(key.replace(/#.*$/, '')) && !LOW_PINE.test(key)) return NORMALS;
   return isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
@@ -102,6 +102,8 @@ export const CROWN_LEAN = 0.25;
  * painted land's sheet by its key. The list only gets shorter (tools/test/kit-normals.test.ts).
  */
 export const DOMED_CROWNS: ReadonlySet<string> = new Set(['core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'painted:valley-v1.woods']);
+/** The low pines on a waiting sheet of trees: drawn after the list was made, they never had a dome (its noon light left their tops dark). */
+const LOW_PINE = /#props\/low_pine$/;
 
 /** Green pictures that are no crown of leaves: a green counter, a mossy ruin (it stands among round ones), a pot with a herb. */
 const GREEN_NO_CROWN = /:props\/(counter|ruin|potted)_/;
