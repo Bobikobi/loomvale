@@ -6093,7 +6093,7 @@ export class PaintedMount {
       return;
     }
     const view = w.cameras.main.worldView;
-    this.rain.step({ time, view, rain: level, wind: this.windInWorld, windMean: this.wind.mean, windSpan: this.wind.span, darkness: w.darkness, lights: w.rainLights() });
+    this.rain.step({ time, view, rain: level, wind: this.windInWorld, windMean: this.wind.mean, windSpan: this.wind.span, darkness: w.darkness, storm: this.storm, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
     // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
     if (RICH.motion) w.hearRain(this.rain.heard, this.rain.wet);

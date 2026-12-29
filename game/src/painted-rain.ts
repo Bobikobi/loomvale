@@ -7,7 +7,7 @@ import type { WindAt } from './wind-field';
 import * as Phaser from 'phaser';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
-import { NIGHT_LAYERS, RAMPS } from './light';
+import { NIGHT_LAYERS, PAINTED_POOL, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
 import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, rippleRadius, type MarkShape } from './painted-rain-marks';
 import { LANDINGS, RAIN_HEAD, RAIN_TAIL } from './rain';
@@ -52,6 +52,39 @@ const TINT_STEPS = 8;
 export function liftOf(night: number): number {
   const v = Math.round(255 * RAIN_LOOK.dayLight * (1 - Math.round(night * TINT_STEPS) / TINT_STEPS));
   return (v << 16) | (v << 8) | v;
+}
+
+/**
+ * How dark the land is for the rain: the night's share, or the storm's by day where that is more (`storm`, 0 to 1, as the land's light has it). The rain is drawn over the light and not dimmed by it,
+ * so it has to be told: at 11:00 under a full storm the grass falls from 75 of 255 to 26 and the streaks stayed at a clear day's 170 to 210 (the owner, 29.12: the rain glares against the dark).
+ */
+export const rainDark = (night: number, storm: number): number => Math.max(night, STORM_DARK * Math.min(1, Math.max(0, storm)));
+/** the darkest storm by day is this much of a night to the rain */
+const STORM_DARK = 0.95;
+
+/**
+ * What the streak's own blue is multiplied by, for a drop in `lit` (0 to 1) of a fire's or a lamp's light: away from every light a storm by day (`storm`) takes `STORM_DIM` of it, as it takes the land's;
+ * at a light's core it is the pool's own lamp colour, warm and with less blue. The night's rain away from a light is drawn as baked (the look the owner took on 24.12). Eight steps of the light.
+ */
+const STORM_DIM = 0.3;
+const LIT_STEPS = 8;
+export function litTints(storm: number, out: number[] = []): number[] {
+  const away = 1 - STORM_DIM * Math.min(1, Math.max(0, storm));
+  const [r, g, b] = PAINTED_POOL.lamp;
+  for (let i = 0; i <= LIT_STEPS; i++) {
+    const to = (c: number): number => Math.round(255 * (away + (Math.sqrt(c / r) - away) * (i / LIT_STEPS)));
+    out[i] = (to(r) << 16) | (to(g) << 8) | to(b);
+  }
+  return out;
+}
+/** nothing taken and nothing given: a damp spot is a darker ground and catches no light */
+const PLAIN: readonly number[] = [0xffffff];
+/** Lays the streak's colour on an image: the day's lift over it, or, with none left, what the light it falls through leaves of it. Both are numbers of the image's corners, so the streaks stay one draw. */
+function colour(img: Phaser.GameObjects.Image, lift: number, tints: readonly number[], lit: number): void {
+  const mode = lift > 0 ? Phaser.TintModes.SCREEN : Phaser.TintModes.MULTIPLY;
+  const tint = lift > 0 ? lift : tints[Math.round(lit * LIT_STEPS)]!;
+  if (img.tintMode !== mode) img.setTintMode(mode);
+  if (img.tintTopLeft !== tint) img.setTint(tint);
 }
 
 const channel = (c: number, shift: number): number => (c >> shift) & 255;
@@ -168,6 +201,8 @@ export interface RainNow {
   windSpan: number;
   /** the hour's shade, 0 by day */
   darkness: number;
+  /** how dark a storm makes the day, 0 to 1, as the land's light has it now (painted.ts `storm`); left out, none */
+  storm?: number;
   /** the pool's lights now: a streak that falls near one is lit by it (no pass of its own: the pool's own curve at the streak's place) */
   lights: readonly RainLight[];
 }
@@ -199,6 +234,9 @@ export class PaintedRain {
   /** one place every drop's frame is written into: nothing is allocated per drop per frame */
   private readonly now = newDropNow();
   private readonly share = ambientOf(RICH).rain;
+  /** what the streaks are multiplied by for each step of a light, and the storm it was worked out for */
+  private readonly tints = litTints(0);
+  private tintedFor = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -268,7 +306,7 @@ export class PaintedRain {
     return rainAnswer(this.wet);
   }
 
-  step({ time, view, rain, wind, windMean, windSpan, darkness, lights }: RainNow): void {
+  step({ time, view, rain, wind, windMean, windSpan, darkness, storm = 0, lights }: RainNow): void {
     const zoom = this.scene.cameras.main.zoom;
     if (rain > 0) {
       bakeStreak(this.scene);
@@ -276,17 +314,20 @@ export class PaintedRain {
     }
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
+    const shade = rainDark(night, storm);
+    if (storm !== this.tintedFor) litTints((this.tintedFor = storm), this.tints);
+    const tints = this.tints;
     const f = this.field;
     // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
     f.step({ now: time, view, zoom, target: rain * this.share, wind, windMean, windSpan, more: scaleAt('drops', s, night) / s });
-    const lift = liftOf(night);
-    const wideK = scaleAt('width', s, night);
+    const lift = liftOf(shade);
+    const wideK = scaleAt('width', s, shade);
     const dark = scaleAt('streak', s, 1);
     const bright = scaleAt('streak', s, 0);
-    const splash = scaleAt('splash', s, night);
-    const damp = scaleAt('damp', s, night);
-    const spread = scaleAt('spread', s, night);
+    const splash = scaleAt('splash', s, shade);
+    const damp = scaleAt('damp', s, shade);
+    const spread = scaleAt('spread', s, shade);
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -304,15 +345,15 @@ export class PaintedRain {
         continue;
       }
       const img = this.hold(i);
-      const lit = night > 0 ? litAt(lights, n.x, n.y) : 0;
-      if (img.tintTopLeft !== lift) img.setTint(lift);
+      const lit = shade > 0 ? litAt(lights, n.x, n.y) : 0;
+      colour(img, lift, tints, lit);
       img
         .setPosition(n.x, n.y)
         // the streak's long axis along its own (lean, 1): a rotation that turns it clockwise from straight down
         .setRotation(Math.atan2(-own, 1))
         // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
         .setScale((n.width * wideK) / zoom, (n.length * n.cut) / STREAK_PX / zoom)
-        .setAlpha(streakAlpha(n.alpha, night, lit, dark, bright))
+        .setAlpha(streakAlpha(n.alpha, shade, lit, dark, bright))
         .setVisible(true);
     }
     const marks = f.marks;
@@ -326,12 +367,12 @@ export class PaintedRain {
       }
       img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH).setTintMode(Phaser.TintModes.SCREEN);
       img.vertexRoundMode = 'off';
-      const lit = night > 0 ? litAt(lights, m.x, m.y) : 0;
+      const lit = shade > 0 ? litAt(lights, m.x, m.y) : 0;
       const frame = markFrame(m.kind, m.size, m.variant, u);
       // the spray is lifted as the streak is, so it holds over pale stone; a ring keeps its blue and a damp spot its dark
       const shape = MARK_FRAMES[frame]!.shape.t;
-      const markLift = shape === 'spray' ? lift : 0;
-      if (img.tintTopLeft !== markLift) img.setTint(markLift);
+      if (shape === 'damp') colour(img, 0, PLAIN, 0);
+      else colour(img, shape === 'spray' ? lift : 0, tints, lit);
       img
         .setFrame(frame)
         .setFlipX(m.flip)
@@ -339,7 +380,7 @@ export class PaintedRain {
         .setPosition(m.x, m.y)
         .setScale((markScale(m.kind, m.size, u) * (shape === 'spray' && !m.tight ? spread : 1)) / (ART * MARK_TEXELS))
         // a light's pool gives back what the night takes, so a splash is not the brightest thing on a dark square
-        .setAlpha(Math.min(1, markAlpha(m.kind, u) * (shape === 'damp' ? damp : splash) * (1 + (1 / NIGHT_MARK - 1) * night * lit)))
+        .setAlpha(Math.min(1, markAlpha(m.kind, u) * (shape === 'damp' ? damp : splash) * (1 + (1 / NIGHT_MARK - 1) * shade * lit)))
         .setVisible(true);
     }
   }

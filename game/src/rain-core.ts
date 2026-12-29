@@ -23,9 +23,14 @@ export const REF_ZOOM = 12;
  * (the owner, 29.12: the rain's slant and pace must be the grass's wind; it stood at 24 degrees over grass laid flat).
  */
 export const LEAN = { slack: 0.95, taut: 0.6, most: 1.8 } as const;
+/**
+ * How much faster a drop comes down where the wind blows hard, by the strength a blade feels there: 1.1 times its own speed between a calm day's gusts, 1.45 as a storm comes in, 1.75 in its middle,
+ * twice in a gust, never past `most` (the owner, 29.12: the fall did not quicken with the wind). The slant's longer way comes on top, so along its line a gust's drop goes nearly four times as fast.
+ */
+export const PACE = { gain: 1, most: 2.2 } as const;
 /** how much thicker the rain falls where a gust passes, and thinner between two: a share of the count */
 export const GUST_DENSITY = 0.55;
-/** how fast the mean lean follows the drops born, a share a drop */
+/** how fast the mean lean and the mean pace follow the drops born, a share a drop */
 const LEAN_FOLLOW = 0.02;
 /** the screen the count is told for, in screen px */
 export const SCREEN_AREA = 1920 * 1080;
@@ -195,6 +200,9 @@ export function leanOf(windX: number): number {
   return Math.sign(windX) * Math.min(LEAN.most, k * (LEAN.slack + LEAN.taut * Math.min(1, k)));
 }
 
+/** How many times its own speed a drop falls in a wind of `strength`. */
+export const paceOf = (strength: number): number => Math.min(PACE.most, 1 + PACE.gain * Math.max(0, strength));
+
 /** `now` moved toward `goal` by at most `step`: passes every value between, so a turn of the wind is a swing of the lean through the vertical and not a flip. */
 export function toward(now: number, goal: number, step: number): number {
   return Math.abs(goal - now) <= step ? goal : now + Math.sign(goal - now) * step;
@@ -316,7 +324,8 @@ export class RainField {
       this.nextBirth = -1;
       return;
     }
-    const rate = alive / (MEAN_LIFE + TAIL_MS);
+    // drops that fall faster are gone sooner: more are born, so the air holds the count the strength asks for and a gust does not thin the rain
+    const rate = alive / (MEAN_LIFE / this.paceMean + TAIL_MS);
     // a drop is born at the moment its turn comes, not at the frame's: births do not come in step with the frames
     // a long frame is a debt of births, paid at the guard's cap: the debt is held to 200 ms, not thrown away (a frame of 200 ms or more still births)
     if (this.nextBirth < 0) this.nextBirth = f.now + this.gap(rate);
@@ -337,6 +346,8 @@ export class RainField {
   private padWind = 0;
   /** the mean lean of the drops born lately */
   private leanMean = 0;
+  /** the mean pace of the drops born lately */
+  private paceMean = 1;
   private padFoot = 0;
 
   private born(f: RainFrame, at: number): boolean {
@@ -389,9 +400,13 @@ export class RainField {
     this.leanMean += (slot.lean - this.leanMean) * LEAN_FOLLOW;
     // the wind adds its own speed to the fall's: the drop comes down in the same time along a longer line, faster, and its streak is longer by as much
     const along = Math.hypot(ownLean(slot), 1);
-    slot.speed *= along;
+    // and a hard wind drives it down faster: it is there sooner, and its streak grows by less than its speed, so a gust's rain is quick lines and not long bars
+    const pace = paceOf(wind?.strength ?? 0);
+    this.paceMean += (pace - this.paceMean) * LEAN_FOLLOW;
+    slot.life /= pace;
+    slot.speed *= along * pace;
     slot.run *= along;
-    slot.length *= along;
+    slot.length *= along * Math.sqrt(pace);
     slot.roll = rng();
     this.dropsBorn++;
     return true;
