@@ -15,7 +15,7 @@ vi.mock('phaser', () => {
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { GLINT, SPECK_PX } = await import('../src/air-core');
+const { FLY, SPECK_PX } = await import('../src/air-core');
 
 function fakeImage() {
   const img = {
@@ -62,8 +62,8 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   return { air: new PaintedAir(scene as never, covered), images, scene };
 }
 
-/** a glint's own look (lit, so it asks), with the flight set by the test */
-const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
+/** a firefly's own look (lit, so it asks), with the flight set by the test */
+const speck = (vx: number) => ({ ...FLY, lift: [0, 0] as const, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
 
 /** `frames` steps of the game at 60 a second (or at `fps`) */
 function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1, fps = 60): void {

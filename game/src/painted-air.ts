@@ -25,7 +25,7 @@ const ART = 4;
 const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 /** over the night's pool and the lamps' heads, under its fog (light.ts NIGHT_LAYERS) */
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
-/** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
+/** a source's own lights (embers) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a ring lies on the water: over it (2.6) and the cast shadows, under the first thing that stands (3.6), as the rain's marks (painted-rain.ts `MARK_DEPTH`) */
 const RING_DEPTH = MARK_DEPTH;
@@ -311,22 +311,7 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
     g.fillRect(0, 0, size, size);
     g.globalCompositeOperation = 'source-over';
   }
-  const { heart, rays } = spec.glow;
-  if (rays !== undefined) {
-    // each ray is the round fade pressed thin, along one axis and then the other
-    for (const [sx, sy] of [[1, 0.16], [0.16, 1]] as const) {
-      g.save();
-      g.translate(half, half);
-      g.scale(sx, sy);
-      const ray = g.createRadialGradient(0, 0, 0, 0, 0, half);
-      ray.addColorStop(0, css(rays, 1));
-      ray.addColorStop(0.5, css(rays, 0.85));
-      ray.addColorStop(1, css(rays, 0));
-      g.fillStyle = ray;
-      g.fillRect(-half, -half, size, size);
-      g.restore();
-    }
-  }
+  const { heart } = spec.glow;
   if (heart) {
     // solid over its own width, then one screen px of soft edge
     const r = (heart.across * TEXELS) / ART / 2;
