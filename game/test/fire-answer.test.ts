@@ -713,7 +713,7 @@ describe('the scene’s fire response', () => {
     expect(fire.smoke.maxAliveParticles).toBe(cold.rate.cap);
   });
 
-  it('starts the painted thread high in the flame, on its row by day and over the pool behind the flame by night', () => {
+  it('starts the painted thread inside the flame, on its row by day and over the pool behind the flame by night', () => {
     const { world, fire, draw } = paintedFire();
     world.time = { now: 2000 };
     draw('embers');
@@ -723,7 +723,7 @@ describe('the scene’s fire response', () => {
       world.night = night;
       world.answerFires(1080, 2000 + night);
       expect(thread.gain).toBeGreaterThan(0);
-      expect((fire.pv.y - thread.y) / (fire.pv.scaleY * CAMPFIRE_SPLIT.row)).toBeCloseTo(0.7);
+      expect((fire.pv.y - thread.y) / (fire.pv.scaleY * CAMPFIRE_SPLIT.row)).toBeCloseTo(0.2);
       if (night) continue;
       expect(thread.depth).toBeLessThan(fire.pv.depth);
       expect(Math.abs(thread.depth - fire.baseDepth)).toBeLessThan(0.01);

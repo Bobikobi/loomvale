@@ -410,6 +410,8 @@ const answeredHeight = (a: FireAnswer, stage: FireStage): number => (a.flameHeig
 const CAMPFIRE_CUT: FlameSplit = { ...CAMPFIRE_SPLIT, foot: EFFECTS.campfire.pivot[1] };
 /** How far above the burnt ring's front rim its ash has its middle (row 22.5 of the art's 32): a dying flame and the smoke after it stand there, not on the stones behind. */
 const COLD_FOOT = 9.5 * (T / ART_PX);
+/** where the smoke's thread begins in a dying flame, share of the loop's height: inside the lowest of its shapes, or it floated 10 px over it (29.12: 17 to 45 px tall of 63) */
+const THREAD_IN_FLAME = 0.2;
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
@@ -4676,7 +4678,7 @@ export class WorldScene extends Phaser.Scene {
       thread.rain = rain;
     }
     if (thread.gain > 0) {
-      // Keep the fire's sorting row by day while the thread's visible foot moves up from the ash to the upper flame. By night it stands over the pool, which would light it as
+      // Keep the fire's sorting row by day while the thread's visible foot moves from the ash into the flame. By night it stands over the pool, which would light it as
       // ground and cut its foot on the ring's stones: close behind the flame's copy there (flamesOverPool), or before a ring that is lifted over the dark itself.
       const over = this.fireNightDepth();
       const night = this.night > 0.15;
@@ -4685,12 +4687,12 @@ export class WorldScene extends Phaser.Scene {
       thread.depth = !night ? f.baseDepth + 0.005 : over + (f.spr.depth < over ? 0.39 : 0.85);
       if (f.pv?.visible) {
         thread.x = f.pv.x + (f.bendShifts?.[2] ?? 0);
-        thread.y = f.pv.y - f.pv.scaleY * CAMPFIRE_CUT.row * 0.7;
+        thread.y = f.pv.y - f.pv.scaleY * CAMPFIRE_CUT.row * THREAD_IN_FLAME;
         if (!night || f.pv.depth > over) thread.depth = Math.min(thread.depth, f.pv.depth - 0.005);
       } else {
         const flame = f.own?.tongue ?? f.flame;
         if (flame.visible) {
-          thread.y = Math.min(thread.y, flame.y - flame.displayHeight * 0.7);
+          thread.y = Math.min(thread.y, flame.y - flame.displayHeight * THREAD_IN_FLAME);
           if (!night || flame.depth > over) thread.depth = Math.min(thread.depth, flame.depth - 0.005);
         }
       }
