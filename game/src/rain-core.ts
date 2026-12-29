@@ -157,6 +157,8 @@ export interface Drop {
   /** the wind's lean when it was born, and its own share of it (a drop keeps the lean it was born with) */
   lean: number;
   leanK: number;
+  /** ms its streak takes to run in once the head is down: its length at its own speed */
+  tail: number;
   /** the draw at birth that says whether it leaves a mark where it lands, once the ground is known: a mark if it is under the kind's chance (0 to 1) */
   roll: number;
   /** whether its mark has been decided */
@@ -221,7 +223,7 @@ export interface DropNow {
   /** the streak's length in screen px at this zoom */
   length: number;
   width: number;
-  /** 0 to 1, the share of the streak still above the ground: 1 while falling, shrinking to 0 over TAIL_MS once the head is down */
+  /** 0 to 1, the share of the streak still above the ground: 1 while falling, shrinking to 0 over its `tail` once the head is down */
   cut: number;
 }
 
@@ -236,7 +238,7 @@ export const ownLean = (d: Pick<Drop, 'lean' | 'leanK'>): number => d.lean * d.l
  */
 export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): boolean {
   const age = now - d.born;
-  if (age < 0 || age >= d.life + TAIL_MS) return false;
+  if (age < 0 || age >= d.life + d.tail) return false;
   const k = zoom / REF_ZOOM;
   const own = ownLean(d);
   const u = Math.min(1, age / d.life);
@@ -247,7 +249,7 @@ export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): bool
   out.alpha = d.alpha * Math.min(1, u / FADE_IN);
   out.length = d.length * k;
   out.width = d.width;
-  out.cut = age < d.life ? 1 : 1 - (age - d.life) / TAIL_MS;
+  out.cut = age < d.life ? 1 : 1 - (age - d.life) / d.tail;
   return true;
 }
 
@@ -259,7 +261,7 @@ export type KindAt = (x: number, y: number) => Landing | undefined;
  * and that nothing stands over (a roof, a wall face, a crown: `covered`), the strength and the lean easing toward the day's.
  */
 export class RainField {
-  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
+  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, tail: TAIL_MS, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
   readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1, tight: false }));
   /** the strength and the lean now */
   level = 0;
@@ -308,7 +310,7 @@ export class RainField {
       if (!d.live) continue;
       const age = f.now - d.born;
       if (!d.landed && age >= d.life) this.land(d);
-      if (age >= d.life + TAIL_MS) d.live = false;
+      if (age >= d.life + d.tail) d.live = false;
     }
     for (const m of this.marks) if (m.live && f.now - m.born >= m.life) m.live = false;
     // a camera with no view yet (the first frame of a scene) holds nothing
@@ -322,10 +324,11 @@ export class RainField {
     const alive = dropsFor((f.view.width * f.view.height * f.zoom * f.zoom) / inside, this.level * (f.more ?? 1));
     if (alive <= 0) {
       this.nextBirth = -1;
+      this.stay = 1;
       return;
     }
     // drops that fall faster are gone sooner: more are born, so the air holds the count the strength asks for and a gust does not thin the rain
-    const rate = alive / (MEAN_LIFE / this.paceMean + TAIL_MS);
+    const rate = alive / (MEAN_LIFE * this.stay + TAIL_MS * Math.sqrt(this.stay));
     // a drop is born at the moment its turn comes, not at the frame's: births do not come in step with the frames
     // a long frame is a debt of births, paid at the guard's cap: the debt is held to 200 ms, not thrown away (a frame of 200 ms or more still births)
     if (this.nextBirth < 0) this.nextBirth = f.now + this.gap(rate);
@@ -346,8 +349,8 @@ export class RainField {
   private padWind = 0;
   /** the mean lean of the drops born lately */
   private leanMean = 0;
-  /** the mean pace of the drops born lately */
-  private paceMean = 1;
+  /** how long the drops born of late stay in the air, a share of still air's */
+  private stay = 1;
   private padFoot = 0;
 
   private born(f: RainFrame, at: number): boolean {
@@ -402,11 +405,12 @@ export class RainField {
     const along = Math.hypot(ownLean(slot), 1);
     // and a hard wind drives it down faster: it is there sooner, and its streak grows by less than its speed, so a gust's rain is quick lines and not long bars
     const pace = paceOf(wind?.strength ?? 0);
-    this.paceMean += (pace - this.paceMean) * LEAN_FOLLOW;
+    this.stay += (1 / pace - this.stay) * LEAN_FOLLOW;
     slot.life /= pace;
     slot.speed *= along * pace;
     slot.run *= along;
     slot.length *= along * Math.sqrt(pace);
+    slot.tail = TAIL_MS / Math.sqrt(pace);
     slot.roll = rng();
     this.dropsBorn++;
     return true;

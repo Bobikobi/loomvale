@@ -61,19 +61,36 @@ export function liftOf(night: number): number {
 export const rainDark = (night: number, storm: number): number => Math.max(night, STORM_DARK * Math.min(1, Math.max(0, storm)));
 /** the darkest storm by day is this much of a night to the rain */
 const STORM_DARK = 0.95;
+/** the day's lift is gone by this share of a storm; what is past it dims the streak, so the one ends where the other begins and no streak jumps */
+const STORM_UNLIT = 0.6;
+/** how far a storm has gone past the day's lift, 0 to 1 */
+const pastLift = (storm: number): number => Math.max(0, Math.min(1, (storm - STORM_UNLIT) / (1 - STORM_UNLIT)));
+/** What `liftOf` takes: the night's share, or the storm's way to the point where the lift is gone. */
+export const liftDark = (night: number, storm: number): number => Math.max(night, Math.min(1, Math.max(0, storm) / STORM_UNLIT));
 
 /**
  * What the streak's own blue is multiplied by, for a drop in `lit` (0 to 1) of a fire's or a lamp's light: away from every light a storm by day (`storm`) takes `STORM_DIM` of it, as it takes the land's;
  * at a light's core it is the pool's own lamp colour, warm and with less blue. The night's rain away from a light is drawn as baked (the look the owner took on 24.12). Eight steps of the light.
  */
 const STORM_DIM = 0.3;
+/** the light's warmth comes in over the last of the dusk, from where the day's lift is gone */
+const DUSK_UNLIT = 0.94;
+/** the lamp's colour with its strongest channel at 1, softened toward white */
+const LAMP_TOP = Math.max(...PAINTED_POOL.lamp);
+const LAMP = PAINTED_POOL.lamp.map((c) => Math.sqrt(c / LAMP_TOP));
+/** how finely the tints follow the night and the storm: a light's warmth comes in over a sixteenth of the dusk, so a coarse step of it is a jump the eye sees */
+export const TINT_FINE = 256;
 const LIT_STEPS = 8;
-export function litTints(storm: number, out: number[] = []): number[] {
-  const away = 1 - STORM_DIM * Math.min(1, Math.max(0, storm));
-  const [r, g, b] = PAINTED_POOL.lamp;
+export function litTints(night: number, storm: number, out: number[] = []): number[] {
+  const past = pastLift(storm);
+  // a storm in the night takes nothing from it: the night's rain is baked for the dark
+  const away = 1 - STORM_DIM * past * (1 - night);
+  const warm = Math.max(past, Math.max(0, Math.min(1, (night - DUSK_UNLIT) / (1 - DUSK_UNLIT))));
   for (let i = 0; i <= LIT_STEPS; i++) {
-    const to = (c: number): number => Math.round(255 * (away + (Math.sqrt(c / r) - away) * (i / LIT_STEPS)));
-    out[i] = (to(r) << 16) | (to(g) << 8) | to(b);
+    const k = warm * (i / LIT_STEPS);
+    let tint = 0;
+    for (let c = 0; c < 3; c++) tint = (tint << 8) | Math.round(255 * (away + (LAMP[c]! - away) * k));
+    out[i] = tint;
   }
   return out;
 }
@@ -235,7 +252,7 @@ export class PaintedRain {
   private readonly now = newDropNow();
   private readonly share = ambientOf(RICH).rain;
   /** what the streaks are multiplied by for each step of a light, and the storm it was worked out for */
-  private readonly tints = litTints(0);
+  private readonly tints = litTints(0, 0);
   private tintedFor = 0;
 
   constructor(
@@ -315,13 +332,19 @@ export class PaintedRain {
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const shade = rainDark(night, storm);
-    if (storm !== this.tintedFor) litTints((this.tintedFor = storm), this.tints);
+    // the storm eases all the time: its tints are worked out again only at a fine step of it, or of the dusk
+    const [nightStep, stormStep] = [Math.round(night * TINT_FINE), Math.round(Math.max(0, Math.min(1, storm)) * TINT_FINE)];
+    const tinted = nightStep * (TINT_FINE + 1) + stormStep;
+    if (tinted !== this.tintedFor) {
+      this.tintedFor = tinted;
+      litTints(nightStep / TINT_FINE, stormStep / TINT_FINE, this.tints);
+    }
     const tints = this.tints;
     const f = this.field;
     // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
     f.step({ now: time, view, zoom, target: rain * this.share, wind, windMean, windSpan, more: scaleAt('drops', s, night) / s });
-    const lift = liftOf(shade);
+    const lift = liftOf(liftDark(night, storm));
     const wideK = scaleAt('width', s, shade);
     const dark = scaleAt('streak', s, 1);
     const bright = scaleAt('streak', s, 0);
