@@ -19,7 +19,7 @@ describe('ambientOf', () => {
   it('medium draws every kind of life at lower counts than high, none at zero', () => {
     const full = ambientOf(richOf('high', false));
     const lite = ambientOf(richOf('medium', false));
-    for (const k of ['motes', 'flies', 'butterflies', 'leaves', 'dust'] as const) {
+    for (const k of ['flies', 'butterflies', 'leaves'] as const) {
       expect(lite[k].cap, k).toBeGreaterThan(0);
       expect(lite[k].cap, k).toBeLessThan(full[k].cap);
       expect(lite[k].every, k).toBeGreaterThan(full[k].every);
@@ -35,22 +35,17 @@ describe('ambientOf', () => {
 
   it("high keeps the counts the valley was tuned at", () => {
     const full = ambientOf(richOf('high', false));
-    expect(full.motes).toEqual({ every: 400, cap: 14 });
     expect(full.flies).toEqual({ every: 600, cap: 8 });
     expect(full.butterflies).toEqual({ every: 900, cap: 6 });
     expect(full.leaves).toEqual({ every: 600, cap: 10 });
-    expect(full.dust).toEqual({ every: 260, cap: 14 });
   });
 
-  it('a still valley keeps the look of the old whole-map emitters in a view, for two particles each', () => {
-    // the old path: every 70 ms (motes, life 4 to 7 s) and every 120 ms (flies, life 3 to 5 s) over the whole map, no cap
+  it('a still valley keeps the old whole-map firefly density in a view, with a cap of two', () => {
+    // the old path: every 120 ms (flies, life 3 to 5 s) over the whole map, no cap
     const legacy = (every: number, life: number): number => (life / every) * (VIEW_AREA / MAP_AREA);
     const still = ambientOf(richOf('low', false));
     const steady = (r: { every: number; cap: number }, life: number): number => Math.min(r.cap, life / r.every);
-    expect(steady(still.motes, 5500)).toBeCloseTo(legacy(70, 5500), 0);
-    expect(Math.abs(steady(still.motes, 5500) / legacy(70, 5500) - 1)).toBeLessThan(0.25);
     expect(Math.abs(steady(still.flies, 4000) / legacy(120, 4000) - 1)).toBeLessThan(0.25);
-    expect(still.motes.cap).toBe(2);
     expect(still.flies.cap).toBe(2);
   });
 });

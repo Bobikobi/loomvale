@@ -1,5 +1,5 @@
 /**
- * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly (the day's specks: one hard pixel), and
+ * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
  * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
  * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
  * it (a measure's before). The bodies (a falling leaf, a butterfly) are the exception: kit sprites in art px, never smooth, from the grove's and the
@@ -7,17 +7,16 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, SPECK_PX, WIND_DRIFT, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, bodyInto, duskShade, FLY, LEAF, newBodyNow, pieceAt, pieceInto, WIND_DRIFT, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
-import { RICH, T } from './config';
+import { RICH } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { seeded } from './flicker';
-import { NIGHT_LAYERS, SUN_DUST } from './light';
-import { frameNow } from './view';
+import { NIGHT_LAYERS } from './light';
 
 /** art px to a world px */
 const ART = 4;
@@ -54,8 +53,6 @@ const LOBES = [
 ] as const;
 /** the spot of a flight that gives nothing off now */
 const NOWHERE = (): readonly [number, number, number] => [0, 0, 0];
-/** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
-const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
 
 /** The tiles a kind of body is born over (the classic door's grove and meadow): how many are in view, and a point over one of them. */
 export interface AirZone {
@@ -70,14 +67,10 @@ export interface AirNow {
   night: boolean;
   /** the hour's shade, 0 by day */
   darkness: number;
-  /** the sun dust's line while it drifts */
-  shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
-  /** how wet the air is, 0 dry to 1 from the rain of FULL on (painted-rain.ts `heard`): pollen and fireflies rest while it rains, fading with it and born no more past half */
+  /** how wet the air is, 0 dry to 1 from the rain of FULL on (painted-rain.ts `heard`): fireflies rest while it rains, fading with it and born no more past half */
   wet?: number;
-  /** how much of the morning haze is in the air, 0 to 1 (morning-haze.ts): its specks fade with it */
-  haze?: number;
   /** the live wind's strength and side (wind.ts blowInto); the valley's own when left out */
   push?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
@@ -280,7 +273,6 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
   if (scene.textures.exists(spec.key)) return;
   if (spec.glow.ring !== undefined) return bakeRing(scene, spec, spec.glow.ring);
-  if (spec.glow.pixel) return bakeSpeck(scene, spec);
   const size = Math.round((spec.glow.across * TEXELS) / ART);
   const tex = scene.textures.createCanvas(spec.key, size, size);
   if (!tex) return;
@@ -326,17 +318,6 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
-/** A speck: one texel of one colour, sampled hard. */
-function bakeSpeck(scene: Phaser.Scene, spec: AirSpec): void {
-  const tex = scene.textures.createCanvas(spec.key, 1, 1);
-  if (!tex) return;
-  const g = tex.getContext();
-  g.fillStyle = `#${spec.glow.ink[0].toString(16).padStart(6, '0')}`;
-  g.fillRect(0, 0, 1, 1);
-  tex.refresh();
-  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-}
-
 /** The ring of a kind that lies on water: a soft pale line over a wider, fainter one. */
 function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
   const wide = Math.round((spec.glow.across * TEXELS) / ART);
@@ -366,11 +347,6 @@ export class PaintedAir {
   /** what the moments throw (a step, a blow, a catch), and their own draws, as the sources have theirs */
   private readonly thrown = new Map<string, Thrown>();
   private readonly throwRng = seeded(1658);
-  private readonly mote: Kind;
-  /** the haze's specks, with their own draws, so a morning leaves the other air's as they were */
-  private readonly hazeMote: Kind;
-  private readonly hazeRng = seeded(1224);
-  private readonly dust: Kind;
   private readonly fly: Kind;
   private readonly bodies: BodyKind[];
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
@@ -383,26 +359,17 @@ export class PaintedAir {
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
     covered: (x: number, y: number, ground: number) => boolean,
-    /** whether the ground at the world point lies in shade now: asked for both ends of its way when a speck of the haze is born, about 14 births a second at most */
-    private readonly shaded: (x: number, y: number) => boolean = () => false,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
-    const kind = (spec: AirSpec, rate: { every: number; cap: number }, rng = this.rng, keep?: (p: AirPiece) => boolean): Kind => {
-      bake(scene, spec);
-      const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, rng, keep), imgs: [] };
-    };
-    this.mote = kind(MOTE, amb.motes);
-    this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng, (p) => bothEndsLit(p, this.shaded));
-    this.dust = kind(DUST, amb.dust);
-    this.fly = kind(FLY, amb.flies);
+    bake(scene, FLY);
+    this.fly = { spec: FLY, flight: new AirFlight(FLY, amb.flies, this.rng), imgs: [] };
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
   }
 
   hide(): void {
-    for (const k of [this.mote, this.hazeMote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
   /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
@@ -476,18 +443,12 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, push = 1 }: AirNow): void {
+  step({ time, view, night, darkness, sources, zones, wet = 0, push = 1 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
-    // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
+    // fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
     const dry = wet < 0.5;
-    this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
-    if (haze > 0 || this.hazeMote.imgs.length) {
-      const spot = (): readonly [number, number] => [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
-      this.draw(this.hazeMote, time, haze > 0, spot, undefined, haze);
-    }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
-    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet, push);
@@ -502,7 +463,7 @@ export class PaintedAir {
       return;
     }
     this.bodyZones = zones;
-    // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
+    // what flies by day rests in the rain as fireflies do: none is born once it rains past half, and what is in the air fades with the rain
     flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick, spec === LEAF ? WIND_DRIFT.leaf * (push - 1) : 0);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
@@ -563,8 +524,6 @@ export class PaintedAir {
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
     const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
-    // a speck keeps its pixels whatever the camera's zoom. Under the D frame the drawing has `scale` pixels to a canvas pixel: whole drawing pixels, never more than the speck's canvas pixels, so it does not change size as it moves
-    const speck = spec.glow.pixel ? Math.max(1, Math.floor(SPECK_PX * frameNow().scale)) / this.scene.cameras.main.zoom : 0;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -575,17 +534,17 @@ export class PaintedAir {
       }
       if (!img) {
         img = imgs[i] = this.scene.add.image(0, 0, spec.key);
-        // a medium moves by the screen's pixels: never rounded to a coarser grid; a speck's corners are put on whole pixels, so its size holds
-        img.vertexRoundMode = spec.glow.pixel ? 'full' : 'off';
+        // a medium moves by the screen's pixels: never rounded to a coarser grid
+        img.vertexRoundMode = 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
       if (piece.tint !== undefined) img.setTint(piece.tint);
       else if (dusk) img.setTint(dusk.tint);
       img
         .setPosition(now.x, now.y)
-        .setScale(speck || (now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), speck || now.scale / TEXELS)
+        .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
-        .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
+        .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
   }

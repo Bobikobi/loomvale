@@ -14,7 +14,7 @@
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=nooffviewcull` gives the main camera the full display list, for a measure of the painted pieces' render walk.
  * `hold=groundflat` draws a streamed land's ground unlit and `hold=waterstale` stops working the still water's cells out after the first frame, for a measure (hold-rows.ts says what each saves).
- * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
+ * `hold=` freezes single moving things for a measurement: wind, water, air (fireflies, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the mist's own clock), and grade (the colour pass is off). `nofog` hides the mist and `fogmap` draws its density as grey.
  * The still water's depth ramp (`flatwater` turns it off) and dark-water marks and ripples (`plainmarks` turns them off) are on since 16.11.
  * `snow` brings the old water specks back. `nobands` uploads streamed textures whole, and `copyrelief` copies the relief into each colour's normal map.
@@ -92,7 +92,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
-import { FOOT_POINTS, FootShade, Kept, ShadeShare, pointInShade } from './painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
 import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedLamps, poolAt, type Lamp } from './light';
@@ -366,10 +366,6 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
-  /** how much of the morning haze there is now, 0 to 1 (morning-haze.ts) */
-  readonly hazeShare: number;
-  /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
-  readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(into?: AirSource[]): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
@@ -5978,15 +5974,7 @@ export class PaintedMount {
 
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
-    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
-  }
-
-  /** Whether the ground at an art px lies in a crown's, a cloud's or a standing piece's shade at the hour's light: the shade the pieces' feet read (shadeObjects), for one point. */
-  private shadedAt(ax: number, ay: number): boolean {
-    if (this.coverShadeOf(ax, ay) >= 0.5 || (this.cloudShade?.depthAt(this.x0 * T + ax / ART, this.y0 * T + ay / ART) ?? 0) >= 0.5) return true;
-    const { lit, shadeMass } = this;
-    const objs = this.scene.objects;
-    return !!lit && !!shadeMass && this.hasAlpha() && pointInShade(objs, lit, shadeMass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128, ax, ay);
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
   }
 
   private stepAir(time: number): void {
@@ -6005,12 +5993,10 @@ export class PaintedMount {
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
-      shaft: w.sunDustLine,
       sources,
       zones: RICH.motion ? w.airZones() : undefined,
-      // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
+      // a room or a held air steps no rain, so its last share must not keep the fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
-      haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
       push: this.wind.k,
     });
   }

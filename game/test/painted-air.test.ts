@@ -5,20 +5,17 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 
-/** the frame's rule as the specks read it: 1 drawing px to a canvas px, or the D frame's more (view.ts) */
-const frame = vi.hoisted(() => ({ scale: 1 }));
-vi.mock('../src/view', async (real) => ({ ...(await real<typeof import('../src/view')>()), frameNow: () => frame }));
-
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { FLY, SPECK_PX } = await import('../src/air-core');
+const { BUTTERFLY, FLY, LEAF, SMOKE } = await import('../src/air-core');
 
-function fakeImage() {
+function fakeImage(key: string) {
   const img = {
+    key,
     visible: true,
     setTint: () => img,
     setFrame: (f: number) => ((img.frame = f), img),
@@ -43,7 +40,7 @@ function fakeImage() {
 /** a body's sprite as the lookup reads it: 16 x 16 world px, its foot's middle at (x, y) */
 const body = (x: number, y: number) => ({ x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: 70, alpha: 1, active: true, visible: true, flipX: false, texture: { key: 'body' }, frame: { name: 0, data: {} } });
 
-/** the air over a scene with `list` standing in it; no ambient speck is lit by day, so every ask is the test's source's */
+/** the air over a scene with `list` standing in it; every cover ask by day comes from a source */
 function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
@@ -52,8 +49,8 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
     children: { list },
     textures: { exists: () => true },
     add: {
-      image: () => {
-        const img = fakeImage();
+      image: (_x: number, _y: number, key: string) => {
+        const img = fakeImage(key);
         images.push(img);
         return img;
       },
@@ -80,7 +77,7 @@ function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof 
   }
 }
 
-/** the source's image, taken after the first frame: the day's motes add theirs behind it later */
+/** the source's most recently created image */
 const speckImage = (a: ReturnType<typeof air>) => a.images.at(-1)!;
 
 describe('what covers a lit speck', () => {
@@ -245,74 +242,41 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   });
 });
 
-describe('pollen and fireflies in the rain', () => {
-  function drift(night: boolean, wet: number, ms: number) {
+describe('fireflies in the rain', () => {
+  function drift(wet: number, ms: number) {
     const a = air(() => false);
-    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
+    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet });
     return a.images;
   }
 
-  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
-    for (const night of [false, true]) {
-      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
-      expect(drift(night, 0.6, 20_000).length).toBe(0);
-    }
+  test('are born on a dry night and stop being born once it rains past half', () => {
+    expect(drift(0, 20_000).length).toBeGreaterThan(0);
+    expect(drift(0.6, 20_000)).toHaveLength(0);
   });
 
   test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
-    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
+    const dry = drift(0, 20_000).filter((i) => i.visible);
     expect(dry.length).toBeGreaterThan(0);
     const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
     const a = air(() => false);
-    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
-    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
+    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: 0 });
+    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: 0.5 });
     const half = top(a.images.filter((i) => i.visible));
     expect(half).toBeGreaterThan(0);
     expect(half).toBeLessThan(top(dry) * 0.6);
   });
 });
 
-describe("a speck of the day's air", () => {
-  // the drawing's scale over the canvas, and the whole drawing pixels a speck of one canvas pixel then takes: straight, D at p 3 and D at p 2
-  test.each([[1, SPECK_PX], [4 / 3, SPECK_PX], [2, 2 * SPECK_PX]])('keeps its size at every zoom (frame scale %f): pollen, the morning haze and the sun dust', (scale, pixels) => {
-    frame.scale = scale;
-    for (const zoom of [12, 16, 24]) {
-      const wide = new Map<string, number>();
-      const drawn = new Map<string, number[]>();
-      const g = { fillRect: () => undefined, createRadialGradient: () => ({ addColorStop: () => undefined }) };
-      const scene = {
-        time: { now: 0 },
-        cameras: { main: { zoom, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
-        children: { list: [] },
-        textures: {
-          exists: (key: string) => wide.has(key),
-          createCanvas: (key: string, w: number) => (wide.set(key, w), { getContext: () => g, refresh: () => undefined, setFilter: () => undefined }),
-        },
-        add: {
-          image: (_x: number, _y: number, key: string) => {
-            const img = fakeImage();
-            const set = img.setScale;
-            img.setScale = (sx: number, sy = sx) => {
-              (drawn.get(key) ?? drawn.set(key, []).get(key)!).push(wide.get(key)! * sx * zoom, wide.get(key)! * sy * zoom);
-              return set(sx);
-            };
-            return img;
-          },
-        },
-      };
-      const a = new PaintedAir(scene as never, () => false);
-      // the pollen first, then the haze's own specks and the sun dust: the pollen and the haze wear one texture, so the haze is seen in the count
-      const run = (from: number, haze: number) => {
-        for (let t = from; t < from + 3000; t += 100) a.step({ time: t, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], haze, shaft: { x1: 0, y1: 0, x2: 160, y2: 90 } as never });
-      };
-      run(0, 0);
-      const pollen = drawn.get('fx-air-mote')!.length / 30;
-      drawn.get('fx-air-mote')!.length = 0;
-      run(3000, 1);
-      expect(drawn.get('fx-air-mote')!.length / 30).toBeGreaterThan(pollen * 2);
-      expect([...drawn.keys()].sort()).toEqual(['fx-air-dust', 'fx-air-mote']);
-      for (const sides of drawn.values()) for (const side of sides) expect(side).toBeCloseTo(pixels, 6);
+describe('daylight air', () => {
+  test('daylight draws only leaves, butterflies and air rising from a source', () => {
+    const a = air(() => false);
+    const zone = { count: 1, pick: () => [50, 50] as const };
+    const sources = [{ key: 'fire', spec: SMOKE, rate: { every: 500, cap: 4 }, x: 50, y: 50, ground: 60, emitting: true }];
+    const drawn = new Set<string>();
+    for (let t = 0; t < 10_000; t += 100) {
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources, zones: { grove: zone, meadow: zone } });
+      for (const img of a.images) if (img.visible && img.alpha > 0) drawn.add(img.key);
     }
-    frame.scale = 1;
+    expect(drawn).toEqual(new Set([LEAF.key, BUTTERFLY.key, SMOKE.key]));
   });
 });
