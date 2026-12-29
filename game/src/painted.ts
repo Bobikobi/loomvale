@@ -2293,10 +2293,13 @@ export class PaintedMount {
   private stepStrips(): void {
     const occ = this.occ;
     const w = this.world;
-    const [ox, oy] = this.origin;
+    const ox = this.origin[0];
+    const oy = this.origin[1];
     const want = this.stripWant;
     want.clear();
-    if (occ) for (const o of w.children.list as Phaser.GameObjects.Sprite[]) {
+    const children = w.children.list as Phaser.GameObjects.Sprite[];
+    if (occ) for (let i = 0; i < children.length; i++) {
+      const o = children[i]!;
       const key = o.texture?.key;
       if (!key) continue;
       let actor = this.actorKeys.get(key);
@@ -2324,35 +2327,52 @@ export class PaintedMount {
         // A strip that misses the whole frame cannot need a tighter box. The figure already read hers for footing.
         if (readsAlpha && o !== w.player && this.stripAsk.size > 0 && !this.boxes.has(o.frame)) this.registerStripAlpha(o.texture);
         for (const id of this.stripAsk) ids.push(id);
-        c = { x: o.x, y: o.y, f: o.frame, fx: o.flipX, sx: o.scaleX, sy: o.scaleY, d, ids };
-        this.actorAsks.set(o, c);
+        if (c) {
+          c.x = o.x;
+          c.y = o.y;
+          c.f = o.frame;
+          c.fx = o.flipX;
+          c.sx = o.scaleX;
+          c.sy = o.scaleY;
+          c.d = d;
+        } else {
+          c = { x: o.x, y: o.y, f: o.frame, fx: o.flipX, sx: o.scaleX, sy: o.scaleY, d, ids };
+          this.actorAsks.set(o, c);
+        }
       }
-      for (const id of c.ids) want.add(id);
+      for (let j = 0; j < c.ids.length; j++) want.add(c.ids[j]!);
     }
     // a moving caster's shadow (hers, an animal's) lies under the strips' depths and reaches past its frame: the walls in front of the caster are asked about the shadow's box too, at its depth
-    if (occ) w.cast?.eachOwnShadow((caster, shade) => {
-      const left = (shade.x - ox) * ART;
-      const top = (shade.y - oy) * ART;
-      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, caster.depth - oy, ART, want);
-    });
-    for (const [id, st] of this.stripImgs) {
-      if (want.has(id)) continue;
-      st.im.setVisible(false);
-      this.poolOf(st.key).push(st.im);
-      this.stripImgs.delete(id);
-    }
+    if (occ) w.cast?.eachOwnShadow(this.ownStripQuery ??= this.queryOwnStrip.bind(this));
+    this.stripImgs.forEach(this.releaseStrip, this);
     if (!occ) return;
     for (const id of want) {
       if (this.stripImgs.has(id)) continue;
       const unit = occ.unitOf(id);
       const key = layerKey(unit, 'walls');
       if (!this.unitImgs.has(key)) continue;
-      const [rx, ry, rw, rh, foot] = occ.rects[id]!;
+      const rect = occ.rects[id]!;
       const pool = this.poolOf(key);
       const im = pool.pop() ?? this.newStrip(key, unit);
-      im.setCrop(rx - unit.x, ry - unit.y, rw, rh).setDepth(stripDepth(oy, foot, ART)).setVisible(true);
+      im.setCrop(rect[0] - unit.x, rect[1] - unit.y, rect[2], rect[3]).setDepth(stripDepth(oy, rect[4], ART)).setVisible(true);
       this.stripImgs.set(id, { im, key });
     }
+  }
+
+  private ownStripQuery?: PaintedMount['queryOwnStrip'];
+
+  private queryOwnStrip(caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shade: Phaser.GameObjects.Image): void {
+    const oy = this.origin[1];
+    const left = (shade.x - this.origin[0]) * ART;
+    const top = (shade.y - oy) * ART;
+    this.occ!.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, caster.depth - oy, ART, this.stripWant);
+  }
+
+  private releaseStrip(st: { im: Phaser.GameObjects.Image; key: string }, id: number): void {
+    if (this.stripWant.has(id)) return;
+    st.im.setVisible(false);
+    this.poolOf(st.key).push(st.im);
+    this.stripImgs.delete(id);
   }
 
   /** The land's ground list (painted-kinds.ts), once read; a land without it lands its rain by the map's tile tags. */

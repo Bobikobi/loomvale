@@ -36,7 +36,7 @@ function scene(list: unknown[]) {
     frameAlpha: { of: () => alpha, askNear: () => {} },
     time: { now: 0 },
   });
-  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; oldCovers: boolean; nearRecs: WeakMap<object, object> };
+  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; steadyCovers(c: { key: string }[]): { key: string }[]; oldCovers: boolean; nearRecs: WeakMap<object, object> };
 }
 
 describe('coversOf keeps the record of a cover that is unchanged', () => {
@@ -55,6 +55,48 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(again[0]).toBe(a[0]);
     expect(w.coverCounts).toMatchObject({ calls: 3, made: 1, kept: 2, wrong: 0 });
     expect(w.coverCounts.checked).toBe(2);
+  });
+
+  it('keeps unchanged cover lists while preserving earlier answers when another body or frame differs', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const other = sprite(200, 20, { depth: 2 });
+    const bush = sprite(24, 40, { depth: 6 });
+    const w = scene([body, other, bush]);
+    w.beginCovers();
+    const first = w.coversOf(body, rect);
+    const key = first[0]!.key;
+    const steady = w.steadyCovers(first);
+    expect(w.steadyCovers(w.coversOf(other, rect))).toEqual([]);
+    expect(w.steadyCovers(w.coversOf(body, rect))).toBe(steady);
+    expect(w.coversOf(body, rect)).toBe(first);
+    w.endCovers();
+    bush.x++;
+    w.beginCovers();
+    const moved = w.coversOf(body, rect);
+    expect(moved[0]!.key).not.toBe(key);
+    expect(w.steadyCovers(moved)[0]!.key).toBe(moved[0]!.key);
+    expect(first.map((cover) => cover.key)).toEqual([key]);
+    expect(steady.map((cover) => cover.key)).toEqual([key]);
+    w.endCovers();
+  });
+
+  it('borrows a near list per body across refreshes without filling another body’s list', () => {
+    const body = sprite(20, 20);
+    const other = sprite(200, 20);
+    const bush = sprite(24, 40);
+    const tree = sprite(200, 40);
+    const w = scene([body, other, bush, tree]) as unknown as {
+      nearOf(p: object): { o: object }[]; time: { now: number };
+    };
+    const first = w.nearOf(body);
+    const second = w.nearOf(other);
+    expect(first.map((r) => r.o)).toEqual([bush]);
+    expect(second.map((r) => r.o)).toEqual([tree]);
+    w.time.now = 501;
+    bush.x = 200;
+    expect(w.nearOf(other)).toBe(second);
+    expect(second.map((r) => r.o)).toEqual([bush, tree]);
+    expect(first.map((r) => r.o)).toEqual([bush]);
   });
 
   it('takes a hanging board for no cover, the long way and the records alike', () => {
