@@ -4676,19 +4676,22 @@ export class WorldScene extends Phaser.Scene {
       thread.rain = rain;
     }
     if (thread.gain > 0) {
-      // Keep the fire's sorting row while the thread's visible foot moves up from the ash to the upper flame.
+      // Keep the fire's sorting row by day while the thread's visible foot moves up from the ash to the upper flame. By night it stands over the pool, which would light it as
+      // ground and cut its foot on the ring's stones: close behind the flame's copy there (flamesOverPool), or before a ring that is lifted over the dark itself.
+      const over = this.fireNightDepth();
+      const night = this.night > 0.15;
       thread.x = f.spr.x;
       thread.y = f.spr.y - COLD_FOOT;
-      thread.depth = f.baseDepth + 0.005;
+      thread.depth = !night ? f.baseDepth + 0.005 : over + (f.spr.depth < over ? 0.39 : 0.85);
       if (f.pv?.visible) {
         thread.x = f.pv.x + (f.bendShifts?.[2] ?? 0);
         thread.y = f.pv.y - f.pv.scaleY * CAMPFIRE_CUT.row * 0.7;
-        thread.depth = Math.min(thread.depth, f.pv.depth - 0.005);
+        if (!night || f.pv.depth > over) thread.depth = Math.min(thread.depth, f.pv.depth - 0.005);
       } else {
         const flame = f.own?.tongue ?? f.flame;
         if (flame.visible) {
           thread.y = Math.min(thread.y, flame.y - flame.displayHeight * 0.7);
-          thread.depth = Math.min(thread.depth, flame.depth - 0.005);
+          if (!night || flame.depth > over) thread.depth = Math.min(thread.depth, flame.depth - 0.005);
         }
       }
     }

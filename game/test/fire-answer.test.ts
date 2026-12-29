@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campAir, WIND_DRIFT, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
-import { nightAt } from '../src/light';
+import { NIGHT_LAYERS, nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer, newSmokeThread, smokeThreadCount, smokeThreadInk, smokeThreadPiece, smokeThreadSpans, smokeThreadTexel, stepSmokeThread } from '../src/fire-answer';
@@ -664,8 +664,10 @@ describe('the scene’s fire response', () => {
     expect(step(10000)!.thread!.gain).toBeGreaterThanOrEqual(rising);
     expect(step(10300)?.thread?.gain).toBeCloseTo(thinGain);
     expect(fire.threadImages[0]).toMatchObject({
-      x: fire.spr.x, y: fire.spr.y - 9.5 / 4, depth: fire.baseDepth + 0.005, visible: true,
+      x: fire.spr.x, y: fire.spr.y - 9.5 / 4, visible: true,
     });
+    // by night before the burnt ring, which is lifted over the shade
+    expect(fire.threadImages[0].depth).toBeGreaterThan(fire.spr.depth);
     expect(fire.answer.flameHeight).toBe(0);
     expect(fire.answer.hiss).toBe(0);
     RICH.motion = false;
@@ -711,20 +713,51 @@ describe('the scene’s fire response', () => {
     expect(fire.smoke.maxAliveParticles).toBe(cold.rate.cap);
   });
 
-  it('starts the painted thread high in the flame and keeps its row on either side of dusk', () => {
+  it('starts the painted thread high in the flame, on its row by day and over the pool behind the flame by night', () => {
     const { world, fire, draw } = paintedFire();
     world.time = { now: 2000 };
     draw('embers');
     world.riseFires(1080);
+    const thread = fire.air[0].thread!;
     for (const night of [0, 1]) {
       world.night = night;
       world.answerFires(1080, 2000 + night);
-      const thread = fire.air[0].thread!;
       expect(thread.gain).toBeGreaterThan(0);
       expect((fire.pv.y - thread.y) / (fire.pv.scaleY * CAMPFIRE_SPLIT.row)).toBeCloseTo(0.7);
+      if (night) continue;
       expect(thread.depth).toBeLessThan(fire.pv.depth);
       expect(Math.abs(thread.depth - fire.baseDepth)).toBeLessThan(0.01);
     }
+    // a ring that is a body of the pool, its flame shown by the copy over it (pool + 0.4)
+    fire.spr.depth = fire.baseDepth;
+    fire.pv.depth = fire.baseDepth + 0.01;
+    world.answerFires(1080, 2002);
+    // under the pool the smoke was lit as ground, beside the flame at 218,156,103 (29.12), and the ring's stones cut its foot
+    expect(thread.depth).toBeGreaterThan(NIGHT_LAYERS.pool);
+    expect(thread.depth).toBeLessThan(NIGHT_LAYERS.pool + 0.4);
+    // a ring lifted over the dark itself: before its stones, behind its flame
+    fire.spr.depth = NIGHT_LAYERS.pool + 0.8;
+    fire.pv.depth = NIGHT_LAYERS.pool + 0.81;
+    world.answerFires(1080, 2003);
+    expect(thread.depth).toBeGreaterThan(fire.spr.depth);
+    expect(thread.depth).toBeLessThan(fire.pv.depth);
+  });
+
+  it('hides by night the pieces of the thread behind a body, and by day leaves them to their row', () => {
+    const { world, step } = coolingFire();
+    const cold = step(10000)!;
+    const count = smokeThreadCount(cold.rate.cap);
+    const covered = vi.fn(() => true);
+    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourceRng: () => 0.5, cover: { covered } });
+    const shown = (darkness: number) => {
+      painted.stepSources(10000, { x: 0, y: 0, width: 64, height: 64 }, darkness, [cold]);
+      return painted.sourced.get(cold.key).imgs.filter((img: { visible: boolean }) => img.visible).length;
+    };
+    expect(shown(0)).toBe(count);
+    expect(covered).not.toHaveBeenCalled();
+    expect(shown(1)).toBe(0);
+    covered.mockReturnValue(false);
+    expect(shown(1)).toBe(count);
   });
 
   it.each([2, 3])('fades one slowly widening ribbon across %i pieces', (count) => {

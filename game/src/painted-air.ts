@@ -617,6 +617,11 @@ export class PaintedAir {
       this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam, count ? hotCap : undefined);
       if (count) {
         drawSmokeThread(this.scene, kind.imgs, s.thread!, hotCap, count, darkness, time);
+        // over the night's pool no row sorts it: a piece whose middle stands behind a body or a painted thing is not drawn, as the lit pieces are not
+        if (darkness > 0.15) for (let i = hotCap; i < hotCap + count; i++) {
+          const img = kind.imgs[i]!;
+          if (this.cover.covered(img.x, img.y - img.displayHeight * (img.originY - 0.5), s.ground)) img.setVisible(false);
+        }
       }
     }
     // a source gone or out of view lets what it sent up live out, then its images go
