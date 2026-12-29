@@ -128,11 +128,11 @@ export class FlameOver {
     for (let i = 0; i < low; i++) {
       const [from, to] = bandRows(split, i);
       const band = this.bands[i]!;
-      const own = bands?.[i] ?? spr;
-      wear(band, own);
+      const own = bands?.[i];
+      wear(band, own ?? spr);
       band.setTexture(this.key).setOrigin(spr.originX, spr.originY)
         .setPosition((x + spr.originX * w) / art + (shifts?.[i] ?? 0), (y + spr.originY * h) / art)
-        .setScale((sx * own.scaleX) / spr.scaleX / art, sy / art)
+        .setScale((own ? (sx * own.scaleX) / spr.scaleX : sx) / art, sy / art)
         .setRotation(0)
         .setCrop(0, rowAt(from), w, Math.max(1, rowAt(to) - rowAt(from)))
         .setDepth(this.depth)
