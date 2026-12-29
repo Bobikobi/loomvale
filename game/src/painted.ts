@@ -2009,6 +2009,7 @@ export class PaintedMount {
     this.wetTargets = undefined;
     this.wetStones = undefined;
     this.wetKit.clear();
+    this.cutsKept.clear();
     this.wetSeen = -1;
     this.wetGrassSeen = 0;
     this.wetGrassAt = -Infinity;
