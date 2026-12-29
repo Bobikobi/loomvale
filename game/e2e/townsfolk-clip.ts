@@ -77,7 +77,7 @@ try {
   const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await aim(); };
   lockId = PEOPLE[0]![1];
   await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
   await frames(30);
   // from here the frame clock is ours: rAF callbacks queue and run once per step, with a virtual time that grows by exactly dt

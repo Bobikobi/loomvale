@@ -738,11 +738,9 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
-  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
-    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
-    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
-    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
-    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
+  test('the painted mist quad takes that depth', () => {
+    const src = readFileSync(join(__dirname, '../src/painted-mist.ts'), 'utf8');
+    expect(src).toContain('setDepth(paintedFogDepth())');
   });
 });
 

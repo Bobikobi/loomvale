@@ -1,4 +1,4 @@
-/** The air the readers share (game/src/day-air.ts): one object for the scene's life, right at once in a new region or on a new day, and the fog pass keeps its hours. */
+/** The air the readers share (game/src/day-air.ts): one object for the scene's life, right at once in a new region or on a new day. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
@@ -7,7 +7,6 @@ import { airCard, FULL_RAIN, gloomShare, spellsOf } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
-import { lightRowsOf, litAt } from '../src/painted-table';
 import { Session } from '../src/session';
 import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
@@ -209,12 +208,4 @@ test('the session draws a day\'s word once and again on the next day, the same w
     expect(session.sky()).toBe(word);
     expect(session.sky()).toBe(word);
   }
-});
-
-test('the painted valley\'s fog reads the hour alone, and is off from 10:30 to 13:00', () => {
-  const rows = lightRowsOf({ id: 'river' });
-  const thick = (minute: number) => Math.max(...Object.values(litAt(rows, minute).fog ?? { none: 0 }).map(Number));
-  for (let minute = 630; minute <= 780; minute++) expect(thick(minute), `minute ${minute}`).toBe(0);
-  expect(thick(390)).toBeGreaterThan(0);
-  expect(thick(1170)).toBeGreaterThan(0);
 });

@@ -18,24 +18,6 @@ export const LEAFY = new Set([...LEANS].filter((k) => !GROUND_COVER.has(k)));
 export const GROWN = new Set([...LEANS, ...GROUND_COVER, 'dead-tree']);
 /** The painted kinds that stand on spread roots: by night their shadow starts from an oval foot (pool-casters.ts herShade), every other piece's from its whole straight foot. A bush, a stump and a snag are not among them. */
 export const ROOTED = new Set(['fir', 'tree', 'oak', 'pine', 'dead-tree']);
-/** the kinds the split writes for one tree each (private #44 H): most stand 80-110 art px, under the 120 of the old wood-mass pieces */
-export const ONE_TREE = new Set(['oak', 'pine']);
-/** stone and ground the land stands on: they stand in the morning fog, however tall (a cliff or a terrace was a 'rock' piece before the split) */
-export const STONE = new Set(['rock', 'cliff', 'terrace']);
-/** Whether a piece rises out of the morning and evening fog (painted.ts' fog mask): a tall piece (120 art px and up) that is not stone or low growth, and every single tree of the split. */
-export function risesOutOfFog(kind: string, h: number): boolean {
-  if (GROUND_COVER.has(kind) || STONE.has(kind)) return false;
-  return ONE_TREE.has(kind) || h >= 120;
-}
-/**
- * How far up a piece's row stands for the fog (0 at the foot, 1 at the top). A wood-mass piece of 300 art px kept its back row of crowns over the fog's line (look.ts fogLetThrough clears from
- * 0.55 to 0.72 up); a single tree of the split is a third of that, so by its own height the evening fog lay over its whole crown, a veil (rule L6). The split's tree reaches the clear line at 30%
- * of its height instead: its trunk stands in the fog and its crown over it, as the old masses' crowns did (private #44 H, 26.11).
- */
-export function fogUp(kind: string, h: number, r: number): number {
-  const up = 1 - (r + 0.5) / h;
-  return ONE_TREE.has(kind) ? Math.min(1, up / 0.45) : up;
-}
 /** the share of a piece's height, from its foot, that holds still while the crown bends */
 export const HOLD_SHARE = 0.32;
 
