@@ -1,8 +1,8 @@
 import type { Air } from './air';
 
 /** Screen-only camp fire smoke. Time is in ms, positions and sizes in world px. */
-export const SMOKE_FULL = 10;
-export const SMOKE_LITE = 5;
+export const SMOKE_FULL = 16;
+export const SMOKE_LITE = 8;
 export const SMOKE_DRY_MS = 25_000;
 export const SMOKE_RAIN_MS = 4000;
 export const WISP_COLUMNS = 6;
@@ -22,7 +22,7 @@ export function coolingSmoke(age: number): number {
   if (age < 0) return 1;
   // A long tail of separate scraps after the first collapse.
   const s = age / 1000;
-  return (0.88 * Math.exp(-s / 16) + 0.12 * Math.exp(-s / 4)) * (1 - smooth((s - 10) / 15));
+  return (0.80 * Math.exp(-s / 12) + 0.20 * Math.exp(-s / 3)) * (1 - smooth((s - 10) / 15));
 }
 
 interface WispShape {
@@ -38,18 +38,18 @@ interface WispShape {
 
 export function smokeShapes(rng: () => number): WispShape[] {
   return wispFrames.map((_, i) => {
-    // Thread, hook, S, roll, torn sheet, puff. The stamp varies within each family.
+    // Narrow rising sheets, rolling folds, then two increasingly torn sheets.
     const family = i % 6;
     const side = rng() < 0.5 ? -1 : 1;
     return {
       grain: Float32Array.from({ length: 16 * 16 }, () => rng()),
       slant: rng() * 0.42 - 0.21,
-      bow: side * (family === 2 ? mix(0.28, 0.48, rng()) : mix(0.02, 0.18, rng())),
-      hook: side * (family === 1 ? mix(0.32, 0.53, rng()) : mix(0.02, 0.16, rng())),
-      fold: family === 3 ? mix(0.3, 0.49, rng()) : mix(0.06, 0.25, rng()),
-      waist: (family === 0 ? 0.48 : family >= 3 ? 0.82 : 0.7) * mix(0.88, 1.1, rng()),
-      ragged: (family === 4 ? 0.62 : 0.31) * mix(0.7, 1.25, rng()),
-      hole: family === 4 ? mix(0.34, 0.91, rng()) : mix(0.04, 0.32, rng()),
+      bow: side * mix(0.04, 0.24, rng()),
+      hook: side * mix(0.04, 0.28, rng()),
+      fold: mix(0.07, 0.20, rng()),
+      waist: (family < 2 ? 0.67 : 0.85) * mix(0.85, 1.1, rng()),
+      ragged: (family >= 4 ? 0.72 : 0.46) * mix(0.8, 1.2, rng()),
+      hole: (family >= 4 ? 1.2 : 0.74) * mix(0.68, 1.25, rng()),
     };
   });
 }
@@ -67,16 +67,18 @@ export function smokeTexel(shape: WispShape, x: number, y: number, out: Uint8Cla
   const large = noise(shape.grain, 2.4 * x + 4, 2.9 * y + 4);
   const fine = noise(shape.grain, 6.6 * x + 7, 7.4 * y + 7.5);
   const curve = shape.slant * y + shape.bow * Math.sin(Math.PI * y) + shape.hook * up ** 4;
-  const fold = Math.sin((up * 2.5 + large * 0.55) * Math.PI);
-  const local = x - curve - (large - 0.5) * shape.ragged * up;
-  const waist = shape.waist * (0.62 + 0.38 * up) * (1 + shape.fold * fold);
-  const edge = 1 - (local / waist) ** 2 - (y * 1.03) ** 4;
-  const pores = 1 - shape.hole * smooth((0.54 - large) / 0.25) * smooth((up - 0.3) / 0.35);
-  const density = smooth((edge + (fine - 0.5) * shape.ragged * up - 0.11) / 0.82);
-  const edgeFade = smooth((1 - Math.abs(x)) * 8) * smooth((1 - Math.abs(y)) * 8);
-  const light = 0.51 + 0.49 * smooth(0.65 - local / waist * 0.75 + (large - 0.5) * 0.8);
+  const fold = Math.sin((up * 2.1 + large * 0.7) * Math.PI);
+  const local = x - curve - (large - 0.5) * shape.ragged;
+  const waist = shape.waist * (0.61 + 0.39 * up) * (1 + shape.fold * fold);
+  const edge = 1 - Math.abs(local / waist) ** 1.55 - (y * 1.04) ** 4;
+  const pores = clamp(1 - shape.hole * smooth((0.57 - large) / 0.29) * smooth((up - 0.12) / 0.51));
+  const density = smooth((edge + (fine - 0.5) * shape.ragged * 0.6 - 0.07) / 0.62);
+  const edgeFade = smooth((1 - Math.abs(x)) * 7) * smooth((1 - Math.abs(y)) * 7);
+  // Every stamp has a sunward rim, even where the core is nearly black.
+  const rim = smooth(0.45 - x * 1.16 + (large - 0.5) * 0.64);
+  const light = 0.26 + 0.64 * Math.sqrt(rim) + 0.10 * smooth((fine + large - 0.53) / 0.85);
   out[at] = out[at + 1] = out[at + 2] = light * 255;
-  out[at + 3] = 255 * density * pores * edgeFade * mix(0.68, 1, fine);
+  out[at + 3] = 255 * density * pores * edgeFade * mix(0.80, 1, fine);
 }
 
 type SmokeAir = Pick<Air, 'sun' | 'season' | 'cloud' | 'rain' | 'wind' | 'mist' | 'haze' | 'charge' | 'gloom' | 'wet' | 'warm' | 'dark'>;
@@ -104,7 +106,7 @@ export function newFireSmoke(rng: () => number, camp = false) {
     pace: rng(), mass: rng(), pigment: rng(), bias: rng() * 2 - 1, reach: rng(),
     walk: 0, walkFrom: rng() * 2 - 1, walkTo: rng() * 2 - 1,
     thermal: 0, rainLoad: 0, damp: 0, veil: 0, winter: 0, storm: 0, gustiness: 0, wind: 0,
-    flutter: 0, hang: 0, shred: 0, foot: 0, drift: 0, feed: 0, variation: 0,
+    flutter: 0, hang: 0, shred: 0, foot: 0, drift: 0, carry: 0, feed: 0, variation: 0,
     wisps: Array.from({ length: SMOKE_FULL }, newWisp),
     rootX: 0, rootY: 0, last: -Infinity, next: 0, cold: 0, glow: 0, cooling: 1, stopped: false,
   };
@@ -126,10 +128,11 @@ function followAir(s: FireSmoke, gap: number, entered: boolean): void {
   s.feed = Math.max(s.flare, smooth(s.sinceFeed / 240) * (1 - smooth((s.sinceFeed - 900) / 4200)));
   s.foot = s.lean;
   s.drift = mix(s.drift, s.foot, entered ? 1 : 1 - Math.exp(-gap / mix(400, 150, s.gustiness)));
+  s.carry = Math.cos(a.wind.direction) * s.wind * 0.50;
 
   const local = Math.abs(s.foot);
-  s.shred = 1 - (1 - smooth((local - 0.37) / 1.4)) * (1 - smooth((s.wind - 1) / 1.5));
-  s.hang = (1 - smooth((s.thermal + 0.54 * local) / 0.75)) * (1 - s.shred) * (1 - s.rainLoad);
+  s.shred = 1 - (1 - smooth((local - 0.22) / 1.15)) * (1 - smooth((s.wind - 0.49) / 1.6));
+  s.hang = (1 - smooth((s.thermal + 0.48 * local) / 0.71)) * (1 - s.shred) * (1 - s.rainLoad) * (1 - 0.42 * s.damp);
   s.variation = clamp(s.thermal * 1.05 + s.gustiness * (0.13 + 0.65 * local) + s.storm * 0.28);
   // A continuous seeded walk. The surroundings set both its rate and its reach.
   s.walk += Math.min(gap, 160) / 1000 * mix(0.075, 1.5, clamp(0.48 * s.thermal + 0.51 * s.gustiness + 0.34 * s.storm));
@@ -156,34 +159,36 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   const mass = (mix(s.mass, r(), 0.21) - 0.5) * spread;
   const pace = (mix(s.pace, r(), 0.17) - 0.5) * spread;
   p.at = time;
-  const family = Math.floor(mix(r() * 5.99 * mix(1, 0.53, hang), 4 + 1.99 * r(), Math.max(shred, steam)));
+  const family = Math.floor(mix(r() * 5.99 * mix(1, 0.52, hang), 4 + 1.99 * r(), Math.max(shred, steam)));
   p.shape = family + WISP_COLUMNS * Math.floor(r() * (WISP_COUNT / WISP_COLUMNS));
-  p.mirror = r() < 0.5;
-  p.size = Math.max(0.36, mix(0.76, 1.16, thermal) + 1.86 * mass + 0.41 * damp + 0.64 * feed)
-    * (1 - 0.54 * embers) * (1 - 0.27 * steam);
-  p.speed = Math.max(2.1, mix(4.1, 8.4, thermal) + 11.4 * pace + 0.9 * s.flutter + 0.9 * s.glow)
-    * (1 - 0.33 * damp) * (1 - 0.80 * shred) * (1 - 0.44 * rain) * (1 - 0.43 * embers);
-  p.life = (mix(5250, 3600, thermal) + 2450 * pace + 1650 * s.veil + 950 * damp + 130 * s.flutter)
-    * (1 - 0.53 * rain) * (1 - 0.49 * shred);
-  p.drag = mix(0.18, 1.02, hang) + 0.27 * spread * r() + 0.25 * damp;
-  p.lift = mix(0.27, 0.025, hang) * (1 - shred);
+  // In daylight the valley is lit from the left. Keep the rim on that side of every fold.
+  p.mirror = r() < 0.5 * s.air.dark;
+  p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.46 * mass + 0.65 * damp + 0.83 * feed)
+    * (1 - 0.48 * embers) * (1 - 0.24 * steam);
+  p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace + 1.1 * s.flutter + 6.0 * feed)
+    * (1 - 0.44 * damp) * (1 - 0.77 * shred) * (1 - 0.28 * rain) * (1 - 0.41 * embers);
+  p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 920 * damp + 130 * s.flutter)
+    * (1 - 0.50 * rain) * (1 - 0.49 * shred);
+  p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
+  p.lift = mix(0.34, 0.065, hang) * (1 - shred);
   p.flat = Math.max(shred, steam * 0.58);
   p.hang = hang;
   p.phase = (2.5 * time / 1000 + s.bias * Math.PI) % (2 * Math.PI) + (r() - 0.5) * mix(2 * Math.PI, 0.95, hang);
-  p.curl = (2.45 + 2.75 * spread * mix(s.reach, r(), 0.55)) * (1 - 0.62 * shred);
-  p.twist = (2 * r() - 1) * mix(0.12, 0.62, variation);
+  p.curl = (3.2 + 3.6 * spread * mix(s.reach, r(), 0.55)) * (1 + 0.42 * thermal) * (1 - 0.63 * shred);
+  p.twist = (2 * r() - 1) * mix(0.12, 0.52, variation) * (1 - 0.71 * shred);
   p.wander = (s.bias * 0.56 + (2 * r() - 1) * 0.44) * spread * (1.2 + 2.3 * s.storm) + s.flutter * s.storm * 1.8;
-  const middle = clamp(0.59 - 0.09 * s.glow + 0.28 * damp + 0.13 * s.winter + 0.17 * rain + 0.2 * cold - feed * (0.24 - 0.34 * damp));
-  p.shade = shade(mix(s.pigment, r(), 0.095 * spread), middle, mix(0.075, 0.79, variation) * (1 - 0.35 * feed));
-  p.tall = mix(1.26, 0.96, thermal) * (1 + (r() - 0.5) * 0.44 * spread) * mix(0.83, 1, smooth(p.shade / 0.25));
-  p.strength = (0.64 + 0.15 * thermal + 0.55 * damp + 0.57 * feed + 0.84 * mass + 0.08 * s.flutter)
-    * (1 - 0.18 * s.glow) * (1 - 0.37 * embers) * (1 - 0.14 * steam) * (s.camp ? 0.88 : 1);
+  const middle = clamp(0.68 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.26 * shred - feed * (0.67 - 0.62 * damp));
+  p.shade = shade(mix(s.pigment, r(), 0.18 * spread), middle, mix(0.06, 0.68, variation) * (1 - 0.72 * feed));
+  p.tall = mix(1.22, 0.94, thermal) * (1 + (r() - 0.5) * 0.46 * spread);
+  p.strength = (0.68 + 0.12 * thermal + 0.19 * damp + 0.25 * shred + 0.30 * feed + 0.67 * mass + 0.06 * s.flutter)
+    * (1 - 0.35 * embers) * (s.camp ? 0.94 : 1)
+    * mix(mix(0.77, 0.34, damp), 0.41, hang) * mix(0.52, 1, Math.max(1 - damp, shred));
   // The flame over it burns its own smoke: a strong one leaves little, thin and dark, a weak one much and pale, and one that sinks lets go a puff.
   const weak = 0.5 - s.flame;
-  p.size *= 1 + 0.3 * weak + 0.38 * s.sink;
-  p.strength *= 1 + 0.46 * weak + 0.5 * s.sink;
-  p.speed *= 1 - 0.3 * weak;
-  p.shade = clamp(p.shade + 0.34 * weak);
+  p.size *= 1 + mix(0.28, 0.94, 1 - hang) * weak + 0.34 * s.sink;
+  p.strength *= 1 + mix(0.37, 1.12, 1 - hang) * weak + 0.64 * s.sink;
+  p.speed *= 1 - mix(0.14, 0.53, 1 - hang) * weak;
+  p.shade = clamp(p.shade + mix(0.24, 0.51, 1 - hang) * weak);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers;
   p.tear = clamp(mix(0.79, 0.43, thermal) - 0.25 * shred + (r() - 0.5) * spread * 0.26);
   p.split = mix(0.19, 0.45, r());
@@ -203,16 +208,18 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   p.y = -Math.max(0, rise - 1.1 * smoke.flutter * smoke.storm * smooth(s / 0.62));
   const near = smooth(rise / (2.1 + 0.54 * p.speed));
   const wave = Math.sin(p.phase + (2.5 + Math.abs(p.twist) * 2.1) * s);
-  const wind = mix(smoke.foot, smoke.drift + smoke.flutter * smoke.storm * 0.62, smooth(s / 0.8));
-  p.x = (p.curl * wave + p.wander * s) * near + wind * s * mix(1.9, 10.2, p.flat);
-  p.rotation = (p.twist + p.curl * wave * 0.10) * near + Math.atan(wind * mix(0.85, 0.19, p.flat)) * smooth(s / 0.34);
-  const flatten = Math.max(p.flat, p.hang * smooth((age - 0.19) / 0.52) * 0.58);
-  p.width = p.size * (mix(1.3, 5.2, smooth(s / 2.8)) + 1.55 * flatten + 0.5 * loose);
-  p.height = p.size * p.tall * mix(5.2, 4.1, smooth(s / 2.4)) * mix(1, 0.57, flatten);
-  p.tone = mix(p.shade, 0.88, loose * 0.06);
-  const envelope = smooth(s / 0.48) * (1 - smooth((age - p.tear * 0.61) / (1 - p.tear * 0.61)));
-  const dispersed = 1 - 0.20 * loose * smooth((p.size - 1.35) / 0.85);
-  p.alpha = Math.min(0.92, p.strength * p.density * envelope * cooling ** p.dry * dispersed);
+  const carry = smoke.drift + smoke.carry * p.flat;
+  const wind = mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.40, smooth(s / 0.66));
+  const flatten = Math.max(p.flat, p.hang * smooth((age - 0.41) / 0.31));
+  const flight = s * mix(2.7, 15.5, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
+  p.x = (p.curl * wave + p.wander * s) * near + wind * flight;
+  p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, 0.08, flatten)) * smooth(s / 0.34);
+  const bloom = smooth(s / mix(1.9, 3.9, p.hang));
+  p.width = p.size * (mix(2.7, mix(11.6, 3.6, p.hang), bloom) + 11.4 * flatten + 1.3 * loose);
+  p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
+  p.tone = mix(p.shade, 0.89, (0.08 + 0.38 * loose) * age);
+  const envelope = smooth(s / mix(0.31, 0.22, p.flat)) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
+  p.alpha = Math.min(0.57, p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
 
@@ -246,9 +253,10 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
   smoke.cold = mix(smoke.cold, cold, Math.min(1, gap / 800));
   smoke.glow = mix(smoke.glow, smoke.heat, Math.min(1, gap / 360));
   followAir(smoke, gap, entered && !smoke.stopped);
-  const interval = (mix(530, 395, Math.max(smoke.damp, smoke.shred, smoke.feed))
-    + (smoke.mass - 0.5) * 275 * smoke.variation + 60 * smoke.flutter)
-    * mix(1.25, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.15 : 1) * (1 - 0.35 * smoke.sink);
+  const interval = (mix(475, 295, Math.max(smoke.damp, smoke.shred, smoke.feed))
+    + (smoke.mass - 0.5) * 192 * smoke.variation + 50 * smoke.flutter)
+    * mix(1.33, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.09 : 1)
+    * (1 + mix(0.12, 0.40, 1 - smoke.hang) * (smoke.flame - 0.5) - 0.45 * smoke.sink);
   const wisps = smoke.wisps;
   const cadence = 1 - 0.64 * smooth((smoke.coolAge - 6000) / 15_000);
   if (entered && !smoke.stopped) {
@@ -307,10 +315,10 @@ export function smokeTint(p: SmokeWisp, darkness: number, heat: number): number 
   const tone = p.tone;
   const day = 1 - darkness;
   const tint = (p.warmth * day - darkness * 0.62) * Math.sin(tone * Math.PI / 2);
-  const warm = heat * darkness * (1 - smooth(-p.y / 7)) * tone;
-  const grey = tone * (255 - 90 * darkness);
-  const r = Math.round(Math.min(255, Math.max(0, grey + 19 * tint + 28 * warm)));
-  const g = Math.round(Math.min(255, Math.max(0, grey + 3 * tint + 11 * warm)));
-  const b = Math.round(Math.min(255, Math.max(0, grey - 24 * tint - 6 * warm)));
+  const warm = heat * darkness * (1 - smooth(-p.y / 10));
+  const grey = mix(68, 255 - 35 * darkness, tone);
+  const r = Math.round(Math.min(255, Math.max(0, grey + 19 * tint + 64 * warm)));
+  const g = Math.round(Math.min(255, Math.max(0, grey + 3 * tint + 21 * warm)));
+  const b = Math.round(Math.min(255, Math.max(0, grey - 24 * tint - 24 * warm)));
   return (r << 16) | (g << 8) | b;
 }

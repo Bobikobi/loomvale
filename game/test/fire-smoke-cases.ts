@@ -1,6 +1,8 @@
 import { newAir } from '../src/air';
 import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
+import { FlameLife } from '../src/flame-life';
+import { CAMPFIRE_SPLIT } from '../src/effects';
 import { WindDrift, WindField, windSample, type WindWeather } from '../src/wind-field';
 
 function airOf(sun: number, warm: number, strength: number, gustiness: number) {
@@ -23,7 +25,7 @@ export const FIRE_X = 1536, FIRE_Y = 896;
 export const FRAME = 1000 / 30;
 
 /** The sideways wind the hearth feels in the game, frame by frame. */
-function windAtHearth(): (seconds: number, wind: WindWeather, side?: number) => number {
+export function windAtHearth(): (seconds: number, wind: WindWeather, side?: number) => number {
   const field = new WindField(), travel = new WindDrift(), out = windSample();
   return (seconds, { strength, gustiness }, side = 1) => {
     const weather = { strength, gustiness, direction: side > 0 ? 0 : Math.PI };
@@ -47,10 +49,11 @@ export function sampleSmoke(smoke: FireSmoke) {
   return { height, lean: lean / (ink || 1), life: life / (ink || 1), ink, tone: tone / (ink || 1) };
 }
 
-export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke, frame: number, gust: number) => void, frames = 360, side = 1) {
+export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke, frame: number, gust: number) => void, frames = 360, side = 1, living = false) {
   const { air, heat, fed } = smokeCases[index]!;
   const smoke = newFireSmoke(seeded(seed));
   const wind = windAtHearth();
+  const life = living ? new FlameLife(seed, CAMPFIRE_SPLIT.bands) : undefined;
   smoke.air = air;
   smoke.heat = heat;
   smoke.rain = air.rain;
@@ -58,9 +61,43 @@ export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke
     const time = frame * FRAME;
     smoke.sinceFeed = fed ? time : Infinity;
     smoke.lean = wind(time / 1000, air.wind, side);
+    if (life) {
+      life.step(time, smoke.lean, air.rain, fed ? Math.max(0, 1 - time / 4900) : 0);
+      smoke.flame = life.heat;
+      smoke.sink = life.sink;
+    }
     stepFireSmoke(smoke, time, SMOKE_FULL);
     visit(smoke, frame, smoke.lean);
   }
+}
+
+export function flameBond() {
+  const heat: number[] = [], born: number[] = [];
+  const sinking: number[] = [], elsewhere: number[] = [];
+  caseFrames(1, 19, (smoke, frame) => {
+    const time = frame * FRAME;
+    heat.push(smoke.flame);
+    let ink = 0;
+    for (const p of smoke.wisps) {
+      if (p.at !== time || p.fragment) continue;
+      // Opacity times the nominal footprint at birth, before fading it in for drawing.
+      const deposit = p.strength * p.size ** 2 * p.tall;
+      ink += deposit;
+      (smoke.sink > 0.4 ? sinking : elsewhere).push(deposit);
+    }
+    born.push(ink);
+  }, 1800, 1, true);
+  const windows = heat.slice(30, -30).map((level, i) => [level, born.slice(i + 31, i + 61).reduce((sum, n) => sum + n, 0)] as const);
+  const avg = (i: 0 | 1) => windows.reduce((sum, row) => sum + row[i], 0) / windows.length;
+  const mx = avg(0), my = avg(1);
+  let xx = 0, yy = 0, xy = 0;
+  for (const [x, y] of windows) {
+    xx += (x - mx) ** 2;
+    yy += (y - my) ** 2;
+    xy += (x - mx) * (y - my);
+  }
+  const median = (a: number[]) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]!;
+  return { correlation: xy / Math.sqrt(xx * yy), sinkRatio: median(sinking) / median(elsewhere), puffs: sinking.length };
 }
 
 type Metrics = ReturnType<typeof sampleSmoke>;

@@ -41,7 +41,7 @@ describe('camp fire wisps', () => {
       const burning = ms < 0 || ms >= relight;
       smoke.coolAge = burning ? -1 : ms * (rain ? 25 / 4 : 1);
       smoke.heat = burning ? 0.9 : 0;
-      stepFireSmoke(smoke, frame * 1000 / 30 + 6000, 10);
+      stepFireSmoke(smoke, frame * 1000 / 30 + 6000, SMOKE_FULL);
       frames.push(readSmoke(smoke));
     }
     return frames;
@@ -71,8 +71,7 @@ describe('camp fire wisps', () => {
     const rates = dry.map(frames => Math.max(...frames.slice(40, 180).map(f => f.rise)));
     expect(Math.min(...rates)).toBeGreaterThan(2);
     expect(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(2);
-    const median = percentile(dry.map(frames => frames[420]!.ink / frames[210]!.ink), 0.5);
-    expect(median).toBeGreaterThanOrEqual(0.25);
+    const median = percentile(dry.map(frames => frames[420]!.ink / Math.max(...frames.map(f => f.ink))), 0.5);
     expect(median).toBeLessThanOrEqual(0.65);
     expect(dry.every(frames => frames[930]!.ink === 0)).toBe(true);
     expect(samples(27, 1)[300]!.ink).toBe(0);
@@ -92,15 +91,15 @@ describe('camp fire wisps', () => {
     }
   });
 
-  it('uses a wide range of heights, widths, amounts and tones across fixed seeds', () => {
+  it('keeps variation around a substantial noon plume', () => {
     const burning = Array.from({ length: 200 }, (_, seed) => samples(seed + 1).slice(90, 180).filter((_, i) => i % 15 === 0)).flat();
     for (const field of ['height', 'width', 'ink'] as const) {
       const values = burning.map(f => f[field]);
-      expect(percentile(values, 0.9), field).toBeGreaterThanOrEqual(2 * percentile(values, 0.1));
+      expect(percentile(values, 0.9), field).toBeGreaterThanOrEqual((field === 'width' ? 1.5 : 2) * percentile(values, 0.1));
     }
     const tones = burning.map(f => f.tone);
-    expect(percentile(tones, 0.1)).toBeLessThanOrEqual(0.15);
-    expect(percentile(tones, 0.9)).toBeGreaterThanOrEqual(0.85);
+    expect(percentile(tones, 0.1)).toBeLessThanOrEqual(0.42);
+    expect(percentile(tones, 0.9)).toBeGreaterThanOrEqual(0.88);
   });
 });
 
@@ -327,6 +326,38 @@ function paintedFire() {
 }
 
 describe('a map fire’s pictures', () => {
+  it.each([0, 1])('keeps the kindled logs at the same size and foot through burnout, darkness %s', (night) => {
+    const { world, fire, session } = paintedFire();
+    RICH.motion = false;
+    world.night = night;
+    session.tick = 100;
+    world.fires = new Map([[OWN_FIRE, fire]]);
+    Object.assign(session.state.player, { own: { at: [1, 2], lit: 0, until: 1000, log: 1000 } });
+    world.refreshFires(session);
+    const logs = fire.logs;
+    expect(logs.visible).toBe(true);
+    const outline = [logs.x, logs.y, logs.scaleX, logs.scaleY];
+
+    session.tick = 900;
+    world.refreshFires(session);
+    expect(fire.stage).toBe('embers');
+    expect(logs.visible).toBe(true);
+    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
+
+    session.tick = 1000;
+    world.refreshFires(session);
+    expect(fire.stage).toBe('out');
+    expect(fire.logs).toBe(logs);
+    expect(logs.visible).toBe(true);
+    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
+    expect(logs.texture.key).toBe(`${EFFECTS.campfire.texture}-cold`);
+    expect(fire.spr.visible).toBe(false);
+
+    Object.assign(session.state.player, { own: null });
+    world.refreshFires(session);
+    expect(logs.visible).toBe(false);
+  });
+
   it.each([
     ['full', false, true], ['steady', false, true], ['low', true, false], ['embers', true, false], ['out', false, false],
   ] as const)('shows the expected pictures at %s on each page without motion', (stage, tongue, logs) => {

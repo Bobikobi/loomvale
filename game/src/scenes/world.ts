@@ -113,7 +113,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { stopFireSmoke } from '../fire-smoke';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
@@ -336,6 +336,8 @@ interface LoopFlame {
   pv?: Phaser.GameObjects.Sprite;
   /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
   logs?: Phaser.GameObjects.Sprite;
+  /** A kindled fire on painted land keeps this lower cut at one size, even after the flame is gone. */
+  fixedLogs?: boolean;
   /** the flame part's upper bands, top first (`pv` is the lowest, on the logs), each moved sideways by `bendShifts` so a lean bends from the logs (flame-bend.ts) */
   bands?: Phaser.GameObjects.Sprite[];
   bendShifts?: number[];
@@ -2150,7 +2152,7 @@ export class WorldScene extends Phaser.Scene {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
       const wood = stage === 'full' || stage === 'steady';
-      if (wood) f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+      if (wood && !f.fixedLogs) f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       const [fw, fh] = EFFECTS.campfire.frame;
       const depth = wood ? (night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth) : f.spr.depth + 0.01;
       // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
@@ -2173,8 +2175,10 @@ export class WorldScene extends Phaser.Scene {
       });
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setDepth(depth).setVisible(true);
-      if (wood) f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setDepth(f.logsUnder ?? depth + 0.01);
-      f.logs?.setVisible(wood);
+      if (!f.fixedLogs) {
+        if (wood) f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setDepth(f.logsUnder ?? depth + 0.01);
+        f.logs?.setVisible(wood);
+      }
       f.pvOn = true;
       if (!RICH.motion) f.bendShifts?.fill(0);
       if (stage !== 'out') {
@@ -2194,21 +2198,21 @@ export class WorldScene extends Phaser.Scene {
       }
       if (!RICH.motion) {
         f.pv.setFrame(0);
-        f.logs?.setFrame(0);
+        if (!f.fixedLogs) f.logs?.setFrame(0);
         for (const band of bands) band.setFrame(0);
       }
       // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
       const dark = night && !!app.painted?.baseMode && !!this.pool && (wood || f.spr.depth === f.baseDepth);
       f.pv.setLighting(dark);
-      f.logs?.setLighting(dark);
+      if (!f.fixedLogs) f.logs?.setLighting(dark);
       for (const band of bands) band.setLighting(dark);
       f.spr.setVisible(!wood);
     } else if (f.pvOn) {
       f.pv?.setVisible(false);
-      f.logs?.setVisible(false);
+      if (!f.fixedLogs) f.logs?.setVisible(false);
       for (const band of f.bands ?? []) band.setVisible(false);
       // (the fire the player kindled and then lost has no look to give back)
-      if (!gone) f.spr.setVisible(true);
+      if (!gone && !f.fixedLogs) f.spr.setVisible(true);
       f.pvOn = false;
     }
   }
@@ -2219,7 +2223,7 @@ export class WorldScene extends Phaser.Scene {
     const base = this.effects.scale * campfireFit(stage, f.fit, f.stageRise);
     const line = stage === 'low' || stage === 'embers' ? COLD_FOOT : 1 + (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base;
     f.pv.setPosition(f.spr.x, f.spr.y - line).setScale(base, base * loopGrown(f.stageRise));
-    f.logs?.setScale(base);
+    if (!f.fixedLogs) f.logs?.setScale(base);
     this.placeBands(f);
   }
 
@@ -2243,6 +2247,7 @@ export class WorldScene extends Phaser.Scene {
     if (own === null) {
       f?.spr.setVisible(false);
       f?.flame.setVisible(false);
+      if (f?.fixedLogs) f.logs?.setVisible(false);
       if (f?.glow) f.glow.lit = false;
       return undefined;
     }
@@ -2346,6 +2351,9 @@ export class WorldScene extends Phaser.Scene {
       const l = STAGE_LOOK[stage];
       const loop = !f.own && this.effects.has('campfire');
       const paintedLoop = !!app.painted && loop;
+      const kindledHere = !!app.painted && id === OWN_FIRE;
+      const gone = id === OWN_FIRE && shownOf(s).player.own === null;
+      f.fixedLogs = kindledHere && loop;
       this.riseTo(f, f.stageRise, stage, s, paintedLoop);
       const full = stage === 'full' || stage === 'steady';
       // by day the kit's own flame shows while the wood is full; at night the shade would hide it, so the drawn tongue
@@ -2382,7 +2390,9 @@ export class WorldScene extends Phaser.Scene {
         if (l.tint === undefined) t.clearTint();
         else t.setTint(l.tint);
       }
-      this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && shownOf(s).player.own === null);
+      this.campfireFlame(f, pvOn && !gone, stage, night, gone);
+      if (f.fixedLogs && !gone) this.showKindledLogs(f, stage, night);
+      if (kindledHere && (loop || !full)) f.spr.setVisible(false);
       f.flame.setDepth(night && !paintedFallback ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // the last wood cools the tongue; a change from one tint to another (low to embers) is a tint too
@@ -2441,6 +2451,18 @@ export class WorldScene extends Phaser.Scene {
       if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
       else n.img.clearTint();
     }
+  }
+
+  private showKindledLogs(f: Fire, stage: FireStage, night: boolean): void {
+    const logs = f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+    if (!logs) return;
+    const [w, h] = EFFECTS.campfire.frame;
+    const sheet = this.effects.campfireSheet(stage === 'out');
+    if (logs.texture.key !== sheet) logs.setTexture(sheet, sheet === EFFECTS.campfire.texture ? 0 : COLD_LOGS_FRAME);
+    logs.setCrop(0, CAMPFIRE_CUT.row, w, h - CAMPFIRE_CUT.row)
+      .setPosition(f.spr.x, f.spr.y - 1).setDepth(f.baseDepth + 0.01)
+      .setScale(this.effects.scale * campfireFit('full', f.fit))
+      .setLighting(night && !!app.painted?.baseMode && !!this.pool).setVisible(true);
   }
 
   /** Show the settled stage on load or with motion off. */
@@ -4866,14 +4888,14 @@ export class WorldScene extends Phaser.Scene {
       // one drawing for the whole fire, the one its life came to
       const { frame } = f.life;
       const name = String(frame);
-      if (f.pv.frame.name === name && (!f.logs?.visible || f.logs.frame.name === name)) return;
+      if (f.pv.frame.name === name && (f.fixedLogs || !f.logs?.visible || f.logs.frame.name === name)) return;
       f.pv.setFrame(frame);
-      f.logs?.setFrame(frame);
+      if (!f.fixedLogs) f.logs?.setFrame(frame);
       for (const band of f.bands ?? []) band.setFrame(frame);
       return;
     }
     this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
-    if (f.logs?.visible) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
+    if (!f.fixedLogs && f.logs?.visible) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
     for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
   }
 
@@ -7655,7 +7677,8 @@ export class WorldScene extends Phaser.Scene {
     const h = f.pv.scaleY / base;
     const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
     box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
-    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts, wood ? this.logCovers(f, f.pv, box) : undefined, wood, f.bands, share);
+    const copyLogs = wood && !f.fixedLogs;
+    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts, copyLogs ? this.logCovers(f, f.pv, box) : undefined, copyLogs, f.bands, share);
   }
 
   /** What stands before the logs of a loop in a painted ring: the ring's stones too, which the flame over them stands before. */

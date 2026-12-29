@@ -10,7 +10,7 @@
  */
 import * as Phaser from 'phaser';
 import {
-  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, frameAt, originOf, sheetSize,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, charCampfireLogs, frameAt, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { shapeColdFlame } from './flame-bend';
@@ -163,6 +163,11 @@ export class EffectLayer {
     const ctx = tex.getContext();
     ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
     const [fw, fh] = def.frame;
+    const logs = ctx.getImageData(0, 0, fw, fh);
+    charCampfireLogs(logs.data);
+    const [logsCol, logsRow] = cellOf(def, def.frames);
+    ctx.putImageData(logs, logsCol * fw, logsRow * fh);
+    tex.add(COLD_LOGS_FRAME, 0, logsCol * fw, logsRow * fh, fw, fh);
     for (let i = 0; i < def.frames; i++) {
       const [col, row] = cellOf(def, i);
       const x = col * fw;
