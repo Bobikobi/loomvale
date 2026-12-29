@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { realGrassIn, realHeight, realDensity, realPose } from '../src/real-grass';
-import { CHUNK, setRealGrass, shapes } from '../src/painted-threads-core';
+import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { paintedQuery } from '../src/trial';
 
@@ -47,6 +47,33 @@ describe('real meadow', () => {
         expect(t.h).toBeLessThanOrEqual(t.x < 48 ? 7 : 15);
       }
       expect(blades).toBeGreaterThan(threads.length);
+    } finally {
+      setRealGrass(false);
+    }
+  });
+
+  it('grows close round a stone that lies in it, none on the stone and none over its upper half', () => {
+    const { w, h } = CHUNK;
+    const patch = { x: 0, y: 0, w, h, data: new Uint8ClampedArray(w * h * 4) };
+    // a round stone 28 wide and 23 high in the middle of the meadow
+    const [cx, cy, rx, ry] = [64, 48, 14, 11.5];
+    const solid = (x: number, y: number): boolean => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+    const hits = (x0: number, y0: number, x1: number, y1: number, upper = false): boolean => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (solid(x, y) && y < cy + ry - 2 * ry * (upper ? TUFT_COVER : 0.15)) return true;
+      return false;
+    };
+    setRealGrass(true);
+    try {
+      const all = realChunk(0, 0, patch, () => (255 << 16) | (21 << 8) | 160, () => false);
+      const stay = all.filter((t) => !tuftOver(t, hits));
+      const px = stay.flatMap((t) => shapes().list[t.shape]!.px.map((p) => [t.x + p.d, t.y - p.r] as const));
+      expect(px.filter(([x, y]) => hits(x, y, x + 1, y + 1, true))).toEqual([]);
+      // the ground within 6 px of the stone's sides and foot is as full as the open meadow: the fault was a bald ellipse 64 px wide
+      const roots = (of: typeof all, near: (x: number, y: number) => boolean): number => of.reduce((n, t) => n + shapes().list[t.shape]!.real!.roots.filter((d) => near(t.x + d, t.y)).length, 0);
+      const ring = (x: number, y: number): boolean => !solid(x, y) && ((x - cx) / (rx + 6)) ** 2 + ((y - cy) / (ry + 6)) ** 2 <= 1;
+      const boxed = all.filter((t) => { const [l, r] = spanOf(t.shape); return !hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1); });
+      expect(roots(boxed, ring)).toBeLessThan(0.3 * roots(all, ring));
+      expect(roots(stay, ring)).toBeGreaterThan(0.65 * roots(all, ring));
     } finally {
       setRealGrass(false);
     }

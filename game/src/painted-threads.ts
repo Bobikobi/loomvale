@@ -45,6 +45,8 @@ import {
   whole,
   type Patch,
   type Seed,
+  TUFT_COVER,
+  tuftOver,
   type Thread,
   type Window,
 } from './painted-threads-core';
@@ -220,8 +222,8 @@ interface Static {
   foot?: Map<number, number>;
   /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
   skirt?: boolean;
-  /** whether any of the sprite's px lie in a rectangle of art px */
-  hits(x0: number, y0: number, x1: number, y1: number): boolean;
+  /** whether any of the sprite's px lie in a rectangle of art px; `upper`: of its px over what a tuft before it may cover */
+  hits(x0: number, y0: number, x1: number, y1: number, upper?: boolean): boolean;
 }
 
 interface Placed extends Window {
@@ -269,7 +271,7 @@ interface Job {
 }
 
 /** The mask row a lying thing's foot band starts at: the grass in front may cover what is below it (painted-blades-core.ts `FOOT_BAND`). */
-function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: number; y: number; width: number; height: number }): number {
+function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: number; y: number; width: number; height: number }, share = FOOT_BAND): number {
   let top = -1;
   let bottom = -1;
   for (let j = win.y; j < Math.min(m.h, win.y + win.height); j++) {
@@ -280,7 +282,7 @@ function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: nu
       break;
     }
   }
-  return bottom + 1 - Math.floor((bottom - top + 1) * FOOT_BAND);
+  return bottom + 1 - Math.floor((bottom - top + 1) * share);
 }
 
 const ALL: readonly [number, number, number, number] = [-1e9, -1e9, 1e9, 1e9];
@@ -827,7 +829,7 @@ export class PaintedThreads {
     for (let k = lo; k < threads.length && threads[k]!.y - topH() < s.y + s.h; k++) {
       const t = threads[k]!;
       const [l, r] = spanOf(t.shape);
-      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) out.push(k);
+      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && (shapes().list[t.shape]!.real ? tuftOver(t, s.hits) : s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1))) out.push(k);
     }
     return out;
   }
@@ -953,12 +955,13 @@ export class PaintedThreads {
     // a thing that presses the grass round it (lain.ts, art px) has no foot band, and no thread within that reach of it
     const press = (low && (a.data?.get('pressed') as number | undefined)) || 0;
     const end = low && m && !press ? footRow(m, win) : Infinity;
+    const half = low && m && !press && this.host.realRoot ? footRow(m, win, TUFT_COVER) : end;
     const hits: Static['hits'] = !m
       ? () => true
-      : (x0, y0, x1, y1) => {
+      : (x0, y0, x1, y1, upper) => {
           for (let ay = y0 - press; ay < y1 + press; ay++) {
             const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
-            if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
+            if (j < win.y || j >= Math.min(m.h, win.y + win.height, upper ? half : end)) continue;
             for (let ax = x0 - press; ax < x1 + press; ax++) {
               let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
               if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;

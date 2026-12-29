@@ -100,6 +100,18 @@ export function spanOf(shape: number): readonly [number, number] {
   return spans[shape]!;
 }
 
+/** How much of a lying thing, from its foot up, the tufts rooted before it may cover: it sits in the meadow, and its upper half stays in sight. */
+export const TUFT_COVER = 0.5;
+
+/**
+ * Whether a tuft of the real meadow stands over a lying thing and is left out: it is rooted on the thing, or a blade of it covers the thing's upper part. It is asked of the tuft's own px. Its box with the wind's
+ * reach (`spanOf`) is three times as wide as the tuft, and asked of that every stone lay in a bald patch.
+ */
+export function tuftOver(t: Seed, hits: (x0: number, y0: number, x1: number, y1: number, upper?: boolean) => boolean): boolean {
+  const { px, real } = shapes().list[t.shape]!;
+  return (real?.roots ?? SINGLE_ROOT).some((d) => hits(t.x + d, t.y, t.x + d + 1, t.y + 1)) || px.some(({ d, r }) => hits(t.x + d, t.y - r, t.x + d + 1, t.y - r + 1, true));
+}
+
 /** A thread's columns by row, to `bend` px at the tip: a straight thread rises and then curves (`power` 2), a soft blade curves along its whole length (`SOFT_POWER`). */
 export function offsets(h: number, bend: number, power = 2): number[] {
   const out = new Array<number>(h);
