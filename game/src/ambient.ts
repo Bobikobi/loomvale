@@ -36,8 +36,6 @@ export interface Ambient {
   fireSmoke: number;
   campEmbers: number;
   chimney: number;
-  /** a quest target's glints */
-  glints: number;
 }
 
 const FULL: Ambient = {
@@ -53,7 +51,6 @@ const FULL: Ambient = {
   fireSmoke: 6,
   campEmbers: 12,
   chimney: 10,
-  glints: 6,
 };
 
 const LITE: Ambient = {
@@ -69,7 +66,6 @@ const LITE: Ambient = {
   fireSmoke: 3,
   campEmbers: 6,
   chimney: 6,
-  glints: 4,
 };
 
 const STILL: Ambient = {

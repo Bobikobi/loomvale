@@ -209,7 +209,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   }
 });
 
-test('a camp fire in the painted ring is no body of the night: the mark, then the burning loop, stand over the pools as copies, and only in view', () => {
+test('a camp fire in the painted ring is no body of the night: the empty ring has no flame, and the burning loop stands over the pools as a copy, only in view', () => {
   const [id] = Object.entries(bundle.camps).find(([, c]) => c.slot === 'fire' && c.upgrades === undefined)!;
   const { w, at } = town();
   const pic = (x = 219, y = 223) => ({
@@ -219,9 +219,8 @@ test('a camp fire in the painted ring is no body of the night: the mark, then th
     setOrigin() { return this; }, setCrop() { return this; }, setRotation() { return this; }, setFrame() { return this; }, setScale(s: number) { this.scaleX = this.scaleY = s; return this; },
   });
   const kit = pic();
-  const mark = { ...pic(), alpha: 0.3 };
-  const markLogs = { ...pic(), alpha: 0.3 };
-  const ring = { spr: mark, markLogs, logsUnder: 221.73, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic>; logs?: ReturnType<typeof pic> };
+  const mark = pic();
+  const ring = { spr: mark, logsUnder: 221.73, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic>; logs?: ReturnType<typeof pic> };
   const casts = vi.fn((_s: object, _night: boolean) => false);
   const campLit = new Set<string>();
   Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic(), campfireSheet: () => 'campfire' } });
@@ -233,10 +232,9 @@ test('a camp fire in the painted ring is no body of the night: the mark, then th
     scene.flamesOverPool();
   };
   frame(1350);
-  expect([shown.has(mark), mark.visible, markLogs.visible, shown.has(kit)]).toEqual([true, false, false, false]);
+  expect([shown.has(mark), ring.pv?.visible ?? false, ring.logs?.visible ?? false, shown.has(kit)]).toEqual([false, false, false, false]);
   expect(casts).toHaveBeenLastCalledWith(kit, false);
   // built: the pools are never asked to take the kit's fire, whose stones nobody sees
-  mark.alpha = 0;
   campLit.add(id);
   frame(1350);
   expect(casts).toHaveBeenLastCalledWith(kit, false);

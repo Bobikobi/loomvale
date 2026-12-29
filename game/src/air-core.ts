@@ -8,7 +8,7 @@ import type { FireSmoke } from './fire-smoke';
  * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
  *
  * A piece flies over one point of the ground, chosen at birth: its ground row, which it sorts by under the one depth rule (what stands on a
- * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
+ * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke) keeps that thing's
  * ground row. Distances in world px, times in ms, speeds in world px a second.
  */
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -33,8 +33,6 @@ export interface Glow {
   heart?: { across: number; ink: number };
   /** a soft highlight up and to the left of the middle, so a puff reads as a round volume: a step of a shared ramp */
   sheen?: number;
-  /** four thin rays, up, down and to the sides, so it reads as a glint and not as a light in the air: a step of a shared ramp */
-  rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
   /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no soft edge, no halo, and `across` is only what that is at the game's own zoom */
@@ -139,7 +137,7 @@ export const FLY_MAX_SHARE = 0.1;
 export const FLY_HEART = 2 / 3;
 /**
  * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
- * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust, glints) are not bodies and are outside this.
+ * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust) are not bodies and are outside this.
  */
 export const BODY_MAX_SHARE = 0.2;
 /** The darkness from which the air gives the night's fireflies (and takes the day's motes): 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
@@ -209,19 +207,6 @@ export const POP: AirSpec = {
   alpha: [1, 0],
   grow: 1,
   tints: [PAPER, YELLOW],
-};
-
-/** The quest marker's glints over a target: four-point stars laid over, so they are not taken for a fire's embers or for fireflies. */
-export const GLINT: AirSpec = {
-  key: 'fx-air-glint',
-  glow: { across: 10, core: 0.1, ink: [YELLOW, GOLD], add: false, heart: { across: 1.3, ink: PAPER }, rays: YELLOW },
-  life: [600, 1000],
-  vx: [-2, 2],
-  vy: [-10, -5],
-  lift: [0, 0],
-  alpha: [0, 1, 1, 0],
-  lit: true,
-  spread: [6, 2],
 };
 
 /**
@@ -351,10 +336,6 @@ export function campAir(id: string, x: number, y: number, amb: { fireSmoke: numb
     { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: campSmokeCap(amb.fireSmoke) }, y: y - FIRE_RISE.smoke },
     { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 * FIRE_SHARE },
   ];
-}
-
-export function glintAir(x: number, top: number, ground: number, cap: number): AirSource {
-  return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
 }
 
 /** what a wind harder than the valley's own, or one from the other side, adds sideways to what is born into it, world px a second for each strength from 1: nothing on a dry day */

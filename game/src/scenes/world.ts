@@ -144,7 +144,7 @@ import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { campAir, campSmokeCap, fireAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
@@ -160,7 +160,7 @@ import { hitstopMs } from '../feel';
 import { frameTime } from '../frame-time';
 import { noticeFall, type PersonSpec, type Sheets } from '../townsfolk';
 import { SensesFind } from '../senses';
-import { huntingAt, questTargets } from '../targets';
+import { huntingAt } from '../targets';
 import { CarcassLayer } from './carcasses';
 import { SnareLayer } from './snares';
 import { PackLayer, pickup as pickPackDrop } from './packs';
@@ -329,9 +329,8 @@ interface LoopFlame {
   phase: number;
   /** the loop's size when it is not the kit ring's width (`campfireFit`) */
   fit?: number;
-  /** in a painted ring: the depth just under its stones, where the logs lie so the front stones cover their foot (the flame stands on `baseDepth`, before the back ones), and the mark's own logs there (`spr` is then its flame) */
+  /** in a painted ring: the depth just under its stones, where the logs lie so the front stones cover their foot (the flame stands on `baseDepth`, before the back ones) */
   logsUnder?: number;
-  markLogs?: Phaser.GameObjects.Sprite;
   /** the pack's camp-fire loop (effects.ts), shown over the hearth, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
   /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
@@ -790,12 +789,8 @@ export class WorldScene extends Phaser.Scene {
   /** the recording trial's walker (townwalk.ts, `?debug&walker=<person>`): FOR RECORDING ONLY, off by default, no NPC and no route use it */
   private glows: Glow[] = [];
   private locals: Local[] = [];
-  /** sparks over the targets of the first open step of the main task; rebuilt by refresh() */
-  private glints: Local[] = [];
-  private glintSpots: { x: number; top: number; ground: number }[] = [];
   /** the built camp parts that burn (the fire slot's), for the painted page's air */
   private readonly campLit = new Set<string>();
-  private glintKey = '';
   private viewRect = new Phaser.Geom.Rectangle(0, 0, T, T);
   private meadowZone: TileZone | undefined;
   private groveZone: TileZone | undefined;
@@ -2747,7 +2742,6 @@ export class WorldScene extends Phaser.Scene {
       key,
       has: (ref) => world.has(ref),
       heardAt: (x, y, owner) => world.heardAt(x, y, owner),
-      refreshGlints: (session) => world.refreshGlints(session),
       sheetsOf: (spec, prefix) => world.sheetsOf(spec, prefix),
     };
   }
@@ -2882,18 +2876,14 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** The camp fire's place in a ring the land paints whole, its mark laid (unseen till refresh() shows it); undefined on any other land, or without the loop's sheet: the kit's fire stands there. */
+  /** The camp fire's place in a ring the land paints whole: a picture nobody sees, for its foot and its size. The ring stands empty until the fire is built. Undefined on any other land, or without the loop's sheet: the kit's fire stands there. */
   private layRingFire(id: string, slot: string, row: number): LoopFlame | undefined {
     const at = slot === 'fire' ? app.painted?.ringFire() : undefined;
     const spr = at && this.effects.make('campfire', at.x, at.y, row);
-    const markLogs = at && this.effects.make('campfire', at.x, at.y, at.under);
-    if (!spr || !markLogs) return undefined;
+    if (!spr) return undefined;
     // `campfireFlame` stands the loop one unit over a fire's foot
-    const ring: LoopFlame = { spr: spr.setAlpha(0), baseDepth: row, phase: (seedOf(id) % 1000) / 1000, fit: 1, logsUnder: at.under, markLogs: markLogs.setAlpha(0) };
-    const [fw, fh] = EFFECTS.campfire.frame;
-    for (const part of [spr, markLogs]) part.setPosition(at.x, at.y + 1).setOrigin(part.originX, part.originY + 1 / part.displayHeight);
-    spr.setCrop(0, 0, fw, CAMPFIRE_CUT.row);
-    markLogs.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row);
+    const ring: LoopFlame = { spr: spr.setAlpha(0), baseDepth: row, phase: (seedOf(id) % 1000) / 1000, fit: 1, logsUnder: at.under };
+    spr.setPosition(at.x, at.y + 1).setOrigin(spr.originX, spr.originY + 1 / spr.displayHeight);
     this.ringFires.set(id, ring);
     return ring;
   }
@@ -4318,12 +4308,13 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
       const hidden = !built && !markers.has(id);
-      // in a painted ring the mark is the loop's own picture and the kit's fire, with its stones, is never seen (at no opacity: the light and the smoke still stand by it)
-      const ring = this.ringFires.get(id);
-      const mark = ring ? [ring.spr, ring.markLogs!] : [img];
-      this.tweens.killTweensOf(mark);
-      for (const part of mark) part.setAlpha(built ? (ring ? 0 : 1) : hidden ? 0 : 0.3);
-      if (!built && !hidden) this.tweens.add({ targets: mark, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+      // a painted ring is its own mark: it stands empty, and a flame that gives no light and no smoke never burns in it. The kit's fire, with its stones, is never seen there
+      // (at no opacity: the light and the smoke of the built one still stand by it)
+      if (!this.ringFires.has(id)) {
+        this.tweens.killTweensOf(img);
+        img.setAlpha(built ? 1 : hidden ? 0 : 0.3);
+        if (!built && !hidden) this.tweens.add({ targets: [img], alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+      }
       const cycle = this.campCycles.get(id);
       if (cycle) {
         cycle.active = built;
@@ -4350,52 +4341,11 @@ export class WorldScene extends Phaser.Scene {
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(shownOf(s), s.tick);
     (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
-    if (RICH.motion) this.refreshGlints(s);
   }
 
   private ready(s: GameSession, id: string): boolean {
     if (this.appearing.has(id)) return s.appears(id);
     return (s.state.nodes[id]?.readyAt ?? 0) <= s.tick;
-  }
-
-  /**
-   * A few yellow sparks rise over every target of the first open step of the main task (the
-   * nodes that give the item, the site to mend, the camp to build, the place to visit, the
-   * giver once the task is ready to hand in), so the next place to go reads from the map
-   * itself. Rebuilt only when the targets change; off with the rest of the motion group.
-   */
-  private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, shownOf(s), s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
-    const key = JSON.stringify(targets);
-    if (key === this.glintKey) return;
-    this.glintKey = key;
-    for (const g of this.glints) {
-      g.emitter.destroy();
-      const i = this.locals.indexOf(g);
-      if (i >= 0) this.locals.splice(i, 1);
-    }
-    this.glints = [];
-    this.glintSpots = [];
-    for (const t of targets) {
-      const cx = Math.round((t.x + 0.5) * T);
-      const top = Math.round((t.y + 1) * T - t.h);
-      this.glintSpots.push({ x: cx, top, ground: (t.y + 1) * T });
-      const emitter = this.add
-        .particles(cx, top, 'fx-spark', {
-          x: { min: -6, max: 6 },
-          y: { min: -2, max: 2 },
-          speedY: { min: -10, max: -5 },
-          speedX: { min: -2, max: 2 },
-          lifespan: { min: 600, max: 1000 },
-          frequency: 150,
-          maxAliveParticles: ambientOf(RICH).glints,
-          emitting: false,
-        })
-        .setDepth(DEPTH.fx);
-      const g: Local = { emitter, rect: new Phaser.Geom.Rectangle(cx - 12, top - 16, 24, 24 + t.h) };
-      this.glints.push(g);
-      this.locals.push(g);
-    }
   }
 
   /** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
@@ -4459,7 +4409,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
-   * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
+   * embers and pops, and the built camp fire's. Nothing with motion off, as there.
    */
   airSources(out: AirSource[] = []): AirSource[] {
     out.length = 0;
@@ -4501,7 +4451,6 @@ export class WorldScene extends Phaser.Scene {
       ember.rate.cap = amb.campEmbers;
       out.push(smoke, ember);
     }
-    for (const g of this.glintSpots) out.push(glintAir(g.x, g.top, g.ground, amb.glints));
     return out;
   }
 
@@ -7645,20 +7594,21 @@ export class WorldScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     for (const [id, art] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire') continue;
+      const inView = art.x > view.x - 4 * T && art.x < view.right + 4 * T && art.y > view.y - 4 * T && art.y < view.bottom + 4 * T;
       const ring = this.ringFires.get(id);
-      const spr = ring?.spr ?? art;
-      let over = this.flamesOver.get(spr);
-      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
-      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
-      spr.setVisible(!marks);
-      ring?.markLogs?.setVisible(!marks);
-      if (ring) this.flameCopy(ring, 'full', burn, inView);
+      if (ring) {
+        this.flameCopy(ring, 'full', burn, inView);
+        continue;
+      }
+      let over = this.flamesOver.get(art);
+      const marks = night && inView && !this.campLit.has(id) && art.alpha > 0;
+      art.setVisible(!marks);
       if (!marks) {
         over?.hide();
         continue;
       }
-      if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART, 1, 1, undefined, undefined, ring && this.logCovers(ring, spr, spr.getBounds()));
+      if (!over) this.flamesOver.set(art, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      over.show(art, this.coversOf(art, art.getBounds()), POOL_ART);
     }
   }
 

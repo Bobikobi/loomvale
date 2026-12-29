@@ -283,7 +283,7 @@ function scene() {
         return { ...image(x, y, key), config, maxAliveParticles: config.maxAliveParticles, getAliveParticleCount: () => 0, killAll() {}, emitParticle() {} };
       },
     },
-    cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
+    cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [],
     light: { add: () => ({}) },
     has: () => false, fireCasts: () => false, falling: true, burst: vi.fn(),
     time: { now: 0 }, effects: { has: () => false },

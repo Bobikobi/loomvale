@@ -75,7 +75,6 @@ export interface TownspeopleWorld {
   key(x: number, y: number): string;
   has(ref: string): boolean;
   heardAt(x: number, y: number, owner: Owner): Heard;
-  refreshGlints(session: GameSession): void;
   sheetsOf(spec: PersonSpec, prefix: string): Sheets;
 }
 
@@ -424,7 +423,6 @@ export class Townspeople {
       // their own life sets its picture again on the next frame
       h.alive.shown = { ref: '', frame: -1, flip: false };
     }
-    if (RICH.motion && this.world.session) this.world.refreshGlints(this.world.session);
   }
 
   /** Whether a character is at home, asked by their room as she steps in: whoever was still on the way is there by then. */

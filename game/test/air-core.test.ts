@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -32,10 +32,10 @@ describe('opacity across a life', () => {
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());
-    for (const spec of [MOTE, HAZE_MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
+    for (const spec of [MOTE, HAZE_MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      const { ink, heart, sheen, rays } = spec.glow;
-      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
+      const { ink, heart, sheen } = spec.glow;
+      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
   });
 
@@ -62,7 +62,7 @@ describe('the kinds', () => {
     expect(FLY.glow.add).toBe(true);
   });
 
-  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
+  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust and birds are not bodies of the air and are outside it)', () => {
     // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
     const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
     expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);
@@ -75,8 +75,8 @@ describe('the kinds', () => {
   });
 
   test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, one canvas pixel, two at most (the owner, 19.12: "fireflies by day"; 28.12: "the smallest possible")', () => {
-    // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
-    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
+    // the kinds that may give light: the night's firefly and a fire's own sparks
+    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP]);
     const specs = Object.values(air).filter((v): v is AirSpec => typeof v === 'object' && v !== null && 'glow' in v && 'life' in v);
     expect(specs.length).toBeGreaterThanOrEqual(10);
     for (const spec of specs) {
@@ -84,7 +84,6 @@ describe('the kinds', () => {
       expect(spec.glow.add, spec.key).toBe(false);
       expect(spec.lit, spec.key).toBe(false);
       expect(spec.glow.heart, spec.key).toBeUndefined();
-      expect(spec.glow.rays, spec.key).toBeUndefined();
     }
     expect(SPECK_PX).toBeLessThanOrEqual(2);
     for (const spec of [MOTE, HAZE_MOTE, DUST]) {
@@ -219,8 +218,7 @@ describe('what rises from a source', () => {
     expect(embers!.spec).toBe(CAMP_EMBER);
   });
 
-  test('a glint and a chimney stand over their own rows', () => {
-    expect(glintAir(10, 20, 48, 6)).toMatchObject({ spec: GLINT, y: 20, ground: 48 });
+  test('a chimney stands over its own row', () => {
     const chimney = chimneyAir(10, 20, 90, 10);
     expect(chimney).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
     // its house asleep: thinner, then no new puff
