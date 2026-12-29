@@ -16,23 +16,15 @@ describe('the painted gate hides the mist for its stills', () => {
     expect(mist.quad.visible).toBe(false);
   });
 
-  test('all lit fog quads are hidden when they stand in for the mist', () => {
-    const fog = [quad(true), quad(true)];
-    const fogQuads = (visit: (o: typeof fog[number]) => void) => fog.forEach(visit);
-    expect(run({ scene: { id: 'valley-v1' }, fogQuads })).toBe('mist: taken off for the stills');
-    expect(fog.map((o) => o.visible)).toEqual([false, false]);
-  });
-
-  test('a land with neither layer reports none', () => {
+  test('a land without mist reports none', () => {
     expect(run({ scene: { id: 'other' }, fogQuads() {} })).toBe('mist: none on this page');
   });
 
   test.each([
     { scene: { id: 'valley-v1' } },
     { mist: {} },
-    { tiles: { fog: {} }, rows: [{ fog: {} }] },
   ])('a missing expected layer stops the run (%j)', (painted) => {
-    expect(() => run({ ...painted, fogQuads() {} })).toThrow('expected mist or fog');
+    expect(() => run({ ...painted, fogQuads() {} })).toThrow('expected mist quad');
   });
 });
 

@@ -36,7 +36,6 @@ describe('the day is one line in every world (a sweep of the clock, 24 hours, ev
         const f: Record<string, number> = { elev: l.elev, sl: l.sl, sq: l.sq, al: l.al, wall: l.wall, spec: l.spec, fill: l.fill, shift: l.shift };
         l.amb.forEach((v, i) => (f[`amb${i}`] = v));
         l.sun.forEach((v, i) => (f[`sun${i}`] = v));
-        if (l.fog) { f['fogB'] = l.fog.bottom; f['fogT'] = l.fog.top; }
         return f;
       };
       // the table's own steepest line per minute, field by field, between neighbouring rows (the minutes at the rows themselves)

@@ -178,6 +178,5 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
     waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
-    fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
 }

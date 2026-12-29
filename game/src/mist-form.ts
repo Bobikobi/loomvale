@@ -7,7 +7,7 @@ import { litAt } from './painted-table';
 /**
  * The valley's mist (public #1307; the owner's pick of 22.12.2026, decisions/2026-12-22-valley-mist-level-3.md): it lies over the whole land and only a circle round her stays clear.
  * Three mists over each other, back to front, over a haze that grows with the distance from her: a low one along the ground, a bank at mid height and a high veil. Each has its own way, pace, size
- * and tone, so they slide past each other and the depth is felt. All three are drawn in the lit fog's place by one quad in one program (painted-mist.ts); their noise is worked out before it at a
+ * and tone, so they slide past each other and the depth is felt. All three are drawn by one quad in one program (painted-mist.ts); their noise is worked out before it at a
  * quarter of the screen's side, in one small pass (MIST_FIELD, painted-mist-field.ts).
  *
  * What shapes a mist goes into ONE field before it is cut, never as a factor after the cut: its noise in units of its own spread (so a cut is a share of the land, the same everywhere and at every
@@ -103,8 +103,7 @@ export function mistForce(day: number, by: MistForce = MIST_DAY, night: MistForc
  * what ends it, and the world's opening that goes with it, are not built yet: this is the one place that says a land wears it.
  */
 const MIST_LANDS: ReadonlySet<string> = new Set(['valley-v1']);
-/** `hold=nomist` puts the lit fog back, for a measure of one against the other. */
-export const mistOver = (land: string, hold: ReadonlySet<string>): boolean => MIST_LANDS.has(land) && !hold.has('nomist');
+export const mistOver = (land: string): boolean => MIST_LANDS.has(land);
 
 /** How far from her a thing on the ground is clear of the mist, tiles: half way up the hole's edge. */
 export const MIST_CLEAR = (MIST.hole.from + MIST.hole.to) / 2;
@@ -272,7 +271,7 @@ const KEPT_READ = `vec3 field = fieldAt(p);
 /**
  * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
  * between its cells by where in the texel it is read. `kept`: the three fields come from their target (mistFieldShader), one read over open ground and four over a tree, with one of the trees' heights;
- * without it their noise is worked out here, nine reads and that one. The lit fog's mask, wall field and ground plate are not read.
+ * without it their noise is worked out here, nine reads and that one.
  */
 export const mistShader = (wind: { x: number; y: number }, texels: number, kept: boolean): string => `
 #pragma phaserTemplate(shaderName)
