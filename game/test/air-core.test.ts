@@ -62,7 +62,7 @@ describe('the kinds', () => {
     expect(FLY.glow.add).toBe(true);
   });
 
-  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
+  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust and birds are not bodies of the air and are outside it)', () => {
     // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
     const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
     expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);

@@ -230,7 +230,7 @@ test('a camp fire in the painted ring is no body of the night: the empty ring ha
     scene.flamesOverPool();
   };
   frame(1350);
-  expect([shown.has(mark), ring.pv?.visible ?? false, shown.has(kit)]).toEqual([false, false, false]);
+  expect([shown.has(mark), ring.pv?.visible ?? false, ring.logs?.visible ?? false, shown.has(kit)]).toEqual([false, false, false, false]);
   expect(casts).toHaveBeenLastCalledWith(kit, false);
   // built: the pools are never asked to take the kit's fire, whose stones nobody sees
   campLit.add(id);
