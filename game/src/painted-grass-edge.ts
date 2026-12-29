@@ -4,7 +4,7 @@
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
 import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, crosses, footColour, heightAt, realShape, isHead, isPetal, midOf, shapes, softShape, whole, CONTRAST, type Patch, type Thread } from './painted-threads-core';
-import { realDensity, realHeight, REAL_MAX_HEIGHT, REAL_SPAN } from './real-grass';
+import { realDensity, realHeight, REAL_LOOKS, REAL_MAX_HEIGHT, REAL_RISE, REAL_SPAN, REAL_VALUE } from './real-grass';
 import { deepHeight } from './grass-trial';
 import { hash, vnoise } from './painted-blades-core';
 
@@ -632,11 +632,18 @@ export function* realChunkParts(i: number, j: number, ground: Patch, root: RealR
       const heightBand = Math.round(total / count);
       const x = x0 + k;
       const q = ((y - ground.y) * ground.w + x - ground.x) * 4;
-      const value = (0.57 + 0.89 * hash(x, y, 291231)) * (wood[k] ? 0.82 : 1) / 0.81;
+      // the picture holds each blade's own brightness under the brightest; the tuft adds a little of its own, and the light that rises from foot to tip
+      const own = REAL_VALUE[1] * (0.93 + 0.14 * hash(x, y, 291231)) * (wood[k] ? 0.82 : 1) / 0.81 / baseFactor(heightBand, true);
+      const shape = realShape(heightBand, mask, Math.floor(hash(x, y, 291233) * REAL_LOOKS));
+      const rise = REAL_RISE[1] - REAL_RISE[0];
+      const middle = REAL_RISE[0] + rise * midOf(shape);
+      const r = ground.data[q]! * own * 0.925;
+      const g = ground.data[q + 1]! * own * 0.946;
+      const b = ground.data[q + 2]! * own * 0.96;
       out.push({
-        x, y, h: heightBand, shape: realShape(heightBand, mask),
-        mean: [ground.data[q]! * value * 0.925, ground.data[q + 1]! * value * 0.946, ground.data[q + 2]! * value * 0.96],
-        span: [10, 14, 7],
+        x, y, h: heightBand, shape,
+        mean: [r * middle, g * middle, b * middle],
+        span: [r * rise / CONTRAST, g * rise / CONTRAST, b * rise / CONTRAST],
       });
     }
     if ((y - y0 + 1) % 8 === 0) yield;

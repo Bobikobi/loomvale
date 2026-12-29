@@ -4,6 +4,12 @@ export const realGrassIn = (search: string): boolean => new URLSearchParams(sear
 export const REAL_SLOT = 1280;
 export const REAL_SPAN = 6;
 export const REAL_MAX_HEIGHT = 15;
+/** pictures of each tuft */
+export const REAL_LOOKS = 4;
+/** the least and the most brightness of a blade, a share of the ground's own colour */
+export const REAL_VALUE = [0.57, 1.46] as const;
+/** the light on a blade at its foot and at its tip */
+export const REAL_RISE = [0.80, 1.19] as const;
 const UP = 0.87;
 const DEPTH = 0.5;
 

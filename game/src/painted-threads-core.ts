@@ -6,7 +6,7 @@
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
-import { REAL_MAX_HEIGHT, REAL_SPAN } from './real-grass';
+import { REAL_LOOKS, REAL_MAX_HEIGHT, REAL_SPAN, REAL_VALUE } from './real-grass';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
@@ -45,6 +45,8 @@ export interface Px {
   r: number;
   /** how much of the px the blade covers: all of it, or part (drawn see-through) */
   a: number;
+  /** its own brightness, a share of the thread's tint (a tuft of the real meadow, where each blade has its own); white when absent */
+  g?: number;
 }
 
 export interface Shape {
@@ -164,9 +166,35 @@ export function setRealGrass(on: boolean): void {
   realShapes.clear();
 }
 
-const realKey = (h: number, mask: number): number => (h << (REAL_SPAN + 1)) | mask;
-export function realShape(h: number, mask: number): number {
-  return realShapes.get(realKey(h, mask))!;
+const realKey = (h: number, mask: number, look: number): number => (((h << (REAL_SPAN + 1)) | mask) * REAL_LOOKS) + look;
+export function realShape(h: number, mask: number, look: number): number {
+  return realShapes.get(realKey(h, mask, look))!;
+}
+
+/**
+ * The px of one tuft: up to four blades on one foot row, each with its own brightness, height and side, laid one over another as they stand. A member of the layer has one tint, so what tells
+ * one blade from the next is in the picture; `REAL_LOOKS` pictures of every tuft keep neighbours apart.
+ */
+function tuftPx(h: number, mask: number, look: number, roots: readonly number[]): Px[] {
+  const ink = new Map<number, Px>();
+  const draw = (i: number, salt: number): number => hash(h * 131 + mask, i * REAL_LOOKS + look, salt);
+  const [low, high] = REAL_VALUE;
+  // the looks share the range out between them, so a lone blade is not of one brightness by chance
+  const order = roots.map((_, i) => i).sort((a, b) => draw(a, 291243) - draw(b, 291243));
+  for (const i of order) {
+    const value = (low + (high - low) * ((hash(h * 131 + mask, i, 291240) + look / REAL_LOOKS) % 1)) / high;
+    const own = i === look % roots.length ? h : Math.max(3, h - Math.floor(draw(i, 291241) * 3));
+    const bend = (2 * draw(i, 291242) - 1) * Math.min(3, own * 0.24);
+    for (const p of bladePx(own, bend, own < 8 ? 1.5 : 2.1)) {
+      const d = roots[i]! + p.d;
+      const key = p.r * 32 + d;
+      const was = ink.get(key);
+      const under = (was?.a ?? 0) * (1 - p.a);
+      const a = p.a + under;
+      ink.set(key, { d, r: p.r, a, g: (value * p.a + (was?.g ?? 0) * under) / a });
+    }
+  }
+  return [...ink.values()];
 }
 /** the shortest a sprout stands, px */
 export const SPROUT_LOW = 2;
@@ -249,21 +277,13 @@ export function* shapeParts(): Generator<void, { list: Shape[]; of: Map<number, 
     for (let mask = 1; mask < 2 << REAL_SPAN; mask += 2) {
       const roots = Array.from({ length: REAL_SPAN + 1 }, (_, k) => k).filter((k) => mask & (1 << k));
       if (roots.length > 4) continue;
-      const ink = new Map<number, Px>();
-      roots.forEach((x, i) => {
-        const bend = Math.min(2, h * 0.13) * (i % 2 === 0 ? 1 : -1);
-        for (const p of bladePx(h, bend, h < 8 ? 1.5 : 2.1)) {
-          const d = x + p.d;
-          const key = p.r * 32 + d;
-          const was = ink.get(key);
-          ink.set(key, { d, r: p.r, a: Math.max(was?.a ?? 0, p.a) });
-        }
-      });
-      const px = [...ink.values()];
-      const left = Math.min(...px.map((p) => p.d));
-      const right = Math.max(...px.map((p) => p.d));
-      realShapes.set(realKey(h, mask), list.length);
-      list.push({ dx: offsets(h, Math.min(2, h * 0.13), 1.8), bend: 0, px, soft: true, real: { roots, left, width: right - left + 1 } });
+      for (let look = 0; look < REAL_LOOKS; look++) {
+        const px = tuftPx(h, mask, look, roots);
+        const left = Math.min(...px.map((p) => p.d));
+        const right = Math.max(...px.map((p) => p.d));
+        realShapes.set(realKey(h, mask, look), list.length);
+        list.push({ dx: offsets(h, 0, 1.8), bend: 0, px, soft: true, real: { roots, left, width: right - left + 1 } });
+      }
     }
     yield;
   }
@@ -557,7 +577,7 @@ export function atlasLayout(width: number): { w: number; h: number; frames: Atla
   return { w: width, h: y + shelf, frames };
 }
 
-/** The sheet's px, RGBA: white, as see-through as the blade's cover there. The px of a frame never share a place, and frames never touch, so each is written once. */
+/** The sheet's px, RGBA: white (a tuft's blades each in its own grey), as see-through as the blade's cover there. The px of a frame never share a place, and frames never touch, so each is written once. */
 export function atlasPixels(a: ReturnType<typeof atlasLayout>): Uint8ClampedArray<ArrayBuffer> {
   return whole(atlasParts(a));
 }
@@ -577,7 +597,8 @@ export function* atlasParts(a: ReturnType<typeof atlasLayout>): Generator<void, 
     const shape = list[f.shape]!;
     for (const p of shape.px) {
       const x = shape.real ? p.d - shape.real.left : inFrame(p.d + to[p.r]!);
-      d[foot - p.r * a.w + x] = ((Math.round(p.a * 255) << 24) | 0xffffff) >>> 0;
+      const g = p.g === undefined ? 255 : Math.round(p.g * 255);
+      d[foot - p.r * a.w + x] = ((Math.round(p.a * 255) << 24) | (g * 0x010101)) >>> 0;
     }
   }
   return new Uint8ClampedArray(d.buffer);

@@ -599,7 +599,7 @@ export class PaintedThreads {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
       lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\n' + lean.replace(
         'frame +=',
-        'if (inRotation.y > 0.0) bladePose = bendBlade(inRotation.y, signal + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n  else frame +=',
+        'if (inRotation.y > 0.0) bladePose = bendBlade(inRotation.y, (0.7 + 0.45 * fract(own * 7.31)) * signal + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n  else frame +=',
       );
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
       const position = 'position = viewMatrix * transformMatrix * position;';
