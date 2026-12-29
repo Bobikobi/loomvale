@@ -33,8 +33,12 @@ export function realPose(height: number, wx: number, wy: number): { x: number; y
   return { x, y, high: Math.max(height * 0.1, UP * Math.sqrt(long * long - x * x - y * y) - DEPTH * y) };
 }
 
+/** how much farther than its share of the wind the meadow bends in the lightest air; at full strength it bends by the wind alone. A calm day's gusts were two thirds of the approved film's */
+export const REAL_CALM = 1.5;
+
 /** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
 export const REAL_BEND = `
+float realLift(float strong) { return mix(${REAL_CALM.toFixed(2)}, 1.0, min(1.0, strong)); }
 vec3 bendBlade(float h, vec2 wind) {
   float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4);
   float pale = clamp(0.13 + 0.012 * h, 0.16, 0.27);
