@@ -70,13 +70,16 @@ def disc(mask, x, y, radius):
 
 
 def fire_ring(source, shape):
-    """How far inside the camp fire's ring of stones a pixel is: 0 outside it, 1 at its middle."""
+    """How far inside the camp fire's ring of stones a pixel is (0 outside it, 1 at its middle), and the meadow just below it.
+
+    The painted ground keeps the stain of an older hearth there; no part of the game stands on it, so it is meadow."""
     rests = source / "rests.json"
     fire = json.loads(rests.read_text()).get("hearth", {}).get("whole", {}).get("fire") if rests.exists() else None
     if not fire:
-        return np.zeros(shape)
+        return np.zeros(shape), np.zeros(shape, bool)
     y, x = np.ogrid[:shape[0], :shape[1]]
-    return np.clip(1 - np.hypot((x - fire[0]) / 26, (y - (fire[1] - 7)) / 22), 0, 1)
+    inside = np.clip(1 - np.hypot((x - fire[0]) / 26, (y - (fire[1] - 7)) / 22), 0, 1)
+    return inside, np.hypot((x - fire[0]) / 44, (y - (fire[1] + 12)) / 30) <= 1
 
 
 def bake(source, output):
@@ -101,7 +104,7 @@ def bake(source, output):
     for x, y, radius in scene["feet"]:
         disc(blocked, round(x), round(y), round(radius))
     # The camp fire's stones: no blade inside them, and the meadow comes up to them on every side.
-    ring = fire_ring(source, shape)
+    ring, stain = fire_ring(source, shape)
     blocked |= ring > 0
     material = json.loads((source / "ground.json").read_text())
     for kind, x0, y0, x1, y1 in material.get("patches", []):
@@ -119,9 +122,10 @@ def bake(source, output):
     bright = (r > 185) & (g > 175) & (b > 85)
     leaf = (g > 1.85 * r) & (g > 55)
     stone = (g <= 1.02 * r) & (b > .64 * g) & (r > 58)
+    stain &= ~blocked
     blocked |= path | bright | leaf | stone
-    on = (old | green) & ~blocked
-    woods = on & ~old & (G < 75)
+    on = (old | green) & ~blocked | stain
+    woods = on & ~old & (G < 75) & ~stain
     source_ink = on & (g > 1.08 * r)
 
     # Average the grass's own colours at the two radii from the approved recipe.
