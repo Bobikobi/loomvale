@@ -28,7 +28,7 @@ function textFiles(dir: string, depth = 0): string[] {
   }
   const found: string[] = [];
   for (const entry of entries) {
-    if (entry.name.includes('.bak') || entry.name.endsWith('.log')) continue;
+    if (entry.name.includes('.bak') || /\.(log|jsonl)$/.test(entry.name)) continue;
     const file = join(dir, entry.name);
     try {
       const info = statSync(file); // follows a link: a unit or a script is often one into a dotfiles repo
