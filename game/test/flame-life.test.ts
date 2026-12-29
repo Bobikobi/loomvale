@@ -64,6 +64,19 @@ describe('a camp fire’s flame is never twice the same', () => {
     }
   });
 
+  it('beats like a wood fire: one to two and a half stretches a second, no two alike', () => {
+    for (const seed of [21, 22, 23]) {
+      const heights = run(seed, 60, 0.3, 0, 0, 1000 / 60).map((f) => f.height);
+      const peaks: number[] = [];
+      for (let i = 8; i < heights.length - 8; i++) if (heights[i] === Math.max(...heights.slice(i - 8, i + 9)) && heights[i]! - Math.min(...heights.slice(i, i + 9)) > 0.02) peaks.push(i / 60);
+      const beats = peaks.slice(1).map((t, i) => t - peaks[i]!);
+      expect(peaks.length / 60).toBeGreaterThan(1);
+      expect(peaks.length / 60).toBeLessThan(2.5);
+      const middle = mean(beats);
+      expect(Math.sqrt(mean(beats.map((b) => (b - middle) ** 2))) / middle).toBeGreaterThan(0.12);
+    }
+  });
+
   it('changes colour from red to pale gold, and no band’s colour jumps from one frame to the next', () => {
     const orange = [238, 128, 40];
     for (const seed of [21, 22, 23]) {

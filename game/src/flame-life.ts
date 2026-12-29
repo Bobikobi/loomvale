@@ -23,6 +23,14 @@ export const FLAME_LIFE_LOOK = {
   /** the flame's height and width by the heat: cool to hot, a share of the stage's own */
   height: [0.7, 1.26] as readonly [number, number],
   width: [1.1, 0.95] as readonly [number, number],
+  /**
+   * The pulse of a wood fire: the flame stretches up and lets its tip go, one and a half to two times a second for a fire of half a metre to a metre (f = 1.5 / the square root of its width), no two beats the same
+   * length or strength. `puffHeight` of its height at the strongest; the climb takes `puffRise` of the beat, the fall is the quicker part. The drawings follow it: the tall ones at its top.
+   */
+  puff: [1.3, 2.1] as readonly [number, number],
+  puffHeight: 0.24,
+  puffRise: 0.62,
+  puffDrawing: 0.45,
   /** the swells that climb the flame: how much they change a band's heat and width, how fast they climb */
   swell: 0.3,
   swellWidth: 0.13,
@@ -48,6 +56,9 @@ export const FLAME_NEXT: readonly (readonly number[])[] = [
 ];
 /** how tall each drawing's flame stands, 0 low to 1 high: a hot fire goes for the tall ones */
 const TALL = [0.1, 0.2, 0.35, 0.7, 0.8, 0.9, 1, 1, 0.55, 0.15, 0, 0.05];
+
+/** where the pulse stands on the whole: half of a beat of middling strength */
+const PUFF_MEAN = 0.34;
 
 const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -95,6 +106,11 @@ export class FlameLife {
   private wind = 0;
   private wet = 0;
   private beat = -1;
+  /** the pulse: how far into this beat (0 to 1), its beats a second, its strength, and where it stands now (0 low to 1 stretched) */
+  private puffAt = 0;
+  private puffHz = 1.7;
+  private puffSize = 0.6;
+  private puff = 0;
 
   constructor(private readonly seed: number, private readonly bands: number) {
     this.rng = seeded(seed);
@@ -130,7 +146,8 @@ export class FlameLife {
       this.level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
     }
     this.hue = 0.5 + 0.5 * wander(seed + 2, this.slow);
-    this.height = mix(look.height[0], look.height[1], this.heat);
+    this.stepPuff(s);
+    this.height = mix(look.height[0], look.height[1], this.heat) * (1 + look.puffHeight * (this.puff - PUFF_MEAN));
     this.width = mix(look.width[0], look.width[1], this.heat);
     this.sway = look.sway * (0.7 * wander(seed + 3, this.turn * 1.6) + 0.5 * wander(seed + 4, this.climb * 0.9));
     const { bands } = this;
@@ -152,6 +169,18 @@ export class FlameLife {
     this.before = from;
   }
 
+  private stepPuff(s: number): void {
+    const { puff, puffRise } = FLAME_LIFE_LOOK;
+    this.puffAt += s * this.puffHz * (1 + 0.25 * this.wind);
+    if (this.puffAt >= 1) {
+      this.puffAt %= 1;
+      this.puffHz = mix(puff[0], puff[1], this.rng());
+      this.puffSize = mix(0.35, 1, this.rng());
+    }
+    const up = this.puffAt < puffRise ? this.puffAt / puffRise : (1 - this.puffAt) / (1 - puffRise);
+    this.puff = this.puffSize * smooth(up);
+  }
+
   private hold(): number {
     const { hold, hurry } = FLAME_LIFE_LOOK;
     return mix(hold[0], hold[1], this.rng()) * (1 - hurry * this.wind);
@@ -168,7 +197,7 @@ export class FlameLife {
   }
 
   private want(to: number): number {
-    const off = TALL[to]! - this.heat;
+    const off = TALL[to]! - clamp(this.heat + FLAME_LIFE_LOOK.puffDrawing * (this.puff - PUFF_MEAN));
     return (0.06 + Math.exp(-5 * off * off)) * (to === this.before ? 0.15 : 1);
   }
 }

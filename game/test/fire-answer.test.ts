@@ -134,7 +134,9 @@ describe('the visible fire’s answer', () => {
     expect(east.smokeLean).toBeGreaterThan(0);
     expect(west.flameLean).toBe(-east.flameLean);
     expect(west.smokeLean).toBe(-east.smokeLean);
-    expect(at('full', 2)).toEqual(east);
+    // past the valley's gust only the flame's lean goes on, to a storm's
+    expect(at('full', 2).flameLean).toBeGreaterThan(east.flameLean);
+    expect(at('full', 2.5)).toEqual({ ...east, flameLean: at('full', 9).flameLean });
   });
 
   it('shortens the flame and turns the plume to steam as dry gives way to light and heavy rain', () => {
@@ -180,6 +182,9 @@ describe('the visible fire’s answer', () => {
     expect([look.feedHeight, look.feedWidth, look.flameLean, look.rainHeight, look.rainWidth]).toEqual([0.6, 0.25, 0.42, 0.38, 0.12]);
     expect([look.feedRiseMs, look.feedHoldMs, look.feedFallMs]).toEqual([150, 600, 2200]);
     expect(at('full', 1).flameLean).toBeCloseTo(0.42, 10);
+    // a storm lays it further over, to about 40 degrees and no more
+    expect(at('full', 2.5).flameLean).toBeCloseTo(0.7, 10);
+    expect(at('full', -9).flameLean).toBeCloseTo(-0.7, 10);
     const wet = at('full', 0, 1);
     expect(wet.flameHeight).toBeCloseTo(1 - 0.38, 10);
     expect(wet.flameWidth).toBeCloseTo(1 - 0.12, 10);
