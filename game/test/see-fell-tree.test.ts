@@ -26,7 +26,7 @@ function land() {
   const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
     world: { player, nodes: new Map([['oak', tree]]), fellTrees: new Set([tree]) },
     seeThrough: true, seeAmount: 0, sprites: [], spriteObj: [], cutSides: new Map(), standSee: new Map(), seeMasks: masks, seeTreeSize: new WeakMap(), hidden: new HiddenBody(), figPts: points, seeFade: 1,
-    hasAlpha: () => true, soleOf: () => [0, 100], figScale: () => 1, figShare: () => 1, readMask: () => crown,
+    hasAlpha: () => true, soleOf: () => [0, 100], figScale: () => 1, figShare: () => 1, readBody: () => undefined, readMask: () => crown,
     addSeeMask: (s: object, sort: string) => {
       const m: Mask = { sort, k: 0, img: { scaleX: 1, setScale(v) { this.scaleX = v; } }, padX: 0, padY: 0 };
       masks.set(s, m);

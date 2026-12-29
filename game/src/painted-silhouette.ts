@@ -1,5 +1,5 @@
 /**
- * The points sampled on the figure's drawn silhouette, for the see-through (painted.ts figScale): the frame cut into blocks of `step` art
+ * The points sampled on the figure's drawn silhouette, for the see-through (painted.ts readBody): the frame cut into blocks of `step` art
  * pixels from the lowest opaque row up, one point at the middle of each block that holds an opaque pixel there.
  * Pure array code: the tests run it on small pictures.
  */

@@ -11,3 +11,12 @@ packages:
 # esbuild (through tsx and vite) is the only dependency allowed to run an install script
 onlyBuiltDependencies:
   - esbuild
+
+# Packages held back by the range of the tool that brings them, each raised to the version that carries its mend.
+# A line goes out when that tool asks for the mended version itself.
+overrides:
+  '@mapbox/node-pre-gyp>tar': 8.0.2
+  '@vercel/cli-config>zod': 4.6.6
+  '@vercel/routing-utils>path-to-regexp': 6.3.0
+  'svgo>css-select': 7.0.0
+  'svgo>css-what': 8.1.0

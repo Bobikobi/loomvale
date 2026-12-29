@@ -65,11 +65,13 @@ import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { toward } from './rain-core';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
+import { BASE_FRAME, walkLookSheet } from './figure-base';
 import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
+import { standingFrame } from './work';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
-import type { Bundle, MapDef } from '@game/kernel';
+import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, blowInto, easeWind, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
@@ -329,6 +331,8 @@ export interface PaintedScene {
 }
 
 interface WorldShape extends Phaser.Scene {
+  /** the drawing she stands in the way she faces, undefined for a look without one or before it is here (world.ts) */
+  restStand(s: unknown): { key: string } | undefined;
   /** the rows whose grade the frame goes through now, the day's own evening's (world.ts); absent until it has chosen them */
   readonly gradedRows?: readonly GradedRow[];
   player: Phaser.GameObjects.Sprite;
@@ -1815,10 +1819,13 @@ export class PaintedMount {
   /** the scale of the drawn figure against the height the window and halo were tuned at (1 until the sheet is read), read once from the idle sheet facing down */
   private lastDelta = 16;
   private figK = 0;
-  /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
+  /** her silhouette sampled every SEE_SAMPLE art px (the drawing she stands in, readBody): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
   /** the highest of them */
   private figTop = 0;
+  /** the points of each drawing read, by its sheet, and the facing and sheet they were last asked for */
+  private readonly bodies = new Map<string, [number, number][]>();
+  private readonly bodyFor = { sheet: '', facing: '' };
   /** the sheet she plays and how tall it draws her against them (figShare) */
   private shareOf = { key: '', k: 1 };
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
@@ -2686,6 +2693,11 @@ export class PaintedMount {
   /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
   pieceIsRooted(i: number): boolean {
     return ROOTED.has(this.spriteObj[i]?.kind ?? '');
+  }
+
+  /** Grass, a tuft, a fern, a plant or a flower: the night's light lays none on it (pieceCasters). */
+  pieceIsGroundCover(i: number): boolean {
+    return GROUND_COVER.has(this.spriteObj[i]?.kind ?? '');
   }
 
   pieceIsLamp(i: number): boolean {
@@ -3682,7 +3694,7 @@ export class PaintedMount {
     let want = 0;
     if (this.seeThrough && this.hasAlpha()) {
       const [ox, oy] = this.origin;
-      this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
+      this.readBody(this.world.player);
       const up = this.figShare(this.world.player);
       let n = 0;
       for (let k = 0; k < this.figPts.length; k++) {
@@ -5614,8 +5626,7 @@ export class PaintedMount {
     this.woods?.crownsStand();
     // the figure's size and silhouette are the race's: read again for the session's race
     this.figK = 0;
-    this.figPts.length = 0;
-    this.shareOf = { key: '', k: 1 };
+    this.bodyFor.sheet = '';
     if (!this.link && !this.baseMode) {
       const start = this.firstFree();
       const at: [number, number] = [this.x0 + start[0], this.y0 + start[1]];
@@ -6554,12 +6565,7 @@ export class PaintedMount {
     ctx.drawImage(img, 0, 0);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const rows: number[] = [];
-    const f0 = names.length ? tex.get(names[0]!) : undefined;
     const apf = baseScale(tex.key) * ART;
-    if (f0) {
-      this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
-    }
-    this.figTop = this.figPts.reduce((a, q) => Math.max(a, q[1]), 0);
     for (const n of names) {
       const f = tex.get(n);
       let top = -1;
@@ -6578,9 +6584,41 @@ export class PaintedMount {
     return this.figK;
   }
 
+  /**
+   * Her silhouette's points (figPts): the drawing she stands in the way she faces, whatever she does there, for a stride's leg and a raised axe are not where she is lost. A race's own walk sheet is another
+   * body than the one shown, on one leg in its first pose: counted by it, a crown over 0.69 of her head covered 0.48 (754,1556). Only a look with no stand of its own is read from its own walk sheet, in the
+   * pose it rests in. A drawing is read once; which one is asked when she turns or another sheet plays, and each time while no stand is here, for it may still be loading.
+   */
+  private readBody(p: Phaser.GameObjects.Sprite): void {
+    const s = this.session;
+    const facing = s?.facing ?? '';
+    if (this.bodyFor.sheet === p.texture.key && this.bodyFor.facing === facing) return;
+    const { textures } = this.world;
+    const stand = s && this.world.restStand(s)?.key;
+    this.bodyFor.sheet = stand ? p.texture.key : '';
+    this.bodyFor.facing = facing;
+    const key = stand ?? (s ? walkLookSheet(this.bundle, s.state as PublicState, window.location.search) : '');
+    const tex = textures.exists(key) ? textures.get(key) : p.texture;
+    let pts = this.bodies.get(tex.key);
+    if (!pts) {
+      const f = tex.get(standingFrame(this.bundle.sprites[tex.key], BASE_FRAME));
+      const [w, h] = [f.cutWidth, f.cutHeight];
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(tex.getSourceImage() as CanvasImageSource, f.cutX, f.cutY, w, h, 0, 0, w, h);
+      pts = silhouettePoints(ctx.getImageData(0, 0, w, h).data, w, { x: 0, y: 0, w, h }, SEE_SAMPLE, baseScale(tex.key) * ART);
+      this.bodies.set(tex.key, pts);
+    }
+    if (pts === this.figPts) return;
+    this.figPts = pts;
+    this.figTop = pts.reduce((a, q) => Math.max(a, q[1]), 0);
+    this.shareOf = { key: '', k: 1 };
+  }
+
   /** How tall the sheet she plays draws her against her points (see-marks.ts), by the rows of its standing frame, which feetBelow has read already: worked out when the sheet changes. */
   private figShare(p: Phaser.GameObjects.Sprite): number {
-    this.figScale(p);   // reads her points the first time
     const key = p.texture.key;
     if (this.shareOf.key !== key) this.shareOf = { key, k: drawnShare(standingTall(key, p.texture) * ART, this.figTop) };
     return this.shareOf.k;
@@ -6923,9 +6961,10 @@ export class PaintedMount {
     if (!this.hasAlpha()) return;
     const p = this.world.player;
     const [sx] = this.soleOf(p);
-    // her body: the points sampled on her drawn silhouette (figScale reads them with the scale), from her lowest drawn row up to the head
+    // her body: the points sampled on her drawn silhouette (readBody), from her lowest drawn row up to the head
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
+    this.readBody(p);
     const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART, this.figShare(p));
     // the middle of the body, where the mask is deepest
     const mx = sx;

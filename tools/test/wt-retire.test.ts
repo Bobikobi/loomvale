@@ -576,6 +576,24 @@ test('a worktree named by a systemd unit, its env file, a maintenance script or 
   expect((await retire(join(root, 'plain-two'), '--dry')).status).toBe(0);
 });
 
+test('a finished-run JSONL ledger does not hold a worktree but Markdown and JSON job files do', async () => {
+  const dir = timers();
+  extraEnv = { WT_HELD_DIRS: dir };
+  const row = JSON.stringify({ folder: plain, at: '2026-12-28T13:03:00Z', usd: 1 });
+  writeFileSync(join(dir, 'modal-runs.jsonl'), row + '\n');
+  const free = await retire(plain, '--dry');
+  expect(free.status, free.stderr).toBe(0);
+
+  for (const name of ['job.md', 'job.json']) {
+    const file = join(dir, name);
+    writeFileSync(file, row + '\n');
+    const held = await retire(plain, '--dry');
+    expect(held.status, held.stderr).toBe(2);
+    expect(held.stderr).toContain(file);
+    rmSync(file);
+  }
+});
+
 test('a job file that is a link, one in a drop-in folder, one that cannot be read: the first two hold, the third and a commented-out line, a longer sibling name or a longer path around the folder do not stop a retire', async () => {
   const dir = timers();
   const elsewhere = join(root, 'dotfiles');
