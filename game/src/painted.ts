@@ -22,7 +22,6 @@
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
 import type { FigureWindow } from './figure-mask';
-import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
@@ -156,8 +155,8 @@ const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
 /**
- * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The figure
- * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
+ * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The player,
+ * her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
  */
 const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
 /** The kit's trees with a crown of leaves, by family (nodedrawing.ts familyOf): the ones with a crown's soft shade on the ground under them. A picked fig keeps its crown; a stump, a sapling and a young tree have none. */
@@ -304,12 +303,6 @@ export interface PaintedObject {
   closed?: boolean;
 }
 
-interface LynxStrip {
-  frames: number;
-  file: string;
-  low: number;
-}
-
 export interface PaintedScene {
   id: string;
   cell: number;
@@ -348,8 +341,6 @@ interface WorldShape extends Phaser.Scene {
   roomDoorTiles?(): readonly (readonly [number, number])[];
   /** lights the windows that follow the one who lives there (world.ts lightHomes): asked once as the windows are made */
   lightHomes?(): void;
-  /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
-  torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
   readonly herPoolContact?: boolean;
   /** while a gait's sheet shows, and while a step's lift runs out after it: how far under her place the ground she stands on lies, world units (world.ts gaitBelow); undefined on every other sheet, absent on a scene without gaits */
@@ -416,7 +407,6 @@ interface WorldShape extends Phaser.Scene {
 interface SessionShape {
   pos: [number, number];
   tick: number;
-  facing: string;
   state: { player: { at: [number, number]; race?: string } };
   report: (at: readonly [number, number], again?: boolean, gait?: never) => void;
 }
@@ -425,10 +415,6 @@ interface SessionShape {
 const NOON = 780;
 const EVENING = 1050;
 
-const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
-const FIGURE_ANCHOR: [number, number] = [64, 90];
-/** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
-const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
 /**
  * The figure's contact patch (DECISIONS 2026-10-18, shadows C): an ellipse under the feet in the shadow's ink, multiplied in, so the figure
  * stands on the ground and not over it. Art pixels. Shape 13 x 3 (rx 6, ry 1), centred on the drawn feet; the strength follows the ground:
@@ -468,14 +454,6 @@ const FRONT_BOX = { w: 48, pad: 6, slack: 14 } as const;
 /** the spacing (art px) of the points on her drawn silhouette that decide whether a piece in front covers her, and how many of them it must lie on (the old fifteen
  * points on a 3 x 5 grid left a piece over her chest at 2 points, and the window shut: old wood 12,6 on bar V). */
 const SEE_SAMPLE = 3;
-const IDLE_MS = 625;
-const IDLE_POSES = 4;
-
-const ANIMAL_MS = 520;
-const ANIMAL_POSE_MS = 100;
-const ANIMAL_IDLE_MS = 500;
-const ANIMAL_SIZE = 128;
-
 /** a blade's bend away from the walker: the ellipse it reaches (scene px), how fast it goes over and how fast it comes back (s) */
 const BEND = { rx: 64, ry: 40, over: 0.07, back: 0.2 } as const;
 /** a shadow takes this much of the sway off a blade, at most */
@@ -1064,8 +1042,7 @@ export class PaintedMount {
   readonly x0: number;
   readonly y0: number;
   readonly hold: Set<string>;
-  readonly steps: { player: [number, number][]; roe: [number, number][] } = { player: [], roe: [] };
-  private readonly lynx: Record<string, LynxStrip>;
+  readonly steps: { player: [number, number][] } = { player: [] };
   private world!: WorldShape;
   private session?: SessionShape;
   private sprites: Phaser.GameObjects.Sprite[] = [];
@@ -1868,13 +1845,7 @@ export class PaintedMount {
   private edgeRgb: [number, number, number] = [0, 0, 0];
   /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
   private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
-  private animal?: Phaser.GameObjects.Sprite;
-  private animalAt: [number, number] = [0, 0];
-  private animalRoute: [number, number][] = [];
-  private animalT = 0;
-  private animalFacing: 'down' | 'up' | 'left' | 'right' = 'down';
-
-  constructor(raw: Bundle, scene: PaintedScene, base: string, lynx: Record<string, LynxStrip>, hold: Set<string>, tileMeans: [number, number, number], stage: number,
+  constructor(raw: Bundle, scene: PaintedScene, base: string, hold: Set<string>, tileMeans: [number, number, number], stage: number,
     presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
     this.tiles = tiles;
     this.figZoom = presence.figZoom ?? 0;
@@ -1891,7 +1862,6 @@ export class PaintedMount {
     this.base = base;
     this.hold = hold;
     this.rows = lightRowsOf(scene);
-    this.lynx = lynx;
     const { map, x0, y0 } = this.baseMode ? baseOf(raw.map, scene) : widen(raw.map, scene, this.link);
     this.x0 = x0;
     this.y0 = y0;
@@ -1907,16 +1877,6 @@ export class PaintedMount {
     }
     if (scene.footline) sprites['painted:footline'] = { url: `${base}/footline.png`, ...whole };
     if (!tiles) for (const n of ['objects', 'objects-n']) sprites[`painted:${n}`] = { url: `${base}/${n}.png`, w: scene.sheet.w, h: scene.sheet.h, frames: 1, density: 4 };
-    // the current character: the slim elf, walk (a jog of 12 poses) and idle (4), down, left and up; the right is the left mirrored
-    for (const v of ['down', 'left', 'up'] as const) {
-      sprites[`${FIGURE.walk}_${v}`] = { url: `${base}/figures/slim_jog_${v}.png`, w: 128, h: 128, frames: 12, density: 4, stride: { travel_mpx: Math.round(TRAVEL[v] * 1000), anchor: FIGURE_ANCHOR, bob: false } };
-      sprites[`${FIGURE.idle}_${v}`] = { url: `${base}/figures/slim_idle_${v}.png`, w: 128, h: 128, frames: IDLE_POSES, density: 4, stride: { travel_mpx: 1000, anchor: FIGURE_ANCHOR, bob: false } };
-    }
-    for (const [name, s] of Object.entries(lynx)) sprites[`painted:lynx-${name}`] = { url: `${base}/figures/${s.file}`, w: ANIMAL_SIZE, h: ANIMAL_SIZE, frames: s.frames, density: 4 };
-    // each race walks in its own approved sheet (the manager's ruling of 28.11 on DECISIONS 2026-11-15 and 2026-11-21): the race sheets are baked
-    // to the adult's 73 art px, the height the painted figure stands at (73 to 74 rows), so they are drawn at their own scale, and every clip of
-    // a race keeps its size against that race's walk. The painted figure's sheets stay loaded for a land whose races wear it.
-    const races = raw.races;
     // one sun for the picture and the shadows: the standard's two hours as the shadow's shear, its wash taken off (the light is the sun's now)
     const light = raw.params.light;
     const params = {
@@ -1927,7 +1887,7 @@ export class PaintedMount {
         sun: { alpha: 100, cap: 400, keys: this.sunKeys(shearOf) },
       },
     };
-    this.bundle = { ...raw, map, sprites, races, params } as Bundle;
+    this.bundle = { ...raw, map, sprites, params } as Bundle;
     (window as unknown as { __painted: PaintedMount }).__painted = this;
   }
 
@@ -1955,33 +1915,6 @@ export class PaintedMount {
     const held = now - this.heldSince;
     this.heldLongest = Math.max(this.heldLongest, Math.min(held, HOLD_MAX));
     return held < HOLD_MAX;
-  }
-
-  /** Whether a cell of the scene can be stood on. */
-  free(x: number, y: number): boolean {
-    return walkableCell(this.scene.cells[y]?.[x]);
-  }
-
-  /** A four-way route between two free cells, or undefined. */
-  route(from: [number, number], to: [number, number]): [number, number][] | undefined {
-    const key = (p: readonly number[]) => `${p[0]},${p[1]}`;
-    const prev = new Map<string, [number, number] | null>([[key(from), null]]);
-    const queue: [number, number][] = [from];
-    for (let i = 0; i < queue.length; i++) {
-      const at = queue[i] as [number, number];
-      if (at[0] === to[0] && at[1] === to[1]) {
-        const path: [number, number][] = [];
-        for (let c: [number, number] | null | undefined = at; c; c = prev.get(key(c))) path.unshift(c);
-        return path.slice(1);
-      }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const n: [number, number] = [at[0] + dx, at[1] + dy];
-        if (!this.free(n[0], n[1]) || prev.has(key(n))) continue;
-        prev.set(key(n), at);
-        queue.push(n);
-      }
-    }
-    return undefined;
   }
 
   // ------------------------------------------------------------ scene
@@ -2176,8 +2109,6 @@ export class PaintedMount {
     }
 
     this.buildFog(x, y);
-
-    this.buildStandIn();
   }
 
   /**
@@ -2222,19 +2153,6 @@ export class PaintedMount {
       () => performance.now(),
       STREAM,
     );
-    this.buildStandIn();
-  }
-
-  /** The trial block's stand-in animal, a flat two-colour shape for the harness to walk. The valley the game plays (`base=1`) has no such creature. */
-  private buildStandIn(): void {
-    if (this.baseMode) return;
-    const w = this.world;
-    const start = this.firstFree();
-    this.animalAt = [start[0], start[1]];
-    this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
-    w.noCast.add(this.animal);
-    this.showAnimal('idle-down', 0);
-    this.placeAnimal(start[0], start[1]);
   }
 
   /** the early fetch's key of a unit file (mountPainted starts the units round the start before the boot) */
@@ -4987,7 +4905,6 @@ export class PaintedMount {
         if (less) made.castless = less;
       });
       this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn', false, this.woods!.lies(spr) ? 'lying' : 'standing'));
-      if (this.animal) cast.add(this.animal, 'standing', 'moving');
       cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
     }
     this.world.player.setLighting(true);
@@ -5637,24 +5554,6 @@ export class PaintedMount {
     });
   }
 
-  private showAnimal(strip: string, frame: number): void {
-    const a = this.animal;
-    if (!a) return;
-    const s = this.lynx[strip];
-    if (!s) return;
-    const key = `painted:lynx-${strip}`;
-    if (a.texture.key !== key) a.setTexture(key, frame);
-    else if (a.frame.name !== String(frame)) a.setFrame(frame);
-    a.setOrigin(0.5, (s.low + 1) / ANIMAL_SIZE);
-  }
-
-  private placeAnimal(x: number, y: number): void {
-    if (!this.animal) return;
-    const wx = (this.x0 + x + 0.5) * T;
-    const wy = (this.y0 + y + 0.5) * T;
-    this.animal.setPosition(wx, wy).setDepth(Math.round(wy) + 1);
-  }
-
   bind(session: unknown): void {
     const s = session as SessionShape;
     this.session = s;
@@ -5673,7 +5572,6 @@ export class PaintedMount {
       this.setMinuteFirstDay(now.getHours() * 60 + now.getMinutes());
     }
     this.steps.player.length = 0;
-    this.steps.roe.length = 0;
     const report = s.report.bind(s);
     s.report = (where, again, gait) => {
       this.steps.player.push(this.local(where[0], where[1]));
@@ -5928,9 +5826,7 @@ export class PaintedMount {
     this.stepShine();
     this.woods?.stepCrowns(delta);
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
-    this.stepFigure(time);
     this.lastDelta = delta;
-    this.stepAnimal(delta);
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
   }
@@ -6558,23 +6454,6 @@ export class PaintedMount {
     }
   }
 
-  /** At rest the figure breathes on the idle sheet of its facing; the world's own walk sets the frames while it walks. */
-  private stepFigure(time: number): void {
-    const w = this.world;
-    const s = this.session;
-    if (!s || w.body.moving) return;
-    // only a race that wears the painted figure breathes on its idle sheet; a race's own sheet rests on its standing frame
-    if (!this.bundle.races[s.state.player.race ?? '']?.sprite.startsWith(FIGURE.walk)) return;
-    const face = s.facing === 'right' ? 'left' : s.facing;
-    const key = `${FIGURE.idle}_${face}`;
-    if (!w.textures.exists(key)) return;
-    const frame = Math.floor(time / IDLE_MS) % IDLE_POSES;
-    if (untorched(w.player.texture.key) !== key) w.player.setTexture(key, frame);
-    else if (w.player.frame.name !== String(frame)) w.player.setFrame(frame);
-    w.player.setFlipX(s.facing === 'right');
-    w.torchDress?.();
-  }
-
   /**
    * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
@@ -6661,7 +6540,7 @@ export class PaintedMount {
   /**
    * Where the figure's feet are drawn in this frame, world units: the middle of the drawn feet across, mirrored with the sprite, and the frame's own sole down
    * (soleOf is the idle frame's). feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit
-   * (06.12), the painted figure's 1. Her contact shadow sits here; the pool of a light she holds takes the sheet's standing sole (standingSole).
+   * (06.12). Her contact shadow sits here; the pool of a light she holds takes the sheet's standing sole (standingSole).
    * While a gait's sheet shows, the row is the one she stands on (gaitRow): in a flight both feet are in the air, and the ground under her is not.
    */
   drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
@@ -7793,36 +7672,6 @@ export class PaintedMount {
     return n ? [r / n, g / n, b / n] : [128, 128, 128];
   }
 
-  private stepAnimal(delta: number): void {
-    const a = this.animal;
-    if (!a) return;
-    const next = this.animalRoute[0];
-    if (!next) {
-      const strip = `idle-${this.animalFacing === 'right' ? 'left' : this.animalFacing}`;
-      this.showAnimal(strip, Math.floor(performance.now() / ANIMAL_IDLE_MS) % (this.lynx[strip]?.frames ?? 1));
-      a.setFlipX(this.animalFacing === 'right');
-      return;
-    }
-    this.animalT += delta;
-    const k = Math.min(1, this.animalT / ANIMAL_MS);
-    const [ax, ay] = this.animalAt;
-    const [bx, by] = next;
-    this.animalFacing = by > ay ? 'down' : by < ay ? 'up' : bx < ax ? 'left' : 'right';
-    const wx = (this.x0 + ax + 0.5 + (bx - ax) * k) * T;
-    const wy = (this.y0 + ay + 0.5 + (by - ay) * k) * T;
-    a.setPosition(Math.round(wx * ART) / ART, Math.round(wy * ART) / ART).setDepth(Math.round(wy) + 1);
-    const strip = `walk-${this.animalFacing === 'right' ? 'left' : this.animalFacing}`;
-    const frames = this.lynx[strip]?.frames ?? 1;
-    this.showAnimal(strip, Math.floor(performance.now() / ANIMAL_POSE_MS) % frames);
-    a.setFlipX(this.animalFacing === 'right');
-    if (k >= 1) {
-      this.animalAt = next;
-      this.steps.roe.push([next[0], next[1]]);
-      this.animalRoute.shift();
-      this.animalT = 0;
-    }
-  }
-
   /**
    * The painted page draws no air (16 px air shows as 8-pixel squares at this camera, and the veil is off by the owner's light rules), so an
    * emitter that is hidden here, or sits under the hidden veil, is not stepped: `idleEmitter`. Called every frame; an emitter is made idle once.
@@ -7851,29 +7700,6 @@ export class PaintedMount {
   }
 
   // ------------------------------------------------------------ for the harness
-
-  /** Walks the animal to a free cell along a route of free cells; false when there is none. */
-  roeTo(x: number, y: number): boolean {
-    const route = this.route(this.animalAt, [x, y]);
-    if (!route) return false;
-    this.animalRoute = route;
-    this.animalT = 0;
-    return true;
-  }
-
-  roePlace(x: number, y: number): void {
-    this.animalAt = [x, y];
-    this.animalRoute = [];
-    this.placeAnimal(x, y);
-  }
-
-  get roeBusy(): boolean {
-    return this.animalRoute.length > 0;
-  }
-
-  roeShown(on: boolean): void {
-    this.animal?.setVisible(on);
-  }
 
   playerShown(on: boolean): void {
     this.world.player.setVisible(on);
@@ -7932,20 +7758,12 @@ export class PaintedMount {
     return this.firstFree();
   }
 
-  /** A walker's box on screen, its frame and its facing: what a read needs to find its pixels. */
-  walkerBox(who: 'player' | 'roe'): number[] {
-    const obj = who === 'player' ? this.world.player : this.animal;
-    if (!obj) return [0, 0, 0, 0];
+  /** The player's box on screen, for a rig that reads its pixels. */
+  walkerBox(): number[] {
+    const obj = this.world.player;
     const cam = this.world.cameras.main;
     const b = obj.getBounds();
     return [(b.x - cam.worldView.x) * cam.zoom, (b.y - cam.worldView.y) * cam.zoom, b.width * cam.zoom, b.height * cam.zoom];
-  }
-
-  /** What a walker shows now: its sheet, frame, mirror and scales. */
-  walkerState(who: 'player' | 'roe'): { key: string; frame: string; flip: boolean; sx: number; sy: number; moving: boolean } | undefined {
-    const obj = who === 'player' ? this.world.player : this.animal;
-    if (!obj) return undefined;
-    return { key: obj.texture.key, frame: String(obj.frame.name), flip: obj.flipX, sx: obj.scaleX, sy: obj.scaleY, moving: who === 'player' ? this.world.body.moving : this.roeBusy };
   }
 
   /** For a rig: every bush in clumps, its foot in world px, how many clumps it has and whether the mesh is what shows. */
@@ -8101,10 +7919,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
   const cuts = readCuts(base, q.has('nocuts'));
-  const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
+  const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
-  const mount = new PaintedMount(raw, scene, base, lynx, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
+  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);

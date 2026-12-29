@@ -41,7 +41,7 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   if (P) {
     wrap(P, 'update', 'painted.update (all)');
     wrap(P, 'afterAdvance', 'painted.afterAdvance');
-    for (const n of ['budgeted', 'copyShade', 'copyShadeUnits', 'stepWind', 'stepCover', 'stepGrass', 'stepFigure', 'stepAnimal', 'hideAir']) wrap(P, n, 'painted.' + n);
+    for (const n of ['budgeted', 'copyShade', 'copyShadeUnits', 'stepWind', 'stepCover', 'stepGrass', 'hideAir']) wrap(P, n, 'painted.' + n);
   }
   // Phaser's own phases
   wrap(G.scene, 'update', 'phaser.scenes.update (all)');

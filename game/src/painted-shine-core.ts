@@ -361,7 +361,7 @@ export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint
 /** Project a world position in pixels onto the sweep axis. */
 export const sweepAxisOf = (x: number, y: number): number => x + SWEEP.yWeight * y;
 
-/** The figure's widest walking pose, in world px (29 art px of slim_jog_left, 4 to a world px). */
+/** The figure's widest walking pose, in world px (29 art px, 4 to a world px). */
 export const FIGURE_WIDTH = 7.25;
 
 /**

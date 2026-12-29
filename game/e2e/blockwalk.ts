@@ -71,7 +71,7 @@ async function frames(sceneDir: string, dist: string, outDir: string, cfg: { fra
   try {
     const page = await browser.newPage({ width: scene.width, height: scene.height, mobile: false });
     await toTheWorld(page, url, scene.id);
-    await page.eval(`(() => { __painted.setHold('${BASE_HOLD}'); __painted.roeShown(false); const a = __painted.animal; if (a) a.setVisible(false); const w = __game.world; w.player.setVisible(false); return 1; })()`);
+    await page.eval(`(() => { __painted.setHold('${BASE_HOLD}'); const w = __game.world; w.player.setVisible(false); return 1; })()`);
     for (const h of cfg.frames) {
       await setMinute(page, h.minute);
       await page.eval(`(() => { const p = __painted, w = __game.world, c = w.cameras.main; c.setZoom(4); c.stopFollow(); c.centerOn(p.x0 * 16 + p.scene.width / 8, p.y0 * 16 + p.scene.height / 8); return 1; })()`);
