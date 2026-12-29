@@ -6,6 +6,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { footOf, kitFeetOf } from '../src/kit-feet';
+import { drawingAt, drawingsOf } from '../src/nodedrawing';
 import { ART_PX, FOOT_RADIUS, Walker, canEnter, jumpTarget, pushOutOfDiscs, type Disc, type Open } from '../src/walking';
 
 const FIG = 'ceosisrael/glade-figs';
@@ -25,13 +26,13 @@ beforeAll(() => {
   player = start.state;
 });
 
-function readKitFoot(ref: string) {
+function readKitFoot(ref: string, lying = false, rise = 0) {
   const info = base.sprites[ref]!;
   const [, creator, , ...file] = info.url.split('/');
   const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
   const frame = new Uint8Array(info.w * info.h * 4);
   for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
-  return footOf(frame, info.w, info.h, 4 / info.density);
+  return footOf(frame, info.w, info.h, 4 / info.density, lying, rise);
 }
 
 /** Use the shipped props and PNGs on a small meadow so ground and other objects cannot mask their collisions. */
@@ -117,6 +118,28 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
   expect(stump.discs.length).toBeGreaterThan(0);
   expect(stump.discs).not.toEqual(rig(OAK).discs);
   expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
+});
+
+test('an oak stops her at its trunk whatever roots it stands on, grown and felled: a long root\'s tip is no trunk', () => {
+  const oak = base.resources[OAK]!;
+  const places = Object.entries(base.instances).filter(([, i]) => i.source === OAK);
+  expect(new Set(places.map(([id]) => drawingAt(base, id)))).toEqual(new Set(drawingsOf(oak)));
+  // the roots do differ: the lowest rows of some lie all to one side of the trunk
+  expect(drawingsOf(oak).map((ref) => readKitFoot(ref)!).some((f) => f.left > 0 || f.right < 0)).toBe(true);
+  const b = { ...base, map: { ...base.map, props: [] } };
+  const feet = kitFeetOf(b, readKitFoot);
+  const plain = kitFeetOf({ ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_more: undefined, sprite_empty_more: undefined } } }, readKitFoot);
+  const at = (read: typeof feet, id: string, x: number, y: number, felled: boolean) => {
+    const s = { tick: 0, state: { ...player, camp: [], nodes: felled ? { [id]: { readyAt: oak.respawn_ms, draws: 1 } } : {} } };
+    return read(s).filter((d) => Math.abs(d.front! - (y + 1) * ART_PX) < ART_PX / 4 && Math.abs(d.x - (x + 0.5) * ART_PX) < ART_PX / 2).map(({ x, y, r, front }) => ({ x, y, r, front }));
+  };
+  for (const [id, { x, y }] of places) {
+    for (const felled of [false, true]) {
+      const expected = at(plain, id, x, y, felled);
+      expect(expected.length, id).toBeGreaterThan(0);
+      expect(at(feet, id, x, y, felled), id).toEqual(expected);
+    }
+  }
 });
 
 test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {

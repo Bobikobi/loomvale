@@ -15,6 +15,7 @@ describe('a light map that lands is read in the frame, in its turn', () => {
   const late = Array.from({ length: 12 }, (_, i) => `late${i}`);
   const sprites = Object.fromEntries([...names, ...late, HER].map((k) => [k, { url: `${k}.png`, normal: true as const }]));
   let given: string[] = [];
+  const loop = { frame: 0 };
   let clock = 0;
   /** ms the first read of a frame waits for the card, and each read after it */
   const FIRST = 900;
@@ -26,6 +27,7 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     reads = 0;
     landing = [];
     given = [];
+    loop.frame = 0;
     clock = 0;
     each = 0;
     sizes = {};
@@ -63,7 +65,7 @@ describe('a light map that lands is read in the frame, in its turn', () => {
   });
 
   const make = (): NormalMaps => {
-    const textures = { exists: () => true, get: (k: string) => ({ getSourceImage: () => ({ width: sizes[k] ?? 16, height: 16 }), setDataSource: () => given.push(k) }) };
+    const textures = { game: { loop }, exists: () => true, get: (k: string) => ({ getSourceImage: () => ({ width: sizes[k] ?? 16, height: 16 }), setDataSource: () => given.push(k) }) };
     return new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, sprites);
   };
   /** what a frame asks: every sheet it shows, then the queue's turn (world.ts askNormals) */
@@ -74,6 +76,24 @@ describe('a light map that lands is read in the frame, in its turn', () => {
     return lit;
   };
   const land = (): void => landing.splice(0).forEach((l) => l());
+
+  it('lets a stalled tree copy publish flat and gives it the late map on a later frame', () => {
+    const maps = make();
+    const copy = 'bark0:roe';
+    maps.also(['roe']);
+    frame(maps, []);
+    expect(maps.warmCopy(copy, false, 0)).toBe(false);
+    expect(maps.warmCopy(copy, false, 1999)).toBe(false);
+    expect(maps.warmCopy(copy, false, 2000)).toBe(true);
+    expect(given).toEqual([]);
+    land();
+    expect(given).toEqual([]);
+    for (let i = 0; i < 3; i++) {
+      loop.frame++;
+      frame(maps, []);
+    }
+    expect(given).toEqual(['roe', copy]);
+  });
 
   it('reads nothing in the load event, however many land', () => {
     const maps = make();

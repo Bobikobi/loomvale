@@ -70,9 +70,11 @@ describe('the scan of what stands near a body', () => {
     const near = { ...sprite('painted:walls'), depth: 40, active: true, alpha: 1, blendMode: 0, rotation: 0, displayHeight: 16 };
     const body = { ...near, depth: 2, displayHeight: 17 };
     const at = (strip: boolean): number => {
-      const w = Object.assign(Object.create(WorldScene.prototype) as object, { children: { list: [body, near] }, signBoards: new SignBoards(), coverCounts: { scanned: 0 } }) as unknown as { scanNear(p: unknown): unknown[] };
+      const w = Object.assign(Object.create(WorldScene.prototype) as object, { children: { list: [body, near] }, signBoards: new SignBoards(), coverCounts: { scanned: 0 }, nearRecs: new WeakMap() }) as unknown as { scanNear(p: unknown, list: unknown[]): void };
+      const list: unknown[] = [];
       (app as { painted?: unknown }).painted = { isStrip: (o: unknown) => strip && o === near };
-      return w.scanNear(body).length;
+      w.scanNear(body, list);
+      return list.length;
     };
     expect([at(false), at(true)]).toEqual([1, 0]);
   });

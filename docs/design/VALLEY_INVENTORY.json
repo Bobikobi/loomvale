@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "726 rows (698 with art, 28 n/a): 1 16px, 292 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "732 rows (704 with art, 28 n/a): 1 16px, 298 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 292,
+    "rich": 298,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 5,
+      "rich": 11,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -5935,9 +5935,9 @@
       "where": "19,18",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_e",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_e.png"
     },
     {
       "id": "core/oak-trees#1",
@@ -5945,9 +5945,9 @@
       "where": "19,20",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_d",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_d.png"
     },
     {
       "id": "core/oak-trees#10",
@@ -5955,9 +5955,9 @@
       "where": "29,9",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_e",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_e.png"
     },
     {
       "id": "core/oak-trees#11",
@@ -5975,9 +5975,9 @@
       "where": "20,27",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#13",
@@ -5985,9 +5985,9 @@
       "where": "15,28",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_g",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_g.png"
     },
     {
       "id": "core/oak-trees#14",
@@ -5995,9 +5995,9 @@
       "where": "19,23",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_f",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_f.png"
     },
     {
       "id": "core/oak-trees#15",
@@ -6005,9 +6005,9 @@
       "where": "21,29",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#16",
@@ -6015,9 +6015,9 @@
       "where": "28,25",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_g",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_g.png"
     },
     {
       "id": "core/oak-trees#2",
@@ -6025,9 +6025,9 @@
       "where": "3,25",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#3",
@@ -6035,9 +6035,9 @@
       "where": "1,18",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#4",
@@ -6055,9 +6055,9 @@
       "where": "14,15",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#6",
@@ -6075,9 +6075,9 @@
       "where": "20,12",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_g",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_g.png"
     },
     {
       "id": "core/oak-trees#8",
@@ -6085,9 +6085,9 @@
       "where": "29,11",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_f",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_f.png"
     },
     {
       "id": "core/oak-trees#9",
@@ -6095,9 +6095,9 @@
       "where": "18,12",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/reed-bank#0",
@@ -6265,9 +6265,69 @@
       "where": "17 nodes",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/stump",
+      "note": "core/base-kit:props/oak_stump",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/stump.png"
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/oak-trees:empty 2",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_b",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_b.png"
+    },
+    {
+      "id": "core/oak-trees:empty 3",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_c",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_c.png"
+    },
+    {
+      "id": "core/oak-trees:empty 4",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_d",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_d.png"
+    },
+    {
+      "id": "core/oak-trees:empty 5",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_e",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_e.png"
+    },
+    {
+      "id": "core/oak-trees:empty 6",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_f",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_f.png"
+    },
+    {
+      "id": "core/oak-trees:empty 7",
+      "kind": "node stage",
+      "where": "17 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump_g",
+      "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/oak_stump_g.png"
     },
     {
       "id": "core/oak-trees:growth 1",

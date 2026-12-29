@@ -131,6 +131,21 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(left).toBeGreaterThan(right * 1.3);
   });
 
+  test('copies plain light back to each caller before the next texel uses the scratch', () => {
+    const r = split();
+    const fire = [light(140, 200)];
+    const first = { top: 0, share: 0 };
+    const second = { top: -1, share: -1 };
+    const k = at(r, 16, 25);
+    const share = lightRaw(r, k, readyLights(r, fire), levels, first);
+    expect(first.top).toBeGreaterThan(0);
+    expect(first.share).toBe(share);
+    const saved = { ...first };
+    lightRaw(r, at(r, 3, 25), readyLights(r, []), levels, second);
+    expect(second).toEqual({ top: 0, share: 0 });
+    expect(first).toEqual(saved);
+  });
+
   test('on the whole the body keeps the pool\'s light: its mean share is within 15% of the mean smooth level a body with no map takes over the same pixels (the cap `high` 1.5 clips the bright side a little more than 2 did: 12%, lightBody scales the rest)', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
     // the pool lies at the camera's slant (SQUASH): a light d art px of ground before or behind the feet (row 200) stands d x SQUASH from them on screen
