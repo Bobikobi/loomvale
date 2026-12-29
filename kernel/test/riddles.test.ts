@@ -236,10 +236,12 @@ describe('a place reward', () => {
   const ARCH = 'core/arch-way';
   const opener = () => withQuest({ ...quest([{ kind: 'visit', slot: GLADE }]), reward: { rep: 0, opens: [ARCH] } });
 
-  test('a restore with no inputs does not open by hand', () => {
-    const s = started(base);
-    const at = standNear(base, s, slotOf(base, ARCH));
-    const r = step(base, s, { t: 'restore', restore: ARCH, at }, 0);
+  test('a restore with no inputs and no work does not open by hand', () => {
+    const { work: _, ...shut } = base.restores[ARCH]!;
+    const b = { ...base, restores: { ...base.restores, [ARCH]: shut } };
+    const s = started(b);
+    const at = standNear(b, s, slotOf(b, ARCH));
+    const r = step(b, s, { t: 'restore', restore: ARCH, at }, 0);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe('This does not open by hand.');
   });

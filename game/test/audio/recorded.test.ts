@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
 import { playStep, recordedStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
 import { PURR } from '../../src/room-sound';
-import { nextOften, nextTake, TakePlayer, type TakeSet, WAIT_MS } from '../../src/audio/takes';
+import { nextOften, nextSeldom, nextTake, TakePlayer, type TakeSet, WAIT_MS } from '../../src/audio/takes';
 
 const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
 const KINDS = Object.keys(ALL);
@@ -52,7 +52,7 @@ test.each(KINDS)('%s: its takes lie apart inside its file, and its source is nam
   // 64 kbit a second
   expect((size * 8) / 64_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.05);
   // a call goes on for seconds, a blow does not
-  const calls = id in VOICES || id === 'howl' || id === 'snarl' || id === 'bag';
+  const calls = id in VOICES || id === 'howl' || id === 'snarl' || id === 'bag' || id === 'latch';
   expect(size).toBeLessThan(calls ? 110_000 : 50_000);
   expect(readFileSync(at('sounds/LICENSE.txt'), 'utf8')).toContain(file.slice('sounds/'.length));
 });
@@ -110,6 +110,25 @@ test('the owner\'s growl before a leap comes about every second time, the other 
   expect(heard[4]).toBeGreaterThan(0.44);
   expect(heard[4]).toBeLessThan(0.5);
   for (const share of heard.slice(0, 4)) expect(Math.abs(share - (1 - heard[4]!) / 4)).toBeLessThan(0.03);
+});
+
+test('the door\'s two long creaks come about one time in ten, never two running, and no take twice in a row', () => {
+  const { takes, seldom } = RECORDED.latch;
+  expect(seldom).toBe(2);
+  for (const take of takes.slice(-seldom)) expect(take[1]).toBeGreaterThan(3);
+  let x = 26;
+  const draw = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const heard = takes.map(() => 0);
+  let last: number | undefined;
+  for (let i = 0; i < 20_000; i += 1) {
+    const next = nextSeldom(last, takes.length, seldom, draw);
+    expect(next).not.toBe(last);
+    expect(next >= 3 && last !== undefined && last >= 3).toBe(false);
+    heard[(last = next)]! += 1 / 20_000;
+  }
+  expect(heard[3]! + heard[4]!).toBeGreaterThan(0.09);
+  expect(heard[3]! + heard[4]!).toBeLessThan(0.11);
+  for (const share of heard) expect(share).toBeGreaterThan(0.03);
 });
 
 test('the two halves of the purr take turns at the loop\'s own pace, and each runs on into the next', () => {

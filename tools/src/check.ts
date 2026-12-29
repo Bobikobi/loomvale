@@ -29,7 +29,7 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
-import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { MANY_POSES_PER_S_MAX, checkDrawings, mayShowMany } from './clip-gate-many';
 import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
@@ -54,7 +54,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -144,7 +144,7 @@ export function runCheck(root?: string): CheckResult {
     // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
     issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
@@ -1388,7 +1388,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
 export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
 
 /**
- * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk, or a slow walk from the side, that `pnpm clip:gate` would let past 30 drawings a second: the same
  * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
  * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
  */
@@ -1397,14 +1397,36 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
   if (s.clip.hold_ms === undefined) {
     if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
-    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk or a side slow walk of close drawings may show more, and it names its hold_ms`;
   }
-  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (!mayShowMany(s.clip.verb === 'jog' ? 'figure-walk' : `figure-${s.clip.verb}`, s.clip.view === 'left' ? 'side' : s.clip.view)) return `only a front walk (jog or slow_walk) or a side slow_walk may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
   if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
   if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
   const joints = jointsFileOf(abs);
   const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, cellHeight: s.h, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
   return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
+}
+
+/** The longer side a drawn item must pass: the smallest item of the core at 64 px spans 28, a drawing shrunk by mistake about 10. */
+const SPECK_PX = 20;
+
+/** An item picture at 64 px whose whole drawing is a speck, or undefined. */
+export function speckProblem(name: string, s: { w: number; h: number; density?: number; frames: number }, png: PNG): string | undefined {
+  if (!name.startsWith('items/') || s.density !== 4 || s.frames !== 1) return undefined;
+  let left = png.width, right = -1, top = png.height, bottom = -1;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      if ((png.data[(y * png.width + x) * 4 + 3] ?? 0) === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  if (right < 0 || Math.max(w, h) > SPECK_PX) return undefined;
+  return `the drawing fills only ${w}x${h} pixels of its ${s.w}x${s.h} picture, so in the bag it is a speck. If "pnpm kit:import" shrank a drawing made at its own size, import it again with --blocks=1.`;
 }
 
 /**
@@ -1536,6 +1558,9 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       }
+      // A bag picture of a few pixels is what an import that shrank a drawing leaves behind, and every other line passes it (27.12).
+      const speck = speckProblem(name, s, png);
+      if (speck) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: speck, level: 'warning' });
       // A see-through speck inside the drawing at density 4 is the importer's, not the drawing's (tools/src/kit/holes.ts).
       for (const message of holeProblems(s, png, `${kit.rel}/${s.file}`)) issues.push({ file: `${kit.rel}/${s.file}`, where, message, level: 'error' });
       // A ground tile is its ramp plus at most two accents (STYLE section 9).

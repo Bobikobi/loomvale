@@ -20,6 +20,8 @@ import {
   LEAN,
   NE,
   ORIGIN,
+  PLACED,
+  STANDS_KIT,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
@@ -54,7 +56,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import type { Body, PaintedThreads } from './painted-threads';
+import type { Body, PaintedThreads, ThreadFrame } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -122,6 +124,8 @@ export interface BladesHost {
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
   people?(): readonly Phaser.GameObjects.Sprite[];
+  /** the tool in her hand now: the thread grass keeps off it */
+  tool?(): Phaser.GameObjects.Sprite | undefined;
 }
 
 type World = Phaser.Scene & {
@@ -163,7 +167,6 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -174,8 +177,6 @@ function grassHeightAt(ax: number, ay: number): number {
   return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
-const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
@@ -225,6 +226,8 @@ export class PaintedBlades {
 
   /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
   private threads?: PaintedThreads;
+  private readonly toolRect = new Phaser.Geom.Rectangle();
+  private readonly toolAt = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
@@ -745,9 +748,12 @@ export class PaintedBlades {
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const lying = this.lying(a);
+      // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
+      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
-      if (this.lying(a)) {
+      if (lying) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
@@ -915,6 +921,19 @@ export class PaintedBlades {
     if (this.sown) this.threadsStep(time, ft, near);
   }
 
+  /** The box of the tool in her hand, art px: one object, written again each picture. */
+  private toolBox(): ThreadFrame['tool'] {
+    const tool = this.host.tool?.();
+    if (!tool) return undefined;
+    const b = tool.getBounds(this.toolRect);
+    const at = this.toolAt;
+    at.x0 = (b.x - this.x) * this.art;
+    at.y0 = (b.y - this.y) * this.art;
+    at.x1 = (b.right - this.x) * this.art;
+    at.y1 = (b.bottom - this.y) * this.art;
+    return at;
+  }
+
   /** What the threads need to know of the walker, the creatures, the people and the logs. */
   private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
     const p = this.world!.player;
@@ -931,6 +950,7 @@ export class PaintedBlades {
     this.threads!.step({
       time,
       figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      tool: this.toolBox(),
       bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
       movers,
       logs: [...this.logFeet],

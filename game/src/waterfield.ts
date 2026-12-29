@@ -239,6 +239,34 @@ export function rampOfRadius(rb: number): { reach: number; amp: number } {
   return { reach: Math.min(RAMP.reachMax, Math.max(RAMP.reachMin, RAMP.reachOf * rb)), amp: Math.min(RAMP.ampMax, Math.max(RAMP.ampMin, RAMP.ampBase + rb / RAMP.ampPer)) };
 }
 
+/** The distances of the depth ramp blurred twice over 7 x 7 texels, over the water alone: `raw` is 0 on land. */
+export function blurDepth(raw: Float32Array, water: Uint8Array, w: number, h: number): Float32Array {
+  let d = raw;
+  for (let pass = 0; pass < 2; pass++) {
+    const o = new Float32Array(d.length);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        let n = 0;
+        for (let j = -3; j <= 3; j++) {
+          for (let i = -3; i <= 3; i++) {
+            const k = Math.min(h - 1, Math.max(0, y + j)) * w + Math.min(w - 1, Math.max(0, x + i));
+            if (water[k]) { sum += d[k]!; n++; }
+          }
+        }
+        o[y * w + x] = n ? sum / n : 0;
+      }
+    }
+    d = o;
+  }
+  return d;
+}
+/** The ramp's red at the blurred distance `d` in a body whose depth is whole at `reach`. */
+export function depthByte(d: number, reach: number): number {
+  const t = Math.min(1, Math.max(0, (d - 2) / (reach - 2)));
+  return Math.round(255 * t * t * (3 - 2 * t));
+}
+
 /**
  * The depth ramp's input per art pixel (round 13, rebuilt by order v11): R the depth 0..255 = the distance from the land mask (the shore and the islands, not what stands in the water; the
  * frame's edge is open water) blurred over 7 x 7 art pixels, smoothstepped from 2 art pixels to the body's own reach (`rampOfRadius`); G the body's strength, 0.5 + G / 255 as a factor (0.5 to 1.5);
@@ -256,30 +284,12 @@ export function rampPixels(f: WaterField, slope = 1): Uint8ClampedArray {
     dists.sort((p, q) => p - q);
     radius.push(dists[Math.min(dists.length - 1, Math.floor(0.95 * dists.length))]!);
   }
-  let d = raw;
-  for (let pass = 0; pass < 2; pass++) {
-    const o = new Float32Array(d.length);
-    for (let y = 0; y < f.h; y++) {
-      for (let x = 0; x < f.w; x++) {
-        let sum = 0;
-        let n = 0;
-        for (let j = -3; j <= 3; j++) {
-          for (let i = -3; i <= 3; i++) {
-            const k = Math.min(f.h - 1, Math.max(0, y + j)) * f.w + Math.min(f.w - 1, Math.max(0, x + i));
-            if (f.water[k]) { sum += d[k]!; n++; }
-          }
-        }
-        o[y * f.w + x] = n ? sum / n : 0;
-      }
-    }
-    d = o;
-  }
+  const d = blurDepth(raw, f.water, f.w, f.h);
   const out = new Uint8ClampedArray(f.w * f.h * 4);
   for (let i = 0; i < d.length; i++) {
     if (!f.water[i]) continue;
     const { reach, amp } = rampOfRadius(radius[label[i]!]!);
-    const t = Math.min(1, Math.max(0, (d[i]! - 2) / (reach - 2)));
-    out[i * 4] = Math.round(255 * t * t * (3 - 2 * t));
+    out[i * 4] = depthByte(d[i]!, reach);
     out[i * 4 + 1] = Math.round(255 * Math.min(1, Math.max(0, amp * slope - 0.5)));
     out[i * 4 + 3] = 255;
   }

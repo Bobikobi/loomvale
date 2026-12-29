@@ -241,6 +241,57 @@ describe('the measured motion comparison', () => {
   });
 });
 
+describe('films for the public', () => {
+  const marketing = { kind: 'marketing', body: 'none' } as const;
+  const upright = { width: 1080, height: 1920, seconds: 52 };
+  const room = { width: 1920, height: 1080, seconds: 17 };
+  const source = 'a film for the public, 28.12.2026';
+
+  test.each([
+    { film: 'upright valley', info: upright, reason: 'An aerial view follows the valley.', bad: ['framing', 'frame-size', 'length'] },
+    { film: 'room', info: room, reason: 'The room is empty during the storm.', bad: ['framing', 'length'] },
+  ])('$film keeps the ordinary failures and passes the marketing bars', ({ info, reason, bad }) => {
+    const ordinary = { body: 'none', no_figure: reason };
+    const film = { ...ordinary, ...marketing };
+    expect([checkFraming(ordinary, info), ...checkClip(info)].filter((c) => !c.pass).map((c) => c.id)).toEqual(bad);
+    expect(checkFraming(film, info)).toMatchObject({ pass: true, value: 'no figure is followed', note: reason });
+    expect(checkClip(info, film.kind)).toMatchObject([{ id: 'frame-size', pass: true, source }, { id: 'length', pass: true, source }]);
+  });
+
+  test.each([4, 91])('a marketing film of %i seconds fails length', (seconds) => {
+    expect(checkClip({ ...room, seconds }, marketing.kind)).toMatchObject([{ pass: true }, { id: 'length', pass: false, bar: '5 to 90 s' }]);
+  });
+
+  test.each([5, 90])('a marketing film of %i seconds passes length', (seconds) => {
+    expect(checkClip({ ...room, seconds }, marketing.kind).every((c) => c.pass)).toBe(true);
+  });
+
+  test('a square marketing film fails size, and an ordinary 52-second clip still fails length', () => {
+    expect(checkClip({ ...room, height: 1080, width: 1080 }, marketing.kind)).toMatchObject([{ id: 'frame-size', pass: false }, { pass: true }]);
+    expect(checkClip({ ...room, seconds: 52 })).toMatchObject([{ pass: true }, { id: 'length', pass: false }]);
+  });
+
+  test('a walking body still owes feet points and is measured in its own orientation', () => {
+    const walking = { kind: marketing.kind, body: 'figure-walk', no_figure: 'The valley is the subject.' };
+    expect(checkFraming(walking, upright)).toMatchObject({ pass: false, value: expect.stringContaining('framing unmeasured') });
+    expect(checkFraming({ ...walking, subject_feet_px: [{ frame: 0, x: 540, y: 1400 }] }, upright).pass).toBe(true);
+  });
+
+  test('a body-none film without a reason still owes feet points, even when the figure is seen', () => {
+    for (const meta of [marketing, { ...marketing, no_figure: ' ' }, { ...marketing, figure_seen: [{ frame: 0, share: 1 }] }]) {
+      expect(checkFraming(meta, room)).toMatchObject({ pass: false, value: expect.stringContaining('framing unmeasured') });
+    }
+    expect(checkFraming({ ...marketing, fixed_subjects: [{ name: 'fire', x: 540, y: 1400 }] }, upright).pass).toBe(true);
+  });
+
+  test.each(['trailer', '', null, 1])('an unknown kind (%j) fails its own line', (kind) => {
+    const meta = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render' };
+    const checks = checkMeta({ ...meta, kind } as ClipMeta);
+    expect(checks.filter((c) => !c.pass)).toMatchObject([{ id: 'kind', bar: 'marketing' }]);
+    expect(checkMeta(meta).some((c) => c.id === 'kind')).toBe(false);
+  });
+});
+
 describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G of the torch walk left the bottom from frame 9)', () => {
   const full = { width: 1920, height: 1080, seconds: 12 };
   const feet = (...points: [number, number, number][]): ClipMeta => ({ ...wolf(), subject_feet_px: points.map(([frame, x, y]) => ({ frame, x, y })) });
@@ -635,6 +686,26 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     expect([sheet.width, sheet.height]).toEqual([160 * 4, (90 + 42) * 3]);
   }, 60_000);
 
+  test('a marketing film is marked on the first line of the output and record even when it fails', () => {
+    const meta = join(dir, 'marketing.json');
+    writeFileSync(meta, JSON.stringify({ kind: 'marketing', body: 'none', no_figure: 'An empty room.', elev_deg: CAMERA_DEG, art_px_scale: 1 }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      expect(main([clip, '--meta', meta])).toBe(1);
+      expect(log.mock.calls[0]).toEqual(['kind: marketing']);
+      const text = readFileSync(gatePath(clip), 'utf8');
+      expect(text.split('\n')[0]).toContain('"kind": "marketing"');
+      expect(JSON.parse(text)).toMatchObject({ kind: 'marketing', checks: expect.arrayContaining([
+        expect.objectContaining({ id: 'sky', pass: false }),
+        expect.objectContaining({ id: 'figure-seen', pass: true }),
+        expect.objectContaining({ id: 'one-place' }),
+        expect.objectContaining({ id: 'compare' }),
+      ]) });
+    } finally {
+      log.mockRestore();
+    }
+  }, 60_000);
+
   test('a clip that cannot be read is a usage failure and leaves no passing record behind', () => {
     const broken = join(dir, 'broken.mp4');
     writeFileSync(broken, 'not a clip');
@@ -722,6 +793,17 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
     expect(r.pass).toBe(true);
     expect(r.derived.parents).toEqual([expect.objectContaining({ path: parent, pass: true, clip_sha256: sha256File(parent) })]);
     expect(r.checks.map((c: { id: string }) => c.id)).toEqual(['parent-gate', 'window', 'frames-match']);
+  }, 60_000);
+
+  test('a cut of a marketing film carries the kind into its own record', () => {
+    const child = cut('marketing-cut.mp4');
+    passRecord(parent, { kind: 'marketing' });
+    try {
+      expect(run(args(child))).toBe(0);
+      expect(record(child).kind).toBe('marketing');
+    } finally {
+      passRecord(parent);
+    }
   }, 60_000);
 
   test('a cut that starts a few frames off fails', () => {

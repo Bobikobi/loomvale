@@ -51,7 +51,7 @@ async function game() {
 
 /** A look at a clear night, `minute` of the day, far from the water. */
 /** The same list every time, as the game hands it. */
-const TREES = [{ x: 7, y: 5 }];
+const TREES = [{ x: 7, y: 5, area: 'wood' as const }];
 const night = (tick: number, minute = 22 * 60): NatureFrame => ({
   seed: 7, tick, minute, sunrise: 330, cover: 0, meadow: { distance: 0, pan: 0 }, trees: TREES, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
 });

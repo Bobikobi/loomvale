@@ -1,11 +1,11 @@
 // Stepped-clock walk capture (general tool): the game's frame clock is ours, 1000/FPS ms a step (default 60 fps), so the clip and the per-frame numbers are the
 // same on a loaded laptop. A held key walks her; each step is followed by one screenshot and one row of numbers (her place, the scroll, her shadow's place, the
-// loop delta). env: DIST (a game build with painted/valley-v1), OUT, SECONDS (default 14), FPS (default 60), START (col,row; default 9,25), DIR (right|left|up|down), MINUTE (default 780). Writes OUT/frames/NNNN.jpg, OUT/rec.json and, with ffmpeg, OUT/clip.mp4.
-import { execFileSync } from 'node:child_process';
+// loop delta). env: DIST (a game build with painted/valley-v1), OUT, SECONDS (default 14), FPS (default 60), START (col,row; default 9,25), DIR (right|left|up|down), MINUTE (default 780). Writes OUT/frames/NNNN.jpg (gone once OUT/clip.mp4 holds them all; KEEP_FRAMES=1 leaves them), OUT/rec.json and, with ffmpeg, OUT/clip.mp4.
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
+import { filmOf } from '../../tools/src/film-pictures';
 const env = process.env, dist = env.DIST!, out = env.OUT!, sceneFile = env.SCENE ?? ''; mkdirSync(out, { recursive: true });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
@@ -74,6 +74,7 @@ try {
     }
   } finally { await page.key(KEY[DIR]!, 'keyUp'); }
   writeFileSync(join(out, 'rec.json'), JSON.stringify({ fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', rows.length, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

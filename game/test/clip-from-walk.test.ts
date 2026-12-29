@@ -111,7 +111,7 @@ function rig(drawn: string[], late: number): Scene {
 
 describe('a stone comes down', () => {
   const down = { 'on the ground': [[13, 12], []], 'in the water': [null, []], 'on a hare': [null, [{ e: 'take_prey' }]] } as const;
-  test.each([['core/stone', 'on the ground', 'step'], ['core/stone', 'in the water', 'stoneplop'], ['core/large-stone', 'in the water', 'boulderplop'], ['core/stone', 'on a hare', 'step']] as const)('%s %s: %s alone', async (kind, where, heard) => {
+  test.each([['core/stone', 'on the ground', 'stone-ground'], ['core/stone', 'in the water', 'stoneplop'], ['core/large-stone', 'in the water', 'boulderplop'], ['core/stone', 'on a hare', 'stone-ground']] as const)('%s %s: %s alone', async (kind, where, heard) => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const [at, more] = down[where];
     const rings: unknown[] = [];
@@ -126,7 +126,7 @@ describe('a stone comes down', () => {
     await vi.waitFor(() => expect(touch).toBeDefined());
     touch!([13, 12], at === null);
     expect(sfx.mock.calls.map(([id]) => id)).toEqual([heard]);
-    expect(rings).toHaveLength(heard === 'step' ? 0 : 1);
+    expect(rings).toHaveLength(at === null && more.length === 0 ? 1 : 0);
     sfx.mockRestore();
   });
 });
