@@ -1,6 +1,8 @@
 /** Apply tracked leaf-tip copies to a streamed land's existing atlas slots during the build. */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 import type { PaintedScene } from '../../game/src/painted';
@@ -12,7 +14,8 @@ type Copy = [toX: number, toY: number, fromX: number, fromY: number, length: num
 type Size = { w: number; h: number };
 type Slot = Size & { sx: number; sy: number };
 type Raster = { bytes: Buffer; width: number; height: number };
-type Patch = Size & { copy: Copy[] };
+/** `of`: the first 12 hex digits of the sha256 of the crown's stored colour pixels (RGBA, row by row): the copies name places in that very drawing */
+type Patch = Size & { of: string; copy: Copy[] };
 interface Mends {
   plates: Record<string, Patch>;
   woods: Record<string, Patch>;
@@ -28,10 +31,12 @@ function crop(image: Raster, { sx, sy, w, h }: Slot): Buffer {
   return bytes;
 }
 
-function mend(color: Raster, normal: Raster, slot: Slot, patch: Patch) {
+function mend(id: string, color: Raster, normal: Raster, slot: Slot, patch: Patch) {
   const { sx, sy, w, h } = slot;
-  if (w !== patch.w || h !== patch.h) throw new Error('crown slot size changed');
+  if (w !== patch.w || h !== patch.h) throw new Error(`crown ${id}: its slot's size changed`);
   const before = [crop(color, slot), crop(normal, slot)] as const;
+  const drawn = createHash('sha256').update(before[0]).digest('hex').slice(0, 12);
+  if (drawn !== patch.of) throw new Error(`crown ${id}: its drawing changed (${drawn}, the mend is for ${patch.of}): take its row out of the crown mends or measure it again`);
   const after = [Buffer.from(before[0]), Buffer.from(before[1])] as const;
   for (const [x, y, u, v, length] of patch.copy) {
     if (![x, y, u, v, length].every(Number.isInteger) || length < 1 ||
@@ -77,8 +82,43 @@ function mendWind(color: Raster, normal: Raster, { w, h }: Size, frames: ReturnT
   }
 }
 
-export async function applyCrownMends(root: string, mendFile: string,
-  write: (path: string, data: Uint8Array) => void): Promise<void> {
+const sum = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
+
+/**
+ * Applies the mends to a staged land. The smallest sheets take half a minute to write, so what was written is kept in `cache`, under a name made of everything it comes from
+ * (the land's manifest, the mends, the woods' two sheets and this file), and the next staging copies it.
+ */
+export async function applyCrownMends(root: string, mendFile: string, write: (path: string, data: Uint8Array) => void,
+  cache?: { dir: string; manifest: string }): Promise<'made' | 'kept'> {
+  if (!cache) {
+    await makeCrownMends(root, mendFile, write);
+    return 'made';
+  }
+  const from = [cache.manifest, mendFile, join(root, 'woods.png'), join(root, 'woods_n.png'), fileURLToPath(import.meta.url)];
+  const kept = join(cache.dir, `crown-mends-${sum(Buffer.from(from.map((f) => sum(readFileSync(f))).join())).slice(0, 16)}`);
+  const listed = join(kept, 'list.json');
+  if (existsSync(listed)) {
+    const files = Object.entries(JSON.parse(readFileSync(listed, 'utf8')) as Record<string, string>)
+      .map(([file, hash]) => ({ file, hash, at: join(kept, file) }))
+      .map(({ file, hash, at }) => ({ file, hash, data: existsSync(at) ? readFileSync(at) : undefined }));
+    if (files.every(({ hash, data }) => data && sum(data) === hash)) {
+      for (const { file, data } of files) write(join(root, file), data!);
+      return 'kept';
+    }
+  }
+  const list: Record<string, string> = {};
+  await makeCrownMends(root, mendFile, (path, data) => {
+    const file = relative(root, path);
+    list[file] = sum(data);
+    write(join(kept, file), data);
+    write(path, data);
+  });
+  // last, so a staging that was stopped half way leaves no list to trust
+  write(listed, Buffer.from(JSON.stringify(list)));
+  return 'made';
+}
+
+async function makeCrownMends(root: string, mendFile: string, write: (path: string, data: Uint8Array) => void): Promise<void> {
   const patches = JSON.parse(readFileSync(mendFile, 'utf8')) as Mends;
   const read = <T>(file: string): T => JSON.parse(readFileSync(join(root, file), 'utf8')) as T;
   const images = new Map<string, Promise<Raster>>();
@@ -114,7 +154,7 @@ export async function applyCrownMends(root: string, mendFile: string,
       const obj = objects[i];
       if (obj?.i !== i) throw new Error(`missing crown ${id}`);
       const [, sx, sy] = tiles.pieces[i]!;
-      const frames = mend(color, normal, { ...obj, sx, sy }, patch);
+      const frames = mend(id, color, normal, { ...obj, sx, sy }, patch);
       for (const [x, y, , , length] of patch.copy) {
         const pixel = (sy + y) * color.width + sx + x;
         for (let p = 0; p < length; p++) alpha[pixel + p] = color.bytes[(pixel + p) * 4 + 3]!;
@@ -139,18 +179,18 @@ export async function applyCrownMends(root: string, mendFile: string,
     for (const [id, patch] of Object.entries(patches.woods)) {
       const slot = trees.find((tree) => tree.id === id);
       if (!slot) throw new Error(`missing woodland crown ${id}`);
-      mend(color, normal, slot, patch);
+      mend(id, color, normal, slot, patch);
     }
   }
 
   // The verified source blobs can be hard-linked into the public folder. Replace each file atomically.
-  for (const [file, pending] of images) {
+  await Promise.all([...images].map(async ([file, pending]) => {
     const { bytes, width, height } = await pending;
     const raster = sharp(bytes, { raw: { width, height, channels: 4 } });
     // The wind color sheets repeat each crown across its bends. The exporter's lossless settings
     // compress those repeats more closely than the default WebP settings.
     const webp = windColors.has(file) ? { lossless: true, quality: 100, effort: 6 } : { lossless: true };
     outputs.set(file, await (file.endsWith('.png') ? raster.png() : raster.webp(webp)).toBuffer());
-  }
+  }));
   for (const [file, data] of outputs) write(join(root, file), data);
 }

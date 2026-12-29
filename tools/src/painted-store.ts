@@ -380,8 +380,8 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     const crownMends = join(opts.manifestDir, `${m.scene}.crown-mends.json`);
     if (existsSync(crownMends)) {
       const { applyCrownMends } = await import('./painted-crown-mends');
-      await applyCrownMends(join(opts.out, m.scene), crownMends, writeWhole);
-      lines.push(`painted ${m.scene}: crown mends applied`);
+      const how = await applyCrownMends(join(opts.out, m.scene), crownMends, writeWhole, { dir: opts.cache, manifest: join(opts.manifestDir, `${m.scene}.json`) });
+      lines.push(`painted ${m.scene}: crown mends ${how === 'kept' ? 'copied from the cache' : 'made'}`);
     }
   }
   lines.push(...placeRooms(opts.manifestDir, opts.out));
