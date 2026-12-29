@@ -13,7 +13,7 @@ vi.mock('phaser', () => {
 const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
 const { NIGHT_LAYERS } = await import('../src/light');
 const { DROPS_MAX, MARKS_MAX, RAIN_LOOK } = await import('../src/rain-core');
-const { liftDark, liftOf, litAt, litBy, litTints, rainDark, streakAlpha } = await import('../src/painted-rain');
+const { TINT_FINE, liftDark, liftOf, litAt, litBy, litTints, rainDark, streakAlpha } = await import('../src/painted-rain');
 const { FULL, LIGHT, RAIN_SCALE, scaleAt } = await import('../src/rain-scale');
 const { MARK_FRAMES } = await import('../src/painted-rain-marks');
 const { RAIN_FEED_GLIDE } = await import('../src/audio/rain');
@@ -156,9 +156,10 @@ describe('the rain takes the dark of a storm by day, and a little of a fire\'s l
 
 describe('a storm that gathers or a dusk that falls never jumps in the rain\'s colour', () => {
   /** what the streak's own mid blue shows as, away from a light and at a light's core */
+  const snapped = (v: number): number => Math.round(v * TINT_FINE) / TINT_FINE;
   const shown = (night: number, storm: number, i: number): number[] => {
     const lift = liftOf(liftDark(night, storm));
-    const tint = lift > 0 ? lift : litTints(night, storm).at(i)!;
+    const tint = lift > 0 ? lift : litTints(snapped(night), snapped(storm)).at(i)!; // as `step` asks for them
     return [16, 8, 0].map((k, c) => {
       const [own, t] = [[120, 160, 210][c]!, (tint >> k) & 255];
       return lift > 0 ? 255 - ((255 - own) * (255 - t)) / 255 : (own * t) / 255;
@@ -167,11 +168,11 @@ describe('a storm that gathers or a dusk that falls never jumps in the rain\'s c
   test.each([['a storm by day', (k: number) => [0, k]], ['a dusk', (k: number) => [k, 0]], ['a storm at dusk', (k: number) => [k, k]]] as const)('%s', (_, at) => {
     for (const i of [0, -1]) {
       let was = shown(0, 0, i);
-      for (let n = 1; n <= 64; n++) {
-        const [night, storm] = at(n / 64) as [number, number];
+      for (let n = 1; n <= 256; n++) {
+        const [night, storm] = at(n / 256) as [number, number];
         const now = shown(night, storm, i);
-        // the day's lift goes in eight steps of up to 14 of 255 on the red; a light's warmth comes in over the last of the dusk
-        for (let c = 0; c < 3; c++) expect(Math.abs(now[c]! - was[c]!)).toBeLessThan(i === 0 ? 15 : 40);
+        // the day's lift goes in eight steps of up to 14 of 255 on the red
+        for (let c = 0; c < 3; c++) expect(Math.abs(now[c]! - was[c]!)).toBeLessThan(15);
         was = now;
       }
     }

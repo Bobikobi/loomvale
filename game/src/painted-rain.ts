@@ -78,7 +78,8 @@ const DUSK_UNLIT = 0.94;
 /** the lamp's colour with its strongest channel at 1, softened toward white */
 const LAMP_TOP = Math.max(...PAINTED_POOL.lamp);
 const LAMP = PAINTED_POOL.lamp.map((c) => Math.sqrt(c / LAMP_TOP));
-const TINT_FINE = 32;
+/** how finely the tints follow the night and the storm: a light's warmth comes in over a sixteenth of the dusk, so a coarse step of it is a jump the eye sees */
+export const TINT_FINE = 256;
 const LIT_STEPS = 8;
 export function litTints(night: number, storm: number, out: number[] = []): number[] {
   const past = pastLift(storm);
@@ -332,7 +333,7 @@ export class PaintedRain {
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const shade = rainDark(night, storm);
     // the storm eases all the time: its tints are worked out again at one of 32 steps of it, and of the dusk
-    const [nightStep, stormStep] = [Math.round(night * TINT_FINE), Math.round(Math.min(1, storm) * TINT_FINE)];
+    const [nightStep, stormStep] = [Math.round(night * TINT_FINE), Math.round(Math.max(0, Math.min(1, storm)) * TINT_FINE)];
     const tinted = nightStep * (TINT_FINE + 1) + stormStep;
     if (tinted !== this.tintedFor) {
       this.tintedFor = tinted;

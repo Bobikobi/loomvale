@@ -349,7 +349,6 @@ export class RainField {
   private padWind = 0;
   /** the mean lean of the drops born lately */
   private leanMean = 0;
-  /** the mean pace of the drops born lately */
   /** how long the drops born of late stay in the air, a share of still air's */
   private stay = 1;
   private padFoot = 0;
