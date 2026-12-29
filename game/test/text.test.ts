@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, mulDiv, newState, payFor, step } from '@game/kernel';
 import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
-import { loadBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
 
@@ -27,6 +27,8 @@ describe('tool benefits', () => {
 });
 
 describe('the opening recut B', () => {
+  // core alone: the opening is core's, and a creator's quest is a road of its own
+  const bundle = loadCoreBundle();
   /** A fresh state past the town: the bridge, the fire and the walk to town are done. */
   const inTown = () => {
     const s = newState(bundle, 1);
@@ -56,6 +58,17 @@ describe('the opening recut B', () => {
     expect(questSteps(bundle, s, 'core/glint-by-the-bridge')[0]!.done).toBe(false);
     s.player.journal = ['core/axe'];
     expect(questSteps(bundle, s, 'core/glint-by-the-bridge')[0]).toMatchObject({ done: true, text: 'Axe: found' });
+  });
+
+  test('a way opened by work says its own step, and the riddle before it is answered once the work is done', () => {
+    const s = inTown();
+    s.player.quests['core/the-night-arch'] = 'active';
+    const steps = () => questSteps(bundle, s, 'core/the-night-arch').map((st) => [st.text, st.done]);
+    const clue = 'Clear the fallen stones from under the broken arch.';
+    expect(steps()[1]).toEqual([clue, false]);
+    expect(steps()[0]![1]).toBe(false);
+    s.player.restored = ['core/arch-way'];
+    expect(steps().map(([, done]) => done)).toEqual([true, true]);
   });
 
   test('a way no hand opens points at the quest that opens it, and opens as a way', () => {

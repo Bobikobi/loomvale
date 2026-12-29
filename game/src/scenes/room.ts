@@ -16,9 +16,11 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowLight, windowPool } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowLight, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
-import { HouseRoom, type RoomSheet, houseGlows, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
+import { RoomAir } from '../room-air';
+import { HouseRoom, type RoomSheet, houseGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
+import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
@@ -39,7 +41,7 @@ import { figureBox, type Box } from '../signature';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
-import { SKIN_RED, shareTint, skinRed, skinShare } from '../room-skin';
+import { SKIN_RED, shareTint, sideTint, skinRed, skinShare } from '../room-skin';
 import { gainBlend } from '../painted-pool';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
@@ -66,12 +68,14 @@ const PLAIN_GLOW = { r: 36, strength: 0.8 } as const;
 /** The glows at full night: whole where they brighten what they light in its own colour; less where they can only be added (no WebGL), which lifts what is black like a haze. */
 const GLOW_GAIN = 1;
 const GLOW_ADDED = 0.42;
+/** A strike's light at its brightest where it can only be added. */
+const STRIKE_ADDED = 0.12;
 /** The window of the plain home, the middle of its glass. */
 const HOME_WINDOW = windowPool(13.4, 23);
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
 /** Where someone stood, and how dark it was, when their share of the fire's light was last worked out. */
-interface Held { x: number; y: number; dark: number }
+interface Held { x: number; y: number; dark: number; flip: boolean; wide: number; faces: boolean }
 /** What a person's skin is held under white in: the room's lights and glows, and where the player and the character stood last. */
 interface Burns { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean; held: readonly [Held, Held] }
 /** How often a room's window looks outside, ms. */
@@ -176,11 +180,17 @@ export class RoomScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   /** the character in their own home at night (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
   private host: Phaser.GameObjects.Sprite | undefined;
-  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
+  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined; thunderAt?: number; window?: { dx: number; dy: number } } | undefined;
   private readonly rings = new TargetRings(this);
   private window: Phaser.GameObjects.Sprite | undefined;
   private light: Phaser.GameObjects.Graphics | undefined;
-  private stormTint: Phaser.GameObjects.Rectangle | undefined;
+  /** a strike's light from the window, one picture over the room, seen only while a stroke lasts (room-strike.ts): its day's or its night's; undefined in a room with no window */
+  private strike: Phaser.GameObjects.Image | undefined;
+  private strikeKeys: { day: string; night: string } | undefined;
+  /** the most of `strike` */
+  private strikeMost = 1;
+  /** the stroke the room was last lit by */
+  private flash = 0;
   /** the lantern of a home, its flame out by day, and the light around it */
   private lamp: Phaser.GameObjects.Sprite | undefined;
   /** the glows of all the room's flames, one picture over the shade (room-shade.ts) */
@@ -192,6 +202,8 @@ export class RoomScene extends Phaser.Scene {
   /** the night over the whole room (room-shade.ts) */
   private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
+  /** a painted house's air by night and the shadows of its fire (room-air.ts) */
+  private air: RoomAir | undefined;
   private prompt = '';
   private lastLight = '';
   /** what the valley had outside when the window was last set */
@@ -241,12 +253,15 @@ export class RoomScene extends Phaser.Scene {
     this.host = undefined;
     this.hostLife = undefined;
     this.light = undefined;
-    this.stormTint = undefined;
+    this.strike = undefined;
+    this.strikeKeys = undefined;
+    this.flash = 0;
     this.glow = this.shade = undefined;
     this.glowMost = GLOW_GAIN;
     this.burns = undefined;
     this.lamp = undefined;
     this.motes = undefined;
+    this.air = undefined;
   }
 
   /** The sheet a ref is drawn from in the room: its native copy where a painted land reduced it, else itself. */
@@ -256,10 +271,12 @@ export class RoomScene extends Phaser.Scene {
 
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
+    sound.underground(this.cellar);
     this.cameras.main.setBackgroundColor(INK);
     // a character's home is a room with no counter; a shop is its keeper's painted house, and where its picture did not come, the plain room of its `interior`
     if (npc.home) {
       this.home = true;
+      sound.near('bed', 'drawer', 'papers');
       if (this.cellar || !this.furnishHouse()) {
         this.grid.door = ROOM_DOORS.home;
         this.shell(HOME_BACK_ROWS);
@@ -290,7 +307,8 @@ export class RoomScene extends Phaser.Scene {
       // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
       this.ready = false;
       this.ear?.end();
-      this.stormTint = undefined;
+      sound.underground(false);
+      this.strike = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');
     });
@@ -405,7 +423,7 @@ export class RoomScene extends Phaser.Scene {
       if (this.lamp) {
         const stairs = [...this.faces.values()].some((f) => f.act.kind === 'stairs');
         const lights = [{ x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach }, HOME_WINDOW, this.wayOut(), ...(stairs ? [stairsPool((STAIRS.tile[0] + 0.5) * T, (STAIRS.tile[1] + 0.5) * T)] : [])];
-        this.darken(stairs ? 'home-stairs' : 'home', lights, [roomGlow(LAMP.x, LAMP.flame, PLAIN_GLOW.r, PLAIN_GLOW.strength)]);
+        this.darken(stairs ? 'home-stairs' : 'home', lights, [roomGlow(LAMP.x, LAMP.flame, PLAIN_GLOW.r, PLAIN_GLOW.strength)], NIGHT, HOME_WINDOW);
       }
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
@@ -449,6 +467,11 @@ export class RoomScene extends Phaser.Scene {
     if (own) this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
     // one with no sheets of their own breathes, no more
     else if (RICH.motion) this.tweens.add({ targets: host, scaleY: scale * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // from their eyes, not their feet: the window is a thing on the wall
+    if (this.hostLife && this.house) {
+      const pane = windowAt(this.house.room.data);
+      this.hostLife.window = { dx: (pane.x - cx) / T, dy: (pane.y - (bottom - BODY * 0.9)) / T };
+    }
     for (const c of cellsOf([x, y, w, h])) {
       this.solid.add(c);
       this.faces.set(c, this.talkFace);
@@ -470,6 +493,9 @@ export class RoomScene extends Phaser.Scene {
       dx: (this.player.x - spr.x) / T,
       dy: (this.player.y - spr.y) / T,
       spokenAt: h.spokenAt,
+      thunderAt: h.thunderAt,
+      window: h.window,
+      talking: !!app.ui?.boxed,
       motion: RICH.motion,
       sheets: this.world.sheetsOf(h.spec, h.prefix),
     });
@@ -498,15 +524,17 @@ export class RoomScene extends Phaser.Scene {
       if (face) this.faces.set(cell, face);
     }
     const lights = houseLights(data, map);
-    const w = data.window;
-    const at = { x: (w.at[0] + w.glass[2] / 2 - data.inside[0]) / data.px, y: (w.at[1] + w.glass[3] / 2 - data.inside[1]) / data.px };
+    const at = windowAt(data);
     this.house = { map, room, shade: shadeUnder(lights, at.x, at.y) };
     this.zoom = houseZoom(this.b.sprites, uiOriginals);
     if (RICH.light) {
       const box = pictureBox(data);
       // the picture's size is no whole number of units: the shade is a whole canvas laid to the picture's edge and no further
-      this.darken(map.sheet, lights, houseGlows(data), { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) });
+      this.darken(map.sheet, lights, houseGlows(data), { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) }, at);
       this.shade?.setDisplaySize(box.w, box.h);
+      this.strike?.setDisplaySize(box.w, box.h);
+      // where the glows could not be made the night has no light to hang a haze in
+      if (this.burns) this.air = RoomAir.make(this, data, key!, houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
     }
     return true;
   }
@@ -554,28 +582,47 @@ export class RoomScene extends Phaser.Scene {
 
   /**
    * The night of a room, the same for all of them: one shade over the room and its outer wall, open around each of its lights, and over it one picture of its flames' glows. Both are made as the room
-   * opens and are unseen until dusk (`daylight`); a cellar keeps its shade.
+   * opens and are unseen until dusk (`daylight`); a cellar keeps its shade. A room with a window at `pane` gets the light a strike throws in by it, made here too and unseen until one (`setFlash`).
    */
-  private darken(look: string, lights: readonly RoomLight[], glows: readonly RoomGlow[], box: RoomBox = NIGHT): void {
+  private darken(look: string, lights: readonly RoomLight[], glows: readonly RoomGlow[], box: RoomBox = NIGHT, pane?: { x: number; y: number }): void {
     const key = roomShade(this, `room-shade:${look}`, lights, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+    const gain = gainBlend(this);
+    const byDay = pane && roomGainPicture(this, `room-strike:${look}:day`, box, (x, y) => strikeGain(pane, undefined, x, y), STRIKE_TEXEL);
+    const struck = pane && roomGainPicture(this, `room-strike:${look}:night`, box, (x, y) => strikeGain(pane, lights, x, y), STRIKE_TEXEL);
+    if (byDay && struck) {
+      this.strikeKeys = { day: byDay, night: struck };
+      this.strikeMost = gain === undefined ? STRIKE_ADDED : 1;
+      this.strike = this.add.image(box.x, box.y, struck).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(STRIKE_DEPTH).setVisible(false);
+      this.strike.setDisplaySize(box.w, box.h);
+    }
     if (!glows.length) return;
     const part = glowBox(glows, box);
     const soft = roomGlowPicture(this, `room-glow:${look}`, glows, part);
     if (!soft) return;
-    const gain = gainBlend(this);
     this.glowMost = gain === undefined ? GLOW_ADDED : GLOW_GAIN;
-    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN }, { x: NaN, y: NaN, dark: NaN }] };
+    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
     this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false);
   }
 
   // ------------------------------------------------------------ the day outside
 
-  /** The valley clock supplies the light that reaches the room. */
+  /** A stroke of the valley's lightning, 0 between them: it comes in by the window (room-strike.ts). A room with no window stays as it is. */
   setFlash(lift: number): void {
-    if (!this.ready || (lift === 0 && !this.stormTint)) return;
-    this.stormTint ??= this.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(5_001);
-    this.stormTint.setSize(this.scale.width, this.scale.height).setAlpha(lift).setVisible(lift > 0);
+    if (!this.ready || lift === this.flash) return;
+    this.flash = lift;
+    const dark = this.world.darkness;
+    const s = strikeOf(lift, dark);
+    this.house?.room.strike(s);
+    if (!this.strike) return;
+    const key = this.strikeKeys?.[dark > 0.5 ? 'night' : 'day'];
+    if (key && s.room > 0 && this.strike.texture.key !== key) this.strike.setTexture(key);
+    this.strike.setAlpha(this.strikeMost * s.room).setVisible(s.room > 0);
+  }
+
+  /** The thunder of a near strike: whoever lives here turns to the window. */
+  nearThunder(): void {
+    if (this.hostLife?.window) this.hostLife.thunderAt = this.time.now;
   }
 
   /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
@@ -623,6 +670,7 @@ export class RoomScene extends Phaser.Scene {
       }
       this.house.room.step(time, lit, RICH.motion);
     }
+    this.air?.step(time, lit ? night : 0, RICH.motion);
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
     this.glow?.setVisible(lit).setAlpha(this.glowMost * night * (0.92 + 0.08 * flicker));
     if (this.motes) this.motes.emitting = night < 0.5;
@@ -640,17 +688,26 @@ export class RoomScene extends Phaser.Scene {
   private holdOne(by: Burns, who: 0 | 1, spr: Phaser.GameObjects.Sprite): void {
     const dark = this.world.darkness;
     const was = by.held[who];
-    if (was.x === spr.x && was.y === spr.y && was.dark === dark) return;
+    const faces = who === 0 ? this.facing === 'down' : (this.hostLife?.mind.view ?? 'front') === 'front';
+    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
     was.x = spr.x;
     was.y = spr.y;
     was.dark = dark;
+    was.faces = faces;
+    was.flip = spr.flipX;
+    was.wide = spr.displayWidth;
     // in a room of kit pieces the player's soles stand above the sprite's foot, and the keeper is as tall as a human there
     const tall = who === 0 ? this.tall : this.house ? BODY : PLAYER_ROOM_ART_H / 4;
     const soles = who === 0 && !this.house ? spr.y - SOLE_UP : spr.y;
     const night = { dark, glow: dark > LAMP_LIT ? this.glowMost * dark : 0, adds: by.adds };
     const red = who === 0 ? skinRed(app.session?.state.player.race ?? 'core/human') : SKIN_RED;
-    const tint = shareTint(skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red));
-    if (spr.tintTopLeft !== tint) spr.setTint(tint);
+    const share = skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red);
+    // the side turned from the fire goes down from that share, and no corner is ever over it: this is the one place a person's tint is written
+    const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, night.glow > 0 ? dark : 0, faces);
+    const [left, right] = sides ? [sideTint(share, sides.left), sideTint(share, sides.right)] : [shareTint(share), shareTint(share)];
+    // a picture that is turned over takes its corners with it
+    const [l, r] = spr.flipX ? [right, left] : [left, right];
+    if (spr.tintTopLeft !== l || spr.tintBottomLeft !== l || spr.tintTopRight !== r || spr.tintBottomRight !== r) spr.setTint(l, r, l, r);
   }
 
   // ------------------------------------------------------------ the player
@@ -862,8 +919,10 @@ export class RoomScene extends Phaser.Scene {
     if (!s || this.body.moving || !this.canControl(s)) return;
     const piece = this.facedPiece();
     if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
-    else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
-    else if (piece?.act.kind === 'talk') {
+    else if (piece?.act.kind === 'note') {
+      if (piece.act.by) sound.sfx('papers');
+      app.ui.note(piece.act.text, piece.act.by || undefined);
+    } else if (piece?.act.kind === 'talk') {
       if (this.hostLife) this.hostLife.spokenAt = this.time.now;
       void app.ui.talk(this.npcId);
     }
@@ -882,6 +941,7 @@ export class RoomScene extends Phaser.Scene {
     const slept = await app.ui.sleep(place).catch(() => false);
     // the room may have been left while the answer was on its way
     if (!this.scene.isActive() || !this.ready || this.leaving) return;
+    if (slept) sound.sfx('bed');
     if (!slept || !RICH.light) {
       this.sleeping = false;
       return;

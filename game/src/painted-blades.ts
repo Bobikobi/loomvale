@@ -10,7 +10,8 @@ import { app } from './app';
 import { hiddenRows } from './grass-rise';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
-import { alphaKnown, frameRgba, maskOfSheet, sheetAlpha } from './sheet-alpha';
+import type { FrameMask, FrameMasks } from './frame-masks';
+import { frameRgba } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -19,6 +20,8 @@ import {
   LEAN,
   NE,
   ORIGIN,
+  PLACED,
+  STANDS_KIT,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
@@ -53,7 +56,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import type { Body, PaintedThreads } from './painted-threads';
+import type { Body, PaintedThreads, ThreadFrame } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -123,6 +126,8 @@ export interface BladesHost {
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
   people?(): readonly Phaser.GameObjects.Sprite[];
+  /** the tool in her hand now: the thread grass keeps off it */
+  tool?(): Phaser.GameObjects.Sprite | undefined;
 }
 
 type World = Phaser.Scene & {
@@ -164,7 +169,6 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -175,8 +179,6 @@ function grassHeightAt(ax: number, ay: number): number {
   return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
-const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
@@ -212,7 +214,6 @@ export class PaintedBlades {
   private occSig = '';
   private occV = 0;
   private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
-  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array; sat?: Int32Array } | null>();
   /** the rectangle `placed` asks each sprite's bounds into, one for all */
   private readonly box = new Phaser.Geom.Rectangle();
   private thingsAt = -1e9;
@@ -227,10 +228,12 @@ export class PaintedBlades {
 
   /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
   private threads?: PaintedThreads;
+  private readonly toolRect = new Phaser.Geom.Rectangle();
+  private readonly toolAt = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
-  constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost) {}
+  constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost, private readonly masks: FrameMasks) {}
 
   /** Grow the meadow with threads from now on; false (and the blades stay) where the renderer cannot. */
   sow(threads: PaintedThreads): boolean {
@@ -657,34 +660,9 @@ export class PaintedBlades {
     return out;
   }
 
-  /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
-  maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
-    const img = f.source.image as CanvasImageSource | undefined;
-    const key = `${f.texture.key}|${f.name}`;
-    const had = this.alphaOf.get(key);
-    if (had !== undefined) return had;
-    let out: { w: number; h: number; d: Uint8Array } | null = null;
-    // a sheet another pass has read already (sheet-alpha.ts) costs no read of its own
-    const sheet = img && alphaKnown(img) ? sheetAlpha(img) : null;
-    const cut = sheet && maskOfSheet(sheet, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 16);
-    if (cut) {
-      out = { w: f.cutWidth, h: f.cutHeight, d: cut };
-      this.alphaOf.set(key, out);
-      return out;
-    }
-    const c = document.createElement('canvas');
-    c.width = f.cutWidth;
-    c.height = f.cutHeight;
-    const x = img ? c.getContext('2d', { willReadFrequently: true }) : null;
-    if (x && img) {
-      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      const px = x.getImageData(0, 0, c.width, c.height).data;
-      const d = new Uint8Array(c.width * c.height);
-      for (let q = 0; q < d.length; q++) d[q] = (px[q * 4 + 3] ?? 0) > 16 ? 1 : 0;
-      out = { w: c.width, h: c.height, d };
-    }
-    this.alphaOf.set(key, out);
-    return out;
+  /** A frame's alpha as a mask, read once per frame (frame-masks.ts). */
+  maskOf(f: Phaser.Textures.Frame): FrameMask | null {
+    return this.masks.of(f);
   }
 
   /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
@@ -772,9 +750,12 @@ export class PaintedBlades {
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const lying = this.lying(a);
+      // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
+      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
-      if (this.lying(a)) {
+      if (lying) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
@@ -947,6 +928,19 @@ export class PaintedBlades {
     if (this.sown) this.threadsStep(time, ft, near);
   }
 
+  /** The box of the tool in her hand, art px: one object, written again each picture. */
+  private toolBox(): ThreadFrame['tool'] {
+    const tool = this.host.tool?.();
+    if (!tool) return undefined;
+    const b = tool.getBounds(this.toolRect);
+    const at = this.toolAt;
+    at.x0 = (b.x - this.x) * this.art;
+    at.y0 = (b.y - this.y) * this.art;
+    at.x1 = (b.right - this.x) * this.art;
+    at.y1 = (b.bottom - this.y) * this.art;
+    return at;
+  }
+
   /** What the threads need to know of the walker, the creatures, the people and the logs. */
   private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
     const p = this.world!.player;
@@ -963,6 +957,7 @@ export class PaintedBlades {
     this.threads!.step({
       time,
       figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      tool: this.toolBox(),
       bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
       movers,
       logs: [...this.logFeet],

@@ -85,11 +85,13 @@ export class SignBoards {
 
       const dt = signStepSeconds(time - b.time);
       b.time = time;
-      const gust = windy ? signWind((image.x - originX) * art, (image.y - originY) * art, time, wind, b.tuning) : 0;
+      // the wind's own way counts as a push on either side: the board swings with it, and creaks as loud
+      const side = wind.k < 0 ? -1 : 1;
+      const gust = windy ? side * signWind((image.x - originX) * art, (image.y - originY) * art, time, wind, b.tuning) : 0;
       if (onScreen && motion && dt > 0) {
         const angle = image.rotation;
         // With screen y down, a negative rotation moves the board's lower edge right.
-        const next = signAngle(angle, b.velocity, -wind.x * Math.max(0, gust), dt, b.tuning);
+        const next = signAngle(angle, b.velocity, -wind.x * side * Math.max(0, gust), dt, b.tuning);
         b.velocity = (next - angle) / dt;
         if (next !== angle) image.setRotation(next);
       }

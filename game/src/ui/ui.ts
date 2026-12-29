@@ -75,7 +75,9 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
-import { sound, UI_CUE_GAIN } from '../audio';
+import { windowClosed, windowOpened } from './window-motion';
+import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
+import { DESK_SPOT } from '../work-sounds';
 
 export interface Layer {
   el: HTMLElement;
@@ -83,6 +85,8 @@ export interface Layer {
   /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
   behind?: HTMLElement;
   windowSound?: boolean;
+  /** the sound it opens with in place of the window's own */
+  opens?: SfxId;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -98,6 +102,8 @@ export const UNSAVED = 'This browser could not save the game. What you do now ma
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
 const TRACKER_FADE_MS = 250;
+/** how often the task line's time is counted while it is up */
+const TRACKER_TICK_MS = 100;
 
 /** The HUD's live elements, built once; renderHud() patches their values. */
 interface HudParts {
@@ -206,6 +212,7 @@ export class UI {
       h('span', { class: 'levelup-key', 'aria-hidden': 'true' }, 'P'),
     );
     this.promptEl = h('div', { class: 'prompt', hidden: true });
+    app.controls.onHandChange(() => this.nameKey());
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
     this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
@@ -223,16 +230,6 @@ export class UI {
       this.clearTouchControls();
       if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
     });
-    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.code !== 'Escape' || this.hudMap.hidden || this.layers.length > 0) return;
-        e.stopImmediatePropagation();
-        this.closeMinimap();
-      },
-      true,
-    );
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -272,7 +269,9 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
-    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    windowOpened(layer);
+    if (layer.opens) sound.sfx(layer.opens);
+    else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -284,7 +283,8 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    // a window closed under another goes at once: its leftover would fade out over the one that stays
+    if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
@@ -372,9 +372,11 @@ export class UI {
   }
 
   /** Buttons from keyboard and touch arrive here first. */
-  handle(b: Button): boolean {
+  handle(pressed: Button): boolean {
     if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
+    // in a window Esc is B
+    const b = top && pressed === 'esc' ? 'b' : pressed;
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
@@ -403,7 +405,15 @@ export class UI {
     else if (b === 'bag') this.panel(() => openBag(this));
     else if (b === 'journal') this.panel(() => openJournal(this));
     else if (b === 'menu') this.panel(() => openMenu(this));
+    else if (b === 'esc') this.escape();
     return true;
+  }
+
+  /** Esc with no window open, one thing a press: it takes back a throw under way, else closes an open pocket chart, else opens the menu. */
+  private escape(): void {
+    if (app.world?.throwCancel?.()) return;
+    if (!this.hudMap.hidden) this.closeMinimap();
+    else this.panel(() => openMenu(this));
   }
 
   /** A button's key or touch rose: only the throw's charge reads it (B released throws at the power reached). */
@@ -805,18 +815,27 @@ export class UI {
     this.tracker.classList.remove('fading');
     toggle?.setAttribute('aria-expanded', 'true');
     const fade = (): void => {
-      // a box or a panel on top holds the line: its 6 s run while the player can see it
-      if (this.blocking) {
-        this.trackerTimer = window.setTimeout(fade, 500);
-        return;
-      }
       this.tracker.classList.add('fading');
       this.trackerTimer = window.setTimeout(() => {
         this.tracker.hidden = true;
         toggle?.setAttribute('aria-expanded', 'false');
       }, TRACKER_FADE_MS);
     };
-    this.trackerTimer = window.setTimeout(fade, TRACKER_HOLD_MS);
+    // only the time in which the player can see the line counts: a box or a panel, the upright phone's card, the valley
+    // coming back over a lost picture or a page in the background holds the count, and it goes on after
+    let left = TRACKER_HOLD_MS;
+    let last = performance.now();
+    const count = (): void => {
+      // the time that went by, since a busy page fires a tick late; a long stall painted nothing, so it counts for little
+      const now = performance.now();
+      const went = Math.min(now - last, TRACKER_TICK_MS * 5);
+      last = now;
+      // `boxed`, not `blocking`: aboard the boat nothing stands over the line
+      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= went;
+      if (left > 0) this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
+      else fade();
+    };
+    this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
   }
 
   /**
@@ -835,9 +854,20 @@ export class UI {
 
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
-    this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    this.promptEl.replaceChildren(h('b', null, app.controls.actKey), ' ', label);
+    if (label) this.placePrompt();
+  }
+
+  /** The player went from the keys to the screen or back: the line that stands names the other key. */
+  private nameKey(): void {
+    const key = this.promptEl.querySelector('b');
+    if (key) key.textContent = app.controls.actKey;
+    if (!this.promptEl.hidden) this.placePrompt();
+  }
+
+  private placePrompt(): void {
     // after a frame: the camera of a room just entered writes its view when it first draws
-    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
@@ -1106,6 +1136,7 @@ export class UI {
     if (!s) return;
     const r = await s.act({ t: 'search', spot: spotId, at: s.pos });
     if (!r.ok) return this.toast(r.error, 'bad');
+    if (spotId === DESK_SPOT) sound.sfx('drawer');
     openSearch(this, spotId);
   }
 
@@ -1174,6 +1205,7 @@ export class UI {
   }
 
   restore(restoreId: string): void {
+    if (app.bundle.restores[restoreId]?.work && app.world?.startClearing) return void app.world.startClearing(restoreId);
     confirmRestore(this, restoreId);
   }
 

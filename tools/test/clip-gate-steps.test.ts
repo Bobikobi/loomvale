@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import type { Check } from '../src/clip-gate';
+import { type Check, checkMeta } from '../src/clip-gate';
 import { STEP_SLID_MAX_ART_PX, type StepsToday, checkSteps, readCells, readSteps, soleOnItsRow } from '../src/clip-gate-steps';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures/clip-steps');
@@ -141,7 +141,7 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     return [[50, 40, 28, 40, 'lit'], [n < 8 ? 52 : 68, 80, 8, (at < down ? 40 - at * rise : 24), 'lit']];
   });
   const meta = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176 };
-  const line = (hold: string, sheet: PNG | undefined, over = {}): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over } }).find((c) => c.id === 'foot-hold')!;
+  const line = (hold: string, sheet: PNG | undefined, over = {}, today?: StepsToday): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over }, today }).find((c) => c.id === 'foot-hold')!;
 
   test.each(['figure-walk', 'figure-run'])('%s: a foot that rises with the ground passes, one that keeps its row fails by the ground that passed', (gait) => {
     expect(line(gait, front(2, 8))).toMatchObject({ pass: true, value: { slides_art_px: 0, poses_on_one_row: 1 } });
@@ -159,6 +159,18 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     expect(soleOnItsRow(higher)).toEqual({ poses: 16, passes: 16 });
     const touched = sheetOf(16, (n) => (n < 5 ? [body, [52, 80, 8, 40, 'lit'], ...(n === 2 ? [[60, 80, 10, 40, 'lit'] as [number, number, number, number, Tone]] : [])] : [body]));
     expect(soleOnItsRow(touched)).toEqual({ poses: 5, passes: 4 });
+  });
+
+  test("reports the shipped sheet's own slide as INFO once the subject is proved", () => {
+    const sheet = front(2, 0);
+    const today: StepsToday = { shipped: () => false, shippedHold: (width) => width === 128 };
+    expect(line('figure-walk', sheet, {}, today)).toMatchObject({
+      pass: true, info: true, value: { slides_art_px: 6, poses_on_one_row: 2 }, bar: expect.stringContaining("held to today's game"),
+    });
+    expect(line('figure-walk', sheet)).toMatchObject({ pass: false, value: { slides_art_px: 6 } });
+    expect(line('figure-walk', sheet, {}, { ...today, shippedHold: () => false })).toMatchObject({ pass: false });
+    expect(line('figure-walk', sheet, { poses: 12 }, today)).toMatchObject({ pass: false });
+    expect(line('figure-walk', undefined, {}, today)).toMatchObject({ pass: false });
   });
 
   test('two poses a pixel apart are a foot coming down, not a slide', () => {
@@ -237,6 +249,16 @@ describe("step-slip of a clip about something else, beside today's game", () => 
   const [was, ours] = [real('four-pose-today'), real('four-pose-ours')];
   const beside = (rows: readonly object[] = was, over: Partial<StepsToday> = {}): StepsToday => ({ log: JSON.stringify({ rows }), shipped: () => true, ...over });
   const line = (rows: readonly object[], today?: StepsToday, sheet: PNG = cells): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }, { today }).find((c) => c.id === 'step-slip')!;
+
+  test('a missing stride is INFO only with the subject proof and a passing step-slip', () => {
+    const meta = { body: 'figure-walk', view: 'side', poses: 4, cycle_ms: 333.3, ground_speed_art_px_per_s: 176 };
+    const foot = (today?: StepsToday, stride?: number) =>
+      checkMeta({ ...meta, stride_art_px: stride }, meta.body, undefined, {}, today !== undefined && line(ours, today).pass).find((c) => c.id === 'foot-slip');
+    expect(foot(beside())).toMatchObject({ pass: true, info: true, value: 'missing', bar: expect.stringContaining('step-slip passed') });
+    expect(foot()).toMatchObject({ pass: false });
+    expect(foot(beside(was, { shipped: () => false }))).toMatchObject({ pass: false });
+    expect(foot(beside(), 1)).toMatchObject({ pass: false });
+  });
   /** The body covers `by` times the ground its pictures walk. */
   const outrun = (rows: readonly Row[], by: number): Row[] => {
     const travel = 7.47 * by;

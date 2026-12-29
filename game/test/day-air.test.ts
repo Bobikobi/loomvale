@@ -9,6 +9,7 @@ import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
 import { lightRowsOf, litAt } from '../src/painted-table';
 import { Session } from '../src/session';
+import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 let b: kernel.Bundle;
@@ -174,6 +175,52 @@ describe('the air over the player', () => {
     expect(windy).toBeLessThan(100);
     day.read(under('rain', COAST), 'rain', null, 1);
     expect(day.windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
+  });
+
+  test('the drawn wind: a dry day keeps the valley\'s own to the last bit, a rain is never under it but where it turns, a storm is 2.5 at its darkest and half the rains blow to the left', () => {
+    const day = new DayAir(b);
+    const D = b.params.day_length_ms;
+    const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
+    let left = 0;
+    let right = 0;
+    let hardest = 0;
+    let worst = 0;
+    const bad: string[] = [];
+    for (let d = 0; d < 300; d++) {
+      const next = kernel.worldSky(b, under('clear', COAST, 0).state, 0, 0, d + 1).word;
+      let last: number | undefined;
+      let least = 9;
+      for (let at = 0; at < D; at += 1000) {
+        // the wind of tomorrow's rain is up for the last hour and a half before it
+        day.read(under('clear', COAST, d * D + at));
+        if ((next !== 'rain' || at < D * (22.5 / 24)) && day.windPush !== 1) bad.push(`clear day ${d} at ${at}: ${day.windPush}`);
+        if (d > 60) continue;
+        day.read(under('rain', COAST, d * D + at));
+        const push = day.windPush;
+        if (last !== undefined) worst = Math.max(worst, Math.abs(push - last));
+        last = push;
+        least = Math.min(least, push);
+        hardest = Math.max(hardest, Math.abs(push));
+      }
+      if (d > 60) continue;
+      if (least < 0) left++;
+      else {
+        right++;
+        expect(least).toBeGreaterThanOrEqual(1);
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+    expect(hardest).toBeLessThanOrEqual(card['wind.storm']);
+    expect(hardest).toBeGreaterThan(2);
+    expect(left).toBeGreaterThan(15);
+    expect(right).toBeGreaterThan(15);
+    // a second moves it by less than the live wind may follow in that time
+    expect(worst).toBeLessThan(PUSH_RATE);
+    // held skies are drawn as they were, and a held storm at its darkest blows as hard as it sounds
+    expect(day.read(under('rain', COAST), 'rain') && day.windPush).toBe(1);
+    day.read(under('rain', COAST), 'rain', null, 1);
+    expect(day.windPush).toBe(card['wind.storm']);
+    expect(day.windStrength).toBe(card['wind.storm']);
   });
 
   test('a held sky and a held cloud win over the day\'s own', () => {

@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 import { inReach, leanBoxOf, pieceLean, type LeanBox } from './painted-wind';
 
-const CHUNK_SIZE = 128; // world pixels, independent of the larger texture streaming units
+const CHUNK_SIZE = 32; // world pixels (two tiles), independent of the larger texture streaming units; chosen by draws a frame on a walk (decisions/2026-12-27-off-view-squares-of-two-tiles.md)
 const MARGIN = 32;
 
 type Piece = Parameters<typeof pieceLean>[0];

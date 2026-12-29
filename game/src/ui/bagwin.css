@@ -370,6 +370,65 @@
   overflow: hidden;
 }
 
+/* a short desktop: the frame at its own pixels, once, as the stall's and the shop's, so the foot's line stands whole between its knots
+   (their drawn part rises 37 px) and over its cord */
+@media (min-width: 900px) and (max-height: 960px) {
+  .panel.bagwin::after {
+    background-size: 140px 38px, 44px 42px, 44px 42px, 44px 41px, 44px 41px, 96px 12px, 96px 12px, 12px 96px, 12px 96px;
+  }
+
+  .panel.split-window.bagwin .window-cell.bw-bagcell {
+    padding-block: 6px 18px;
+  }
+
+  .panel.bagwin .bw-foot {
+    padding-inline: 22px;
+  }
+}
+
+.panel.bagwin .bw-free {
+  white-space: nowrap;
+}
+
+/* a narrow window has room for one of the two buttons between Feet and the tools (a hand's and a belt's): they stand one over the other,
+   and keep 132 px for the tools: 14 to the edge, a box, a gap and a box as wide as the longest name */
+@media (min-width: 900px) and (max-width: 1659.98px) {
+  /* on a screen under 1280 px the window keeps the width it has there: with less, Feet, the buttons and the tools do not fit side by side */
+  .panel.bagwin.dock-window {
+    min-width: 333px;
+  }
+
+  /* the empty rim of the figure's picture is wider than the window: it must not make the window scroll sideways */
+  .panel.bagwin .worn-stage {
+    overflow-x: clip;
+  }
+
+  .panel.bagwin .worn-stage .kit-toggle {
+    flex-direction: column;
+    left: auto;
+    right: 132px;
+    transform: none;
+  }
+}
+
+/* up to here a tool's name is no wider than its box: a longer one reached the jewel slot and the Look button */
+@media (min-width: 1660px) and (max-width: 1819.98px) {
+  .panel.bagwin .bw-hlab {
+    max-width: 44px;
+  }
+}
+
+/* a screen this narrow leaves the weight's bar 2 px between the knots: the numbers beside it say the same */
+@media (min-width: 900px) and (max-width: 1340px) {
+  .panel.bagwin .bw-foot .kit-bar {
+    display: none;
+  }
+
+  .panel.bagwin .bw-free {
+    margin-inline-start: auto;
+  }
+}
+
 /* ---- the phone on its side: the thin frame of today's phone window, the outfit's stage as wide as its slots and figure need,
    then a column of filters, the grid the whole height, a column of the tools in hand and at the belt. The foot is one thin line
    under the stage. Height is what a phone lacks, so nothing is stacked over or under the grid. */

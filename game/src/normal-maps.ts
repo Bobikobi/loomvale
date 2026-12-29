@@ -9,8 +9,9 @@
  */
 import type * as Phaser from 'phaser';
 
+import { CoverAlphaAhead, type CoverTextures, type NearCover } from './cover-alpha-ahead';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
-import { keepAlpha, WHOLE_PX } from './sheet-alpha';
+import { alphaKnown, alphaOfRgba, keepAlpha, sheetAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -97,6 +98,13 @@ export function offerMap(key: string, make: () => HTMLCanvasElement): void {
 /** How many sheets' maps are on their way at once when they are fetched ahead. */
 const FETCHES = 2;
 
+/**
+ * Of the sheets in view whose maps have landed, how many are read a frame at most, and for how long after the first of them is done, ms. A read waits until the graphics card has drawn what it was given,
+ * and the reads after it in the same frame do not wait again, so the first is read whatever it costs and a few go with it. Chosen, not measured on a card (the speed guard, 27.12).
+ */
+export const IN_VIEW_MAPS = 4;
+export const IN_VIEW_MS = 4;
+
 export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
@@ -123,6 +131,8 @@ export class NormalMaps {
   private readonly wanted = new Set<string>();
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
+  /** Of the sheets being read, those shown before their pictures landed. Each stands flat already, so it waits for its turn (`readInView`) and is never finished in the frame that asks: some 40 of them land when a game begins. */
+  private readonly landed = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
   /** a map was given to the card since the last `pump` */
   private gave = false;
@@ -133,6 +143,20 @@ export class NormalMaps {
     for (const key of this.waiting) this.wanted.add(key);
   }
 
+  /** Wants these sheets' maps too, after everything that waits already. A sheet that a later `ahead` took off the list is put on it again. */
+  also(keys: Iterable<string>): void {
+    for (const key of new Set([...keys].map(sheetKeyOf))) {
+      if (!this.has(key) || this.asked.has(key) || offered.has(key) || this.waiting.includes(key)) continue;
+      this.waiting.push(key);
+      this.wanted.add(key);
+    }
+  }
+
+  /** Whether the sheet's map is here; asks for nothing (`of` does). A map that could not be had is never here. */
+  here(key: string): boolean {
+    return this.ready.has(sheetKeyOf(key));
+  }
+
   /** Whether the sheet under `key` was asked for ahead and its map is not here yet. */
   awaited(key: string): boolean {
     return this.wanted.has(sheetKeyOf(key));
@@ -140,26 +164,28 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card). The sheets already in view go before these (`readInView`, by `far`: how far from her each sheet stands, the nearest first), and a frame that reads one of them reads none asked for ahead. A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
-  pump(budgetMs: number): void {
+  pump(budgetMs: number, far?: ReadonlyMap<string, number>): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
       if (!this.textures.exists(key)) continue;
       this.waiting = this.waiting.filter((k) => k !== key);
       this.asked.add(key);
       this.coming.add(key);
       this.bring(key, (img, mask) => {
-        // shown while it was on its way: it is needed now, not in its turn
-        if (this.coming.delete(key)) this.reading.set(key, this.adoptSteps(key, img, mask));
-        else this.adopt(key, img, mask);
+        // shown while it was on its way: the next frame that shows it reads it whole (`of`)
+        this.coming.delete(key);
+        this.reading.set(key, this.adoptSteps(key, img, mask));
       });
       if (this.coming.size >= FETCHES) break;
     }
     // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
     const gave = this.gave;
     this.gave = false;
+    if (gave) return;
+    if (this.landed.size > 0) return this.readInView(far);
     const next = this.reading.entries().next().value;
-    if (!next || gave) return;
+    if (!next) return;
     const [key, steps] = next;
     const t0 = performance.now();
     do {
@@ -168,6 +194,38 @@ export class NormalMaps {
       this.gave = false;
       return;
     } while (performance.now() - t0 < budgetMs);
+  }
+
+  /** One frame's share of the sheets that stand flat in view, each read whole: spread by the budget, the last of forty would stand flat for seconds. A large sheet is read alone in its frame. */
+  private readInView(far?: ReadonlyMap<string, number>): void {
+    let read = 0;
+    let since = 0;
+    while (this.landed.size > 0) {
+      // the nearest of those that wait, chosen when a turn comes: beside her, in a light, the step from flat to lit is seen (the look session, 27.12). One that stands nowhere now goes last, the oldest first.
+      let key: string | undefined;
+      for (const k of this.landed) if (key === undefined || (far?.get(k) ?? Infinity) < (far?.get(key) ?? Infinity)) key = k;
+      if (key === undefined) break;
+      const large = this.large(key);
+      if (read > 0 && (large || performance.now() - since >= IN_VIEW_MS)) break;
+      const steps = this.reading.get(key)!;
+      this.landed.delete(key);
+      this.reading.delete(key);
+      while (!steps.next().done);
+      if (++read === 1) since = performance.now();
+      if (large || read >= IN_VIEW_MAPS) break;
+    }
+    this.gave = false;
+  }
+
+  /** Whether a sheet in view waits for its turn: only then does the caller say how far each stands (`pump`). */
+  get waits(): boolean {
+    return this.landed.size > 0;
+  }
+
+  private large(key: string): boolean {
+    if (!this.textures.exists(key)) return false;
+    const { width, height } = this.textures.get(key).getSourceImage() as { width: number; height: number };
+    return width * height > WHOLE_PX;
   }
 
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
@@ -186,9 +244,10 @@ export class NormalMaps {
     }
     const r = this.ready.get(key);
     if (r) return r;
-    // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read the moment it lands
+    // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read in the first frame after it lands
     const steps = this.reading.get(key);
     if (steps) {
+      if (this.landed.has(key)) return undefined;
       this.reading.delete(key);
       while (!steps.next().done);
       return this.ready.get(key);
@@ -204,7 +263,12 @@ export class NormalMaps {
       this.give(key, make());
       return this.ready.get(key);
     }
-    this.bring(key, (img, mask) => this.adopt(key, img, mask));
+    // never read in the load event: the read waits for the graphics card, and there it takes the gap between two frames, in which the page answers everything else (#1019)
+    this.bring(key, (img, mask) => {
+      // one of her own (`ahead`) is read whole by the next frame that shows it
+      if (!this.wanted.has(key)) this.landed.add(key);
+      this.reading.set(key, this.adoptSteps(key, img, mask));
+    });
     return undefined;
   }
 
@@ -330,24 +394,46 @@ export class NormalMaps {
  */
 export class FrameAlpha {
   private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
-  /** the whole sheet's alpha where it is read already (NormalMaps.alphaOf): a frame is then cut from it, not read through a canvas again (a read of a sheet on the graphics card waits for the card) */
-  private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined;
+  private ahead?: CoverAlphaAhead;
 
-  constructor(sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined) {
-    this.sheets = sheets;
+  constructor(
+    private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined,
+    private readonly counts?: { readNow: number; plainImages: number },
+  ) {}
+
+  askNear(list: readonly NearCover[], textures: CoverTextures, skip?: (o: object) => unknown): void {
+    (this.ahead ??= new CoverAlphaAhead()).askNear(list, textures, skip, (frame) => this.normalOf(frame) !== undefined);
+  }
+
+  stopAhead(): void {
+    this.ahead?.stop();
+  }
+
+  private normalOf(frame: Phaser.Textures.Frame) {
+    if (frame.source !== frame.texture.source[0]) return undefined;
+    const sheet = this.sheets?.(frame.texture.key);
+    const src = frame.source.image as unknown as { width: number; height: number } | undefined;
+    return sheet && src && sheet.aw === src.width && sheet.ah === src.height ? sheet : undefined;
   }
 
   of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
     const key = `${frame.texture.key}#${frame.name}`;
     if (this.seen.has(key)) return this.seen.get(key);
     let got: { alpha: Uint8Array; w: number; h: number } | undefined;
-    const src = frame.source.image as unknown as { width: number; height: number };
+    const src = frame.source.image as unknown as CanvasImageSource & { width: number; height: number };
     const w = frame.cutWidth;
     const h = frame.cutHeight;
-    const sheet = this.sheets?.(frame.texture.key);
-    if (sheet && w > 0 && h > 0 && frame.source === frame.texture.source[0] && sheet.aw === src.width && sheet.ah === src.height && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.aw && frame.cutY + h <= sheet.ah) {
+    let sheet = (alphaKnown(src) ? sheetAlpha(src) : null) ?? this.ahead?.canvasOf(src);
+    if (!sheet || sheet.w !== src.width || sheet.h !== src.height) {
+      const normal = this.normalOf(frame);
+      sheet = normal && { alpha: normal.alpha, w: normal.aw, h: normal.ah };
+    }
+    if (sheet && w > 0 && h > 0 && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.w && frame.cutY + h <= sheet.h) {
       const alpha = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) alpha.set(sheet.alpha.subarray((frame.cutY + y) * sheet.aw + frame.cutX, (frame.cutY + y) * sheet.aw + frame.cutX + w), y * w);
+      for (let y = 0; y < h; y++) {
+        const start = (frame.cutY + y) * sheet.w + frame.cutX;
+        alpha.set(sheet.alpha.subarray(start, start + w), y * w);
+      }
       got = { alpha, w, h };
     } else if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
       const c = document.createElement('canvas');
@@ -357,10 +443,11 @@ export class FrameAlpha {
       if (ctx) {
         ctx.drawImage(src, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
         try {
-          const d = ctx.getImageData(0, 0, w, h).data;
-          const alpha = new Uint8Array(w * h);
-          for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!;
-          got = { alpha, w, h };
+          if (this.counts) {
+            this.counts.readNow++;
+            if (src instanceof HTMLImageElement) this.counts.plainImages++;
+          }
+          got = { alpha: alphaOfRgba(ctx.getImageData(0, 0, w, h).data, w * h), w, h };
         } catch {
           got = undefined;
         }

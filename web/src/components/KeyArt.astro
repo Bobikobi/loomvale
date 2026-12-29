@@ -31,7 +31,7 @@ import { PLAY } from '../data/site';
     <p class="ka-lead">An elf, a human and a skeleton wake in a valley its players write in code.</p>
     <div class="ka-acts">
       <a class="ka-btn go" href={PLAY}>Play free</a>
-      <a class="ka-btn line" href="/hub/">Build a place</a>
+      <a class="ka-btn line" href="/developers/join/" data-dev-door>Build a place</a>
     </div>
   </div>
   <div class="ka-band">
@@ -40,6 +40,10 @@ import { PLAY } from '../data/site';
 </section>
 
 <script>
+  // the developers' window and its two doors (DevWindow.astro): the home page's one script is this one
+  import './dev-signin.client.js';
+  import './dev-window.client.js';
+
   // under reduced motion the video stays still and the poster shows; elsewhere it plays as the page asks
   const video = document.querySelector<HTMLVideoElement>('[data-ka-video]');
   const still = matchMedia('(prefers-reduced-motion: reduce)');

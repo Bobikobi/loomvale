@@ -5,16 +5,16 @@
 //
 // The take, per person (elder, then trader): 1. the player far off (8 tiles): the person idles on their sheet; 2. the player stands 3 tiles west, then east, then north of them
 // (each held 2.5 s): the turn to the player on that side; 3. spoken to: the player's word is given to the scene the way the "Talk" action gives it (`spokenAt`), and the person's action plays
-// once from the front (6 s kept); 4. the player walks off to 8 tiles and the person looks on until 5.5 tiles, then returns to the front. Writes OUT/frames/NNNN.jpg, OUT/clip.mp4 (ffmpeg),
+// once from the front (6 s kept); 4. the player walks off to 8 tiles and the person looks on until 5.5 tiles, then returns to the front. Writes OUT/frames/NNNNN.jpg (gone once the clip holds them all; KEEP_FRAMES=1 leaves them), OUT/clip.mp4 (ffmpeg),
 // OUT/take.json (a row a frame: the time, each person's sheet, frame, view, flip, the player's distance) and OUT/meta.json, the render meta `pnpm clip:gate OUT/clip.mp4 --meta OUT/meta.json` reads.
 // Needs: the browser slot (one browser at a time, E2E_GPU=1), ffmpeg. Closes its own browser, by the pid it started (OUT/pid).
-import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { SQUASH } from '../src/ring';
 import { moveExpression } from './teleport';
+import { filmOf } from '../../tools/src/film-pictures';
 
 const env = process.env;
 const dist = env.DIST!;
@@ -128,7 +128,8 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', sky: 'clear', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

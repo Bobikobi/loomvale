@@ -6,14 +6,17 @@
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
+import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildThunder, wildWorld } from '@game/kernel';
+import { NEAREST } from '../audio/nature-schedule';
+import type { HeardAnimal } from '../audio/wild-calls';
 import type { Caster } from '../cast-layer';
 import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
+import { offTheGround } from '../idle-air';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
 import type { Crown } from '../painted-wild';
-import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
+import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildRoofPlacement, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
 import { atDevice, CARDS, type Chaser, chase, leanOn, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
@@ -29,6 +32,8 @@ interface Drawn {
   caster?: Caster;
   /** the tree tile a bird's flight goes up to or came out of, while it is near it */
   crown?: readonly [number, number];
+  /** the tile of the roof seat a bird goes up to, sits on or came off, while it is near it; `left` once it is off it */
+  roof?: { tile: readonly [number, number]; left: boolean };
   /** the drawn body's chase of the kernel's place (wild-motion.ts), for the kinds it is on for */
   body?: Chaser;
   /** the scene clock the body was last stepped at */
@@ -53,6 +58,8 @@ export interface ShownAnimal {
   /** where it is drawn, fractional */
   at: [number, number];
   state: string;
+  /** a bird up on a roof, or on its way to one */
+  roof?: true;
 }
 
 export class WildLife {
@@ -67,6 +74,8 @@ export class WildLife {
   private readonly grounds = new WeakMap<Phaser.GameObjects.GameObject, readonly [number, number]>();
   /** the brain's events of the last steps, for a sound or a test */
   readonly events: WildEvent[] = [];
+  /** the animals that took to flight since `heardNear` last asked */
+  private readonly fled = new Set<number>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -82,18 +91,21 @@ export class WildLife {
     private readonly drinks?: (x: number, y: number, toward: number) => void,
     /** the trees an animal shelters at from the rain, by their tile (painted-wild.ts crownTiles), when the land is a painted one */
     private readonly crowns?: ReadonlyMap<number, Crown>,
+    /** the places on the land's roofs a bird sits at, by their tile (painted-wild.ts roofTiles) */
+    private readonly roofs?: ReadonlyMap<number, Crown>,
   ) {
     this.world = this.fresh();
   }
 
   private fresh(): WildWorld {
-    return wildWorld(this.b, this.shut, this.dry?.(), this.crowns && [...this.crowns.keys()]);
+    return wildWorld(this.b, this.shut, this.dry?.(), this.crowns && [...this.crowns.keys()], this.roofs && [...this.roofs.keys()]);
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
     this.world = this.fresh();
     this.perched.clear();
+    this.fled.clear();
     for (const d of this.drawn.values()) this.hide(d);
   }
 
@@ -112,6 +124,11 @@ export class WildLife {
     wildNoise(this.world, [tile[0], tile[1]], tick);
   }
 
+  /** One roll reached the valley. */
+  thunder(distanceMetres: number, tick: number): void {
+    wildThunder(this.world, distanceMetres <= NEAREST.metres, tick);
+  }
+
   /** Whether more than a second passed since the last step: a waking, a night slept through. The weather of now is wanted before the next one, which settles every animal at once. */
   behind(tick: number): boolean {
     return this.world.pulse < 0 || tick - this.world.pulse * this.b.params.wild.tick_ms > 1000;
@@ -123,6 +140,7 @@ export class WildLife {
     if (dry && dry !== this.dryNow) this.world.dry = [...(this.dryNow = dry)];
     const ev = wildStep(this.b, this.world, state, sense, tick);
     if (ev.length) {
+      for (const e of ev) if (e.e === 'flee') this.fled.add(e.id);
       this.events.push(...ev);
       if (this.events.length > 64) this.events.splice(0, this.events.length - 64);
     }
@@ -188,6 +206,9 @@ export class WildLife {
   private setFlightGround(d: Drawn, ground?: readonly [number, number], lift = 0): void {
     if (ground) this.grounds.set(d.spr, ground);
     else this.grounds.delete(d.spr);
+    // the grass that grows where a roof is drawn over it does not hide the feet of a bird up there
+    if (d.roof && ground && lift > 0) offTheGround.add(d.spr);
+    else offTheGround.delete(d.spr);
     if (d.caster) {
       d.caster.ground = ground;
       d.caster.lift = lift;
@@ -196,7 +217,7 @@ export class WildLife {
 
   private hide(d: Drawn): void {
     d.spr.setVisible(false);
-    d.flight = d.ease = d.turn = d.crown = d.lean = undefined;
+    d.flight = d.ease = d.turn = d.crown = d.roof = d.lean = undefined;
     this.setFlightGround(d);
   }
 
@@ -207,6 +228,26 @@ export class WildLife {
     return out;
   }
 
+  /** The animals drawn within their kind's `reach` of a point (tiles) and those of them that fled since the last time; one farther off costs a subtraction, and one that is not drawn has no sound. */
+  heardNear(x: number, y: number, reach: (kind: string) => number): { near: HeardAnimal[]; fled: HeardAnimal[] } {
+    const near: HeardAnimal[] = [];
+    const fled: HeardAnimal[] = [];
+    const tick = this.world.pulse * this.b.params.wild.tick_ms;
+    for (const a of this.world.animals) {
+      const far = reach(a.kind);
+      if (far <= 0) continue;
+      // one that bolts already stands where its run ends, farther off than it is drawn
+      const bolts = this.fled.has(a.c.id);
+      if ((!bolts && (Math.abs(a.c.at[0] + 0.5 - x) > far || Math.abs(a.c.at[1] + 0.5 - y) > far)) || !wildShown(a)) continue;
+      const { at } = wildDrawnAt(a, tick);
+      const heard: HeardAnimal = { kind: a.kind, at: [at[0] + 0.5, at[1] + 0.5] };
+      near.push(heard);
+      if (bolts) fled.push(heard);
+    }
+    this.fled.clear();
+    return { near, fled };
+  }
+
   /** The animals shown now, nearest first to a tile. */
   shown(near?: readonly [number, number]): ShownAnimal[] {
     const out: ShownAnimal[] = [];
@@ -215,7 +256,7 @@ export class WildLife {
       if (!wildShown(a)) continue;
       const { at } = wildDrawnAt(a, tick);
       const [lx, ly] = this.drawn.get(a.spot)?.lean ?? [0, 0];
-      out.push({ spot: a.spot, kind: a.kind, tile: [a.c.at[0], a.c.at[1]], at: [at[0] + lx, at[1] + ly], state: a.c.state });
+      out.push({ spot: a.spot, kind: a.kind, tile: [a.c.at[0], a.c.at[1]], at: [at[0] + lx, at[1] + ly], state: a.c.state, ...(a.c.roof ? { roof: true as const } : {}) });
     }
     if (near) {
       const d = (s: ShownAnimal) => (s.tile[0] - near[0]) ** 2 + (s.tile[1] - near[1]) ** 2;
@@ -251,16 +292,25 @@ export class WildLife {
    * first frame as it enters that pose. A bird just come `out` of the crown over a tile is on the wing already. Its feet on (x, y). Says whether the code lowers the head: a head that should be down
    * and has no sheet for it.
    */
-  private dress(d: Drawn, kind: string, c: Pick<Creature, 'id' | 'state' | 'cover'>, out: readonly [number, number] | undefined, pose: ReturnType<typeof wildPose>, path: ReturnType<typeof wildDrawnAt>,
+  private dress(d: Drawn, kind: string, c: Pick<Creature, 'id' | 'state' | 'cover' | 'roof' | 'at' | 'way'>, out: readonly [number, number] | undefined, pose: ReturnType<typeof wildPose>, path: ReturnType<typeof wildDrawnAt>,
     last: number, tick: number, now: number, flightLeadMs: number, view?: Dir): boolean {
     const sprites = this.b.sprites as CreatureSprites;
     if (isWildBird(kind)) {
-      d.flight = wildFlightAt(d.flight, c.state, last, path, tick, now, flightLeadMs, (heading) => {
+      const seat = c.roof ? c.cover : undefined;
+      if (seat) d.roof = { tile: seat, left: false };
+      else if (d.roof) d.roof.left = true;
+      // the think that brings it to its seat ends the flight, as the last one does over the ground
+      const sits = !!seat && !c.way?.length && !!d.flight;
+      // a short way down is flown within the one think that ends it: the flight begins all the same
+      const off = !!d.roof?.left && !d.flight && path.tiles > 0;
+      d.flight = wildFlightAt(d.flight, sits ? 'IDLE' : off ? 'ROOST' : c.state, last, path, tick, now, flightLeadMs, (heading) => {
         const stand = creatureClipFor(sprites, kind, 'idle', viewOfHeading(heading, d.dir)?.dir ?? d.dir);
         return stand ? BIRD_HEIGHT[kind][stand.view] * baseScale(stand.key) : 0;
       }, !!out);
-      const to = c.state === 'ROOST' ? c.cover : undefined;
+      const to = c.state === 'ROOST' && !c.roof ? c.cover : undefined;
       d.crown = d.flight ? to ?? out ?? d.crown : undefined;
+      // off the roof and down, or never up: the ground is its place again
+      if (d.roof?.left && !d.flight && (c.at[0] !== d.roof.tile[0] || c.at[1] !== d.roof.tile[1])) d.roof = undefined;
     }
     // a body the chaser moves shows the view its own heading gives; any other takes the step it walks along
     const walkDir = view ?? viewOfHeading(pose.heading, d.dir)?.dir ?? d.dir;
@@ -322,9 +372,26 @@ export class WildLife {
         // one that came out has left the tree behind
         if (by.near === 0 && !(c.state === 'ROOST' && c.cover)) d.crown = undefined;
       }
+      const roof = d.roof && this.roofs?.get(d.roof.tile[1] * this.b.map.width + d.roof.tile[0]);
+      if (roof) {
+        // it leaves the ground, and comes back to it, with the flight's own rise and settling; at the roof's end of the flight it is up already
+        const rise = wildFlightLift({ ...d.flight!, end: undefined }, tick, now, flightLeadMs, flight.frame_ms);
+        const up = d.roof!.left ? (rise > 0 ? height / rise : 1) : rise / d.flight!.height;
+        const by = wildRoofPlacement(x, y, place, roof, d.roof!.tile, up, T);
+        bodyX += by.x - x;
+        place = by;
+        if (d.roof!.left && by.near === 0) d.roof = undefined;
+      }
       d.spr.setPosition(bodyX, place.y).setDepth(place.depth);
       this.setFlightGround(d, place.ground, place.lift);
-    } else d.spr.setPosition(bodyX, at4(y + (dip ? 0.75 : 0)));
+    } else {
+      const roof = d.roof && this.roofs?.get(d.roof.tile[1] * this.b.map.width + d.roof.tile[0]);
+      if (roof) {
+        const by = wildRoofPlacement(x, y, wildFlightPlacement(x, y, 0), roof, d.roof!.tile, 1, T);
+        d.spr.setPosition(at4(bodyX + by.x - x), at4(by.y)).setDepth(by.depth);
+        this.setFlightGround(d, by.ground, by.lift);
+      } else d.spr.setPosition(bodyX, at4(y + (dip ? 0.75 : 0)));
+    }
     if (began && verb === 'drink') {
       const muzzle = found.view === 'left' ? DRINK_MUZZLE[kind] : undefined;
       if (muzzle) {

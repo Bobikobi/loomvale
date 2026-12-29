@@ -399,12 +399,26 @@ const Place = Type.Object(
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
 );
 
+export const SideFind = Type.Object(
+  {
+    item: Id,
+    chance_bp: Int(1, 10_000, 'Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.'),
+    share_pct: Int(1, 50, 'Part of the unit\'s cost this find carries in the value table; the node\'s output carries the rest.'),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe\'s page. No quest, recipe or camp part may ask for an item only such a find gives.',
+  },
+);
+
 export const ResourceBody = Type.Object(
   {
     output: Id,
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
     sprite_more: Type.Optional(
@@ -1117,6 +1131,42 @@ export const PassageBody = Type.Object(
   },
 );
 
+/** One thing that stands in the way of a place opened by work: it leaves whole, and stays gone for that player. */
+export const WorkStage = Type.Object(
+  {
+    id: Type.String({ pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 32, description: 'Its name inside this place. A drawing that goes with it names "<restore id>#<this id>".' }),
+    x: Int(0, 63, 'Tiles from the left edge of the place\'s slot to where it lies.'),
+    y: Int(0, 63, 'Tiles from the top edge of the place\'s slot to where it lies.'),
+    w: Int(1, 64, 'How many tiles wide it lies.'),
+    h: Int(1, 64, 'How many tiles tall it lies.'),
+  },
+  { additionalProperties: false },
+);
+
+export const RestoreWork = Type.Object(
+  {
+    kind: Type.Literal('mine', { description: 'Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.' }),
+    when: Type.Optional(
+      Type.Object(
+        {
+          at: Type.Union([Type.Literal('day'), Type.Literal('night')]),
+          shut: { ...Text, description: 'What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1).' },
+        },
+        { additionalProperties: false, description: 'The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.' },
+      ),
+    ),
+    start: Type.Optional({ ...Text, description: 'What the narrator says on the first blow at this place, once and never again.' }),
+    clue: { ...Text, description: 'The step in the journal of the quest that asks for it.' },
+    stages: Type.Array(WorkStage, {
+      minItems: 1,
+      maxItems: 8,
+      description:
+        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.',
+    }),
+  },
+  { additionalProperties: false, description: 'The place is opened by the player\'s own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest\'s reward.' },
+);
+
 export const RestoreBody = Type.Object(
   {
     place: Place,
@@ -1124,9 +1174,10 @@ export const RestoreBody = Type.Object(
     after: SpriteRef,
     inputs: Type.Array(Stack, {
       maxItems: 6,
-      description: 'What the player brings to restore it. Empty: it does not open by hand, only as a quest\'s reward.opens.',
+      description: 'What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest\'s reward.opens.',
     }),
-    active_ms: Ms('Time the player is busy restoring it.'),
+    work: Type.Optional(RestoreWork),
+    active_ms: Ms('Time the player is busy restoring it: all of it, for a place opened by work.'),
     passable: Type.Boolean({ description: 'Whether the restored thing can be walked over (a bridge).' }),
     sign: Type.Optional(Name),
     mist: Type.Optional(
@@ -1818,6 +1869,14 @@ export const ParamsBody = Type.Object(
       { additionalProperties: false },
     ),
     drift_budget_permille: Bounded,
+    find_chance_max_bp: Type.Optional({
+      ...Bounded,
+      description: 'The highest chance a node\'s rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000.',
+    }),
+    first_find_acts: Type.Optional({
+      ...Bounded,
+      description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
+    }),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
@@ -2201,7 +2260,7 @@ export const ClipBody = Type.Object(
       Int(
         12,
         32,
-        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+        'The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
@@ -3585,6 +3644,26 @@ export const SchoolFile = record('school', 'school', SchoolBody);
 /** A story file is core-only: the generator's input, never in the bundle (the chunks it writes are). */
 export const StoryFile = record('story', 'story', StoryBody);
 
+/**
+ * What each drawn kind of a kit sounds like (docs/creators/SOUNDS.md). A kind is `<family>/<name>` with its drawings' variant and facing suffixes left off. A moment holds the name of a
+ * sound the game plays for the kind, or `silent: <why>`; `silent` alone says it for the whole kind; `same` takes another kind's row. `pnpm check` holds every drawn kind to it.
+ */
+const SoundWord = Type.String({ minLength: 1, maxLength: 200, description: 'A sound the game plays for this kind (for example "sfx:pluck" or "fire"), or "silent: <why>".' });
+const SoundKindKey = '^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$';
+export const SoundRow = Type.Object(
+  {
+    lives: Type.Optional(SoundWord),
+    moves: Type.Optional(SoundWord),
+    acted: Type.Optional(SoundWord),
+    falls: Type.Optional(SoundWord),
+    silent: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: 'Why nothing about this kind makes a sound.' })),
+    same: Type.Optional(Type.String({ pattern: SoundKindKey, description: 'Another kind whose row this one takes.' })),
+  },
+  { additionalProperties: false },
+);
+const SoundsBody = Type.Record(Type.String({ pattern: SoundKindKey }), SoundRow, { additionalProperties: false });
+export const SoundsFile = record('sounds', 'sounds', SoundsBody);
+
 export const CREATOR_TYPES = ['resource', 'treasure', 'recipe', 'template', 'npc', 'quest', 'expedition', 'passage', 'restore', 'camp', 'race', 'items', 'creator', 'reaction', 'set'] as const;
 export const CORE_ONLY_TYPES = ['shop', 'profession', 'params', 'kit', 'map', 'pocket', 'school', 'story'] as const;
 
@@ -3611,6 +3690,7 @@ export const ExtensionFile = Type.Union([
   PocketFile,
   SchoolFile,
   StoryFile,
+  SoundsFile,
 ]);
 
 export type ClipInfo = Static<typeof ClipBody>;
@@ -3677,6 +3757,8 @@ export type TreeTint = (typeof TREE_TINTS)[number];
 export type SchoolFile = Static<typeof SchoolFile>;
 export type Story = Static<typeof StoryBody>;
 export type StoryFile = Static<typeof StoryFile>;
+export type SoundRow = Static<typeof SoundRow>;
+export type SoundsFile = Static<typeof SoundsFile>;
 export type StoryWorld = (typeof STORY_WORLDS)[number];
 export type Side = (typeof SIDES)[number];
 export type Profession = Static<typeof ProfessionBody>;
@@ -3739,6 +3821,7 @@ export const SCHEMAS = {
   pocket: PocketFile,
   school: SchoolFile,
   story: StoryFile,
+  sounds: SoundsFile,
 } as const;
 
 export { validateFile, type SchemaIssue } from './validate';

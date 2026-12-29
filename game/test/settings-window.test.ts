@@ -60,7 +60,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile', fast: true };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
@@ -94,6 +94,8 @@ class MiniElement extends MiniNode {
   readonly attributes: Record<string, string> = {};
   private readonly listeners: Record<string, EventListener[]> = {};
   constructor(readonly tagName: string) { super(); }
+  get hidden(): boolean { return 'hidden' in this.attributes; }
+  set hidden(on: boolean) { if (on) this.attributes.hidden = ''; else delete this.attributes.hidden; }
   get value(): string { return this.attributes.value ?? ''; }
   get valueAsNumber(): number { return Number(this.value); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
@@ -171,13 +173,14 @@ const namedButton = (root: MiniNode, name: string) => elements(root).find((el) =
 describe('window and title cues', () => {
   it.each([
     ['Gear', openBag], ['Journal', openJournal], ['Map', openMap], ['Skills', openSkills], ['Settings', openSettings],
-  ] as const)('%s sounds at its shared open and close', (_name, open) => {
+  ] as const)('%s sounds at its shared open and close', (name, open) => {
     miniDom();
     const { ui, root } = mockWindows();
     const sfx = vi.spyOn(sound, 'sfx');
     open(ui);
     namedButton(root, 'Close').click();
-    expect(sfx.mock.calls).toEqual([cue('ui'), cue('back')]);
+    // the map is a sheet of paper: its own recording opens it
+    expect(sfx.mock.calls).toEqual([name === 'Map' ? ['map'] : cue('ui'), cue('back')]);
   });
 
   it('changing a journal tab or switching windows sounds once', () => {
@@ -278,7 +281,7 @@ describe('applied at once', () => {
     expect(root.dataset).toMatchObject({ motion: 'reduced', textSize: '18' });
     expect(readSettings(storage)).toMatchObject({ quality: 'medium', frameCap: 30 });
     apply.reset();
-    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 120 });
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 0 });
   });
 
   it('the quality groups and the page attributes follow the press', () => {

@@ -47,9 +47,10 @@ function folderOf(handle: string): string {
 
 /** The map's slots, one per entry: id, kind, and the record that fills each one, or null when it awaits a creator. */
 export function mapSlots(bundle: Bundle): HubSlot[] {
-  const slots = slotOf(bundle);
+  // a scattered kind takes every place it names: the check refuses a second record there, so none of them is free
+  const scattered = Object.entries(bundle.resources).flatMap(([id, r]) => (r.place.scatter ?? []).map((slot): [string, string] => [id, slot]));
   const filledBy = new Map<string, string>();
-  for (const [id, slot] of [...slots].sort((a, b) => a[0].localeCompare(b[0]))) if (!filledBy.has(slot)) filledBy.set(slot, id);
+  for (const [id, slot] of [...slotOf(bundle), ...scattered].sort((a, b) => a[0].localeCompare(b[0]))) if (!filledBy.has(slot)) filledBy.set(slot, id);
   return bundle.map.slots.map((s) => ({
     id: s.id,
     kind: s.kind as HubSlot['kind'],

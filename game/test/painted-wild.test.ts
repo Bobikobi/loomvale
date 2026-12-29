@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, perches, roofTiles, shutTiles, waterAtMuzzle } from '../src/painted-wild';
 import { LEASH } from '../src/wild-motion';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
@@ -203,7 +203,16 @@ describe('the trees the animals shelter at from the rain', () => {
     expect(crown.lean![1]).toBeCloseTo(10 / 64);
   });
 
+  test('a bird sings from no tree that can be felled', () => {
+    const crowns = crownTiles({ format: 1, scene: 'land', from: {}, trees: [row, { ...row, cell: [5, 4] }] }, 'land', 64, 1, 2, 10);
+    expect(perches(crowns, new Set(), () => 'wood')).toHaveLength(2);
+    expect(perches(crowns, new Set([64]), (at) => (at === 64 ? 'wood' : 'town'))).toEqual([{ x: 0.5 + 220 / 64, y: 1.5 + 250 / 64, area: 'town' }]);
+  });
+
   test('a land without the file, or with another land\'s, has none', () => {
+    const roof = { cell: [3, 2], top: [208, 96], foot: 180, piece: 'house #1' };
+    expect([...roofTiles({ format: 1, scene: 'land', from: {}, trees: [], roofs: [roof] }, 'land', 64, 1, 2, 10)]).toEqual([[44, { x: 4.25, y: 3.5, foot: 4.8125 }]]);
+    expect(roofTiles({ format: 1, scene: 'land', from: {}, trees: [row] }, 'land', 64, 1, 2, 10).size).toBe(0);
     for (const none of [undefined, null, {}, { format: 2, scene: 'land', trees: [row] }, { format: 1, scene: 'other', trees: [row] }, { format: 1, scene: 'land' }]) expect(crownTiles(none, 'land', 64, 1, 1, 10).size).toBe(0);
   });
 

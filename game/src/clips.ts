@@ -210,7 +210,8 @@ export function toolPlacement(
   at.y = body.y + (hand.point[1] - body.originY * h) * Math.abs(body.scaleY);
   at.mirror = body.flipX ? -1 : 1;
   at.angle = (hand.angle - restAngle) * at.mirror;
-  at.depth = body.depth + (hand.layer === 'front' ? 0.001 : -0.001);
+  // in front it is over the grass that covers the feet too (painted-threads.ts overFeet, 0.001)
+  at.depth = body.depth + (hand.layer === 'front' ? 0.0015 : -0.001);
   return at;
 }
 
@@ -260,6 +261,17 @@ export function isShownGait(info: ClipSprite | undefined): boolean {
   return info?.clip !== undefined && SHOWN_GAITS.has(info.clip.verb);
 }
 
+/** What must answer in her first moments, in this order: the run, the jump, and a blow she takes, which nobody presses and so nothing would bring forward. */
+const FIRST: readonly ClipVerb[] = ['run', 'jump', 'hit'];
+
+/** A race's clip sheets in the order they are fetched while she plays: `FIRST`, the other gaits, the `rest`, its last the gait sheets nothing is drawn from (`GAIT_VERB`). */
+export function clipsInTurn(clips: readonly [string, ClipSprite][]): Record<'first' | 'gaits' | 'rest', [string, ClipSprite][]> {
+  const first = FIRST.flatMap((verb) => clips.filter(([, info]) => info.clip?.verb === verb));
+  const later = clips.filter(([, info]) => !info.clip || !FIRST.includes(info.clip.verb));
+  const work = later.filter(([, info]) => !isGaitSheet(info));
+  return { first, gaits: later.filter(([, info]) => isShownGait(info)), rest: [...work, ...later.filter(([, info]) => isGaitSheet(info) && !isShownGait(info))] };
+}
+
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
  * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
@@ -294,8 +306,9 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
+ * `cycle`: the art px walked while the sheet goes round once, two steps of the drawn legs, the first foot down at its start.
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number }) | undefined {
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number; cycle: number }) | undefined {
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
   const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!base) return undefined;
@@ -303,11 +316,14 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   const walks = gait === 'walk' || (gait === 'slow_walk' && sprites[base.key]?.clip?.verb === GAIT_VERB.walk);
   const found = walks && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
-  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
+  if (found.poseTravel !== undefined) {
+    const cycle = (found.poseTravel * found.frames) / (own || gait !== 'run' ? 1 : JOG_RATE_IN_RUN);
+    return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
+  }
   if (gait !== 'run' && gait !== 'sneak') return undefined;
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
-  return { ...found, frame: runFrame(walked, cycle, found.frames) };
+  return { ...found, cycle, frame: runFrame(walked, cycle, found.frames) };
 }
 
 /** Whether a race goes the calm way: it has a slow walk drawn from every side, also while that sheet is not the one shown (`GAIT_VERB`). */
@@ -552,12 +568,35 @@ export function loopFrame(elapsed: number, c: Pick<Found, 'frames' | 'frame_ms' 
 export { loopFrame as creatureFrame };
 
 /**
- * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
- * above or below it, nothing otherwise (a tie, or the wolf standing on the player, included): only the side view of the bite is drawn, so
- * the code lunge plays then.
+ * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is at least as far beside
+ * it as above or below it, so on an exact diagonal it bites in the side view, the one its heading shows there (predator.ts `fourWay` gives a
+ * tie to the side too). Nothing when the player is more above or below, or the wolf stands on them: only the side view of the bite is
+ * drawn, so the code lunge plays then.
  */
 export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
-  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+  return dx !== 0 && Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+}
+
+/**
+ * Whether a hunting wolf bites from beside the player: `dy` is its feet minus theirs in world px. It comes to their side from up to a
+ * tile off their row, a diagonal's whole tile included when the side sheet plays there (`sheet`), and once beside (`was`) it stays while it is
+ * less than a tile off, and through a leap it has begun there (`leaps`) up to a tile and a half: a step of theirs on the diagonal's edge does not take it off their row with
+ * the jaws already on their way.
+ */
+export function besideNow(dy: number, tile: number, sheet: boolean, was: boolean, leaps = false): boolean {
+  if (was && leaps) return Math.abs(dy) <= tile * 1.5;
+  return sheet ? Math.abs(dy) <= tile : was && Math.abs(dy) < tile;
+}
+
+/**
+ * The push that brings a wolf beside the player to its contact place (`dx`, `dy`: its feet minus theirs), world px: on the side it is on, `rest` from their middle and on the
+ * row of their drawn soles (`soles` px under their point), so from all four diagonals it ends where it ends from that side. It is drawn in over the last 8 px of a tile and a half, never nearer than `rest`.
+ */
+export function besideStand(dx: number, dy: number, rest: number, tile: number, heading: readonly [number, number], soles: number): [number, number] {
+  const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+  const near = Math.min(1, Math.max(0, (tile * 1.5 - Math.abs(dx)) / 8));
+  const f = Math.max(rest, Math.abs(dx) - Math.max(0, tile - rest) * near);
+  return [sign * f - dx, (soles - dy) * near];
 }
 
 /** How long a creature's drawn root motion takes to ease out, in ms, once the creature backs off from where the leap landed. */

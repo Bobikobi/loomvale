@@ -238,18 +238,18 @@
   "core/base-kit:chars/trader": "0150dbdbbca614b3",
   "core/base-kit:chars/trader_blink": "0c2c092b7040c2d4",
   "core/base-kit:creatures/crow_alert_back": "b92e4c8dd789f8b3",
-  "core/base-kit:creatures/crow_alert_left": "bcbb1c35229d0a54",
+  "core/base-kit:creatures/crow_alert_left": "9919a7d2439ad1db",
   "core/base-kit:creatures/crow_graze_back": "e74fd2935408000b",
-  "core/base-kit:creatures/crow_graze_left": "72c0c33f08ad6814",
+  "core/base-kit:creatures/crow_graze_left": "39e40e9c8ba14667",
   "core/base-kit:creatures/crow_idle_back": "f6da3debe3628f18",
   "core/base-kit:creatures/crow_idle_front": "39933e2260f528fb",
-  "core/base-kit:creatures/crow_idle_left": "221d941929320702",
+  "core/base-kit:creatures/crow_idle_left": "d490874979fecbde",
   "core/base-kit:creatures/crow_run_back": "65c7afdb4b1ebff5",
   "core/base-kit:creatures/crow_run_front": "9f2ed20e00274010",
   "core/base-kit:creatures/crow_run_left": "61d92a8640b86adb",
   "core/base-kit:creatures/crow_walk_back": "1772ab02dd9fdca6",
   "core/base-kit:creatures/crow_walk_front": "b943bb5121eef834",
-  "core/base-kit:creatures/crow_walk_left": "78c40d54adb867ae",
+  "core/base-kit:creatures/crow_walk_left": "658200f4173c43c3",
   "core/base-kit:creatures/hare_alert_back": "e109bee67dae063f",
   "core/base-kit:creatures/hare_alert_front": "bb1bef6570f13840",
   "core/base-kit:creatures/hare_alert_left": "2e2b52670178c487",
@@ -414,6 +414,6 @@
   "core/base-kit:tiles/bridge_north": "9beecaec23273c06+7a484b56d71ec286",
   "core/base-kit:tiles/bridge_south": "7a484b56d71ec286+9beecaec23273c06",
   "painted:valley-v1.cuts": "dcf1bfb9c931fe19+a54911eaf529bb11+leaf2",
-  "painted:valley-v1.woods": "dc7ea71088bc1a8f+6ee4823f3f7de1ec+leaf2"
+  "painted:valley-v1.woods": "8a02ab6d49b57542+8b920e0133fc1804+leaf2"
  }
 }

@@ -1,0 +1,35 @@
+---
+// "Still missing", a place of its own (the owner, 27.12): what the three checks find the game lacks.
+import Dev from '../../../layouts/Dev.astro';
+import Controls from '../../../components/DevControls.astro';
+import DevTemplates from '../../../components/DevTemplates.astro';
+import { hub } from '../../../data/site';
+import { rowId } from '../../../data/dev';
+import { gapItem } from '../../../data/dev-items';
+
+const gaps = hub.gaps ?? [];
+---
+
+<Dev current="missing" title="Still missing - Loomvale" description="What the game still lacks.">
+  <section class="sec" aria-labelledby="gaps-h">
+    <h1 class="place" id="gaps-h">Still missing in the game<span>{gaps.length} found</span></h1>
+    {
+      gaps.length === 0 ? (
+        <p class="empty">Nothing the three checks can find: every thing has its picture, every figure its quest, every quest its place. <a href="/developers/">See what is being made now</a>.</p>
+      ) : (
+        <ul>
+          {gaps.map((g) => (
+            <li class="item gap" id={rowId(gapItem(g))} data-item={gapItem(g)}>
+              <p><code>{g.id}</code> {g.line}</p>
+              <p><a href={g.url}>{g.file}</a></p>
+              <Controls what={`${g.id} in ${g.file}`} />
+              <div class="thread" data-thread hidden />
+              <div class="thread" data-task hidden />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+  <DevTemplates />
+</Dev>

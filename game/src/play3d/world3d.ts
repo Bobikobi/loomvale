@@ -49,7 +49,6 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
-import { rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Spot, type Threat } from '../telegraph';
@@ -934,7 +933,7 @@ export class World3D implements WorldView {
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(rainAnswer(air.rain), wind, false, nature);
+      sound.weather(air.rain, wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);

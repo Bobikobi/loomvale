@@ -29,7 +29,7 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
-import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { MANY_POSES_PER_S_MAX, checkDrawings, mayShowMany } from './clip-gate-many';
 import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
@@ -41,6 +41,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
@@ -53,7 +54,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -102,6 +103,15 @@ export interface CheckResult {
   otherGamesSummary?: string;
 }
 
+/**
+ * The content without any creator's extension (content/extensions/). A pinned list and a generated page are read from this,
+ * so a creator's file adds nothing to either and asks its author to update nothing. The check itself reads everything: runCheck.
+ */
+export function assembleCore(root?: string): Assembled {
+  const files = loadAll(root).files.filter((f) => !f.rel.startsWith('extensions/'));
+  return assemble(files, root ? {} : readBoard());
+}
+
 /** `root` is the content folder; tests point it at a copy with extra files. */
 export function runCheck(root?: string): CheckResult {
   const { files, issues } = loadAll(root);
@@ -115,6 +125,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReactions(b, assembled.origin));
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
+    issues.push(...checkSideFinds(b, assembled.origin));
     issues.push(...checkWear(b));
     issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
@@ -130,8 +141,10 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkDrift(b));
     issues.push(...checkRetiredWords());
     issues.push(...checkKits(assembled));
+    // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
+    issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
@@ -321,6 +334,11 @@ function computedRarity(b: Bundle, itemId: string, visiting: Set<string> = new S
     const gated = (r.hours ? 1 : 0) + (r.level >= 4 ? 1 : 0) + (r.respawn_ms >= SLOW_RESPAWN_MS ? 1 : 0);
     take(Math.min(3, gated));
   }
+  for (const r of Object.values(b.resources)) {
+    if (r.find?.item !== itemId) continue;
+    const bp = r.find.chance_bp;
+    take(bp >= 3000 ? 0 : bp >= 1000 ? 1 : bp >= 300 ? 2 : 3);
+  }
   for (const c of Object.values(b.recipes)) {
     if (!c.outputs.some((o) => o.item === itemId)) continue;
     const inputs = c.inputs.map((s) => computedRarity(b, s.item, visiting) ?? 0);
@@ -393,6 +411,83 @@ function checkEconomy(b: Bundle, origin: Record<string, string>): Issue[] {
         level: 'error',
       });
     }
+  }
+  return issues;
+}
+
+/** The effects and attributes that raise the chance of a rare find (kernel/src/step.ts rareFindPermille). */
+const raisesFinds = (b: Bundle, id: string): boolean => {
+  const wear = b.items[id]?.wear;
+  const set = wear?.set === undefined ? undefined : b.sets[wear.set];
+  return (wear?.effects ?? []).some((e) => e.effect === 'rare_find_pct') || set?.effect === 'rare_find_pct' || (wear?.attrs?.luck ?? 0) > 0;
+};
+
+/** Every item that can be had with no node's rare find: from another source, or made of such. */
+function hadWithoutFinds(b: Bundle): Set<string> {
+  const had = new Set([...itemSources(b)].filter(([, how]) => [...how].some((h) => h !== 'found while gathering' && h !== 'made')).map(([id]) => id));
+  for (const r of Object.values(b.reactions)) if ('appear' in r.then) had.add(r.then.appear.output);
+  for (const r of Object.values(b.races)) for (const o of r.outfit ?? []) had.add(o.item);
+  for (const p of Object.values(b.passages)) for (const id of rewardItems(p.events.map((e) => e.reward))) had.add(id);
+  for (let grew = true; grew; ) {
+    grew = false;
+    const add = (id: string) => {
+      if (had.has(id)) return;
+      had.add(id);
+      grew = true;
+    };
+    for (const c of Object.values(b.recipes)) if (c.inputs.every((i) => had.has(i.item))) c.outputs.forEach((o) => add(o.item));
+    // a finer grade comes out of the same hunt as the plain one
+    for (const [id, it] of Object.entries(b.items)) if (it.grade && had.has(it.grade.of)) add(id);
+  }
+  return had;
+}
+
+/**
+ * A node's rare find is a bonus and stays one (docs/design/COLLECTING.md 2): it is no second helping of the node's own
+ * output, its chance is under the ceiling, it is never above the node's tier (G41), nothing asks for an item that only
+ * such a find gives, and neither it nor what is made of it raises a find's chance (PROGRESSION 4.7 (a): no loop).
+ */
+export function checkSideFinds(b: Bundle, origin: Record<string, string>): Issue[] {
+  const issues: Issue[] = [];
+  const holders = Object.values(b.resources).filter((r) => r.find !== undefined);
+  if (holders.length === 0) return issues;
+  const had = hadWithoutFinds(b);
+  const asked = new Map<string, string>();
+  const ask = (item: string, by: string) => {
+    if (!asked.has(item)) asked.set(item, by);
+  };
+  // a template makes one recipe for each item that fits: it needs none of them while another of them can be had
+  const open = new Set(Object.values(b.recipes).filter((c) => c.template !== undefined && c.inputs.every((i) => had.has(i.item))).map((c) => c.template));
+  for (const c of Object.values(b.recipes)) if (c.template === undefined || !open.has(c.template)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const c of Object.values(b.camps)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const r of Object.values(b.restores)) for (const i of r.inputs) ask(i.item, r.id);
+  for (const q of Object.values(b.quests)) for (const st of q.steps) if (st.kind === 'bring' || st.kind === 'find') ask(st.item, q.id);
+  for (const p of Object.values(b.passages)) {
+    if (p.fare) ask(p.fare.item, p.id);
+    for (const e of p.events) if (e.act.kind === 'bring') ask(e.act.item, p.id);
+  }
+
+  for (const r of holders) {
+    const { item, chance_bp } = r.find!;
+    const err = (where: string, message: string) => issues.push({ file: origin[r.id] ?? r.file, where: `node.find.${where}`, message, level: 'error' });
+    if (item === r.output) err('item', `"${item}" is what the node surely gives: a rare find is another thing`);
+    if (chance_bp > b.params.find_chance_max_bp) err('chance_bp', `a chance of ${chance_bp} is over find_chance_max_bp (${b.params.find_chance_max_bp})`);
+    const tier = b.items[item]?.tier ?? 1;
+    const own = b.items[r.output]?.tier ?? 1;
+    if (tier > own) err('item', `"${item}" is tier ${tier} and the node gives tier ${own}: a find is never above its node's tier (G41)`);
+
+    // the roll does not know what the player has learned, and a page that keeps coming is no find (a dig leaves it out)
+    if (b.items[item]?.fragment) err('item', `"${item}" is a recipe's page: pages are dug, searched for or given, never a node's find`);
+
+    // what the find can become
+    const reach = new Set([item]);
+    for (const id of reach) {
+      for (const c of Object.values(b.recipes)) if (c.inputs.some((i) => i.item === id)) c.outputs.forEach((o) => reach.add(o.item));
+    }
+    const needed = [...reach].find((id) => asked.has(id) && !had.has(id));
+    if (needed !== undefined) err('item', `${asked.get(needed)} asks for "${needed}", which only a rare find gives: nobody may need one (COLLECTING 1)`);
+    const loop = [...reach].find((id) => raisesFinds(b, id));
+    if (loop !== undefined) err('item', `"${loop}" raises the chance of rare finds, and this find ${loop === item ? 'is it' : 'leads to it'}: no find feeds its own chance (PROGRESSION 4.7 (a))`);
   }
   return issues;
 }
@@ -1293,7 +1388,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
 export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
 
 /**
- * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk, or a slow walk from the side, that `pnpm clip:gate` would let past 30 drawings a second: the same
  * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
  * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
  */
@@ -1302,14 +1397,36 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
   if (s.clip.hold_ms === undefined) {
     if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
-    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk or a side slow walk of close drawings may show more, and it names its hold_ms`;
   }
-  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (!mayShowMany(s.clip.verb === 'jog' ? 'figure-walk' : `figure-${s.clip.verb}`, s.clip.view === 'left' ? 'side' : s.clip.view)) return `only a front walk (jog or slow_walk) or a side slow_walk may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
   if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
   if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
   const joints = jointsFileOf(abs);
   const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, cellHeight: s.h, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
   return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
+}
+
+/** The longer side a drawn item must pass: the smallest item of the core at 64 px spans 28, a drawing shrunk by mistake about 10. */
+const SPECK_PX = 20;
+
+/** An item picture at 64 px whose whole drawing is a speck, or undefined. */
+export function speckProblem(name: string, s: { w: number; h: number; density?: number; frames: number }, png: PNG): string | undefined {
+  if (!name.startsWith('items/') || s.density !== 4 || s.frames !== 1) return undefined;
+  let left = png.width, right = -1, top = png.height, bottom = -1;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      if ((png.data[(y * png.width + x) * 4 + 3] ?? 0) === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  if (right < 0 || Math.max(w, h) > SPECK_PX) return undefined;
+  return `the drawing fills only ${w}x${h} pixels of its ${s.w}x${s.h} picture, so in the bag it is a speck. If "pnpm kit:import" shrank a drawing made at its own size, import it again with --blocks=1.`;
 }
 
 /**
@@ -1441,6 +1558,9 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       }
+      // A bag picture of a few pixels is what an import that shrank a drawing leaves behind, and every other line passes it (27.12).
+      const speck = speckProblem(name, s, png);
+      if (speck) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: speck, level: 'warning' });
       // A see-through speck inside the drawing at density 4 is the importer's, not the drawing's (tools/src/kit/holes.ts).
       for (const message of holeProblems(s, png, `${kit.rel}/${s.file}`)) issues.push({ file: `${kit.rel}/${s.file}`, where, message, level: 'error' });
       // A ground tile is its ramp plus at most two accents (STYLE section 9).

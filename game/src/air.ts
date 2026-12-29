@@ -121,6 +121,43 @@ export function spellsOf(day: SkyDay, card: AirCard, dayLengthMs: number): reado
 }
 const NO_SPELLS: readonly Spell[] = [];
 
+/** How long the wind takes to change side inside a rain, in game hours (an hour is 50 real seconds). Proposal of 27.12, judged on the film. */
+export const TURN_HOURS = 1;
+
+/** Whether the rain of this day turns the wind to the other side: half the rain days, by the day's draw. */
+const turnsLeft = (draw: number): boolean => pick(draw, 6) % 2 === 0;
+
+/**
+ * How far a spell has turned the wind to the other side at `at` ticks of its day, 0 to 1: once its rain has come on whole, over TURN_HOURS, held while it rains, and back while the cloud leaves,
+ * so a dry day blows the valley's own way.
+ */
+function turnOf(s: Spell, draw: number, at: number, hour: number): number {
+  if (!turnsLeft(draw)) return 0;
+  const from = s.first + s.onset;
+  const end = from + s.body;
+  return ramp(at, from, from + TURN_HOURS * hour) * (1 - ramp(at, end, end + s.clearing));
+}
+
+/** The wind a day's rain brings: `strength` over still air (0 when no rain is near) and how far it has turned to the other side. */
+export interface RainWind {
+  strength: number;
+  turn: number;
+}
+
+/**
+ * The wind of a day's spells at `at` ticks of that day (under 0 for a rain still to come), added into `out`: it rises to the front's before the first drop, as strong as the rain is hard, holds
+ * while it rains and leaves with the cloud. A storm's own strength goes by its dark (day-air.ts).
+ */
+export function rainWindInto(out: RainWind, spells: readonly Spell[], draw: number, card: AirCard, at: number, dayLengthMs: number): void {
+  const hour = dayLengthMs / 24;
+  for (const s of spells) {
+    const end = s.first + s.onset + s.body;
+    const come = ramp(at, s.first - card['spell.wind_lead'] * hour, s.first - 0.25 * hour) * (1 - ramp(at, end, end + s.clearing));
+    out.strength = Math.max(out.strength, (1 + (card['wind.front'] - 1) * (s.peak / 1000)) * come);
+    out.turn = Math.max(out.turn, turnOf(s, draw, at, hour));
+  }
+}
+
 /** How hard a spell of a rain day falls at `at` ticks of that day, as a share of the card's look: it comes, swells and slackens, and goes. */
 function fallOf(s: Spell, draw: number, at: number, hour: number): number {
   const end = s.first + s.onset + s.body;
@@ -234,6 +271,12 @@ export function moonFace(dateMs: number): number {
   return (1 - Math.cos((2 * Math.PI * age) / MONTH_MS)) / 2;
 }
 
+/** The warmth of the air, -1 to 1: the sun brings it, less through a deck, and the rain takes some. */
+export const warmOf = (card: Pick<AirCard, 'warm.day'>, sun: number, light: number, rain: number): number => clamp(-0.3 + card['warm.day'] * sun * (0.4 + 0.6 * light) - 0.25 * rain, -1, 1);
+
+/** How cold it is against a window, 0 to 1, from the air's warmth and its season: whole on a wet winter's night, little of it at a winter's noon, and none on any summer's night. */
+export const coldOf = (warm: number, season: number): number => ramp(0.35 * Math.cos((season * Math.PI) / 2) - warm, 0.2, 0.6);
+
 /** The air at a moment. Every number is 0 to 1 unless its line says otherwise. */
 export interface Air {
   /** the sun's height, 0 below the rim */
@@ -292,10 +335,10 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   let deck = 0;
   let rain = 0;
   let front = 0;
-  // the fronts' own turn of the wind and their storms, each weighed by how far its front has come, so two that meet blend
+  // the fronts and their storms, each weighed by how far its front has come, so two that meet blend
   let fronts = 0;
   let stormy = 0;
-  let shift = 0;
+  let turn = 0;
   let charge = 0;
   let wet = 0;
   let fog = 0;
@@ -318,7 +361,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
       front = Math.max(front, e);
       fronts += e;
       if (s.charged) stormy += e;
-      shift += e * (pick(day.draw, 6) % 2 === 0 ? 0.7 : -0.7); // a front turns the wind, each day's its own way
+      turn = Math.max(turn, turnOf(s, day.draw, at, hour)); // half the fronts turn the wind to the other side
       rain = Math.max(rain, card['look.rain'] * fallOf(s, day.draw, at, hour));
       charge = Math.max(charge, chargeOf(s, at, hush));
       if (at > s.first) wet = Math.max(wet, ramp(at, s.first, s.first + hour) * (at <= end ? 1 : clamp(1 - (at - end) / s.dry)));
@@ -345,14 +388,14 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.cloud = cloud;
   out.rain = rain;
   out.wind.strength = strength;
-  out.wind.direction = card['wind.from'] + keyed(veerKey, sky.today, sky.tomorrow, card, x, D) + (fronts > 0 ? (front * shift) / fronts : 0);
+  out.wind.direction = card['wind.from'] + keyed(veerKey, sky.today, sky.tomorrow, card, x, D) + (Math.PI - 2 * card['wind.from']) * turn;
   out.wind.gustiness = card['wind.gust'] + (0.85 - card['wind.gust']) * front;
   out.mist = Math.max(fog, card['mist.after_rain'] * wet * (1 - clamp(rain * 4)) * (1 - sun) * (1 - clamp(strength)));
   out.haze = haze;
   out.charge = charge;
   out.gloom = gloomOf(charge);
   out.wet = wet;
-  out.warm = clamp(-0.3 + card['warm.day'] * sun * (0.4 + 0.6 * light) - 0.25 * rain, -1, 1);
+  out.warm = warmOf(card, sun, light, rain);
   out.moon = moonFace(dateMs) * (1 - ramp(sun, 0, 0.15)) * (1 - cloud);
   out.light = light;
   out.dark = night + (1 - night / Math.max(0.001, card['night.dark'])) * dim;
@@ -380,7 +423,7 @@ export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef |
 /** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */
 export const FULL_RAIN = 0.65;
 
-/** What answers the rain and is not its painted drawing (its sound, a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
+/** What answers the rain and is not its painted drawing (a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
 export const rainAnswer = (rain: number): number => clamp(rain / FULL_RAIN);
 
 /** Whether a storm over a region thunders: only where the whole rain falls, as it always was. */

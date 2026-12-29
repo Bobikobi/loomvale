@@ -407,7 +407,7 @@ describe('a copy of a kit picture', () => {
     .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{[^}`]*\b(?:key|plain|family|ref|sprite|tk)\b[^}`]*\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
 
   it('stands and lies in the grass as the picture itself does, on paving too', () => {
-    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:']));
+    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:', 'lain:']));
     for (const one of ['', ...made])
       for (const two of ['', ...made]) {
         const key = `${one}${two}core/base-kit:props/tree_oak`;

@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PaintedBlades } from '../src/painted-blades';
+import { FrameMasks } from '../src/frame-masks';
 import { alphaKnown, maskOfSheet, sheetAlpha } from '../src/sheet-alpha';
-
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,21 +32,41 @@ function stubCanvas(): { reads: number } {
 }
 
 const frame = (k: number) => ({ source: { image: sheet }, texture: { key: 'figure' }, name: String(k), cutX: k * 8, cutY: 0, cutWidth: 8, cutHeight: H });
-const blades = () => Object.assign(Object.create(PaintedBlades.prototype) as object, { alphaOf: new Map() }) as unknown as { maskOf(f: unknown): { w: number; h: number; d: Uint8Array } | null };
+/** a frame of a picture nobody has read, as a texture holds it */
+const own = (k: number) => {
+  const source = { image: { width: W, height: H } };
+  return { ...frame(k), source, texture: { key: 'figure', source: [source] } };
+};
+const masks = () => { const m = new FrameMasks(); return { maskOf: (f: unknown) => m.of(f as Parameters<FrameMasks['of']>[0]) }; };
 
 describe("a frame's mask cut from the shared read of its sheet", () => {
   it('is the mask the frame gives read by itself, and costs no read', () => {
     const seen = stubCanvas();
-    const own = blades();
+    const own = masks();
     const alone = [0, 1, 2, 3].map((k) => own.maskOf(frame(k))!);
     expect(seen.reads).toBe(4);
     expect(alphaKnown(sheet as unknown as CanvasImageSource)).toBe(false);
     sheetAlpha(sheet as unknown as CanvasImageSource);
     expect(seen.reads).toBe(5);
-    const cut = blades();
+    const cut = masks();
     expect([0, 1, 2, 3].map((k) => cut.maskOf(frame(k))!)).toEqual(alone);
     expect(seen.reads).toBe(5);
     expect(new Set(alone[0]!.d)).toEqual(new Set([0, 1]));
+  });
+
+  it("is cut from a read another reader holds by the sheet's key, for that sheet's own picture alone", () => {
+    const seen = stubCanvas();
+    const alone = [0, 1, 2, 3].map((k) => masks().maskOf(own(k))!);
+    const alpha = Uint8Array.from({ length: W * H }, (_, q) => sheet.px[q * 4 + 3]!);
+    const held = new FrameMasks((key) => (key === 'figure' ? { alpha, aw: W, ah: H } : undefined));
+    const reads = seen.reads;
+    const of = (f: unknown) => held.of(f as Parameters<FrameMasks['of']>[0])!;
+    expect([0, 1, 2, 3].map((k) => of(own(k)))).toEqual(alone);
+    expect(seen.reads).toBe(reads);
+    // a second source of the texture (its relief) is another picture
+    const other = own(0);
+    of({ ...other, name: 'relief', texture: { key: 'figure', source: [{}] } });
+    expect(seen.reads).toBe(reads + 1);
   });
 
   it('is not cut for a frame that reaches past its sheet', () => {
