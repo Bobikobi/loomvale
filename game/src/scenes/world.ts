@@ -705,7 +705,8 @@ export class WorldScene extends Phaser.Scene {
       Object.assign(out, this.air.wind);
       return;
     }
-    this.windTick = Math.max(0, seconds * 1000);
+    // a whole tick: the kernel's arithmetic takes nothing else, and seconds * 1000 can land beside one
+    this.windTick = Math.max(0, Math.round(seconds * 1000));
     this.windTile[0] = painted.x0 + Math.floor(painted.scene.width / 128);
     this.windTile[1] = painted.y0 + Math.floor(painted.scene.height / 128);
     const day = Math.floor(this.windTick / this.b.params.day_length_ms);
