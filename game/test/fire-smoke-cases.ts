@@ -1,0 +1,146 @@
+import { newAir } from '../src/air';
+import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { seeded } from '../src/flicker';
+import { blowInto, DEFAULT_WIND, leanSignalAt } from '../src/wind';
+
+function airOf(sun: number, warm: number, strength: number, gustiness: number) {
+  const air = newAir();
+  Object.assign(air, { sun, warm, season: sun ? 2 : 0, dark: 1 - sun });
+  Object.assign(air.wind, { strength, gustiness });
+  return air;
+}
+
+export const smokeCases = [
+  { label: 'Still cool night', air: airOf(0, -0.5, 0.05, 0.12), heat: 0.9 },
+  { label: 'Warm noon, light wind', air: airOf(0.85, 0.65, 0.3, 0.35), heat: 0.9 },
+  { label: 'Gusty wind 1.6', air: airOf(0.85, 0.65, 1.6, 0.85), heat: 0.9 },
+  { label: 'After rain, wet and mist', air: Object.assign(airOf(0.36, 0.1, 0.3, 0.3), { mist: 0.8, wet: 0.92, cloud: 0.52 }), heat: 0.9 },
+  { label: 'Storm 2.5 with rain', air: Object.assign(airOf(0.48, -0.03, 2.5, 0.95), { cloud: 1, rain: 0.95, wet: 0.85, charge: 0.9, gloom: 0.9, dark: 0.36 }), heat: 0.9 },
+  { label: 'A log just fed at noon', air: airOf(0.85, 0.65, 0.3, 0.35), heat: 0.9, fed: true },
+];
+
+export const FIRE_X = 1536, FIRE_Y = 896;
+export const FRAME = 1000 / 30;
+
+export function sampleSmoke(smoke: FireSmoke) {
+  let height = 0, ink = 0, tone = 0, life = 0, lean = 0;
+  for (const p of smoke.wisps) {
+    const weight = p.alpha * p.width * p.height;
+    if (weight === 0) continue;
+    height = Math.max(height, -p.y + p.height / 2);
+    life += weight * p.life / 1000;
+    tone += weight * p.tone;
+    lean += weight * Math.abs(p.x);
+    ink += weight;
+  }
+  return { height, lean: lean / (ink || 1), life: life / (ink || 1), ink, tone: tone / (ink || 1) };
+}
+
+export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke, frame: number, gust: number) => void, frames = 360, side = 1) {
+  const { air, heat, fed } = smokeCases[index]!;
+  const smoke = newFireSmoke(seeded(seed));
+  const wind = { ...DEFAULT_WIND };
+  blowInto(wind, DEFAULT_WIND, air.wind.strength * side);
+  smoke.air = air;
+  smoke.heat = heat;
+  smoke.rain = air.rain;
+  for (let frame = 0; frame < frames; frame++) {
+    const time = frame * FRAME;
+    smoke.sinceFeed = fed ? time : Infinity;
+    smoke.lean = leanSignalAt(FIRE_X, FIRE_Y, time / 1000, wind);
+    stepFireSmoke(smoke, time, SMOKE_FULL);
+    visit(smoke, frame, smoke.lean);
+  }
+}
+
+type Metrics = ReturnType<typeof sampleSmoke>;
+export const keys = ['height', 'lean', 'life', 'ink', 'tone'] as const;
+
+export function measureCases(seeds = 60) {
+  return smokeCases.map((_, index) => {
+    const samples: Metrics[] = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      caseFrames(index, seed, (s, f) => {
+        if (f >= 30 && f <= (index === 5 ? 105 : 330) && f % 15 === 0) samples.push(sampleSmoke(s));
+      });
+    }
+    return keys.map(key => {
+      const values = samples.map(s => s[key]).sort((a, b) => a - b);
+      return [0.1, 0.5, 0.9].map(q => values[Math.floor((values.length - 1) * q)]!) as [number, number, number];
+    });
+  });
+}
+
+
+export function airRelations([night, noon, gust, wet, storm, feed]: ReturnType<typeof measureCases>) {
+  const median = (row: typeof noon, col: number) => row![col]![1];
+  const width = (row: typeof noon, col: number) => row![col]![2] - row![col]![0];
+  return [
+    ...keys.map((key, i) => [`night ${key} range <= half gust`, width(night, i) <= width(gust, i) / 2] as const),
+    ['night rises less', median(night, 0) < median(noon, 0)],
+    ['gust leans farther', median(gust, 1) > median(noon, 1)],
+    ['night lasts longer', median(night, 2) > median(noon, 2)],
+    ['mist lasts longer', median(wet, 2) > median(noon, 2)],
+    ['wet makes more ink', median(wet, 3) > median(noon, 3)],
+    ['wet looks whiter', median(wet, 4) > median(noon, 4)],
+    ['storm stays lower', median(storm, 0) < median(gust, 0)],
+    ['storm fades sooner', median(storm, 2) < median(gust, 2)],
+    ['new log makes more ink', median(feed, 3) > median(noon, 3)],
+    ['new log looks darker', median(feed, 4) < median(noon, 4)],
+  ] as const;
+}
+
+export function gustResponse(side: number) {
+  const grass: number[] = [], foot: { frame: number; bend: number }[] = [];
+  const rng = seeded(71);
+  const probe = newFireSmoke(rng);
+  const wisps = probe.wisps;
+  caseFrames(2, 19, (s, f, gust) => {
+    grass[f] = gust;
+    if (f < 30) return;
+    const t = f * FRAME;
+    const index = s.wisps.findIndex(p => p.alpha > 0 && t - p.at < 420);
+    if (index < 0) return;
+    const plottedX = (lean: number) => {
+      Object.assign(probe, s, { rng, wisps, lean });
+      wisps.forEach((p, i) => Object.assign(p, s.wisps[i]));
+      stepFireSmoke(probe, t, SMOKE_FULL);
+      return wisps[index]!.x;
+    };
+    // Compare the same young wisp with its gust removed, then scale by its response to a unit gust.
+    const base = plottedX(0);
+    const response = plottedX(1) - base;
+    if (response <= 0) return;
+    foot.push({ frame: f, bend: (s.wisps[index]!.x - base) / response });
+  }, 360, side);
+  const errors = Array.from({ length: 16 }, (_, lag) =>
+    foot.reduce((sum, { frame, bend }) => sum + (bend - grass[frame - lag]!) ** 2, 0));
+  return {
+    sameSide: foot.length >= 60 && foot.every(({ frame, bend }) => Math.sign(bend) === Math.sign(grass[frame]!)),
+    lagMs: errors.indexOf(Math.min(...errors)) * FRAME,
+  };
+}
+
+export function weatherJump(seeds = 60) {
+  let worst = { jump: 0, seed: 0 };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const smoke = newFireSmoke(seeded(seed));
+    const wind = { ...DEFAULT_WIND };
+    let peak = 0, jump = 0, last = 0;
+    for (let frame = 0; frame < 360; frame++) {
+      const { air } = smokeCases[frame < 180 ? 1 : 4]!;
+      const time = frame * FRAME;
+      blowInto(wind, DEFAULT_WIND, air.wind.strength);
+      smoke.air = air;
+      smoke.lean = leanSignalAt(FIRE_X, FIRE_Y, time / 1000, wind);
+      smoke.rain = air.rain;
+      stepFireSmoke(smoke, time, SMOKE_FULL);
+      const { ink } = sampleSmoke(smoke);
+      peak = Math.max(peak, ink);
+      if (frame > 0) jump = Math.max(jump, Math.abs(ink - last));
+      last = ink;
+    }
+    if (jump / peak > worst.jump) worst = { jump: jump / peak, seed };
+  }
+  return worst;
+}

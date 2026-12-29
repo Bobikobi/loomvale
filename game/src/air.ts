@@ -71,6 +71,12 @@ export interface Spell {
   readonly charged: boolean;
 }
 
+/** Ground wetness builds under a spell and dries over its tail, including across noon. */
+export function spellWetness(s: Spell, at: number, hour: number): number {
+  const end = s.first + s.onset + s.body;
+  return ramp(at, s.first, s.first + hour) * (at <= end ? 1 : clamp(1 - (at - end) / s.dry));
+}
+
 /** One of many 16-bit picks out of a day's draw. */
 function pick(draw: number, salt: number): number {
   let h = (draw ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0;
@@ -345,7 +351,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
       turn = Math.max(turn, turnOf(s, day.draw, at, hour)); // half the fronts turn the wind to the other side
       rain = Math.max(rain, card['look.rain'] * fallOf(s, day.draw, at, hour));
       charge = Math.max(charge, chargeOf(s, at, hush));
-      if (at > s.first) wet = Math.max(wet, ramp(at, s.first, s.first + hour) * (at <= end ? 1 : clamp(1 - (at - end) / s.dry)));
+      wet = Math.max(wet, spellWetness(s, at, hour));
     }
   }
 

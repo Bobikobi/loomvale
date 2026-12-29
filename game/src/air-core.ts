@@ -1,4 +1,4 @@
-import type { SmokeThread } from './fire-answer';
+import type { FireSmoke } from './fire-smoke';
 /**
  * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
  * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
@@ -307,7 +307,7 @@ export interface AirSource {
   drift?: number;
   gain?: number;
   steam?: number;
-  thread?: SmokeThread;
+  fireSmoke?: FireSmoke;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */

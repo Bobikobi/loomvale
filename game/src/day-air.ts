@@ -5,7 +5,7 @@
 import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { airCard, calmWindAt, coldOf, FULL_RAIN, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
+import { airCard, calmWindAt, coldOf, FULL_RAIN, newAir, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellWetness, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
@@ -18,10 +18,11 @@ export interface UnderSky {
 
 /** How many looks back over the last hour a window's mist is read from. */
 const LOOKS = 8;
+const VALLEY_WARMTH = { 'warm.day': 1 };
 
 export class DayAir {
   /** the air as the last `read` left it */
-  readonly now: SteadyAir = newSteadyAir();
+  readonly now = newAir();
   /**
    * The day's wind strength as the last `read` left it (0 still, 1 the valley's gust as drawn): the day's own wind, its rain's, or a storm's as far as its
    * dark has come. 0 on a map whose cards write no `air`. The wind's sound reads it.
@@ -48,6 +49,7 @@ export class DayAir {
   private plan?: { day: number; sky: number | undefined; card: AirCard; draw: number; spells: readonly Spell[] };
 
   private readonly before: SteadyAir = newSteadyAir();
+  private smokeYesterday?: { day: number; sky: number | undefined; card: AirCard; spells: readonly Spell[] };
 
   constructor(private readonly b: Bundle) {}
 
@@ -67,6 +69,43 @@ export class DayAir {
     }
     this.readWind(s, day, sky == null);
     return this.now;
+  }
+
+  /** The rest of the shared Air for the smoke, on the same slow beat as the painted sky. */
+  readSmoke(s: UnderSky, sun: number, season: number, dark: number, haze: number, held: boolean): void {
+    const a = this.now;
+    const card = this.airOf(this.region);
+    const turn = held ? 0 : this.rainWind.turn;
+    a.sun = sun;
+    a.season = season;
+    a.dark = dark;
+    a.haze = haze;
+    a.warm = warmOf(card ?? VALLEY_WARMTH, sun, a.light, a.rain);
+    a.wind.strength = this.windStrength;
+    a.wind.direction = (card?.['wind.from'] ?? 0) * (1 - 2 * turn) + Math.PI * turn;
+    const gust = card?.['wind.gust'] ?? 0.25;
+    a.wind.gustiness = gust + (0.85 - gust) * Math.max(a.gloom, Math.min(1, this.windStrength / 2.5));
+    a.wet = held ? rainAnswer(a.rain) : this.wetGround(s, card);
+  }
+
+  private wetGround(s: UnderSky, card: AirCard | undefined): number {
+    if (!card) return rainAnswer(this.now.rain);
+    const day = dayOf(this.b, s.tick);
+    const length = this.b.params.day_length_ms;
+    const at = s.tick - day * length;
+    const hour = length / 24;
+    let wet = 0;
+    if (this.word === 'rain' && this.plan?.day === day) {
+      for (const spell of this.plan.spells) wet = Math.max(wet, spellWetness(spell, at, hour));
+    }
+    let yesterday = this.smokeYesterday;
+    const { sky } = s.state;
+    if (yesterday?.day !== day || yesterday.sky !== sky || yesterday.card !== card) {
+      const old = worldSky(this.b, s.state, s.pos[0]!, s.pos[1]!, day - 1);
+      this.smokeYesterday = yesterday = { day, sky, card, spells: spellsOf(old, card, length) };
+    }
+    for (const spell of yesterday.spells) wet = Math.max(wet, spellWetness(spell, at + length, hour));
+    return wet;
   }
 
   /**
