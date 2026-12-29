@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPFIRE_SPLIT } from '../src/effects';
 import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
-import { bandRows, bendShifts, shapeColdFlame } from '../src/flame-bend';
+import { bandRows, bendShifts, mirrorFlame, shapeColdFlame } from '../src/flame-bend';
 
 const UNIT = 3.4;
 const RISE = CAMPFIRE_SPLIT.row * UNIT;
@@ -72,5 +72,18 @@ describe('the flame bends from its logs instead of turning on them', () => {
     const lean = shifts(FIRE_ANSWER_LOOK.flameLean);
     const half = lean[Math.floor(lean.length / 2)]!;
     expect(half).toBeLessThan(lean[0]! / 2);
+  });
+});
+
+describe('the mirrored flame', () => {
+  it('turns the flame about the middle of its fire and leaves the wood as drawn', () => {
+    const [w, h, row, pivot] = [40, 56, CAMPFIRE_SPLIT.row, 20];
+    const raw = new Uint8ClampedArray(w * h * 4).map((_, i) => (i * 7) % 251);
+    const out = mirrorFlame(raw, w, h, row, pivot);
+    const px = (a: Uint8ClampedArray, x: number, y: number) => [...a.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)];
+    expect(px(out, pivot, 3)).toEqual(px(raw, pivot, 3));
+    expect(px(out, 12, 9)).toEqual(px(raw, 28, 9));
+    expect(px(out, 0, 9)).toEqual([0, 0, 0, 0]);
+    expect([...out.subarray(row * w * 4)]).toEqual([...raw.subarray(row * w * 4)]);
   });
 });

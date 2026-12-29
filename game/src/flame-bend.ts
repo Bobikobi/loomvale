@@ -48,3 +48,17 @@ export function shapeColdFlame(rgba: Uint8ClampedArray, w: number, h: number, ro
   }
   return out;
 }
+
+/** The flame of a frame mirrored about its pivot, one art pixel over so it stands on the middle of its fire; from `row` down the wood stays as drawn. */
+export function mirrorFlame(rgba: Uint8ClampedArray, w: number, h: number, row: number, pivot: number): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(rgba);
+  for (let y = 0; y < Math.min(row, h); y++) {
+    for (let x = 0; x < w; x++) {
+      const from = 2 * pivot - x;
+      const at = (y * w + x) * 4;
+      if (from < 0 || from >= w) out.fill(0, at, at + 4);
+      else out.set(rgba.subarray((y * w + from) * 4, (y * w + from) * 4 + 4), at);
+    }
+  }
+  return out;
+}

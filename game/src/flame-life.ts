@@ -31,6 +31,8 @@ export const FLAME_LIFE_LOOK = {
   puffHeight: 0.24,
   puffRise: 0.62,
   puffDrawing: 0.45,
+  /** how often a low drawing is followed by one on the other side */
+  over: 0.4,
   /** the swells that climb the flame: how much they change a band's heat and width, how fast they climb */
   swell: 0.3,
   swellWidth: 0.13,
@@ -54,6 +56,12 @@ export const FLAME_LIFE_LOOK = {
 export const FLAME_NEXT: readonly (readonly number[])[] = [
   [1, 2, 9, 10, 11], [0, 2, 3, 9, 10, 11], [0, 1, 3], [1, 2, 4, 5, 6, 7], [3, 5, 6], [3, 4, 6], [3, 4, 5, 7], [3, 6, 8], [1, 9], [0, 1, 2, 10], [0, 1, 11], [0, 1, 10],
 ];
+/**
+ * Every drawing also stands in the sheet mirrored (`campfireSheet`, the flame alone, never its wood), so the tall tongue of one beat leans over the other shoulder in the next. The way over is only between the low drawings,
+ * the only ones near enough to their mirror (143 to 154 changed art pixels): from which, to which.
+ */
+const OVER: Readonly<Record<number, number>> = { 0: 11, 10: 0, 11: 0 };
+
 /** how tall each drawing's flame stands, 0 low to 1 high: a hot fire goes for the tall ones */
 const TALL = [0.1, 0.2, 0.35, 0.7, 0.8, 0.9, 1, 1, 0.55, 0.15, 0, 0.05];
 
@@ -76,8 +84,10 @@ function point(seed: number, i: number): number {
 }
 
 export class FlameLife {
-  /** the drawing to show */
+  /** which of the twelve drawings it is at */
   frame: number;
+  /** whether it burns the other way round: `drawing` is what to show */
+  mirrored = false;
   /** 0 a weak flame, 1 a strong one */
   heat = 0.5;
   /** how much of its strength it has just lost, 0 to 1: what the smoke answers with a puff */
@@ -118,6 +128,11 @@ export class FlameLife {
     this.widths = new Float32Array(bands).fill(1);
     this.strays = new Float32Array(bands);
     this.heats = new Float32Array(bands + 1).fill(0.5);
+  }
+
+  /** the frame of the sheet to show: the twelve drawings, then the twelve mirrored */
+  get drawing(): number {
+    return this.frame + (this.mirrored ? FLAME_NEXT.length : 0);
   }
 
   /** On to `time` (ms). `wind`: how hard it blows at the fire (0 still, 1 the valley's gust, 2.5 a storm); `rain` 0 to 1; `flare`: a fed log's, 0 to 1. */
@@ -188,6 +203,11 @@ export class FlameLife {
 
   /** A strong fire goes for the tall drawings, a weak one for the low; straight back to the drawing it came from only seldom. */
   private pick(): number {
+    const over = OVER[this.frame];
+    if (over !== undefined && this.rng() < FLAME_LIFE_LOOK.over) {
+      this.mirrored = !this.mirrored;
+      return over;
+    }
     const ways = FLAME_NEXT[this.frame]!;
     let sum = 0;
     for (const to of ways) sum += this.want(to);

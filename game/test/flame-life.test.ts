@@ -32,6 +32,29 @@ describe('a camp fire’s flame is never twice the same', () => {
     }
   });
 
+  it('burns over either shoulder: the drawings and their mirrors both show, and it goes over only from a low one', () => {
+    for (const seed of [31, 32, 33]) {
+      const life = new FlameLife(seed, BANDS);
+      let there = 0, steps = 0, overs = 0;
+      let was = { frame: life.frame, mirrored: life.mirrored };
+      for (let t = 1000; t < 61_000; t += FRAME) {
+        life.step(t, 0.3, 0, 0);
+        steps++;
+        if (life.mirrored) there++;
+        expect(life.drawing).toBe(life.frame + (life.mirrored ? 12 : 0));
+        if (life.mirrored !== was.mirrored) {
+          overs++;
+          expect([0, 10, 11]).toContain(was.frame);
+          expect([0, 11]).toContain(life.frame);
+        }
+        was = { frame: life.frame, mirrored: life.mirrored };
+      }
+      expect(there / steps).toBeGreaterThan(0.2);
+      expect(there / steps).toBeLessThan(0.8);
+      expect(overs).toBeGreaterThan(8);
+    }
+  });
+
   it('has no order that comes round again: no lag of up to 6 s repeats the drawings', () => {
     const { length } = FLAME_NEXT;
     for (const seed of [5, 6, 7]) {

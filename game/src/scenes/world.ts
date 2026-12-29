@@ -2453,7 +2453,7 @@ export class WorldScene extends Phaser.Scene {
     if (!logs) return;
     const [w, h] = EFFECTS.campfire.frame;
     const sheet = this.effects.campfireSheet(stage === 'out');
-    if (logs.texture.key !== sheet) logs.setTexture(sheet, sheet === EFFECTS.campfire.texture ? 0 : COLD_LOGS_FRAME);
+    if (logs.texture.key !== sheet) logs.setTexture(sheet, stage === 'out' ? COLD_LOGS_FRAME : 0);
     logs.setCrop(0, CAMPFIRE_CUT.row, w, h - CAMPFIRE_CUT.row)
       .setPosition(f.spr.x, f.spr.y - 1).setDepth(f.baseDepth + 0.01)
       .setScale(this.effects.scale * campfireFit('full', f.fit))
@@ -4845,13 +4845,13 @@ export class WorldScene extends Phaser.Scene {
   private loopFlame(f: LoopFlame, time: number): void {
     if (!f.pv || !f.pvOn || !RICH.motion) return;
     if (this.fireAnswers && f.life) {
-      // one drawing for the whole fire, the one its life came to
-      const { frame } = f.life;
-      const name = String(frame);
-      if (f.pv.frame.name === name && (f.fixedLogs || !f.logs?.visible || f.logs.frame.name === name)) return;
-      f.pv.setFrame(frame);
+      // one drawing for the whole fire, the one its life came to; its wood is never mirrored
+      const { drawing, frame } = f.life;
+      const name = String(drawing);
+      if (f.pv.frame.name === name && (f.fixedLogs || !f.logs?.visible || f.logs.frame.name === String(frame))) return;
+      f.pv.setFrame(drawing);
       if (!f.fixedLogs) f.logs?.setFrame(frame);
-      for (const band of f.bands ?? []) band.setFrame(frame);
+      for (const band of f.bands ?? []) band.setFrame(drawing);
       return;
     }
     this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
@@ -7292,7 +7292,7 @@ export class WorldScene extends Phaser.Scene {
     c.touched++;
     r.epoch = this.gatherNo;
     r.ok = false;
-    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame' || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
+    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key.startsWith(EFFECTS.campfire.texture) || o.texture.key === 'fx-flame' || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
     r.d = o.depth;
     r.laidOn = o.data?.get('laidOn');
     r.spr = app.painted?.stand?.spriteOf(o);
@@ -7359,7 +7359,7 @@ export class WorldScene extends Phaser.Scene {
       // a speck in the air is no cover to take her light from her
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || (hasBoards && this.signBoards.restAt.has(o))) continue;
       // A fire's changing frame or bounds would make the pool light the lamp behind it again.
-      if (o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame') continue;
+      if (o.texture.key.startsWith(EFFECTS.campfire.texture) || o.texture.key === 'fx-flame') continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
