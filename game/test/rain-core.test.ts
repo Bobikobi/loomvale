@@ -6,7 +6,6 @@ import { LANDINGS, type Landing } from '../src/rain';
 import { seeded } from '../src/flicker';
 import { WindField, type WindAt } from '../src/wind-field';
 import {
-  BASE_LEAN,
   ALIVE_MAX,
   DROPS_MAX,
   EASE_MS,
@@ -23,7 +22,6 @@ import {
   dropsFor,
   fallMps,
   leanOf,
-  GUST_REF,
   markBase,
   markChance,
   newDropNow,
@@ -37,7 +35,9 @@ import {
 const VIEW = { x: 0, y: 0, width: 160, height: 90 };
 const ZOOM = 12;
 const side = (x: number): WindAt => (_x, _y, out) => Object.assign(out, { x, y: 0, strength: Math.abs(x) });
-const frame = (now: number, over: Partial<RainFrame> = {}): RainFrame => ({ now, view: VIEW, zoom: ZOOM, target: 1, wind: side(GUST_REF), ...over });
+/** the wind a blade feels in a fresh gust */
+const GUST_REF = 0.61;
+const frame = (now: number, over: Partial<RainFrame> = {}): RainFrame => ({ now, view: VIEW, zoom: ZOOM, target: 1, wind: side(0), ...over });
 
 /** the world's ground by 16 px tiles: stone town to the left, water in the middle, meadow, and a strip of bare ground nobody marks */
 const kindAt = (x: number): Landing | undefined => (x < 0 ? undefined : x < 48 ? 'ring' : x < 80 ? 'ripple' : x < 128 ? 'drop' : undefined);
@@ -52,9 +52,16 @@ const liveDrops = (f: RainField): Drop[] => f.drops.filter((d) => d.live);
 
 describe('local wind leans the rain', () => {
   test('the sign and strength of the sideways vector decide its lean', () => {
-    expect(leanOf(GUST_REF)).toBeCloseTo(BASE_LEAN);
+    const degrees = (x: number): number => (Math.atan(leanOf(x)) * 180) / Math.PI;
     expect(leanOf(0)).toBe(0);
-    expect(leanOf(-GUST_REF)).toBeCloseTo(-BASE_LEAN);
+    expect(leanOf(-GUST_REF)).toBe(-leanOf(GUST_REF));
+    // the wind a blade feels between a calm day's gusts, as a storm comes in, in its middle and in its gusts
+    expect(degrees(0.1)).toBeLessThan(5);
+    expect(degrees(0.44)).toBeGreaterThan(14);
+    expect(degrees(0.44)).toBeLessThan(24);
+    expect(degrees(1.06)).toBeGreaterThan(43);
+    expect(degrees(1.5)).toBeGreaterThan(52);
+    expect(degrees(4)).toBeLessThan(62);
     expect(leanOf(2.5)).toBeGreaterThan(leanOf(1));
     expect(leanOf(-2.5)).toBe(-leanOf(2.5));
   });
@@ -67,7 +74,7 @@ describe('local wind leans the rain', () => {
 
   test('a drop keeps its lean while new drops read the new wind', () => {
     const f = new RainField(seeded(1), kindAt, () => false);
-    const t = run(f, 0, 3000);
+    const t = run(f, 0, 3000, { wind: side(GUST_REF) });
     const born = new Map(liveDrops(f).map((d) => [d, { time: d.born, lean: d.lean }]));
     expect(born.size).toBeGreaterThan(100);
     const end = run(f, t, 100, { wind: side(-GUST_REF) });
@@ -491,17 +498,23 @@ describe('gusts redistribute rain at the same rate', () => {
     const plain = new RainField(seeded(9), kindAt, () => false);
     const gust = new RainField(seeded(9), kindAt, () => false);
     let ratio = 0;
+    const seen = [0, 0];
+    const inside = (f: RainField): number => liveDrops(f).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width && d.y < VIEW.y + VIEW.height).length;
     for (let t = 0; t < 16_000; t += 16) {
       plain.step(frame(t));
       gust.step(frame(t, {
         windSpan: 1, windMean: 1,
         wind: (x, y, out) => side(x > VIEW.width / 2 ? 2 : 0)(x, y, out),
       }));
-      const a = liveDrops(gust);
+      seen[0]! += inside(plain);
+      seen[1]! += inside(gust);
+      const a = liveDrops(gust).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width);
       ratio += a.filter((d) => d.x > VIEW.width / 2).length / (a.length || 1);
     }
-    expect(ratio / 1000).toBeGreaterThan(.56);
-    expect(gust.dropsBorn / plain.dropsBorn).toBeCloseTo(1, 1);
+    expect(ratio / 1000).toBeGreaterThan(.65);
+    // more are born than fall in still air, for those the wind carries land past the view's far side: what lands inside it is the count asked for
+    expect(seen[1]! / seen[0]!).toBeGreaterThan(.9);
+    expect(seen[1]! / seen[0]!).toBeLessThan(1.15);
   });
 
   test('new drops read the same local vector used by the grass', () => {
