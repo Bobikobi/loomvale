@@ -6705,9 +6705,22 @@ export class PaintedMount {
       to[1] = (from[1] - oy) * ART;
     }
     land.length = pts.length;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < land.length; i++) {
+      const at = land[i]!;
+      x0 = Math.min(x0, at[0]);
+      y0 = Math.min(y0, at[1]);
+      x1 = Math.max(x1, at[0]);
+      y1 = Math.max(y1, at[1]);
+    }
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
-      const want = spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
+      // a piece whose box holds none of her points covers none of them: its pixels are not asked
+      const near = x1 >= o.x0 && x0 < o.x0 + o.w && y1 >= o.y0 && y0 < o.y0 + o.h;
+      const want = near && spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
       if (had === 0 && want === 0) continue;
       const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.get(o.i));
