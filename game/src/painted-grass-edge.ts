@@ -3,7 +3,8 @@
  * half a tile (and a few onto path earth), and the soft shade the ground takes round every blade's foot. All of it is made from the meadow mask, the painted ground and the cell alone, so
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
-import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, crosses, footColour, heightAt, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
+import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, crosses, footColour, heightAt, realShape, isHead, isPetal, midOf, shapes, softShape, whole, CONTRAST, type Patch, type Thread } from './painted-threads-core';
+import { realDensity, realHeight, REAL_MAX_HEIGHT, REAL_SPAN } from './real-grass';
 import { deepHeight } from './grass-trial';
 import { hash, vnoise } from './painted-blades-core';
 
@@ -575,3 +576,70 @@ export function chunkGrass(i: number, j: number, ground: Patch, reads: Pick<Edge
 
 /** How far a chunk's middle is from a place, art px. */
 export const chunkAway = (i: number, j: number, x: number, y: number): number => Math.hypot((i + 0.5) * CHUNK.w - x, (j + 0.5) * CHUNK.h - y);
+
+
+/** Root data from the finished ground: the red byte marks meadow or woodland, then path distance and clump height. */
+export type RealRoot = (x: number, y: number) => number;
+
+export function realChunk(i: number, j: number, ground: Patch, root: RealRoot, blocked: (x: number, y: number) => boolean): Thread[] {
+  return whole(realChunkParts(i, j, ground, root, blocked));
+}
+
+/** Yield between row bands when the main thread has to fill in for the worker. */
+export function* realChunkParts(i: number, j: number, ground: Patch, root: RealRoot, blocked: (x: number, y: number) => boolean): Generator<void, Thread[]> {
+  shapes();
+  const out: Thread[] = [];
+  const height = new Uint8Array(CHUNK.w);
+  const pack = 5;
+  const wood = new Uint8Array(CHUNK.w);
+  const x0 = i * CHUNK.w;
+  const y0 = j * CHUNK.h;
+  for (let y = y0; y < y0 + CHUNK.h; y++) {
+    height.fill(0);
+    for (let k = 0; k < CHUNK.w; k++) {
+      const x = x0 + k;
+      const pixel = root(x, y);
+      if (!pixel) continue;
+      const distance = (pixel >>> 8) & 255;
+      if (!distance) continue;
+      const woods = pixel >>> 16 === 128;
+      const h = realHeight((pixel & 255) / 16, distance);
+      // Correlate the recipe's draws across a small tuft. Four candidates
+      // share each five-pixel cell, with a rotating gap and a jittered row.
+      const cell = Math.floor((x + y % pack) / pack);
+      const lane = (x + y % pack) % pack;
+      const gap = Math.floor(hash(cell, y, 291228) * pack);
+      if (lane === gap || hash(cell, y, 291229) >= realDensity(h) * (woods ? 0.40 : 0.71) || blocked(x, y)) continue;
+      const want = h * (0.72 + 0.5 * hash(cell, y, 291230)) * (woods ? 0.70 : 1);
+      height[k] = Math.max(3, Math.min(REAL_MAX_HEIGHT, Math.round(want)));
+      wood[k] = Number(woods);
+    }
+    // Same foot row and height band. Every occupied bit is the exact sampled root of a blade.
+    for (let k = 0; k < CHUNK.w; k++) {
+      const h = height[k]!;
+      if (!h) continue;
+      let mask = 1;
+      let count = 1;
+      let total = h;
+      for (let d = 1; d <= REAL_SPAN && k + d < CHUNK.w && count < 4; d++) {
+        const other = height[k + d]!;
+        if (!other || Math.abs(other - h) > 2 || wood[k] !== wood[k + d]) continue;
+        height[k + d] = 0;
+        mask |= 1 << d;
+        count++;
+        total += other;
+      }
+      const heightBand = Math.round(total / count);
+      const x = x0 + k;
+      const q = ((y - ground.y) * ground.w + x - ground.x) * 4;
+      const value = (0.57 + 0.89 * hash(x, y, 291231)) * (wood[k] ? 0.82 : 1) / 0.81;
+      out.push({
+        x, y, h: heightBand, shape: realShape(heightBand, mask),
+        mean: [ground.data[q]! * value * 0.925, ground.data[q + 1]! * value * 0.946, ground.data[q + 2]! * value * 0.96],
+        span: [10, 14, 7],
+      });
+    }
+    if ((y - y0 + 1) % 8 === 0) yield;
+  }
+  return out;
+}

@@ -34,7 +34,7 @@ function meadow(own: Thread[], field: readonly (readonly [number, number, number
   const i = Math.floor(FEET.ax / CHUNK.w);
   const j = Math.floor(FEET.ay / CHUNK.h);
   const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Map(), front: [], low: '', under: new Map(), gone: new Set() };
-  const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, { slots: [chunk], edges: new Map(), covers: new Map(), statics: [] as unknown[], lies: [], art: ART, x: CORNER, y: CORNER, cost: { frame: 0 } }) as unknown as {
+  const grass = Object.assign(new PaintedThreads(ART, {} as never), { slots: [chunk], x: CORNER, y: CORNER }) as unknown as {
     statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET, capH?: number): { x0: number; tips: Float32Array } | undefined;
   };
   return {
@@ -99,8 +99,8 @@ describe('the tool in her hand', () => {
     let written = 0;
     /** the layer over her feet, as overFeet leaves it */
     const feet = sheet(0, HER + 0.001);
-    const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
-      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER, art: ART,
+    const grass = Object.assign(new PaintedThreads(ART, {} as never), {
+      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER,
     }) as unknown as { layers(f: unknown): void; cuts(f: unknown): void };
     const step = (held: boolean, n = 1, ax = FEET.ax, depth = HER): void => {
       const f = { time: 0, figure: { ...FEET, ax, h: 40, depth }, movers: [], ...(held ? { tool: AXE } : {}) };

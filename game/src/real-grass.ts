@@ -1,0 +1,41 @@
+/** The opt-in meadow's recipe, shared by the worker and the browserless proof. */
+export const realGrassIn = (search: string): boolean => new URLSearchParams(search).get('grass') === 'real';
+
+export const REAL_SLOT = 1280;
+export const REAL_SPAN = 6;
+export const REAL_MAX_HEIGHT = 15;
+const UP = 0.87;
+const DEPTH = 0.5;
+
+export function realHeight(base: number, distance: number): number {
+  if (distance <= 0) return 0;
+  const t = Math.min(1, (distance - 1) / 20);
+  const near = t * t * (3 - 2 * t);
+  return Math.max(3.2, Math.min(13.5, base * (0.55 + 0.45 * near))) - (1 - near) * 0.3;
+}
+
+export const realDensity = (height: number): number => Math.max(0.34, Math.min(0.8, 0.4 * (9 / height) ** 0.75));
+export const realReach = (height: number): number => Math.max(2 / 3, Math.min(6.4, height * (0.26 + 0.017 * height)));
+export const realPale = (height: number): number => Math.max(0.16, Math.min(0.27, 0.13 + 0.012 * height));
+
+export function realPose(height: number, wx: number, wy: number): { x: number; y: number; high: number } {
+  const long = height / UP;
+  const reach = realReach(height);
+  const limit = Math.min(reach, 0.90 * long / Math.max(Math.hypot(wx, wy), 1e-3));
+  const x = wx * limit;
+  const y = wy * limit;
+  return { x, y, high: Math.max(height * 0.1, UP * Math.sqrt(long * long - x * x - y * y) - DEPTH * y) };
+}
+
+/** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
+export const REAL_BEND = `
+vec3 bendBlade(float h, vec2 wind) {
+  float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4);
+  float pale = clamp(0.13 + 0.012 * h, 0.16, 0.27);
+  float bladeLength = h / ${UP};
+  vec2 tip = wind * reach;
+  tip *= min(1.0, 0.90 * bladeLength / max(length(tip), 0.001));
+  float high = ${UP} * sqrt(bladeLength * bladeLength - dot(tip, tip)) - ${DEPTH} * tip.y;
+  return vec3(tip.x, max(0.10, high / h), 1.0 + pale * min(length(wind), 1.0));
+}
+`;

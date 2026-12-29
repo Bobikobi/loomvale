@@ -45,6 +45,7 @@ import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
+import { realGrassIn } from './real-grass';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
@@ -79,7 +80,7 @@ import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 import { GrassSilence } from './grass-silence';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
-import { CHUNK as THREAD_CHUNK, type Patch } from './painted-threads-core';
+import { CHUNK as THREAD_CHUNK, setRealGrass, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -1310,6 +1311,8 @@ export class PaintedMount {
   private bladesLoad?: BladesLoad;
   /** the wave of wind one can see over the meadow (grass-trial.ts, a trial): absent unless the address asks */
   grassWave?: GrassTrial['wave'];
+  realGrass = false;
+  private readonly grassPatches = new Map<string, Promise<Blob>>();
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
@@ -1418,7 +1421,13 @@ export class PaintedMount {
       const ground = u.layers.find((l) => l.name === 'ground');
       const walls = u.layers.find((l) => l.name === 'walls');
       const mask = masks[i];
-      return ground && mask ? [{ x: u.x, y: u.y, w: u.w, h: u.h, ground: url(ground.file), walls: walls && url(walls.file), mask: url(mask) }] : [];
+      if (!ground || !mask) return [];
+      const grassUrl = (kind: 'ground' | 'grass'): string => new URL(this.realGrassFile(u, kind), document.baseURI).href;
+      return [{
+        x: u.x, y: u.y, w: u.w, h: u.h, walls: walls && url(walls.file),
+        ground: this.realGrass ? grassUrl('ground') : url(ground.file),
+        mask: this.realGrass ? grassUrl('grass') : url(mask),
+      }];
     });
     if (!units.some((u) => u.x === unit.x && u.y === unit.y)) return;
     const key = layerKey(unit, 'ground');
@@ -1447,6 +1456,7 @@ export class PaintedMount {
       this.bakeWorker.postMessage({
         unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, her: this.bakeHer, units,
         plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [], deep: deepNow(),
+        ...(this.realGrass ? { real: true } : {}),
       } satisfies GrassGroundAsk);
       if (!this.bakeWatch) this.bakeSilence.word(performance.now());
       this.bakeEnded(undefined);
@@ -1493,6 +1503,15 @@ export class PaintedMount {
     return false;
   }
 
+  private realRootAt(sx: number, sy: number): number {
+    for (const u of this.meadowUnits) {
+      if (sx < u.x || sy < u.y || sx >= u.x + u.w || sy >= u.y + u.h) continue;
+      const q = ((sy - u.y) * u.W + sx - u.x) * 4;
+      return (u.d[q]! << 16) | (u.d[q + 1]! << 8) | u.d[q + 2]!;
+    }
+    return 0;
+  }
+
   /** the thread grass and what it reads of the land */
   private threads(): PaintedThreads {
     this.startShadeReader();
@@ -1511,6 +1530,7 @@ export class PaintedMount {
     };
     return new PaintedThreads(ART, {
       meadow: (sx, sy) => this.maskAt(sx, sy),
+      ...(this.realGrass ? { realRoot: (sx: number, sy: number) => this.realRootAt(sx, sy) } : {}),
       plants: (x, y, w, h) => {
         const d = drawnOver('walls', x, y, w, h).data;
         return (sx, sy) => this.plantAt(sx, sy) || (sx >= x && sy >= y && sx < x + w && sy < y + h && d[((sy - y) * w + sx - x) * 4 + 3]! > 127);
@@ -1772,7 +1792,7 @@ export class PaintedMount {
   *grassSheet(world: Phaser.Scene): Generator<void> {
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades') && !this.hold.has('nothreads') && world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
       try {
-        yield* threadSheet(world.textures);
+        yield* threadSheet(world.textures, this.realGrass);
       } catch (e) {
         // thrown here it would end the scene's build behind the title: `sow` asks for the sheet again, and keeps the blades when it cannot be made
         console.warn(`painted: the grass's sheet was not made ahead (${String(e)})`);
@@ -2880,6 +2900,20 @@ export class PaintedMount {
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
     if (!mask) return;
+    if (this.realGrass) {
+      const file = this.realGrassFile(unit, 'grass');
+      BROWSER_EARLY.fetch(file)
+        .then((b) => createImageBitmap(b))
+        .then((bitmap) => this.later('grass-mask', () => {
+          if (this.world.textures.exists(key)) {
+            this.readMeadow(unit, bitmap);
+            this.askGrassBake(unit);
+          }
+          bitmap.close();
+        }))
+        .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
+      return;
+    }
     try {
       if (!installMeadow(this.world.game)) return;
     } catch {
@@ -2934,7 +2968,10 @@ export class PaintedMount {
     const x = c.getContext('2d', { willReadFrequently: true });
     if (!x) return;
     x.drawImage(bmp, 0, 0);
-    this.meadowUnits.push({ x: unit.x, y: unit.y, w: unit.w, h: unit.h, k: bmp.width / unit.w, W: bmp.width, d: x.getImageData(0, 0, bmp.width, bmp.height).data });
+    const meadow = { x: unit.x, y: unit.y, w: unit.w, h: unit.h, k: bmp.width / unit.w, W: bmp.width, d: x.getImageData(0, 0, bmp.width, bmp.height).data };
+    const old = this.realGrass ? this.meadowUnits.findIndex((u) => u.x === unit.x && u.y === unit.y) : -1;
+    if (old < 0) this.meadowUnits.push(meadow);
+    else this.meadowUnits[old] = meadow;
     this.blades.refresh();
   }
 
@@ -4124,10 +4161,50 @@ export class PaintedMount {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
   }
 
+  private realGrassFile(unit: StreamUnitMeta, kind: 'ground' | 'grass'): string {
+    return `real-grass/valley-v1/${kind}-${unit.ux}-${unit.uy}.${kind === 'ground' ? 'webp' : 'png'}`;
+  }
+
+  private async plainGround(b: Blob | HTMLImageElement, unit: StreamUnitMeta, normal: boolean): Promise<HTMLCanvasElement> {
+    const file = this.realGrassFile(unit, 'ground');
+    let source = this.grassPatches.get(file);
+    if (!source) {
+      source = BROWSER_EARLY.fetch(file).catch((e: unknown) => {
+        this.grassPatches.delete(file);
+        throw e;
+      });
+      this.grassPatches.set(file, source);
+    }
+    const patch = await createImageBitmap(await source);
+    try {
+      const bare = await createImageBitmap(b);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = bare.width;
+        canvas.height = bare.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(patch, 0, 0);
+        if (normal) {
+          ctx.globalCompositeOperation = 'source-in';
+          ctx.fillStyle = 'rgb(128, 128, 255)';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.drawImage(bare, 0, 0);
+        return canvas;
+      } finally {
+        bare.close();
+      }
+    } finally {
+      patch.close();
+    }
+  }
+
   /** A unit's layer decoded both ways at its index size (decodeLayer); the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
   private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
     const { cutsLoad, tiles } = this;
     const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
+    if (this.realGrass && (layer.name === 'ground' || layer.name === 'ground-n')) return pair(await this.plainGround(b, unit, layer.name === 'ground-n'));
     const relief = layer.name === 'objects-n';
     if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return pair(b);
     this.plated ??= platedUnits(cutsLoad, this.scene.objects, tiles.pieces);
@@ -7904,6 +7981,8 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);
+  mount.realGrass = !!tiles && id === 'valley-v1' && realGrassIn(search);
+  setRealGrass(mount.realGrass);
   mount.grassWave = trial.wave;
   mount.setBlades(await blades);
   mount.setWoods(await woods);

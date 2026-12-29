@@ -6,6 +6,7 @@
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
+import { REAL_MAX_HEIGHT, REAL_SPAN } from './real-grass';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
@@ -55,6 +56,7 @@ export interface Shape {
   px: readonly Px[];
   /** the curved soft blade (wide at the foot), or the straight thread one px wide: the two kinds a place chooses between (`curvedAt`) */
   soft: boolean;
+  real?: { roots: readonly number[]; left: number; width: number };
 }
 
 /** The share of a place's blades that are the curved soft kind, the rest straight: one value by area, so a border is a strip where the share goes from one to the other. Every place answers 1 for now; x, y in art px. */
@@ -84,10 +86,15 @@ export interface Thread extends Seed {
 let spans: (readonly [number, number])[] | undefined;
 /** how far a thread's tip swings to a side: a thread's columns take that much room past its own, and a petal is kept clear by it */
 const SWAY = 2;
+const REAL_SWAY = 10;
+const SINGLE_ROOT = [0] as const;
 
 /** The columns a thread's drawing takes, from its root (the right one excluded): two each side for the sway, more where it curves farther. */
 export function spanOf(shape: number): readonly [number, number] {
-  spans ??= shapes().list.map(({ px }) => [Math.min(...px.map((p) => p.d)) - SWAY, Math.max(...px.map((p) => p.d)) + SWAY + 1] as const);
+  spans ??= shapes().list.map(({ px, real }) => {
+    const sway = real ? REAL_SWAY : SWAY;
+    return [Math.min(...px.map((p) => p.d)) - sway, Math.max(...px.map((p) => p.d)) + sway + 1] as const;
+  });
   return spans[shape]!;
 }
 
@@ -133,7 +140,7 @@ export function bladePx(h: number, bend: number, base = baseOf(h)): Px[] {
 }
 
 /** the tallest blade there is now, px */
-export const topH = (): number => (deepNow() === 'off' ? TALL_H[1] : DEEP_H[DEEP_H.length - 1]!);
+export const topH = (): number => Math.max(realGrass ? REAL_MAX_HEIGHT : 0, (deepNow() === 'off' ? TALL_H[1] : DEEP_H[DEEP_H.length - 1]!));
 
 /** The height of the blade a cell grows at a place: the field's tall patches, the short grass outside them, or a deep patch (a trial, off by default). */
 export function heightAt(x: number, y: number, cx: number, cy: number): number {
@@ -144,6 +151,23 @@ export function heightAt(x: number, y: number, cx: number, cy: number): number {
 }
 
 let made: { list: Shape[]; of: Map<number, number>; top: number } | undefined;
+let realGrass = false;
+const realShapes = new Map<number, number>();
+
+/** The same sheet indices in the grass worker and the renderer. */
+export function setRealGrass(on: boolean): void {
+  if (realGrass === on) return;
+  realGrass = on;
+  made = undefined;
+  spans = undefined;
+  mids.length = 0;
+  realShapes.clear();
+}
+
+const realKey = (h: number, mask: number): number => (h << (REAL_SPAN + 1)) | mask;
+export function realShape(h: number, mask: number): number {
+  return realShapes.get(realKey(h, mask))!;
+}
 /** the shortest a sprout stands, px */
 export const SPROUT_LOW = 2;
 /** the widths a foot comes in: a whole blade's two, its two at the painted line, and the sprouts' (`Kind`) */
@@ -220,7 +244,29 @@ export function* shapeParts(): Generator<void, { list: Shape[]; of: Map<number, 
     yield;
   }
   // the deep blades come last, so every other shape keeps its place in the list: whole soft blades only, at the few heights they stand
-  if (top > TALL_H[1]) for (const h of DEEP_H) if (h > TALL_H[1]) steps(softBend(h), (step) => add(h, step, true, BASES.indexOf(baseOf(h)), 'body'));
+  if (deepNow() !== 'off') for (const h of DEEP_H) if (h > TALL_H[1]) steps(softBend(h), (step) => add(h, step, true, BASES.indexOf(baseOf(h)), 'body'));
+  if (realGrass) for (let h = 3; h <= REAL_MAX_HEIGHT; h++) {
+    for (let mask = 1; mask < 2 << REAL_SPAN; mask += 2) {
+      const roots = Array.from({ length: REAL_SPAN + 1 }, (_, k) => k).filter((k) => mask & (1 << k));
+      if (roots.length > 4) continue;
+      const ink = new Map<number, Px>();
+      roots.forEach((x, i) => {
+        const bend = Math.min(2, h * 0.13) * (i % 2 === 0 ? 1 : -1);
+        for (const p of bladePx(h, bend, h < 8 ? 1.5 : 2.1)) {
+          const d = x + p.d;
+          const key = p.r * 32 + d;
+          const was = ink.get(key);
+          ink.set(key, { d, r: p.r, a: Math.max(was?.a ?? 0, p.a) });
+        }
+      });
+      const px = [...ink.values()];
+      const left = Math.min(...px.map((p) => p.d));
+      const right = Math.max(...px.map((p) => p.d));
+      realShapes.set(realKey(h, mask), list.length);
+      list.push({ dx: offsets(h, Math.min(2, h * 0.13), 1.8), bend: 0, px, soft: true, real: { roots, left, width: right - left + 1 } });
+    }
+    yield;
+  }
   made = { list, of, top };
   return made;
 }
@@ -480,7 +526,8 @@ const inFrame = (d: number): number => HALF + Math.max(-HALF, Math.min(HALF, d))
 /** A frame's lit px: column in the frame, row from the foot, cover. */
 export function framePx(f: AtlasFrame): { x: number; r: number; a: number }[] {
   const to = leans(f.lean, f.h);
-  return shapes().list[f.shape]!.px.map(({ d, r, a }) => ({ x: inFrame(d + to[r]!), r, a }));
+  const shape = shapes().list[f.shape]!;
+  return shape.px.map(({ d, r, a }) => ({ x: shape.real ? d - shape.real.left : inFrame(d + to[r]!), r, a }));
 }
 
 /** The name of a shape's frame at rest; its lean frames stand around it in the order -LEAN to LEAN, so the frame `k` places on is the lean `k`. */
@@ -488,14 +535,15 @@ export const restName = (shape: number): string => `${shape}:0`;
 
 /** Every shape at every lean, packed in shelves on a sheet `width` wide, in the order the shader counts them in. */
 export function atlasLayout(width: number): { w: number; h: number; frames: AtlasFrame[] } {
-  const fw = 2 * HALF + 1;
   const frames: AtlasFrame[] = [];
   let x = 0;
   let y = 0;
   let shelf = 0;
   shapes().list.forEach((s, id) => {
     const h = s.dx.length;
-    for (let k = -LEAN; k <= LEAN; k++) {
+    const fw = s.real?.width ?? (2 * HALF + 1);
+    const lean = s.real ? 0 : LEAN;
+    for (let k = -lean; k <= lean; k++) {
       if (x + fw > width) {
         x = 0;
         y += shelf + 1;
@@ -526,7 +574,11 @@ export function* atlasParts(a: ReturnType<typeof atlasLayout>): Generator<void, 
     if (n && n % ATLAS_PART === 0) yield;
     const to = leans(f.lean, f.h);
     const foot = (f.y + f.h - 1) * a.w + f.x;
-    for (const p of list[f.shape]!.px) d[foot - p.r * a.w + inFrame(p.d + to[p.r]!)] = ((Math.round(p.a * 255) << 24) | 0xffffff) >>> 0;
+    const shape = list[f.shape]!;
+    for (const p of shape.px) {
+      const x = shape.real ? p.d - shape.real.left : inFrame(p.d + to[p.r]!);
+      d[foot - p.r * a.w + x] = ((Math.round(p.a * 255) << 24) | 0xffffff) >>> 0;
+    }
   }
   return new Uint8ClampedArray(d.buffer);
 }
@@ -640,10 +692,12 @@ export function grassBefore(threads: Iterable<Seed>, body: { ax: number; ay: num
     const over = Math.min(FILL.rows, t.h - (t.y - body.ay));
     const deep = Math.min(1, (t.y - (body.ay - EDGE.band - 1)) / FILL.deep);
     if (over <= 0 || deep <= 0) continue;
-    const dx = shapes().list[t.shape]!.dx;
-    const off = Math.abs(t.x + dx[dx.length >> 1]! - body.ax);
-    const side = Math.min(1, (body.hw + FILL.side / 2 - off) / FILL.side);
-    if (side > 0) sum += over * deep * side;
+    const { dx, real } = shapes().list[t.shape]!;
+    for (const root of real?.roots ?? SINGLE_ROOT) {
+      const off = Math.abs(t.x + root + dx[dx.length >> 1]! - body.ax);
+      const side = Math.min(1, (body.hw + FILL.side / 2 - off) / FILL.side);
+      if (side > 0) sum += over * deep * side;
+    }
   }
   return sum / (FILL.rows * (2 * body.hw + 1));
 }
@@ -688,18 +742,22 @@ export function threadEdge(
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
     const tall = t.h > SHORT_H[1];
     if (tall && full < 0) full = Math.min(1, Math.max(0, (grassBefore(threads, body) - FILL.none) / (FILL.field - FILL.none)));
-    const inDeep = tall && deepAt(t.x, t.y);
-    const hid = t.h * (tall ? full * (inDeep ? DEEP_HIDE : 1) : EDGE.short);
-    if (hid < 1) continue;
-    const at = t.x + tipDx(t.shape) - x0;
-    if (at < -EDGE.side || at >= w + EDGE.side) continue;
-    if (inDeep && Math.abs(at + x0 - body.ax) <= body.hw + EDGE.side) deep = true;
-    if (n === edgeAt.length) {
-      edgeAt = grown(edgeAt, n * 2);
-      edgeHid = grown(edgeHid, n * 2);
+    const tip = tipDx(t.shape);
+    const roots = realGrass ? shapes().list[t.shape]!.real?.roots ?? SINGLE_ROOT : SINGLE_ROOT;
+    for (const root of roots) {
+      const inDeep = tall && deepAt(t.x + root, t.y);
+      const hid = t.h * (tall ? full * (inDeep ? DEEP_HIDE : 1) : EDGE.short);
+      if (hid < 1) continue;
+      const at = t.x + root + tip - x0;
+      if (at < -EDGE.side || at >= w + EDGE.side) continue;
+      if (inDeep && Math.abs(at + x0 - body.ax) <= body.hw + EDGE.side) deep = true;
+      if (n === edgeAt.length) {
+        edgeAt = grown(edgeAt, n * 2);
+        edgeHid = grown(edgeHid, n * 2);
+      }
+      edgeAt[n] = at;
+      edgeHid[n++] = hid;
     }
-    edgeAt[n] = at;
-    edgeHid[n++] = hid;
   }
   if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
   const start = edgeStart;
