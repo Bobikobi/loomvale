@@ -283,7 +283,7 @@ function scene() {
         return { ...image(x, y, key), config, maxAliveParticles: config.maxAliveParticles, getAliveParticleCount: () => 0, killAll() {}, emitParticle() {} };
       },
     },
-    cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [],
+    cycles: [], campArt: new Map(), campFireAir: new Map(), ringFires: new Map(), campLit: [], lampPosts: [], fireSide: [],
     light: { add: () => ({}) },
     has: () => false, fireCasts: () => false, falling: true, burst: vi.fn(),
     time: { now: 0 }, effects: { has: () => false },
@@ -714,6 +714,25 @@ describe('the scene’s fire response', () => {
     const height = fire.flame.scaleY;
     world.answerFires(616, 600);
     expect(fire.flame.scaleY).toBe(height);
+  });
+
+  it('burns on behind a window: the flame moves by itself while the world waits, and stands still only out of sight', () => {
+    const { world, fire, ui, draw } = paintedFire();
+    draw('full');
+    world.answerFires(600, 600);
+    const seen = (from: number) => {
+      const looks = new Set<string>();
+      for (let time = from; time < from + 3000; time += 100) {
+        world.answerFires(600, time);
+        looks.add(`${fire.life.frame}:${fire.pv.scaleY}`);
+      }
+      return looks.size;
+    };
+    ui.blocking = true;
+    expect(seen(700)).toBeGreaterThan(12);
+    ui.blocking = false;
+    world.room = {};
+    expect(seen(4000)).toBe(1);
   });
 
   it('makes fed logs shade the wisps and brighten the existing embers', () => {

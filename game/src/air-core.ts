@@ -180,7 +180,8 @@ export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3]
 /** A tended fire's embers, drifting up and wandering. */
 export const EMBER: AirSpec = {
   key: 'fx-air-ember',
-  glow: { across: 5, core: 0.35, ink: [PAPER, PAPER], add: true },
+  // a grain of burning wood, not a lamp: a bright point of two screen pixels with a thin glow (at 5 art px it was a round yellow ball half as wide as the flame)
+  glow: { across: 2, core: 0.35, ink: [PAPER, PAPER], add: true },
   life: [1100, 2100],
   vx: [-5, 5],
   vy: [-11, -4],

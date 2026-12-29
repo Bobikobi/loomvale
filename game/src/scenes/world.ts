@@ -4657,11 +4657,22 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windAtWorld(x, y, this.localWind).x ?? 0;
   }
 
+  /** The world waits behind a menu or a box, and a flame in the view goes on burning at the answer it had: it is a thing that moves by itself (`animate`). */
+  private burnOn(time: number): void {
+    const rain = this.rainOnFires();
+    for (const f of this.fires.values()) if (f.stage !== 'out' && this.fireInView(f.spr.x, f.spr.y, FIRE_SPRITE_PAD)) this.bendFlame(f, f.stage, f.answer, time, this.windAtFire(f.spr.x, f.spr.y), rain);
+    for (const [id, ring] of this.ringFires) {
+      const camp = this.campFireAir.get(id);
+      if (camp && this.campLit.has(id) && this.fireInView(ring.spr.x, ring.spr.y, FIRE_SPRITE_PAD)) this.bendFlame(ring, 'full', camp.answer, time, this.windAtFire(ring.spr.x, ring.spr.y), rain);
+    }
+  }
+
   private answerFires(tick: number, time: number): void {
     if (this.room || this.session?.paused || app.ui?.blocking || globalThis.document?.hidden) {
       this.fireAnswersPaused = true;
       // no rain falls indoors and the answer is not stepped here: the hiss must not play on at its last level (hearPlace reads it)
       for (const f of this.fires.values()) f.answer.hiss = 0;
+      if (!this.room && !globalThis.document?.hidden) this.burnOn(time);
       return;
     }
     if (this.fireAnswersPaused) this.resetFireAnswerClocks(true);
