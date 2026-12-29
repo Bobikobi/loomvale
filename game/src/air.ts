@@ -166,6 +166,25 @@ function fallOf(s: Spell, draw: number, at: number, hour: number): number {
   return (s.peak / 1000) * ramp(at, s.first, s.first + s.onset) * (1 - ramp(at, end - 0.75 * hour, end)) * swell;
 }
 
+/** the pieces a spell is cut into for the ground */
+const SLICES = 12;
+
+/**
+ * The rain of a day as the ground takes it (wet-core.ts): each spell in even pieces of one strength, in ms from the day's start, 1 being the approved rain. Between two spells and after the
+ * last nothing falls. The spells of a day do not overlap (day-air.test.ts).
+ */
+export function fallsOf(day: SkyDay, card: AirCard, dayLengthMs: number): { from: number; to: number; strength: number }[] {
+  const hour = dayLengthMs / 24;
+  return spellsOf(day, card, dayLengthMs).flatMap((s) => {
+    const ms = s.onset + s.body;
+    const cut = (i: number): number => s.first + Math.round((ms * i) / SLICES);
+    return Array.from({ length: SLICES }, (_, i) => {
+      const strength = (card['look.rain'] * fallOf(s, day.draw, (cut(i) + cut(i + 1)) / 2, hour)) / FULL_RAIN;
+      return { from: cut(i), to: cut(i + 1), strength };
+    });
+  });
+}
+
 /** How near a charged spell is to a strike: it builds over the hush before the rain and through its first part, and is spent before the rain ends. */
 function chargeOf(s: Spell, at: number, hush: number): number {
   if (!s.charged) return 0;

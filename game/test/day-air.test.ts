@@ -132,6 +132,36 @@ describe('the air over the player', () => {
     expect(day.fogLook).toBe(1);
   });
 
+  test('the rain the wet ground is told of is the rain a read gives, in every region and through the day, and asking leaves the read as it was', () => {
+    const day = new DayAir(twoCards());
+    const D = b.params.day_length_ms;
+    for (const at of [COAST, SOUTH]) for (let n = 0; n < 40; n++) {
+      const falls = day.fallsOn(n, 'rain', at[0], at[1], {});
+      expect(day.fallsOn(n, 'rain', at[0], at[1], {})).toBe(falls);
+      let end = 0;
+      for (const f of falls) {
+        expect(f.from).toBeGreaterThanOrEqual(end);
+        end = f.to;
+        const mid = day.read(under('rain', at, n * D + Math.floor((f.from + f.to) / 2))).rain;
+        expect(f.strength * FULL_RAIN).toBeCloseTo(mid, 3);
+      }
+      // dry where no stretch is
+      for (let t = 0; t < D; t += 5000) if (!falls.some((f) => t >= f.from && t <= f.to)) expect(day.read(under('rain', at, n * D + t)).rain).toBe(0);
+    }
+    const was = { ...day.now };
+    expect(day.fallsOn(3, 'clear', 0, 0, {})).toEqual([]);
+    expect(day.fallsOn(3, 'rain', 0, 0, {}, true)).toEqual([{ from: 0, to: D, strength: lookOf('bay-coast').rain / 1000 }]);
+    expect(day.now).toEqual(was);
+  });
+
+  test('any day\'s word over a tile is the one the rules read, with no session asked; a day from before the world\'s sky is not told', () => {
+    const day = new DayAir(b);
+    const s = Session.fresh(b, 5);
+    for (let n = 0; n < 60; n++) for (const [x, y] of [[20, 20], [5, 12], [35, 25]] as const) expect(day.wordOn(n, x, y, s.state)).toBe(s.skyOn(n, [x, y]));
+    expect(day.wordOn(2, 20, 20, { sky: -3 })).toBeUndefined();
+    expect(day.wordOn(3, 20, 20, { sky: -3 })).toBeDefined();
+  });
+
   test('the day\'s wind: windy days and storms pass what the wind\'s sound asks for, the others do not', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;

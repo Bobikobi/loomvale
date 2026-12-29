@@ -1,0 +1,13 @@
+{
+  "id": "painted-woods-low-pines",
+  "what": "Three low pines (spreading 145 x 112, layered 123 x 115, narrow 102 x 110 art px), each set once in the valley's woods beside its own pines",
+  "decided_by": "the owner picked the three, their sizes and the narrow one's width on 28.12, and said yes to their colours in the valley's light the same day",
+  "route": "drawn for this game by an image model (docs/art/DRAWERS.md, gemini-web): spreading and layered are the night library's drafts b21a3d16cd7d and 441ca1a8b066 of 2026-12-27, narrow is a redraw of its draft d2a1f17489a2, which was too wide",
+  "native": "docs/art/reuse/painted-woods/low-pines/*.png: the finished cuts, one pixel an art px, alpha 0 or 255",
+  "made": [
+    "each drawing cut out and reduced to its size in the game",
+    "one colour curve a material (needles, dark line, trunk), read from the valley's own live pines: under the noon light each lies 1.5 to 4.1 (Lab) from the mean of six of them, 4.4 to 13.2 before; shape and alpha untouched",
+    "low_pines.py sets them in game/painted/valley-v1.woods.png and .woods.json under the plate's trees and stones"
+  ],
+  "status": "keep"
+}

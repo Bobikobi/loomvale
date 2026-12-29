@@ -21,6 +21,7 @@ import {
   type Slot,
   appearSlots,
   campTile,
+  regionOf,
   coverAt,
   findSlot,
   OWN_FIRE,
@@ -181,6 +182,7 @@ import { gradeAt } from '../grade-shader';
 import { HAZE, morningHaze } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, rainAnswer, sunOf } from '../air';
+import type { Fall } from '../wet-core';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
 import { RealDate } from '../real-date';
@@ -4254,6 +4256,20 @@ export class WorldScene extends Phaser.Scene {
    */
   rainAir(): number {
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** The clock the wet ground reads the rain by (painted-wet.ts). */
+  rainTick(): number {
+    return app.session?.tick ?? 0;
+  }
+
+  /** The rain of a game day over a tile's region, for the wet ground; undefined where and when nobody knows it (a day from before the world's sky, in a server's game). */
+  rainOn(day: number, x: number, y: number): readonly Fall[] | undefined {
+    const s = app.session;
+    if (!s) return undefined;
+    const here = day === Math.floor(s.tick / this.b.params.day_length_ms) && regionOf(this.b, x, y) === regionOf(this.b, s.pos[0], s.pos[1]);
+    const sky = this.skyForce ?? this.air.wordOn(day, x, y, s.state) ?? s.skyOn?.(day, [x, y]) ?? (here ? s.sky() : undefined);
+    return sky === undefined ? undefined : this.air.fallsOn(day, sky, x, y, s.state, !!this.skyForce);
   }
 
   /**

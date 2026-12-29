@@ -2,10 +2,13 @@
  * The air over the player now, for whichever door is open: one object the readers share. It is filled on the scene's own slow beat; the
  * region's dials are read from its card once and kept, so a beat makes nothing new.
  */
-import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
+import { cardAt, dayOf, skyNumber, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { airCard, calmWindAt, coldOf, FULL_RAIN, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
+import { airCard, calmWindAt, coldOf, fallsOf, FULL_RAIN, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
+import { wholeDay, type Fall } from './wet-core';
+
+const NO_FALLS: readonly Fall[] = [];
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
@@ -44,6 +47,8 @@ export class DayAir {
   private readonly cards = new Map<RegionCardDef | undefined, SteadyCard>();
   /** the whole cards, for the rain's plan; none on a map whose cards write no `air` */
   private readonly airs = new Map<RegionCardDef | undefined, AirCard | undefined>();
+  /** the rain of the days the wet ground asked for */
+  private readonly falls = new Map<string, readonly Fall[]>();
   /** the plan of the last rain day read, and what it was made from */
   private plan?: { day: number; sky: number | undefined; card: AirCard; draw: number; spells: readonly Spell[] };
 
@@ -142,6 +147,34 @@ export class DayAir {
       this.airs.set(own, base?.air ? airCard(base, own) : undefined);
     }
     return this.airs.get(own);
+  }
+
+  /**
+   * The world's word for any day over a tile, worked out here from what every client holds, so a guest and an account, and two players, read the same days back and stand on the same ground.
+   * Undefined on a day from before the world had one sky: only the player's own key told that weather.
+   */
+  wordOn(day: number, x: number, y: number, state: Pick<State, 'sky'>): WeatherName | undefined {
+    return skyNumber(state, day) < 0 ? undefined : worldSky(this.b, state, x, y, day).word;
+  }
+
+  /**
+   * The rain of a day over a tile, by its region's dials and the day's draw, for the wet ground (wet-core.ts): the course `read` gives there on that day. `held`: a sky held for a still or a
+   * test rains the day through, as `read` has it. The same list for the same day, word and region.
+   */
+  fallsOn(day: number, word: WeatherName, x: number, y: number, state: Pick<State, 'sky'>, held = false): readonly Fall[] {
+    if (word !== 'rain') return NO_FALLS;
+    const own = cardAt(this.b, x, y);
+    const length = this.b.params.day_length_ms;
+    const card = held ? undefined : this.airOf(own);
+    const key = `${own?.id}:${card ? `${day}:${state.sky}` : 'held'}`;
+    let falls = this.falls.get(key);
+    if (!falls) {
+      // the days a run of rain is read over, of every region of a land, are far fewer
+      if (this.falls.size > 256) this.falls.clear();
+      falls = card ? fallsOf({ word, draw: worldSky(this.b, state, 0, 0, day).draw }, card, length) : wholeDay(this.cardOf(own)['look.rain'], length);
+      this.falls.set(key, falls);
+    }
+    return falls;
   }
 
   private cardOf(own: RegionCardDef | undefined): SteadyCard {

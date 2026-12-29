@@ -122,6 +122,19 @@ export interface StillUnit {
   rects?: readonly PxRect[];
 }
 
+/** What a camera will draw this frame in scene px (StillWater.lookOf says when it is read): `at` the picture's corner in the world, `k` the scene px a world px. */
+export function camView(cam: Phaser.Cameras.Scene2D.Camera, at: readonly [number, number], k: number): PxView {
+  const sh = cam.shakeEffect;
+  const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * k : 0;
+  LOOK.scrollX = cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX;
+  LOOK.scrollY = cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY;
+  LOOK.width = cam.width;
+  LOOK.height = cam.height;
+  LOOK.zoom = cam.zoom;
+  return cameraView(LOOK, at, k, 1 + Math.ceil(shake));
+}
+const LOOK: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
+
 export class StillWater {
   /** the field, when the mount baked it (a land laid whole); a streamed land's exporter baked it into textures */
   readonly field?: WaterField;
@@ -154,7 +167,6 @@ export class StillWater {
   screenRoute = false;
   private screenMade = false;
   private readonly zooms: number[] = [];
-  private readonly look: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
@@ -453,15 +465,7 @@ export class StillWater {
    * after the scene's: the scroll is read as that clamp will leave it (Phaser's clampX / clampY; once more for a camera that follows, whose scroll the clamp has left already).
    */
   private lookOf(cam: Phaser.Cameras.Scene2D.Camera): PxView {
-    const sh = cam.shakeEffect;
-    const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * this.scenePxPerWorld : 0;
-    const look = this.look;
-    look.scrollX = cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX;
-    look.scrollY = cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY;
-    look.width = cam.width;
-    look.height = cam.height;
-    look.zoom = cam.zoom;
-    return cameraView(look, this.at, this.scenePxPerWorld, 1 + Math.ceil(shake));
+    return camView(cam, this.at, this.scenePxPerWorld);
   }
 
   private drawFollowed(): void {
