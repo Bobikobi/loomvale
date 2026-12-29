@@ -15,7 +15,7 @@ import { DEFAULT_WIND } from './wind';
  * budgeted); in a frame where nothing changed it sets the program's uniforms.
  */
 
-/** One byte a scene px: the only texture the mist holds beside its noise. The lit fog's four masks and its wall field (four bytes a px) are not loaded under it. */
+/** One byte a scene px: the only texture the mist holds beside its noise. */
 const HIGH_KEY = 'painted:mist-high';
 const NOISE_KEY = 'painted:mist-noise';
 /** The mist stands from the land's first frame. The trees rise out of it together, over this long, ms. */

@@ -69,7 +69,7 @@ async function until(page: Pick<Page, 'eval'>, js: string, what: string, most = 
 }
 
 /** What the scene holds now: its display objects (all, shown), each queue of the painted page's busy sum and whether each standing job is out. */
-export const CENSUS = `(() => { const w = window.__game.world, P = window.__painted, l = w.children.list; return JSON.stringify({ kids: l.length, shown: l.filter((c) => c.visible).length, alpha: P.alphaQueue.length, shade: P.shadeQueue.length, later: P.laterQ.length, band: P.bandJobs.size, jobs: ['alphaJob', 'standingJob', 'standingStale', 'windJob', 'coverJob', 'fogNoiseJob'].map((k) => (P[k] ? 1 : 0)).join('') }); })()`;
+export const CENSUS = `(() => { const w = window.__game.world, P = window.__painted, l = w.children.list; return JSON.stringify({ kids: l.length, shown: l.filter((c) => c.visible).length, alpha: P.alphaQueue.length, shade: P.shadeQueue.length, later: P.laterQ.length, band: P.bandJobs.size, jobs: ['alphaJob', 'standingJob', 'standingStale', 'windJob', 'coverJob'].map((k) => (P[k] ? 1 : 0)).join('') }); })()`;
 
 /** The page's queues (workers, uploads, the lazy pictures) drained: a beat of real time and one step at a time, up to `DRAIN_STEPS`, returning the steps taken. A queue that does not empty does not fail the run: its work goes on in the frames. */
 export const DRAIN_STEPS = 60;

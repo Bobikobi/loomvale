@@ -64,15 +64,14 @@ export const SETTLED = `(() => { const p = window.__game.painted; return !!p && 
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 
-/** In the page: hide the mist or fog quads, including any that are already hidden. */
+/** In the page: hide the mist quad, even if it is already hidden. */
 export const HIDE_MIST = `(() => {
   const p = window.__game.painted;
   let found = false;
   p.fogQuads((quad) => { quad.setVisible(false); found = true; });
-  const mistExpected = p.scene?.id === 'valley-v1' && !p.hold?.has('nomist');
-  const fogExpected = p.tiles?.fog && (p.rows?.some((h) => h.fog) || p.hold?.has('fogland'));
-  if ((p.mist && !p.mist.quad) || (!found && (p.mist || mistExpected || fogExpected))) {
-    throw new Error('painted gate: expected mist or fog quad could not be found');
+  const mistExpected = p.scene?.id === 'valley-v1';
+  if ((p.mist && !p.mist.quad) || (!found && (p.mist || mistExpected))) {
+    throw new Error('painted gate: expected mist quad could not be found');
   }
   return found ? 'mist: taken off for the stills' : 'mist: none on this page';
 })()`;

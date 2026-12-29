@@ -10,16 +10,14 @@
  *
  * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
  * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
- * `hold=nomist` takes the valley's mist off and puts the lit fog back (mist-form.ts), for a measure of both in one build.
  * `hold=fullmist` works the mist's noise out at every screen pixel again, as before its kept fields (mist-form.ts MIST_FIELD), for a measure of both in one build.
- * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=nooffviewcull` gives the main camera the full display list, for a measure of the painted pieces' render walk.
  * `hold=groundflat` draws a streamed land's ground unlit and `hold=waterstale` stops working the still water's cells out after the first frame, for a measure (hold-rows.ts says what each saves).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
- * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
- * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
- * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
+ * clock, shadow (off), fog (the mist's own clock), and grade (the colour pass is off). `nofog` hides the mist and `fogmap` draws its density as grey.
+ * The still water's depth ramp (`flatwater` turns it off) and dark-water marks and ripples (`plainmarks` turns them off) are on since 16.11.
+ * `snow` brings the old water specks back. `nobands` uploads streamed textures whole, and `copyrelief` copies the relief into each colour's normal map.
  */
 import type { FigureWindow } from './figure-mask';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
@@ -37,11 +35,10 @@ import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, 
 import type { Hearth } from './kit-feet';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
-import { whereItShows } from './fog-skip';
 import { firstRow } from './map-shift';
 import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
-import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
+import { FootRows, ROWS_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
@@ -76,7 +73,7 @@ import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, blowInto, easeWind, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
-import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
+import { groundLightOf, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 import { GrassSilence } from './grass-silence';
@@ -97,7 +94,7 @@ import { LIFT, edgeBlur, isOvercast } from './painted-sun';
 import { FOOT_POINTS, FootShade, Kept, ShadeShare, pointInShade } from './painted-foot-shade';
 import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { bandsLaid } from './tex-bands';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
@@ -126,11 +123,9 @@ import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayer
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
-import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
-import { distanceTo } from './waterfield';
 import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
@@ -150,18 +145,18 @@ const T = 16;
 const ART = 4;
 /** art px round a puddles' mirror box in which a piece is looked at closer: its picture at rest may stand a little off its own box */
 const MIRROR_NEAR = 32;
-/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the mist lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
 /**
- * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The player,
+ * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, water and halo. The player,
  * her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
  */
-const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|still|water|wall-shade|halo)/;
 /** The kit's trees with a crown of leaves, by family (nodedrawing.ts familyOf): the ones with a crown's soft shade on the ground under them. A picked fig keeps its crown; a stump, a sapling and a young tree have none. */
 const CROWNED = /props\/(?:tree_oak|fig_tree|fig_tree_empty)$/;
-/** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
+/** the mist's noise tile, texels a side */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
 const HOLD_MAX = 3000;
@@ -211,19 +206,6 @@ const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, M
 /** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
-/**
- * What each fog layer's stated speed (look.ts FOG_LAYERS) is multiplied by in the shader. The live engine measured the big bank at 55 frame px a second
- * where the table says 19 (6 s for a quarter of the frame, look lane v10, 16.11, by the best shift of the band-passed density over 4 and 8 s), so the
- * bank is slowed to the stated pace; the middle layer and the wisps keep more of their speed, so two frames a second apart still differ over much of the fog.
- * The cause of the gap is not found.
- */
-const FOG_PACE = [0.28, 0.45, 0.8] as const;
-/**
- * The river world's fog moves faster than the table's pace above (V5c, F2): a valley's banks at 5 scene px a second crossed a quarter of the phone's screen in 40 s, where the
- * bar says 10 to 20. Per layer, times the pace above (the bank 0.55 and the wisp layer 0.6 of the stated speed, so 10 and 16 px a second); the undead world's fog keeps its measured pace.
- */
-const FOG_PACE_RIVER = [0.85, 0.6, 0.6] as const;
-
 export interface PaintedHour {
   L: [number, number];
   elev: number;
@@ -236,8 +218,6 @@ export interface PaintedHour {
   al: number;
   wall: number;
   spec: number;
-  /** how thick the land says its fog lies at the bottom and at the top of the frame in this hour; none: no fog (the colour is the hour's light, never the land's) */
-  fog?: FogData;
 }
 
 /** A row of a world's light table (painted-light.json): the hour's fields at a minute of the day, how it was made, whether the sun is up, and the evening's two small numbers that were constants of the engine */
@@ -280,7 +260,6 @@ export interface Lit {
   waterTwilight?: [number, number, number];
   /** the wind now (the table's `wind`, its season column) */
   wind: Wind;
-  fog?: FogData;
 }
 
 export interface PaintedObject {
@@ -321,8 +300,6 @@ export interface PaintedScene {
   /** the join's foot-line map (footline.png: red the high byte, green the low byte of each pixel's foot row), when the mount has one: the figure's depth against the mass is then tested per pixel */
   footline?: { w: number; h: number; max: number; probe: [number, number, number] };
   river: { sLength: number; width: number; sTop: number; nTop: number };
-  /** round 12, optional: how thick the fog lies in this land's frame (look.ts FogData numbers) when the switch `fogland` asks for fog on a land whose hours say none; absent = the bone moor's noon numbers */
-  fogland?: { bottom: number; top: number };
   /** order v11, optional: the land's own word on how deep its water runs, a factor on the geometry's depth (waterfield.ts RAMP): below 1 shallower, above 1 deeper; absent = 1 */
   water?: { slope?: number };
   /** the land's units when it streams (written by the exporter); absent for a land laid whole */
@@ -769,139 +746,6 @@ void main () {
 }`;
 
 
-/**
- * The fog, one rule for every land and every hour that says it has fog: three layers of drifting banks (look.ts FOG_LAYERS) carried along the gust, the
- * hour's light for colour (never a black veil), thick toward the top of the frame where the far land lies and thin at the bottom, the walker's clear
- * circle, and the top third of tall things let out of it (the mask). `uShow` draws the density as grey, for the measures.
- */
-const FOG_FS = `
-#pragma phaserTemplate(shaderName)
-precision highp float;
-uniform sampler2D uNoise;
-uniform sampler2D uMask;
-uniform vec2 uSize;
-uniform vec3 uColour;
-uniform vec2 uDensity;
-uniform float uTime;
-uniform vec3 uPace;
-uniform vec2 uWalker;
-uniform float uClear;
-uniform float uRing;
-uniform float uShow;
-uniform float uCap;
-uniform vec4 uForm;
-varying vec2 outTexCoord;
-const float NS = 256.0;
-float fetchN(vec3 ch, vec2 i) {
-  vec2 b = vec2(abs(mod(i.x, 2.0 * NS - 2.0) - (NS - 1.0)), abs(mod(i.y, 2.0 * NS - 2.0) - (NS - 1.0)));
-  return dot(texture2D(uNoise, (b + 0.5) / NS).rgb, ch);
-}
-float noiseN(vec3 ch, vec2 q) {
-  vec2 i = floor(q);
-  vec2 f = fract(q);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(fetchN(ch, i), fetchN(ch, i + vec2(1.0, 0.0)), f.x), mix(fetchN(ch, i + vec2(0.0, 1.0)), fetchN(ch, i + vec2(1.0, 1.0)), f.x), f.y);
-}
-void main () {
-  vec2 p = outTexCoord * uSize;
-  // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
-  vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
-  vec2 X = vec2(${DEFAULT_WIND.y}, ${DEFAULT_WIND.x});
-  float f = 0.0;
-  ${FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ')}
-  float banks = smoothstep(uForm.z, uForm.w, f);
-  float base = mix(uDensity.x, uDensity.y, p.y / uSize.y); // flipped 16.11: the bottom value at the bottom (the quad's y runs up)
-  float open = smoothstep(uClear, uClear + uRing, length(p - uWalker) / 64.0);
-  // the mask is written with the picture's row 0 on top; the quad's y runs up
-  float mask = texture2D(uMask, vec2(outTexCoord.x, 1.0 - outTexCoord.y)).r;
-  float peak = min(base * uForm.x, uCap);
-  float a = peak * (uForm.y + (1.0 - uForm.y) * banks) * open * (1.0 - mask);
-  if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
-  // the banks catch the light a little where they are thickest; the layer is drawn by SCREEN, so only light is added (src = colour * density)
-  vec3 col = uColour * (0.9 + 0.2 * banks);
-  gl_FragColor = vec4(col * a, 1.0);
-}`;
-
-/** The lit fog's noise: its three layers summed into `f`, twelve reads of the noise tile a pixel (the line `hold=fogflat` takes out). */
-export const FOG_LIT_NOISE = FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ');
-
-/**
- * The lit fog (round 12; order v11, 19.11: the sky's light, not the ground's). A program of its own, so the shipped fog above keeps its source and its pixels. It brightens a pixel toward the sky of the hour
- * (uSky, fogform.ts fogSkyOf: bright, most of the chroma taken out), the same over water and over land, by the land's own density (thick far, thin near), the banks' noise, and the land's form: it lies over water
- * and in the low ground (uWall green, fogform.ts lownessOf) and is thin on ridges and near walls. SCREEN gets exactly the excess over the ground, so a pixel is never darker and never more coloured than the sky.
- * Its noise is worked out only where it can show (fog-skip.ts); `full` works it out over the whole view (`hold=fullnoise`).
- */
-export const fogLitShader = (full: boolean): string => `
-#pragma phaserTemplate(shaderName)
-precision highp float;
-uniform sampler2D uNoise;
-uniform sampler2D uMask;
-uniform vec2 uSize;
-uniform vec2 uDensity;
-uniform float uTime;
-uniform vec3 uPace;
-uniform vec2 uBank;
-uniform vec2 uWalker;
-uniform vec4 uUnit; // the quad's share of the scene, y counted up from the scene's bottom (a streamed land's unit; (0, 0, 1, 1) for the whole land)
-uniform float uClear;
-uniform float uRing;
-uniform float uShow;
-uniform float uCap;
-uniform float uRidge;
-uniform float uBurn;
-uniform float uCut;
-uniform float uEven;
-uniform float uThin;
-uniform vec4 uForm;
-uniform sampler2D uWall;
-uniform sampler2D uPlate;
-uniform float uDbg;
-uniform vec3 uFlat;
-uniform vec3 uSky;
-varying vec2 outTexCoord;
-const float NS = 256.0;
-float fetchN(vec3 ch, vec2 i) {
-  vec2 b = vec2(abs(mod(i.x, 2.0 * NS - 2.0) - (NS - 1.0)), abs(mod(i.y, 2.0 * NS - 2.0) - (NS - 1.0)));
-  return dot(texture2D(uNoise, (b + 0.5) / NS).rgb, ch);
-}
-float noiseN(vec3 ch, vec2 q) {
-  vec2 i = floor(q);
-  vec2 f = fract(q);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(fetchN(ch, i), fetchN(ch, i + vec2(1.0, 0.0)), f.x), mix(fetchN(ch, i + vec2(0.0, 1.0)), fetchN(ch, i + vec2(1.0, 1.0)), f.x), f.y);
-}
-void main () {
-  vec2 su = uUnit.xy + outTexCoord * uUnit.zw;
-  vec2 p = su * uSize;
-  // the lit variant is made in blocks of 4 scene px that start 1.333 scene px off the corner
-  p = (floor((p + 1.333) / 4.0) + 0.5) * 4.0 - 1.333;
-  // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
-  vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
-  vec2 X = vec2(${DEFAULT_WIND.y}, ${DEFAULT_WIND.x});
-  float open = smoothstep(uClear, uClear + uRing, length(p - uWalker) / 64.0);
-  // the land's own numbers as the land says them: thick at the top of the frame (far), thin at the bottom (near). The quad's y runs up (p.y / uSize.y is 1 at the top row), so the top takes the land's top number
-  float grad = min(mix(uDensity.x, uDensity.y, p.y / uSize.y) * uForm.x, uCap);
-  // the noise only where the land's density and the clearing leave any fog: elsewhere the density is 0 with it or without it
-  float f = 0.0;
-  ${whereItShows(FOG_LIT_NOISE, full)}
-  float banks = smoothstep(uBank.x, uBank.y, f);
-  // the mask is a canvas texture like the wall field, read the same way (a flip here stood every tall piece's mask upside down about the quad's middle, private #44)
-  float mask = texture2D(uMask, outTexCoord).r;
-  vec4 wl = texture2D(uWall, su);
-  float dW = wl.r * 255.0 / 8.0;
-  // over water the banks' noise is pulled to its mean (order v11c, fogform.ts evenBanks): one even veil, no soft dark gap between two banks
-  banks = mix(banks, ${FOG_EVEN.mean.toFixed(2)}, uEven * smoothstep(${FOG_EVEN.lo.toFixed(2)}, ${FOG_EVEN.hi.toFixed(2)}, wl.g));
-  // the form from the land: over water and in the low ground the fog keeps all of it, on a ridge (far from any water) uRidge of it; near a wall it thins as before
-  float a = grad * (uForm.y + (1.0 - uForm.y) * banks) * open * (1.0 - mask) * (0.35 + 0.65 * smoothstep(2.0, 14.0, dW)) * mix(uRidge, 1.0, wl.g) * (1.0 - (1.0 - uThin) * smoothstep(${FOG_EVEN.lo.toFixed(2)}, ${FOG_EVEN.hi.toFixed(2)}, wl.g));
-  // the high sun burns the thin fog off dry ground (order v11b): the density loses uCut, the low ground (water and its margins) keeps all of it
-  float ax = a - uBurn * uCut * (1.0 - smoothstep(0.15, 0.7, wl.g));
-  a = mix(a, 0.5 * (ax + sqrt(ax * ax + 0.0016)), uBurn); // a soft knee: the cut ends in no hard edge
-  vec3 G = texture2D(uPlate, outTexCoord).rgb * uFlat;
-  if (uShow > 0.5) { gl_FragColor = vec4(vec3(uDbg > 7.5 ? wl.g : uDbg > 6.5 ? grad : uDbg > 5.5 ? p.y / uSize.y : uDbg > 3.5 ? dot(G, vec3(0.2126, 0.7152, 0.0722)) : uDbg > 2.5 ? dW / 16.0 : a), 1.0); return; }
-  // lighter only: SCREEN gets exactly the lerp toward the sky's excess over the ground, never a pixel darker
-  gl_FragColor = vec4(min(a * max(uSky - G, vec3(0.0)) / max(vec3(1.0) - G, vec3(0.05)), vec3(1.0)), 1.0);
-}`;
-
 interface Leaner {
   o: PaintedObject;
   spr: Phaser.GameObjects.Sprite;
@@ -930,8 +774,8 @@ export interface PaintedTiles {
   still?: { grid: { w: number; h: number }; seam: number; field: string; base: string; ramp: string; tone: string[] | null } | null;
   /** the canopy's cover masks the exporter baked (red the gate, green the rays' stop); null for a land with no canopy */
   cover?: { file: string; w: number; h: number } | null;
-  /** the lit fog's inputs the exporter baked: the walls' distance and the low ground per art pixel, and the tall pieces' mask per unit */
-  fog?: { wall: string; aw: number; ah: number; mask: string[]; /** the noise tile baked by the exporter; absent on a scene baked before it */ noise?: string };
+  /** the mist's baked noise tile, when present */
+  fog?: { noise?: string };
   /** the meadow's mask per unit (255 on the plate pixels that move); absent on a scene baked before it: the meadow then holds still */
   grass?: { mask: string[] };
 }
@@ -1167,25 +1011,6 @@ export class PaintedMount {
   private specOfWater = 0;
   private waterTime = 0;
   private fogTime = 0;
-  /** where the noise turns into a bank (smoothstep edges on the layers' sum): the river world's is cut across the middle of the noise's spread so a bank and a gap both show and move; the undead world's keeps the wide cut it was measured with */
-  private fogBank(): [number, number] {
-    return worldOf(this.scene) === 'river' ? [0.38, 0.5] : [0.21, 0.5];
-  }
-  /** each fog layer's pace relative to FOG_PACE: the river world's fog drifts faster */
-  private fogPace(): [number, number, number] {
-    if (worldOf(this.scene) !== 'river') return [1, 1, 1];
-    return [FOG_PACE_RIVER[0] / FOG_PACE[0], FOG_PACE_RIVER[1] / FOG_PACE[1], FOG_PACE_RIVER[2] / FOG_PACE[2]];
-  }
-  private fog?: Phaser.GameObjects.Shader;
-  private fogLit?: Phaser.GameObjects.Shader;
-  private fogAt?: [number, number];
-  private fogOf?: FogData;
-  private fogRgb: [number, number, number] = [0.5, 0.5, 0.5];
-  private fogLight = { flat: [1, 1, 1] as [number, number, number] };
-  /** the sky of the hour the lit fog moves toward (fogform.ts fogSkyOf) */
-  private fogSky: [number, number, number] = [0.5, 0.5, 0.5];
-  /** how much the high sun has burnt the fog off the dry ground (fogform.ts burnOf): 0 at 17:30, 1 at 13:00 */
-  private fogBurn = 0;
   private sparkleOfWater = 0;
   private warmOfWater = 0;
   private sunDir: [number, number] = [-1, 0];
@@ -1326,10 +1151,7 @@ export class PaintedMount {
   private waterShadeAt = -1;
   /** how many times the units' shadow copies were drawn: the grass reads those copies, and a unit streamed in draws them again under the same version */
   private shadeCopied = 0;
-  /** a streamed land's lit fog: 'off' until settled, then 'loading', 'on' or 'none'; per unit its quad (made once its mask is in) */
-  private fogState: 'off' | 'loading' | 'on' | 'none' = 'off';
-  private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
-  /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
+  /** the valley's mist (painted-mist.ts), its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
   private mist?: PaintedMist;
   /** whether the valley's mist lies on this land (mist-form.ts `mistOver`) */
   get mistOn(): boolean {
@@ -1343,9 +1165,8 @@ export class PaintedMount {
   private coverState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** work that came out of a fetch or a decode (a texture made, a quad built), run one at a time inside the frame's budget (update) */
   private laterQ: { name: string; fn: () => void }[] = [];
-  /** the cover's shade being baked in slices (lightCover), and the fog's noise being made in slices (stepStreamFog) */
+  /** the cover's shade being baked in slices (lightCover) */
   private coverJob?: { gen: Generator<void, void, void>; out: Uint8ClampedArray; m: CoverMasks; tex: Phaser.Textures.CanvasTexture; tmp: HTMLCanvasElement };
-  private fogNoiseJob?: { gen: Generator<void, void, void>; done: () => void };
   /** a streamed land's units whose wind is baked (stepUnitWind), by `ux,uy` */
   private windDone = new Set<string>();
   /** the leans of the bush being stepped (kept so the step makes none a frame) */
@@ -2007,7 +1828,7 @@ export class PaintedMount {
       this.woods.build(w, x, y);
       this.woods.shadePlate(scene.objects, x, y);
     }
-    if (mistOver(scene.id, this.hold)) {
+    if (mistOver(scene.id)) {
       this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects);
       if (this.tiles) this.mist.units(this.mistUnits(this.tiles));
       this.layMist(this.mist);
@@ -2109,13 +1930,12 @@ export class PaintedMount {
       if (still.any) this.still = still;
     }
 
-    this.buildFog(x, y);
   }
 
   /**
    * A streamed land (V5b): its units come in as the player nears them (painted-stream.ts), each unit's ground and walls an image of its own and its pieces cut from its own
    * sheet. A piece's sprite is made now, hidden, and shows once its unit's sheet is a texture, so every list that runs by the scene's piece index stays as it is. The light is
-   * flat until a unit's relief lands (line 7 of the V5b note). What reads the whole land (the wind's sheets, the wall shade, the water, the fog, the cover, the pieces' alpha)
+   * flat until a unit's relief lands (line 7 of the V5b note). What reads the whole land (the wind's sheets, the wall shade, the water, the mist, the cover, the pieces' alpha)
    * waits for its own per-unit bake.
    */
   private buildStream(x: number, y: number, cull: ReturnType<typeof installPaintedOffview>): void {
@@ -3146,181 +2966,9 @@ export class PaintedMount {
     st.tick({ player: [(w.player.x - ox) * ART, (w.player.y - oy) * ART], view: { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART } });
   }
 
-  /**
-   * The fog layer, only for a land whose hours say they have fog. Above every piece (fog is the air's, over the picture), its noise a CPU tile, its
-   * mask the tall pieces' top thirds (look.ts fogLetThrough): written once here from the sheet's alpha. Not named `fx-` or `senses-`: the mount
-   * hides the valley's own air by those names.
-   */
-  private buildFog(x: number, y: number): void {
-    if (this.mist || (!this.rows.some((h) => h.fog) && !this.hold.has('fogland'))) return;
-    const w = this.world;
-    const { width, height } = this.scene;
-    const textures = w.textures;
-    const noise = textures.createCanvas('painted:fog-noise', NOISE_SIZE, NOISE_SIZE);
-    const mask = textures.createCanvas('painted:fog-mask', width, height);
-    if (!noise || !mask) throw new Error('painted: the fog textures were refused');
-    noise.getContext().putImageData(new ImageData(fogNoise(NOISE_SIZE, FOG_NOISE.seed) as unknown as Uint8ClampedArray<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE), 0, 0);
-    noise.refresh();
-    const m = new Uint8ClampedArray(width * height * 4);
-    for (let i = 3; i < m.length; i += 4) m[i] = 255;
-    const sheet = this.sheetAlpha;
-    const sw = this.scene.sheet.w;
-    if (sheet) {
-      for (const o of this.scene.objects) {
-        // tall pieces only: a tree, a ruin, a pillar rises out of the fog; low growth and stones stand in it
-        if (!risesOutOfFog(o.kind, o.h)) continue;
-        for (let r = 0; r < o.h; r++) {
-          const up = fogUp(o.kind, o.h, r);
-          const let_ = 1 - fogLetThrough(up, true);
-          if (let_ <= 0) continue;
-          const gy = o.y0 + r;
-          if (gy < 0 || gy >= height) continue;
-          for (let c = 0; c < o.w; c++) {
-            const gx = o.x0 + c;
-            if (gx < 0 || gx >= width) continue;
-            if ((sheet[((o.sy + r) * sw + o.sx + c) * 4 + 3] ?? 0) < 128) continue;
-            const k = (gy * width + gx) * 4;
-            const v = Math.round(let_ * 255);
-            if (v > m[k]!) {
-              m[k] = v;
-              m[k + 1] = v;
-              m[k + 2] = v;
-            }
-          }
-        }
-      }
-    }
-    mask.getContext().putImageData(new ImageData(m as unknown as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
-    mask.refresh();
-    const form = FOG_FORM;
-    this.fog = w.add.shader(
-      {
-        name: 'painted-fog',
-        fragmentSource: FOG_FS,
-        setupUniforms: (set: (name: string, value: unknown) => void) => {
-          ['uNoise', 'uMask'].forEach((u, i) => set(u, i));
-          set('uSize', [width, height]);
-          set('uColour', this.fogRgb);
-          const d = this.fogOf;
-          set('uDensity', d ? [d.bottom, d.top] : [0, 0]);
-          set('uTime', this.fogTime);
-          set('uPace', this.fogPace());
-          set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
-          set('uClear', FOG_CLEAR.clear);
-          set('uRing', FOG_CLEAR.ring);
-          set('uShow', this.hold.has('fogmap') ? 1 : 0);
-          set('uCap', form.cap);
-          set('uForm', [form.gain, form.floor, form.lo, form.hi]);
-        },
-      } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
-      x,
-      y,
-      width / ART,
-      height / ART,
-      ['painted:fog-noise', 'painted:fog-mask'],
-    ) as Phaser.GameObjects.Shader;
-    this.fog.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.SCREEN);
-    this.fogAt = [x, y];
-  }
-
-  /** Round 12, the lit fog (default since 16.11) is built the first time an hour asks for it (its own program, the shipped fog is not touched). */
-  private buildFogLit(): void {
-    if (this.fogLit || !this.fogAt || this.tiles) return;
-    const w = this.world;
-    const { width, height } = this.scene;
-    const textures = w.textures;
-    // the walls' distance per art pixel (the lit fog's low-ground proxy), quarter art pixels in red
-    const wc = document.createElement('canvas');
-    wc.width = width;
-    wc.height = height;
-    const wx = wc.getContext('2d', { willReadFrequently: true });
-    if (!wx) throw new Error('no 2d context');
-    wx.drawImage(textures.get('painted:walls').getSourceImage() as CanvasImageSource, 0, 0);
-    const wd = wx.getImageData(0, 0, width, height).data;
-    const aw = Math.floor(width / ART);
-    const ah = Math.floor(height / ART);
-    const walls = new Uint8Array(aw * ah);
-    for (let y = 0; y < ah * ART; y++) for (let x = 0; x < aw * ART; x++) if ((wd[(y * width + x) * 4 + 3] ?? 0) >= 128) walls[Math.floor(y / ART) * aw + Math.floor(x / ART)] = 1;
-    const dist = distanceTo(walls, aw, ah);
-    // the low ground (order v11): the water's share within FOG_HOLLOW.reach art pixels, in green (the scene's water mask is the bed's green, 255 on water)
-    const water = new Uint8Array(aw * ah);
-    if (textures.exists('painted:water-bed')) {
-      wx.clearRect(0, 0, width, height);
-      wx.drawImage(textures.get('painted:water-bed').getSourceImage() as CanvasImageSource, 0, 0);
-      const bd = wx.getImageData(0, 0, width, height).data;
-      for (let y = 0; y < ah * ART; y++) for (let x = 0; x < aw * ART; x++) if ((bd[(y * width + x) * 4 + 1] ?? 0) >= 128) water[Math.floor(y / ART) * aw + Math.floor(x / ART)] = 1;
-    }
-    const low = lownessOf(water, aw, ah, FOG_HOLLOW.reach);
-    const wallTex = textures.createCanvas('painted:fog-wall', aw, ah);
-    if (!wallTex) throw new Error('painted: the fog wall field was refused');
-    const wp = new Uint8ClampedArray(aw * ah * 4);
-    for (let i = 0; i < aw * ah; i++) {
-      wp[i * 4] = Math.min(255, Math.round(dist[i]! * 8));
-      wp[i * 4 + 1] = low[i]!;
-      wp[i * 4 + 3] = 255;
-    }
-    wallTex.getContext().putImageData(new ImageData(wp as unknown as Uint8ClampedArray<ArrayBuffer>, aw, ah), 0, 0);
-    wallTex.refresh();
-    wallTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.fogLit = this.fogLitQuad({ x: 0, y: 0, w: width, h: height }, ['painted:fog-noise', 'painted:fog-mask', 'painted:fog-wall', 'painted:ground']);
-  }
-
-  /** Calls `visit` with each fog quad the mount holds now (the whole land's, or a streamed land's units): the layer counter's members (B16). */
+  /** Calls `visit` with the live mist quad for the layer counter (B16). */
   fogQuads(visit: (o: Phaser.GameObjects.Shader) => void): void {
     if (this.mist?.quad) visit(this.mist.quad);
-    if (this.fog) visit(this.fog);
-    if (this.fogLit) visit(this.fogLit);
-    for (const u of this.fogUnits.values()) if (u.quad) visit(u.quad);
-  }
-
-  /** The lit fog over one rectangle of the scene (scene px): the whole land, or a streamed land's unit with its own mask and ground. */
-  private fogLitQuad(r: { x: number; y: number; w: number; h: number }, keys: string[]): Phaser.GameObjects.Shader {
-    const w = this.world;
-    const { width, height } = this.scene;
-    const [fx, fy] = this.fogAt!;
-    const unit = [r.x / width, (height - r.y - r.h) / height, r.w / width, r.h / height];
-    const form = FOG_FORM;
-    const flat = this.hold.has(FOG_FLAT_LEVER);
-    const full = this.hold.has('fullnoise');
-    const source = fogLitShader(full);
-    return (w.add.shader(
-      {
-        name: `painted-fog-lit${flat ? '-flat' : ''}${full ? '-full' : ''}`,
-        fragmentSource: flat ? flatFog(source, FOG_LIT_NOISE) : source,
-        setupUniforms: (set: (name: string, value: unknown) => void) => {
-          ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => set(u, i));
-          set('uSize', [width, height]);
-          set('uUnit', unit);
-          const d = this.fogOf;
-          set('uDensity', d ? [d.bottom, d.top] : [0, 0]);
-          set('uTime', this.fogTime);
-          set('uPace', this.fogPace());
-          set('uBank', this.fogBank());
-          set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
-          set('uClear', FOG_CLEAR.clear);
-          set('uRing', FOG_CLEAR.ring);
-          set('uShow', this.hold.has('fogmap') ? 1 : 0);
-          set('uDbg', this.hold.has('foglow') ? 8 : this.hold.has('fogrow') ? 7 : this.hold.has('fogy') ? 6 : this.hold.has('fogground') ? 4 : this.hold.has('fogwall') ? 3 : 1);
-          set('uFlat', this.fogLight.flat);
-          set('uSky', this.fogSky);
-          set('uRidge', FOG_HOLLOW.ridge);
-          set('uBurn', this.fogBurn);
-          set('uCut', FOG_BURN.cut);
-          set('uEven', this.hold.has('noeven') ? 0 : FOG_EVEN.k);
-          set('uThin', this.hold.has('nothin') ? 1 : FOG_EVEN.thin);
-          set('uCap', form.cap);
-          set('uForm', [form.gain, form.floor, form.lo, form.hi]);
-        },
-      },
-      fx + r.x / ART,
-      fy + r.y / ART,
-      r.w / ART,
-      r.h / ART,
-      keys,
-    ) as Phaser.GameObjects.Shader)
-      .setOrigin(0)
-      .setDepth(paintedFogDepth())
-      .setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 
   /**
@@ -4363,10 +4011,9 @@ export class PaintedMount {
   deferredDone(): boolean {
     const st = this.stream;
     if (!st) return true;
-    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length || this.grassArriving()) return false;
-    if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading' || this.fogState === 'off' || this.fogState === 'loading') return false;
+    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.laterQ.length || this.grassArriving()) return false;
+    if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading') return false;
     if (this.mist && !this.mist.done) return false;
-    if (this.fogState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && !this.fogUnits.get(`${u.ux},${u.uy}`)?.quad) return false;
     if (this.stillState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && this.waterUnits.get(`${u.ux},${u.uy}`)?.tone !== 'in') return false;
     return true;
   }
@@ -4413,101 +4060,6 @@ export class PaintedMount {
         console.warn(`painted: the cover did not load (${String(e)})`);
         this.coverState = 'none';
       });
-  }
-
-  /**
-   * A streamed land's lit fog, after first light settles, for a land whose hours have fog: the noise and the exporter's wall field once, then per lit unit its mask and its
-   * quad (fogLitQuad over the unit, its own ground); a unit that goes takes its quad and mask with it.
-   */
-  private stepStreamFog(): void {
-    const tiles = this.tiles;
-    const st = this.stream;
-    if (!tiles || !st || !this.settled()) return;
-    const textures = this.world.textures;
-    if (this.fogState === 'off') {
-      const fog = tiles.fog;
-      if (this.mist || !fog || (!this.rows.some((h) => h.fog) && !this.hold.has('fogland'))) {
-        this.fogState = 'none';
-        return;
-      }
-      this.fogState = 'loading';
-      // the wall's fetch starts once the noise is laid (a fogNoise of 256 px was one 41 ms frame: it is made in slices, stepFogNoise)
-      const startWall = (): void => {
-        BROWSER_EARLY.fetch(`${this.base}/${fog.wall}`)
-          .then((b) => this.decodeBoth(b))
-          .then((img) => this.later('fog-wall', () => {
-            this.bitmapTex('painted:fog-wall', img);
-            this.fogAt = [this.origin[0], this.origin[1]];
-            this.fogState = 'on';
-            this.litMinute = -1;
-          }, () => { this.fogState = 'none'; }))
-          .catch((e: unknown) => {
-            console.warn(`painted: the fog did not load (${String(e)})`);
-            this.fogState = 'none';
-          });
-      };
-      const noise = textures.exists('painted:fog-noise') ? undefined : textures.createCanvas('painted:fog-noise', NOISE_SIZE, NOISE_SIZE);
-      if (!noise) {
-        startWall();
-        return;
-      }
-      if (fog.noise) {
-        // the exporter's noise tile: fetched and decoded off the main thread, laid with one drawImage (no 41 ms of noise on the device)
-        BROWSER_EARLY.fetch(`${this.base}/${fog.noise}`)
-          .then((b) => BROWSER_EARLY.decode(b))
-          .then((img) => this.later('fog-noise', () => {
-            noise.getContext().drawImage(img, 0, 0);
-            noise.refresh();
-            startWall();
-          }, () => { this.fogState = 'none'; }))
-          .catch((e: unknown) => {
-            console.warn(`painted: the fog's noise did not load (${String(e)})`);
-            this.fogState = 'none';
-          });
-        return;
-      }
-      const px = new Uint8ClampedArray(NOISE_SIZE * NOISE_SIZE * 4);
-      this.fogNoiseJob = {
-        gen: fogNoiseSteps(NOISE_SIZE, FOG_NOISE.seed, px),
-        done: () => {
-          noise.getContext().putImageData(new ImageData(px as unknown as Uint8ClampedArray<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE), 0, 0);
-          noise.refresh();
-          startWall();
-        },
-      };
-      return;
-    }
-    if (this.fogState !== 'on') return;
-    const fog = tiles.fog!;
-    for (const [k, fu] of this.fogUnits) {
-      if (st.isLit(fu.unit)) continue;
-      fu.quad?.destroy();
-      const mk = `painted:fog-mask@${k}`;
-      if (textures.exists(mk)) textures.remove(mk);
-      this.fogUnits.delete(k);
-      return;
-    }
-    for (const [ui, u] of tiles.units.entries()) {
-      const k = `${u.ux},${u.uy}`;
-      const gk = layerKey(u, 'ground');
-      if (this.fogUnits.has(k) || !st.isLit(u) || !textures.exists(gk)) continue;
-      const fu: { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader } = { unit: u };
-      this.fogUnits.set(k, fu);
-      const mk = `painted:fog-mask@${k}`;
-      BROWSER_EARLY.fetch(`${this.base}/${fog.mask[ui]!}`)
-        .then((b) => this.decodeBoth(b))
-        .then((img) => this.later('fog-mask', () => {
-          if (this.fogUnits.get(k) !== fu || !textures.exists(gk)) {
-            img[0].close();
-            img[1].close();
-            return;
-          }
-          this.bitmapTex(mk, img);
-          fu.quad = this.fogLitQuad(u, ['painted:fog-noise', mk, 'painted:fog-wall', gk]).setVisible(!!this.fogOf && !this.hold.has('nofog'));
-        }))
-        .catch((e: unknown) => console.warn(`painted: ${fog.mask[ui]} did not load (${String(e)})`));
-      return;
-    }
   }
 
   /**
@@ -5488,22 +5040,8 @@ export class PaintedMount {
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
-    this.fogOf = l.fog ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
-    this.fogRgb = fogColour(l);
-    this.fogLight = { flat: groundLightOf(l).flat };
-    this.fogSky = fogSkyOf(this.fogRgb);
     this.mist?.light(stormMist(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
-    this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
-    const lit = !this.hold.has('oldfog');
-    if (lit && this.fogOf) this.buildFogLit();
-    this.fog?.setVisible(!!this.fogOf && !this.hold.has('nofog') && !lit);
-    this.fogLit?.setVisible(!!this.fogOf && !this.hold.has('nofog') && lit);
-    for (const q of this.fogUnits.values()) q.quad?.setVisible(!!this.fogOf && !this.hold.has('nofog'));
-    // `fogmap` draws the density as grey over the frame (the measures read it); in play the layer only adds light
-    this.fog?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    this.fogLit?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    for (const q of this.fogUnits.values()) q.quad?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
     this.shadeAt = -1;
@@ -5593,8 +5131,8 @@ export class PaintedMount {
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
    *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
-   *  3. The order: the mist's heights that are back from their worker, work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the grass's shade on the ground (a band a frame), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
-   *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
+   *  3. The order: the mist's heights that are back from their worker, work out of a fetch (later: the water's and the cover's textures and quads), the grass's shade on the ground (a band a frame), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the light.
+   *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake as a generator), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
    *  6. Until an item is done the unit looks as it did without it: flat light, still pieces, the old shade; nothing half-made is shown (a job writes its result in one step at its end).
    *  7. A land laid whole (not streamed) has none of these items and is unchanged.
@@ -5618,8 +5156,6 @@ export class PaintedMount {
       ['coverbake', () => this.stepCoverBake()],
       ['still', () => this.stepStillWater()],
       ['cover', () => this.stepStreamCover()],
-      ['fog', () => this.stepStreamFog()],
-      ['fognoise', () => this.stepFogNoise()],
       ['light', () => this.applyLight()],
       ['warm', () => this.stepPoolWarm()],
       ['seetex', () => this.stepSeeTexWarm()],
@@ -5793,16 +5329,6 @@ export class PaintedMount {
     return a;
   }
 
-  /** a step of the fog's noise in slices; its last step lays it and starts the fog's wall fetch */
-  private stepFogNoise(): boolean {
-    const job = this.fogNoiseJob;
-    if (!job) return false;
-    if (!job.gen.next().done) return true;
-    this.fogNoiseJob = undefined;
-    job.done();
-    return true;
-  }
-
   update(time: number, delta: number): void {
     // the valley's own mist and slot fog lie at their places on the valley's map: on the picture the veil stays off
     this.world.veil?.setVisible(false);
@@ -5815,7 +5341,7 @@ export class PaintedMount {
       this.push = easeWind(this.push, this.pushGoal, delta);
       this.blow();
     }
-    // the mist and the fog are carried by the wind: their clock is the wind's own path, so it slows, stands and runs back as the wind changes side
+    // the mist is carried by the wind: its clock is the wind's own path, so it slows, stands and runs back as the wind changes side
     if (!this.hold.has('fog')) this.fogTime += (delta / 1000) * this.wind.k;
     this.copyShade();
     this.copyShadeUnits();

@@ -37,7 +37,6 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W.cast, 'placeOwn', 'shadows.placeOwn (moving)');
   wrap(W.chunks, 'update', 'ground.chunks');
   wrap(W.stream, 'update', 'ground.stream');
-  wrap(W.maskSway, 'update', 'sway mask');
   if (P) {
     wrap(P, 'update', 'painted.update (all)');
     wrap(P, 'afterAdvance', 'painted.afterAdvance');

@@ -41,7 +41,7 @@ try {
   console.log('renderer', rend, 'scene', sceneFile);
   if (/swiftshader|llvmpipe|software/i.test(String(rend))) throw new Error('software renderer: ' + rend);
   const frames = async (n: number) => { const f0 = await page.eval(`__game.world.game.loop.frame`) as number; for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval(`__game.world.game.loop.frame`) as number) - f0 >= n) break; } };
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   await page.eval(`(() => { const P = __painted; P.setMinuteFirstDay(${Number(env.MINUTE ?? 780)}); P.seekLook(0); return 1; })()`);
     const x0 = await page.eval(`__painted.x0`) as number, y0 = await page.eval(`__painted.y0`) as number;
   const [sc, sr] = (env.START ?? '9,25').split(',').map(Number) as [number, number];
