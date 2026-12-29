@@ -11,9 +11,10 @@ import { T } from './config';
 import { firstRow } from './map-shift';
 import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
-import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
+import { SPREAD, barkNameOf, kindOf, readBarkSet, recolourSteps, shiftTrunkSteps, trunkShift, variantOf, type BarkSet, type Kind, type RawBarkSet, type Recoloured } from './painted-bark-core';
 import carriedData from './painted-carried.json';
-import { CopyCounts, type Why } from './tree-copies';
+import { CopyCounts, CopySlice, type Why } from './tree-copies';
+import { keepAlpha, type SheetAlpha } from './sheet-alpha';
 import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from './painted-carried-core';
 
 /** The kit's picture of the large stone, the one the lift and carry clips hold. */
@@ -50,24 +51,43 @@ export class PaintedBark {
 
   /** The key a kit piece is drawn from at a place (world units): its own, or the recoloured copy for its kind and its tree's variant. */
   skin(key: string, x: number, y: number): string {
-    const name = barkNameOf(familyOf(app.bundle, key));
-    if (!name) return key;
-    const kind = kindOf(this.set, name);
-    if (!kind) return key;
-    const v = kind.spread > 0 ? this.variantAt(x, y) : 0;
-    const nk = `bark${v}:${key}`;
-    if (this.textures.exists(nk) || this.make(key, name, nk, v)) return nk;
+    const copy = this.copyOf(key, x, y);
+    if (!copy || this.pending.has(copy.nk)) return key;
+    if (this.textures.exists(copy.nk)) return copy.nk;
+    const t0 = performance.now();
+    const result = new CopySlice(this.make(copy)).step(true);
+    if (result.done && result.value !== key) {
+      const ms = performance.now() - t0;
+      this.spent += ms;
+      this.made++;
+      this.count(result.value, ms);
+      return result.value;
+    }
     return key;
   }
 
   /** The key `skin` would give, without making anything: undefined while its copy has still to be made. */
   had(key: string, x: number, y: number): string | undefined {
     if (/^(?:stone:)?bark\d+:/.test(key)) return key;
+    const copy = this.copyOf(key, x, y);
+    if (!copy) return key;
+    return !this.pending.has(copy.nk) && this.textures.exists(copy.nk) ? copy.nk : undefined;
+  }
+
+  copyOf(key: string, x: number, y: number): BarkCopy | undefined {
     const name = barkNameOf(familyOf(app.bundle, key));
-    const kind = name ? kindOf(this.set, name) : undefined;
-    if (!kind || this.base.get(key) === null) return key;
-    const nk = `bark${kind.spread > 0 ? this.variantAt(x, y) : 0}:${key}`;
-    return this.textures.exists(nk) ? nk : undefined;
+    const kind = name && kindOf(this.set, name);
+    if (!name || !kind || this.base.get(key) === null) return undefined;
+    const v = kind.spread > 0 ? this.variantAt(x, y) : 0;
+    return { key, name, kind, v, nk: `bark${v}:${key}` };
+  }
+
+  private readonly pending = new Set<string>();
+  private readonly sources = new Map<string, ImageData>();
+  private readonly alpha = new WeakMap<Recoloured, SheetAlpha>();
+
+  releaseSources(needed: (key: string) => boolean): void {
+    for (const key of this.sources.keys()) if (!needed(key)) this.sources.delete(key);
   }
 
   private variantAt(x: number, y: number): number {
@@ -145,38 +165,77 @@ export class PaintedBark {
     return x.getImageData(0, 0, c.width, c.height);
   }
 
-  private make(key: string, name: string, nk: string, v: number): boolean {
-    const t0 = performance.now();
-    const t = this.textures.exists(key) ? this.textures.get(key) : undefined;
-    const frame = t?.get('__BASE');
-    const img = t?.source[0]?.image as CanvasImageSource | undefined;
-    const kind = kindOf(this.set, name);
-    if (!t || !img || !frame || !kind || frame.cutX !== 0 || frame.cutY !== 0) return false;
-    let base = this.base.get(key);
-    if (base === undefined) {
-      const c = document.createElement('canvas');
-      c.width = frame.cutWidth;
-      c.height = frame.cutHeight;
-      const x = c.getContext('2d', { willReadFrequently: true })!;
-      x.drawImage(img, 0, 0);
-      base = recolour(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, name, this.set);
-      this.base.set(key, base);
+  /** The canvas is filled, uploaded and given its normal data on successive frames. */
+  *make(copy: BarkCopy, normal?: (key: string, immediate: boolean) => boolean): Generator<void | 'frame', string, boolean> {
+    const { key, name, nk, kind, v } = copy;
+    if (this.textures.exists(nk)) return nk;
+    const frame = this.textures.exists(key) ? this.textures.get(key).get('__BASE') : undefined;
+    const img = frame?.source.image as CanvasImageSource | undefined;
+    if (!img || !frame || frame.cutX !== 0 || frame.cutY !== 0) {
+      this.base.set(key, null);
+      return key;
     }
-    if (!base) return false;
     const w = frame.cutWidth;
     const h = frame.cutHeight;
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const data = shiftTrunk(base, trunkShift(kind, v, this.spread), this.set.ramps.wood);
-    c.getContext('2d')!.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-    this.textures.addCanvas(nk, c)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    const sprites = app.bundle?.sprites as Record<string, unknown> | undefined;
-    if (sprites && sprites[key] && !sprites[nk]) sprites[nk] = sprites[key];
-    const ms = performance.now() - t0;
-    this.spent += ms;
-    this.made++;
-    this.count(nk, ms);
-    return true;
+    let uploaded = false;
+    let complete = false;
+    this.pending.add(nk);
+    try {
+      let base = this.base.get(key);
+      if (!base) {
+        let pixels = this.sources.get(key);
+        if (!pixels) {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true })!;
+          ctx.drawImage(img, 0, 0);
+          pixels = ctx.getImageData(0, 0, w, h);
+          this.sources.set(key, pixels);
+          c.width = 0;
+          yield 'frame';
+        }
+        base = yield* recolourSteps(pixels.data, w, h, name, this.set, normal !== undefined);
+        this.base.set(key, base);
+        this.sources.delete(key);
+      }
+      let alpha = this.alpha.get(base);
+      if (!alpha) {
+        const bytes = new Uint8Array(w * h);
+        for (let y = 0; y < h; y++) {
+          if (y % 4 === 0) yield;
+          for (let i = y * w; i < (y + 1) * w; i++) bytes[i] = base.data[i * 4 + 3]!;
+        }
+        this.alpha.set(base, (alpha = { w, h, alpha: bytes }));
+      }
+      const data = yield* shiftTrunkSteps(base, trunkShift(kind, v, this.spread), this.set.ramps.wood);
+      yield 'frame';
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d')!.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+      yield 'frame';
+      // A plain texture uploads the canvas without CanvasTexture's extra CPU readback.
+      if (!this.textures.addImage(nk, c as unknown as HTMLImageElement)) return key;
+      uploaded = true;
+      keepAlpha(c, alpha, true);
+      let immediate = yield 'frame';
+      while (normal && !normal(nk, immediate)) immediate = yield 'frame';
+      const sprites = app.bundle?.sprites as Record<string, unknown> | undefined;
+      if (sprites && sprites[key] && !sprites[nk]) sprites[nk] = sprites[key];
+      complete = true;
+      return nk;
+    } finally {
+      this.pending.delete(nk);
+      if (uploaded && !complete) this.textures.remove(nk);
+    }
   }
+}
+
+interface BarkCopy {
+  key: string;
+  name: string;
+  kind: Kind;
+  v: number;
+  nk: string;
 }

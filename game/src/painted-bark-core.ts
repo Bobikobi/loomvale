@@ -145,11 +145,22 @@ const stumpPick: Pick = (_k, L) => (L > 60 ? null : 'wood');
 export const FRESH_CUT: Rgb = [213, 154, 73];
 const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 /** The cut takes FRESH_CUT, each pixel by its lightness against the cut's lightest (in place). */
-function dressCut(out: Uint8ClampedArray, cls: readonly (BarkClass | null)[], L0: Float32Array): void {
-  const at = cls.flatMap((k, i) => (k === null && L0[i]! >= 0 ? [i * 4] : []));
-  const light = at.map((p) => luma(out[p]!, out[p + 1]!, out[p + 2]!));
-  const top = light.reduce((a, b) => Math.max(a, b), 1);
-  at.forEach((p, n) => FRESH_CUT.forEach((c, k) => { out[p + k] = Math.round((c * light[n]!) / top); }));
+function* dressCut(out: Uint8ClampedArray, cls: readonly (BarkClass | null)[], L0: Float32Array, band: number): Generator<void> {
+  const at: [number, number][] = [];
+  let top = 1;
+  for (let i = 0; i < cls.length; i++) {
+    if (i % band === 0) yield;
+    if (cls[i] !== null || L0[i]! < 0) continue;
+    const p = i * 4;
+    const light = luma(out[p]!, out[p + 1]!, out[p + 2]!);
+    at.push([p, light]);
+    top = Math.max(top, light);
+  }
+  for (let i = 0; i < at.length; i++) {
+    if (i % band === 0) yield;
+    const [p, light] = at[i]!;
+    FRESH_CUT.forEach((c, k) => { out[p + k] = Math.round((c * light) / top); });
+  }
 }
 export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   tree_oak: oakPick,
@@ -196,9 +207,10 @@ export function kindOf(set: BarkSet, piece: string): Kind | undefined {
 
 /** The kit dithers its trunk's browns into the foliage, one pixel at a time; drawn from the wood ramp each is a bright red dot in the crown. A wood pixel with no wood among its 8 neighbours and leaf
  * colour on half of them or more is such a speck. Only for the pieces that hold a crown (`oakPick` and the figs); `group` is each pixel's class by the plan. Each speck comes with the leaf pixels beside it. */
-function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[]): Map<number, number[]> {
+function* specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[], band: number): Generator<void, Map<number, number[]>> {
   const out = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
+    if (i % band === 0) yield;
     if (group[i] !== 'wood') continue;
     let wood = 0;
     let green = 0;
@@ -293,6 +305,47 @@ export interface Recoloured {
  * The piece in the painting's colours. `data` is RGBA, w x h; the result is a new array, alpha untouched. `trunk` lists the pixels drawn from the wood ramp.
  */
 export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: string, set: BarkSet): Recoloured {
+  return whole(recolourSteps(data, w, h, piece, set, false));
+}
+
+function whole<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+type Ranked = [number, number];
+
+/** Stable merge of small sorted runs, preserving pixel order for equal ranks. */
+function* sortRanks(group: Ranked[]): Generator<void, Ranked[]> {
+  const run = 1024;
+  const compare = (a: Ranked, b: Ranked): number => a[0] - b[0];
+  for (let i = 0; i < group.length; i += run) {
+    yield;
+    const sorted = group.slice(i, i + run).sort(compare);
+    for (let j = 0; j < sorted.length; j++) group[i + j] = sorted[j]!;
+  }
+  if (group.length <= run) return group;
+  let next = new Array<Ranked>(group.length);
+  for (let width = run; width < group.length; width *= 2) {
+    for (let i = 0; i < group.length; i += 2 * width) {
+      const mid = Math.min(i + width, group.length);
+      const end = Math.min(i + 2 * width, group.length);
+      let a = i;
+      let b = mid;
+      for (let j = i; j < end; j++) {
+        if (j % run === 0) yield;
+        next[j] = b >= end || (a < mid && compare(group[a]!, group[b]!) <= 0) ? group[a++]! : group[b++]!;
+      }
+    }
+    [group, next] = [next, group];
+  }
+  return group;
+}
+
+export function* recolourSteps(data: Uint8ClampedArray, w: number, h: number, piece: string, set: BarkSet, sliced = true): Generator<void, Recoloured> {
+  const band = w * 4;
   const pick = BARK_PLANS[piece];
   const kind = kindOf(set, piece);
   if (!pick || !kind) return { data: data.slice(), trunk: new Int32Array(0) };
@@ -301,6 +354,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [], stone: [] };
   const cls: (BarkClass | null)[] = [];
   for (let i = 0; i < w * h; i++) {
+    if (i % band === 0) yield;
     const p = i * 4;
     if (data[p + 3]! < 8) {
       cls.push(null);
@@ -310,11 +364,12 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     L0[i] = L;
     cls.push(pick(classOfLab(a, b), L0[i]!, Math.floor(i / w) / h));
   }
-  if (pick === stumpPick) dressCut(out, cls, L0);
+  if (pick === stumpPick) yield* dressCut(out, cls, L0, band);
   // a speck stays in the bark's ranking, so every other pixel keeps the tone it had; only its own colour is replaced, below
   const marks = kind.crack === undefined ? undefined : marksOf(L0, w, h, cls);
-  const dotted = pick === oakPick || piece.startsWith('fig_tree') ? specks(data, w, h, cls) : new Map<number, number[]>();
+  const dotted = pick === oakPick || piece.startsWith('fig_tree') ? yield* specks(data, w, h, cls, band) : new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
+    if (i % band === 0) yield;
     const k = cls[i];
     if (!k) continue;
     const X = i % w;
@@ -336,13 +391,16 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   }
   const trunk: number[] = [];
   for (const k of ['leaf', 'wood', 'stone'] as const) {
-    const g = group[k].sort((a, b) => a[0] - b[0]);
+    const g = sliced ? yield* sortRanks(group[k]) : group[k].sort((a, b) => a[0] - b[0]);
     const ramp = (k === 'stone' ? undefined : kind.ramps?.[k]) ?? set.ramps[k];
     if (!ramp) continue; // a place with no stone ramp keeps the kit's stone
     let i = 0;
     while (i < g.length) {
       let j = i;
-      while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
+      while (j < g.length && g[j]![0] - g[i]![0] < 0.01) {
+        if (j % band === 0) yield;
+        j++;
+      }
       const place = (i + j) / 2 / g.length;
       // half the ranking and half its power: the power alone laid the darkest fifth of a stone, its creases and its edge, on one step
       let q = RANK_MIN + 0.94 * (k === 'stone' ? (place + place ** (kind.tone ?? 1)) / 2 : place);
@@ -359,6 +417,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       const low = marks && k === 'stone' ? tone(Math.min(q, kind.crack!)) : m;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
+        if (n % band === 0) yield;
         const px = g[n]![1];
         const c = marks?.crack.has(px) ? low : m;
         out[px * 4] = c[0] * dim;
@@ -375,7 +434,9 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     for (const i of halo) out.copyWithin(i * 4, p, p + 3);
     for (const i of dot) out.set(rgbOf(L - SPECK_STEP, a, b), i * 4);
   }
+  let dots = 0;
   for (const [i, beside] of dotted) {
+    if (dots++ % band === 0) yield;
     // the leaf of middling lightness among its neighbours
     const q = beside.sort((a, b) => L0[a]! - L0[b]!)[beside.length >> 1]!;
     out.copyWithin(i * 4, q * 4, q * 4 + 3);
@@ -440,6 +501,10 @@ export function trunkShift(kind: Kind, v: number, spread = SPREAD): Shift {
 const BOUNDS = new WeakMap<Ramp, ReturnType<typeof rampBounds>>();
 /** The piece with its trunk shifted: lightness added, the colour's hue turned about the neutral axis, chroma multiplied (1 keeps it), then held inside the wood ramp's reach. Everything outside the trunk is as it was. */
 export function shiftTrunk(base: Recoloured, shift: Shift, wood: Ramp): Uint8ClampedArray {
+  return whole(shiftTrunkSteps(base, shift, wood));
+}
+
+export function* shiftTrunkSteps(base: Recoloured, shift: Shift, wood: Ramp): Generator<void, Uint8ClampedArray> {
   const out = base.data.slice();
   const { dL, dHue: dH, chroma: k } = shift;
   if (!dL && !dH && k === 1) return out;
@@ -448,7 +513,9 @@ export function shiftTrunk(base: Recoloured, shift: Shift, wood: Ramp): Uint8Cla
   const rad = (dH * Math.PI) / 180;
   const c = Math.cos(rad);
   const s = Math.sin(rad);
+  let shifted = 0;
   for (const i of base.trunk) {
+    if (shifted++ % 1024 === 0) yield;
     const p = i * 4;
     const [L, a, b] = labOf(out[p]!, out[p + 1]!, out[p + 2]!);
     let na = (a * c - b * s) * k;

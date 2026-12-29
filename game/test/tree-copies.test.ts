@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { COPY_BEAT_MS, CopyCounts, SOON, meets, nextCopy, type Sides, type Waits } from '../src/tree-copies';
+import { COPY_BEAT_MS, CopyCounts, CopySlice, copyPaused, SOON, meets, nextCopy, type Sides, type Waits } from '../src/tree-copies';
 import { seatsOnEarth } from '../src/tree-seat-core';
 
 const T = 16;
@@ -24,7 +24,7 @@ describe('the line of copies', () => {
 
   test('a tree about to come into view goes ahead of the line, without waiting for the beat', () => {
     const soon = at('soon', VIEW.r + SOON, 45);
-    expect(line([near, soon], [], { felling: 'near' })).toEqual({ of: soon, stump: false, need: false });
+    expect(line([near, soon])).toEqual({ of: soon, stump: false, need: false });
   });
 
   test('a tree on the screen without its copy goes first and is counted as needed', () => {
@@ -33,7 +33,7 @@ describe('the line of copies', () => {
   });
 
   test('the stump of the tree under the axe is made at once, far ahead of its turn', () => {
-    expect(line([far], [near, far], { felling: 'far' })).toEqual({ of: far, stump: true, need: false });
+    expect(line([far], [near, far], { felling: 'far' })).toEqual({ of: far, stump: true, need: true });
     expect(line([far], [near], { felling: 'far' })).toBeUndefined();
   });
 });
@@ -44,9 +44,13 @@ test('the counts keep each reason apart, with its longest copy by name', () => {
   c.add('beat', 'b', 7);
   c.add('beat', 'c', 5);
   c.add('load', 'd', 2);
-  expect(c.beat).toEqual({ n: 3, ms: 15, longest: 7, of: 'b' });
-  expect(c.load).toEqual({ n: 1, ms: 2, longest: 2, of: 'd' });
+  expect(c.beat).toEqual({ n: 3, ms: 15, longest: 7, whole: 7, of: 'b' });
+  expect(c.load).toEqual({ n: 1, ms: 2, longest: 2, whole: 2, of: 'd' });
   expect(c.need.n).toBe(0);
+  c.slice('beat', 'sliced', 4);
+  c.slice('beat', 'sliced', 4);
+  c.finish('beat', 8);
+  expect(c.beat).toEqual({ n: 4, ms: 23, longest: 7, whole: 8, of: 'b' });
 });
 
 test('at her run no oak of the valley comes into view without its copy, whichever way she goes from the wake', () => {
@@ -70,14 +74,70 @@ test('at her run no oak of the valley comes into view without its copy, whicheve
     const far = Math.hypot(to.x - x, to.y - y);
     const [dx, dy] = [((to.x - x) / far) * step, ((to.y - y) / far) * step];
     let since = 0;
-    for (let walked = 0; walked < far; walked += step) {
+    for (let walked = 0; walked < far && standing.size > 0; walked += step) {
       x += dx;
       y += dy;
       const beat = (since += 1000 / 60) >= COPY_BEAT_MS;
       if (beat) since = 0;
       const next = nextCopy({ standing, stumps: [], view: view(), x, y, beat });
-      expect(next?.need ?? false, `from ${s.x},${s.y} to ${to.id}`).toBe(false);
+      // half a million steps: the assertion is only built when a tree came late
+      if (next?.need) expect.fail(`from ${s.x},${s.y} to ${to.id}`);
       if (next) standing.delete(next.of);
     }
   }
+  // a walk from every waking place to every oak of the map, step by step: over the usual 5 s on a busy machine
+}, 40_000);
+
+test('a copy stops at the clock budget, resumes, and drops unfinished work', () => {
+  let now = 0;
+  const rows: number[] = [];
+  let released = false;
+  function* copy() {
+    try {
+      for (let row = 0; row < 10; row++) {
+        now++;
+        rows.push(row);
+        yield;
+      }
+    } finally {
+      released = true;
+    }
+  }
+  const work = new CopySlice(copy(), () => now);
+  expect(work.step().done).toBe(false);
+  expect(rows).toEqual([0, 1, 2, 3]);
+  expect(work.step().done).toBe(false);
+  expect(rows).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  work.drop();
+  expect(released).toBe(true);
+  expect(rows).toHaveLength(8);
+});
+
+test('the beat waits for the axe and for a second after a fall', () => {
+  const stages: string[] = [];
+  function* copy() {
+    for (const stage of ['read', 'canvas', 'colour upload', 'light upload']) {
+      stages.push(stage);
+      yield 'frame' as const;
+    }
+    return 'ready';
+  }
+  const work = new CopySlice(copy(), () => 0);
+  const frame = (now: number, swinging: boolean) => {
+    if (!copyPaused(now, swinging, 1000)) return work.step();
+  };
+  frame(800, true);
+  frame(1999, false);
+  expect(stages).toEqual([]);
+  expect(frame(2000, false)?.done).toBe(false);
+  expect(stages).toEqual(['read']);
+  frame(2016, true);
+  expect(stages).toEqual(['read']);
+  frame(2032, false);
+  expect(stages).toEqual(['read', 'canvas']);
+  frame(2048, false);
+  expect(stages).toEqual(['read', 'canvas', 'colour upload']);
+  frame(2064, false);
+  expect(stages).toEqual(['read', 'canvas', 'colour upload', 'light upload']);
+  expect(frame(2080, false)?.value).toBe('ready');
 });

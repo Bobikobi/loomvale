@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import barkData from '../src/painted-bark.json';
-import { BARK_PLANS, FRESH_CUT, INK_KNEE, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, liftInk, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
+import { BARK_PLANS, FRESH_CUT, INK_KNEE, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, liftInk, rampBounds, readBarkSet, recolour, recolourSteps, rgbOf, shiftTrunk, shiftTrunkSteps, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
 
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
 const ramps = set.ramps;
@@ -267,4 +267,29 @@ describe('the ink floor', () => {
       expect(liftInk(q, 0.9)).toBe(liftInk(q, INK_KNEE));
     }
   });
+});
+
+it('resumes the oak and stump in bands with the same bytes as a whole copy', () => {
+  const art = oak();
+  const w = art.w * 5;
+  const h = art.h * 5;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const row = (y % art.h) * art.w * 4;
+    for (let x = 0; x < w; x += art.w) data.set(art.data.subarray(row, row + art.w * 4), (y * w + x) * 4);
+  }
+  for (const name of ['tree_oak', 'oak_stump']) {
+    const base = recolour(data, w, h, name, set);
+    const colour = recolourSteps(data, w, h, name, set);
+    let got = colour.next();
+    expect(got.done).toBe(false);
+    while (!got.done) got = colour.next();
+    expect(got.value).toEqual(base);
+    const shift = trunkShift(kindOf(set, name)!, 2);
+    const variant = shiftTrunkSteps(got.value, shift, ramps.wood);
+    let shifted = variant.next();
+    expect(shifted.done).toBe(false);
+    while (!shifted.done) shifted = variant.next();
+    expect(shifted.value).toEqual(shiftTrunk(base, shift, ramps.wood));
+  }
 });

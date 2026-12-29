@@ -3434,6 +3434,14 @@ export class WorldScene extends Phaser.Scene {
     return this.auto?.kind === 'fell' ? this.auto.node : undefined;
   }
 
+  queueTreeNormal(key: string): void {
+    if (!this.noKitNormals) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).also([key]);
+  }
+
+  treeNormal(key: string, immediate: boolean, waitedMs: number): boolean {
+    return this.noKitNormals || (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).warmCopy(key, immediate, waitedMs);
+  }
+
   /** When the waking began to wait in the dark for her own sheets (`wakeUp`), scene ms; undefined when it does not. */
   private wakeHeld: number | undefined;
 
@@ -7655,6 +7663,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
+    if (w.kind === 'fell' && w.unit + 1 >= w.units) app.painted?.readyStump(w.node);
     this.workFrame(false);
     if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch', 'log-drop'] as const));
     else if (w.kind === 'dig') sound.near('shovel');

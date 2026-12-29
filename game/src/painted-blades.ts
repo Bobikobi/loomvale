@@ -305,24 +305,29 @@ export class PaintedBlades {
     const world = this.world;
     if (!world) return false;
     const f = o.frame;
-    let m = this.maskOf(f);
     const had = this.seats.get(o);
-    if (!m || had?.getData('of') === f.texture.key) return false;
-    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
-    const from = under?.from ?? 0;
-    const whole = m.h;
-    if (under) {
-      const d = m.d.slice(from * m.w);
-      for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
-      m = { w: m.w, h: m.h - from, d };
-    }
-    const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
+    if (had?.getData('of') === f.texture.key) return false;
+    // Bark tones share a silhouette. Keep stone's faded footprint separate from earth's.
+    const footprint = f.texture.key.replace(/^(stone:)?bark\d+:/, '$1');
+    const key = `${SEAT_KEY}:${footprint}|${f.name}`;
     const fresh = !world.textures.exists(key);
     if (fresh && !mayBake) return false;
-    if (fresh) this.makeSeat(world, key, m);
+    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
+    const from = under?.from ?? 0;
+    const whole = f.cutHeight;
+    if (fresh) {
+      let m = this.maskOf(f);
+      if (!m) return false;
+      if (under) {
+        const d = m.d.slice(from * m.w);
+        for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
+        m = { w: m.w, h: m.h - from, d };
+      }
+      this.makeSeat(world, key, m);
+    }
     // an oak that is felled, or grown again, stands in another drawing: the shade of the one before goes
     if (had) this.dropSeat(had);
-    const h = m.h + SEAT.pad;
+    const h = whole - from + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     // a tree's seat shows only while the tree stands in that drawing: the sapling that follows a stump has none
     im.setData('of', f.texture.key);

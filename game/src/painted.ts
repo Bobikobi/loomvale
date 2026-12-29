@@ -50,6 +50,7 @@ import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } fro
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
+import { app } from './app';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
@@ -97,7 +98,7 @@ export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { bandsLaid } from './tex-bands';
-import { COPY_BEAT_MS, meets, nextCopy, type Sides, type Waits } from './tree-copies';
+import { COPY_BEAT_MS, SOON, CopySlice, copyPaused, meets, nearest as nearestTree, nextCopy, type Sides, type Waits, type Why } from './tree-copies';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -135,7 +136,7 @@ import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_B
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { PlaceGrid } from './place-grid';
-import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
+import { alphaKnown, alphaOfRgba, keepAlpha, readsWhole, sheetAlpha } from './sheet-alpha';
 
 /** Noon, minutes of the day: the hour the night pool's bound is read at (noonLight). */
 const NOON_MINUTE = 12 * 60;
@@ -315,6 +316,15 @@ interface Tree extends Waits {
   readonly stump: string | undefined;
 }
 
+interface TreeCopy {
+  readonly t: Tree;
+  readonly ref: string;
+  readonly stump: boolean;
+  readonly key: string;
+  readonly slice: CopySlice<string>;
+  ms: number;
+}
+
 interface WorldShape extends Phaser.Scene {
   /** the drawing she stands in the way she faces, undefined for a look without one or before it is here (world.ts) */
   restStand(s: unknown): { key: string } | undefined;
@@ -339,6 +349,8 @@ interface WorldShape extends Phaser.Scene {
   readonly fellTrees?: ReadonlySet<Phaser.GameObjects.Sprite>;
   /** the tree the axe works on now (world.ts); absent on a scene without work */
   felling?(): string | undefined;
+  treeNormal?(key: string, immediate: boolean, waitedMs: number): boolean;
+  queueTreeNormal?(ref: string): void;
   /** false while the world is still built in slices behind the title (world.ts); absent on a scene that is built in one go */
   readonly built?: boolean;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
@@ -1807,6 +1819,10 @@ export class PaintedMount {
     w.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => {
       this.followed = true;
       this.aimShine();
+    });
+    w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.dropTreeCopy();
+      this.bark?.releaseSources(() => false);
     });
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
@@ -4510,7 +4526,12 @@ export class PaintedMount {
 
   /** The trees to fell, each waiting for the copy of its own drawing and of its stump (tree-copies.ts); gives their images. */
   private lineUpTrees(): Set<Phaser.GameObjects.GameObject> {
+    this.dropTreeCopy();
+    this.bark?.releaseSources(() => false);
+    this.treeColumns.clear();
+    this.felledAt = -Infinity;
     this.trees.clear();
+    this.treeByImage.clear();
     this.uncoloured.clear();
     this.stumps.clear();
     const images = new Set<Phaser.GameObjects.GameObject>();
@@ -4524,6 +4545,12 @@ export class PaintedMount {
       const tree: Tree = { id, img, x: img.x, y: img.y, box: { l: b.left, t: b.top, r: b.right, b: b.bottom }, grown: drawing, ref: drawing, stump: emptyOf(r, drawing) };
       images.add(img);
       this.trees.set(id, tree);
+      this.treeByImage.set(img, tree);
+      for (let col = Math.floor(tree.box.l / SOON); col <= Math.floor(tree.box.r / SOON); col++) {
+        let trees = this.treeColumns.get(col);
+        if (!trees) this.treeColumns.set(col, (trees = []));
+        trees.push(tree);
+      }
       if (this.bark.had(drawing, img.x, img.y) !== drawing) this.uncoloured.add(tree);
       if (tree.stump) this.stumps.add(tree);
     }
@@ -4561,65 +4588,178 @@ export class PaintedMount {
     this.treeTurned = false;
   }
 
-  /** The copy of the drawing a tree wears now. */
-  private copyTree(t: Tree, why: 'load' | 'beat' | 'need'): void {
-    const bark = this.bark;
+  private showTree(t: Tree, key: string): void {
     this.uncoloured.delete(t);
-    if (!bark) return;
-    bark.why = why;
-    // the picture on the tree may be the state's before (a tree at work keeps its look): then only the copy is made, and the next look at the nodes puts it on
-    if (t.img.active && t.img.texture.key === t.ref) bark.dress(t.img);
-    else bark.skin(t.ref, t.x, t.y);
-    bark.why = 'other';
+    if (!t.img.active || t.img.texture.key !== t.ref || key === t.ref) return;
+    const { scaleX, scaleY, originX, originY } = t.img;
+    t.img.setTexture(key).setOrigin(originX, originY).setScale(scaleX, scaleY);
   }
 
-  /** One of the copies a tree's stump needs: its colours, then its seat on stone. False when there is none to make now. */
-  private copyStump(t: Tree): boolean {
-    const bark = this.bark;
-    const done = (): false => {
-      this.stumps.delete(t);
-      return false;
-    };
-    if (!bark || !t.stump) return done();
-    const key = bark.had(t.stump, t.x, t.y);
-    bark.why = 'beat';
+  /** Load keeps the existing whole-copy path. */
+  private copyTree(t: Tree, why: 'load'): void {
+    const bark = this.bark!;
+    bark.why = why;
     try {
-      // a drawing that gives no copy keeps the kit's own colours and is not asked again
-      if (key === undefined) return bark.skin(t.stump, t.x, t.y) !== t.stump || done();
-      const stone = this.onStone(t.x, t.y);
-      if (stone === undefined) return false; // the ground there has not come: asked again
-      if (!stone || this.seated.has(`stone:${key}`)) return done();
-      return this.stoneSkin(key, t.x, t.y) !== undefined || done();
+      const copy = bark.copyOf(t.ref, t.x, t.y);
+      if (copy && this.treeCopy?.key === copy.nk) this.advanceTreeCopy(this.treeCopy, true, why);
+      this.showTree(t, bark.skin(t.ref, t.x, t.y));
     } finally {
       bark.why = 'other';
     }
   }
 
-  /** One frame of the line of copies (tree-copies.ts), after the seats' beat: `worked` says that one made a picture in this frame, and the line makes none beside it. */
-  private stepTrees(worked: boolean): void {
-    // frames pass while the world is built, and nothing of it is shown yet: the load gives the first trees theirs (firstTrees)
-    if (this.world.built === false || worked || (this.uncoloured.size === 0 && this.stumps.size === 0)) return;
-    const w = this.world;
-    const now = w.time.now;
-    const beat = now - this.copyAt >= COPY_BEAT_MS;
-    const felling = w.felling?.();
-    if (!beat && this.uncoloured.size === 0 && felling === undefined) return;
-    const v = w.cameras.main.worldView;
-    const at = this.herSpot();
-    // a stump that waits only for its ground does not hold the ones behind it
-    let stumps = this.stumps;
+  private treePresent(t: Tree): boolean {
+    return t.img.active && this.world.nodes?.get(t.id) === t.img && this.trees.get(t.id) === t;
+  }
+
+  private dropTreeCopy(): void {
+    const job = this.treeCopy;
+    this.treeCopy = undefined;
+    job?.slice.drop();
+  }
+
+  private releaseTreeSources(): void {
+    this.bark?.releaseSources((key) => {
+      for (const t of this.uncoloured) if (t.ref === key && this.treePresent(t)) return true;
+      for (const t of this.stumps) if (t.stump === key && this.treePresent(t)) return true;
+      return false;
+    });
+  }
+
+  /** A spatial lookup on ordinary frames. The whole waiting line is only read on the beat. */
+  private *nearTrees(view: Sides, waiting = this.uncoloured): Generator<Tree> {
+    if (waiting.size === 0) return;
+    const left = Math.floor((view.l - SOON) / SOON);
+    const right = Math.floor((view.r + SOON) / SOON);
+    for (let col = left; col <= right; col++) {
+      for (const t of this.treeColumns.get(col) ?? []) {
+        if (col !== Math.max(left, Math.floor(t.box.l / SOON)) || !waiting.has(t)) continue;
+        if (this.treePresent(t)) yield t;
+        else waiting.delete(t);
+      }
+    }
+  }
+
+  private *readyStumps(waiting: Iterable<Tree>): Generator<Tree> {
+    for (const t of waiting) {
+      if (!this.treePresent(t)) this.stumps.delete(t);
+      else if (this.bark!.had(t.stump!, t.x, t.y) === undefined || this.onStone(t.x, t.y) !== undefined) yield t;
+    }
+  }
+
+  private treeJob(t: Tree, stump: boolean): TreeCopy | undefined {
+    const bark = this.bark!;
+    const ref = stump ? t.stump! : t.ref;
+    const had = bark.had(ref, t.x, t.y);
+    const copy = had === undefined ? bark.copyOf(ref, t.x, t.y) : undefined;
+    if (copy) return { t, ref, stump, key: copy.nk, ms: 0, slice: new CopySlice(bark.make(copy, this.copyNormal())) };
+    if (!stump) {
+      this.showTree(t, had ?? ref);
+      return undefined;
+    }
+    const onStone = this.onStone(t.x, t.y);
+    if (onStone === undefined) return undefined;
+    const key = `stone:${had}`;
+    if (onStone && this.canSeat(had!) && !this.seated.has(key)) {
+      return this.stoneJob(t, had!, true);
+    }
+    this.stumps.delete(t);
+    return undefined;
+  }
+
+  private stoneJob(t: Tree, plain: string, stump: boolean): TreeCopy {
+    return { t, ref: plain, stump, key: `stone:${plain}`, ms: 0, slice: new CopySlice(this.stoneCopy(plain, this.copyNormal())) };
+  }
+
+  private copyNormal(): (key: string, immediate: boolean) => boolean {
+    let since: number | undefined;
+    return (key, immediate) => {
+      const now = this.world.time.now;
+      since ??= now;
+      return this.world.treeNormal?.(key, immediate, now - since) ?? true;
+    };
+  }
+
+  private startTreeCopy(job: TreeCopy): void {
+    this.treeCopy = job;
+    this.world.queueTreeNormal?.(job.ref);
+    this.advanceTreeCopy(job, false, 'beat');
+  }
+
+  private advanceTreeCopy(job: TreeCopy, immediate: boolean, why: Why): void {
+    const bark = this.bark!;
+    const t0 = performance.now();
+    const step = job.slice.step(immediate);
+    const ms = performance.now() - t0;
+    job.ms += ms;
+    bark.spent += ms;
+    bark.counts.slice(why, job.key, ms);
+    if (!step.done) return;
+    if (this.treeCopy === job) this.treeCopy = undefined;
+    if (step.value === job.key) {
+      bark.made++;
+      bark.counts.finish(why, job.ms);
+    }
+    if (job.key.startsWith('stone:')) {
+      if (job.stump) this.stumps.delete(job.t);
+    } else if (!job.stump) this.showTree(job.t, step.value);
+    this.releaseTreeSources();
+  }
+
+  /** An urgent lookup can finish a matching in-flight job, even for another tree of the same kind and tone. */
+  private needTree(t: Tree, stump: boolean): void {
     for (;;) {
-      const next = nextCopy({ standing: this.uncoloured, stumps, felling, view: { l: v.x, t: v.y, r: v.right, b: v.bottom }, x: at.x, y: at.y, beat });
-      if (!next) break;
-      if (!next.stump) {
-        this.copyTree(next.of, next.need ? 'need' : 'beat');
+      const job = this.treeJob(t, stump);
+      if (!job) break;
+      const pending = this.treeCopy;
+      this.advanceTreeCopy(pending?.key === job.key ? pending : job, true, 'need');
+      if (job.key.startsWith('stone:')) {
+        this.stumps.delete(t);
         break;
       }
-      if (this.copyStump(next.of)) break;
-      if (stumps === this.stumps) stumps = new Set(this.stumps);
-      stumps.delete(next.of);
+      if (!stump) {
+        this.showTree(t, this.bark!.had(t.ref, t.x, t.y) ?? t.ref);
+        break;
+      }
     }
+  }
+
+  /** A stump is ready before the axe clip runs. Any missing copy is urgent. */
+  readyStump(id: string): void {
+    const t = this.trees.get(id);
+    if (t && t.stump && this.stumps.has(t)) this.needTree(t, true);
+  }
+
+  private stepTrees(paused: boolean): void {
+    if (this.uncoloured.size === 0 && this.stumps.size === 0 && !this.treeCopy) {
+      if (!paused) this.stepSeats();
+      return;
+    }
+    const w = this.world;
+    const v = w.cameras.main.worldView;
+    const view = { l: v.x, t: v.y, r: v.right, b: v.bottom };
+    const at = this.herSpot();
+    const now = w.time.now;
+    const beat = !paused && now - this.copyAt >= COPY_BEAT_MS;
+    const nearest = nextCopy({ standing: this.uncoloured, nearby: this.nearTrees(view), stumps: [], view, x: at.x, y: at.y, beat: false });
+    if (nearest?.need) return this.needTree(nearest.of, false);
+    if (paused || this.stepSeats()) return;
+    if (this.treeCopy) return this.advanceTreeCopy(this.treeCopy, false, 'beat');
     if (beat) this.copyAt = now;
+    let job = nearest && this.treeJob(nearest.of, false);
+    if (!job && beat) {
+      const nearby = nearestTree(this.readyStumps(this.nearTrees(view, this.stumps)), at.x, at.y);
+      if (nearby) job = this.treeJob(nearby, true);
+      if (!job) {
+        const next = nextCopy({ standing: this.uncoloured, nearby: [], stumps: this.readyStumps(this.stumps), view, x: at.x, y: at.y, beat });
+        if (next && this.treePresent(next.of)) job = this.treeJob(next.of, next.stump);
+        else if (next) {
+          this.uncoloured.delete(next.of);
+          this.stumps.delete(next.of);
+        }
+      }
+    }
+    if (job) this.startTreeCopy(job);
   }
 
   /** Where she stands, or before a game where a new one wakes her (world units). */
@@ -4636,11 +4776,20 @@ export class PaintedMount {
   nodeSkin(id: string, ref: string, x: number, y: number): string {
     const t = this.trees.get(id);
     if (!t || !this.bark) return this.skinOf(ref, x, y);
-    if (t.ref !== ref) {
+    const turned = t.ref !== ref;
+    if (turned) {
+      const dropped = this.treeCopy?.t === t && !(ref === t.stump && this.treeCopy.stump);
+      if (dropped) this.dropTreeCopy();
+      if (ref === t.stump) {
+        this.felledAt = this.world.time.now;
+        this.turnedStumps.push(t);
+      }
       t.ref = ref;
       this.uncoloured.delete(t);
+      if (dropped) this.releaseTreeSources();
       this.treeTurned = true;
     }
+    if (ref === t.stump && turned) this.readyStump(id);
     const key = this.bark.had(ref, x, y);
     if (key !== undefined) return (this.onStone(x, y) === true && this.seated.get(`stone:${key}`)?.key) || key;
     const v = this.world.cameras.main.worldView;
@@ -4661,6 +4810,15 @@ export class PaintedMount {
     for (const o of this.kitTrees) {
       if (!o.active || !seatsOnStone(familyOf(this.bundle, o.texture.key))) continue;
       if (this.bark && this.bark.had(o.texture.key, o.x, o.y) === undefined) continue; // its colours come first
+      const t = this.treeByImage.get(o);
+      const plain = o.texture.key;
+      if (!now && t && this.canSeat(plain) && this.onStone(o.x, o.y) === true && !plain.startsWith('stone:') && !this.seated.has(`stone:${plain}`)) {
+        if (mayBake && !this.treeCopy) {
+          this.startTreeCopy(this.stoneJob(t, plain, t.ref === t.stump));
+          mayBake = false;
+        }
+        continue;
+      }
       if (this.seatOnStone(o, mayBake)) mayBake = false;
     }
     return carried || !mayBake;
@@ -4668,29 +4826,54 @@ export class PaintedMount {
 
   /** One frame of the kit's trees. The frame in which one is felled carries the fall and the stump's turn: no picture is made in it. */
   private stepKitTrees(): void {
-    if (this.treeTurned) {
+    if (this.world.built === false) return;
+    const job = this.treeCopy;
+    if (job && (!this.treePresent(job.t) || app.painted !== this)) {
+      this.dropTreeCopy();
+      this.releaseTreeSources();
+    }
+    if (this.turnedStumps.length > 0) {
+      if (app.painted === this) {
+        for (const t of this.turnedStumps) {
+          if (t.ref === t.stump && this.treePresent(t)) this.seatOnStone(t.img, false);
+        }
+      }
+      this.turnedStumps.length = 0;
+    }
+    if (app.painted !== this || this.treeTurned) {
       this.treeTurned = false;
       return;
     }
-    this.stepTrees(this.stepSeats());
+    const paused = copyPaused(this.world.time.now, this.world.felling?.() !== undefined, this.felledAt);
+    this.stepTrees(paused);
   }
 
-  /**
-   * A kit tree that stands on stone is seated (owner 07.12: "the trees on the stone look pasted on"): the lowest px of its own roots fade into the paving and the grass's seat shade lies under the
-   * root flare. The faded drawing is a copy under a key of its own, as the bark's recolour is; no px is drawn. This gives the key, and where the shade may fall, or undefined off the stone.
-   */
+  private canSeat(key: string): boolean {
+    return !this.hold.has('noseat') && seatsOnStone(familyOf(this.bundle, key));
+  }
+
   private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
-    if (this.hold.has('noseat') || !seatsOnStone(familyOf(this.bundle, key))) return undefined;
-    if (this.onStone(x, y) !== true) return undefined;
+    if (!this.canSeat(key) || this.onStone(x, y) !== true) return undefined;
     const plain = key.replace(/^stone:/, '');
     const nk = `stone:${plain}`;
     const had = this.seated.get(nk);
     if (had) return had;
+    if (this.treeCopy?.key === nk) return undefined;
     const t0 = performance.now();
+    new CopySlice(this.stoneCopy(plain)).step(true);
+    const made = this.seated.get(nk);
+    if (made) this.bark?.count(nk, performance.now() - t0);
+    return made;
+  }
+
+  /** The root fade uses the same pixels and band as the whole-copy path. */
+  private *stoneCopy(plain: string, normal?: (key: string, immediate: boolean) => boolean): Generator<void | 'frame', string, boolean> {
+    const nk = `stone:${plain}`;
+    if (this.seated.has(nk)) return nk;
     const textures = this.world.textures;
     const frame = textures.get(plain).get('__BASE');
     const img = frame?.source.image as CanvasImageSource | undefined;
-    if (!img || frame.cutX !== 0 || frame.cutY !== 0) return undefined;
+    if (!img || frame.cutX !== 0 || frame.cutY !== 0) return plain;
     const w = frame.cutWidth;
     const h = frame.cutHeight;
     const c = document.createElement('canvas');
@@ -4699,19 +4882,33 @@ export class PaintedMount {
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(img, 0, 0);
     const rgba = ctx.getImageData(0, 0, w, h).data;
+    yield 'frame';
     const alpha = new Uint8Array(w * h);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+    for (let i = 0; i < alpha.length; i++) {
+      if (i % (4 * w) === 0) yield;
+      alpha[i] = rgba[i * 4 + 3]!;
+    }
     const band = rootBand(alpha, w, h);
-    if (!band) return undefined;
+    if (!band) return plain;
     const { data, faded } = fadeBase(rgba, w, h, band);
+    for (const i of faded) alpha[i] = data[i * 4 + 3]!;
+    yield 'frame';
     ctx.putImageData(new ImageData(data, w, h), 0, 0);
-    textures.addCanvas(nk, c)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    const sprites = this.bundle.sprites as Record<string, unknown>;
-    if (sprites[plain] && !sprites[nk]) sprites[nk] = sprites[plain];
-    const made = { key: nk, from: band.top, open: faded };
-    this.seated.set(nk, made);
-    this.bark?.count(nk, performance.now() - t0);
-    return made;
+    yield 'frame';
+    if (!textures.addImage(nk, c as unknown as HTMLImageElement)) return plain;
+    keepAlpha(c, { w, h, alpha }, true);
+    let complete = false;
+    try {
+      let immediate = yield 'frame';
+      while (normal && !normal(nk, immediate)) immediate = yield 'frame';
+      const sprites = this.bundle.sprites as Record<string, unknown>;
+      if (sprites[plain] && !sprites[nk]) sprites[nk] = sprites[plain];
+      this.seated.set(nk, { key: nk, from: band.top, open: faded });
+      complete = true;
+      return nk;
+    } finally {
+      if (!complete) textures.remove(nk);
+    }
   }
 
   /** Whether the painting is stone under a trunk's foot (world units), undefined while the ground there has not come; read from the ground plate once a place: the map's own ground chars call painted grass ruin floor. */
@@ -4748,9 +4945,10 @@ export class PaintedMount {
   private seatOnEarth(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, mayBake: boolean): boolean {
     if (this.hold.has('noseat') || this.hold.has('noearthseat') || !this.blades || !seatsOnEarth(familyOf(this.bundle, o.texture.key))) return false;
     if (this.onStone(o.x, o.y) !== false) return false;
-    const key = o.texture.key;
+    const key = o.texture.key.replace(/^bark\d+:/, '');
     let from = this.rootTop.get(key);
     if (from === undefined) {
+      if (!mayBake) return false;
       const m = this.blades.maskOf(o.frame);
       from = (m && rootBand(m.d, m.w, m.h)?.top) ?? -1;
       this.rootTop.set(key, from);
@@ -7449,11 +7647,16 @@ export class PaintedMount {
   private seatsAt = 0;
   /** the trees to fell, by instance id; those whose drawing has no copy yet, and those whose stump has not all of its own */
   private readonly trees = new Map<string, Tree>();
+  private readonly treeByImage = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Tree>();
+  private readonly treeColumns = new Map<number, Tree[]>();
+  private treeCopy: TreeCopy | undefined;
+  private felledAt = -Infinity;
   private readonly uncoloured = new Set<Tree>();
   private readonly stumps = new Set<Tree>();
   private copyAt = 0;
   /** a tree changed its drawing in this frame */
   private treeTurned = false;
+  private readonly turnedStumps: Tree[] = [];
   /** the stone-seated copies made so far, by key */
   private readonly seated = new Map<string, { key: string; from: number; open: number[] }>();
 
