@@ -43,6 +43,7 @@ export class WindTexture {
   }
 
   destroy(): void {
-    this.texture.destroy();
+    // through the renderer, so its list of textures to make again after a lost context forgets this one too
+    this.renderer.deleteTexture(this.texture);
   }
 }

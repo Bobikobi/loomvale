@@ -102,11 +102,38 @@ it('keeps regional turns continuous through the circle and a rising storm far fr
     out.strength = .5 + 2 * f;
     out.direction = f * 2 * Math.PI / 3;
   });
+  // the wind's side thrown over between two frames, as a turn blended through the wrong half of the circle would
+  const thrown = run(600, (t, out) => {
+    out.strength = 2.5;
+    out.direction = t < 305 ? 0 : Math.PI;
+  });
+  // each run meets gusts of its own, so its one largest step differs a little from the steady wind's: a fifth is room for that, and a thrown side passes it many times over
+  const ROOM = 1.2;
   for (const [i, value] of circle.entries()) {
-    const envelope = Math.max(...steady.map(s => s[i]!));
-    expect.soft(value, `turn projection ${i}`).toBeLessThanOrEqual(envelope + .001);
-    expect.soft(storm[i]!, `storm projection ${i}`).toBeLessThanOrEqual(envelope + .001);
+    const envelope = Math.max(...steady.map(s => s[i]!)) * ROOM;
+    expect.soft(value, `turn projection ${i}`).toBeLessThanOrEqual(envelope);
+    expect.soft(storm[i]!, `storm projection ${i}`).toBeLessThanOrEqual(envelope);
+    if (i === 3 || i === 5) expect.soft(thrown[i]!, `a thrown side, projection ${i}`).toBeGreaterThan(3 * envelope);
   }
+});
+
+it('opens an old save by counting a day of weather at most', () => {
+  let reads = 0;
+  const source: WindWeatherAt = (_t, out) => {
+    reads++;
+    Object.assign(out, { strength: 1, direction: 0, gustiness: .3 });
+  };
+  const travel = new WindDrift();
+  const weather = { strength: 1, direction: 0, gustiness: .3 };
+  travel.at(100 * 1200 + 700.5, weather, source);
+  expect(reads).toBeLessThanOrEqual(1201);
+  const at = travel.x;
+  // a frame later it has gone a little further; a week away begins again and counts no more than a day
+  travel.at(100 * 1200 + 700.6, weather, source);
+  expect(travel.x - at).toBeCloseTo(travel.x / 7006, 3);
+  reads = 0;
+  travel.at(107 * 1200 + 30, weather, source);
+  expect(reads).toBeLessThanOrEqual(1201);
 });
 
 it('keeps the old fixed direction out of the valley runtime', () => {
