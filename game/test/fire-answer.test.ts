@@ -444,6 +444,18 @@ describe('the scene’s fire response', () => {
       .toEqual(offsets.map((offset: number) => [at.bottom, at.bottom - offset]));
   });
 
+  it('fills the supplied painted air list without changing the default snapshots', () => {
+    const { world } = scene();
+    const sources: AirSource[] = [];
+    const snapshot: AirSource[] = world.airSources();
+    expect(world.airSources(sources)).toBe(sources);
+    expect(sources).toEqual(snapshot);
+    world.fires.clear();
+    expect(world.airSources(sources)).toBe(sources);
+    expect(sources).toHaveLength(0);
+    expect(snapshot).toHaveLength(3);
+  });
+
   it('updates the painted fire particle caps when the graphics preset changes', () => {
     RICH.motionFull = true;
     const { world } = scene();

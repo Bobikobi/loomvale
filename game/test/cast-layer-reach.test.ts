@@ -42,7 +42,7 @@ function layer(casters: Caster[], pooled: Set<unknown> = new Set(), withNight = 
     areaRect: area,
     counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0 },
     verify: false,
-    fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
+    fit: { caster: undefined, frame: undefined, box: new Float64Array(5) },
     night: withNight ? night : undefined,
     pooled: (img: unknown) => pooled.has(img),
     paint: () => undefined,
@@ -57,6 +57,24 @@ function caster(x: number, y: number, extra: Partial<Caster> = {}): Caster {
 }
 
 describe('the night sun is looked up only for a caster that can matter', () => {
+  it('borrows one fit for the last successful reach, including fractional feet', () => {
+    const first = caster(100, 100, { share: 0.5, rise: 1.25 });
+    const second = caster(200, 200, { restAt: [205.5, 210.5] });
+    const { l } = layer([]);
+    const reach = l as unknown as {
+      reaches(c: Caster, img: Caster['image'], area: object): boolean;
+      fit: { caster: Caster; box: Float64Array };
+    };
+    const area = { x: 0, y: 0, right: 400, bottom: 300 };
+    expect(reach.reaches(first, first.image, area)).toBe(true);
+    const fit = reach.fit.box;
+    expect(Array.from(fit)).toEqual([2, 8, 8, 96, 98.75]);
+    expect(reach.reaches(second, second.image, area)).toBe(true);
+    expect(reach.fit.box).toBe(fit);
+    expect(reach.fit.caster).toBe(second);
+    expect(Array.from(fit)).toEqual([1, 16, 16, 197.5, 210.5]);
+  });
+
   it('passes a plain caster outside the canvas over before its sun', () => {
     const far = caster(5000, 5000);
     const { l, night } = layer([far]);
@@ -70,7 +88,7 @@ describe('the night sun is looked up only for a caster that can matter', () => {
     const { l } = layer([c]);
     l.verify = true;
     l.update(0);
-    expect((l as unknown as { fit: { feet: number } }).fit.feet).toBe(98.5);
+    expect((l as unknown as { fit: { box: Float64Array } }).fit.box[4]).toBe(98.5);
     expect(l.counters).toMatchObject({ reachChecked: 1, reachWrong: 0 });
   });
 
