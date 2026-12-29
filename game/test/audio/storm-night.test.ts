@@ -82,6 +82,14 @@ describe('a pouring rain', () => {
     expect(said(hush.look(night(LOOK), POUR_FROM))).toEqual({ frogs: false, crickets: true, owl: true });
   });
 
+  test('the birds of the day are silent from just before the first drop until the pour lets up', () => {
+    const hush = new NightHush();
+    expect(hush.look(night(0), 0).birds).toBe(false);
+    expect(hush.look({ ...night(LOOK), hush: 1 }, 0).birds).toBe(true);
+    expect(hush.look(night(2 * LOOK), POUR_FROM).birds).toBe(true);
+    expect(hush.look(night(3 * LOOK), POUR_UNDER - 0.01).birds).toBe(false);
+  });
+
   test('a rain that wavers about the mark does not switch them on and off', () => {
     const hush = new NightHush();
     hush.look(night(0), POUR_FROM);

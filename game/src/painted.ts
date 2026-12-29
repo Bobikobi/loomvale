@@ -1021,7 +1021,9 @@ export class PaintedMount {
     return this.at((x - this.x0 * T) * ART, (y - this.y0 * T) * ART, out);
   }
 
+  /** How hard it blows on the player. With the drawn wind held (reduced motion) the weather's own strength: the sound of a gale stays. */
   gustAtPlayer(): number {
+    if (!RICH.motion || this.hold.has('wind')) return this.windWeather.strength;
     const { x, y } = this.world.body;
     return this.at(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, this.windSample).strength;
   }

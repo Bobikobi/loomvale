@@ -463,7 +463,10 @@ vec2 windAt(vec2 artPx) {
              mix(windTexel(i + vec2(0, 1)), windTexel(i + vec2(1)), f.x), f.y);
 }`;
 
-/** Integral of the regional weather on the world clock, in ground figure heights.
+/** Seconds of past weather a drift counts at most when it begins: a game day. An old save opens as fast as a new one. */
+const CATCH_UP = 1200;
+
+/** Integral of the regional weather on the world clock, in ground figure heights. It begins at the last whole `CATCH_UP`; a game that goes on keeps its own count past the next one.
  * Whole seconds are cached. The fractional part uses the same segment whichever frame asks.
  */
 export class WindDrift {
@@ -499,11 +502,12 @@ export class WindDrift {
       this.breath = this.tuning.breath * time;
       return;
     }
-    if (this.source !== source || this.revision !== revision || end < this.tick) {
+    if (this.source !== source || this.revision !== revision || end < this.tick || end - this.tick > CATCH_UP) {
       this.source = source;
       this.revision = revision;
-      this.tick = this.baseX = this.baseY = this.baseBreath = 0;
-      this.velocity(0, current, source);
+      this.tick = Math.floor(end / CATCH_UP) * CATCH_UP;
+      this.baseX = this.baseY = this.baseBreath = 0;
+      this.velocity(this.tick, current, source);
     }
     while (this.tick < end) {
       this.baseX += this.vx;

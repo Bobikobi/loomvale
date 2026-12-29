@@ -102,7 +102,7 @@ export class NightHush {
   }
 
   /** `rain`: as it is answered (air.ts `rainAnswer`). `wolf` holds them all; the others say which voice is silent. */
-  look(frame: NatureFrame, rain = 0): { frogs: boolean; crickets: boolean; owl: boolean; wolf: boolean } {
+  look(frame: NatureFrame, rain = 0): { frogs: boolean; crickets: boolean; owl: boolean; wolf: boolean; birds: boolean } {
     const { at, tick } = frame;
     const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
     this.at = at;
@@ -122,6 +122,8 @@ export class NightHush {
       crickets: wolf || silent || weatherHush || frogsFirst || this.pouring,
       owl: wolf || silent || weatherHush || daring || this.pouring,
       wolf,
+      // by day: from just before the first drop until the pour lets up
+      birds: weatherHush || this.pouring,
     };
   }
 }

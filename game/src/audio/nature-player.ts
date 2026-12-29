@@ -64,7 +64,7 @@ export class NaturePlayer {
   /** the frogs, which a step beside the water silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
-  private hushed = { frogs: false, crickets: false, owl: false, wolf: false };
+  private hushed = { frogs: false, crickets: false, owl: false, wolf: false, birds: false };
   /** the way the rain takes into the mix, and into a house: it gives way under a near blow (thunder.ts) */
   readonly rainWay: GainNode;
   private readonly thunder: GainNode;
@@ -165,7 +165,7 @@ export class NaturePlayer {
     this.active = false;
     this.previous = undefined;
     this.hush.reset();
-    this.setHush({ frogs: false, crickets: false, owl: false, wolf: false });
+    this.setHush({ frogs: false, crickets: false, owl: false, wolf: false, birds: false });
     this.clearSchedule();
     this.glide(this.outdoors.gain, 0);
     this.loop('insects', 0, 0);
@@ -183,7 +183,7 @@ export class NaturePlayer {
   private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
     const bird = birdSchedule(frame.minute, frame.sunrise, rain);
-    const hush = (frame.hush ?? 0) >= 0.5;
+    const hush = this.hushed.birds;
     if (hush !== this.birdsRest) {
       this.birdsRest = hush;
       this.hushVoice(this.birdVoice, hush);
