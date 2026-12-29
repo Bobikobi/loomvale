@@ -170,14 +170,15 @@ async function main(): Promise<number> {
     const asked = new Set(log.filter((l) => l.path.startsWith(`/painted/${scene.id}/`)).map((l) => l.path.slice(`/painted/${scene.id}/`.length)));
     // the river's layers only for a land with a river course: a still-water land reads the bed alone and not the five river layers (V5b, painted.ts RIVER_LAYERS)
     const river = (scene as { river?: { sLength?: number } }).river?.sLength ? ['water.png', 'water-lut.png'] : [];
-    const need = ['scene.json', 'water.json', 'figures/lynx.json', 'ground.png', 'walls.png', 'objects.png', ...river, 'figures/slim_jog_down.png', 'figures/lynx-idle-down.png'];
+    const need = ['scene.json', 'water.json', 'ground.png', 'walls.png', 'objects.png', ...river];
     const unread = need.filter((f) => !asked.has(f));
+    const retired = [...asked].filter((f) => f.startsWith('figures/'));
     const same = painted.w === scene.width && painted.h === scene.height && painted.objects === scene.objects.length && painted.cols === scene.cols && painted.rows === scene.rows && painted.id === scene.id;
     const errs = page.errors.filter((e) => !/favicon/.test(e));
-    const ok5 = missing.length === 0 && unread.length === 0 && same && errs.length === 0;
+    const ok5 = missing.length === 0 && unread.length === 0 && retired.length === 0 && same && errs.length === 0;
     if (!done(ok5, 'the mount loads the exporter\'s folder: every file served, the size, cells and pieces as written, no page error',
       ok5 ? `${scene.id}: ${scene.width}x${scene.height}, ${scene.objects.length} pieces, ${asked.size} files read, 0 not found, 0 page errors`
-        : `not found ${JSON.stringify(missing.slice(0, 3))}; never read ${JSON.stringify(unread)}; scene as loaded ${JSON.stringify(painted)} against the folder's ${scene.width}x${scene.height}/${scene.objects.length}; page errors ${JSON.stringify(errs.slice(0, 2))}`)) return 0;
+        : `not found ${JSON.stringify(missing.slice(0, 3))}; never read ${JSON.stringify(unread)}; retired files read ${JSON.stringify(retired)}; scene as loaded ${JSON.stringify(painted)} against the folder's ${scene.width}x${scene.height}/${scene.objects.length}; page errors ${JSON.stringify(errs.slice(0, 2))}`)) return 0;
 
     // 6. a figure walks across the seam
     const feet = await page.eval<[number, number]>(`(() => { const b = window.__game.world.body; return [b.x, b.y]; })()`);
@@ -241,19 +242,17 @@ async function main(): Promise<number> {
     };
     const put = (c: [number, number]): string => `(() => { const p = window.__painted, w = window.__game.world; const to = [p.x0 + ${c[0]}, p.y0 + ${c[1]}]; for (const s of [w.session, window.__game.session].filter(Boolean)) { s.pos = [to[0], to[1]]; if (s.state?.player) s.state.player.at = [to[0], to[1]]; } w.placePlayer(to[0], to[1]); return 1; })()`;
     const held = (kind: string): string => `(() => { const q = new URLSearchParams(window.location.search); q.set('held', '${kind}'); history.replaceState(null, '', window.location.pathname + '?' + q.toString()); return 1; })()`;
-    // Hold both pose writers during K1 and K2 so returning to the same hour requests the same shadow texture.
-    const fixedKey = 'painted:figure_idle_down';
-    await page.eval(`(() => {
+    // Pin the live player's pose during K1 and K2 so the shadow reads the same texture each time.
+    const pose = await page.eval<{ key: string; frame: string; flip: boolean }>(`(() => {
       const w = window.__game.world;
-      window.__painted.stepFigure = () => {};
       w.showPlayer = () => {};
-      w.player.setTexture(${JSON.stringify(fixedKey)}, 0).setFlipX(false);
       window.__clock = 5000;
-      return 1;
+      return { key: w.player.texture.key, frame: String(w.player.frame.name), flip: w.player.flipX };
     })()`);
     const fixedPose = () => page.eval<boolean>(`(() => {
       const p = window.__game.world.player;
-      return p.texture.key === ${JSON.stringify(fixedKey)} && String(p.frame.name) === '0' && !p.flipX;
+      const held = ${JSON.stringify(pose)};
+      return p.texture.key === held.key && String(p.frame.name) === held.frame && p.flipX === held.flip;
     })()`);
     const errs0 = page.errors.filter((e) => !/favicon/.test(e)).length;
     const fails: string[] = [];
@@ -270,7 +269,7 @@ async function main(): Promise<number> {
           const bad = page.errors.filter((e) => !/favicon/.test(e)).length - errs0;
           const pinned = await fixedPose();
           if (!ok || bad > 0 || !pinned) {
-            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}${pinned ? '' : ', injected pose changed'}`);
+            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}${pinned ? '' : ', pinned pose changed'}`);
             return;
           }
         }
@@ -282,7 +281,7 @@ async function main(): Promise<number> {
     // K3: the clock goes through dusk and through dawn three minutes a frame, her lantern lit, while she walks between two cells on the held key
     await page.eval(held('lantern'));
     await page.eval(`window.__testlights = []`);
-    await page.eval(`(() => { delete window.__painted.stepFigure; delete window.__game.world.showPlayer; return 1; })()`);
+    await page.eval(`(() => { delete window.__game.world.showPlayer; return 1; })()`);
     const sweeps: string[] = [];
     for (const [from, to, label] of [[960, 1320, 'dusk 16:00 to 22:00'], [180, 540, 'dawn 03:00 to 09:00']] as const) {
       await page.eval(`window.__painted.setMinuteFirstDay(${from})`);
