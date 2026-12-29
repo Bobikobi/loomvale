@@ -57,6 +57,7 @@ function fakeScene() {
   });
   return {
     bush, roe, pending, reads,
+    asks: mount.actorAsks as WeakMap<object, { ids: number[] }>,
     step: () => (mount as unknown as { stepStrips(): void }).stepStrips(),
     asked: (o: ReturnType<typeof sprite>) => { list.splice(0, list.length, o); (mount as unknown as { stepStrips(): void }).stepStrips(); return mount.stripWant.size; },
     queued: () => mount.boxQueue.map((tex: { key: string }) => tex.key),
@@ -66,6 +67,22 @@ function fakeScene() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('painted strips sheet readback', () => {
+  it('keeps each moved actor’s strip record and fills only its own IDs', () => {
+    const { bush, roe, step, asks } = fakeScene();
+    step();
+    const first = asks.get(roe)!;
+    const second = asks.get(bush)!;
+    expect(first.ids).toEqual([0]);
+    expect(second.ids).toEqual([]);
+    bush.x = 50;
+    roe.x = 90;
+    step();
+    expect(asks.get(bush)).toBe(second);
+    expect(asks.get(roe)).toBe(first);
+    expect(first.ids).toEqual([]);
+    expect(second.ids).toEqual([0]);
+  });
+
   it('reads the figure immediately and queues each sheet requested by a strip once', () => {
     const { pending, reads, step, queued } = fakeScene();
     step();

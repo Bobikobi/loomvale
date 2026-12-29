@@ -78,7 +78,7 @@ function shadows(view = VIEW, { all = false, h = H } = {}) {
     scene: { add, textures, cameras: { main: cam, cameras: [cam] } }, casters: [caster], sun: SUN_TODAY, density: DENSITY, densityOf: () => DENSITY, flat: false, multiply: { tint: 0xffffff, blur: 1.8 },
     planes: { under: plane(), standing: plane() }, shadows: new Map(), masks: new Map(), shadowsSun: '', owns: new Map(), ownTex: new Map(), bodies: new Map(), placedSet: new Set(), litSet: new Set(),
     draws: { under: [], standing: [] }, movedPlanes: { under: false, standing: false }, areaRect: area, ownMade: 0,
-    counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 }, verify: false, fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
+    counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 }, verify: false, fit: { caster: undefined, frame: undefined, box: new Float64Array(5) },
     smallBands: { paint: (_d: unknown, w: number, h: number) => new Float32Array(w * h).fill(1) },
     solidOf: (_s: unknown, f: { name: string }) => Uint8Array.from({ length: W * h }, (_, i) => (Math.floor(i / W) < h - 3 && Math.abs((i % W) - W / 2) < 4 + Number(f.name) ? 1 : 0)),
     paint() {},

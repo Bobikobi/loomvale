@@ -550,6 +550,7 @@ export const hasRim = (maps: { full?: boolean }, built: boolean | undefined): bo
 /** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
 const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
+const SINGLE_PLAIN = new Float64Array(2);
 /** A part of a piece under this many texels has its mean shade read from each of them. */
 const SMALL_PART = 400;
 /** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
@@ -670,11 +671,19 @@ function liftOf(top: number, wsum: number, ssum: number, high: number): number {
  * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..`high` (light.ts bodyHigh).
  */
 export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }, high = bodyHigh()): number {
-  return lightAt(r, k, r.x + (k % r.w), r.y + Math.floor(k / r.w), r.feet ? r.feet[k]! : r.foot, r.body ? r.body[k]! : -1, lights, levels, plain, high);
+  const plainLevels = plain && SINGLE_PLAIN;
+  const share = lightAt(r, k, r.x + (k % r.w), r.y + Math.floor(k / r.w), r.feet ? r.feet[k]! : r.foot, r.body ? r.body[k]! : -1, lights, levels, plainLevels, high);
+  if (plain && plainLevels) {
+    const top = plainLevels[0]!;
+    const share = plainLevels[1]!;
+    plain.top = top;
+    plain.share = share;
+  }
+  return share;
 }
 
 /** `lightCaster` for the texel `k` at column `sx`, row `sy` of the land, standing over the row `foot`; `own` its body of the piece (CasterRaster.body), -1 where the piece is one body. */
-function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: { top: number; share: number } | undefined, high: number): number {
+function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: Float64Array | undefined, high: number): number {
   reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
@@ -685,7 +694,8 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
   let ssum0 = 0;
   // a pixel on any lit window's glass or frame ring keeps the ground's light from every window of the house, its own and its neighbours' (the review of #1333)
   let rung = false;
-  for (const L of lights) {
+  for (let i = 0; i < lights.length; i++) {
+    const L = lights[i]!;
     if (L.own && L.base && Math.abs(sx + 0.5 - L.midx!) < L.half![0] + 1 && Math.abs(sy + 0.5 - L.mid!) < L.half![1] + 1) {
       rung = true;
       break;
@@ -710,7 +720,8 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
       const qb = Math.round(Math.sqrt(px * px + ground * ground) * 4);
       const below = qb < L.base.length ? L.base[qb]! : 0;
       const py = sy + 0.5 - L.fy!;
-      const [hw, hh] = L.half!;
+      const hw = L.half![0];
+      const hh = L.half![1];
       const side = Math.abs(sx + 0.5 - L.midx!);
       // the fade starts a row lower for every art px out from the frame, so the band beside the glass rounds off at its outer top corner (the manager, pair 2)
       const fade = Math.min(1, Math.max(0, (sy + 0.5 - L.top! - Math.max(0, side - hw - 1)) / Math.max(1, hh)));
@@ -740,12 +751,12 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
   }
   // baked ground lies in the pool as the ground beside it: the level, turned by nothing
   if (own === 0) {
-    if (plain) plain.top = plain.share = top0;
+    if (plain) plain[0] = plain[1] = top0;
     return top;
   }
   if (plain) {
-    plain.top = top0;
-    plain.share = liftOf(top0, wsum0, ssum0, high);
+    plain[0] = top0;
+    plain[1] = liftOf(top0, wsum0, ssum0, high);
   }
   return liftOf(top, wsum, ssum, high);
 }
@@ -915,23 +926,34 @@ export function poolLevelAt(x: number, y: number, lights: readonly { x: number; 
   return best;
 }
 
+export type ReachLight = { x: number; y: number; kind: PaintedLightKind };
+
+const maxReach = Object.fromEntries(Object.entries(PAINTED_LIGHTS).map(([kind, row]) =>
+  [kind, lightNow(row, FLAME_LEVELS).radius],
+)) as Record<PaintedLightKind, number>;
+
+/** Whether a light's widest pool touches these bounds. */
+export function bodyInReach(x: number, y: number, w: number, h: number, lights: readonly ReachLight[], art: number): boolean {
+  const right = x + w;
+  const bottom = y + h;
+  for (const l of lights) {
+    const R = maxReach[l.kind] / art;
+    const dx = Math.max(x - l.x, 0, l.x - right);
+    // The pool lies at the camera's slant (light.ts poolGroundDistance).
+    const dy = Math.max(y - l.y, 0, l.y - bottom) / SQUASH;
+    if (dx * dx + dy * dy < R * R) return true;
+  }
+  return false;
+}
+
 /**
  * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
  * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
  */
-export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights: readonly { x: number; y: number; kind: PaintedLightKind }[], art: number): B[] {
+export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights: readonly ReachLight[], art: number): B[] {
   const out: B[] = [];
   for (const b of bodies) {
-    for (const l of lights) {
-      const R = lightNow(PAINTED_LIGHTS[l.kind], FLAME_LEVELS).radius / art;
-      const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
-      // the pool lies at the camera's slant (light.ts poolGroundDistance): the ground's distance down counts 1 / SQUASH (the box's nearest row: never past what a pixel reads)
-      const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h)) / SQUASH;
-      if (dx * dx + dy * dy < R * R) {
-        out.push(b);
-        break;
-      }
-    }
+    if (bodyInReach(b.x, b.y, b.w, b.h, lights, art)) out.push(b);
   }
   return out.sort((p, q) => p.depth - q.depth);
 }
@@ -961,7 +983,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const sumTop = new Float64Array(nb);
   const sumShare = new Float64Array(nb);
   // the body's mean lift is held to the plain levels as develop's pool gives them, without a window's own light (lightCaster `plain`), so the window lifts only its own reach
-  const plain = { top: 0, share: 0 };
+  const plain = new Float64Array(2); // top, share
   const feet = r.feet;
   const body = r.body;
   for (let j = 0, k = 0; j < r.h; j++) {
@@ -972,8 +994,8 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
       for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
       share[k] = v;
       const b = own < 0 ? 0 : own;
-      sumTop[b]! += plain.top;
-      sumShare[b]! += plain.share;
+      sumTop[b]! += plain[0]!;
+      sumShare[b]! += plain[1]!;
     }
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did

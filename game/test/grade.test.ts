@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
 import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf, type GradedRow } from '../src/painted-table';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, secondary, waterBand, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
@@ -365,6 +365,25 @@ describe('the brightest channel through the grade, with no array made (the night
         }
       }
     }
+  });
+
+  test('reuses a graded RGB scratch across colours while standalone bands return independent colours', () => {
+    const g: GradeRow = { ...WARM, hue: [8, -5, 0], chroma: [1.2, 0.9, 1], water: [1, 14, 0.75, 197, 1] };
+    const a = [0.096, 0.278, 0.229] as const;
+    const b = [0.8, 0.3, 0.25] as const;
+    const top = gradeTopOf(g, 1);
+    const first = top(...a);
+    const turned = secondary(a, g.hue, g.chroma);
+    const water = waterBand(a, turned, g.water);
+    const firstTurn = turned.slice();
+    const firstWater = water.slice();
+    expect(top(...b)).toBeCloseTo(Math.max(...applyGrade(b, g, 1)), 9);
+    expect(top(...a)).toBe(first);
+    expect(first).toBeCloseTo(Math.max(...applyGrade(a, g, 1)), 9);
+    expect(secondary(b, g.hue, g.chroma)).not.toBe(turned);
+    expect(waterBand(b, b, g.water)).not.toBe(water);
+    expect(turned).toEqual(firstTurn);
+    expect(water).toEqual(firstWater);
   });
 
   test('below(x) is safe: no colour whose brightest channel is under it shows over x, for every evening row and a made one', () => {

@@ -437,7 +437,9 @@ export class CastLayer {
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
       // (hers are looked up at her place, as the night pool does: her ground is only where the shadow lies, so its direction does not turn as a gait starts or stops)
-      const [sunX, sunY] = (caster.suns ? undefined : caster.ground) ?? caster.restAt ?? [img.x, img.y];
+      const sunAt = (caster.suns ? undefined : caster.ground) ?? caster.restAt;
+      const sunX = sunAt ? sunAt[0] : img.x;
+      const sunY = sunAt ? sunAt[1] : img.y;
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -448,13 +450,21 @@ export class CastLayer {
         if (!this.pooledAlpha) continue;
         // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
         const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
-        if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+        if (added > nightAdded) {
+          nightAdd = sun.add;
+          nightAdded = added;
+        }
         nightAlpha = Math.max(nightAlpha, sun.alpha);
         continue;
       }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is (a caster passed the reach test above has these already)
       if (fit.caster !== caster && !this.reaches(caster, img, area)) continue;
-      const { frame, density, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; height: number; left: number; feet: number };
+      const frame = fit.frame!;
+      const box = fit.box;
+      const density = box[0]!;
+      const height = box[2]!;
+      const left = box[3]!;
+      const feet = box[4]!;
       const tex = img.texture.key;
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
@@ -482,7 +492,10 @@ export class CastLayer {
       list.push(laid);
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
       const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
-      if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+      if (added > nightAdded) {
+        nightAdd = sun.add;
+        nightAdded = added;
+      }
       nightAlpha = Math.max(nightAlpha, sun.alpha);
     }
     fit.caster = undefined;
@@ -986,32 +999,18 @@ export class CastLayer {
       const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
-      if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
+      if (want && reached) same = f.caster === caster && f.frame === frame && f.box[0] === density && f.box[1] === width && f.box[2] === height && f.box[3] === left && f.box[4] === feet;
     }
     if (want !== reached || !same) c.reachWrong++;
   }
 
   /** The scratch the reach test leaves for the loop: the frame and the box of the caster it was made for. */
-  private readonly fit: { caster: Caster | undefined; frame: Phaser.Textures.Frame | undefined; density: number; width: number; height: number; left: number; feet: number } = {
+  /** Borrowed by the draw loop for the last successful reach. The numbers stay unboxed. */
+  private readonly fit: { caster: Caster | undefined; frame: Phaser.Textures.Frame | undefined; box: Float64Array } = {
     caster: undefined,
     frame: undefined,
-    density: 1,
-    width: 0,
-    height: 0,
-    left: 0,
-    feet: 0,
+    box: new Float64Array(5), // density, width, height, left, feet
   };
-
-  private keepFit(caster: Caster, frame: Phaser.Textures.Frame, density: number, width: number, height: number, left: number, feet: number): void {
-    const fit = this.fit;
-    fit.caster = caster;
-    fit.frame = frame;
-    fit.density = density;
-    fit.width = width;
-    fit.height = height;
-    fit.left = left;
-    fit.feet = feet;
-  }
 
   /** The frame a caster casts from: a thing on a beat casts its first frame (or its resting one), the rest the frame they show. */
   private frameOf(caster: Caster, img: Caster['image']): Phaser.Textures.Frame | undefined {
@@ -1032,7 +1031,15 @@ export class CastLayer {
     const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
     const left = (caster.restAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
-    this.keepFit(caster, frame, density, width, height, left, feet);
+    const fit = this.fit;
+    const box = fit.box;
+    fit.caster = caster;
+    fit.frame = frame;
+    box[0] = density;
+    box[1] = width;
+    box[2] = height;
+    box[3] = left;
+    box[4] = feet;
     return true;
   }
 
