@@ -1,5 +1,6 @@
 """straight_edges.py: a house that keeps a band of grass above a level cut fails; a wall that is its own base, a short run, an inked base and a tree pass;
-an exception holds only for the run it was called on, and an unused one fails; house 403 of the valley as it was cut before #1357 is refused (red before)."""
+a band beside a piece fails on its own side, whichever it is; an exception holds only for the run and the side it was called on, and an unused one fails; the lake hut with
+its lamp post in one piece, as it shipped in v0.1.23, is refused on its right side; house 403 of the valley as it was cut before #1357 is refused (red before)."""
 import json
 import os
 import sys
@@ -17,6 +18,7 @@ W, H = 200, 120
 GRASS = (96, 140, 52)
 WOOD = (122, 74, 40)
 INK = (30, 20, 16)
+BEFORE_359 = os.path.join(HERE, 'fixtures', 'straight-edges', 'hut-359-before')
 BEFORE_403 = os.path.join(HERE, 'fixtures', 'straight-edges', 'house-403-before')
 
 
@@ -46,12 +48,23 @@ class Measure(unittest.TestCase):
                                                    ('house', 60, 10, piece(40, 30)),                    # the wall is its own base
                                                    ('house', 110, 10, piece(8, 30, band=10)),           # too short a run to be a cut
                                                    ('ruin', 130, 10, piece(40, 30, band=10, ink=True)),  # an inked base is drawn, not cut
-                                                   ('oak', 10, 60, piece(40, 30, band=10))]))}          # not a built piece
+                                                   ('oak', 10, 60, piece(40, 30, band=10))]), sides=('bottom',))}          # not a built piece
         self.assertEqual(set(rows), {0, 1, 2, 3})
         self.assertTrue(rows[0][7] and rows[0][2] >= 30 and rows[0][6] >= .9, rows[0])
         self.assertTrue(not rows[1][7] and rows[1][6] < .1, rows[1])
         self.assertTrue(not rows[2][7] and rows[2][2] < se.MIN_RUN, rows[2])
         self.assertTrue(not rows[3][7] and rows[3][2] == 0, rows[3])
+
+    def test_a_band_fails_on_its_own_side_and_the_run_is_told_in_the_lands_px(self):
+        flat, tall = piece(40, 30, band=10), piece(30, 40, band=10)
+        # the same body with its band of grass at the bottom, the left, the top and the right
+        for turns, side, a, want in ((0, 'bottom', flat, (50, 89, 79)), (3, 'left', tall, (50, 79, 50)), (2, 'top', flat, (50, 89, 50)), (1, 'right', tall, (50, 79, 89))):
+            rows = se.measure(*land([('house', 50, 50, np.rot90(a, turns))]))
+            self.assertEqual([r[8] for r in rows], list(se.SIDES))
+            hit = [r for r in rows if r[7]]
+            # a band 10 deep is under MIN_RUN on the two sides that end it
+            self.assertEqual([r[8] for r in hit], [side], rows)
+            self.assertEqual(hit[0][3:6], want)
 
     def test_lab_is_the_standard_one(self):
         got = se.lab(np.array([[[255, 255, 255], [0, 0, 0], [255, 0, 0], [96, 140, 52]]], np.uint8))[0]
@@ -61,7 +74,7 @@ class Measure(unittest.TestCase):
 
 class Exceptions(unittest.TestCase):
     def setUp(self):
-        self.rows = se.measure(*land([('house', 10, 10, piece(40, 30, band=10))]))
+        self.rows = se.measure(*land([('house', 10, 10, piece(40, 30, band=10))]), sides=('bottom',))
         self.run = list(self.rows[0][2:6])
         self.tmp = tempfile.TemporaryDirectory(); self.path = os.path.join(self.tmp.name, 'ex.json')
 
@@ -80,6 +93,16 @@ class Exceptions(unittest.TestCase):
         failing, excused, unused = se.check(self.rows, ids, 'test-land', self.path)
         self.assertEqual(([r[0] for r in failing], unused), ([0], ['aaaaaaaaaaaa']))
 
+    def test_an_exception_covers_one_side(self):
+        rows = [r[:8] + ('left',) for r in self.rows]
+        listed = dict(run=self.run, call='test: its own edge', date='2026-12-28')
+        self.write({'aaaaaaaaaaaa': listed})
+        failing, excused, unused = se.check(rows, {'0': 'aaaaaaaaaaaa'}, 'test-land', self.path)
+        self.assertEqual((len(failing), excused, unused), (1, [], ['aaaaaaaaaaaa']))
+        self.write({'aaaaaaaaaaaa:left': listed})
+        failing, excused, unused = se.check(rows, {'0': 'aaaaaaaaaaaa'}, 'test-land', self.path)
+        self.assertEqual((failing, len(excused), unused), ([], 1, []))
+
     def test_an_unused_or_bare_exception_is_refused(self):
         self.write({'000000000000': dict(run=self.run, call='test', date='2026-12-15')})
         self.assertEqual(se.check(self.rows, {'0': 'aaaaaaaaaaaa'}, 'test-land', self.path)[2], ['000000000000'])
@@ -92,8 +115,15 @@ class RedBefore(unittest.TestCase):
         """The shipped valley before #1357: house 403 alone over its own ground (24 px round it), from that release's tiles."""
         scene, crops, ground = se.read_folder(BEFORE_403)
         rows = se.measure(scene['objects'], crops, ground)
-        self.assertEqual([(r[0], r[1], r[2], r[6], r[7]) for r in rows], [(403, 'house', 56, 0.86, True)])
+        self.assertEqual([(r[0], r[8], r[2], r[6]) for r in rows if r[7]], [(403, 'bottom', 56, 0.86), (403, 'left', 22, 0.95), (403, 'right', 47, 0.86)])
         self.assertEqual(se.main(['--folder', BEFORE_403, '--check']), 1)
+
+    def test_the_lake_hut_in_one_piece_with_its_lamp_post_is_refused_on_its_right_alone(self):
+        """v0.1.23: the grass between the hut and its lamp post was baked into the hut and ended in an upright line beside the post. Its bottom passed, so nobody was told."""
+        scene, crops, ground = se.read_folder(BEFORE_359)
+        rows = se.measure(scene['objects'], crops, ground)
+        self.assertEqual([(r[0], r[8], r[2], r[6]) for r in rows if r[7]], [(359, 'right', 17, 0.9)])
+        self.assertEqual(se.main(['--folder', BEFORE_359, '--check']), 1)
 
 
 if __name__ == '__main__':
