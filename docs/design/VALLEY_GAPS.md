@@ -23,12 +23,12 @@ valley**, and **two of each new kind with each one's cost recorded** (two quests
 
 - **The classic pixel valley is what ships.** The painted engine (the owner's 22.11 pick for the base look) mounts only behind
   `?preview` or `?debug&painted=` (`game/src/main.ts`), and public #919 (the painted valley becomes the first place) is open. The
-  world scene runs on both, so its atmosphere layers draw on both; the painted engine adds its own fog, wind, water and lights.
+  world scene runs on both, so its atmosphere layers draw on both; the painted engine adds its own mist, wind, water and lights.
 - **The preset Auto picks for the named phone is medium, and medium has no motion group.** `qualityOfTier('mid')` is `medium`, and
   `richOf` gives `motion: high && !reducedMotion` (`game/src/settings.ts:105-138`). `RICH.motion` is read at 55 sites of
   `game/src/scenes/world.ts` (and in `motion.ts` and `room.ts`). Charter section 6 rules that the look is judged on the preset Auto
   picks, and that a valley moving thing that is off there is listed in that row's pull request. Section 1.2 is that list. The
-  painted engine (`painted.ts`) and the effect layer read no `RICH` flag: the painted fog, wind and water run on every preset, and a
+  painted engine (`painted.ts`) and the effect layer read no `RICH` flag: the painted mist, wind and water run on every preset, and a
   moment's burst, ground bits and ring are skipped with the motion group off (`effect-layer.ts:223`).
 
 ### The totals and the order
@@ -83,7 +83,7 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Thing | Classic valley (ships) | Painted engine (dark) | On the medium preset |
 |---|---|---|---|
 | The hour's tint, shade, lantern and fire pools, cast shadows | Built (LIGHTING C; `light-layer.ts`, `cast-layer.ts`) | Built (`painted-pool.ts`, `her-shadow.ts`) | On (light group) |
-| Fog banks, gathering before dawn and after dusk | 2 pale banks (`sky.ts`); a bank drifts only with motion (`world.ts:2277`) | Lit fog, 3 drifting layers (`painted.ts`, `look.ts` `FOG_LAYERS`, `fogform.ts`) | Banks stand still; painted fog runs |
+| Fog banks, gathering before dawn and after dusk | 2 pale banks (`sky.ts`); a bank drifts only with motion (`world.ts:2277`) | Valley mist, three drifting layers (`painted-mist.ts`, `mist-form.ts`) | Banks stand still; painted mist runs |
 | Cloud shade by day | 1 repeated patch, 4 weights (`CLOUD_BUCKETS` 0, 0.3, 0.55, 0.8); drift needs motion (`world.ts:2267`) | Not separate | Patch stands still |
 | Rain | Streaks and landing marks need motion; the cool wash is the light group (`world.ts:3019-3029`); `RAIN_MAX` 600 | The same scene's rain | The wash only, no drops |
 | Weather kinds | 3: clear, rain, fog (`WEATHERS`, `schema/src/index.ts:1212`); NATURE.md rows for overcast and snow are design only | Same | Same |
@@ -159,7 +159,7 @@ at 1920 x 1080 and a clip beside its reference crop; a builder cannot sign one.
 
 | # | Moment (a sight) | Set against | Exists | Gap |
 |---|---|---|---|---|
-| M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), lit fog (painted) | Still on medium (A1) |
+| M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), valley mist (painted) | Still on medium (A1) |
 | M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint; the shaft is off since 23.12 | A3 |
 | M3 | Chimney smoke over the red roofs and from the tower's top | FIRST_MAP rows "the town" (x 240 to 720, y 440 to 640) and "tall tower" (x 278 to 342, y 445 to 550) | One prop kind | A4 |
 | M4 | Mist and spray at the falls on the west heights | FIRST_MAP row "the waterfall" (x 40 to 130, y 640 to 760) | No falls | A5 |

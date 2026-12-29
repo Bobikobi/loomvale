@@ -6,13 +6,9 @@ import { describe, expect, test } from 'vitest';
 
 import {
   FOAM,
-  FOG_CLEAR,
   FOG_FLOOR,
-  fogBase,
   fogColour,
-  fogLetThrough,
   fogNoise,
-  fogOpen,
   foamEdge,
   luma,
   sparkleOf,
@@ -118,31 +114,6 @@ describe('the fog noise', () => {
       step += Math.abs(n[(y * 64 + 31) * 4]! - n[(y * 64 + 32) * 4]!);
     }
     expect(wrap).toBeLessThan(step * 2 + 64 * 6);
-  });
-});
-
-describe('the fog lies low and thick toward the far land', () => {
-  const d = { bottom: 0.2, top: 0.6 };
-  test('thicker at the top of the frame than at the bottom', () => {
-    expect(fogBase(d, 0, 100)).toBeCloseTo(0.6);
-    expect(fogBase(d, 100, 100)).toBeCloseTo(0.2);
-  });
-  test('the top third of a tall piece rises out of it, its foot stands in it', () => {
-    expect(fogLetThrough(0.1, true)).toBeCloseTo(1);
-    expect(fogLetThrough(0.9, true)).toBeLessThan(0.3);
-  });
-  test('a low piece is not let out', () => {
-    expect(fogLetThrough(0.9, false)).toBe(1);
-  });
-});
-
-describe('the walker keeps a clear circle', () => {
-  test('clear inside, thick beyond the ring, rising between', () => {
-    expect(fogOpen(0)).toBe(0);
-    expect(fogOpen(FOG_CLEAR.clear)).toBe(0);
-    expect(fogOpen(FOG_CLEAR.clear + FOG_CLEAR.ring)).toBe(1);
-    expect(fogOpen(FOG_CLEAR.clear + FOG_CLEAR.ring / 2)).toBeGreaterThan(0.4);
-    expect(fogOpen(FOG_CLEAR.clear + FOG_CLEAR.ring / 2)).toBeLessThan(0.6);
   });
 });
 

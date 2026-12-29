@@ -27,7 +27,7 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
  */
 export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5, eye: 9600.6 } as const;
 
-/** The depth of every painted fog quad (the land's own, the lit one and each map unit's): over the night's pool. */
+/** The depth of the painted mist quad, over the night's pool. */
 export function paintedFogDepth(): number {
   return NIGHT_LAYERS.fog;
 }

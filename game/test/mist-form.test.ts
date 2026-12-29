@@ -130,7 +130,7 @@ describe('the valley\'s mist (public #1307)', () => {
     expect(MIST_CLEAR).toBeCloseTo(2.1, 6);
   });
 
-  it('without its kept fields, reads the noise nine times and the heights once, and none of the lit fog\'s textures', () => {
+  it('without its kept fields, reads the noise nine times and the heights once', () => {
     const src = mistShader(DEFAULT_WIND, 256, false);
     expect(src.match(/= noiseN\(/g)).toHaveLength(9);
     expect(src.match(/texture2D\(/g)).toHaveLength(2);
@@ -139,9 +139,8 @@ describe('the valley\'s mist (public #1307)', () => {
     for (const part of src.split('float raw').slice(1)) expect(part.indexOf('away(q)')).toBeLessThan(part.indexOf('float b ='));
   });
 
-  it('lies over the valley alone, and a measure can take it off', () => {
-    expect(mistOver('valley-v1', new Set())).toBe(true);
-    expect(mistOver('valley-v1', new Set(['nomist']))).toBe(false);
-    for (const land of ['dry-1', 'bone-1', '']) expect(mistOver(land, new Set())).toBe(false);
+  it('lies over the valley alone', () => {
+    expect(mistOver('valley-v1')).toBe(true);
+    for (const land of ['dry-1', 'bone-1', '']) expect(mistOver(land)).toBe(false);
   });
 });
