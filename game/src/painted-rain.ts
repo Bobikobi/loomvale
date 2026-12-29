@@ -8,8 +8,8 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
-import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
-import { RAIN_HEAD, RAIN_TAIL } from './rain';
+import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, rippleRadius, type MarkShape } from './painted-rain-marks';
+import { LANDINGS, RAIN_HEAD, RAIN_TAIL } from './rain';
 import { rainAnswer } from './air';
 import { scaleAt } from './rain-scale';
 import { poolGroundLevel } from './light';
@@ -253,6 +253,16 @@ export class PaintedRain {
   /** Where the rain stands on its scale (rain-scale.ts), 0 on a dry day to 1 at the downpour, easing with the rain. */
   get wet(): number {
     return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
+  }
+
+  /** The water rings on the ground now, written into `out` as x, y (world px), radius (art px) and strength each: the puddles' water is broken by them (painted-wet.ts). */
+  ripples(time: number, out: number[]): number[] {
+    out.length = 0;
+    for (const m of this.field.marks) {
+      const u = (time - m.born) / m.life;
+      if (m.live && LANDINGS[m.kind] === 'ripple' && u >= 0 && u < 1) out.push(m.x, m.y, rippleRadius(m.size, u), 1 - u);
+    }
+    return out;
   }
 
   /** What answers the rain and is not its drawing (the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
