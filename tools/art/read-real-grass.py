@@ -69,6 +69,16 @@ def disc(mask, x, y, radius):
     mask[y0:y1, x0:x1] |= dx**2 + dy**2 <= radius**2
 
 
+def fire_ring(source, shape):
+    """How far inside the camp fire's ring of stones a pixel is: 0 outside it, 1 at its middle."""
+    rests = source / "rests.json"
+    fire = json.loads(rests.read_text()).get("hearth", {}).get("whole", {}).get("fire") if rests.exists() else None
+    if not fire:
+        return np.zeros(shape)
+    y, x = np.ogrid[:shape[0], :shape[1]]
+    return np.clip(1 - np.hypot((x - fire[0]) / 26, (y - (fire[1] - 7)) / 22), 0, 1)
+
+
 def bake(source, output):
     scene = json.loads((source / "scene.json").read_text())
     tiles = scene["tiles"]
@@ -90,8 +100,9 @@ def bake(source, output):
         blocked[:water.height*4, :water.width*4] |= np.asarray(water.resize((water.width*4, water.height*4), Image.Resampling.NEAREST)) > 127
     for x, y, radius in scene["feet"]:
         disc(blocked, round(x), round(y), round(radius))
-    # The camp's ground around the painted ring is owned by the fire-ring change.
-    blocked[841:896, 841:910] = True
+    # The camp fire's stones: no blade inside them, and the meadow comes up to them on every side.
+    ring = fire_ring(source, shape)
+    blocked |= ring > 0
     material = json.loads((source / "ground.json").read_text())
     for kind, x0, y0, x1, y1 in material.get("patches", []):
         if kind in ("s", "w"):
@@ -122,7 +133,12 @@ def bake(source, output):
         z = soft(c * source_ink, 9) / np.maximum(far, 1e-3)
         palette.append(np.where(far > 1e-3, a * trust + z * (1 - trust), fallback))
     plain = np.clip(np.rint(np.stack(palette, -1) * .81), 0, 255).astype(np.uint8)
-    patch = np.dstack((np.where(on[..., None], plain, 0), on.astype(np.uint8) * 255))
+    # Inside the stones the ground is worn to earth, in the path's own colour; it meets the meadow's under the stones.
+    earth = np.stack([c[path].mean() for c in (r, g, b)]) * .55
+    worn = np.clip(ring / .3, 0, 1)[..., None]
+    plain = np.where(ring[..., None] > 0, np.rint(plain * (1 - worn) + earth * worn), plain).astype(np.uint8)
+    shown = on | (ring > 0)
+    patch = np.dstack((np.where(shown[..., None], plain, 0), shown.astype(np.uint8) * 255))
     # Red is 255 for meadow and 128 for wood floor, green is path distance,
     # blue is the clump field in sixteenths of an art pixel, before path taper.
     data = np.dstack((np.where(on, np.where(woods, 128, 255), 0),
