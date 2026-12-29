@@ -35,7 +35,7 @@ const ROUND = 8;
 /** the grid of places, art px */
 const STEP = 4;
 /** Where the lake's edge itself lets a sole a texel into the wash (painted-shore.test.ts holds how far): a closed list. */
-const IN_THE_WASH = ['236,984', '232,1304', '264,980', '272,976'];
+const IN_THE_WASH = ['236,984', '264,980', '272,976'];
 
 /** Soles, on the grid, with water colour over half the ground round them: teal, clearly more blue and green than red. */
 async function painted(): Promise<[number, number][]> {
@@ -88,6 +88,7 @@ test('no sole stands in drawn water; without the reeds’ line it does, and with
     return water.filter(([x, y]) => reached.has(key(x + ART_PX, y - SOLE_DRAWN + TOP))).map(String);
   };
   expect(wet(blocks.lines).sort(), 'look at these places: a thing of water colour, or water that needs a line').toEqual([...IN_THE_WASH].sort());
-  expect(wet(blocks.lines.filter((l) => l.id !== 'reeds-river')).length).toBeGreaterThan(30);
+  // The recut water-1 closes the shore gap, leaving 24 wet samples without the reeds' line.
+  expect(wet(blocks.lines.filter((l) => l.id !== 'reeds-river')).length).toBeGreaterThan(20);
   expect(wet(blocks.lines.filter((l) => !/^(water|bridge)-/.test(l.id))).length).toBeGreaterThan(900);
 }, 60_000);

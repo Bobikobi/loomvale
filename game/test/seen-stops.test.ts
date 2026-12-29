@@ -48,22 +48,21 @@ const FAR = 8;
 const SOLES = 12;
 /** Not measured: the thing is painted into the ground picture, whole or in part. */
 const PAINTED_IN: readonly string[] = [
-  'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
-  'ruin-n-wall', 'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
+  'scarecrow-ring', 'hut-rail', 'ring-barrel', 'hut-table',
+  'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
   'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-L-top', 'terr-encl', 'terr-front',
   'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
-  'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
+  'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'west-hut-stones',
   'knoll-cliff', 'knoll-lip', 'terr-slab-north', 'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
   'west-bank-low', 'west-bank-high', 'hall-north-ledge',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
-  'west-hut-yard-front': 'the hut\'s piece covers whoever stands past it, so she stops on the path until the piece is parted (decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md)',
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 const SEEN = 16;
@@ -141,12 +140,13 @@ test('the list of what is not measured only shrinks', () => {
   expect(scene.feet.filter(([, , r]) => r < 2).length).toBeLessThanOrEqual(WALL_TOP_FEET);
 });
 
-test('a line on bare grass is found, and the three heaps as they were are too', () => {
+test('a line on bare grass is found, and so is the north-west heap as it was', () => {
   const laid = (pts: [number, number][], closed = false): number => unseen({ id: 'laid', kind: 'heap', height: 20, r: 3, closed, pts }, plate).length;
-  expect(laid([[1900, 1210], [1940, 1210]])).toBeGreaterThan(5);
-  expect(laid([[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]], true), 'ruin-heap-c').toBeGreaterThan(0);
-  expect(laid([[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]], true), 'ruin-hole-heap').toBeGreaterThan(0);
+  expect(laid([[1900, 1300], [1940, 1300]])).toBeGreaterThan(5);
   expect(laid([[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]], true), 'ruin-heap-nw').toBeGreaterThan(0);
+  // the other two heaps as they were: their stones were cut whole (#1804) and lie under these lines now
+  expect(laid([[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]], true), 'ruin-heap-c').toBe(0);
+  expect(laid([[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]], true), 'ruin-hole-heap').toBe(0);
 });
 
 /**
@@ -418,7 +418,7 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['31,14', [1988, 984], [['up', 917, '31,14'], ['down', 984, '31,15']]],
   ['37,8', [2384, 496], [['down', 516, '37,8'], ['up', 496, '37,7']]],
   // the huts and their yards
-  ['2,21', [112, 1388], [['right', 172, '2,21'], ['left', 112, '1,21']]],
+  ['2,21', [112, 1404], [['right', 172, '2,21'], ['left', 112, '1,21']]],
   ['2,21', [208, 1372], [['left', 147, '2,21'], ['right', 208, '3,21']]],
   ['2,21', [132, 1432], [['up', 1363, '2,21'], ['down', 1432, '2,22']]],
   ['3,21', [184, 1384], [['right', 234, '3,21'], ['left', 184, '2,21']]],
@@ -628,7 +628,7 @@ const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
   'terr-rim-top': [16.6, 'the terrace\'s rim: judged by walked stills on 27.12, and it stays'],
 };
 /** Lines no held key ends at. */
-const NOT_HELD: readonly string[] = ['bridge-wing-north-west', 'ruin-stones-west', 'terr-L-top', 'terr-rim-bend', 'west-hut-lamp'];
+const NOT_HELD: readonly string[] = ['bridge-wing-north-west', 'ruin-stones-west', 'terr-L-top', 'terr-rim-bend'];
 const toOutline = (x: number, y: number, outline: readonly (readonly [number, number])[]): number => {
   let [inside, near] = [false, Infinity];
   outline.forEach(([ax, ay], i) => {
