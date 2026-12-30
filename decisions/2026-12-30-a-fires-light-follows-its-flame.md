@@ -4,6 +4,9 @@
 - **How:** `fireBurn` (`game/src/fire-strength.ts`) goes to the pool as a live gain in steps of a twentieth, with a step of the flicker or at most once a second beside it. It is no part of the light's `share`, which lights still pieces and casts shadows again. The lean is an offset of the stamp inside the box's own fill (`BoxInputs.off`), the same on the card and the processor; the light and its shadows stay in place.
 - **Replaces:** a pool whose radius grew with the wood to 176 art px in a box of 133, so two logs and more were cut square at the edge.
 - **Numbers:** mean flame height over the logs (sheet px) beside the pool's strength: four logs 37.1 and 1.30, two 29.8 and 1.15, one 22.7 and 1.00, a third of one 5.4 and 0.55; one log in full rain 15.6 and 0.75, just fed 28.2 and 1.20. Box fills rise by at most 0.2 a second beside develop, one a frame at most.
+- **Embers:** they come unevenly, a few and then a small shower with a crack that throws sparks (about 6 a second on one log in still air, 12 in a storm; they were 3 and 6), still one art pixel each and at most 24 grains. A full pool gives an ember the place of a grain that is nearly out.
+- **The foot:** the flame stands on the wood as it is drawn. `flameWood` reads the highest wood of every column off the drawing, so any pile of logs has its own line; tongues first show at heights of their own, over a log or down its face, and the gaps between the logs glow. It used to end in one level row over the logs.
+- **Pace:** one number (`PACE`, `game/src/flame-life.ts`), 1.2, for the shapes, how long each stays and the light's flicker: a step between two shapes is no larger than it was, and there are 13.6 a second for 11.4.
 - **Test:** `game/test/fire-burn.test.ts`, `game/test/flame-outline.test.ts`, and the lean in `pool-box-contact`, `pool-box-gl` and the browser's parity check.
 - **Open:** the look of the embers and the lean is the owner's to judge.
 - Model: Claude Opus 5.6.
