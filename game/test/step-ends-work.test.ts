@@ -447,7 +447,7 @@ describe('the land during work', () => {
     const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', stageRise: newFireRise(), answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
     const none = { refresh() { /* not looked at here */ } };
     const world = Object.assign(r.world, {
-      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), campRises: new Map(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
+      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), campRises: new Map(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campFireAir: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
       campCycles: new Map(), embers: new Map(), campGlows: new Map(), campLights: new Map(), restoreArt: new Map(), stormLamps: 0, stormAhead: false,
       tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ },
       fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,

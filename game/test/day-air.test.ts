@@ -3,12 +3,10 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { airCard, FULL_RAIN, gloomShare, spellsOf } from '../src/air';
-import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
+import { airCard, FULL_RAIN, gloomShare, frontsOf } from '../src/air';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
 import { Session } from '../src/session';
-import { PUSH_RATE } from '../src/wind';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 let b: kernel.Bundle;
@@ -44,39 +42,33 @@ describe('the air over the player', () => {
     }
   });
 
-  test('the rain moves through its day as the air has it, and a held rain is the approved one', () => {
+  test('the Valley publishes moving light and rain, and a held rain keeps the approved values', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;
     const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
-    const levels = { none: 0, light: 0, strong: 0, downpour: 0 };
-    let fastest = 0;
-    let storms = 0;
-    for (let n = 0; n < 200; n++) {
-      const { draw } = kernel.worldSky(b, {}, 0, 0, n);
-      const spells = spellsOf({ word: 'rain', draw }, card, D);
-      let was: number | undefined;
-      let thunder = false;
-      for (let at = 0; at < D; at += 1000) {
-        const s = { pos: [0, 0], tick: n * D + at, sky: () => 'rain' as const, state: {} };
-        const { rain, charge, light } = day.read(s);
-        expect(light).toBe(OVERCAST);
-        if (was !== undefined) fastest = Math.max(fastest, Math.abs(rain - was));
-        was = rain;
-        levels[rain <= 0 ? 'none' : rain <= 0.4 ? 'light' : rain <= 0.8 ? 'strong' : 'downpour']++;
-        thunder ||= charge >= THUNDER_CHARGE;
-        if (at % 60_000 === 0) expect(day.read(s, 'rain')).toMatchObject({ rain: FULL_RAIN, charge: 1 });
+    const words = (n: number) => kernel.worldSky(b, {}, 0, 0, n);
+    let changed = 0;
+    let storm = 0;
+    for (let n = 0; n < 30; n++) {
+      const target = frontsOf({ ...words(n), word: 'rain' }, words(n - 1), card, D);
+      const before = day.read(under('rain', COAST, n * D));
+      expect(before.rain).toBe(0);
+      expect(before.wet).toBeGreaterThan(0);
+      for (const front of target) {
+        const tick = n * D + front.first + front.onset;
+        const air = day.read(under('rain', COAST, tick));
+        expect(air.rain).toBeCloseTo(front.peak / 1000, 9);
+        if (air.light > OVERCAST + 1e-6) changed++;
+        if (front.charged) {
+          storm++;
+          expect(day.strikes?.some((strike) => Math.abs(strike.atMs - tick) < D / 6)).toBe(true);
+        }
+        expect(day.read(under('rain', COAST, tick), 'rain')).toMatchObject({ rain: FULL_RAIN, charge: 1, light: OVERCAST });
+        expect(day.strikes).toBeUndefined();
       }
-      expect(thunder, `day ${n}`).toBe(spells.some((x) => x.charged));
-      if (thunder) storms++;
     }
-    // a drop's own easing is 0.25 a second (rain-core.ts): the rain it follows is slower than that
-    expect(fastest).toBeLessThan(0.1);
-    const wet = levels.light + levels.strong + levels.downpour;
-    expect(levels.light / wet).toBeGreaterThan(0.2);
-    expect(levels.strong / wet).toBeGreaterThan(0.3);
-    expect(levels.downpour / wet).toBeGreaterThan(0.08);
-    expect(storms).toBeGreaterThan(40);
-    expect(storms).toBeLessThan(95);
+    expect(changed).toBeGreaterThan(0);
+    expect(storm).toBeGreaterThan(0);
   });
 
   test('one front passes over every region it rains in: a step across a border does not change the rain', () => {
@@ -92,30 +84,24 @@ describe('the air over the player', () => {
     }
   });
 
-  test('a storm by day is dark on one number: whole at its height, none on a rain without thunder, and none under a held rain', () => {
-    const length = b.params.day_length_ms;
+  test('a Valley front brings the lamps up with its darkness, and a held rain keeps them off', () => {
     const day = new DayAir(b);
-    let storms = 0;
+    const length = b.params.day_length_ms;
+    const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
+    let lit = 0;
     for (let n = 0; n < 60; n++) {
-      let top = 0;
-      let charged = 0;
-      let was = 0;
-      for (let k = 0; k < 288; k++) {
-        const at = Math.round((k * length) / 288);
-        const { gloom, charge } = day.read({ ...under('rain'), tick: n * length + at });
-        // half-way as the thunder begins, so the lamps come on with it, and it never jumps between two looks five minutes apart
-        expect(gloom >= 0.5).toBe(charge >= THUNDER_CHARGE);
-        if (at > 0) expect(Math.abs(gloom - was)).toBeLessThan(0.35);
-        was = gloom;
-        top = Math.max(top, gloom);
-        charged = Math.max(charged, charge);
+      const previous = kernel.worldSky(b, {}, 0, 0, n - 1);
+      const own = { ...kernel.worldSky(b, {}, 0, 0, n), word: 'rain' } as const;
+      for (const front of frontsOf(own, previous, card, length)) {
+        const tick = n * length + front.first + front.onset;
+        const { gloom, dim } = day.read(under('rain', COAST, tick));
+        expect(dim).toBeGreaterThan(0);
+        if (!front.charged) expect(gloom).toBe(0);
+        else if (gloomShare(gloom) > 0) lit++;
       }
-      expect(top).toBe(charged >= 0.7 ? 1 : 0);
-      if (top > 0) storms++;
     }
-    expect(storms).toBeGreaterThan(5);
+    expect(lit).toBeGreaterThan(5);
     expect(day.read(under('rain'), 'rain').gloom).toBe(0);
-    expect(day.read(under('clear')).gloom).toBe(0);
   });
 
   test('a light takes its share of the gloom as the evening gives it: none, a short rise to half, then to whole', () => {
@@ -176,46 +162,22 @@ describe('the air over the player', () => {
     expect(day.windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
   });
 
-  test('the drawn wind: a dry day keeps the valley\'s own to the last bit, a rain is never under it but where it turns, a storm is 2.5 at its darkest and half the rains blow to the left', () => {
+  test('the Valley wind circles through every quadrant, and the held sky keeps its original wind', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;
     const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
-    let left = 0;
-    let right = 0;
-    let hardest = 0;
-    let worst = 0;
-    const bad: string[] = [];
-    for (let d = 0; d < 300; d++) {
-      const next = kernel.worldSky(b, under('clear', COAST, 0).state, 0, 0, d + 1).word;
-      let last: number | undefined;
-      let least = 9;
-      for (let at = 0; at < D; at += 1000) {
-        // the wind of tomorrow's rain is up for the last hour and a half before it
-        day.read(under('clear', COAST, d * D + at));
-        if ((next !== 'rain' || at < D * (22.5 / 24)) && day.windPush !== 1) bad.push(`clear day ${d} at ${at}: ${day.windPush}`);
-        if (d > 60) continue;
-        day.read(under('rain', COAST, d * D + at));
-        const push = day.windPush;
-        if (last !== undefined) worst = Math.max(worst, Math.abs(push - last));
-        last = push;
-        least = Math.min(least, push);
-        hardest = Math.max(hardest, Math.abs(push));
-      }
-      if (d > 60) continue;
-      if (least < 0) left++;
-      else {
-        right++;
-        expect(least).toBeGreaterThanOrEqual(1);
-      }
+    const directions = new Set<number>();
+    let before: number | undefined;
+    for (let tick = 0; tick < 20 * D; tick += 1000) {
+      const { word } = kernel.worldSky(b, {}, 0, 0, Math.floor(tick / D));
+      const { wind } = day.read(under(word, COAST, tick));
+      const bearing = ((wind.direction % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      directions.add(Math.floor(bearing / (Math.PI / 2)));
+      expect(day.windStrength).toBe(wind.strength);
+      if (before !== undefined) expect(Math.abs(wind.direction - before)).toBeLessThan(0.6); // radians a second: the wind turns, it never flips
+      before = wind.direction;
     }
-    expect(bad.slice(0, 5)).toEqual([]);
-    expect(hardest).toBeLessThanOrEqual(card['wind.storm']);
-    expect(hardest).toBeGreaterThan(2);
-    expect(left).toBeGreaterThan(15);
-    expect(right).toBeGreaterThan(15);
-    // a second moves it by less than the live wind may follow in that time
-    expect(worst).toBeLessThan(PUSH_RATE);
-    // held skies are drawn as they were, and a held storm at its darkest blows as hard as it sounds
+    expect(directions.size).toBe(4);
     expect(day.read(under('rain', COAST), 'rain') && day.windPush).toBe(1);
     day.read(under('rain', COAST), 'rain', null, 1);
     expect(day.windPush).toBe(card['wind.storm']);

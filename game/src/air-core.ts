@@ -1,3 +1,4 @@
+import type { FireSmoke } from './fire-smoke';
 /**
  * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): fireflies at night and
  * what rises from a source. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
@@ -63,6 +64,8 @@ export interface AirSpec {
   tints?: readonly number[];
   /** once the hour's shade is deep: a darker colour and this share of its opacity, so the night's pool does not light a puff into a lamp */
   dusk?: { tint: number; alpha: number };
+  /** its colour by day, where the baked one would not show against the ground */
+  ink?: number;
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
 }
@@ -127,7 +130,8 @@ export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3]
 /** A tended fire's embers, drifting up and wandering. */
 export const EMBER: AirSpec = {
   key: 'fx-air-ember',
-  glow: { across: 5, core: 0.35, ink: [PAPER, PAPER], add: true },
+  // a grain of burning wood, not a lamp: a bright point of two screen pixels with a thin glow (at 5 art px it was a round yellow ball half as wide as the flame)
+  glow: { across: 2, core: 0.35, ink: [PAPER, PAPER], add: true },
   life: [1100, 2100],
   vx: [-5, 5],
   vy: [-11, -4],
@@ -238,6 +242,7 @@ export interface AirSource {
   drift?: number;
   gain?: number;
   steam?: number;
+  fireSmoke?: FireSmoke;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
@@ -259,12 +264,14 @@ export interface FireNow {
   popN: number;
 }
 
+export const FIRE_SMOKE_EVERY = 550;
+
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
   const at = { ground: f.y };
   const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: FIRE_SMOKE_EVERY, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
     { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
     { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
@@ -306,6 +313,9 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
+  windX?: number;
+  windY?: number;
+  windAt?: number;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -336,9 +346,9 @@ export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, 
  * The tint and the share of its opacity a kind that takes the night shows at this darkness: none of it at 0.15, all of it from 0.5 up,
  * gradual between, so no puff changes at a step of the clock.
  */
-export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number): { tint: number; alpha: number } {
+export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number, day = 0xffffff): { tint: number; alpha: number } {
   const k = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
-  const channel = (shift: number): number => Math.round(0xff + (((dusk.tint >> shift) & 0xff) - 0xff) * k) << shift;
+  const channel = (shift: number): number => Math.round(((day >> shift) & 0xff) + (((dusk.tint >> shift) & 0xff) - ((day >> shift) & 0xff)) * k) << shift;
   return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
 }
 
@@ -433,12 +443,16 @@ export class AirFlight {
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1): void {
-    this.sweep(now);
-    if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1, reservedCap?: number): void {
+    this.sweep(now, reservedCap);
+    if (!emitting || now < this.next || this.alive_ >= (reservedCap ?? this.rate.cap)) return;
     this.next = now + this.rate.every;
     const at = spot();
     if (at) this.put(this.free_, now, at, drift, riseScale);
+  }
+
+  resume(): void {
+    this.next = 0;
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
@@ -458,7 +472,8 @@ export class AirFlight {
   private free_ = -1;
   private alive_ = 0;
 
-  private sweep(now: number): void {
+  private sweep(now: number, cap = Infinity): void {
+    if (this.slots.length > cap) this.slots.length = cap;
     let free = -1;
     let alive = 0;
     for (let i = 0; i < this.slots.length; i++) {

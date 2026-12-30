@@ -10,6 +10,7 @@ import { footfallsBetween } from './audio/steps';
 import type { Playing } from './audio/takes';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
+import { FireCracks, HEARTH_AIR } from './fire-cracks';
 import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
@@ -108,28 +109,50 @@ export class Purr {
   }
 }
 
-/** How often the fire's level follows the player, ms. */
+/** How often the room listens for the cat, ms. */
 const BEAT_MS = 100;
+const FIRE_LOOK_MS = 50;
 
 /** The ear of one visit to a room. */
 export class RoomSound {
   private next = 0;
+  private nextFire = 0;
   private readonly purr = new Purr();
   /** the stretches of the purr under way: one may still fade out as the next begins */
   private purring: Playing[] = [];
   private readonly cat: { x: number; y: number } | undefined;
+  private readonly fire?: { x: number; y: number; cracks: FireCracks };
 
-  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {
+  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[],
+    private readonly sparks?: (x: number, y: number, count: number) => boolean) {
+    if (sheet && FIRE_VOICE[sheet.fire.on] && sparks) {
+      const [x, y] = sheet.fire.at;
+      const [, , w, h] = sheet.fire.frames[0]!;
+      this.fire = {
+        x: (x + w / 2 - sheet.inside[0]) / sheet.px,
+        y: (y + h * 0.8 - sheet.inside[1]) / sheet.px,
+        cracks: new FireCracks(x + y),
+      };
+    }
     this.cat = sheet && catAt(sheet);
     if (this.cat) sound.voicesNear('purr');
   }
 
   /** The fire and the cat, from where the player stands. */
   listen(time: number, x: number, y: number): void {
-    if (!this.sheet || time < this.next) return;
+    if (!this.sheet) return;
+    if (time >= this.nextFire) {
+      this.nextFire = time + FIRE_LOOK_MS;
+      const heard = hearthHeard(this.sheet, x, y);
+      if (heard) sound.hearth(heard.level, heard.pan, heard.cutoff);
+    }
+    if (this.fire && !globalThis.document?.hidden) {
+      const { x, y, cracks } = this.fire;
+      const event = cracks.step(time, HEARTH_AIR);
+      if (event && (!event.sparks || this.sparks?.(x, y, event.sparks))) sound.fireCrack('hearth', event);
+    }
+    if (time < this.next) return;
     this.next = time + BEAT_MS;
-    const fire = hearthHeard(this.sheet, x, y);
-    if (fire) sound.hearth(fire.level, fire.pan, fire.cutoff);
     if (this.cat && time > 0 && this.purr.due(time)) {
       const dx = (this.cat.x - x) / T;
       const stretch = sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });

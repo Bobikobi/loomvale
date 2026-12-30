@@ -36,7 +36,7 @@ describe("the grass's lean draw", () => {
     const events = emitter();
     const scene = emitter();
     const world = { game: { events, renderer: {} }, events: scene, cameras: { main: emitter() } };
-    const grass = new PaintedThreads(4, {} as never);
+    const grass = new PaintedThreads(4, { wind: () => undefined } as never);
     // no WebGL here: the build stops after it has hung its listeners
     expect(grass.build(world as never, 0, 0)).toBe(false);
     (grass as unknown as { lean(l: unknown, o: unknown): void }).lean(layer, {});

@@ -31,7 +31,7 @@ function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
   const pulsing: string[] = [];
   const art = new Map(Object.keys(b.camps).map((id) => [id, { id, setAlpha: (a: number) => alpha.set(id, a), setFrame() {} }]));
   const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-    b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
+    b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campFireAir: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
     tweens: {
       killTweensOf() {},
       add: (t: { targets: { id: string }[]; alpha: number }) => {
@@ -104,7 +104,7 @@ describe('the camp fire in a ring the land paints whole', () => {
     const stepsAside: boolean[] = [];
     app.painted = { placesRestored() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
     const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark }]] : []), campCycles: new Map(), embers: new Map(),
+      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark }]] : []), campFireAir: new Map(), campCycles: new Map(), embers: new Map(),
       campLit: new Set(), campGlows: new Map(), campLights: new Map(),
       tweens: { killTweensOf: (t: { tween: boolean }) => { t.tween = false; }, add: (o: { targets: { tween: boolean }[] }) => { for (const t of o.targets) t.tween = true; } },
       refreshNodes() {}, refreshFires() {},

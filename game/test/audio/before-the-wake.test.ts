@@ -61,8 +61,11 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
     b, session, built: true, followEaseUntil: 0, fogs: [], cloudBake: [], cloudDay: -1, stream: undefined, chunks: undefined, wild: undefined, room: undefined, telegraph: undefined, refreshIn: 0, trees: undefined,
     time: { now: 0 }, player: { x: x * T, y: (y + 0.5) * T }, body: { x: x * 64, y: y * 64 }, fires: new Map(), fireAnswers: false, crackleGain: () => 1, threats: () => [], hearingSpot: () => [x, y], holdWake: () => true,
     air: { now: { charge: 1, cloud: 1, rain: 1 }, windStrength: 0 }, rainNow: 1, rainHeard: -1, rainHeardAt: 0, rainStrength: 0, thunders: 0,
+    crackleAt: 0, heardCamp: { level: 0, pan: 0 }, campLit: new Set(), bowls: b.map.props.filter((p) => p.sprite in BOWL_FLAMES).map((p) => ({ post: { x: p.x * T, y: p.y * T }, flame: { x: p.x * T, y: p.y * T } })), smallCracks: new WeakMap(), fireSoundAir: new WeakMap(), rainOnFires: () => 1, fireInView: () => false, smallFireCrack: () => undefined,
+    // of what moves in a frame only the fires are asked here: their sound goes out with them
+    animate(this: { breatheFires(time: number): void }, time: number) { this.breatheFires(time); },
   };
-  const real = ['update', 'hearPlace'];
+  const real = ['update', 'hearPlace', 'breatheFires', 'fireAir'];
   const world = new Proxy(own, {
     get: (t, k) => (k in t ? t[k as string] : real.includes(String(k)) ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
@@ -85,7 +88,15 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
   session.state.player.race = 'core/human';
   expect(session.started).toBe(true);
   frames();
-  expect(asked).toContain('sounds/fire.mp3');
+  expect(asked).toContain('sounds/fire-synced.wav');
   expect(asked.some((file) => file.startsWith('sounds/rain-'))).toBe(true);
   expect(asked.some((file) => file.startsWith('sounds/thunder-'))).toBe(true);
+
+  // on the painted land the wind's bed takes the gust at her place and the day's own strength, two numbers (beds.ts windBedOf)
+  const weather = vi.spyOn(sound, 'weather');
+  app.painted = new Proxy({ gustAtPlayer: () => 0.8, hold: new Set() }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : stub) }) as unknown as typeof app.painted;
+  own.air = { now: { charge: 1, cloud: 1, rain: 1 }, windStrength: 2.5 };
+  frames();
+  expect(weather).toHaveBeenLastCalledWith(expect.anything(), 0.8, false, expect.anything(), 2.5);
+  weather.mockRestore();
 });

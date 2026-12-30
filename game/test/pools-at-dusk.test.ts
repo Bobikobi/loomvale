@@ -167,9 +167,10 @@ test('a full fire lights the ground while the camp-fire loop stands in for its o
   const own = lit(fire(true, false));
   expect(own).toHaveLength(1);
   expect(lit(fire(false, true))).toEqual(own);
-  // hidden with nothing in its place, or burnt out: no light
   expect(lit(fire(false, false))).toEqual([]);
-  expect(lit({ ...fire(false, true), stage: 'out' })).toEqual([]);
+  const fading = { ...fire(true, true), stage: 'out', stageRise: { shown: { glow: 0.06 } } };
+  expect(lit(fading)).toEqual([expect.objectContaining({ share: 0.06 / FIRE_STAGE_LOOK.full.glow })]);
+  expect(lit({ ...fading, pvOn: false })).toEqual([]);
 });
 
 test('the marker of a camp fire not built is no body of the night: its copy shows it over the pools, and it is a plain picture by day; a built ring is a body', () => {
@@ -213,7 +214,8 @@ test('a camp fire in the painted ring is no body of the night: the empty ring ha
   const { w, at } = town();
   const pic = (x = 219, y = 223) => ({
     x, y, depth: 0, alpha: 0, visible: true, scaleX: 1, scaleY: 1, originX: 0.5, originY: 0.7, displayWidth: 10, displayHeight: 14, getBounds: () => ({}),
-    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; },
+    texture: { key: 'fx-pvfx-campfire' },
+    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; }, setAlpha(a: number) { this.alpha = a; return this; },
     setOrigin() { return this; }, setCrop() { return this; }, setRotation() { return this; }, setFrame() { return this; }, setScale(s: number) { this.scaleX = this.scaleY = s; return this; },
   });
   const kit = pic();
@@ -221,7 +223,7 @@ test('a camp fire in the painted ring is no body of the night: the empty ring ha
   const ring = { spr: mark, logsUnder: 221.73, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic>; logs?: ReturnType<typeof pic> };
   const casts = vi.fn((_s: object, _night: boolean) => false);
   const campLit = new Set<string>();
-  Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic() } });
+  Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic(), campfireSheet: () => 'fx-pvfx-campfire' } });
   Object.assign(app.painted!, { baseMode: 'table' });
   const frame = (minute: number): void => {
     at(minute);
