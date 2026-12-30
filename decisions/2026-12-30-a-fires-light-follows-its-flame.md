@@ -1,12 +1,7 @@
-## 2026-12-30 ✅ A fire's light follows its flame, and its embers leave from the flame's tip
+## 2026-12-30 ✅ A fire's light, embers and foot follow its flame and its logs
 
-- **Rule:** an open fire has one strength. Its wood, a fed log and the rain move the flame and the pool on the ground together, and the wind that lays the flame over leans the pool up to 8 art px the same way, slower than it flickers. Embers and ash rise from the tip of the flame as it is seen, go with the wind and go out in the air: few in calm, more in wind and after a fed log, fewer in rain, none from a dead fire. A crack's sparks and the few small ones at the flame's foot land as they did.
-- **How:** `fireBurn` (`game/src/fire-strength.ts`) goes to the pool as a live gain in steps of a twentieth, with a step of the flicker or at most once a second beside it. It is no part of the light's `share`, which lights still pieces and casts shadows again. The lean is an offset of the stamp inside the box's own fill (`BoxInputs.off`), the same on the card and the processor; the light and its shadows stay in place.
-- **Replaces:** a pool whose radius grew with the wood to 176 art px in a box of 133, so two logs and more were cut square at the edge.
-- **Numbers:** mean flame height over the logs (sheet px) beside the pool's strength: four logs 37.1 and 1.30, two 29.8 and 1.15, one 22.7 and 1.00, a third of one 5.4 and 0.55; one log in full rain 15.6 and 0.75, just fed 28.2 and 1.20. Box fills rise by at most 0.2 a second beside develop, one a frame at most.
-- **Embers:** they come unevenly, a few and then a small shower with a crack that throws sparks (about 6 a second on one log in still air, 12 in a storm; they were 3 and 6), still one art pixel each and at most 24 grains. A full pool gives an ember the place of a grain that is nearly out.
-- **The foot:** the flame stands on the wood as it is drawn. `flameWood` reads the highest wood of every column off the drawing, so any pile of logs has its own line; tongues first show at heights of their own, over a log or down its face, and the gaps between the logs glow. It used to end in one level row over the logs.
-- **Pace:** one number (`PACE`, `game/src/flame-life.ts`), 1.2, for the shapes, how long each stays and the light's flicker: a step between two shapes is no larger than it was, and there are 13.6 a second for 11.4.
-- **Test:** `game/test/fire-burn.test.ts`, `game/test/flame-outline.test.ts`, and the lean in `pool-box-contact`, `pool-box-gl` and the browser's parity check.
-- **Open:** the look of the embers and the lean is the owner's to judge.
+- **Rule:** an open fire has one strength: wood, a fed log and rain move the flame and its pool together, and the wind leans the pool up to 8 art px. Embers leave the flame's tip unevenly, with a small shower at a crack, one art pixel each. The flame stands on the logs as they are drawn, read off the drawing (`flameWood`), never in one level row.
+- **Replaces:** a pool whose radius grew with the wood and was cut square by its box.
+- **Numbers:** four logs stand 37.1 px high at strength 1.30, one 22.7 at 1.00; embers 6 a second in calm (were 3); pace 1.2, so 13.6 pictures a second for 11.4, a step no larger than before. Counters and tests: the pull request.
+- **Not measured:** the frame time. **Retry when:** a quiet night shows it over its budget; then the picture's rate comes down first.
 - Model: Claude Opus 5.6.
