@@ -617,8 +617,11 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
   if (options.validateTravel) {
     checkTravel(ctx, tileOf(a, s.player.at));
     if (a.t === 'kindle') checkTravel(ctx, a.fire);
-    // the ring's tile may be shut to feet, and `lay` asks that it is beside her
-    if (a.t === 'lay' && !(isTilePair(a.tile) && isFireRing(ctx.b, a.tile))) checkTravel(ctx, a.tile);
+    if (a.t === 'lay') {
+      const on = isTilePair(a.tile) ? layTile(s, a.tile) : a.tile;
+      // the ring's tile may be shut to feet, and `lay` asks that it is beside her
+      if (!(isTilePair(on) && isFireRing(ctx.b, on))) checkTravel(ctx, on);
+    }
   }
   // wherever the action is made, the world acts on the player first; a fall ends the step and the action does not happen
   if (arrive(ctx, tileOf(a, s.player.at))) return;
@@ -1283,18 +1286,24 @@ function pileOn(s: State, tile: readonly [number, number]): boolean {
   return pile !== undefined && pile.at[0] === tile[0] && pile.at[1] === tile[1];
 }
 
+/** Where a log for `tile` comes to lie: on the pile when that is the tile or next to it, else on the tile itself. */
+function layTile(s: State, tile: Tile): Tile {
+  const at = s.player.pile?.at;
+  return at && Math.max(Math.abs(at[0] - tile[0]), Math.abs(at[1] - tile[1])) <= 1 ? [at[0], at[1]] : [tile[0], tile[1]];
+}
+
 /**
  * Lay one log from the bag on `tile`, beside the player (DECISIONS.md, 2026-12-30). There is one pile: a log for its tile
- * or one next to it joins it, and one for anywhere else is refused. Every refusal comes before the log leaves the bag.
+ * or one next to it joins it, from beside the pile, and one for anywhere else is refused. Every refusal comes before the log leaves the bag.
  */
 function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
   const { b, s } = ctx;
   const p = s.player;
   if (!isTilePair(tile)) refuse('Where would the fire go?');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
   const pile = p.pile;
-  if (pile && Math.max(Math.abs(pile.at[0] - tile[0]), Math.abs(pile.at[1] - tile[1])) > 1) refuse('Your logs lie elsewhere.');
-  const on: Tile = pile ? [pile.at[0], pile.at[1]] : [tile[0], tile[1]];
+  const on = layTile(s, tile);
+  checkAt(ctx, at, { x: on[0], y: on[1], w: 1, h: 1 });
+  if (pile && !pileOn(s, on)) refuse('Your logs lie elsewhere.');
   const why = noPileAt(b, s, on, at);
   if (why) refuse(NO_FIRE[why]);
   if (pile && pileReady(b, pile)) refuse('The logs are ready to light.');

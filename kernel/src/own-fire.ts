@@ -6,6 +6,7 @@ import type { Bundle } from './bundle';
 import { fireArea, isTownTile, watchedAt } from './danger';
 import { groundKey, type LogPile, type PublicState } from './state';
 import { type Tile, walkableFor } from './step';
+import { lyingAt } from './stones';
 import { campTile, inRect } from './world';
 
 /** The camp part whose logs and time build the player's own fire: the same two logs as the camp's fire (NEXT 21). */
@@ -62,11 +63,12 @@ export function noPileAt(bundle: Bundle, state: PublicState, tile: Tile, at: rea
     const slot = bundle.camps[KINDLE_FROM]!.slot;
     if (p.camp.some((id) => bundle.camps[id]?.slot === slot)) return 'taken';
     // as in `build`: what lies there could not be reached under the built part
-    return walkableFor(bundle)(tile[0], tile[1], p) && p.ground?.[groundKey(tile)] ? 'taken' : undefined;
+    return walkableFor(bundle)(tile[0], tile[1], p) && (p.ground?.[groundKey(tile)] || lyingAt(bundle, state, tile).count > 0) ? 'taken' : undefined;
   }
   const why = noFireAt(bundle, state, tile, at);
   if (why) return why;
-  if (p.ground?.[groundKey(tile)]) return 'taken';
+  // a heavy stone set down is kept apart from the things on the ground
+  if (p.ground?.[groundKey(tile)] || lyingAt(bundle, state, tile).count > 0) return 'taken';
   // a fire of theirs that is out is fed again (`feed`), not laid over
   return p.own && p.own.at[0] === tile[0] && p.own.at[1] === tile[1] ? 'taken' : undefined;
 }

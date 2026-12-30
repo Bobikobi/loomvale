@@ -38,6 +38,7 @@ function world(props: Prop[] = [], tweak?: (b: Bundle) => void): Bundle {
   rows[TOWN[1]]![TOWN[0]] = '=';
   rows[WATER[1]]![WATER[0]] = '~';
   b.map.ground = rows.map((row) => row.join(''));
+  if (b.map.levels) b.map.levels = b.map.levels.map((row, y) => (y < PATCH.y || y >= PATCH.y + PATCH.h ? row : row.slice(0, PATCH.x) + '0'.repeat(PATCH.w) + row.slice(PATCH.x + PATCH.w)));
   b.map.slots = b.map.slots.filter((s) => !overlaps(s));
   b.map.props = [...b.map.props.filter((p) => !overlaps(p) && !p.hazard), ...props];
   for (const [id, inst] of Object.entries(b.instances)) if (overlaps({ x: inst.x, y: inst.y, w: 1, h: 1 })) delete b.instances[id];
@@ -105,6 +106,19 @@ describe('laying', () => {
     refused(b, laid(b, 2), lay(), 'The logs are ready to light.');
   });
 
+  test('a log joins only from beside the pile itself', () => {
+    const b = world();
+    const s = laid(b, 1);
+    s.player.at = [6, 6];
+    refused(b, s, lay([7, 6], [6, 6]), 'That is too far away.');
+  });
+
+  test('the server asks for the way to the pile, not to the tile beside it that was named', () => {
+    const b = world([{ sprite: 'core/base-kit:props/standing_stone', x: 9, y: 5, w: 1, h: 1, solid: true }]);
+    const r = step(b, laid(b, 1), lay([9, 5]), NOON + 10_000, { validateTravel: true });
+    expect(r.ok ? r.state.player.pile : r.error).toEqual({ at: F, logs: [WOOD, WOOD] });
+  });
+
   test('only what a fire is started with, and only from the bag', () => {
     const b = world();
     const s = begin(b);
@@ -152,6 +166,14 @@ describe('the ground refuses, and the log stays', () => {
     const out = begin(b);
     out.player.own = { at: F, lit: 0, until: 1, log: 1 };
     refused(b, out, lay(), NO_FIRE.taken);
+  });
+
+  test('a heavy stone set down there, for a log and for the light', () => {
+    const b = world();
+    const heavy = Object.keys(b.params.liftables).find((id) => b.params.liftables[id]!.class === 'arms')!;
+    const under = (s: State): State => ({ ...s, player: { ...s.player, stones: { taken: {}, returns: [], placed: { [groundKey(F)]: { [heavy]: 1 } } } } });
+    refused(b, under(begin(b)), lay(), NO_FIRE.taken);
+    refused(b, under(laid(b, 2)), LIGHT, NO_FIRE.taken);
   });
 
   test('a tile out of reach, and one that is no tile', () => {
