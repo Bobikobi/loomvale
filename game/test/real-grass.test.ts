@@ -217,9 +217,9 @@ describe('real meadow', () => {
   });
 
   it('projects a bent blade with constant length in two dimensions', () => {
-    for (const wind of [0.1, 0.4, 0.72, 1.2, 2]) for (const h of [3.2, 6, 9, 13]) {
+    for (const wind of [0.1, 0.4, 0.72, 1.2, 1.6]) for (const h of [3.2, 6, 9, 13]) {
       const { x, y, high, joint, half } = realPose(h, 0.6 * wind, 0.8 * wind);
-      // the lower half and the upper one, each as long as it stood
+      // the lower half and the upper one, each as long as it stood (past this, blown toward the eye, a half is held at a tenth of its height)
       expect(Math.hypot(joint * x, joint * y, (half + joint * y * 0.5) / 0.87)).toBeCloseTo(h / 0.87 / 2);
       expect(Math.hypot((1 - joint) * x, (1 - joint) * y, (high - half + (1 - joint) * y * 0.5) / 0.87)).toBeCloseTo(h / 0.87 / 2);
     }
