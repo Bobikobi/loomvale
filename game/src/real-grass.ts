@@ -39,7 +39,7 @@ export function realPose(height: number, wx: number, wy: number): { x: number; y
  * of its length. `rise` and `fall` are the shares of `apart` a front's leading and trailing edge take, `rest` and `full` the bend between fronts and at the height of one, `uneven` the most two
  * blades side by side differ. In a gale (`gale`: the wind's own lean, from an everyday one to a storm's) the meadow follows the wind point by point instead.
  */
-export const REAL_FRONTS = { apart: 5.6, bow: 0.7, span: 4.5, slant: 0.24, rise: 0.27, fall: 0.45, still: 0.12, rest: 0.05, full: 0.95, uneven: 0.12, gale: [1.1, 1.7] } as const;
+export const REAL_FRONTS = { apart: 7.5, bow: 0.6, span: 5, slant: 0.24, rise: 0.24, fall: 0.46, still: 0.26, rest: 0.04, full: 0.72, uneven: 0.12, gale: [1.1, 1.7] } as const;
 
 /** How far a front is over a place: 0 between two, 1 at the height of one. The same sum as the shader's, for the checks. */
 export function realFront(x: number, y: number): number {
