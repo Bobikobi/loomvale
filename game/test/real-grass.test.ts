@@ -1,8 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
-import { CHUNK, TUFT_COVER, setRealGrass, shapes, pickSheets, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
+import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_HOLE, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
+import { CHUNK, TUFT_COVER, setRealGrass, type Thread, shapes, pickSheets, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
@@ -162,7 +162,8 @@ describe('real meadow', () => {
     }
   });
 
-  it('grows no chunk of the valley past its slot, so no tuft goes missing', () => {
+  /** the valley's meadow as the game reads it, and every chunk grown on it with nothing standing there */
+  const valley = () => {
     const dir = join(REPO_ROOT, 'game/public/real-grass/valley-v1');
     const units = readdirSync(dir).flatMap((f) => {
       const m = /^grass-(\d+)-(\d+)\.png$/.exec(f);
@@ -172,26 +173,54 @@ describe('real meadow', () => {
     const h = Math.max(...units.map((u) => u.height));
     const root = (x: number, y: number): number => {
       const u = units.find((one) => one.ux === Math.floor(x / w) && one.uy === Math.floor(y / h));
-      if (!u || x - u.ux * w >= u.width) return 0;
+      if (!u || x - u.ux * w >= u.width || y - u.uy * h >= u.height) return 0;
       const q = ((y - u.uy * h) * u.width + x - u.ux * w) * 4;
       return (u.data[q]! << 16) | (u.data[q + 1]! << 8) | u.data[q + 2]!;
     };
-    const cols = Math.ceil(units.reduce((most, u) => Math.max(most, u.ux * w + u.width), 0) / CHUNK.w);
-    const rows = Math.ceil(units.reduce((most, u) => Math.max(most, u.uy * h + u.height), 0) / CHUNK.h);
+    const wide = units.reduce((most, u) => Math.max(most, u.ux * w + u.width), 0);
+    const high = units.reduce((most, u) => Math.max(most, u.uy * h + u.height), 0);
     const data = new Uint8ClampedArray(CHUNK.w * CHUNK.h * 4);
-    const counts: number[] = [];
+    const chunks: Thread[][] = [];
+    /** the px some blade is drawn on at rest */
+    const cover = new Uint8Array(wide * high);
     setRealGrass(true);
     try {
-      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-        counts.push(realChunk(i, j, { x: i * CHUNK.w, y: j * CHUNK.h, w: CHUNK.w, h: CHUNK.h, data }, root, () => false).length);
+      for (let j = 0; j < Math.ceil(high / CHUNK.h); j++) for (let i = 0; i < Math.ceil(wide / CHUNK.w); i++) {
+        chunks.push(realChunk(i, j, { x: i * CHUNK.w, y: j * CHUNK.h, w: CHUNK.w, h: CHUNK.h, data }, root, () => false));
+      }
+      for (const t of chunks.flat()) for (const p of shapes().list[t.shape]!.px) {
+        const [x, y] = [t.x + p.d, t.y - p.r];
+        if (x >= 0 && x < wide && y >= 0) cover[y * wide + x] = 1;
       }
     } finally {
       setRealGrass(false);
     }
+    return { root, wide, high, chunks, cover };
+  };
+  let grown: ReturnType<typeof valley> | undefined;
+
+  it('grows no chunk of the valley past its slot, so no tuft goes missing', () => {
+    const counts = (grown ??= valley()).chunks.map((c) => c.length);
     expect(counts.length).toBe(380);
     // the masks were read: the open meadow is full
     expect(Math.max(...counts)).toBeGreaterThan(900);
     expect(Math.max(...counts)).toBeLessThanOrEqual(REAL_SLOT);
+  });
+
+  it('leaves no square of the meadow four px wide without a blade over it, a chunk\'s edge included', () => {
+    const { root, wide, high, cover } = (grown ??= valley());
+    const holes: string[] = [];
+    let above = new Uint16Array(wide + 1);
+    for (let y = 0; y < high; y++) {
+      const side = new Uint16Array(wide + 1);
+      for (let x = 0; x < wide; x++) {
+        if (cover[y * wide + x] || !((root(x, y) >>> 8) & 255)) continue;
+        side[x + 1] = 1 + Math.min(side[x]!, above[x]!, above[x + 1]!);
+        if (side[x + 1]! >= REAL_HOLE) holes.push(`${x},${y}`);
+      }
+      above = side;
+    }
+    expect(holes).toEqual([]);
   });
 
   it('projects a bent blade with constant length in two dimensions', () => {

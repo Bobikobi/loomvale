@@ -4,7 +4,7 @@
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
 import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, crosses, footColour, heightAt, realShape, isHead, isPetal, midOf, shapes, softShape, whole, CONTRAST, type Patch, type Thread } from './painted-threads-core';
-import { realDensity, realHeight, REAL_LOOKS, REAL_MAX_HEIGHT, REAL_RISE, REAL_SPAN, REAL_VALUE } from './real-grass';
+import { realDensity, realHeight, REAL_HOLE, REAL_LOOKS, REAL_MAX_HEIGHT, REAL_RISE, REAL_SPAN, REAL_VALUE } from './real-grass';
 import { deepHeight } from './grass-trial';
 import { hash, vnoise } from './painted-blades-core';
 
@@ -585,68 +585,152 @@ export function realChunk(i: number, j: number, ground: Patch, root: RealRoot, b
   return whole(realChunkParts(i, j, ground, root, blocked));
 }
 
+/** a px of the real meadow where a blade is sown: its height, and whether it stands under trees (the sign) */
+type Sow = (x: number, y: number) => number;
+
+function sower(root: RealRoot, blocked: (x: number, y: number) => boolean): { drawn: Sow; asked: Sow } {
+  const pack = 5;
+  const asked = (x: number, y: number, cell = Math.floor((x + y % pack) / pack)): number => {
+    const pixel = root(x, y);
+    const distance = (pixel >>> 8) & 255;
+    if (!distance) return 0;
+    const woods = pixel >>> 16 === 128;
+    const want = realHeight((pixel & 255) / 16, distance) * (0.72 + 0.5 * hash(cell, y, 291230)) * (woods ? 0.70 : 1);
+    const h = Math.max(3, Math.min(REAL_MAX_HEIGHT, Math.round(want)));
+    return woods ? -h : h;
+  };
+  const drawn = (x: number, y: number): number => {
+    const pixel = root(x, y);
+    const distance = (pixel >>> 8) & 255;
+    if (!distance) return 0;
+    // Correlate the recipe's draws across a small tuft. Four candidates
+    // share each five-pixel cell, with a rotating gap and a jittered row.
+    const cell = Math.floor((x + y % pack) / pack);
+    const lane = (x + y % pack) % pack;
+    const gap = Math.floor(hash(cell, y, 291228) * pack);
+    const woods = pixel >>> 16 === 128;
+    if (lane === gap || hash(cell, y, 291229) >= realDensity(realHeight((pixel & 255) / 16, distance)) * (woods ? 0.40 : 0.71) || blocked(x, y)) return 0;
+    return asked(x, y, cell);
+  };
+  return { drawn, asked };
+}
+
+/** The room round a chunk whose tufts reach over its own ground: beside it, below it, where a tall blade is rooted, and above it by a hole that starts there. */
+const FILL_ROOM = { side: 12, up: REAL_HOLE, down: REAL_MAX_HEIGHT + REAL_HOLE } as const;
+/** a tuft on the chunk's grid with its room: its foot, height, picture, and whether it stands under trees */
+interface Tuft { c: number; r: number; h: number; wood: boolean; shape: number }
+
+/**
+ * The places the draw left bare: each square of meadow `REAL_HOLE` px wide with no blade's px over it is given a tuft as wide as it is, from the bottom row up, so a tall gap is closed by few. `cover` holds the px
+ * the tufts of the chunk and its room are drawn on at rest, `w` wide from (`x0`, `y0`). Answers the new tufts.
+ */
+function* fillHoles(cover: Uint8Array, w: number, x0: number, y0: number, grow: (c: number, r: number) => Tuft | undefined, root: RealRoot): Generator<void, Tuft[]> {
+  const out: Tuft[] = [];
+  /** how many bare rows of meadow stand in each column from this one down */
+  const bare = new Uint8Array(w);
+  for (let r = cover.length / w - 1; r >= 0; r--) {
+    for (let c = 0; c < w; c++) bare[c] = cover[r * w + c] || !root(x0 + c, y0 + r) ? 0 : Math.min(REAL_HOLE, bare[c]! + 1);
+    let run = 0;
+    for (let c = 0; c < w; c++) {
+      run = bare[c] === REAL_HOLE ? run + 1 : 0;
+      if (run < REAL_HOLE) continue;
+      // rooted along the square's foot
+      const t = grow(c - REAL_HOLE + 1, r + REAL_HOLE - 1);
+      if (!t) continue;
+      out.push(t);
+      stand(cover, w, t);
+      // the columns the blade stands in are counted again, and the row is gone on with from before them
+      const from = Math.max(0, c - 2 * REAL_HOLE);
+      for (let k = from; k <= Math.min(w - 1, c + REAL_HOLE); k++) for (let up = 0; up < bare[k]!; up++) if (cover[(r + up) * w + k]) bare[k] = up;
+      run = 0;
+      c = from - 1;
+    }
+    if (r % 16 === 0) yield;
+  }
+  return out;
+}
+
+/** A tuft's px, as they are drawn at rest, put on the grid. */
+function stand(cover: Uint8Array, w: number, t: Tuft): void {
+  for (const p of shapes().list[t.shape]!.px) {
+    const c = t.c + p.d;
+    if (t.r >= p.r && c >= 0 && c < w) cover[(t.r - p.r) * w + c] = 1;
+  }
+}
+
 /** Yield between row bands when the main thread has to fill in for the worker. */
 export function* realChunkParts(i: number, j: number, ground: Patch, root: RealRoot, blocked: (x: number, y: number) => boolean): Generator<void, Thread[]> {
   shapes();
   const out: Thread[] = [];
-  const height = new Uint8Array(CHUNK.w);
-  const pack = 5;
-  const wood = new Uint8Array(CHUNK.w);
   const x0 = i * CHUNK.w;
   const y0 = j * CHUNK.h;
-  for (let y = y0; y < y0 + CHUNK.h; y++) {
-    height.fill(0);
-    for (let k = 0; k < CHUNK.w; k++) {
-      const x = x0 + k;
-      const pixel = root(x, y);
-      if (!pixel) continue;
-      const distance = (pixel >>> 8) & 255;
-      if (!distance) continue;
-      const woods = pixel >>> 16 === 128;
-      const h = realHeight((pixel & 255) / 16, distance);
-      // Correlate the recipe's draws across a small tuft. Four candidates
-      // share each five-pixel cell, with a rotating gap and a jittered row.
-      const cell = Math.floor((x + y % pack) / pack);
-      const lane = (x + y % pack) % pack;
-      const gap = Math.floor(hash(cell, y, 291228) * pack);
-      if (lane === gap || hash(cell, y, 291229) >= realDensity(h) * (woods ? 0.40 : 0.71) || blocked(x, y)) continue;
-      const want = h * (0.72 + 0.5 * hash(cell, y, 291230)) * (woods ? 0.70 : 1);
-      height[k] = Math.max(3, Math.min(REAL_MAX_HEIGHT, Math.round(want)));
-      wood[k] = Number(woods);
-    }
+  const { drawn, asked } = sower(root, blocked);
+  const { side, up } = FILL_ROOM;
+  /** the grid's corner */
+  const gx = x0 - side;
+  const gy = y0 - up;
+  const w = CHUNK.w + 2 * side;
+  const rows = up + CHUNK.h + FILL_ROOM.down;
+  const cover = new Uint8Array(w * rows);
+  const row = new Int8Array(w);
+  const own: Tuft[][] = Array.from({ length: rows }, () => []);
+  const tuft = (c: number, r: number, h: number, mask: number, wood: boolean): Tuft =>
+    ({ c, r, h, wood, shape: realShape(h, mask, Math.floor(hash(gx + c, gy + r, 291233) * REAL_LOOKS)) });
+  // the room's tufts are gathered apart from the chunk's: they belong to the chunks beside it
+  const spans = [[0, side], [side, side + CHUNK.w], [side + CHUNK.w, w]] as const;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < w; c++) row[c] = drawn(gx + c, gy + r);
     // Same foot row and height band. Every occupied bit is the exact sampled root of a blade.
-    for (let k = 0; k < CHUNK.w; k++) {
-      const h = height[k]!;
+    for (const [from, to] of spans) for (let k = from; k < to; k++) {
+      const h = row[k]!;
       if (!h) continue;
       let mask = 1;
       let count = 1;
       let total = h;
-      for (let d = 1; d <= REAL_SPAN && k + d < CHUNK.w && count < 4; d++) {
-        const other = height[k + d]!;
-        if (!other || Math.abs(other - h) > 2 || wood[k] !== wood[k + d]) continue;
-        height[k + d] = 0;
+      for (let d = 1; d <= REAL_SPAN && k + d < to && count < 4; d++) {
+        const other = row[k + d]!;
+        if (!other || Math.abs(other - h) > 2 || other < 0 !== h < 0) continue;
+        row[k + d] = 0;
         mask |= 1 << d;
         count++;
         total += other;
       }
-      const heightBand = Math.round(total / count);
-      const x = x0 + k;
-      const q = ((y - ground.y) * ground.w + x - ground.x) * 4;
-      // the picture holds each blade's own brightness under the brightest; the tuft adds a little of its own, and the light that rises from foot to tip
-      const own = REAL_VALUE[1] * (0.93 + 0.14 * hash(x, y, 291231)) * (wood[k] ? 0.82 : 1) / 0.81 / baseFactor(heightBand, true);
-      const shape = realShape(heightBand, mask, Math.floor(hash(x, y, 291233) * REAL_LOOKS));
-      const rise = REAL_RISE[1] - REAL_RISE[0];
-      const middle = REAL_RISE[0] + rise * midOf(shape);
-      const r = ground.data[q]! * own * 0.925;
-      const g = ground.data[q + 1]! * own * 0.946;
-      const b = ground.data[q + 2]! * own * 0.96;
-      out.push({
-        x, y, h: heightBand, shape,
-        mean: [r * middle, g * middle, b * middle],
-        span: [r * rise / CONTRAST, g * rise / CONTRAST, b * rise / CONTRAST],
-      });
+      const t = tuft(k, r, Math.round(Math.abs(total) / count), mask, h < 0);
+      stand(cover, w, t);
+      if (from === side) own[r]!.push(t);
     }
-    if ((y - y0 + 1) % 8 === 0) yield;
+    if (r % 16 === 15) yield;
+  }
+  // a blade on every second px of a hole's foot, so one tuft holds dark and light; it is not gathered with the draw's, which stay as they were
+  const patch = (c: number, r: number): Tuft | undefined => {
+    let first = -1;
+    let mask = 0;
+    let h = 0;
+    for (let k = c; k < c + REAL_HOLE; k += 2) {
+      const own = blocked(gx + k, gy + r) ? 0 : asked(gx + k, gy + r);
+      if (!own) continue;
+      if (first < 0) [first, h] = [k, own];
+      mask |= 1 << (k - first);
+    }
+    return first < 0 ? undefined : tuft(first, r, Math.abs(h), mask, h < 0);
+  };
+  for (const t of yield* fillHoles(cover, w, gx, gy, patch, root)) if (t.c >= side && t.c < side + CHUNK.w) own[t.r]!.push(t);
+  for (const { c, r: down, h, wood, shape } of own.slice(up, up + CHUNK.h).flat()) {
+    const x = gx + c;
+    const y = gy + down;
+    const q = ((y - ground.y) * ground.w + x - ground.x) * 4;
+    // the picture holds each blade's own brightness under the brightest; the tuft adds a little of its own, and the light that rises from foot to tip
+    const light = REAL_VALUE[1] * (0.93 + 0.14 * hash(x, y, 291231)) * (wood ? 0.82 : 1) / 0.81 / baseFactor(h, true);
+    const rise = REAL_RISE[1] - REAL_RISE[0];
+    const middle = REAL_RISE[0] + rise * midOf(shape);
+    const r = ground.data[q]! * light * 0.925;
+    const g = ground.data[q + 1]! * light * 0.946;
+    const b = ground.data[q + 2]! * light * 0.96;
+    out.push({
+      x, y, h, shape,
+      mean: [r * middle, g * middle, b * middle],
+      span: [r * rise / CONTRAST, g * rise / CONTRAST, b * rise / CONTRAST],
+    });
   }
   return out;
 }

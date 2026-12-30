@@ -8,6 +8,8 @@ export const realGrassIn = (search: string): boolean => new URLSearchParams(sear
 export const REAL_SLOT = 1024;
 export const REAL_SPAN = 6;
 export const REAL_MAX_HEIGHT = 15;
+/** the widest square of meadow with no blade over it, art px: one this wide is given a tuft (painted-grass-edge.ts) */
+export const REAL_HOLE = 4;
 /** pictures of each tuft */
 export const REAL_LOOKS = 4;
 /** the least and the most brightness of a blade, a share of the ground's own colour */
