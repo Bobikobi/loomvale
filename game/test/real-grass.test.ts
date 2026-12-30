@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose, realFront, REAL_FRONTS } from '../src/real-grass';
+import { realGrassIn, realHeight, realDensity, realPose, realFront, realShare, REAL_FRONTS, REAL_BEND } from '../src/real-grass';
 import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
+import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
 
 describe('real meadow', () => {
@@ -30,6 +31,23 @@ describe('real meadow', () => {
       expect(realFront(next, y)).toBeGreaterThan(0.95);
       x = next;
     }
+  });
+
+  it('hands the meadow over from the fronts to the gale without a jump, and lifts a weak gale as far as a full one asks', () => {
+    const leanAt = (strength: number): number => windTuning(strength, {} as Parameters<typeof windTuning>[1]).lean;
+    // up to an everyday wind the fronts alone move it: the wind at its own place changes nothing
+    for (const s of [0.4, 0.7, 1, 1.05]) expect(realShare(0.9, leanAt(s), 0.5, 0.3)).toBe(realShare(0, leanAt(s), 0.5, 0.3));
+    // from a weak gale on it is the wind's own answer, lifted where the wind is thin
+    for (const s of [1.8, 2, 2.5]) {
+      expect(realShare(0.4, leanAt(s), 0, 0.5)).toBeCloseTo((0.7 + 0.225) * 1.3 * 0.4);
+      expect(realShare(1.6, leanAt(s), 1, 0.5)).toBeCloseTo((0.7 + 0.225) * 1.6);
+    }
+    // a hundredth more wind never moves a blade by more than a twentieth of its reach
+    for (const front of [0, 0.5, 1]) for (const local of [0, 0.3, 0.7, 1]) {
+      const bend = (s: number): number => realShare(local * leanAt(s), leanAt(s), front, 0.5);
+      for (let s = 0.4; s < 2.5; s += 0.01) expect(Math.abs(bend(s + 0.01) - bend(s))).toBeLessThan(0.05);
+    }
+    expect(REAL_BEND).toContain('mix(1.5000, 1.0, min(1.0, length(signal))) * signal');
   });
 
   it('keeps the approved height and density limits', () => {

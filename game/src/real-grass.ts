@@ -53,6 +53,18 @@ export function realFront(x: number, y: number): number {
 
 const g = (n: number): string => n.toFixed(4);
 
+/** how much farther than its share of the wind the meadow bends where a gale's wind is weakest; where the wind is at full strength it bends by the wind alone */
+export const REAL_LIFT = 1.5;
+
+/** How far a blade bends under the wind at its place (`strong`), in a wind whose own lean is `lean` and with a front this far over it. The same sum as the shader's, for the checks. */
+export function realShare(strong: number, lean: number, front: number, own: number): number {
+  const f = REAL_FRONTS;
+  const t = Math.max(0, Math.min(1, (lean - f.gale[0]) / (f.gale[1] - f.gale[0])));
+  const calm = Math.min(1, lean) * (f.rest + (f.full - f.rest) * front) * (1 - f.uneven * own);
+  const gale = (0.7 + 0.45 * own) * (REAL_LIFT + (1 - REAL_LIFT) * Math.min(1, strong)) * strong;
+  return calm + (gale - calm) * t * t * (3 - 2 * t);
+}
+
 /** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
 export const REAL_BEND = `
 float realFront(vec2 ground) {
@@ -63,7 +75,7 @@ float realFront(vec2 ground) {
 }
 vec2 realWind(vec2 signal, vec2 ground, vec4 way, float own) {
   vec2 calm = way.xy * min(1.0, way.w) * mix(${g(REAL_FRONTS.rest)}, ${g(REAL_FRONTS.full)}, realFront(ground)) * (1.0 - ${g(REAL_FRONTS.uneven)} * own);
-  return mix(calm, (0.7 + 0.45 * own) * signal, smoothstep(${g(REAL_FRONTS.gale[0])}, ${g(REAL_FRONTS.gale[1])}, way.w));
+  return mix(calm, (0.7 + 0.45 * own) * mix(${g(REAL_LIFT)}, 1.0, min(1.0, length(signal))) * signal, smoothstep(${g(REAL_FRONTS.gale[0])}, ${g(REAL_FRONTS.gale[1])}, way.w));
 }
 vec3 bendBlade(float h, vec2 wind) {
   float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4);
