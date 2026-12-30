@@ -231,7 +231,7 @@ describe('the open flame as one field of heat', () => {
         bursts.push(alive.filter((p) => p?.born === t).length);
       }
       if (strength > 0) {
-        const p = sparks.grains.find((p) => Number.isFinite(p.born))!;
+        const p = sparks.grains.find((p) => Number.isFinite(p.born) && !p.up)!;
         const out = newSparkPlace();
         const palette = Array.from({ length: 20 }, (_, i) => {
           sparkPlace(out, p, p.born + p.life * i / 20);
@@ -256,6 +256,44 @@ describe('the open flame as one field of heat', () => {
     expect(high.cracks.length).toBeGreaterThan(one.cracks.length);
     expect(rain.cracks.length).toBeLessThan(high.cracks.length);
     expect(counts(0, 0, 0).cracks).toHaveLength(0);
+  });
+
+  it('sends embers from its tip up on the heat and along the wind: over the flame in calm and wind, out in the air, none from a dead fire', () => {
+    const fly = (strength: number, wind: number, rain: number, fed = false) => {
+      const sparks = new FireSparks(seed), out = newSparkPlace();
+      const fire: SparkFire = { x: 0, y: -2, ground: 0, strength, wind, rain, heat: 0.6, fedAt: -Infinity, tear: 0, tipX: 1, tipY: -18, cap: 24 };
+      const born = new Set<string>(), over = new Set<string>();
+      let lowest = -Infinity, aside = 0, n = 0;
+      for (let t = 0; t < 60_000; t += 33) {
+        if (fed) fire.sinceFeed = t % 2600;
+        sparks.step(t, fire);
+        for (const [i, p] of sparks.grains.entries()) {
+          if (!p.up || t - p.born >= p.life) continue;
+          sparkPlace(out, p, t, (_x, _y, at) => Object.assign(at, { x: wind, y: 0, strength: Math.abs(wind) }));
+          born.add(`${i},${p.born}`);
+          if (out.y < fire.tipY - 4) over.add(`${i},${p.born}`);
+          lowest = Math.max(lowest, out.y);
+          if (t - p.born > p.life / 2) { aside += out.x - p.x; n++; }
+          sparkPlace(out, p, p.born + p.life);
+          expect(out.alpha).toBe(0);
+        }
+      }
+      return { born: born.size, over: over.size / Math.max(1, born.size), lowest, aside: aside / Math.max(1, n) };
+    };
+    const calm = fly(1, 0, 0), storm = fly(1, 2.5, 0), back = fly(1, -2.5, 0), rain = fly(1, 2.5, 0.9), fed = fly(1, 0, 0, true);
+    console.info({ calm, storm, rain, fed });
+    for (const f of [calm, storm]) {
+      expect(f.over).toBeGreaterThan(0.9);
+      // from the tip up, never under it
+      expect(f.lowest).toBeLessThanOrEqual(-18);
+    }
+    expect(storm.born).toBeGreaterThan(2 * calm.born);
+    expect(fed.born).toBeGreaterThan(1.4 * calm.born);
+    expect(rain.born).toBeLessThan(0.4 * storm.born);
+    expect(Math.abs(calm.aside)).toBeLessThan(2);
+    expect(storm.aside).toBeGreaterThan(8);
+    expect(back.aside).toBeLessThan(-8);
+    expect(fly(0, 2.5, 0).born).toBe(0);
   });
 
   it('is drawn once a step, in well under a millisecond', () => {

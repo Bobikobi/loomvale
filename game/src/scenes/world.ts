@@ -4985,8 +4985,8 @@ export class WorldScene extends Phaser.Scene {
     source.cap = RICH.motionFull ? FIRE_SPARKS_FULL : FIRE_SPARKS_LITE;
     if (picture) {
       source.tear = wild.tear;
-      source.tipX = pv.x + (picture.outline.tearX - LIVE_FLAME.centre) * pv.scaleX;
-      source.tipY = pv.y + (picture.outline.tearY - LIVE_FLAME.split.row) * pv.scaleY;
+      source.tipX = pv.x + picture.outline.seenX * pv.scaleX;
+      source.tipY = pv.y - picture.outline.seenTall * pv.scaleY;
     }
     wild.sparks.step(time, source);
     const pixel = 1 / this.cameras.main.zoom;
@@ -5003,7 +5003,8 @@ export class WorldScene extends Phaser.Scene {
       }
       sparkPlace(this.sparkAt, p, time, app.painted ? this.sparkWind : undefined);
       const { x, y, alpha, tint } = this.sparkAt;
-      img.setPosition(x, y).setDisplaySize(pixel * p.px, pixel * p.px).setTint(tint).setAlpha(alpha)
+      const size = p.up ? pv.scaleX : pixel * p.px;
+      img.setPosition(x, y).setDisplaySize(size, size).setTint(tint).setAlpha(alpha)
         .setDepth(this.night > 0.15 ? this.fireNightDepth() + 0.9 : f.baseDepth + 0.02).setVisible(true);
     }
     for (let i = source.cap; i < wild.images.length; i++) wild.images[i]?.setVisible(false);

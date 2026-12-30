@@ -120,6 +120,8 @@ export class FlameOutline {
   /** how high over the logs and how wide the picture's flame stands, art px: what the smoke's own size is read from */
   seenTall = 0;
   seenWide = 0;
+  /** the middle of its highest row, from the picture's middle: where the tip is */
+  seenX = 0;
 
   constructor(private readonly seed: number) {}
 
@@ -314,7 +316,7 @@ export class FlameOutline {
   /** How big the flame stands, and its loose tip: the highest lit rows, with a dark row under them and flame again below it. */
   private readShape(): void {
     const { pixels } = this;
-    this.tearX = this.tearY = this.seenTall = 0;
+    this.tearX = this.tearY = this.seenTall = this.seenX = 0;
     let sum = 0, count = 0, left = width, right = -1;
     for (let y = 0; y < logRow; y++) {
       let across = 0, lit = 0;
@@ -324,7 +326,10 @@ export class FlameOutline {
         if (x < left) left = x;
         if (x > right) right = x;
       }
-      if (lit && !this.seenTall) this.seenTall = logRow - y;
+      if (lit && !this.seenTall) {
+        this.seenTall = logRow - y;
+        this.seenX = across / lit + 0.5 - centre;
+      }
       if (this.tearY) continue;
       if (lit) {
         sum = across;
