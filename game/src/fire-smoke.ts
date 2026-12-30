@@ -177,9 +177,9 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   // In daylight the valley is lit from the left. Keep the rim on that side of every fold.
   p.mirror = r() < 0.5 * s.air.dark;
   p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.12 * mass + 0.75 * damp + 0.45 * feed)
-    * (1 - 0.48 * embers) * (1 - 0.36 * steam);
+    * (1 - 0.48 * embers) * (1 - 0.22 * steam);
   p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace * (1 - 0.5 * shred) + 1.1 * s.flutter + 6.0 * feed)
-    * (1 - 0.44 * damp) * (1 - 0.35 * gale) * (1 + 0.14 * rain) * (1 - 0.41 * embers);
+    * (1 - 0.44 * damp) * (1 - 0.35 * gale) * (1 + 0.4 * rain) * (1 - 0.41 * embers);
   p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 1350 * damp + 130 * s.flutter)
     * (1 - 0.36 * rain) * (1 - 0.3 * shred) * (s.camp ? 0.88 : 1);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
@@ -207,9 +207,9 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.size = Math.min(1.75, p.size) * s.girth;
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
-  p.strength *= Math.min(1, 0.8 + 0.2 * s.girth) * (1 + Math.max(0.1 * rain, 0.3 * shred * (1 - rain)));
+  p.strength *= Math.min(1, 0.8 + 0.2 * s.girth) * (1 + Math.max(0.35 * rain, 0.3 * shred * (1 - rain)));
   // steam is grey over any ground, and never white
-  p.shade = mix(p.shade, 0.58, 0.8 * rain);
+  p.shade = mix(p.shade, 0.72, 0.8 * rain);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers - 0.5 * rain;
   p.tear = clamp(mix(0.79, 0.43, thermal) - 0.25 * shred + (r() - 0.5) * spread * 0.26);
   p.split = mix(0.19, 0.45, r());
@@ -239,9 +239,9 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
   p.width = p.size * (mix(2.7, mix(8.4, 3.6, p.hang), bloom) + 9 * flatten + 1.3 * loose);
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
-  p.tone = mix(p.shade, mix(0.89, 0.62, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
+  p.tone = mix(p.shade, mix(0.89, 0.76, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
   const envelope = smooth(s / 0.3) * (1 - 0.75 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
-  p.alpha = Math.min(mix(0.57, 0.32, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
+  p.alpha = Math.min(mix(0.57, 0.36, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
 
