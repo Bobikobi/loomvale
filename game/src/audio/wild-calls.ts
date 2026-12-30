@@ -9,15 +9,15 @@ export type WildVoice = 'sparrow' | 'sparrow-lift' | 'crow' | 'crow-lift' | 'roe
 
 interface WildCard {
   /** Its call: the hours of the day it calls in, [from, to), and the least and the most seconds between two calls of the whole kind. */
-  call?: { voice: WildVoice; row: DistanceId; hours: readonly (readonly [number, number])[]; gap: readonly [number, number] };
+  call?: { songbird?: true; voice: WildVoice; row: DistanceId; hours: readonly (readonly [number, number])[]; gap: readonly [number, number] };
   /** What is heard when it runs or lifts off, and the warning it gives as it goes. */
   flee: { voice: WildVoice; row: DistanceId; alarm?: WildVoice };
 }
 
 /** The trout has no row: a fish that rises is heard at its rings (plops.ts). */
 export const WILD_CARDS: Readonly<Record<string, WildCard>> = {
-  'core/sparrow': { call: { voice: 'sparrow', row: 'sparrow', hours: [[5, 20]], gap: [8, 25] }, flee: { voice: 'sparrow-lift', row: 'sparrow' } },
-  'core/crow': { call: { voice: 'crow', row: 'crow', hours: [[6, 20]], gap: [20, 70] }, flee: { voice: 'crow-lift', row: 'wings' } },
+  'core/sparrow': { call: { songbird: true, voice: 'sparrow', row: 'sparrow', hours: [[5, 20]], gap: [8, 25] }, flee: { voice: 'sparrow-lift', row: 'sparrow' } },
+  'core/crow': { call: { songbird: true, voice: 'crow', row: 'crow', hours: [[6, 20]], gap: [20, 70] }, flee: { voice: 'crow-lift', row: 'wings' } },
   // a fawn calls at the two ends of the day
   'core/roe': { call: { voice: 'roe', row: 'roe', hours: [[5, 8], [18, 22]], gap: [60, 180] }, flee: { voice: 'roe-run', row: 'landing' } },
   'core/hare': { flee: { voice: 'hare-run', row: 'hare', alarm: 'hare-thump' } },
@@ -57,6 +57,8 @@ export interface WildLook {
   fled: readonly HeardAnimal[];
   /** a wolf near holds the calls silent, as the night's voices; what runs from it is still heard */
   wolf: boolean;
+  /** The weather cue for ordinary bird calls only. */
+  birdsRest?: boolean;
   /** she is in a house: only an animal heard through its walls is chosen to call */
   indoors?: boolean;
 }
@@ -80,7 +82,7 @@ export class WildCalls {
   }
 
   /** What is heard since the last look. */
-  look({ now, hour, at, near, fled, wolf, indoors = false }: WildLook): WildSound[] {
+  look({ now, hour, at, near, fled, wolf, birdsRest = false, indoors = false }: WildLook): WildSound[] {
     const passed = this.last === undefined || now < this.last ? 0 : Math.min(LONGEST_LOOK_S, now - this.last);
     this.last = now;
     const out: WildSound[] = [];
@@ -92,7 +94,7 @@ export class WildCalls {
         out.push({ voice: flee.voice, row: flee.row, ...gone });
       }
       if (!call) continue;
-      if (!call.hours.some(([from, to]) => hour >= from && hour < to)) {
+      if ((birdsRest && call.songbird) || !call.hours.some(([from, to]) => hour >= from && hour < to)) {
         this.waits.delete(kind);
         continue;
       }

@@ -1,9 +1,11 @@
-/** The hanging board's response to the shared wind, in seconds and radians. */
+/** The hanging board's response to wind and impacts, in seconds and radians. */
 import { windSample, type WindReader } from './wind-field';
 
 // OPEN proposals for the owner to judge on a clip.
 export const SIGN_SWING = {
   maxAngle: 5 * Math.PI / 180, // proposal: 5° each way
+  hitSpeed: 0.28, // radians/s added by a stone
+  maxHitSpeed: 0.42, // radians/s after stacked hits
   driveAngle: 4 * Math.PI / 180, // proposal: 4° per unit of local wind
   period: 1.7, // proposal: 1.7–2.0 s undamped period, by seed
   periodSpread: 0.3,

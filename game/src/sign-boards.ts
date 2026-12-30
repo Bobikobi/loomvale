@@ -25,12 +25,14 @@ interface Board {
 
 export class SignBoards {
   private readonly boards: Board[] = [];
+  private readonly hitTiles = new Map<string, Board>();
   /** The unrotated picture's centre and bottom, for the cast plane. */
   readonly restAt = new Map<BoardImage, readonly [number, number]>();
 
   clear(): void {
     if (!this.empty) sound.prepareSignCreaks(0);
     this.boards.length = 0;
+    this.hitTiles.clear();
     this.restAt.clear();
   }
 
@@ -38,7 +40,7 @@ export class SignBoards {
     sound.prepareSignCreaks(this.boards.length);
   }
 
-  add(image: BoardImage, pivot: readonly [number, number], id: string): void {
+  add(image: BoardImage, pivot: readonly [number, number], id: string, solid?: { x: number; y: number; w: number; h: number }): void {
     const { x, y, width, height, displayWidth: w, displayHeight: h } = image;
     const ox = image.flipX ? 1 - pivot[0] / width : pivot[0] / width;
     const oy = pivot[1] / height;
@@ -48,11 +50,25 @@ export class SignBoards {
     this.restAt.set(image, [x, y]);
     // Re-anchor once. The rectangle at rotation zero keeps the same world coordinates.
     image.setOrigin(ox, oy).setPosition(left + ox * w, top + oy * h);
-    this.boards.push({
+    const board: Board = {
       image, tuning: signTuning(seedOf(id)),
       left: left - margin, top: top - margin, right: left + w + margin, bottom: top + h + margin,
       time: -Infinity, velocity: 0, olderWind: 0, lastWind: 0,
-    });
+    };
+    this.boards.push(board);
+    if (!solid) return;
+    for (let y = solid.y; y < solid.y + solid.h; y++) {
+      for (let x = solid.x; x < solid.x + solid.w; x++) this.hitTiles.set(`${x},${y}`, board);
+    }
+  }
+
+  hit([x, y]: readonly [number, number], from: readonly [number, number]): void {
+    const board = this.hitTiles.get(`${x},${y}`);
+    if (!board?.image.visible) return;
+    // Rotation moves the lower edge opposite its sign. A head-on hit uses the depth direction.
+    const direction = Math.sign(from[0] - x || from[1] - y);
+    const speed = board.velocity + direction * SIGN_SWING.hitSpeed;
+    board.velocity = Math.max(-SIGN_SWING.maxHitSpeed, Math.min(SIGN_SWING.maxHitSpeed, speed));
   }
 
   get empty(): boolean {

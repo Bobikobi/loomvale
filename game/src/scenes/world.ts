@@ -1959,7 +1959,7 @@ export class WorldScene extends Phaser.Scene {
         else img.setFlipX(mirroredAt(name, p.x, p.y - firstRow(this.b.map)));
         const pivot = this.b.sprites[p.sprite]?.sign_pivot;
         img.setDepth(propDepth(name, p.solid, foot, DEPTH.flat));
-        if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`);
+        if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`, p.solid ? p : undefined);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
@@ -6048,7 +6048,7 @@ export class WorldScene extends Phaser.Scene {
       if (flee.alarm) sound.voicesNear(flee.alarm);
       if (call) sound.voicesNear(call.voice);
     }
-    const heard = this.wildCalls.look({ now: this.time.now / 1000, hour: minute / 60, at, ...animals, wolf: hunter < WOLF_NEAR, indoors: this.room !== undefined });
+    const heard = this.wildCalls.look({ now: this.time.now / 1000, hour: minute / 60, at, ...animals, wolf: hunter < WOLF_NEAR, birdsRest: sound.songbirdsRest, indoors: this.room !== undefined });
     for (const { voice, row, tiles, dx, at: from } of heard) sound.voice(voice, row, { owner: 'world', tiles, dx }, from);
   }
 
@@ -8555,6 +8555,7 @@ export class WorldScene extends Phaser.Scene {
           // Lighting starts with exactly one log. A feed extends wood that was still burning at acceptance.
           if (burn?.until === e.until) f.fedAt = burn.lit < e.until - logMsOf(this.b, s.state, e.id) ? s.tick : -Infinity;
         }
+        if (f && s && e.id === 'core/town-fire') this.townspeople.fireFed(f.spr.x, f.spr.y, s);
         // lit after its night was lost: no sparks of cheer
         if (f && !f.wild && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
@@ -8988,7 +8989,11 @@ export class WorldScene extends Phaser.Scene {
       sound.near('stone-wood', 'stone-stone', 'stone-ground');
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
-      const impact = stoneImpact(size, thrown.at && !struck ? this.thrownSurface(s, thrown, aim, power) : undefined);
+      const entry = this.b.params.liftables[thrown.kind];
+      const stop = thrown.at && !struck && entry
+        ? stoneStop(thrown, aim, Math.floor(entry.throw_range * power / FULL_POWER), Math.floor(entry.roll * power / FULL_POWER))
+        : undefined;
+      const impact = stoneImpact(size, stop ? this.thrownSurface(s, stop, thrown.touch) : undefined);
       const verb = size === 'large' ? 'push' : 'throw';
       const played = this.playClip(verb, undefined);
       // the stone is in the hand from the first frame of the clip, and follows the drawn hand to the release (the clip's `hand` points)
@@ -9019,7 +9024,10 @@ export class WorldScene extends Phaser.Scene {
             this.splashAt(tile);
           } else {
             sound.sfx(impact.id, { gain: impact.gain, heard: this.heardOnTile(tile, impact.row) });
-            if (RICH.motion) this.dustAt(tile[0], tile[1]);
+            if (RICH.motion) {
+              if (stop) this.signBoards.hit(stop, thrown.from);
+              this.dustAt(tile[0], tile[1]);
+            }
           }
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
           this.wild?.noise(tile, s.tick);
@@ -9033,11 +9041,7 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private thrownSurface(s: GameSession, thrown: Extract<GameEvent, { e: 'stone_thrown' }>, aim: Tile, power: number): ImpactSurface | undefined {
-    const entry = this.b.params.liftables[thrown.kind];
-    if (!entry) return;
-    const stop = stoneStop(thrown, aim, Math.floor(entry.throw_range * power / FULL_POWER), Math.floor(entry.roll * power / FULL_POWER));
-    if (!stop) return;
+  private thrownSurface(s: GameSession, stop: Tile, touch: Tile): ImpactSurface | undefined {
     const [x, y] = stop;
     const ground = this.b.map.legend[this.b.map.ground[y]?.[x] ?? ''];
     if (!ground) return;
@@ -9046,7 +9050,7 @@ export class WorldScene extends Phaser.Scene {
     const node = nodeId === undefined ? undefined : resourceOf(this.b, nodeId);
     if (node?.tool === 'axe') return 'wood';
     if (node?.tool === 'pick' || node?.work === 'mine' || (ground.solid && ground.tag === 'ruin')) return 'stone';
-    return this.impactProps.get(tile) ?? stoneStopSurface(stop, thrown.touch, this.landingGround(s).discs);
+    return this.impactProps.get(tile) ?? stoneStopSurface(stop, touch, this.landingGround(s).discs);
   }
 
   /** How something of the player's own falling at a tile is heard from where the player stands. */

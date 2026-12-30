@@ -136,6 +136,7 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
+  readonly songbirdsRest: boolean;
   /** Feeds the rain the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
@@ -802,6 +803,7 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  get songbirdsRest() { return graph?.nature.songbirdsRest ?? false; },
   rain,
   rainOff,
   underground,
