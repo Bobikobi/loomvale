@@ -2712,7 +2712,7 @@ export class WorldScene extends Phaser.Scene {
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
       // while the pool lays them in its own light (ruling A of 12.12, painted-pool.ts layHer) the cast layer lays none of its own
-      her.suns = (x, y) => (this.pool && !this.pool.herShadow ? herSuns(x, y, this.pool.lastLights, this.night) : []);
+      her.suns = (x, y) => (this.pool && !this.pool.herShadow ? herSuns(x, y, this.pool.lastLights.map((l) => ({ ...l, wood: undefined })), this.night) : []);
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
       this.cast.pooled = (img) => this.pool?.laid.has(img) === true;

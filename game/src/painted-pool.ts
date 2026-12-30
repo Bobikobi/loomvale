@@ -71,6 +71,8 @@ export interface PoolLight {
   hand?: Hand;
   /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
   share?: number;
+  /** the part of `share` that is a fire's wood, in steps, 1 at a full fire and when left out: the shadows are laid thinner by it and not cast again (her-shadow.ts HerLight.wood) */
+  wood?: number;
   /** how high over its pool's centre the light stands, world px, as the bodies read it (a lamp's head on its post); a flame's height (CASTER_LIGHT.groundHigh) when left out */
   high?: number;
   /** the scene piece whose own light it is (a lit window's house): it lights that piece bounded, from its glass (pool-casters.ts readyLights) */
@@ -444,7 +446,7 @@ export class PaintedPool {
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
   readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
-  readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
+  readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand; wood?: number }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
   noFacing = false;
   private readonly scene: Phaser.Scene;
@@ -975,7 +977,7 @@ export class PaintedPool {
       const most = Math.max(...lamp);
       this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
       // without a flame's own gain: her shadow is cast from these, and a step of the flame casts none again
-      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
+      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand, wood: l.wood });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
     const landOx = world.standing?.ox ?? 0;
@@ -1433,7 +1435,7 @@ export class PaintedPool {
     out.length = 0;
     for (const l of lights) {
       const now = lightNow(PAINTED_LIGHTS[l.kind], 0);
-      out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, hand: l.hand, kind: l.kind, ...(l.high === undefined ? {} : { high: l.high }) });
+      out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, hand: l.hand, kind: l.kind, wood: l.wood, ...(l.high === undefined ? {} : { high: l.high }) });
     }
     return out;
   }
@@ -1464,7 +1466,7 @@ export class PaintedPool {
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
       // in front of it, bodyKeep), and a window of the painting is the ground's own picture (its cut is opaque over its whole rectangle, so it would cut a square out of the shadow).
       // So the key leaves the covers out too: a cover that moves neither fills the light's box again nor lays the shadow's group again
-      const key = `${head ?? ct.place};${sunKey(sun)}:${sun.alpha};${blur}${round ? ';round' : ''}${drop ? `;d${drop}` : ''}`;
+      const key = `${head ?? ct.place};${sunKey(sun)}:${sun.alpha};${blur}${round ? ';round' : ''}${drop ? `;d${drop}` : ''}${sun.wood === undefined ? '' : `;w${sun.wood}`}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
@@ -1498,6 +1500,9 @@ export class PaintedPool {
         }
         // the shape is the frame's; only its place comes down to the ground
         if (sh && drop) sh = { ...sh, y: sh.y + drop };
+        // the shape is cast whole: a fire's wood only thins it
+        const { wood } = sun;
+        if (sh && wood !== undefined) sh = { ...sh, s: sh.s.map((v) => Math.round(v * wood)) };
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
         if (this.herShades.size >= SHADES_KEPT) this.herShades.delete(this.herShades.keys().next().value!);
