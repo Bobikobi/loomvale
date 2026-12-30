@@ -81,16 +81,38 @@ function level(pixels: Uint8ClampedArray): number {
   return worst;
 }
 
-const WEATHERS = { calm: {}, storm: { wind: 2.5 }, rain: { wind: 1, rain: 0.9 } } as const;
+/** The widest square shoulder: columns side by side whose tops, over 5 px from the logs, stand within 2 px of each other. */
+function shoulder(pixels: Uint8ClampedArray): number {
+  const tops = Array.from({ length: width }, (_, x) => {
+    let y = 0;
+    while (y < logs && !lit(pixels, x, y)) y++;
+    return y < logs - 5 ? y : Infinity;
+  });
+  let worst = 0;
+  for (let from = 0; from < width; from++) {
+    let high = Infinity, low = -Infinity;
+    for (let x = from; x < width && tops[x]! < Infinity; x++) {
+      high = Math.min(high, tops[x]!);
+      low = Math.max(low, tops[x]!);
+      if (low - high > 2) break;
+      worst = Math.max(worst, x - from + 1);
+    }
+  }
+  return worst;
+}
+
+const WEATHERS = { calm: {}, gusty: { wind: 1.25 }, storm: { wind: 2.5 }, rain: { wind: 1, rain: 0.9 } } as const;
 
 describe('the open flame as one field of heat', () => {
-  it.each(Object.entries(WEATHERS))('has no shelf and no level edge in 600 steps, %s', (name, weather) => {
+  it.each(Object.entries(WEATHERS))('has no shelf, no level edge and no square shoulder in 600 steps, %s', (name, weather) => {
     const steps = take(56, weather).slice(0, 600);
     expect(steps).toHaveLength(600);
     const shelves = steps.map(({ pixels }) => shelf(pixels)).filter(Boolean);
     const levels = steps.map(({ pixels }) => level(pixels));
-    console.info({ name, shelves: shelves.length, widest: Math.max(0, ...shelves), levelRuns: levels.filter((n) => n >= 6).length, longest: Math.max(...levels) });
+    const shoulders = steps.map(({ pixels }) => shoulder(pixels));
+    console.info({ name, square: shoulders.filter((n) => n >= 8).length, widestShoulder: Math.max(...shoulders), shelves: shelves.length, widest: Math.max(0, ...shelves), levelRuns: levels.filter((n) => n >= 6).length, longest: Math.max(...levels) });
     expect(shelves).toHaveLength(0);
+    expect(Math.max(...shoulders)).toBeLessThan(8);
     expect(Math.max(...levels)).toBeLessThan(6);
   });
 
@@ -159,6 +181,14 @@ describe('the open flame as one field of heat', () => {
       expect(angle).toBeGreaterThanOrEqual(35);
       expect(angle).toBeLessThanOrEqual(45);
     }
+  });
+
+  it('stands at least two thirds of its dry height in a full rain', () => {
+    const tall = (rain: number) => mean(take(40, { rain }).map(({ pixels }) => logs - Math.floor(mask(pixels).indexOf('\x01') / width)));
+    const dry = tall(0), wet = tall(1);
+    console.info({ dry, wet });
+    expect(wet / dry).toBeGreaterThanOrEqual(0.66);
+    expect(wet / dry).toBeLessThanOrEqual(0.85);
   });
 
   it('is never cut by the edge of its picture', () => {

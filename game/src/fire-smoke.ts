@@ -9,6 +9,10 @@ export const WISP_COLUMNS = 6;
 export const WISP_COUNT = 30;
 export const WISP_WIDTH = 40;
 export const WISP_HEIGHT = 56;
+/** The flame, world px over its logs, that the plume's own numbers below stand over: a smaller one has a smaller, thinner plume. */
+export const SMOKE_FLAME = { tall: 8, wide: 8 } as const;
+/** The least part of that plume a flame that hardly stands leaves: a thread. */
+const LEAST = 0.22;
 export const wispFrames = Array.from({ length: WISP_COUNT }, (_, i) => String(i));
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -91,7 +95,7 @@ const VALLEY_AIR: SmokeAir = {
 function newWisp() {
   return {
     at: -Infinity, life: 1, speed: 0, drag: 0, lift: 0, curl: 0, twist: 0, wander: 0, phase: 0,
-    size: 0, tall: 0, strength: 0, shade: 0, warmth: 0, tear: 0, split: 0, dry: 0, flat: 0, hang: 0,
+    size: 0, tall: 0, scale: 1, strength: 0, shade: 0, warmth: 0, tear: 0, split: 0, dry: 0, flat: 0, hang: 0,
     density: 1, fragment: false, shape: 0, mirror: false, forked: true,
     x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, tone: 0, riseRate: 0,
   };
@@ -102,7 +106,9 @@ export type SmokeWisp = ReturnType<typeof newWisp>;
 export function newFireSmoke(rng: () => number, camp = false) {
   return {
     rng, camp, air: VALLEY_AIR as SmokeAir, x: 0, y: 0, depth: 0,
-    woodStrength: 1, heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
+    /** the flame as it is seen, world px over its logs (flame-outline.ts), and the plume's girth and reach that follow it, 1 over `SMOKE_FLAME` */
+    seenTall: SMOKE_FLAME.tall as number, seenWide: SMOKE_FLAME.wide as number, girth: 1, reached: 1,
+    heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
     pace: rng(), mass: rng(), pigment: rng(), bias: rng() * 2 - 1, reach: rng(),
     walk: 0, walkFrom: rng() * 2 - 1, walkTo: rng() * 2 - 1,
     thermal: 0, rainLoad: 0, damp: 0, veil: 0, winter: 0, storm: 0, gustiness: 0, wind: 0,
@@ -129,6 +135,11 @@ function followAir(s: FireSmoke, gap: number, entered: boolean): void {
   s.foot = s.lean;
   s.drift = mix(s.drift, s.foot, entered ? 1 : 1 - Math.exp(-gap / mix(400, 150, s.gustiness)));
   s.carry = Math.cos(a.wind.direction) * s.wind * 0.50;
+
+  const tall = s.seenTall / SMOKE_FLAME.tall;
+  const grow = entered ? 1 : 1 - Math.exp(-gap / 700);
+  s.reached = mix(s.reached, Math.max(LEAST, tall), grow);
+  s.girth = mix(s.girth, Math.max(LEAST, Math.sqrt(tall * s.seenWide / SMOKE_FLAME.wide)), grow);
 
   const local = Math.abs(s.foot);
   s.shred = 1 - (1 - smooth((local - 0.22) / 1.15)) * (1 - smooth((s.wind - 0.49) / 1.6));
@@ -159,25 +170,25 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   const mass = (mix(s.mass, r(), 0.21) - 0.5) * spread;
   const pace = (mix(s.pace, r(), 0.17) - 0.5) * spread;
   p.at = time;
-  const family = Math.floor(mix(r() * 5.99 * mix(1, 0.52, hang), 4 + 1.99 * r(), Math.max(shred, steam)));
+  const family = Math.floor(mix(r() * 5.99 * mix(1, 0.52, hang), 4 + 1.99 * r(), Math.max(shred, 0.5 * steam)));
   p.shape = family + WISP_COLUMNS * Math.floor(r() * (WISP_COUNT / WISP_COLUMNS));
   // In daylight the valley is lit from the left. Keep the rim on that side of every fold.
   p.mirror = r() < 0.5 * s.air.dark;
   p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.46 * mass + 0.65 * damp + 0.83 * feed)
     * (1 - 0.48 * embers) * (1 - 0.24 * steam);
   p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace + 1.1 * s.flutter + 6.0 * feed)
-    * (1 - 0.44 * damp) * (1 - 0.77 * shred) * (1 - 0.28 * rain) * (1 - 0.41 * embers);
+    * (1 - 0.44 * damp) * (1 - 0.35 * shred) * (1 - 0.28 * rain) * (1 - 0.41 * embers);
   p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 920 * damp + 130 * s.flutter)
     * (1 - 0.50 * rain) * (1 - 0.49 * shred);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
   p.lift = mix(0.34, 0.065, hang) * (1 - shred);
-  p.flat = Math.max(shred, steam * 0.58);
+  p.flat = Math.max(0.62 * shred, steam * 0.24);
   p.hang = hang;
   p.phase = (2.5 * time / 1000 + s.bias * Math.PI) % (2 * Math.PI) + (r() - 0.5) * mix(2 * Math.PI, 0.95, hang);
   p.curl = (3.2 + 3.6 * spread * mix(s.reach, r(), 0.55)) * (1 + 0.42 * thermal) * (1 - 0.63 * shred);
   p.twist = (2 * r() - 1) * mix(0.12, 0.52, variation) * (1 - 0.71 * shred);
   p.wander = (s.bias * 0.56 + (2 * r() - 1) * 0.44) * spread * (1.2 + 2.3 * s.storm) + s.flutter * s.storm * 1.8;
-  const middle = clamp(0.68 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.26 * shred - feed * (0.67 - 0.62 * damp));
+  const middle = clamp(0.70 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.12 * shred - feed * (0.67 - 0.62 * damp));
   p.shade = shade(mix(s.pigment, r(), 0.18 * spread), middle, mix(0.06, 0.68, variation) * (1 - 0.72 * feed));
   p.tall = mix(1.22, 0.94, thermal) * (1 + (r() - 0.5) * 0.46 * spread);
   p.strength = (0.68 + 0.12 * thermal + 0.19 * damp + 0.25 * shred + 0.30 * feed + 0.67 * mass + 0.06 * s.flutter)
@@ -189,7 +200,15 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.strength *= 1 + mix(0.37, 1.12, 1 - hang) * weak + 0.64 * s.sink;
   p.speed *= 1 - mix(0.14, 0.53, 1 - hang) * weak;
   p.shade = clamp(p.shade + mix(0.24, 0.51, 1 - hang) * weak);
-  p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers;
+  // The flame that is seen sets how wide, how high and how thick the column stands.
+  p.scale = s.girth;
+  p.size *= s.girth;
+  p.speed *= Math.pow(s.reached, 0.7);
+  p.life *= Math.pow(s.reached, 0.3);
+  p.strength *= Math.min(1, 0.55 + 0.45 * s.girth) * (1 - 0.12 * rain) * (1 - 0.22 * shred);
+  // steam is grey over any ground, and never white
+  p.shade = mix(p.shade, 0.4, 0.8 * rain);
+  p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers - 0.5 * rain;
   p.tear = clamp(mix(0.79, 0.43, thermal) - 0.25 * shred + (r() - 0.5) * spread * 0.26);
   p.split = mix(0.19, 0.45, r());
   p.dry = mix(0.92, 1.24, r());
@@ -206,18 +225,18 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const rise = p.speed * (p.lift * s + (1 - p.lift) * s / slowdown);
   p.riseRate = p.speed * (p.lift + (1 - p.lift) / (slowdown * slowdown));
   p.y = -Math.max(0, rise - 1.1 * smoke.flutter * smoke.storm * smooth(s / 0.62));
-  const near = smooth(rise / (2.1 + 0.54 * p.speed));
+  const near = smooth(rise / (2.1 * p.scale + 0.54 * p.speed));
   const wave = Math.sin(p.phase + (2.5 + Math.abs(p.twist) * 2.1) * s);
   const carry = smoke.drift + smoke.carry * p.flat;
   const wind = mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.40, smooth(s / 0.66));
   const flatten = Math.max(p.flat, p.hang * smooth((age - 0.41) / 0.31));
-  const flight = s * mix(2.7, 15.5, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
-  p.x = (p.curl * wave + p.wander * s) * near + wind * flight;
+  const flight = s * mix(2.7, 14, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
+  p.x = (p.curl * wave + p.wander * s) * near * p.scale + wind * flight;
   p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, 0.08, flatten)) * smooth(s / 0.34);
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
   p.width = p.size * (mix(2.7, mix(11.6, 3.6, p.hang), bloom) + 11.4 * flatten + 1.3 * loose);
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
-  p.tone = mix(p.shade, 0.89, (0.08 + 0.38 * loose) * age);
+  p.tone = mix(p.shade, mix(0.89, 0.5, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
   const envelope = smooth(s / mix(0.31, 0.22, p.flat)) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
   p.alpha = Math.min(0.57, p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
@@ -253,11 +272,11 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
   smoke.cold = mix(smoke.cold, cold, Math.min(1, gap / 800));
   smoke.glow = mix(smoke.glow, smoke.heat, Math.min(1, gap / 360));
   followAir(smoke, gap, entered && !smoke.stopped);
-  const interval = (mix(475, 295, Math.max(smoke.damp, smoke.shred, smoke.feed))
+  const interval = (mix(mix(475, 295, Math.max(smoke.damp, smoke.feed)), 190, smoke.shred)
     + (smoke.mass - 0.5) * 192 * smoke.variation + 50 * smoke.flutter)
     * mix(1.33, 1, cap / SMOKE_FULL) * (smoke.camp ? 1.09 : 1)
     * (1 + mix(0.12, 0.40, 1 - smoke.hang) * (smoke.flame - 0.5) - 0.45 * smoke.sink)
-    / Math.max(0.2, smoke.woodStrength);
+    / Math.max(0.5, Math.min(1.25, smoke.reached));
   const wisps = smoke.wisps;
   const cadence = 1 - 0.64 * smooth((smoke.coolAge - 6000) / 15_000);
   if (entered && !smoke.stopped) {

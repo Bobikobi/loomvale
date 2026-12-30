@@ -36,6 +36,10 @@ const CLIMB = 15;
 const CONTRAST = 1.15;
 /** the longest level run of its edge, art px, plus one */
 const LEVEL = 4;
+/** a shoulder: this many columns side by side whose tops stand within `SHOULDER_STEP` of each other, over this height from the logs */
+const SHOULDER = 8, SHOULDER_STEP = 2, SHOULDER_FROM = 5;
+/** how far the wind lays it over in a storm, px aside for a px up; a light wind already takes a good part of it, as it does of the smoke */
+const LEAN = 0.9, LEAN_POWER = 0.65;
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -98,6 +102,8 @@ export class FlameOutline {
   private readonly middle = new Float32Array(height);
   private readonly half = new Float32Array(height);
   private readonly feet = new Int16Array(width);
+  /** the row of every column's top, `height` where nothing is lit */
+  private readonly tops = new Int16Array(width);
   private beat = -Infinity;
   private lastTime = -Infinity;
   /** the gust and the rain it burns in, eased, and how far the wind has carried its noise past still air's climb */
@@ -111,6 +117,9 @@ export class FlameOutline {
   /** where the smoke leaves the flame, from the middle of the line the logs begin on */
   smokeX = 0;
   smokeUp = 0;
+  /** how high over the logs and how wide the picture's flame stands, art px: what the smoke's own size is read from */
+  seenTall = 0;
+  seenWide = 0;
 
   constructor(private readonly seed: number) {}
 
@@ -146,13 +155,14 @@ export class FlameOutline {
     const low = Math.max(air.cold, clamp((0.6 - air.strength) / 0.3));
     const beat = grain(seed + 9, t * 2, 0);
     const size = Math.max(0.12 * clamp(air.strength * 20), Math.pow(Math.max(0, air.strength), 0.9));
-    const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.42 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * clamp(air.strength * 20));
+    const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * clamp(air.strength * 20));
     const wide = (13.2 * Math.pow(Math.max(0.01, air.strength), 0.4) + 7 * low) * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = Math.min(foot, Math.ceil(tall * 1.5));
+    const lean = Math.sign(gust) * LEAN * Math.pow(wind, LEAN_POWER);
     for (let up = 0; up <= top; up++) {
       const v = up / tall;
       const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 10 * Math.min(1, v) * (1 - 0.6 * low);
-      middle[up] = centre + gust * 0.565 * Math.pow(up, 1.12) + sway;
+      middle[up] = centre + lean * up + sway;
       const shoulder = v < 0.12 ? 0.86 + 0.14 * Math.sin((v / 0.12) * Math.PI / 2) : 1;
       half[up] = wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001;
     }
@@ -171,7 +181,7 @@ export class FlameOutline {
     // a tongue's thickness is read level, and a leaning one is thinner than it reads
     const thick = 2.9 * (1 + 0.45 * wind);
     const tongue = 3.7 * (1 + 0.45 * wind);
-    const eaten = 1 + 0.3 * wind + 0.35 * wet;
+    const eaten = 1 + 0.3 * wind + 0.12 * wet;
     for (let x = 0; x < width; x++) {
       const base = feet[x]!;
       const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
@@ -197,11 +207,12 @@ export class FlameOutline {
       }
     }
     // each mends what the other left: they only ever take pixels away, and two rounds nearly always settle it
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < 8; round++) {
       const trimmed = !cold && this.trim();
-      if (!this.breakLevels() && (round > 0 || !trimmed)) break;
+      const sloped = this.breakShoulders();
+      if (!this.breakLevels() && !sloped && (round > 0 || !trimmed)) break;
     }
-    this.findTear();
+    this.readShape();
     if (cold) return;
     const drawn = wood.drawings[drawing % wood.drawings.length]!;
     for (let y = CAMPFIRE_SPLIT.row; y < sheetHeight; y++) for (let x = 0; x < sheetWidth; x++) {
@@ -271,25 +282,58 @@ export class FlameOutline {
     return cut;
   }
 
-  /** The loose tip: the highest lit rows, with a dark row under them and flame again below it. */
-  private findTear(): void {
+  /** No square shoulder: tops that stand nearly level over `SHOULDER` columns fall away to both sides of their middle, as a tongue of its own does. */
+  private breakShoulders(): boolean {
+    const { pixels, tops } = this;
+    for (let x = 0; x < width; x++) {
+      let y = 0;
+      while (y < logRow && !pixels[y * width + x]) y++;
+      tops[x] = y < logRow - SHOULDER_FROM ? y : height;
+    }
+    let cut = false;
+    for (let from = 0; from + SHOULDER <= width; from++) {
+      let high = height, low = 0, to = from;
+      for (; to < width && tops[to]! < height; to++) {
+        const next = Math.min(high, tops[to]!), under = Math.max(low, tops[to]!);
+        if (under - next > SHOULDER_STEP) break;
+        high = next;
+        low = under;
+      }
+      if (to - from < SHOULDER) continue;
+      cut = true;
+      const peak = (from + to - 1) / 2;
+      for (let x = from; x < to; x++) {
+        const down = Math.min(logRow, high + Math.round(Math.abs(x - peak) * 0.8));
+        for (let y = tops[x]!; y < down; y++) pixels[y * width + x] = 0;
+      }
+      from = to - 1;
+    }
+    return cut;
+  }
+
+  /** How big the flame stands, and its loose tip: the highest lit rows, with a dark row under them and flame again below it. */
+  private readShape(): void {
     const { pixels } = this;
-    this.tearX = this.tearY = 0;
-    let sum = 0, count = 0;
+    this.tearX = this.tearY = this.seenTall = 0;
+    let sum = 0, count = 0, left = width, right = -1;
     for (let y = 0; y < logRow; y++) {
       let across = 0, lit = 0;
       for (let x = 0; x < width; x++) if (pixels[y * width + x]) {
         across += x;
         lit++;
+        if (x < left) left = x;
+        if (x > right) right = x;
       }
+      if (lit && !this.seenTall) this.seenTall = logRow - y;
+      if (this.tearY) continue;
       if (lit) {
         sum = across;
         count = lit;
       } else if (count) {
         this.tearX = sum / count;
         this.tearY = y - 1;
-        return;
       }
     }
+    this.seenWide = Math.max(0, right - left + 1);
   }
 }

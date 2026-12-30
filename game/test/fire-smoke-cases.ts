@@ -3,6 +3,8 @@ import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/
 import { seeded } from '../src/flicker';
 import { FlameLife } from '../src/flame-life';
 import { CAMPFIRE_SPLIT } from '../src/effects';
+import { FlameOutline, flameWood } from '../src/flame-outline';
+import { fireStrength } from '../src/fire-strength';
 import { WindDrift, WindField, windSample, type WindWeather } from '../src/wind-field';
 
 function airOf(sun: number, warm: number, strength: number, gustiness: number) {
@@ -189,4 +191,44 @@ export function weatherJump(seeds = 60) {
     if (jump / peak > worst.jump) worst = { jump: jump / peak, seed };
   }
   return worst;
+}
+
+const bareWood = flameWood([new Uint8ClampedArray(40 * 56 * 4)]);
+
+/** The plume over a live flame of `fuel` logs, both in art px: medians over eight fires, the smoke where a stamp is at least 0.1 thick. */
+export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
+  const rows: number[][] = [];
+  for (let seed = 1; seed <= 8; seed++) {
+    const strength = fireStrength(fuel);
+    const life = new FlameLife(seed, CAMPFIRE_SPLIT.bands), flame = new FlameOutline(seed), smoke = newFireSmoke(seeded(seed));
+    smoke.air = Object.assign(airOf(0.6, 0.3, wind, wind > 1 ? 0.8 : 0.35), { rain, wet: rain, cloud: rain });
+    smoke.rain = rain;
+    smoke.lean = wind;
+    smoke.heat = 1;
+    for (let frame = 0; frame < 360; frame++) {
+      const time = 1000 + frame * FRAME;
+      life.step(time, wind, rain, 0, strength);
+      flame.step(time, { heat: life.heat, wind, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
+      stepFireSmoke(smoke, time, SMOKE_FULL);
+      if (frame < 120 || frame % 15) continue;
+      let up = 0, left = Infinity, right = -Infinity, girth = 0, ink = 0, thickest = 0, near = 0, rise = 0;
+      for (const p of smoke.wisps) {
+        ink += p.alpha * p.width * p.height * 16;
+        if (p.alpha < 0.1) continue;
+        up = Math.max(up, 4 * (p.height / 2 - p.y));
+        left = Math.min(left, 4 * (p.x - p.width / 2));
+        right = Math.max(right, 4 * (p.x + p.width / 2));
+        girth = Math.max(girth, 4 * p.width);
+        thickest = Math.max(thickest, p.alpha);
+        if (time - p.at < 700) {
+          near += p.x;
+          rise -= p.y;
+        }
+      }
+      rows.push([flame.seenTall, flame.seenWide, up, Math.max(0, right - left), girth, ink, thickest, Math.atan2(near, rise) * 180 / Math.PI]);
+    }
+  }
+  const [flameTall, flameWide, tall, wide, girth, ink, alpha, angle] = rows[0]!.map((_, i) => rows.map((row) => row[i]!).sort((a, b) => a - b)[rows.length >> 1]!) as [number, number, number, number, number, number, number, number];
+  return { flameTall, flameWide, tall, wide, girth, ink, alpha, angle };
 }

@@ -119,7 +119,7 @@ import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
-import { stopFireSmoke } from '../fire-smoke';
+import { stopFireSmoke, type FireSmoke } from '../fire-smoke';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
@@ -4867,10 +4867,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The smoke leaves from inside the flame: a live one says where its body stands now. */
-  private rootSmoke(f: LoopFlame, pv: Phaser.GameObjects.Sprite, plume: { x: number; y: number }): void {
+  private rootSmoke(f: LoopFlame, pv: Phaser.GameObjects.Sprite, plume: FireSmoke): void {
     const live = this.liveOf(f)?.outline;
     plume.x = pv.x + (live ? live.smokeX * pv.scaleX : (f.bendShifts?.[2] ?? 0));
     plume.y = pv.y - pv.scaleY * (live ? live.smokeUp : CAMPFIRE_CUT.row * SMOKE_IN_FLAME);
+    // a fire that is out keeps the plume its last flame left
+    if (live && plume.coolAge < 0) [plume.seenTall, plume.seenWide] = [live.seenTall * pv.scaleY, live.seenWide * pv.scaleX];
   }
 
   private answerFireSmoke(f: Fire, rain: number, time: number, age: number, sinceFeed: number, gust: number): void {
@@ -4889,7 +4891,6 @@ export class WorldScene extends Phaser.Scene {
     plume.flame = f.life && age < 0 ? f.life.heat : 0.5;
     plume.sink = f.life && age < 0 ? f.life.sink : 0;
     plume.flare = f.answer.flare;
-    if (age < 0) plume.woodStrength = f.wild?.air.strength ?? 1;
     plume.rain = rain;
     plume.lean = gust;
     plume.sinceFeed = sinceFeed;
