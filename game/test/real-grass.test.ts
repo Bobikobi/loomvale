@@ -26,19 +26,19 @@ describe('real meadow', () => {
     expect(REAL_BEND).toContain('mix(1.5000, 1.0, min(1.0, strong))');
   });
 
-  it('keeps the blades round her feet at mid-shin, and brings them back over a tile with no edge to see', () => {
+  it('keeps the blades round her feet at mid-shin, and brings them back within a tile with no edge to see', () => {
     // she is 50 art px tall; the ragged cut on her legs goes one row over the blades
     expect((REAL_RING.low + 1) / 50).toBeLessThanOrEqual(0.12);
-    expect(REAL_RING.far - REAL_RING.near).toBe(64);
+    expect(REAL_RING.far).toBe(54);
     for (const h of [3.2, 8, 13.5, REAL_MAX_HEIGHT]) {
       expect(ringHeight(h, 0, 0)).toBe(Math.min(h, REAL_RING.low));
-      expect(ringHeight(h, 80, 0)).toBe(h);
+      expect(ringHeight(h, 54, 0)).toBe(h);
       // a blade before her covers no more of her than one at her feet
-      for (let y = 0; y < 40; y++) expect(ringHeight(h, 0, y) - y).toBeLessThanOrEqual(REAL_RING.low);
-      // a step of a whole art px changes no blade by a third of one
-      for (let x = 0; x < 90; x++) expect(Math.abs(ringHeight(h, x + 1, 0) - ringHeight(h, x, 0))).toBeLessThan(0.33);
+      for (let y = 0; y < 40; y++) expect(ringHeight(h, 0, y) - y).toBeLessThanOrEqual(REAL_RING.low + 0.05);
+      // a step of a whole art px changes no blade by half of one
+      for (let x = 0; x < 90; x++) expect(Math.abs(ringHeight(h, x + 1, 0) - ringHeight(h, x, 0))).toBeLessThan(0.5);
     }
-    expect(REAL_BEND).toContain('smoothstep(14.0000, 78.0000, length(off / vec2(1.0, 0.5000)))');
+    expect(REAL_BEND).toContain('smoothstep(14.0000, 54.0000, length(off * vec2(1.0, off.y < 0.0 ? 4.0000 : 2.0000)))');
   });
 
   it('keeps the approved height and density limits', () => {

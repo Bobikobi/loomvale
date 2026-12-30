@@ -52,7 +52,7 @@ import {
 } from './painted-threads-core';
 import { FIELD_MARGIN, barePatch, bareTest, edgeField, edgeGrass, flowerTest, realChunkParts, unpackChunk, type PackedChunk, type RealRoot } from './painted-grass-edge';
 
-import { REAL_BEND, REAL_SLOT } from './real-grass';
+import { REAL_BEND, REAL_RING, REAL_SLOT } from './real-grass';
 
 export const THREADS_KEY = 'painted:threads';
 const threadKey = (real: boolean): string => real ? 'painted:threads-real' : THREADS_KEY;
@@ -360,7 +360,7 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 
 const VERT_REAL_CUT = VERT_CUT
   .replace('  bool cut', `  vec2 across = inRotation.y > 0.0
-    ? (vec2(-origin.x, 1.0 - origin.x) * width + vec2(min(0.0, bladePose.x), max(0.0, bladePose.x))) * scaleX
+    ? (vec2(-origin.x, 1.0 - origin.x) * width * bladeWide + vec2(min(0.0, bladePose.x), max(0.0, bladePose.x))) * scaleX
     : vec2(-3.0, 3.0) * scaleX;
   bool cut`)
   .replace('abs(root.x - m.x) < m.z + 3.0 * scaleX', 'root.x + across.y > m.x - m.z && root.x + across.x < m.x + m.z')
@@ -605,13 +605,13 @@ export class PaintedThreads {
     let pose = VERT_POSE;
     if (real) {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
-      lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\n' + lean.replace(
+      lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\nfloat bladeWide = 1.0;\n' + lean.replace(
         'frame +=',
-        'if (inRotation.y > 0.0) {\n    float share = ringShare(inRotation.y, (root - uFeet.xy) * uLand.z);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n    bladePose.y *= share;\n  } else frame +=',
+        `if (inRotation.y > 0.0) {\n    float share = ringShare(inRotation.y, (root - uFeet.xy) * uLand.z);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n    bladePose.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
       );
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
       const position = 'position = viewMatrix * transformMatrix * position;';
-      swap(position, `position.x -= y * bladePose.x * scaleX;\n    position.y *= bladePose.y;\n    ${position}`);
+      swap(position, `position.x *= bladeWide;\n    position.x -= y * bladePose.x * scaleX;\n    position.y *= bladePose.y;\n    ${position}`);
     }
     swap('float frame = animate(inFrame);', lean);
     swap('mat3 viewMatrix =', pose);
