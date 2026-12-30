@@ -1,30 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
-import { CAMPFIRE_SPLIT, EFFECTS, cellOf } from '../src/effects';
+import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
 import { FlameLife } from '../src/flame-life';
 import { FLAME_COLOURS, FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { easeStrength, fireStrength } from '../src/fire-strength';
 import { FIRE_SPARK_KEY, FIRE_SPARK_TINTS, FireSparks, newSparkPlace, sparkLanding, sparkPlace, type SparkFire } from '../src/fire-sparks';
 import { AIR_PREFIX } from '../src/idle-air';
+import { flameStills, sheetWood } from './helpers/flame-sheet';
 
-const requireTools = createRequire(new URL('../../tools/package.json', import.meta.url));
-const { PNG } = requireTools('pngjs') as typeof import('../../tools/node_modules/@types/pngjs');
-const sheet = PNG.sync.read(readFileSync(new URL('../public/fx/pvfx/campfire.png', import.meta.url)));
 const def = EFFECTS.campfire;
 const [sheetWidth, sheetHeight] = def.frame;
 const { width, height, centre, left, top, woodRow, split: { row: logs } } = LIVE_FLAME;
-const stills = Array.from({ length: def.frames }, (_, i) => {
-  const [col, row] = cellOf(def, i);
-  const pixels = new Uint8ClampedArray(sheetWidth * sheetHeight * 4);
-  for (let y = 0; y < sheetHeight; y++) {
-    const at = ((row * sheetHeight + y) * sheet.width + col * sheetWidth) * 4;
-    pixels.set(sheet.data.subarray(at, at + sheetWidth * 4), y * sheetWidth * 4);
-  }
-  return pixels;
-});
-const wood = flameWood(stills);
+const stills = flameStills, wood = sheetWood;
 const seed = 329;
 const still = { wind: 0, rain: 0, flare: 0, strength: 1, cold: 0 };
 type Weather = Partial<typeof still>;

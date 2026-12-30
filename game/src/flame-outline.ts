@@ -74,7 +74,7 @@ export interface FlameWood {
   crest: Int16Array;
   /** the gaps under that line: 2 where the drawings burn, 1 where the ground shows close under a log, with wood to both sides */
   gaps: Uint8Array;
-  /** the first and the last column whose wood lies near enough under the field's foot to burn */
+  /** the first and the last column whose wood lies near enough under the field's foot to burn; the whole frame where a drawing has no wood, so its flame still burns on the field's own foot */
   from: number;
   to: number;
 }
@@ -113,7 +113,7 @@ export function flameWood(frames: readonly Uint8ClampedArray[]): FlameWood {
     }
   }
   const burning = Array.from(crest.keys()).filter((x) => burns(crest[x]!));
-  return { drawings, over, crest, gaps, from: burning[0] ?? 0, to: burning.at(-1) ?? -1 };
+  return { drawings, over, crest, gaps, from: burning[0] ?? 0, to: burning.at(-1) ?? sheetWidth - 1 };
 }
 
 export interface FlameAir {
