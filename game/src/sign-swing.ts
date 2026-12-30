@@ -4,8 +4,8 @@ import { windSample, type WindReader } from './wind-field';
 // OPEN proposals for the owner to judge on a clip.
 export const SIGN_SWING = {
   maxAngle: 5 * Math.PI / 180, // proposal: 5° each way
-  hitSpeed: 0.28, // radians/s added by a stone
-  maxHitSpeed: 0.42, // radians/s after stacked hits
+  hitSpeed: 0.6, // radians/s added by a stone: about 4° at the first swing, as a strong gust gives
+  maxHitSpeed: 0.7, // radians/s after stacked hits
   driveAngle: 4 * Math.PI / 180, // proposal: 4° per unit of local wind
   period: 1.7, // proposal: 1.7–2.0 s undamped period, by seed
   periodSpread: 0.3,
