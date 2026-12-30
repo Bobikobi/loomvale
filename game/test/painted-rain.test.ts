@@ -259,7 +259,7 @@ describe('a rain day', () => {
     expect(mean(near)).toBeGreaterThan(mean(far) * 1.15);
   });
 
-  test('the sound, the fires and the pollen answer the rain of FULL as a full rain, and the downpour no less', () => {
+  test('the sound, the fires and the fireflies answer the rain of FULL as a full rain, and the downpour no less', () => {
     const at = (rain: number): number => {
       const p = new PaintedRain(scene().s as never, kindAt, () => false);
       play(p, 0, 8000, rain);

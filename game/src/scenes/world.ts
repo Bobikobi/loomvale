@@ -183,7 +183,6 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { HAZE } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldWeather, rainAnswer } from '../air';
 import { flashOnTint } from '../lightning';
@@ -668,7 +667,7 @@ export class WorldScene extends Phaser.Scene {
   private uncut: Phaser.GameObjects.Stencil | undefined;
   /** the night outside the lantern's light, around a hole the size of the light */
   private dark!: Phaser.GameObjects.Container;
-  private motes!: Emitter;
+  private motes?: Emitter;
   private flies!: Emitter;
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
@@ -728,8 +727,8 @@ export class WorldScene extends Phaser.Scene {
   private clouds: Phaser.GameObjects.Image[] = [];
   /** the sun's table, read once for the sun dust */
   private sunTable: ReturnType<typeof sunTableOf> | undefined;
-  /** the sun dust of a cloudy late afternoon and the line it drifts along (LIGHTING C); `on` while it drifts. None under reduced motion */
-  private sunDust: { line: Phaser.Geom.Line; dust: Emitter; on: boolean } | undefined;
+  /** the classic land's sun dust and its line on a cloudy late afternoon, with motion on */
+  private sunDust: { line: Phaser.Geom.Line; dust: Emitter } | undefined;
   /** the sky's weight today: an index into CLOUD_BUCKETS, and 0 is a clear day with the patches hidden */
   private cloudDay = -1;
   /** the sun is behind the day's weather (painted-sun.ts isOvercast, from the air) */
@@ -3080,7 +3079,7 @@ export class WorldScene extends Phaser.Scene {
     // every tier keeps the emitters to the camera's view; the counts are the preset's (ambient.ts), a still valley's two included
     const amb = ambientOf(RICH);
     const area = this.viewRect;
-    this.motes = this.add
+    this.motes = app.painted ? undefined : this.add
       .particles(0, 0, 'fx-mote', {
         emitZone: { type: 'random', source: area, quantity: 1 },
         lifespan: { min: 4000, max: 7000 },
@@ -3141,8 +3140,9 @@ export class WorldScene extends Phaser.Scene {
   /** The day's drifting cloud patches and the three banks below the mist's veil. */
   private buildAir(): void {
     if (!RICH.light) return;
-    // the sun dust: motes along one line of the sun, laid across the view while it drifts (placeSunDust)
-    if (RICH.motion) {
+    // only the classic land draws motes along the sun's line
+    if (!app.painted && RICH.motion) {
+      const rate = ambientOf(RICH).dust;
       const line = new Phaser.Geom.Line(0, 0, 1, 1);
       const dust = this.add
         .particles(0, 0, 'fx-mote', {
@@ -3151,12 +3151,12 @@ export class WorldScene extends Phaser.Scene {
           speedX: { min: 1, max: 4 },
           speedY: { min: -3, max: 1 },
           alpha: { values: [0, 0.45, 0.45, 0] },
-          frequency: ambientOf(RICH).dust.every,
-          maxAliveParticles: ambientOf(RICH).dust.cap,
+          frequency: rate.every,
+          maxAliveParticles: rate.cap,
           emitting: false,
         })
         .setDepth(DEPTH.motes);
-      this.sunDust = { line, dust, on: false };
+      this.sunDust = { line, dust };
     }
     // the patches are baked at the world's own density, so a texel lands on a screen pixel and no shape is
     // drawn twice its size; a tile is then a quarter of its own pixels, which tileScale says
@@ -3281,13 +3281,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The sun dust across the view, along the sun's line, on a cloudy late afternoon. */
-  private placeSunDust(minute: number): void {
+  private stepClassicSunDust(minute: number): void {
     const sd = this.sunDust;
     if (!sd) return;
     this.sunTable ??= sunTableOf(this.b.params.light?.sun);
     const sun = sunAt(this.sunTable, minute);
     const on = sunDustAt(minute, sun.up, (this.cloudDay ?? 0) > 0, this.overcast) && (sun.sx !== 0 || sun.sy !== 0);
-    sd.on = on;
     if (sd.dust.emitting !== on) {
       if (on) sd.dust.start();
       else sd.dust.stop();
@@ -3387,11 +3386,6 @@ export class WorldScene extends Phaser.Scene {
   /** The rows whose grade the frame goes through now, the day's own evening's; undefined until the first frame has chosen them. */
   get gradedRows(): readonly GradedRow[] | undefined {
     return this.gradeRows;
-  }
-
-  /** how much of the morning haze there is now, 0 to 1: its specks (painted-air.ts) */
-  get hazeShare(): number {
-    return this.air.now.haze / HAZE.top;
   }
 
   /** The first drop has yet to fall, but the air is already in the storm's hush. */
@@ -4702,7 +4696,7 @@ export class WorldScene extends Phaser.Scene {
       this.light.whole = app.painted?.hold.has('wholelights') === true;
     }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
-    this.placeSunDust(minuteOfDay(this.b, s.tick));
+    this.stepClassicSunDust(minuteOfDay(this.b, s.tick));
     const playerCaster = this.cast?.of(this.player);
     if (playerCaster) playerCaster.enabled = !this.falling && !this.herShadowOff;
     this.dimInCover(s);
@@ -6444,10 +6438,10 @@ export class WorldScene extends Phaser.Scene {
       }
       if (isNight) {
         this.flies.start();
-        this.motes.stop();
+        this.motes?.stop();
       } else {
         this.flies.stop();
-        this.motes.start();
+        this.motes?.start();
       }
     }
     // the bed is the region card's for the hour; the cards hold the two beds there are until the owner's sound pick (#464)
@@ -6574,11 +6568,6 @@ export class WorldScene extends Phaser.Scene {
     // in twentieths and hundredths: a pane is worked out again when something on it can be seen to change
     const windX = Math.round(this.windAtFire((x + 0.5) * T, (y + 0.5) * T) * 20) / 20;
     return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
-  }
-
-  /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
-  get sunDustLine(): Phaser.Geom.Line | undefined {
-    return this.sunDust?.on ? this.sunDust.line : undefined;
   }
 
   private worldToPage(x: number, y: number): { x: number; y: number } {

@@ -714,7 +714,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     }
     if (!lift) return;
     cam.y += lift / px();
-    redraw();
+    // now, not on the next frame: the observer runs before this frame is shown, so no frame shows the name under the buttons
+    draw();
   };
 
   // the first look: the whole tree on a computer; on a phone the trunk and the first nodes, at a size a finger can take

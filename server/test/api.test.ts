@@ -40,6 +40,9 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   treat: { t: 'treat', npc: 'a', at },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
   kindle: { t: 'kindle', fire: at, at },
+  lay: { t: 'lay', item: 'a', tile: at, at },
+  unlay: { t: 'unlay', at },
+  light: { t: 'light', at },
   buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
   sell: { t: 'sell', npc: 'a', item: 'a', qty: 1, at },
   restore: { t: 'restore', restore: 'a', at },
@@ -470,6 +473,14 @@ describe('Stage 2a server protocol', () => {
     expect(fireId.status).toBe(400);
     expect(await fireId.json()).toEqual({ error: 'Send one non-movement action.' });
     expect(serialize(store.record.state)).toBe(before);
+  });
+
+  test('lay names one log and its tile as a tile, and nothing more', () => {
+    expect(isAction({ t: 'lay', item: 'core/log', tile: 'own', at })).toBe(false);
+    expect(isAction({ t: 'lay', item: 1, tile: at, at })).toBe(false);
+    expect(isAction({ t: 'lay', item: 'core/log', tile: at, at, qty: 2 })).toBe(false);
+    expect(isAction({ t: 'light', at, tile: at })).toBe(false);
+    expect(isAction({ t: 'unlay' })).toBe(false);
   });
 
   test('a movement report names its kind, and an unknown kind is refused', async () => {

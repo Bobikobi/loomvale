@@ -68,7 +68,7 @@ const CUT: Record<string, Fate> = {
   'fx-bank-thin': apart('inside the veil, as the mist'),
   'fx-bank-low': apart('inside the veil, as the mist'),
   // the painted page draws its own in their place
-  'fx-mote': hidden('the painted air\'s MOTE and DUST, and its bursts (painted-bursts.ts)'),
+  'fx-mote': hidden('the classic door\'s air gives way to the painted air, which draws its own bursts (painted-bursts.ts)'),
   'fx-fly': hidden('the painted air\'s FLY'),
   'fx-smoke': hidden('the painted air\'s SMOKE, and its bursts (painted-bursts.ts)'),
   'fx-butterfly': hidden('the painted air\'s BUTTERFLY'),
