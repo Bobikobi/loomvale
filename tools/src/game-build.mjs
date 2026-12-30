@@ -1,7 +1,9 @@
 // Run before tsx or Vite loads, so a missing import or a killed child cannot leave the old page behind.
 import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import console from 'node:console';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
 
 const [step, ...args] = process.argv.slice(2);
 if (step !== 'bundle' && step !== 'build') throw new Error('Expected bundle or build.');
