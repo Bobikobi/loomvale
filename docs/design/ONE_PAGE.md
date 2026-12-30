@@ -107,7 +107,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - The colour is one grade pass fitted to three looks the owner picked: bright day, golden afternoon, lamplit evening. DEC 2026-11-29.
 - The night is dark and frightening out in the wild, the town lit by lamps and windows; every light is a smooth pool at the camera's slant; houses light their windows from sunset and go dark one by one. STYLE 5; DEC 2026-12-14, 2026-12-12, 2026-12-13.
 - The player carries a torch, never a lantern; the ring on the ground shows only in a fight. DEC 2026-12-05, 2026-12-12 (owner).
-- The air is smooth light (motes, sun dust, fireflies), leaves and butterflies are art-pixel bodies, the grass is fine threads that move. DEC 2026-12-13, 2026-12-15, 2026-12-14.
+- Morning haze and mist give the painted valley its daytime air. Fireflies glow after dark, leaves and butterflies are art-pixel bodies, and the grass is fine threads that move. DEC 2026-12-29, 2026-12-15, 2026-12-14.
 - One sky per region and day, drawn from the world's seed. DEC 2026-10-19.
 
 **Motion and feel**

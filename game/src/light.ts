@@ -984,13 +984,7 @@ export function poolSun(dx: number, dy: number, radius: number, alpha: number, g
   return { up: true, sx, sy, length, alpha: alpha * gate };
 }
 
-/**
- * The sun dust (LIGHTING section 3 C): motes that drift along one line of the sun, `width` tiles wide, from `from` in the late afternoon of a
- * day with cloud. The band of light once drawn under them is off (DECISIONS 2026-12-23): only the dust shows the line.
- */
-export const SUN_DUST = { width: 1, from: 15 * 60 + 30 } as const;
-
-/** Whether the sun dust drifts at a minute: not with the sun down, on a clear day, under an overcast sky (rain and fog: the sun is behind the weather), or before the late afternoon. */
+/** Whether the classic land draws sun dust at a minute: not with the sun down, on a clear day, under an overcast sky (rain and fog: the sun is behind the weather), or before the late afternoon. */
 export function sunDustAt(minute: Minute, sunUp: boolean, cloudy: boolean, overcast: boolean): boolean {
-  return sunUp && cloudy && !overcast && minute > SUN_DUST.from;
+  return sunUp && cloudy && !overcast && minute > 15 * 60 + 30;
 }

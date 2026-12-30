@@ -1,6 +1,7 @@
 import type { Bundle } from './bundle';
 import { idiv } from './num';
 import { OWN_FIRE, type FireState, type PublicState, fireOf, logMsOf } from './state';
+import { inRect } from './world';
 
 /** The duration of the warning at the end of a burn, in game milliseconds. */
 export function fireWarnMs(bundle: Bundle): number {
@@ -15,18 +16,31 @@ export function fireEmbersAt(bundle: Bundle, state: PublicState, id: string, fir
 type Prop = Bundle['map']['props'][number];
 const fireProps = new WeakMap<Bundle, readonly Prop[]>();
 
+/** The fires that stand on the map now. One the map retired (`map.retired_fires`) is not among them: only a logged `feed` still finds it. */
+function standingFires(bundle: Bundle): readonly Prop[] {
+  let props = fireProps.get(bundle);
+  if (!props) {
+    props = bundle.map.props.filter((prop) => prop.fire === true);
+    fireProps.set(bundle, props);
+  }
+  return props;
+}
+
+/**
+ * Whether a fire of the map stands on this tile, so no other is made there (`kindle`, `lay`, `light`). The tile of a retired fire
+ * is free, in a replay too: what was refused there while it stood was never logged, so no log can ask for it.
+ */
+export function fireStandsOn(bundle: Bundle, tile: readonly [number, number]): boolean {
+  return standingFires(bundle).some((prop) => inRect(tile[0], tile[1], prop));
+}
+
 /** A flame on this exact tile at any point from `since` through `tick`. One flame can touch the player at a time. */
 export function flameAt(bundle: Bundle, state: PublicState, at: readonly [number, number], tick: number, since = tick): string | undefined {
   if (!bundle.params.fire.touch_full_ms || state.player.aboard) return undefined;
   const [x, y] = at;
   const own = state.player.own;
   if (own?.at[0] === x && own.at[1] === y && overlapsFlame(bundle, state, OWN_FIRE, own, since, tick)) return OWN_FIRE;
-  let props = fireProps.get(bundle);
-  if (!props) {
-    props = bundle.map.props.filter((prop) => prop.fire === true);
-    fireProps.set(bundle, props);
-  }
-  for (const prop of props) {
+  for (const prop of standingFires(bundle)) {
     if (prop.id === undefined || prop.x !== x || prop.y !== y) continue;
     const fire = fireOf(state, prop.id);
     if (fire && overlapsFlame(bundle, state, prop.id, fire, since, tick)) return prop.id;
