@@ -1,9 +1,13 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING } from '../src/real-grass';
+import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
 import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
+import { REPO_ROOT } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
 
 describe('real meadow', () => {
   it('grows on every page but the one that asks for the old grass', () => {
@@ -106,6 +110,38 @@ describe('real meadow', () => {
     } finally {
       setRealGrass(false);
     }
+  });
+
+  it('grows no chunk of the valley past its slot, so no tuft goes missing', () => {
+    const dir = join(REPO_ROOT, 'game/public/real-grass/valley-v1');
+    const units = readdirSync(dir).flatMap((f) => {
+      const m = /^grass-(\d+)-(\d+)\.png$/.exec(f);
+      return m ? [{ ux: Number(m[1]), uy: Number(m[2]), ...readPng(join(dir, f)) }] : [];
+    });
+    const w = Math.max(...units.map((u) => u.width));
+    const h = Math.max(...units.map((u) => u.height));
+    const root = (x: number, y: number): number => {
+      const u = units.find((one) => one.ux === Math.floor(x / w) && one.uy === Math.floor(y / h));
+      if (!u || x - u.ux * w >= u.width) return 0;
+      const q = ((y - u.uy * h) * u.width + x - u.ux * w) * 4;
+      return (u.data[q]! << 16) | (u.data[q + 1]! << 8) | u.data[q + 2]!;
+    };
+    const cols = Math.ceil(units.reduce((most, u) => Math.max(most, u.ux * w + u.width), 0) / CHUNK.w);
+    const rows = Math.ceil(units.reduce((most, u) => Math.max(most, u.uy * h + u.height), 0) / CHUNK.h);
+    const data = new Uint8ClampedArray(CHUNK.w * CHUNK.h * 4);
+    const counts: number[] = [];
+    setRealGrass(true);
+    try {
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        counts.push(realChunk(i, j, { x: i * CHUNK.w, y: j * CHUNK.h, w: CHUNK.w, h: CHUNK.h, data }, root, () => false).length);
+      }
+    } finally {
+      setRealGrass(false);
+    }
+    expect(counts.length).toBe(380);
+    // the masks were read: the open meadow is full
+    expect(Math.max(...counts)).toBeGreaterThan(900);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(REAL_SLOT);
   });
 
   it('projects a bent blade with constant length in two dimensions', () => {

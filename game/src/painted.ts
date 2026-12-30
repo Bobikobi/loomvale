@@ -2947,7 +2947,7 @@ export class PaintedMount {
         .then((b) => createImageBitmap(b))
         .then((bitmap) => this.later('grass-mask', () => {
           if (this.world.textures.exists(key)) {
-            this.readMeadow(unit, bitmap);
+            timed('meadow.read', () => this.readMeadow(unit, bitmap));
             this.askGrassBake(unit);
           }
           bitmap.close();
@@ -2974,7 +2974,7 @@ export class PaintedMount {
           img[1].close();
           return;
         }
-        this.readMeadow(unit, img[1]);
+        timed('meadow.read', () => this.readMeadow(unit, img[1]));
         this.askGrassBake(unit);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
         const plate = im.frame.source.glTexture;
@@ -4222,19 +4222,22 @@ export class PaintedMount {
     try {
       const bare = await createImageBitmap(b);
       try {
-        const canvas = document.createElement('canvas');
-        canvas.width = bare.width;
-        canvas.height = bare.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(patch, 0, 0);
-        if (normal) {
-          ctx.globalCompositeOperation = 'source-in';
-          ctx.fillStyle = 'rgb(128, 128, 255)';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-        ctx.globalCompositeOperation = 'destination-over';
-        ctx.drawImage(bare, 0, 0);
-        return canvas;
+        // drawn by the processor, as `readMeadow` does: the picture is read back at once for its two bitmaps
+        return timed('ground.plain', () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = bare.width;
+          canvas.height = bare.height;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+          ctx.drawImage(patch, 0, 0);
+          if (normal) {
+            ctx.globalCompositeOperation = 'source-in';
+            ctx.fillStyle = 'rgb(128, 128, 255)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.drawImage(bare, 0, 0);
+          return canvas;
+        });
       } finally {
         bare.close();
       }
@@ -4253,7 +4256,7 @@ export class PaintedMount {
         console.warn(`painted: the plain ground of ${unit.ux},${unit.uy} did not load (${String(e)})`);
         return b;
       });
-      return pair(plain);
+      return timed('ground.pair', () => pair(plain));
     }
     const relief = layer.name === 'objects-n';
     if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return pair(b);
