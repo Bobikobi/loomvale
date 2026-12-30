@@ -44,7 +44,7 @@ describe('nature by place and hour', () => {
     const y = b.map.ground.findIndex((row, rowIndex) => waterColumn(row, rowIndex) >= 0);
     const x = waterColumn(b.map.ground[y]!, y);
     const centre = natureAt(b, 0, x + 0.5, y + 0.5, 0);
-    expect(centre.water).toEqual({ distance: 0, pan: 0 });
+    expect(centre.water).toEqual({ distance: 0, pan: 0, spot: { x, y } });
     const { whole: near, gone: far } = DISTANCES.frogs;
     const loud = frogLevel(DUSK, centre.water.distance);
     const closer = frogLevel(DUSK, near + 2);
