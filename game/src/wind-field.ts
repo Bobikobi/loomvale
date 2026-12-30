@@ -64,12 +64,13 @@ function ease(t: number): number {
 
 /**
  * The everyday wind: broad soft fronts pass over the land, each long across the wind, and between them all but nothing stirs. Lengths are figure heights: `apart` from one front to the next along
- * the wind, `bow` how far a front's line bends over `span` of its length. `rise` and `fall` are the shares of `apart` its leading and trailing edge take, `still` the share that rests between two;
- * each front stands somewhere in that rest of its own, so no two gaps are alike and nothing swings to a beat. `rest` and `full` are the bend between fronts and at the height of one.
- * The fronts lie across one of `sides` fixed bearings, the first at `slant`: a line that turned with the wind would sweep over far ground at every degree. Where the weather blows between two
- * of them, in the middle `turn` of the way, one set fades into the other. From an everyday wind's lean to a storm's (`gale`) they give way to the gusts below.
+ * the wind, `bow` how far a front's line bends over `span` of its length. `fall` and `rise` are the shares of `apart` a usual front's trailing and leading edge take, `long` its whole length; what
+ * is left of `apart` rests. No two fronts are as long (`lengths`, times the usual) nor stand as far apart (`gaps`), so nothing swings to a beat, but every `few` of them take the same ground.
+ * `rest` and `full` are the bend between fronts and at the height of one. The fronts lie across one of `sides` fixed bearings, the first at `slant`: a line that turned with the wind would sweep
+ * over far ground at every degree. Where the weather blows between two of them, in the middle `turn` of the way, one set fades into the other. From an everyday wind's lean to a storm's (`gale`)
+ * they give way to the gusts below.
  */
-export const WIND_FRONTS = { apart: 7.5, bow: 0.6, span: 5, slant: 0.24, sides: 8, turn: 0.24, rise: 0.24, fall: 0.46, still: 0.26, rest: 0.04, full: 0.72, gale: [1.1, 1.7] } as const;
+export const WIND_FRONTS = { apart: 7.5, bow: 0.6, span: 5, slant: 0.24, sides: 8, turn: 0.24, rise: 0.24, fall: 0.46, long: 0.74, few: 4, lengths: [0.65, 1.35], gaps: [0.15, 2.15], rest: 0.04, full: 0.72, gale: [1.1, 1.7] } as const;
 
 /** The gusts' share of a wind that leans things this far: 0 while fronts alone pass, 1 in a gale. */
 export function galeShare(lean: number): number {
@@ -77,22 +78,47 @@ export function galeShare(lean: number): number {
   return ease((lean - from) / (to - from));
 }
 
-/** How far a front of one bearing is over a place on the drifting ground: 0 between two, 1 at the height of one. */
-function frontOver(x: number, y: number, side: number, c: number, s: number): number {
-  const f = WIND_FRONTS;
-  const at = (x * c + y * s + f.bow * Math.sin((y * c - x * s) / f.span)) / f.apart;
-  const n = Math.floor(at);
-  return frontShape(at - n + frontPlace(n, side));
+/** The fronts of one stretch of ground, `few` of them: where each begins and how long it is, shares of `apart`. */
+class Stretch {
+  private n = NaN;
+  private side = NaN;
+  private readonly from = new Float64Array(WIND_FRONTS.few);
+  private readonly long = new Float64Array(WIND_FRONTS.few);
+
+  /** How far a front of this bearing is over a place `at` along it: 0 between two, 1 at the height of one. */
+  over(at: number, side: number): number {
+    const f = WIND_FRONTS, n = Math.floor(at / f.few);
+    if (n !== this.n || side !== this.side) this.lay(n, side);
+    const q = at - n * f.few;
+    let i = f.few - 1;
+    while (i > 0 && q < this.from[i]!) i--;
+    const p = (q - this.from[i]!) / this.long[i]! * f.long;
+    return p <= 0 || p >= f.long ? 0 : ease(p / f.fall) * (1 - ease((p - f.long + f.rise) / f.rise));
+  }
+
+  private lay(n: number, side: number): void {
+    const { few, long, lengths, gaps } = WIND_FRONTS;
+    this.n = n;
+    this.side = side;
+    const seed = Math.imul(n, 73856093) ^ Math.imul(side + 1, 19349663);
+    let longs = 0, rests = 0;
+    for (let i = 0; i < few; i++) {
+      longs += this.long[i] = lengths[0] + (lengths[1] - lengths[0]) * hash(seed + i);
+      rests += this.from[i] = gaps[0] + (gaps[1] - gaps[0]) * hash(seed + few + i) ** 2;
+    }
+    let at = 0;
+    for (let i = 0; i < few; i++) {
+      at += this.from[i]! * few * (1 - long) / rests;
+      this.from[i] = at;
+      at += this.long[i] = this.long[i]! * few * long / longs;
+    }
+  }
 }
 
-/** how far into its rest the front numbered `n` stands */
-function frontPlace(n: number, side: number): number {
-  return WIND_FRONTS.still * hash(Math.imul(n, 73856093) ^ Math.imul(side + 1, 19349663));
-}
-
-function frontShape(p: number): number {
+/** How far a place lies along a bearing's fronts, in `apart`s, the bow of their line in it. */
+function frontWay(x: number, y: number, c: number, s: number): number {
   const f = WIND_FRONTS;
-  return p <= f.still || p >= 1 ? 0 : ease((p - f.still) / f.fall) * (1 - ease((p - 1 + f.rise) / f.rise));
+  return (x * c + y * s + f.bow * Math.sin((y * c - x * s) / f.span)) / f.apart;
 }
 
 function heading(time: number, direction: number, wander: number): number {
@@ -146,6 +172,7 @@ export class WindField implements WindReader {
   private c1 = 1;
   private s1 = 0;
   private turned = 0;
+  private readonly stretch = new Stretch();
   /** the fronts' bend at the grid's points */
   private readonly bends = new Float32Array(WIND_TEXTURE_SIDE ** 2);
 
@@ -199,8 +226,8 @@ export class WindField implements WindReader {
   private front(x: number, y: number): number {
     const f = WIND_FRONTS, t = this.turned;
     const ax = x - this.dx, ay = y - this.dy;
-    const over = (t < 1 ? (1 - t) * frontOver(ax, ay, this.side, this.c0, this.s0) : 0)
-      + (t > 0 ? t * frontOver(ax, ay, (this.side + 1) % f.sides, this.c1, this.s1) : 0);
+    const over = (t < 1 ? (1 - t) * this.stretch.over(frontWay(ax, ay, this.c0, this.s0), this.side) : 0)
+      + (t > 0 ? t * this.stretch.over(frontWay(ax, ay, this.c1, this.s1), (this.side + 1) % f.sides) : 0);
     return Math.min(1, this.tuning.lean) * (f.rest + (f.full - f.rest) * over);
   }
 
@@ -263,7 +290,7 @@ export class WindField implements WindReader {
     return list;
   }
 
-  /** `front` over the whole lattice, into `bends`: a sine carried along each row, and a front's own place worked out where a row enters it. */
+  /** `front` over the whole lattice, into `bends`: the line's bow carried along each row. */
   private layFronts(width: number, height: number, x0: number, y0: number, dx: number, dy: number): void {
     const f = WIND_FRONTS, bends = this.bends;
     bends.fill(0, 0, width * height);
@@ -275,14 +302,9 @@ export class WindField implements WindReader {
       for (let row = 0, j = 0; row < height; row++) {
         const ax = x0 - this.dx, ay = y0 + row * dy - this.dy;
         const angle = (ay * c - ax * s) / f.span;
-        let along = ax * c + ay * s, sn = Math.sin(angle), cs = Math.cos(angle), was = NaN, own = 0;
+        let along = ax * c + ay * s, sn = Math.sin(angle), cs = Math.cos(angle);
         for (let col = 0; col < width; col++, j++, along += step) {
-          const at = (along + f.bow * sn) / f.apart, n = Math.floor(at);
-          if (n !== was) {
-            was = n;
-            own = frontPlace(n, side);
-          }
-          bends[j] = bends[j]! + share * frontShape(at - n + own);
+          bends[j] = bends[j]! + share * this.stretch.over((along + f.bow * sn) / f.apart, side);
           const next = sn * dc + cs * ds;
           cs = cs * dc - sn * ds;
           sn = next;
