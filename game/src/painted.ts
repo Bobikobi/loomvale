@@ -1348,7 +1348,8 @@ export class PaintedMount {
   grassWave?: GrassTrial['wave'];
   /** the meadow of real blades over plain ground (real-grass.ts): every page's, but for `?grass=old` */
   realGrass = false;
-  private readonly grassPatches = new Map<string, Promise<Blob>>();
+  /** the real meadow's files, each asked for once */
+  private readonly grassFiles = new Map<string, Promise<Blob>>();
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
@@ -2938,8 +2939,7 @@ export class PaintedMount {
     const mask = this.tiles?.grass?.mask;
     if (!mask) return;
     if (this.realGrass) {
-      const file = this.realGrassFile(unit, 'grass');
-      BROWSER_EARLY.fetch(file)
+      this.realGrassBlob(unit, 'grass')
         .then((b) => createImageBitmap(b))
         .then((bitmap) => this.later('grass-mask', () => {
           if (this.world.textures.exists(key)) {
@@ -2948,7 +2948,7 @@ export class PaintedMount {
           }
           bitmap.close();
         }))
-        .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
+        .catch((e: unknown) => console.warn(`painted: the grass of ${unit.ux},${unit.uy} did not load (${String(e)})`));
       return;
     }
     try {
@@ -4197,18 +4197,24 @@ export class PaintedMount {
     return `real-grass/valley-v1/${kind}-${unit.ux}-${unit.uy}.${kind === 'ground' ? 'webp' : 'png'}`;
   }
 
-  /** A ground unit's picture with the painted strokes of grass gone from under the blades: the patch of plain earth-green laid over it; for the relief, flat where the patch lies. */
-  private async plainGround(b: Blob | HTMLImageElement, unit: StreamUnitMeta, normal: boolean): Promise<HTMLCanvasElement> {
-    const file = this.realGrassFile(unit, 'ground');
-    let source = this.grassPatches.get(file);
-    if (!source) {
-      source = BROWSER_EARLY.fetch(file).catch((e: unknown) => {
-        this.grassPatches.delete(file);
+  private realGrassBlob(unit: StreamUnitMeta, kind: 'ground' | 'grass'): Promise<Blob> {
+    const file = this.realGrassFile(unit, kind);
+    let blob = this.grassFiles.get(file);
+    if (!blob) {
+      blob = BROWSER_EARLY.fetch(file).catch((e: unknown) => {
+        this.grassFiles.delete(file);
         throw e;
       });
-      this.grassPatches.set(file, source);
+      this.grassFiles.set(file, blob);
     }
-    const patch = await createImageBitmap(await source);
+    return blob;
+  }
+
+  /** A ground unit's picture with the painted strokes of grass gone from under the blades: the patch of plain earth-green laid over it; for the relief, flat where the patch lies. */
+  private async plainGround(b: Blob | HTMLImageElement, unit: StreamUnitMeta, normal: boolean): Promise<HTMLCanvasElement> {
+    // the painted strokes go only where the data the blades grow from is in: without it the ground would lie bare
+    const [source] = await Promise.all([this.realGrassBlob(unit, 'ground'), this.realGrassBlob(unit, 'grass')]);
+    const patch = await createImageBitmap(source);
     try {
       const bare = await createImageBitmap(b);
       try {
@@ -8038,10 +8044,12 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);
-  mount.realGrass = !!tiles && id === 'valley-v1' && realGrassIn(search);
+  const sown = await blades;
+  // with no thread grass to grow (its files did not load, or a page holds it off) the ground keeps the strokes it was painted with
+  mount.realGrass = !!tiles && id === 'valley-v1' && !!sown && !mount.hold.has('noblades') && !mount.hold.has('nothreads') && realGrassIn(search);
   setRealGrass(mount.realGrass);
   mount.grassWave = trial.wave;
-  mount.setBlades(await blades);
+  mount.setBlades(sown);
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
