@@ -38,6 +38,7 @@ import { GO, SETTLED, STOP } from './painted-gate';
 import { RECORDER } from './feel-record';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
 import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
+import { reportBuilds } from './build-provenance';
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
@@ -407,6 +408,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!size || v.phone) throw new Error('--size is WIDTHxHEIGHT, without --phone');
       view = { ...size, mobile: false };
     }
+    if (!reportBuilds(v.dist, v.beside)) return 1;
     stills = readStills(JSON.parse(readFileSync(v.scenes, 'utf8')), knownHolds());
   } catch (e) {
     console.error(`${(e as Error).message}\n${usage}`);
