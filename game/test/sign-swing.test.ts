@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sound } from '../src/audio';
 import { seedOf } from '../src/flicker';
@@ -121,6 +122,15 @@ describe('the hanging board', () => {
       expect(Math.max(...angles.map(Math.abs))).toBeLessThanOrEqual(SIGN_SWING.maxAngle);
       expect(angles.slice(-60).every((angle) => angle === 0)).toBe(true);
     }
+  });
+
+  it('hangs in the town over a solid post, so a stone that is stopped there reaches it', () => {
+    const map = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: { props: { id?: string; x: number; y: number; solid?: boolean }[] } };
+    const board = map.map.props.find((p) => p.id === 'core/town-sign-board')!;
+    expect(board.solid).toBeFalsy();
+    expect(map.map.props.some((p) => p.solid && p.x === board.x && p.y === board.y)).toBe(true);
+    const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    expect(world.match(/signBoards\.add\(.*/)![0]).toMatch(/, p\);/);
   });
 
   it('limits stacked impacts, including head-on hits', () => {

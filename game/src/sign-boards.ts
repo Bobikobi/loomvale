@@ -40,7 +40,8 @@ export class SignBoards {
     sound.prepareSignCreaks(this.boards.length);
   }
 
-  add(image: BoardImage, pivot: readonly [number, number], id: string, solid?: { x: number; y: number; w: number; h: number }): void {
+  /** `tiles`: where the board hangs. A stone that is stopped there swings it, whichever prop on the tile is the solid one. */
+  add(image: BoardImage, pivot: readonly [number, number], id: string, tiles?: { x: number; y: number; w: number; h: number }): void {
     const { x, y, width, height, displayWidth: w, displayHeight: h } = image;
     const ox = image.flipX ? 1 - pivot[0] / width : pivot[0] / width;
     const oy = pivot[1] / height;
@@ -56,9 +57,9 @@ export class SignBoards {
       time: -Infinity, velocity: 0, olderWind: 0, lastWind: 0,
     };
     this.boards.push(board);
-    if (!solid) return;
-    for (let y = solid.y; y < solid.y + solid.h; y++) {
-      for (let x = solid.x; x < solid.x + solid.w; x++) this.hitTiles.set(`${x},${y}`, board);
+    if (!tiles) return;
+    for (let y = tiles.y; y < tiles.y + tiles.h; y++) {
+      for (let x = tiles.x; x < tiles.x + tiles.w; x++) this.hitTiles.set(`${x},${y}`, board);
     }
   }
 
