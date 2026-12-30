@@ -16,7 +16,7 @@ describe('a bitmap that feeds a texture is decoded flipped', () => {
     // a unit laid over with the land's own cuts is decoded once for the canvas and the pair is made of that canvas; the ground's painted grass is laid
     // over on a canvas the same way (`plain`, or the blob itself when that fails); every other unit goes straight to the pair
     const unit = src.slice(src.indexOf('private async decodeUnit('), src.indexOf('/** Whether a unit layer\'s flipped bitmap outlives'));
-    expect([...unit.matchAll(/return [^;]+;/g)].map((m) => m[0])).toEqual(['return b;', 'return pair(plain);', 'return pair(b);', 'return pair(b);', 'return pair(laid);']);
+    expect([...unit.matchAll(/return [^;]+;/g)].map((m) => m[0])).toEqual(['return b;', "return timed('ground.pair', () => pair(plain));", 'return pair(b);', 'return pair(b);', 'return pair(laid);']);
     expect(unit).toMatch(/const pair = [^\n]+ => decodeLayer\(src, layer, \(from, x, y, w, h, o\) => createImageBitmap\(from, x, y, w, h, o\)\);/);
     // decodeLayer (painted-stream.ts) gives the flipped picture first and the plain one second, both cut to the layer's index size
     expect(readFileSync(join(__dirname, '..', 'src', 'painted-stream.ts'), 'utf8')).toMatch(/Promise\.all\(\[make\(b, 0, 0, l\.w, l\.h, \{ imageOrientation: 'flipY' \}\), make\(b, 0, 0, l\.w, l\.h\)\]\);/);
