@@ -1,9 +1,9 @@
 import type { FireSmoke } from './fire-smoke';
 /**
- * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
- * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
+ * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): fireflies at night and
+ * what rises from a source. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
- * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
+ * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere`, counts in ambient.ts).
  *
  * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
  *
@@ -11,7 +11,6 @@ import type { FireSmoke } from './fire-smoke';
  * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke) keeps that thing's
  * ground row. Distances in world px, times in ms, speeds in world px a second.
  */
-import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
 import { RAMPS } from './light';
@@ -35,8 +34,6 @@ export interface Glow {
   sheen?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
-  /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no soft edge, no halo, and `across` is only what that is at the game's own zoom */
-  pixel?: boolean;
   /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
   ring?: number;
 }
@@ -71,62 +68,15 @@ export interface AirSpec {
   ink?: number;
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
-  /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
-  crowd?: number;
-  /** it sorts by its ground's tile row, not its own ground row: many small pieces then share a few depths and draw together */
-  byRow?: boolean;
 }
 
 const PAPER = RAMPS[0]![5]!;
-const CREAM = RAMPS[2]![4]!;
 const YELLOW = RAMPS[5]![2]!;
 const LEAF_LIGHT = RAMPS[1]![4]!;
 const GREY = RAMPS[0]![3]!;
 const GREY_PALE = RAMPS[0]![4]!;
 const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
-
-/**
- * The side of a speck of the day's air in canvas pixels, the smallest the screen can draw (the owner's order of 28.12: at 8 screen px
- * with a soft edge they read as white circles floating in the air). Two is the most it may be; a test holds every speck drawn by day to it.
- */
-export const SPECK_PX = 1;
-const SPECK: Glow = { across: SPECK_PX / PAINTED_SCREEN_PX_PER_ART_PX, core: 1, ink: [PAPER, CREAM], add: false, pixel: true };
-
-/**
- * The day's pollen: a speck laid over the ground, as the dust is, no halo and no light of its own (the owner, 19.12: "fireflies by day". It was a gold glow 8 art px across,
- * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). One canvas pixel (`SPECK_PX`).
- */
-export const MOTE: AirSpec = {
-  key: 'fx-air-mote',
-  glow: SPECK,
-  life: [4000, 7000],
-  vx: [-3, 3],
-  vy: [-6, -2],
-  lift: [4, 28],
-  alpha: [0, 0.9, 0],
-  lit: false,
-};
-
-/**
- * The specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
- * strong, sorted by the tile row so they draw together. They are born where light falls and drift to where light falls (bothEndsLit), none in a piece's, a crown's or a cloud's shade, as in that picture.
- */
-export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
-
-export const DUST: AirSpec = {
-  key: 'fx-air-dust',
-  // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
-  glow: SPECK,
-  life: [2500, 4500],
-  vx: [0.3, 1],
-  vy: [-0.6, 0.2],
-  lift: [6, 24],
-  alpha: [0, 1, 1, 0],
-  lit: false,
-  crowd: 6,
-  byRow: true,
-};
 
 /**
  * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px (`FLY_HEART` art px: three screen px to an art px, `PAINTED_SCREEN_PX_PER_ART_PX`; a test holds the product).
@@ -137,10 +87,10 @@ export const FLY_MAX_SHARE = 0.1;
 export const FLY_HEART = 2 / 3;
 /**
  * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
- * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust) are not bodies and are outside this.
+ * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies) are not bodies and are outside this.
  */
 export const BODY_MAX_SHARE = 0.2;
-/** The darkness from which the air gives the night's fireflies (and takes the day's motes): 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
+/** The darkness from which the air gives the night's fireflies: 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
 export const FIREFLY_DARKNESS = 0.77;
 /** A butterfly rests before dusk: none is born once the darkness is at this (about 19:37 in the evening), and the ones in the air leave the normal way. Well under FIREFLY_DARKNESS, so no hour has both. */
 export const BUTTERFLY_REST_DARKNESS = 0.3;
@@ -481,20 +431,6 @@ export function pieceColumn(lx: number, frameWide: number, wide: number, flip: b
   return c >= 0 && c < wide ? c : undefined;
 }
 
-/** the share of the sun line's width a speck is born in, so its drift keeps it on the line */
-const IN_SHAFT = 0.65;
-
-/** A point along the sun's line: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
-export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number, number, number, number], width: number): [number, number] {
-  const along = rng();
-  const aside = (rng() - 0.5) * width * IN_SHAFT;
-  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-  return [x1 + (x2 - x1) * along - ((y2 - y1) / len) * aside, y1 + (y2 - y1) * along + ((x2 - x1) / len) * aside];
-}
-
-/** Whether both ends of a piece's way lie off the shade (`shaded`): a corner of shade crossed on the way is no matter. */
-export const bothEndsLit = (p: AirPiece, shaded: (x: number, y: number) => boolean): boolean => !shaded(p.x, p.y) && !shaded(p.x + (p.vx * p.life) / 1000, p.y + (p.vy * p.life) / 1000);
-
 /** One kind's live pieces, in slots that are reused: one birth each `every` ms while it emits, never more than `cap` alive. */
 export class AirFlight {
   readonly slots: (AirPiece | undefined)[] = [];
@@ -504,8 +440,6 @@ export class AirFlight {
     private readonly spec: FlightSpec,
     public rate: Rate,
     private readonly rng: () => number,
-    /** whether a piece just born may live, read once from its whole way: one that may not is not there; left out, all may */
-    private readonly keep?: (p: AirPiece) => boolean,
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
@@ -556,6 +490,6 @@ export class AirFlight {
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
     const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
-    if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
+    this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

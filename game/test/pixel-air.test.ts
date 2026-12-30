@@ -56,23 +56,24 @@ function buildAir() {
   return scene;
 }
 
-test('painted land keeps the empty slots, sun dust and weather inputs without building slot fog or banks', () => {
+test('painted land keeps the empty slots and weather inputs without building sun dust, slot fog or banks', () => {
   app.painted = {} as NonNullable<typeof app.painted>;
   const world = buildAir();
   expect(world.empty).toEqual([slot]);
-  expect(world.sunDust).toBeDefined();
+  expect(world.sunDust).toBeUndefined();
   expect([world.cloudForce, world.skyForce, world.gloomForce]).toEqual([2, 'rain', 0.5]);
   expect(world.bakeFog).not.toHaveBeenCalled();
   expect(world.add.image).toHaveBeenCalledTimes(9);
   expect(world.fogs).toHaveLength(0);
   expect(world.banks).toHaveLength(0);
-  expect(world.add.particles).toHaveBeenCalledTimes(1);
+  expect(world.add.particles).not.toHaveBeenCalled();
   // The cloud can still draw on the frame its first texture is attached.
   expect(world.cloudBake.map((job) => job.k).sort()).toEqual([1, 2, 3]);
 });
 
-test('pixel ground still builds both slot patches, nine cloud images and three banks', () => {
+test('pixel ground still builds sun dust, both slot patches, nine cloud images and three banks', () => {
   const world = buildAir();
+  expect(world.sunDust).toBeDefined();
   expect(world.bakeFog).toHaveBeenCalledTimes(1);
   expect(world.fogs).toHaveLength(2);
   expect(world.fogMotes).toHaveLength(1);
