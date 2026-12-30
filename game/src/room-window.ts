@@ -10,6 +10,7 @@ import { rainAnswer, type SteadyAir } from './air';
 import { OVERCAST, isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
+import { afternoonLit } from './day-light';
 import { stormGrade, stormLit } from './storm-light';
 import { leanOf } from './rain-core';
 import { MIST_INK } from './room-mist';
@@ -71,7 +72,7 @@ const TONE = 0.55;
 
 /** The colour a middle tone of the land has at a minute, under this sky, as the valley's own light and grade give it. */
 export function landTone(rows: readonly LightRow[], minute: number, light: number, gloom = 0): Rgb {
-  const l = stormLit(litAt(rows, minute), gloom);
+  const l = stormLit(afternoonLit(litAt(rows, minute), minute, gloom), gloom);
   const sun = l.elev * light;
   const lit = [0, 1, 2].map((c) => Math.min(1, TONE * (l.amb[c]! + l.sun[c]! * sun))) as [number, number, number];
   return applyGrade(lit, stormGrade(gradeAt(rows as readonly { minute: number; grade?: Partial<GradeRow> }[], minute), gloom));
