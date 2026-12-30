@@ -173,7 +173,13 @@ export class FireSparks {
   private emit(time: number, fire: SparkFire, count: number, x: number, y: number, burst = false, up = false): boolean {
     const requested = count;
     let slot = 0, worn = false;
-    while (count > 0 && slot < fire.cap) {
+    while (count > 0) {
+      if (slot >= fire.cap) {
+        // no free place left: an ember looks once more, for a grain that is nearly out
+        if (!up || worn || !fire.cap) break;
+        worn = true;
+        slot = 0;
+      }
       let at = slot++;
       if (burst) {
         // Make room for the crack when a shower or the flying embers have filled the pool.
@@ -182,13 +188,7 @@ export class FireSparks {
         }
       }
       const p = this.grains[at]!;
-      if (p.born === time || (!burst && time - p.born < p.life)) {
-        if (up && slot === fire.cap && !worn) {
-          worn = true;
-          slot = 0;
-        }
-        if (!worn || p.born === time || time - p.born < p.life * FIRE_EMBERS.worn) continue;
-      }
+      if (p.born === time || (!burst && time - p.born < p.life * (worn ? FIRE_EMBERS.worn : 1))) continue;
       const n = ++this.serial;
       p.born = time;
       p.life = 500 + 1500 * fireNoise(this.seed, n, 1);

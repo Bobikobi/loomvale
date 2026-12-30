@@ -384,9 +384,9 @@ export function flameLevel(row: PaintedLightRow, ms: number, seed: number = 0): 
 }
 
 /** A light's radius (art px) and strength (a share of the lamp's colour at the night's full depth) at a flame level: the table's reach and strength, moved together by the flicker. */
-export function lightNow(row: PaintedLightRow, level: number, wood = 0): { radius: number; strength: number } {
+export function lightNow(row: PaintedLightRow, level: number): { radius: number; strength: number } {
   const q = level / FLAME_LEVELS;
-  return { radius: Math.round(poolRadiusArt() * row.reach * (1 + row.flicker.radius * q) * (1 + 0.35 * wood)), strength: row.strength * (1 + row.flicker.strength * q) * (1 + 0.55 * wood) };
+  return { radius: Math.round(poolRadiusArt() * row.reach * (1 + row.flicker.radius * q)), strength: row.strength * (1 + row.flicker.strength * q) };
 }
 
 /** The square the pool's hole takes, edge included. */
