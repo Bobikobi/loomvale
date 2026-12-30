@@ -106,7 +106,7 @@ import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare, type Air } from './air';
 import { stormLit, stormMist, stormTop } from './storm-light';
-import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
+import { DAY_LIGHT, afternoonLit, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
@@ -5059,6 +5059,12 @@ export class PaintedMount {
     return dayWeight(litAt(this.rows, minute, this.hold.has('twohours')).elev);
   }
 
+  /** The land's light at a minute before a storm's dark: the row, the day's look over it, and the afternoon's share (day-light.ts), which a storm of `gloom` gives back. */
+  private skyLit(minute: number, gloom: number): Lit {
+    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
+    return worldOf(this.scene) === DAY_LIGHT.world ? afternoonLit(l, minute, gloom) : l;
+  }
+
   /** The sun everything casts from at a minute: the table's, longer by day. */
   private castSun(minute: number): Sun {
     const table = this.bundle.params.light?.sun;
@@ -5223,9 +5229,9 @@ export class PaintedMount {
     const m = Math.floor(minute);
     return this.stormTopKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, this.dryLight(m)));
   }
-  /** The light on a flat patch of ground at a whole minute with no storm in it. */
+  /** The light on a flat patch of ground at a whole minute with no storm's dark in it: the row's whole light, which a storm's lamps are measured against. */
   private dryLight(m: number): readonly [number, number, number] {
-    return groundLightOf(dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m))).flat;
+    return groundLightOf(this.skyLit(m, 1)).flat;
   }
   /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
   lampsOnLight(): readonly [number, number, number] {
@@ -5234,14 +5240,11 @@ export class PaintedMount {
   /** The light on a flat patch of ground at `minute` in a storm dark enough for the first lamp (gloomShare), as groundLight will give it then: what the storm's lamps are made ahead from. */
   stormOnLight(minute: number): readonly [number, number, number] {
     const m = Math.floor(minute);
-    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => {
-      const l = dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m));
-      return groundLightOf(stormLit(l, 0.5)).flat;
-    });
+    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => groundLightOf(stormLit(this.skyLit(m, 0.5), 0.5)).flat);
   }
   private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
-    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
+    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(this.skyLit(minute, 0)).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];
@@ -5428,7 +5431,7 @@ export class PaintedMount {
     }
     const table = sunTableOf(this.bundle.params.light?.sun as never);
     this.storm = this.stormNext;
-    const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
+    const l = stormLit(this.skyLit(minute, this.storm), this.storm);
     if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
     this.lit = l;
     const w = this.world;

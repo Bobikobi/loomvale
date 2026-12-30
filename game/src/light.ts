@@ -659,13 +659,14 @@ export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] }
 
 /**
  * When a kind of light paints (the owner, 30.10, question 2): lamps and lit windows from 17:00 at half strength,
- * full by 19:00, none by day; a burning fire from 16:30. The morning is the evening backwards: full until `fade`,
- * down to half by `off`, then out. Minutes of the day.
+ * full by 19:00, none by day; a burning fire from 16:30, rising from nothing as the sun goes down
+ * (at half strength it lay a yellow pool on the sunlit grass). The morning is the evening backwards: full until `fade`,
+ * down to `from` by `off`, then out. Minutes of the day.
  */
 export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade: number; off: number; from: number }>> = {
   lamp: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
   window: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
-  fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0.5 },
+  fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0 },
 };
 
 /**

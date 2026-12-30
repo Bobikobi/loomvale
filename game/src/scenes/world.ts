@@ -2270,7 +2270,7 @@ export class WorldScene extends Phaser.Scene {
     return true;
   }
 
-  /** Whether a fire's light falls on the ground now (light.ts GATES.fire), from 16:30: the night's strength passes the 0.15 a fire's other pieces wait for only at 19:18. */
+  /** Whether a fire's light falls on the ground now (light.ts GATES.fire), from just past 16:30: the night's strength passes the 0.15 a fire's other pieces wait for only at 19:18. */
   private fireHour(s: GameSession): boolean {
     return poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps) > 0;
   }

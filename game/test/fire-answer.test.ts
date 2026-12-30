@@ -219,7 +219,7 @@ describe('the scene’s fire response', () => {
   it('asks the pool to light a map fire by its own sprite from 16:30 to 07:30, the hours its light falls', () => {
     const { world, fire, session } = scene();
     const asked = (world.fireCasts = vi.fn(() => false));
-    for (const [minute, lit] of [[720, false], [989, false], [990, true], [1110, true], [1350, true], [449, true], [450, false]] as const) {
+    for (const [minute, lit] of [[720, false], [990, false], [991, true], [1110, true], [1350, true], [449, true], [450, false]] as const) {
       session.tick = (minute * 100 + 72000) % 144000;
       world.night = nightAt(minute);
       world.refreshFires(session);
