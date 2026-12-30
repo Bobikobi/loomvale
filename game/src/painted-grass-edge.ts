@@ -715,7 +715,7 @@ export function* realChunkParts(i: number, j: number, ground: Patch, root: RealR
     return first < 0 ? undefined : tuft(first, r, Math.abs(h), mask, h < 0);
   };
   for (const t of yield* fillHoles(cover, w, gx, gy, patch, root)) if (t.c >= side && t.c < side + CHUNK.w) own[t.r]!.push(t);
-  let told = up;
+  let told: number = up;
   for (const { c, r: down, h, wood, shape } of own.slice(up, up + CHUNK.h).flat()) {
     if (down >= told + 8) {
       told = down;
