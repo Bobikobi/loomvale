@@ -215,7 +215,7 @@ test('a camp fire in the painted ring is no body of the night: the empty ring ha
   const pic = (x = 219, y = 223) => ({
     x, y, depth: 0, alpha: 0, visible: true, scaleX: 1, scaleY: 1, originX: 0.5, originY: 0.7, displayWidth: 10, displayHeight: 14, getBounds: () => ({}),
     texture: { key: 'fx-pvfx-campfire' },
-    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; },
+    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; }, setAlpha(a: number) { this.alpha = a; return this; },
     setOrigin() { return this; }, setCrop() { return this; }, setRotation() { return this; }, setFrame() { return this; }, setScale(s: number) { this.scaleX = this.scaleY = s; return this; },
   });
   const kit = pic();
