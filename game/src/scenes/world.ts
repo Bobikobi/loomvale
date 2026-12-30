@@ -7252,13 +7252,13 @@ export class WorldScene extends Phaser.Scene {
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
 
   /**
-   * What a drawn flame gives its pool: its flicker, and its own strength in place of its stage's (`glow`), which steps with the wood and knows neither the rain nor a fed log.
+   * What a drawn flame gives its pool: its flicker, its lean, and its own strength in place of its stage's (`glow`), which steps with the wood and knows neither the rain nor a fed log.
    * The stage's share stays the light's own for what must not be lit again with every step: the still pieces and the shadows.
    * Under the embers' glow, the least a burning fire has, the share alone counts: a fire going out fades to nothing.
    */
-  private flameLight(f: LoopFlame | undefined, glow: number = FIRE_STAGE_LOOK.full.glow): Pick<PoolLight, 'level' | 'gain'> {
+  private flameLight(f: LoopFlame | undefined, glow: number = FIRE_STAGE_LOOK.full.glow): Pick<PoolLight, 'level' | 'gain' | 'lean'> {
     if (!f?.life) return {};
-    return { level: f.life.level, gain: f.wild ? (f.life.burn * FIRE_STAGE_LOOK.full.glow) / Math.max(glow, FIRE_STAGE_LOOK.embers.glow) : 1 };
+    return { level: f.life.level, gain: f.wild ? (f.life.burn * FIRE_STAGE_LOOK.full.glow) / Math.max(glow, FIRE_STAGE_LOOK.embers.glow) : 1, lean: f.wild ? f.life.lean : 0 };
   }
 
   /**

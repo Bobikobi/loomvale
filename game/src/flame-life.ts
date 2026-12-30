@@ -43,8 +43,11 @@ export const FLAME_LIFE_LOOK = {
   /** the steps its light's strength stands at (fireBurn), and how far off it may stand between two of the flicker's steps, which lay the pool anew: a change this large does not wait for one */
   burnStep: 0.05,
   burnWait: 0.1,
-  /** ms after which any change of strength is laid without a step of the flicker */
+  /** ms after which any change of strength or lean is laid without a step of the flicker */
   lightWait: 1000,
+  /** the pool's middle goes with the flame's lean, art px of the ground in a storm: with it a pool at its widest (124 lit px, light.ts) still ends inside its box of 133. It follows over `leanMs` */
+  lean: 8,
+  leanMs: 900,
   /** its own sway, radians on the lean, and how far a band strays from the bend, in the flame's art px at the tip */
   sway: 0.13,
   stray: 1.7,
@@ -101,8 +104,10 @@ export class FlameLife {
   /** the step its light stands at (light.ts FLAME_LEVELS), read off the heat on the light's own slow beat, so the pool is drawn no more often than before */
   level = 0;
   fuelLevel = 0;
-  /** how strongly it lights the ground (fireBurn): it changes with a step of the light alone */
+  /** how strongly it lights the ground (fireBurn), and how far the wind has laid that light over, whole art px: both change with a step of the light alone */
   burn = 0;
+  lean = 0;
+  private laid = 0;
   private litAt = -Infinity;
   /** on the stage's own size */
   height = 1;
@@ -155,6 +160,7 @@ export class FlameLife {
     const s = gap / 1000;
     const ease = 1 - Math.exp(-gap / 260);
     this.wind = mix(this.wind, clamp(Math.abs(wind) / 2), ease);
+    this.laid = mix(this.laid, Math.max(-1, Math.min(1, wind / 2.5)), 1 - Math.exp(-gap / look.leanMs));
     this.wet = mix(this.wet, clamp(rain), ease);
     const { seed } = this;
     this.turn += s * (look.turns + look.gustTurns * this.wind);
@@ -171,9 +177,11 @@ export class FlameLife {
       this.fuelLevel = Math.round((strength - 1) * FLAME_LEVELS);
       const level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
       const burn = Math.round(fireBurn(strength, flare, this.wet) / look.burnStep) * look.burnStep;
-      if (level !== this.level || Math.abs(burn - this.burn) >= look.burnWait - 1e-6 || (burn !== this.burn && Math.abs(time - this.litAt) >= look.lightWait)) {
+      const lean = Math.round(look.lean * Math.sign(this.laid) * Math.abs(this.laid) ** 0.65);
+      if (level !== this.level || Math.abs(burn - this.burn) >= look.burnWait - 1e-6 || ((burn !== this.burn || lean !== this.lean) && Math.abs(time - this.litAt) >= look.lightWait)) {
         this.level = level;
         this.burn = burn;
+        this.lean = lean;
         this.litAt = time;
       }
     }

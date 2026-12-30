@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { easeStrength, fireBurn, fireStrength } from '../src/fire-strength';
-import { FlameLife } from '../src/flame-life';
+import { FLAME_LIFE_LOOK, FlameLife } from '../src/flame-life';
+import { lightNow, PAINTED_LIGHTS, paintedPoolTexel } from '../src/light';
+import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick } from '../src/pool-box';
 
 const STEP = 1000 / 60;
+/** half the pool's box, texels (painted-pool.ts): 133 */
+const HALF = 133;
 
-interface At { t: number; strength: number; burn: number; level: number }
+interface At { t: number; strength: number; burn: number; level: number; lean: number }
 
 /** One fire over `seconds`: its wood, the flare and the rain by the second, its strength eased as the world eases it. */
 function burnOver(seconds: number, fuel: (s: number) => number, rain: (s: number) => number = () => 0, flare: (s: number) => number = () => 0, wind: (s: number) => number = () => 0): At[] {
@@ -15,7 +19,7 @@ function burnOver(seconds: number, fuel: (s: number) => number, rain: (s: number
     const s = t / 1000;
     strength = easeStrength(strength, fireStrength(fuel(s)), STEP);
     life.step(1000 + t, wind(s), rain(s), flare(s), strength);
-    out.push({ t, strength, burn: life.burn, level: life.level });
+    out.push({ t, strength, burn: life.burn, level: life.level, lean: life.lean });
   }
   return out;
 }
@@ -51,6 +55,46 @@ describe('one strength for a fire and its light', () => {
 
   it('lays the pool anew at most once a second more than the flicker does, in a storm too', () => {
     const run = burnOver(60, (s) => 3 - s / 30, (s) => 0.5 + 0.5 * Math.sin(s), undefined, (s) => 2 * Math.sin(s / 2));
-    expect(steps(run, (a) => `${a.level},${a.burn}`) - steps(run, (a) => a.level)).toBeLessThanOrEqual(60);
+    expect(steps(run, (a) => `${a.level},${a.burn},${a.lean}`) - steps(run, (a) => a.level)).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('the pool leans with the wind', () => {
+  it('to the side the wind blows, both ways, and stands straight in still air', () => {
+    const lean = (wind: number): number => burnOver(8, () => 1, undefined, undefined, () => wind).at(-1)!.lean;
+    expect(lean(2.5)).toBe(FLAME_LIFE_LOOK.lean);
+    expect(lean(-2.5)).toBe(-FLAME_LIFE_LOOK.lean);
+    expect(lean(0)).toBe(0);
+  });
+
+  it('with its widest flicker and its hardest lean the lit pool ends inside its box, on every fuel', () => {
+    for (const level of [-2, -1, 0, 1, 2]) {
+      const R = Math.round(lightNow(PAINTED_LIGHTS.fire, level).radius);
+      let last = 0;
+      for (let d = 0; d < R; d++) if (Math.round(paintedPoolTexel(HALF + d, HALF - 0.5, HALF, R) * 255) > 0) last = d;
+      expect(last + 1 + FLAME_LIFE_LOOK.lean).toBeLessThanOrEqual(HALF);
+    }
+  });
+
+  it('is the same pool laid aside, with nothing past the edge of its stamp', () => {
+    const size = 24;
+    const stamp = new Uint8Array(size * size).map((_, i) => 1 + (i % 200));
+    const lut = new Uint8Array(1024 * 3).map((_, i) => (i * 7) % 256);
+    const flat = new Int8Array(size * size);
+    const p: BoxInputs = { size, stamp, lut, ux: flat, uy: flat, st: undefined, x0: 0, y0: 0, shade: [1] } as unknown as BoxInputs;
+    const fill = (off: number, by: typeof fillBoxAll): Uint32Array => {
+      const b: BoxTexels = { u32: new Uint32Array(size * size) };
+      by(b, { ...p, off });
+      return b.u32;
+    };
+    const straight = fill(0, fillBoxAll);
+    for (const off of [5, -5]) {
+      const aside = fill(off, fillBoxQuick);
+      expect(aside).toEqual(fill(off, fillBoxAll));
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const from = x - off;
+        expect(aside[y * size + x]).toBe(from < 0 || from >= size ? 0 : straight[y * size + from]);
+      }
+    }
   });
 });
