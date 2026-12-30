@@ -181,7 +181,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace * (1 - 0.5 * shred) + 1.1 * s.flutter + 6.0 * feed)
     * (1 - 0.44 * damp) * (1 - 0.35 * gale) * (1 + 0.4 * rain) * (1 - 0.41 * embers);
   p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 1350 * damp + 130 * s.flutter)
-    * (1 - 0.36 * rain) * (1 - 0.3 * shred) * (s.camp ? 0.88 : 1);
+    * (1 - 0.36 * rain) * (1 - 0.3 * shred) * (s.camp ? 0.76 : 1);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
   p.lift = mix(0.34, 0.065, hang) * (1 - gale);
   p.flat = 0.62 * gale;
@@ -194,7 +194,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.shade = shade(mix(s.pigment, r(), 0.18 * spread), middle, mix(0.06, 0.68, variation) * (1 - 0.72 * feed));
   p.tall = mix(1.22, 0.94, thermal) * (1 + (r() - 0.5) * 0.46 * spread);
   p.strength = (0.68 + 0.12 * thermal + 0.19 * damp + 0.25 * shred + 0.30 * feed + 0.67 * mass + 0.06 * s.flutter)
-    * (1 - 0.35 * embers) * (s.camp ? 1.22 : 1.15)
+    * (1 - 0.35 * embers) * (s.camp ? 1.4 : 1.15)
     * mix(mix(0.77, 0.6, damp), 0.41, hang) * mix(0.52, 1, Math.max(1 - damp, shred));
   // The flame over it burns its own smoke: a strong one leaves little, thin and dark, a weak one much and pale, and one that sinks lets go a puff.
   const weak = 0.5 - s.flame;
@@ -204,7 +204,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.shade = clamp(p.shade + mix(0.24, 0.51, 1 - hang) * weak);
   // The flame that is seen sets how wide, how high and how thick the column stands.
   p.scale = s.girth;
-  p.size = Math.min(1.75, p.size) * s.girth;
+  p.size = Math.min(1.75, p.size) * s.girth * (s.camp ? 1.3 - 0.25 * rain : 1);
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
   p.strength *= Math.min(1, 0.8 + 0.2 * s.girth) * (1 + Math.max(0.35 * rain, 0.3 * shred * (1 - rain)));
