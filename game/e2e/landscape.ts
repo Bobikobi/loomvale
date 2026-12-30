@@ -231,13 +231,15 @@ async function faintThingsRead(page: Page): Promise<void> {
 async function treeClearOfTools(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
   await page.tap('.window-menu .window-entry', 'Skills');
-  await page.waitFor(`document.querySelectorAll('.tree-label.tree-spoke').length > 0`, 'the tree', 10_000);
-  await sleep(500);
+  // the names have their places from the first frame the tree is drawn in (ui/tree.ts `clearTools`), so the check waits for that frame and no longer
+  await page.waitFor(`document.querySelectorAll('.tree-label.tree-spoke').length > 0 && !!document.querySelector('.tree-view[data-drawn]')`, 'the tree', 10_000);
   const under = await page.eval<string[]>(`(() => {
     const t = document.querySelector('.tree-tools').getBoundingClientRect();
     return [...document.querySelectorAll('.tree-label')].filter((l) => { const r = l.getBoundingClientRect(); return r.width > 0 && r.left < t.right && t.left < r.right && r.top < t.bottom && t.top < r.bottom; }).map((l) => l.textContent);
   })()`);
   if (under.length) throw new Error(`under the tree's buttons: ${under.join(', ')}`);
+  // for the picture alone: the window fades in
+  await sleep(500);
   await page.screenshot(join(OUT, 'landscape-skills.png'));
   await page.eval(`__game.ui.closeAll()`);
   console.log('landscape: no name lies under the tree\'s buttons');
