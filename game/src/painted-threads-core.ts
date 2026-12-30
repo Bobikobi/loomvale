@@ -884,7 +884,7 @@ export interface Bend {
 
 /**
  * The spring back behind a walker: the places it has just left keep bending, ever less (the blades' own time to come back). The shader has no memory, so the memory is here: a sample every `every`
- * seconds while the walker moves, dropped when its strength is under `least`.
+ * seconds while the walker moves; its strength runs down to nothing where the blades' own time would leave `least` of it, so the last of it is no jump. `t` is in seconds.
  */
 export class Trail {
   private readonly left: { x: number; y: number; at: number }[] = [];
@@ -907,7 +907,7 @@ export class Trail {
         this.left.length = i;
         break;
       }
-      out.push({ x: s.x, y: s.y, k });
+      out.push({ x: s.x, y: s.y, k: (k - this.least) / (1 - this.least) });
     }
     return out;
   }

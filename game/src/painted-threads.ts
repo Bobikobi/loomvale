@@ -1373,7 +1373,7 @@ export class PaintedThreads {
       if (n < MAX_BENDS) this.bend.set([this.x + ax / this.art, this.y + ay / this.art, k, 0], 4 * n++);
     };
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
-    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now)) put(s.x, s.y, s.k);
+    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now / 1000)) put(s.x, s.y, s.k);
   }
 
   /** Who is drawn over which layer, and the marks on the ground each layer must leave whole. */

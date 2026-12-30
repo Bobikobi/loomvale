@@ -307,3 +307,39 @@ describe('a new light on the grass', () => {
     expect(run(23_500, 33_000)).toBe(2);
   });
 });
+
+describe('the grass behind a walker, by the clock the game steps it with', () => {
+  /** the bends sent to the shader, strongest first: [art px across, how much] */
+  const walk = (stop: number, until: number): { at: number; bends: [number, number][] }[] => {
+    const grass = Object.assign(new PaintedThreads(ART, { wind: () => undefined } as never), { x: CORNER, y: CORNER }) as unknown as { uniforms(f: unknown, now: number): void; bend: Float32Array };
+    const out: { at: number; bends: [number, number][] }[] = [];
+    // the engine's clock counts ms, 60 pictures a second; she goes 3 art px a picture and stops
+    for (let k = 0; (k * 1000) / 60 <= until; k++) {
+      const now = 5000 + (k * 1000) / 60;
+      grass.uniforms({ time: now, figure: { ax: 100 + 3 * Math.min(k, stop), ay: 50, hw: 9, h: 50, depth: 0 }, bodies: [], movers: [], logs: [], flowers: [] }, now);
+      const bends: [number, number][] = [];
+      for (let n = 0; n < grass.bend.length; n += 4) if (grass.bend[n + 2]! > 0) bends.push([(grass.bend[n]! - CORNER) * ART, grass.bend[n + 2]!]);
+      out.push({ at: k, bends });
+    }
+    return out;
+  };
+
+  it('stays bent a moment where she was, comes up softly and is up again by itself', () => {
+    const seen = walk(60, 2500);
+    const last = 100 + 3 * 60;
+    // a tenth of a second after she stopped the grass a stride back is still down
+    const soon = seen[66]!.bends.filter(([x]) => x < last - 20);
+    expect(Math.max(0, ...soon.map(([, k]) => k))).toBeGreaterThan(0.2);
+    // and never more bends than the shader reads
+    expect(Math.max(...seen.map((s) => s.bends.length))).toBeLessThan(12);
+    // no place comes up by more than a tenth of its bend from one picture to the next, the last of it included
+    for (let k = 61; k < seen.length; k++) {
+      for (const [x, was] of seen[k - 1]!.bends) {
+        const now = seen[k]!.bends.find(([at]) => at === x)?.[1] ?? 0;
+        expect(was - now, `picture ${k}, ${x}`).toBeLessThan(0.1);
+      }
+    }
+    // half a second after the stop only the grass at her feet is bent
+    expect(seen[60 + 30]!.bends).toEqual([[last, 1]]);
+  });
+});
