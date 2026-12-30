@@ -172,7 +172,8 @@ export class WindField implements WindReader {
   private c1 = 1;
   private s1 = 0;
   private turned = 0;
-  private readonly stretch = new Stretch();
+  /** one for each of the two bearings a wind stands between, which are neighbours: by the bearing's odd or even number */
+  private readonly stretches = [new Stretch(), new Stretch()] as const;
   /** the fronts' bend at the grid's points */
   private readonly bends = new Float32Array(WIND_TEXTURE_SIDE ** 2);
 
@@ -222,12 +223,16 @@ export class WindField implements WindReader {
     this.s1 = Math.sin(a + step);
   }
 
+  private over(at: number, side: number): number {
+    return this.stretches[side & 1]!.over(at, side);
+  }
+
   /** The bend the everyday wind's fronts ask for at a place, figure heights on the ground. */
   private front(x: number, y: number): number {
     const f = WIND_FRONTS, t = this.turned;
     const ax = x - this.dx, ay = y - this.dy;
-    const over = (t < 1 ? (1 - t) * this.stretch.over(frontWay(ax, ay, this.c0, this.s0), this.side) : 0)
-      + (t > 0 ? t * this.stretch.over(frontWay(ax, ay, this.c1, this.s1), (this.side + 1) % f.sides) : 0);
+    const over = (t < 1 ? (1 - t) * this.over(frontWay(ax, ay, this.c0, this.s0), this.side) : 0)
+      + (t > 0 ? t * this.over(frontWay(ax, ay, this.c1, this.s1), (this.side + 1) % f.sides) : 0);
     return Math.min(1, this.tuning.lean) * (f.rest + (f.full - f.rest) * over);
   }
 
@@ -304,7 +309,7 @@ export class WindField implements WindReader {
         const angle = (ay * c - ax * s) / f.span;
         let along = ax * c + ay * s, sn = Math.sin(angle), cs = Math.cos(angle);
         for (let col = 0; col < width; col++, j++, along += step) {
-          bends[j] = bends[j]! + share * this.stretch.over((along + f.bow * sn) / f.apart, side);
+          bends[j] = bends[j]! + share * this.over((along + f.bow * sn) / f.apart, side);
           const next = sn * dc + cs * ds;
           cs = cs * dc - sn * ds;
           sn = next;
