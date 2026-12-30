@@ -1,0 +1,97 @@
+{
+ "madeBy": "kernel 0.72.0 on the stamped world of own-fire-pile.test.ts",
+ "log": [
+  {
+   "a": {
+    "t": "kindle",
+    "fire": [
+     8,
+     6
+    ],
+    "at": [
+     7,
+     6
+    ]
+   },
+   "tick": 100000
+  },
+  {
+   "a": {
+    "t": "feed",
+    "fire": "own",
+    "item": "core/log",
+    "at": [
+     7,
+     6
+    ]
+   },
+   "tick": 110000
+  },
+  {
+   "a": {
+    "t": "kindle",
+    "fire": [
+     6,
+     6
+    ],
+    "at": [
+     7,
+     6
+    ]
+   },
+   "tick": 120000
+  }
+ ],
+ "own": {
+  "at": [
+   6,
+   6
+  ],
+  "lit": 120000,
+  "until": 186666,
+  "log": 66666
+ },
+ "bag": {},
+ "events": [
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 2
+  },
+  {
+   "e": "fire",
+   "id": "own",
+   "until": 166666
+  },
+  {
+   "e": "busy",
+   "verb": "kindle",
+   "ms": 3000
+  },
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 1
+  },
+  {
+   "e": "fire",
+   "id": "own",
+   "until": 233332
+  },
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 2
+  },
+  {
+   "e": "fire",
+   "id": "own",
+   "until": 186666
+  },
+  {
+   "e": "busy",
+   "verb": "kindle",
+   "ms": 3000
+  }
+ ]
+}

@@ -7,6 +7,7 @@
 import type { Bundle } from './bundle';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
+import { noPileAt } from './own-fire';
 import { appearSlots } from './reactions';
 import { firstSky } from './sky';
 import { anchorId } from './wild/den';
@@ -144,6 +145,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   delete p.groundFinds;
   p.chase = null;
   p.fight ??= null;
+  fitPile(bundle, state);
   // a crossing under way whose passage or drawn event left the content puts in at the jetty it left
   if (p.aboard && !bundle.passages[p.aboard.passage]?.events[p.aboard.event]) p.aboard = null;
   // the walking staff lies where the west bank's basket lay: a save that took the basket has had that spot, and gets no second pickup
@@ -163,6 +165,24 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   state.content = bundle.tag;
   state.kernel = KERNEL_VERSION;
   return state;
+}
+
+/** A pile whose tile takes no fire in this content goes to the player's feet, so its logs are never shut away; a log that left the content is gone. */
+function fitPile(bundle: Bundle, state: State): void {
+  const p = state.player;
+  if (!p.pile) return;
+  const logs = p.pile.logs.filter((id) => id in bundle.items);
+  const at: [number, number] = [p.pile.at[0], p.pile.at[1]];
+  delete p.pile;
+  if (logs.length === 0) return;
+  // asked from beside it: the player may stand on their own logs
+  const why = noPileAt(bundle, { ...state, player: { ...p, ground: {} } }, at, [at[0] + 1, at[1]]);
+  if (why === undefined) {
+    p.pile = { at, logs };
+    return;
+  }
+  const pile = ((p.ground ??= {})[groundKey(p.at)] ??= {});
+  for (const id of logs) pile[id] = (pile[id] ?? 0) + 1;
 }
 
 /** A prey cooldown's key (`anchorId`: `<kind>@<x>,<y>`) read back, or undefined when it is not one. */
@@ -280,6 +300,9 @@ const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile'
   treat: { at: 'tile' },
   feed: { at: 'tile' },
   kindle: { fire: 'tile', at: 'tile' },
+  lay: { tile: 'tile', at: 'tile' },
+  unlay: { at: 'tile' },
+  light: { at: 'tile' },
   buy: { at: 'tile' },
   sell: { at: 'tile' },
   restore: { at: 'tile' },
@@ -347,7 +370,7 @@ export function carryLog(bundle: Bundle, from: number | undefined, log: OpeningU
 
 /**
  * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
- * fire they kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
+ * fire they kindled, the logs they laid, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
  * dropped on the ground. Each step has its own clamp. Their tile functions are composed before the state is visited,
  * so piles that meet join only at their final tile. A missing step is an identity (the check keeps one from shipping).
  * The reach check after it puts the character on the nearest foot-reachable tile. The state then takes the map's
@@ -373,6 +396,7 @@ function moveTiles(bundle: Bundle, state: State): void {
   const p = state.player;
   p.at = shift(p.at);
   if (p.own) p.own.at = shift(p.own.at);
+  if (p.pile) p.pile.at = shift(p.pile.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);
   for (const snare of p.snares ?? []) snare.at = shift(snare.at);
