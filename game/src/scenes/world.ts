@@ -7252,6 +7252,16 @@ export class WorldScene extends Phaser.Scene {
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
 
   /**
+   * What a drawn flame gives its pool: its flicker, and its own strength in place of its stage's (`glow`), which steps with the wood and knows neither the rain nor a fed log.
+   * The stage's share stays the light's own for what must not be lit again with every step: the still pieces and the shadows.
+   * Under the embers' glow, the least a burning fire has, the share alone counts: a fire going out fades to nothing.
+   */
+  private flameLight(f: LoopFlame | undefined, glow: number = FIRE_STAGE_LOOK.full.glow): Pick<PoolLight, 'level' | 'gain'> {
+    if (!f?.life) return {};
+    return { level: f.life.level, gain: f.wild ? (f.life.burn * FIRE_STAGE_LOOK.full.glow) / Math.max(glow, FIRE_STAGE_LOOK.embers.glow) : 1 };
+  }
+
+  /**
    * The fires that light a painted land's pool now: a camp's built fire, and every fire on the map or of her own that burns, dimmed with its
    * last wood (FIRE_STAGE_LOOK's glow, rising with a higher stage). Their light stands on the hearth, where the fire's pool stood in the light layer.
    */
@@ -7263,14 +7273,13 @@ export class WorldScene extends Phaser.Scene {
     for (const f of this.fires.values()) {
       if (!f.pvOn && (!f.spr.visible || f.stage === 'out')) continue;
       const share = (f.stageRise.shown.glow / FIRE_STAGE_LOOK.full.glow) * hours;
-      const wood = (f.life?.fuelLevel ?? 0) / FLAME_LEVELS;
-      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share, wood, level: f.pvOn ? f.life?.level : undefined });
+      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share, ...this.flameLight(f.pvOn ? f : undefined, f.stageRise.shown.glow) });
     }
     for (const [id, spr] of this.campArt) {
       if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !shownOf(s).player.camp.includes(id)) continue;
       const rise = this.campRises.get(id);
       const share = (rise ? rise.shown.glow / FIRE_STAGE_LOOK.full.glow : 1) * hours;
-      if (share > 0) out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share, level: this.ringFires.get(id)?.life?.level });
+      if (share > 0) out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share, ...this.flameLight(this.ringFires.get(id), rise?.shown.glow) });
     }
     return out;
   }

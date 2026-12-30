@@ -61,8 +61,8 @@ export interface PoolLight {
   seed?: number;
   /** the step its flame stands at now, when the flame is a living one that is drawn (flame-life.ts): the light then rises and falls with what is seen, and not by a wander of its own */
   level?: number;
-  /** Fuel strength on the same beat as level, as a signed step around one log. */
-  wood?: number;
+  /** a living flame's own strength now, over its share (flame-life.ts burn): the pool alone takes it, with a step of the flame. No still piece is lit again for it and no shadow is cast again */
+  gain?: number;
   /** the one she holds: it lights her and her ground and what stands there, and of her own only the torch casts a shadow (her-shadow.ts) */
   held?: boolean;
   /** a held light's flame and her sole (light.ts heldLight) */
@@ -897,7 +897,7 @@ export class PaintedPool {
     const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
     const slots = casters.length ? casterSlots(keys, this.casterSlot) : [];
     const pl = this.pieceLights(lights);
-    const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0, l.wood));
+    const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0));
     const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: rows[k]!.radius, held: false, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
     const shades: { li: number; key: string; sh: HerShade }[] = [];
     for (const [i, cs] of casters.entries()) {
@@ -964,14 +964,15 @@ export class PaintedPool {
       const l = lights[k]!;
       const row = PAINTED_LIGHTS[l.kind];
       const level = l.level ?? flameLevel(row, world.clock, l.seed ?? k);
-      const now = lightNow(row, level, l.wood);
+      const now = lightNow(row, level);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(Math.round(now.radius));
       const lamp = lampOf(l.kind, l.held);
-      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength, lamp, noonBound(l.kind) ? world.noon : undefined));
+      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength * (l.gain ?? 1), lamp, noonBound(l.kind) ? world.noon : undefined));
       if (l.brief) continue;
       const most = Math.max(...lamp);
       this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
+      // without a flame's own gain: her shadow is cast from these, and a step of the flame casts none again
       this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
@@ -1429,7 +1430,7 @@ export class PaintedPool {
     const out = this.steadySuns;
     out.length = 0;
     for (const l of lights) {
-      const now = lightNow(PAINTED_LIGHTS[l.kind], 0, l.wood);
+      const now = lightNow(PAINTED_LIGHTS[l.kind], 0);
       out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, hand: l.hand, kind: l.kind, ...(l.high === undefined ? {} : { high: l.high }) });
     }
     return out;

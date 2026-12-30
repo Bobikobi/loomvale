@@ -327,3 +327,32 @@ it('a spark covers nothing from a light: it wears a key of the air', () => {
   expect(world).toContain('wild.images[i] = this.add.image(0, 0, FIRE_SPARK_KEY)');
   expect(world).toContain('make(FIRE_SPARK_KEY, 1, 1');
 });
+
+it('stands as high as its light is strong: over a burn, in the rain and with a fed log the two go the same way', () => {
+  // the flame's mean height over its logs and its mean light over twelve seconds of each state
+  const at = (weather: Weather): [number, number] => {
+    const life = new FlameLife(seed, CAMPFIRE_SPLIT.bands);
+    const outline = new FlameOutline(seed);
+    const air = { ...still, ...weather, heat: 0, wild: 1 };
+    const tall: number[] = [], light: number[] = [];
+    for (let time = 1000; time < 13_000; time += 1000 / 60) {
+      life.step(time, air.wind, air.rain, air.flare, air.strength);
+      air.heat = life.heat;
+      outline.step(time, air, wood, life.frame, () => {});
+      if (time < 3000) continue;
+      tall.push(outline.seenTall);
+      light.push(life.burn);
+    }
+    return [mean(tall), mean(light)];
+  };
+  const burn = [4, 3, 2, 1, 0.6, 0.3, 0.1].map((fuel) => at({ strength: fireStrength(fuel) }));
+  for (let i = 1; i < burn.length; i++) {
+    expect(burn[i]![0]).toBeLessThan(burn[i - 1]![0]);
+    expect(burn[i]![1]).toBeLessThan(burn[i - 1]![1]);
+  }
+  const dry = burn[3]!, rain = at({ rain: 1 }), fed = at({ flare: 1 });
+  for (const k of [0, 1] as const) {
+    expect(rain[k]).toBeLessThan(dry[k]);
+    expect(fed[k]).toBeGreaterThan(dry[k]);
+  }
+});

@@ -16,3 +16,14 @@ export function easeStrength(now: number, to: number, ms: number): number {
   const most = Math.exp(STRENGTH_RATE * Math.max(0, ms) / 1000);
   return Math.max(now / most, Math.min(now * most, eased));
 }
+
+/** What a fed log's flare adds to a fire's light and what a full rain takes from it: the soft lights (fire-answer.ts) and the ground's pool (`fireBurn`) read the same two. */
+export const FIRE_LIGHT = { feed: 0.18, rain: 0.24 } as const;
+
+/**
+ * How strongly a fire lights the ground, 1 for one log on a dry night: from the very numbers its flame is drawn from (its wood `strength`, a fed log's `flare` and the `rain` it stands in), so light and
+ * flame rise and fall as one. Four logs give 1.28, the last quarter of one 0.5, nothing at no wood.
+ */
+export function fireBurn(strength: number, flare: number, rain: number): number {
+  return Math.max(0, strength) ** 0.55 * (1 + FIRE_LIGHT.feed * flare) * (1 - FIRE_LIGHT.rain * rain);
+}

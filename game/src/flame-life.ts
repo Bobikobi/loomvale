@@ -1,4 +1,5 @@
 import { seeded } from './flicker';
+import { fireBurn } from './fire-strength';
 import { FLAME_LEVELS, PAINTED_LIGHTS } from './light';
 
 /**
@@ -39,6 +40,11 @@ export const FLAME_LIFE_LOOK = {
   climb: 1.9,
   /** ms between two looks of its light at the heat (PAINTED_LIGHTS.fire's own) */
   lightEvery: PAINTED_LIGHTS.fire.flicker.every,
+  /** the steps its light's strength stands at (fireBurn), and how far off it may stand between two of the flicker's steps, which lay the pool anew: a change this large does not wait for one */
+  burnStep: 0.05,
+  burnWait: 0.1,
+  /** ms after which any change of strength is laid without a step of the flicker */
+  lightWait: 1000,
   /** its own sway, radians on the lean, and how far a band strays from the bend, in the flame's art px at the tip */
   sway: 0.13,
   stray: 1.7,
@@ -95,6 +101,9 @@ export class FlameLife {
   /** the step its light stands at (light.ts FLAME_LEVELS), read off the heat on the light's own slow beat, so the pool is drawn no more often than before */
   level = 0;
   fuelLevel = 0;
+  /** how strongly it lights the ground (fireBurn): it changes with a step of the light alone */
+  burn = 0;
+  private litAt = -Infinity;
   /** on the stage's own size */
   height = 1;
   width = 1;
@@ -160,7 +169,13 @@ export class FlameLife {
     if (Math.floor(time / look.lightEvery) !== this.beat) {
       this.beat = Math.floor(time / look.lightEvery);
       this.fuelLevel = Math.round((strength - 1) * FLAME_LEVELS);
-      this.level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
+      const level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
+      const burn = Math.round(fireBurn(strength, flare, this.wet) / look.burnStep) * look.burnStep;
+      if (level !== this.level || Math.abs(burn - this.burn) >= look.burnWait - 1e-6 || (burn !== this.burn && Math.abs(time - this.litAt) >= look.lightWait)) {
+        this.level = level;
+        this.burn = burn;
+        this.litAt = time;
+      }
     }
     this.hue = 0.5 + 0.5 * wander(seed + 2, this.slow);
     this.stepPuff(s);
