@@ -18,7 +18,9 @@ export const NIGHTFALL = 20 * 60;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
-/** How long after her last step there the frogs dare again, in ms: she stood still, or she went away. */
+/** A splash is heard by frogs within this many tiles of where the stone went under. */
+const FROG_SPLASH_REACH = 6;
+/** How long after a disturbance the frogs dare again, in ms. */
 export const STILL_MS = 3_000;
 /** Tiles to a wolf that is out, inside which the frogs, the crickets and the owl are silent; its eyes show from farther. */
 export const WOLF_NEAR = 6;
@@ -59,7 +61,7 @@ export interface NatureFrame {
   recovery?: number;
   /** the nearest meadow that is not a cold land's: its insects by day, its crickets by night */
   meadow: NearbyGround;
-  water: NearbyGround;
+  water: NearbyGround & { spot?: Spot };
   grove: NearbyGround;
   /** the trees that stand on the map: a bird that is not drawn calls from one of them. The same list every time; it is read when a call is due and never else. */
   trees: readonly Spot[];
@@ -70,13 +72,14 @@ export interface NatureFrame {
 }
 
 /**
- * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
+ * What the night's voices fall silent for: a step beside the water or a splash hushes the frogs,
  * a wolf near hushes everything that calls at night, a near blow of thunder does too until one voice dares and then the rest,
  * and in a pouring rain the crickets and the owl rest. Sound only: the wolf's eyes are its visible twin (G27).
  */
 export class NightHush {
   private at: readonly [number, number] | undefined;
   private frogsUntil = -Infinity;
+  private splashes: { spot: Spot; until: number }[] = [];
   private wolfUntil = -Infinity;
   /** when the sound of each near blow arrives */
   private blows: number[] = [];
@@ -86,9 +89,25 @@ export class NightHush {
   reset(): void {
     this.at = undefined;
     this.frogsUntil = -Infinity;
+    this.splashes.length = 0;
     this.wolfUntil = -Infinity;
     this.blows = [];
     this.pouring = false;
+  }
+
+  /** The stone has gone under at this water tile. */
+  splash(spot: Spot, tick: number): void {
+    this.splashes.push({ spot, until: tick + STILL_MS });
+  }
+
+  private splashHush(water: Spot | undefined, tick: number): boolean {
+    let quiet = false;
+    for (let i = this.splashes.length - 1; i >= 0; i -= 1) {
+      const { spot, until } = this.splashes[i]!;
+      if (tick >= until) this.splashes.splice(i, 1);
+      else if (water && tick >= until - STILL_MS && Math.hypot(spot.x - water.x, spot.y - water.y) < FROG_SPLASH_REACH) quiet = true;
+    }
+    return quiet;
   }
 
   /** The sound of a near blow arrives at `tick`. */
@@ -107,6 +126,7 @@ export class NightHush {
     const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
     this.at = at;
     if (stepped && frame.water.distance < FROG_SHY) this.frogsUntil = tick + STILL_MS;
+    const splash = this.splashes.length > 0 && this.splashHush(frame.water.spot, tick);
     if (frame.hunter < WOLF_NEAR) this.wolfUntil = tick + WOLF_GONE_MS;
     this.pouring = rain >= (this.pouring ? POUR_UNDER : POUR_FROM);
     this.blows = this.blows.filter((blow) => tick < blow + BLOW_SILENT_MS + BLOW_FIRST_MS);
@@ -118,7 +138,7 @@ export class NightHush {
     const frogsFirst = daring && frogLevel(frame.minute, frame.water.distance) > 0;
     const wolf = tick < this.wolfUntil;
     return {
-      frogs: tick < this.frogsUntil || silent || (daring && !frogsFirst),
+      frogs: tick < this.frogsUntil || splash || silent || (daring && !frogsFirst),
       crickets: wolf || silent || weatherHush || frogsFirst || this.pouring,
       owl: wolf || silent || weatherHush || daring || this.pouring,
       wolf,

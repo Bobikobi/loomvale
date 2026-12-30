@@ -12,7 +12,7 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_CHARGE, type NatureFrame, type ThunderStrike } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame, type Spot, type ThunderStrike } from './nature-schedule';
 import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
@@ -136,6 +136,8 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
+  /** A thrown stone goes under at this water tile. */
+  stoneSplash(spot: Spot, tick: number): void;
   /** Feeds the rain the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
@@ -802,6 +804,9 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  stoneSplash(spot, tick) {
+    graph?.nature.splash(spot, tick);
+  },
   rain,
   rainOff,
   underground,
