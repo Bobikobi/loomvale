@@ -104,7 +104,7 @@ interface Kind {
 }
 
 /** What a moment throws, one pool for each texture and flight of the effect layer: smooth lights, or bodies cut from a kit sprite. */
-type Thrown = { live: boolean } & ({ kind: 'medium'; of: Kind } | { kind: 'body'; spec: BitSpec; flight: AirFlight; imgs: Phaser.GameObjects.Image[] });
+type Thrown = { live: boolean } & ({ kind: 'medium'; of: Kind } | { kind: 'body'; leaf: boolean; spec: BitSpec; flight: AirFlight; imgs: Phaser.GameObjects.Image[] });
 
 /** A frame's box of something that can walk or be carried off, and (once a point has been in it) what of it decides the pixels there. */
 interface Box {
@@ -455,7 +455,7 @@ export class PaintedAir {
         t = { live: false, kind: 'medium', of: { spec: look.spec, flight, imgs: [], falls: (look.spec.ay ?? 0) > 0 } };
       } else {
         if (!bakeBits(this.scene, look.spec)) return false;
-        t = { live: false, kind: 'body', spec: look.spec, flight, imgs: [] };
+        t = { live: false, kind: 'body', leaf: texture === 'fx-leaf', spec: look.spec, flight, imgs: [] };
       }
       this.thrown.set(id, t);
     }
@@ -480,10 +480,10 @@ export class PaintedAir {
 
   /** The thrown pieces of this frame; a pool with nothing in the air costs one test. */
   private stepThrown(time: number, darkness: number): void {
-    for (const [id, t] of this.thrown) {
+    for (const t of this.thrown.values()) {
       if (!t.live) continue;
       if (t.kind === 'medium') this.draw(t.of, time, false, NOWHERE, darkness);
-      else this.drawBits(t.spec, t.flight, t.imgs, time, id.startsWith('fx-leaf|'));
+      else this.drawBits(t.spec, t.flight, t.imgs, time, t.leaf);
       t.live = (t.kind === 'medium' ? t.of.flight : t.flight).alive(time);
     }
   }

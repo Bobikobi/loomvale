@@ -245,6 +245,8 @@ const MAPS_PUMP_MS = 2;
 const KEEP_LIT_MS = 100;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
+/** what `roomWeather` hands out: one object for its one reader, which takes the numbers out at once */
+const ROOM_AIR = { shade: 0, sun: 1, lamp: 0 };
 const PALETTE = {
   ink: 0x1b1a2e,
   cream: 0xebd3a2,
@@ -6076,13 +6078,12 @@ export class WorldScene extends Phaser.Scene {
   /** Daylight lost in the room while its windows face the front. */
   get roomWeather(): { readonly shade: number; readonly sun: number; readonly lamp: number } {
     const { moving, now } = this.air;
-    const out = this.roomAir;
+    const out = ROOM_AIR;
     out.shade = moving ? now.dim : 0;
     out.sun = moving ? now.light : 1;
     out.lamp = moving ? this.stormLamps : 0;
     return out;
   }
-  private readonly roomAir = { shade: 0, sun: 1, lamp: 0 };
 
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
