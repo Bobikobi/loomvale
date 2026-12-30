@@ -10,7 +10,7 @@ export const WISP_COUNT = 30;
 export const WISP_WIDTH = 40;
 export const WISP_HEIGHT = 56;
 /** The flame, world px over its logs, that the plume's own numbers below stand over: a smaller one has a smaller, thinner plume. */
-export const SMOKE_FLAME = { tall: 8, wide: 8 } as const;
+export const SMOKE_FLAME = { tall: 7, wide: 7 } as const;
 /** The least part of that plume a flame that hardly stands leaves: a thread. */
 const LEAST = 0.22;
 export const wispFrames = Array.from({ length: WISP_COUNT }, (_, i) => String(i));
@@ -179,7 +179,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace + 1.1 * s.flutter + 6.0 * feed)
     * (1 - 0.44 * damp) * (1 - 0.35 * shred) * (1 - 0.28 * rain) * (1 - 0.41 * embers);
   p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 920 * damp + 130 * s.flutter)
-    * (1 - 0.50 * rain) * (1 - 0.49 * shred);
+    * (1 - 0.36 * rain) * (1 - 0.40 * shred);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
   p.lift = mix(0.34, 0.065, hang) * (1 - shred);
   p.flat = Math.max(0.62 * shred, steam * 0.24);
@@ -188,7 +188,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.curl = (3.2 + 3.6 * spread * mix(s.reach, r(), 0.55)) * (1 + 0.42 * thermal) * (1 - 0.63 * shred);
   p.twist = (2 * r() - 1) * mix(0.12, 0.52, variation) * (1 - 0.71 * shred);
   p.wander = (s.bias * 0.56 + (2 * r() - 1) * 0.44) * spread * (1.2 + 2.3 * s.storm) + s.flutter * s.storm * 1.8;
-  const middle = clamp(0.70 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.12 * shred - feed * (0.67 - 0.62 * damp));
+  const middle = clamp(0.70 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.04 * shred - feed * (0.67 - 0.62 * damp));
   p.shade = shade(mix(s.pigment, r(), 0.18 * spread), middle, mix(0.06, 0.68, variation) * (1 - 0.72 * feed));
   p.tall = mix(1.22, 0.94, thermal) * (1 + (r() - 0.5) * 0.46 * spread);
   p.strength = (0.68 + 0.12 * thermal + 0.19 * damp + 0.25 * shred + 0.30 * feed + 0.67 * mass + 0.06 * s.flutter)
@@ -205,9 +205,9 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.size *= s.girth;
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
-  p.strength *= Math.min(1, 0.55 + 0.45 * s.girth) * (1 - 0.12 * rain) * (1 - 0.22 * shred);
+  p.strength *= Math.min(1, 0.5 + 0.5 * s.girth) * (1 + 0.4 * Math.max(rain, shred));
   // steam is grey over any ground, and never white
-  p.shade = mix(p.shade, 0.4, 0.8 * rain);
+  p.shade = mix(p.shade, 0.58, 0.8 * rain);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers - 0.5 * rain;
   p.tear = clamp(mix(0.79, 0.43, thermal) - 0.25 * shred + (r() - 0.5) * spread * 0.26);
   p.split = mix(0.19, 0.45, r());
@@ -236,9 +236,9 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
   p.width = p.size * (mix(2.7, mix(11.6, 3.6, p.hang), bloom) + 11.4 * flatten + 1.3 * loose);
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
-  p.tone = mix(p.shade, mix(0.89, 0.5, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
+  p.tone = mix(p.shade, mix(0.89, 0.62, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
   const envelope = smooth(s / mix(0.31, 0.22, p.flat)) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
-  p.alpha = Math.min(0.57, p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
+  p.alpha = Math.min(mix(0.57, 0.32, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
 
