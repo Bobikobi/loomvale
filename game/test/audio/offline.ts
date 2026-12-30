@@ -327,16 +327,17 @@ class Player extends Source {
   start(when = 0, offset = 0, duration = Infinity): void {
     this.begin(when);
     this.at = offset * (this.buffer?.sampleRate ?? 1);
-    if (duration < Infinity) this.until = Math.min(this.until, this.from + duration);
+    if (duration < Infinity) this.until = Math.min(this.until, this.from + duration / this.playbackRate.value);
   }
   protected prepare(): void { this.step = (this.playbackRate.value * 2 ** (this.detune.value / 1200) * (this.buffer?.sampleRate ?? 1)) / this.context.sampleRate; }
   protected sample(): number {
     const { buffer } = this;
     if (!buffer) return 0;
-    if (this.at >= buffer.length) {
-      if (!this.loop) { this.over = true; return 0; }
-      this.at %= buffer.length;
-    }
+    if (this.loop) {
+      const start = this.loopStart * buffer.sampleRate;
+      const end = this.loopEnd > this.loopStart ? this.loopEnd * buffer.sampleRate : buffer.length;
+      if (this.at >= end) this.at = start + (this.at - end) % (end - start);
+    } else if (this.at >= buffer.length) { this.over = true; return 0; }
     const k = Math.floor(this.at);
     let v = 0;
     // a stereo recording is heard here as its middle
@@ -370,7 +371,7 @@ export class Offline {
   createBuffer(channels: number, length: number, rate: number): Samples { return new Samples(channels, length, rate); }
   createPeriodicWave(real: ArrayLike<number>, imag: ArrayLike<number>): Wave { return new Wave(real, imag); }
   createAnalyser(): Node { return Object.assign(new Node(this), { fftSize: 2048, getFloatTimeDomainData: () => undefined }); }
-  createDynamicsCompressor(): Node { return Object.assign(new Node(this), { threshold: new Param(this, -24), ratio: new Param(this, 12), knee: new Param(this, 30), attack: new Param(this, 0.003), release: new Param(this, 0.25) }); }
+  createDynamicsCompressor() { return Object.assign(new Node(this), { threshold: new Param(this, -24), ratio: new Param(this, 12), knee: new Param(this, 30), attack: new Param(this, 0.003), release: new Param(this, 0.25) }); }
 
   /** The next seconds of what is heard, the middle of left and right; `tick` moves the caller's timers by one block (ms). */
   render(seconds: number, tick: (ms: number) => void): Float32Array {

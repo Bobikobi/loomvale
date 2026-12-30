@@ -1,13 +1,13 @@
 /**
  * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly (the day's specks: one hard pixel), and
- * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
+ * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney). The classic door's
  * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
  * it (a measure's before). The bodies (a falling leaf, a butterfly) are the exception: kit sprites in art px, never smooth, from the grove's and the
  * meadow's tiles.
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, bothEndsLit, BUTTERFLY, CAMP_EMBER, bodyInto, DUST, duskShade, EMBER, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, POP, pieceAt, pieceInto, shaftSpot, SPECK_PX, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, CAMP_EMBER, bodyInto, DUST, duskShade, EMBER, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, POP, pieceAt, pieceInto, shaftSpot, SMOKE, SPECK_PX, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -16,6 +16,7 @@ import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
+import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeShapes, smokeTexel, smokeTint, stepFireSmoke, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispFrames, type FireSmoke } from './fire-smoke';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS, SUN_DUST } from './light';
 import { frameNow } from './view';
@@ -26,7 +27,7 @@ const ART = 4;
 const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 /** over the night's pool and the lamps' heads, under its fog (light.ts NIGHT_LAYERS) */
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
-/** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
+/** a source's own lights (embers) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a ring lies on the water: over it (2.6) and the cast shadows, under the first thing that stands (3.6), as the rain's marks (painted-rain.ts `MARK_DEPTH`) */
 const RING_DEPTH = MARK_DEPTH;
@@ -71,6 +72,8 @@ export interface AirNow {
   night: boolean;
   /** the hour's shade, 0 by day */
   darkness: number;
+  /** how dark it stands at a fire: the hour's shade or a storm's by day (world.ts `fireDark`) */
+  fireDark?: number;
   /** the sun dust's line while it drifts */
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
@@ -82,6 +85,79 @@ export interface AirNow {
   wind?: WindAt;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
+}
+
+const SMOKE_TEXTURE = 'fx-air-fire-smoke';
+const smokeSeed = Math.floor(Math.random() * 2 ** 32);
+const smokeSeeds = seeded(smokeSeed);
+
+export const newPageFireSmoke = (camp = false): FireSmoke => newFireSmoke(seeded(smokeSeeds() * 2 ** 32), camp);
+
+const smokeBaking = new WeakSet<Phaser.Textures.TextureManager>();
+
+function bakeFireSmoke(scene: Phaser.Scene): boolean {
+  const textures = scene.textures;
+  if (smokeBaking.has(textures)) return false;
+  if (textures.exists(SMOKE_TEXTURE)) return true;
+  const tex = scene.textures.createCanvas(SMOKE_TEXTURE, WISP_COLUMNS * WISP_WIDTH, Math.ceil(WISP_COUNT / WISP_COLUMNS) * WISP_HEIGHT);
+  if (!tex) return false;
+  const ctx = tex.getContext();
+  const rgba = ctx.createImageData(WISP_WIDTH, WISP_HEIGHT);
+  const shapes = smokeShapes(seeded(smokeSeed));
+  let i = 0;
+  smokeBaking.add(textures);
+  const slice = () => {
+    if (!textures.exists(SMOKE_TEXTURE)) {
+      smokeBaking.delete(textures);
+      return;
+    }
+    const until = performance.now() + 5;
+    do {
+      for (let y = 0; y < WISP_HEIGHT; y++) {
+        for (let x = 0; x < WISP_WIDTH; x++) {
+          smokeTexel(shapes[i]!, 2 * (x + 0.5) / WISP_WIDTH - 1, 2 * (y + 0.5) / WISP_HEIGHT - 1, rgba.data, (y * WISP_WIDTH + x) * 4);
+        }
+      }
+      const x = i % WISP_COLUMNS * WISP_WIDTH;
+      const y = Math.floor(i / WISP_COLUMNS) * WISP_HEIGHT;
+      ctx.putImageData(rgba, x, y);
+      tex.add(wispFrames[i]!, 0, x, y, WISP_WIDTH, WISP_HEIGHT);
+      i++;
+    } while (i < WISP_COUNT && performance.now() < until);
+    if (i < WISP_COUNT) {
+      requestAnimationFrame(slice);
+    } else {
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      tex.refresh();
+      smokeBaking.delete(textures);
+    }
+  };
+  requestAnimationFrame(slice);
+  return false;
+}
+
+export function drawFireSmoke(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], smoke: FireSmoke, darkness: number, time: number, ground: number, cover?: CoverLookup): void {
+  if (!bakeFireSmoke(scene)) return;
+  const cap = RICH.motionFull ? SMOKE_FULL : SMOKE_LITE;
+  stepFireSmoke(smoke, time, cap);
+  for (let i = 0; i < smoke.wisps.length; i++) {
+    const p = smoke.wisps[i]!;
+    let img = imgs[i];
+    const x = smoke.rootX + p.x;
+    const y = smoke.rootY + p.y;
+    if (!(p.alpha > 0) || (darkness > 0.15 && cover?.covered(x, y, ground))) {
+      img?.setVisible(false);
+      continue;
+    }
+    const frame = wispFrames[p.shape]!;
+    if (!img) {
+      img = imgs[i] = scene.add.image(0, 0, SMOKE_TEXTURE, frame);
+      img.vertexRoundMode = 'off';
+    } else if (img.frame.name !== frame) img.setFrame(frame);
+    if (img.depth !== smoke.depth) img.setDepth(smoke.depth);
+    img.setPosition(x, y).setDisplaySize(p.width, p.height).setRotation(p.rotation).setFlipX(p.mirror)
+      .setTint(smokeTint(p, darkness, smoke.glow)).setAlpha(p.alpha).setVisible(true);
+  }
 }
 
 /** A body's pool: its flight and the images it is drawn on. */
@@ -99,6 +175,8 @@ interface Kind {
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
   seq?: number;
+  /** the tended smoke's last gain still applies when its source is withdrawn */
+  smoke?: AirSource;
   /** its pieces are gone once they come down on their ground row (a thrown drop) */
   falls?: boolean;
 }
@@ -311,22 +389,7 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
     g.fillRect(0, 0, size, size);
     g.globalCompositeOperation = 'source-over';
   }
-  const { heart, rays } = spec.glow;
-  if (rays !== undefined) {
-    // each ray is the round fade pressed thin, along one axis and then the other
-    for (const [sx, sy] of [[1, 0.16], [0.16, 1]] as const) {
-      g.save();
-      g.translate(half, half);
-      g.scale(sx, sy);
-      const ray = g.createRadialGradient(0, 0, 0, 0, 0, half);
-      ray.addColorStop(0, css(rays, 1));
-      ray.addColorStop(0.5, css(rays, 0.85));
-      ray.addColorStop(1, css(rays, 0));
-      g.fillStyle = ray;
-      g.fillRect(-half, -half, size, size);
-      g.restore();
-    }
-  }
+  const { heart } = spec.glow;
   if (heart) {
     // solid over its own width, then one screen px of soft edge
     const r = (heart.across * TEXELS) / ART / 2;
@@ -393,6 +456,8 @@ export class PaintedAir {
   /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
   private readonly sourceRng = seeded(1308);
   private readonly sourced = new Map<string, Kind>();
+  private readonly smokeImages = new Map<string, Phaser.GameObjects.Image[]>();
+  private readonly sourcesHere = new Set<string>();
   /** what the moments throw (a step, a blow, a catch), and their own draws, as the sources have theirs */
   private readonly thrown = new Map<string, Thrown>();
   private readonly throwRng = seeded(1658);
@@ -440,6 +505,7 @@ export class PaintedAir {
   }
 
   hide(): void {
+    for (const imgs of this.smokeImages.values()) for (const img of imgs) img?.setVisible(false);
     for (const k of [this.mote, this.hazeMote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
@@ -515,7 +581,7 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0, wind }: AirNow): void {
+  step({ time, view, night, darkness, fireDark = darkness, shaft, sources, zones, wet = 0, haze = 0, wind }: AirNow): void {
     this.wind = wind;
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
@@ -528,7 +594,7 @@ export class PaintedAir {
     }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
-    this.stepSources(time, view, darkness, sources);
+    this.stepSources(time, view, fireDark, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
@@ -569,16 +635,29 @@ export class PaintedAir {
   }
 
   private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
-    const here = new Set<string>();
+    const here = this.sourcesHere;
+    here.clear();
     for (const s of sources) {
       if (s.x < view.x - AIR_SOURCE_PAD || s.x > view.x + view.width + AIR_SOURCE_PAD || s.y < view.y - AIR_SOURCE_PAD || s.y > view.y + view.height + AIR_SOURCE_PAD) continue;
       here.add(s.key);
+      if (s.fireSmoke) {
+        // A campfire uses one atlas and the same sorting and occlusion as the old ribbon.
+        // The source stays padded for other air. Keep the smoke's cover lookup inside the view.
+        if (s.x < view.x || s.x > view.x + view.width || s.ground < view.y || s.ground > view.y + view.height) {
+          here.delete(s.key);
+          continue;
+        }
+        let imgs = this.smokeImages.get(s.key);
+        if (!imgs) this.smokeImages.set(s.key, imgs = []);
+        drawFireSmoke(this.scene, imgs, s.fireSmoke, darkness, time, s.ground, this.cover);
+        continue;
+      }
       let kind = this.sourced.get(s.key);
       if (!kind || kind.spec !== s.spec) {
         if (kind) for (const img of kind.imgs) img?.destroy();
         bake(this.scene, s.spec);
         // a burst already given before the source came into view is not given again
-        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq, smoke: s.spec === SMOKE ? s : undefined };
         this.sourced.set(s.key, kind);
       }
       kind.flight.rate = s.rate;
@@ -589,18 +668,26 @@ export class PaintedAir {
       }
       this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam);
     }
-    // a source gone or out of view lets what it sent up live out, then its images go
+    // A source gone or out of view lets what it sent up live out, then its images go.
     for (const [key, kind] of this.sourced) {
       if (here.has(key)) continue;
-      this.draw(kind, time, false, () => [0, 0, 0], darkness);
+      this.draw(kind, time, false, () => [0, 0, 0], darkness, RICH.motion ? kind.smoke?.gain : 0);
       if (kind.flight.alive(time)) continue;
       for (const img of kind.imgs) img?.destroy();
       this.sourced.delete(key);
     }
+    this.smokeImages.forEach(this.removeHiddenSmoke, this);
+  }
+
+  private removeHiddenSmoke(imgs: Phaser.GameObjects.Image[], key: string): void {
+    if (this.sourcesHere.has(key)) return;
+    for (const img of imgs) img?.destroy();
+    this.smokeImages.delete(key);
   }
 
   private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {
     flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise);
+    for (let i = flight.slots.length; i < imgs.length; i++) imgs[i]?.setVisible(false);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
