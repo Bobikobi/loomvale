@@ -112,7 +112,7 @@ import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistDensity, startsTool, toolsLying } from '../mist';
-import { CLOUD_BUCKETS, cloudBucket } from '../sky';
+import { AIR_DENSITY, CLOUD_BUCKETS, cloudBucket } from '../sky';
 import { WorldAir, airSources, airZones, rainAir, type Local } from '../world-air';
 import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
