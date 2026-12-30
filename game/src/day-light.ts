@@ -6,6 +6,8 @@
 import { sunAt, type Sun, type SunTable } from './cast';
 import type { Lit } from './painted';
 
+type Rgb = [number, number, number];
+
 export const DAY_LIGHT = {
   /** the world of the light table the pick was made on; another world keeps its rows */
   world: 'river',
@@ -56,6 +58,13 @@ export function afternoonShare(minute: number, gloom = 0): number {
 export function afternoonLit(l: Lit, minute: number, gloom = 0): Lit {
   const k = afternoonShare(minute, gloom);
   return k === 1 ? l : { ...l, amb: [l.amb[0] * k, l.amb[1] * k, l.amb[2] * k], sun: [l.sun[0] * k, l.sun[1] * k, l.sun[2] * k] };
+}
+
+/** The mist's two tones with the afternoon's share taken, so it stands on the land as bright as it did. */
+export function afternoonMist<T extends { light: Rgb; shade: Rgb }>(tones: T, minute: number, gloom = 0): { light: Rgb; shade: Rgb } {
+  const k = afternoonShare(minute, gloom);
+  const by = (v: Rgb): Rgb => [v[0] * k, v[1] * k, v[2] * k];
+  return k === 1 ? tones : { light: by(tones.light), shade: by(tones.shade) };
 }
 
 /** The row's light at weight `w`; the relief's sun turns toward straight opposite the cast shadow `s`. */

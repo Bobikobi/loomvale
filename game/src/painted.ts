@@ -108,7 +108,7 @@ import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare, type Air } from './air';
 import { stormLit, stormMist, stormTop } from './storm-light';
-import { DAY_LIGHT, afternoonLit, dayLit, daySun, dayWeight, wallOffset } from './day-light';
+import { DAY_LIGHT, afternoonLit, afternoonMist, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
@@ -5222,16 +5222,13 @@ export class PaintedMount {
   noonLight(): readonly [number, number, number] {
     return this.flatAt(this.noonKept, NOON_MINUTE);
   }
-  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop). */
+  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop), which comes back from the clear afternoon's share as the storm darkens, a twentieth at a time. */
   lampTop(minute = this.minuteNow()): readonly [number, number, number] {
     const noon = this.noonLight();
     if (this.stormNext <= 0 && this.storm <= 0) return noon;
     const m = Math.floor(minute);
-    return this.stormTopKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, this.dryLight(m)));
-  }
-  /** The light on a flat patch of ground at a whole minute with no storm's dark in it: the row's whole light, which a storm's lamps are measured against. */
-  private dryLight(m: number): readonly [number, number, number] {
-    return groundLightOf(this.skyLit(m, 1)).flat;
+    const gloom = Math.ceil(Math.min(1, Math.max(this.storm, this.stormNext)) * 20) / 20;
+    return this.stormTopKept.get([this.rows, m, gloom, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, groundLightOf(this.skyLit(m, gloom)).flat));
   }
   /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
   lampsOnLight(): readonly [number, number, number] {
@@ -5487,7 +5484,8 @@ export class PaintedMount {
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
-    this.mist?.light(stormMist(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    const tones = mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded);
+    this.mist?.light(stormMist(worldOf(this.scene) === DAY_LIGHT.world ? afternoonMist(tones, minute, this.storm) : tones, this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
