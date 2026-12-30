@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { DUST, EMBER, FLY, MOTE, SMOKE } from '../src/air-core';
+import { EMBER, FLY, SMOKE } from '../src/air-core';
 import { cutFromPainted, idleEmitter } from '../src/idle-air';
 
 const SRC = join(__dirname, '..', 'src');
@@ -86,8 +86,6 @@ describe('what the painted page cuts, key by key', () => {
     'senses-glow': true,
     'senses-glint': true,
     // the smooth air: shown
-    [MOTE.key]: false,
-    [DUST.key]: false,
     [FLY.key]: false,
     [SMOKE.key]: false,
     [EMBER.key]: false,

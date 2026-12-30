@@ -22,11 +22,11 @@ export interface Rate {
 
 export interface Ambient {
   level: AmbientLevel;
+  /** the day's motes and the sun dust: a land that is not painted alone draws them (DECISIONS 2026-12-29) */
   motes: Rate;
   flies: Rate;
   butterflies: Rate;
   leaves: Rate;
-  /** the sun dust */
   dust: Rate;
   /** the share of the rain's drops (and so of its marks on the ground) drawn */
   rain: number;

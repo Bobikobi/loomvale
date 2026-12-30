@@ -16,6 +16,7 @@ export * from './jump';
 export * from './stones';
 export * from './load';
 export * from './num';
+export * from './own-fire';
 export * from './patch';
 export * from './quarried';
 export * from './reactions';

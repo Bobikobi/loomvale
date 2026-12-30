@@ -184,7 +184,7 @@ The proposed new groups below use the school node fields in `schema/src/index.ts
 | Proposed band | id | name | text | size | needs | effect | value | slot | waits on |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `weather-read` | Read the weather | The region card shows the weather ahead. | major | — | `weather_read` | 2 | true | regional forecast |
-| 1 | `camp-quick` | Quick fire | You lay a campfire a little faster. | small | `weather-read` | `camp_quick` | 5 | — | camp setup reader |
+| 1 | `camp-quick` | Quick fire | The logs you lay catch a little faster. | small | `weather-read` | `camp_quick` | 5 | — | a reader in `light` (`kernel/src/step.ts`): the time the lighting takes; never whether the ground, the hour or the weather allows it |
 | 2 | `tent-quick` | Quick pitch | You pitch a tent a little faster. | small | `camp-quick` | `tent_quick` | 5 | — | P18 and tent setup reader |
 | 2 | `dark-sight` | Eyes in the dark | You can see a little farther in the dark. | small | `weather-read` | `dark_sight` | 1 | — | sight reader |
 | 2 | `fall-soft` | Soft landing | A drop hurts a little less. | small | `camp-quick` | `fall_soft` | 5 | — | drop damage reader |
