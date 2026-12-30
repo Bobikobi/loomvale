@@ -13,8 +13,14 @@ export const FIRE_ASH_TINT = 0x665c54;
 
 /** The embers that leave the flame's tip. A proposal: the owner judges their look on the film. */
 export const FIRE_EMBERS = {
-  /** a second, on one log: in still air, what a storm adds, and how many times over just after a fed log */
-  rate: 1.1, gust: 3.2, fed: 2.2, fedMs: 2600,
+  /** a second, on one log, between the cracks: in still air, what a storm adds, and how many times over just after a fed log */
+  rate: 3.4, gust: 7, fed: 2.2, fedMs: 2600,
+  /** they come unevenly: the rate swells and all but stops by a noise that turns this often a second, from `least` of it to `most` */
+  turns: 0.7, least: 0.1, most: 2.4,
+  /** a crack that throws sparks also sends a small shower up from the tip: how many for one of its sparks, one every so many ms */
+  shower: 1.4, showerMs: 34,
+  /** a full pool gives an ember the place of a grain past this share of its life, which is nearly out */
+  worn: 0.7,
   life: [900, 2100],
   /** world px they climb: the heat carries them fast at first and lets go; a storm lays the climb over */
   rise: [11, 27], laid: 0.45,
@@ -99,6 +105,9 @@ export class FireSparks {
   /** how much of the next ember is due, and when it was last counted */
   private due = 0;
   private counted = -Infinity;
+  /** a crack's shower still to leave the tip, and when its next ember goes */
+  private shower = 0;
+  private showerAt = -Infinity;
   private readonly cracks: FireCracks;
   private torn = 0;
   private serial = 0;
@@ -109,7 +118,8 @@ export class FireSparks {
 
   clear(): void {
     for (const p of this.grains) p.born = -Infinity;
-    this.steady = this.counted = -Infinity;
+    this.steady = this.counted = this.showerAt = -Infinity;
+    this.shower = 0;
     this.cracks.clear();
   }
 
@@ -132,9 +142,19 @@ export class FireSparks {
     // time that nobody saw (a held page, a visit indoors) owes no embers
     const passed = time > this.counted && time - this.counted < 250 ? (time - this.counted) / 1000 : 0;
     this.counted = time;
-    this.due = Math.min(3, this.due + passed * fire.strength * (FIRE_EMBERS.rate + FIRE_EMBERS.gust * gust) * (1 + FIRE_EMBERS.fed * fed) * dry * dry);
+    this.due = Math.min(3, this.due + passed * fire.strength * (FIRE_EMBERS.rate + FIRE_EMBERS.gust * gust) * this.swell(time) * (1 + FIRE_EMBERS.fed * fed) * dry * dry);
     if (this.due >= 1) {
-      this.due -= 1;
+      // the next is due after a gap of its own, never at an even beat
+      this.due -= 0.4 + 1.2 * fireNoise(this.seed + 3, this.serial);
+      this.emit(time, fire, 1, fire.tipX, fire.tipY, false, true);
+    }
+    if (event?.sparks && paired) {
+      this.shower = Math.round(event.sparks * FIRE_EMBERS.shower * Math.min(1, fire.strength) * dry);
+      this.showerAt = time;
+    }
+    if (this.shower > 0 && time >= this.showerAt) {
+      this.shower--;
+      this.showerAt = time + FIRE_EMBERS.showerMs * (0.4 + 1.2 * fireNoise(this.seed + 4, this.serial));
       this.emit(time, fire, 1, fire.tipX, fire.tipY, false, true);
     }
     for (let i = fire.cap; i < this.grains.length; i++) this.grains[i]!.born = -Infinity;
@@ -143,9 +163,16 @@ export class FireSparks {
     return event;
   }
 
+  /** How thick the embers come now, on their rate: mostly few, now and then many. */
+  private swell(time: number): number {
+    const at = time * FIRE_EMBERS.turns / 1000, i = Math.floor(at), f = at - i;
+    const from = fireNoise(this.seed + 5, i), to = fireNoise(this.seed + 5, i + 1);
+    return FIRE_EMBERS.least + (FIRE_EMBERS.most - FIRE_EMBERS.least) * (from + (to - from) * f * f * (3 - 2 * f)) ** 2;
+  }
+
   private emit(time: number, fire: SparkFire, count: number, x: number, y: number, burst = false, up = false): boolean {
     const requested = count;
-    let slot = 0;
+    let slot = 0, worn = false;
     while (count > 0 && slot < fire.cap) {
       let at = slot++;
       if (burst) {
@@ -155,7 +182,13 @@ export class FireSparks {
         }
       }
       const p = this.grains[at]!;
-      if (p.born === time || (!burst && time - p.born < p.life)) continue;
+      if (p.born === time || (!burst && time - p.born < p.life)) {
+        if (up && slot === fire.cap && !worn) {
+          worn = true;
+          slot = 0;
+        }
+        if (!worn || p.born === time || time - p.born < p.life * FIRE_EMBERS.worn) continue;
+      }
       const n = ++this.serial;
       p.born = time;
       p.life = 500 + 1500 * fireNoise(this.seed, n, 1);
