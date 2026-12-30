@@ -43,7 +43,8 @@ export function fireVoice({ strength, wind, rain, heat = 0.5, level = 1, shelter
   out.pop = size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh);
   out.snap = size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh);
   out.gain = Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter;
-  out.breath = breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat);
+  // an open fire roars as full as it looks from its first log; its cracks keep the list that was chosen
+  out.breath = breath * Math.min(1.18, (sheltered ? 1 : 1.08) * wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat);
   return out;
 }
 

@@ -14,7 +14,7 @@ export const FIRE_ASH_TINT = 0x665c54;
 /** The embers that leave the flame's tip. A proposal: the owner judges their look on the film. */
 export const FIRE_EMBERS = {
   /** a second, on one log, between the cracks: in still air, what a storm adds, and how many times over just after a fed log */
-  rate: 3.4, gust: 7, fed: 2.2, fedMs: 2600,
+  rate: 4.2, gust: 7, fed: 2.2, fedMs: 2600,
   /** they come unevenly: the rate swells and all but stops by a noise that turns this often a second, from `least` of it to `most` */
   turns: 0.7, least: 0.1, most: 2.4,
   /** a crack that throws sparks also sends a small shower up from the tip: how many for one of its sparks, one every so many ms */

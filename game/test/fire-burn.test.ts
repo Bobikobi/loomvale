@@ -48,8 +48,8 @@ describe('one strength for a fire and its light', () => {
     expect(wet.at(-1)!.burn).toBeLessThan(wet.filter((a) => a.t < 8000).at(-1)!.burn - 0.15);
   });
 
-  it('is one at one dry log, and nothing with no wood', () => {
-    expect(fireBurn(fireStrength(1), 0, 0)).toBeCloseTo(1, 5);
+  it('is a little over one at one dry log, and nothing with no wood', () => {
+    expect(fireBurn(fireStrength(1), 0, 0)).toBeCloseTo(1.06, 5);
     expect(fireBurn(0, 0, 0)).toBe(0);
   });
 

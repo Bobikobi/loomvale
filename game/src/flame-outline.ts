@@ -1,4 +1,5 @@
 import { CAMPFIRE_SPLIT, charCampfireLogs, EFFECTS } from './effects';
+import { flameTall, flameWide } from './fire-strength';
 import { FLAME_LIFE_LOOK } from './flame-life';
 
 /**
@@ -9,7 +10,7 @@ import { FLAME_LIFE_LOOK } from './flame-life';
 const [sheetWidth, sheetHeight] = EFFECTS.campfire.frame;
 const [sheetCentre, sheetPivot] = EFFECTS.campfire.pivot;
 /** Wide and tall enough for a full storm on three logs and a fed one: the sheet's frame stands in it at `LEFT`, `TOP`. */
-const width = 112, height = 88;
+const width = 112, height = 100;
 const centre = width / 2;
 const LEFT = centre - sheetCentre;
 const TOP = height - sheetHeight;
@@ -200,9 +201,9 @@ export class FlameOutline {
     const beat = grain(seed + 9, t * 2, 0);
     // the last of it draws in from its edges as it sinks
     const alive = clamp(air.strength * 20);
-    const size = Math.max(0.12 * alive, Math.pow(Math.max(0, air.strength), 0.9));
+    const size = Math.max(0.12 * alive, flameTall(air.strength));
     const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * alive);
-    const wide = (13.2 * Math.pow(Math.max(0.01, air.strength), 0.4) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
+    const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
     const lean = Math.sign(gust) * LEAN * Math.pow(wind, LEAN_POWER);
     for (let up = 0; up <= top; up++) {
