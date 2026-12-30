@@ -97,7 +97,7 @@ function newWisp() {
     at: -Infinity, life: 1, speed: 0, drag: 0, lift: 0, curl: 0, twist: 0, wander: 0, phase: 0,
     size: 0, tall: 0, scale: 1, strength: 0, shade: 0, warmth: 0, tear: 0, split: 0, dry: 0, flat: 0, hang: 0,
     density: 1, fragment: false, shape: 0, mirror: false, forked: true,
-    x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, tone: 0, riseRate: 0,
+    x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, tone: 0, riseRate: 0, load: 0,
   };
 }
 export type SmokeWisp = ReturnType<typeof newWisp>;
@@ -174,35 +174,35 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.shape = family + WISP_COLUMNS * Math.floor(r() * (WISP_COUNT / WISP_COLUMNS));
   // In daylight the valley is lit from the left. Keep the rim on that side of every fold.
   p.mirror = r() < 0.5 * s.air.dark;
-  p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.46 * mass + 0.65 * damp + 0.83 * feed)
+  p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.12 * mass + 0.75 * damp + 0.45 * feed)
     * (1 - 0.48 * embers) * (1 - 0.24 * steam);
-  p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace + 1.1 * s.flutter + 6.0 * feed)
+  p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace * (1 - 0.5 * shred) + 1.1 * s.flutter + 6.0 * feed)
     * (1 - 0.44 * damp) * (1 - 0.35 * shred) * (1 - 0.16 * rain) * (1 - 0.41 * embers);
-  p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 920 * damp + 130 * s.flutter)
+  p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 1350 * damp + 130 * s.flutter)
     * (1 - 0.36 * rain) * (1 - 0.40 * shred);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
   p.lift = mix(0.34, 0.065, hang) * (1 - shred);
   p.flat = Math.max(0.62 * shred, steam * 0.24);
   p.hang = hang;
   p.phase = (2.5 * time / 1000 + s.bias * Math.PI) % (2 * Math.PI) + (r() - 0.5) * mix(2 * Math.PI, 0.95, hang);
-  p.curl = (3.2 + 3.6 * spread * mix(s.reach, r(), 0.55)) * (1 + 0.42 * thermal) * (1 - 0.63 * shred);
+  p.curl = (1.7 + 3 * spread * mix(s.reach, r(), 0.4)) * (1 + 0.42 * thermal) * (1 - 0.63 * shred);
   p.twist = (2 * r() - 1) * mix(0.12, 0.52, variation) * (1 - 0.71 * shred);
-  p.wander = (s.bias * 0.56 + (2 * r() - 1) * 0.44) * spread * (1.2 + 2.3 * s.storm) + s.flutter * s.storm * 1.8;
+  p.wander = (s.bias * 0.56 + (2 * r() - 1) * 0.44) * spread * (0.8 + 0.2 * s.storm) + s.flutter * s.storm * 0.5;
   const middle = clamp(0.70 + 0.48 * damp + 0.06 * s.winter + 0.12 * rain + 0.13 * cold - 0.04 * shred - feed * (0.67 - 0.62 * damp));
   p.shade = shade(mix(s.pigment, r(), 0.18 * spread), middle, mix(0.06, 0.68, variation) * (1 - 0.72 * feed));
   p.tall = mix(1.22, 0.94, thermal) * (1 + (r() - 0.5) * 0.46 * spread);
   p.strength = (0.68 + 0.12 * thermal + 0.19 * damp + 0.25 * shred + 0.30 * feed + 0.67 * mass + 0.06 * s.flutter)
     * (1 - 0.35 * embers) * (s.camp ? 0.94 : 1)
-    * mix(mix(0.77, 0.34, damp), 0.41, hang) * mix(0.52, 1, Math.max(1 - damp, shred));
+    * mix(mix(0.77, 0.6, damp), 0.41, hang) * mix(0.52, 1, Math.max(1 - damp, shred));
   // The flame over it burns its own smoke: a strong one leaves little, thin and dark, a weak one much and pale, and one that sinks lets go a puff.
   const weak = 0.5 - s.flame;
-  p.size *= 1 + mix(0.28, 0.94, 1 - hang) * weak + 0.34 * s.sink;
+  p.size *= 1 + 0.28 * weak + 0.12 * s.sink;
   p.strength *= 1 + mix(0.37, 1.12, 1 - hang) * weak + 0.64 * s.sink;
   p.speed *= 1 - mix(0.14, 0.53, 1 - hang) * weak;
   p.shade = clamp(p.shade + mix(0.24, 0.51, 1 - hang) * weak);
   // The flame that is seen sets how wide, how high and how thick the column stands.
   p.scale = s.girth;
-  p.size *= s.girth;
+  p.size = Math.min(1.75, p.size) * s.girth;
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
   p.strength *= Math.min(1, 0.5 + 0.5 * s.girth) * (1 + Math.max(0.32 * rain, 0.4 * shred));
@@ -228,19 +228,41 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const near = smooth(rise / (2.1 * p.scale + 0.54 * p.speed));
   const wave = Math.sin(p.phase + (2.5 + Math.abs(p.twist) * 2.1) * s);
   const carry = smoke.drift + smoke.carry * p.flat;
-  const wind = mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.40, smooth(s / 0.66));
+  const wind = mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.25, smooth(s / 0.66));
   const flatten = Math.max(p.flat, p.hang * smooth((age - 0.41) / 0.31));
   const flight = s * mix(2.7, 14, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
   p.x = (p.curl * wave + p.wander * s) * near * p.scale + wind * flight;
   // an upright stamp leans with the wind, a flat one lies along the way it climbs
   p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, -0.16, smooth(flatten / 0.55))) * smooth(s / 0.34);
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
-  p.width = p.size * (mix(2.7, mix(11.6, 3.6, p.hang), bloom) + 11.4 * flatten + 1.3 * loose);
+  p.width = p.size * (mix(2.7, mix(8.4, 3.6, p.hang), bloom) + 9 * flatten + 1.3 * loose);
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
   p.tone = mix(p.shade, mix(0.89, 0.62, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
-  const envelope = smooth(s / mix(0.31, 0.22, p.flat)) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
+  const envelope = smooth(s / mix(0.55, 0.44, p.flat)) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
   p.alpha = Math.min(mix(0.57, 0.32, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
+}
+
+/** What the puffs laid over each other may hide at most, as an optical depth: hardly more than half of the ground in dry air, under half in rain. */
+const STACK_DRY = 1, STACK_RAIN = 0.68;
+
+/** Puffs that lie over each other share one depth, so a crowd of them stays smoke and never closes to a wall. */
+function thinStack(smoke: FireSmoke): void {
+  const { wisps } = smoke;
+  const most = mix(STACK_DRY, STACK_RAIN, smoke.rainLoad);
+  for (const p of wisps) {
+    p.load = 0;
+    if (!(p.alpha > 0)) continue;
+    for (const q of wisps) {
+      if (!(q.alpha > 0)) continue;
+      const dx = p.x - q.x, dy = p.y - q.y;
+      const cos = Math.cos(q.rotation), sin = Math.sin(q.rotation);
+      // read wider than it is, for the thickest point lies between two middles
+      const across = (dx * cos + dy * sin) / (0.62 * q.width), along = (dy * cos - dx * sin) / (0.62 * q.height);
+      p.load -= Math.log(1 - q.alpha) * Math.max(0, 1 - across * across - along * along);
+    }
+  }
+  for (const p of wisps) if (p.load > 0) p.alpha *= (1 + (p.load / most) ** 2) ** (-1 / 2);
 }
 
 /** Retire the slots at the cooling deadline, even when no renderer visits the source again. */
@@ -310,6 +332,7 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
       tearing ??= p;
     }
   }
+  thinStack(smoke);
   if (free && time >= smoke.next) {
     smoke.next = time + interval * (1 + (smoke.rng() - 0.5) * (0.12 + 0.66 * smoke.variation)) / cadence;
     birth(smoke, free, time);

@@ -1,5 +1,5 @@
 import { newAir } from '../src/air';
-import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { newFireSmoke, SMOKE_FULL, smokeShapes, smokeTexel, stepFireSmoke, WISP_HEIGHT, WISP_WIDTH, type FireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
 import { FlameLife } from '../src/flame-life';
 import { CAMPFIRE_SPLIT } from '../src/effects';
@@ -195,7 +195,7 @@ export function weatherJump(seeds = 60) {
 
 const bareWood = flameWood([new Uint8ClampedArray(40 * 56 * 4)]);
 
-/** The plume over a live flame of `fuel` logs, both in art px: medians over eight fires, the smoke where a stamp is at least 0.1 thick. */
+/** The plume over a live flame of `fuel` logs, both in art px: medians over eight fires, the smoke where a stamp is at least 0.06 thick. */
 export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
   const rows: number[][] = [];
   for (let seed = 1; seed <= 8; seed++) {
@@ -215,7 +215,7 @@ export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
       let up = 0, left = Infinity, right = -Infinity, girth = 0, ink = 0, thickest = 0, near = 0, rise = 0;
       for (const p of smoke.wisps) {
         ink += p.alpha * p.width * p.height * 16;
-        if (p.alpha < 0.1) continue;
+        if (p.alpha < 0.06) continue;
         up = Math.max(up, 4 * (p.height / 2 - p.y));
         left = Math.min(left, 4 * (p.x - p.width / 2));
         right = Math.max(right, 4 * (p.x + p.width / 2));
@@ -231,4 +231,88 @@ export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
   }
   const [flameTall, flameWide, tall, wide, girth, ink, alpha, angle] = rows[0]!.map((_, i) => rows.map((row) => row[i]!).sort((a, b) => a - b)[rows.length >> 1]!) as [number, number, number, number, number, number, number, number];
   return { flameTall, flameWide, tall, wide, girth, ink, alpha, angle };
+}
+
+const stamps = smokeShapes(seeded(4199212839)).map((shape) => {
+  const rgba = new Uint8ClampedArray(WISP_WIDTH * WISP_HEIGHT * 4);
+  for (let y = 0; y < WISP_HEIGHT; y++) for (let x = 0; x < WISP_WIDTH; x++) {
+    smokeTexel(shape, 2 * (x + 0.5) / WISP_WIDTH - 1, 2 * (y + 0.5) / WISP_HEIGHT - 1, rgba, (y * WISP_WIDTH + x) * 4);
+  }
+  return rgba;
+});
+/** art px a cell, and the picture's size in cells with the fire at its foot */
+const CELL = 2, ACROSS = 200, DOWN = 120;
+
+/** The plume as it is seen, its stamps laid over each other: how much its densest 5 x 5 art px hide, and how thick the column is across its own length, art px. */
+export function seenPlume(smoke: FireSmoke, cover = new Float32Array(ACROSS * DOWN)) {
+  cover.fill(0);
+  for (const p of smoke.wisps) {
+    if (!(p.alpha > 0)) continue;
+    const cx = ACROSS / 2 + p.x * 4 / CELL, cy = DOWN - 20 + p.y * 4 / CELL;
+    const wide = p.width * 4 / CELL, tall = p.height * 4 / CELL, cos = Math.cos(p.rotation), sin = Math.sin(p.rotation);
+    const reach = Math.hypot(wide, tall) / 2;
+    for (let y = Math.max(0, Math.floor(cy - reach)); y < Math.min(DOWN, cy + reach); y++) {
+      for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(ACROSS, cx + reach); x++) {
+        const u = Math.floor((((x - cx) * cos + (y - cy) * sin) / wide * (p.mirror ? -1 : 1) + 0.5) * WISP_WIDTH);
+        const v = Math.floor(((-(x - cx) * sin + (y - cy) * cos) / tall + 0.5) * WISP_HEIGHT);
+        if (u < 0 || v < 0 || u >= WISP_WIDTH || v >= WISP_HEIGHT) continue;
+        const at = y * ACROSS + x;
+        cover[at] = 1 - (1 - cover[at]!) * (1 - p.alpha * stamps[p.shape]![(v * WISP_WIDTH + u) * 4 + 3]! / 255);
+      }
+    }
+  }
+  let densest = 0, n = 0, sx = 0, sy = 0, xx = 0, yy = 0, xy = 0;
+  for (let y = 1; y < DOWN - 1; y++) for (let x = 1; x < ACROSS - 1; x++) {
+    const at = y * ACROSS + x;
+    if (cover[at]! < 0.12) continue;
+    let near = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near += cover[at + j * ACROSS + i]! / 9;
+    densest = Math.max(densest, near);
+    n++;
+    sx += x;
+    sy += y;
+    xx += x * x;
+    yy += y * y;
+    xy += x * y;
+  }
+  if (n < 4) return { densest, thick: 0 };
+  xx = xx / n - (sx / n) ** 2;
+  yy = yy / n - (sy / n) ** 2;
+  xy = xy / n - sx * sy / n / n;
+  const least = (xx + yy) / 2 - Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
+  return { densest, thick: CELL * Math.sqrt(12 * Math.max(0, least)) };
+}
+
+/** A minute of a few fires, looked at four times a second: the middle and the worst moment. The flame is the one seen in the same second, so a tall flame that sinks is held against its own height. */
+export function worstPlume(fuel: number, weather: { wind: number; gustiness: number; rain: number; storm: number }, seeds = 4, seconds = 60) {
+  const densest: number[] = [], thick: number[] = [], beside: number[] = [];
+  for (let seed = 1; seed <= seeds; seed++) {
+    const strength = fireStrength(fuel);
+    const life = new FlameLife(seed, CAMPFIRE_SPLIT.bands), flame = new FlameOutline(seed), smoke = newFireSmoke(seeded(seed), true);
+    const { wind, rain, storm } = weather;
+    smoke.air = Object.assign(airOf(0.4, 0.3, wind, weather.gustiness), { rain, wet: rain, cloud: Math.max(rain, storm), charge: storm, gloom: storm });
+    smoke.rain = rain;
+    smoke.heat = 1;
+    const blow = windAtHearth();
+    let wide = 0;
+    for (let frame = 0; frame < seconds * 30; frame++) {
+      const time = 1000 + frame * FRAME;
+      smoke.lean = blow(time / 1000, smoke.air.wind) * 0.57;
+      life.step(time, smoke.lean, rain, 0, strength);
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
+      wide = wide ? wide + (flame.seenWide - wide) / 60 : flame.seenWide;
+      stepFireSmoke(smoke, time, SMOKE_FULL);
+      if (frame < 60 || frame % 8) continue;
+      const seen = seenPlume(smoke);
+      densest.push(seen.densest);
+      thick.push(seen.thick);
+      beside.push(seen.thick / wide);
+    }
+  }
+  const read = (list: number[]) => {
+    list.sort((a, b) => a - b);
+    return { middle: list[list.length >> 1]!, worst: list.at(-1)! };
+  };
+  return { densest: read(densest), thick: read(thick), beside: read(beside) };
 }
