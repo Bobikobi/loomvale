@@ -42,6 +42,8 @@ describe('real meadow', () => {
       // a step of a whole art px changes no blade by half of one
       for (let x = 0; x < 90; x++) expect(Math.abs(ringHeight(h, x + 1, 0) - ringHeight(h, x, 0))).toBeLessThan(0.5);
     }
+    // what a blade loses in height it leans aside, whole beside her and not at all where the ring ends
+    expect(REAL_BEND).toContain('return 1.0000 * lost * way.x / max(length(way), 6.0000);');
     expect(REAL_BEND).toContain('smoothstep(14.0000, 54.0000, length(off * vec2(1.0, off.y < 0.0 ? 4.0000 : 2.0000)))');
   });
 

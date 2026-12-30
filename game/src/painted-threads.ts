@@ -612,8 +612,12 @@ export class PaintedThreads {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
       lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\nfloat bladeWide = 1.0;\n' + lean.replace(
         'frame +=',
-        `if (inRotation.y > 0.0) {\n    float share = ringShare(inRotation.y, (root - uFeet.xy) * uLand.z);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n    bladePose.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
+        `if (inRotation.y > 0.0) {\n    vec2 off = (root - uFeet.xy) * uLand.z;\n    float share = ringShare(inRotation.y, off);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove);\n    bladePose.x += ringLean(inRotation.y * (1.0 - share), off);\n    bladePose.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
       );
+      // and leans straight away from the body, not only to its left or right: beside it aside, before it toward the eye
+      lean = lean
+        .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);')
+        .replace('if (abs(to) > abs(push)) push = to;', 'if (abs(to) > abs(push)) push = to;\n    vec2 away = abs(to) * d / uReach / max(0.2, 1.0 - q);\n    if (dot(away, away) > dot(shove, shove)) shove = away;');
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
       const position = 'position = viewMatrix * transformMatrix * position;';
       swap(position, `position.x *= bladeWide;\n    position.x -= y * bladePose.x * scaleX;\n    position.y *= bladePose.y;\n    ${position}`);
