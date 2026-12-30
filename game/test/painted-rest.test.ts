@@ -108,8 +108,8 @@ function harness({ omitAltSide = false } = {}) {
     houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
-    'animate', 'placeLabels', 'drawMist', 'placeHalos', 'placeSmoke', 'placePredators',
-    'releaseStones', 'chargeFrame', 'stepClassicSunDust', 'dimInCover', 'playSong',
+    'animate', 'placeLabels', 'placeHalos', 'placeSmoke', 'placePredators',
+    'releaseStones', 'chargeFrame', 'dimInCover', 'playSong',
     'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
@@ -127,7 +127,7 @@ function harness({ omitAltSide = false } = {}) {
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    strikeWatch: new StrikeWatch(), fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle() { return this; }, setVisible: nothing },
+    strikeWatch: new StrikeWatch(), worldAir: { swayFog: nothing, bakeNextCloud: nothing, drawMist: empty, stepClassicSunDust: nothing }, air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle() { return this; }, setVisible: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
     momentGlow: new MomentLight(), lamp: new LampSound(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,

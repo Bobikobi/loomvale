@@ -58,7 +58,7 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
   const y = bowl.y + bowl.h / 2;
   // the frame and what it hears are the scene's own; the storm is at its height, and she stands by a fire that burns at every hour
   const own: Record<string, unknown> = {
-    b, session, built: true, followEaseUntil: 0, fogs: [], cloudBake: [], cloudDay: -1, stream: undefined, chunks: undefined, wild: undefined, room: undefined, telegraph: undefined, refreshIn: 0, trees: undefined,
+    b, session, built: true, followEaseUntil: 0, worldAir: { swayFog: stub, bakeNextCloud: stub, drawMist: stub, stepClassicSunDust: stub }, cloudDay: -1, stream: undefined, chunks: undefined, wild: undefined, room: undefined, telegraph: undefined, refreshIn: 0, trees: undefined,
     time: { now: 0 }, player: { x: x * T, y: (y + 0.5) * T }, body: { x: x * 64, y: y * 64 }, fires: new Map(), fireAnswers: false, crackleGain: () => 1, threats: () => [], hearingSpot: () => [x, y], holdWake: () => true,
     air: { now: { charge: 1, cloud: 1, rain: 1 }, windStrength: 0 }, rainNow: 1, rainHeard: -1, rainHeardAt: 0, rainStrength: 0, thunders: 0,
     crackleAt: 0, heardCamp: { level: 0, pan: 0 }, campLit: new Set(), bowls: b.map.props.filter((p) => p.sprite in BOWL_FLAMES).map((p) => ({ post: { x: p.x * T, y: p.y * T }, flame: { x: p.x * T, y: p.y * T } })), smallCracks: new WeakMap(), fireSoundAir: new WeakMap(), rainOnFires: () => 1, fireInView: () => false, smallFireCrack: () => undefined,
