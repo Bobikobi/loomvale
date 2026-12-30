@@ -483,7 +483,7 @@ export class PaintedAir {
     for (const [id, t] of this.thrown) {
       if (!t.live) continue;
       if (t.kind === 'medium') this.draw(t.of, time, false, NOWHERE, darkness);
-      else this.drawBits(t.spec, t.flight, t.imgs, time, id.split('|', 1)[0] === 'fx-leaf');
+      else this.drawBits(t.spec, t.flight, t.imgs, time, id.startsWith('fx-leaf|'));
       t.live = (t.kind === 'medium' ? t.of.flight : t.flight).alive(time);
     }
   }

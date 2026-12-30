@@ -4515,7 +4515,7 @@ export class WorldScene extends Phaser.Scene {
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
       nature.hush = this.air.now.hush;
       nature.recovery = this.air.now.recovery;
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, app.painted ? wind : this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       if (s.started) sound.stepsAhead(this.b, () => app.painted?.deferredDone() ?? true);
       if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
       this.showSignatures(s);
@@ -6074,10 +6074,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Daylight lost in the room while its windows face the front. */
-  get roomWeather(): { shade: number; sun: number; lamp: number } {
-    const air = this.air.now;
-    return this.air.moving ? { shade: air.dim, sun: air.light, lamp: this.stormLamps } : { shade: 0, sun: 1, lamp: 0 };
+  get roomWeather(): { readonly shade: number; readonly sun: number; readonly lamp: number } {
+    const { moving, now } = this.air;
+    const out = this.roomAir;
+    out.shade = moving ? now.dim : 0;
+    out.sun = moving ? now.light : 1;
+    out.lamp = moving ? this.stormLamps : 0;
+    return out;
   }
+  private readonly roomAir = { shade: 0, sun: 1, lamp: 0 };
 
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
