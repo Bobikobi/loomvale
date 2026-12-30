@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose } from '../src/real-grass';
+import { realGrassIn, realHeight, realDensity, realPose, realFront, REAL_FRONTS } from '../src/real-grass';
 import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { paintedQuery } from '../src/trial';
@@ -10,6 +10,26 @@ describe('real meadow', () => {
       expect(realGrassIn(paintedQuery(search))).toBe(true);
     }
     expect(realGrassIn(paintedQuery('?grass=old'))).toBe(false);
+  });
+
+  it('sends two or three broad fronts of wind over a view, each long across it, with grass at rest between', () => {
+    // a view is 12.6 figure heights wide and 14.2 of ground deep
+    const row = (y: number): number[] => Array.from({ length: 126 }, (_, i) => realFront(i / 10, y));
+    for (let y = 0; y < 14; y += 0.5) {
+      const r = row(y);
+      const fronts = r.filter((v, i) => v > 0.5 && (r[i - 1] ?? 0) <= 0.5).length;
+      expect(fronts).toBeGreaterThanOrEqual(2);
+      expect(fronts).toBeLessThanOrEqual(3);
+      expect(r.filter((v) => v < 0.1).length / r.length).toBeGreaterThan(0.12);
+    }
+    // the line of a front, followed from the top of the view to its foot, is never broken and never leaps
+    const crest = (0.5 * (REAL_FRONTS.still + REAL_FRONTS.fall + 1 - REAL_FRONTS.rise)) * REAL_FRONTS.apart;
+    let x = Array.from({ length: 200 }, (_, i) => crest + i / 20).find((v) => realFront(v, 0) > 0.98)!;
+    for (let y = 0; y < 14; y += 0.1) {
+      const next = Array.from({ length: 21 }, (_, i) => x + (i - 10) / 20).reduce((a, b) => (realFront(b, y) > realFront(a, y) ? b : a));
+      expect(realFront(next, y)).toBeGreaterThan(0.95);
+      x = next;
+    }
   });
 
   it('keeps the approved height and density limits', () => {

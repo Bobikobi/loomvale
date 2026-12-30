@@ -34,19 +34,36 @@ export function realPose(height: number, wx: number, wy: number): { x: number; y
 }
 
 /**
- * How the meadow answers the everyday wind: outside a gust's stream it all but rests (`rest` of the wind there), inside one it bends by `trough` to `crest` of it, in waves `length` figure heights
- * apart that ride on the wind's own travel. `stream` is the wind at which a place begins to be in a stream and the wind at which it is wholly in it. A gale (`gale`: the wind's own lean, from an
- * everyday one to a storm's) takes the waves away and bends the meadow by the wind alone.
+ * How the meadow answers the everyday wind: broad soft fronts pass over it, each long across the wind, and between them it all but rests. They read the one wind's own state, its heading, its strength
+ * and the ground it has travelled, and nothing of its smaller gusts. Lengths are figure heights: `apart` from one front to the next along the wind, `bow` how far a front's line bends over `span`
+ * of its length. `rise` and `fall` are the shares of `apart` a front's leading and trailing edge take, `rest` and `full` the bend between fronts and at the height of one, `uneven` the most two
+ * blades side by side differ. In a gale (`gale`: the wind's own lean, from an everyday one to a storm's) the meadow follows the wind point by point instead.
  */
-export const REAL_WAVES = { rest: 0.25, trough: 0.5, crest: 0.95, length: 4.1, stream: [0.25, 0.8], gale: [1.1, 1.7] } as const;
+export const REAL_FRONTS = { apart: 5.6, bow: 0.7, span: 4.5, slant: 0.24, rise: 0.27, fall: 0.45, still: 0.12, rest: 0.05, full: 0.95, uneven: 0.12, gale: [1.1, 1.7] } as const;
+
+/** How far a front is over a place: 0 between two, 1 at the height of one. The same sum as the shader's, for the checks. */
+export function realFront(x: number, y: number): number {
+  const f = REAL_FRONTS;
+  const [c, s] = [Math.cos(f.slant), Math.sin(f.slant)];
+  const at = (x * c + y * s + f.bow * Math.sin((y * c - x * s) / f.span)) / f.apart;
+  const p = at - Math.floor(at);
+  const ease = (a: number, b: number): number => { const t = Math.max(0, Math.min(1, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return ease(f.still, f.still + f.fall) * (1 - ease(1 - f.rise, 1));
+}
+
+const g = (n: number): string => n.toFixed(4);
 
 /** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
 export const REAL_BEND = `
-float realAnswer(float strong, vec2 ground, float air) {
-  float wave = 0.5 + 0.5 * sin(6.2831853 * (ground.x + 0.22 * ground.y) / ${REAL_WAVES.length.toFixed(2)} + 1.3 * sin(ground.y / 1.7));
-  float inside = smoothstep(${REAL_WAVES.stream[0].toFixed(2)}, ${REAL_WAVES.stream[1].toFixed(2)}, strong);
-  float calm = mix(${REAL_WAVES.rest.toFixed(2)}, mix(${REAL_WAVES.trough.toFixed(2)}, ${REAL_WAVES.crest.toFixed(2)}, wave), inside);
-  return mix(calm, 1.0, smoothstep(${REAL_WAVES.gale[0].toFixed(2)}, ${REAL_WAVES.gale[1].toFixed(2)}, air));
+float realFront(vec2 ground) {
+  float along = dot(ground, vec2(${g(Math.cos(REAL_FRONTS.slant))}, ${g(Math.sin(REAL_FRONTS.slant))}));
+  float across = dot(ground, vec2(${g(-Math.sin(REAL_FRONTS.slant))}, ${g(Math.cos(REAL_FRONTS.slant))}));
+  float p = fract((along + ${g(REAL_FRONTS.bow)} * sin(across / ${g(REAL_FRONTS.span)})) / ${g(REAL_FRONTS.apart)});
+  return smoothstep(${g(REAL_FRONTS.still)}, ${g(REAL_FRONTS.still + REAL_FRONTS.fall)}, p) * (1.0 - smoothstep(${g(1 - REAL_FRONTS.rise)}, 1.0, p));
+}
+vec2 realWind(vec2 signal, vec2 ground, vec4 way, float own) {
+  vec2 calm = way.xy * min(1.0, way.w) * mix(${g(REAL_FRONTS.rest)}, ${g(REAL_FRONTS.full)}, realFront(ground)) * (1.0 - ${g(REAL_FRONTS.uneven)} * own);
+  return mix(calm, (0.7 + 0.45 * own) * signal, smoothstep(${g(REAL_FRONTS.gale[0])}, ${g(REAL_FRONTS.gale[1])}, way.w));
 }
 vec3 bendBlade(float h, vec2 wind) {
   float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4);
