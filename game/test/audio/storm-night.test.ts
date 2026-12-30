@@ -30,6 +30,14 @@ describe('a near blow', () => {
     expect(said(hush.look(night(2_000 + BLOW_SILENT_MS + BLOW_FIRST_MS)))).toEqual(none);
   });
 
+  test('the front hushes the dry night and gives the first call to the water after rain', () => {
+    const hush = new NightHush();
+    expect(said(hush.look({ ...night(0), hush: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(100), recovery: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(200, 40), recovery: 0.5 }, 0))).toEqual({ frogs: true, crickets: false, owl: true });
+    expect(said(hush.look(night(300), 0))).toEqual(none);
+  });
+
   test('away from the water the crickets are the first', () => {
     const hush = new NightHush();
     hush.blow(0);
@@ -72,6 +80,14 @@ describe('a pouring rain', () => {
     const hush = new NightHush();
     expect(said(hush.look(night(0), rainAnswer(0.35)))).toEqual(none);
     expect(said(hush.look(night(LOOK), POUR_FROM))).toEqual({ frogs: false, crickets: true, owl: true });
+  });
+
+  test('the birds of the day are silent from just before the first drop until the pour lets up', () => {
+    const hush = new NightHush();
+    expect(hush.look(night(0), 0).birds).toBe(false);
+    expect(hush.look({ ...night(LOOK), hush: 1 }, 0).birds).toBe(true);
+    expect(hush.look(night(2 * LOOK), POUR_FROM).birds).toBe(true);
+    expect(hush.look(night(3 * LOOK), POUR_UNDER - 0.01).birds).toBe(false);
   });
 
   test('a rain that wavers about the mark does not switch them on and off', () => {

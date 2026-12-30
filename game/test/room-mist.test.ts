@@ -7,7 +7,7 @@ import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 
 import { loadBundle } from '../../tools/test/helpers/world';
-import { airCard, coldOf, spellsOf, sunOf, warmOf } from '../src/air';
+import { airCard, coldOf, frontsOf, sunOf, warmOf } from '../src/air';
 import { DayAir } from '../src/day-air';
 import { HouseRoom, type RoomSheet } from '../src/house-room';
 import { lightRowsOf } from '../src/painted-table';
@@ -50,6 +50,8 @@ describe('what brings it', () => {
   const rows = lightRowsOf({ id: '' });
   const card = () => airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
   const under = (word: WeatherName, tick: number) => ({ pos: [0, 0], tick, sky: () => word, state: {} });
+  /** the fronts of a rain day, as the valley's air plans them */
+  const rainsOf = (n: number) => frontsOf({ word: 'rain', draw: kernel.worldSky(b, {}, 0, 0, n).draw }, kernel.worldSky(b, {}, 0, 0, n - 1), card(), b.params.day_length_ms);
   /** a day starts at noon */
   const minuteAt = (at: number) => ((at / b.params.day_length_ms) * 1440 + 720) % 1440;
 
@@ -70,7 +72,7 @@ describe('what brings it', () => {
     const hour = D / 24;
     let most = 0;
     for (let n = 0; n < 40; n++) {
-      const spells = spellsOf({ word: 'rain', draw: kernel.worldSky(b, {}, 0, 0, n).draw }, card(), D);
+      const spells = rainsOf(n);
       let was = 0;
       for (let at = 0; at < D; at += 1000) {
         const s = under('rain', n * D + at);
@@ -100,7 +102,7 @@ describe('what brings it', () => {
     const hour = D / 24;
     let seen = 0;
     for (let n = 0; n < 200 && seen < 5; n++) {
-      const spells = spellsOf({ word: 'rain', draw: kernel.worldSky(b, {}, 0, 0, n).draw }, card(), D);
+      const spells = rainsOf(n);
       const end = (x: (typeof spells)[number]) => x.first + x.onset + x.body;
       // a strong one that ends in the dark, with none after it for two hours
       const it = spells.find((x) => x.peak >= 900 && x.body > 2 * hour && sunOf(rows, minuteAt(end(x))) === 0 && spells.every((y) => y.first <= x.first || y.first > end(x) + 2 * hour));
@@ -134,7 +136,7 @@ describe('in the room', () => {
       const it = { key: frame ?? sheetKey, visible: true, alpha: 1, tint: 0xffffff, depth: 0 };
       made.push(it);
       const self: Record<string, unknown> = Object.assign(it, {
-        setOrigin: () => self, setScale: () => self, setFrame: () => self, setBlendMode: () => self, setPosition: () => self,
+        setOrigin: () => self, setScale: () => self, setRotation: () => self, setFrame: () => self, setBlendMode: () => self, setPosition: () => self,
         setDepth: (v: number) => { it.depth = v; return self; }, setTint: (v: number) => { it.tint = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; }, setVisible: (v: boolean) => { it.visible = v; return self; },
       });
       return self;

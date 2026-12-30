@@ -79,7 +79,7 @@ const CUT: Record<string, Fate> = {
   'fx-flame': hidden('the flame loop `fx-pvfx-campfire`'),
   'fx-firelight': hidden('the night pool lights the ground of every fire'),
   'fx-smoke-mark': hidden('the chimney marker is not placed on a painted land (#1656)'),
-  'fx-spark': hidden('the painted air\'s EMBER, POP and GLINT, and its bursts (painted-bursts.ts)'),
+  'fx-spark': hidden('the painted air\'s EMBER and POP, and its bursts (painted-bursts.ts)'),
   // 16 px bits with no painted twin
   'fx-dust': hidden('the painted air throws it (painted-bursts.ts): a smooth grey dust'),
   'fx-leaf': hidden('the painted air throws it (painted-bursts.ts): the leaf in art px'),

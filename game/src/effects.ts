@@ -51,6 +51,30 @@ export const EFFECTS: Readonly<Record<EffectId, EffectDef>> = {
  * at a scale that is not a whole number of screen pixels. A lean is a bend of `bands` level bands of the flame part, rooted in the logs (flame-bend.ts), not a turn.
  */
 export const CAMPFIRE_SPLIT = { row: 40, seam: 1, bands: 10 } as const;
+export const COLD_LOGS_FRAME = 'logs-out';
+
+/** how many rows of the cut are eaten away at column `x`: the loop is cut straight across where its flame began, and burnt wood ends in a low uneven heap */
+const crumbled = (x: number, cx: number): number => Math.round(5 * Math.min(1, ((x - cx) / 18) ** 2)) + ((x * 5 + ((x >> 1) % 3)) % 4 === 0 ? 1 : 0) + (x % 7 === 3 ? 1 : 0);
+
+/** Recolour the loop's bottom cut in place. The wood keeps its outline but for its top edge (`crumbled`); only the faint scorch extends under it. */
+export function charCampfireLogs(rgba: Uint8ClampedArray): void {
+  const { frame: [w, h], pivot: [cx, cy] } = EFFECTS.campfire;
+  for (let y = CAMPFIRE_SPLIT.row; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (rgba[i + 3] === 0 || y < CAMPFIRE_SPLIT.row + crumbled(x, cx)) {
+        const scorch = Math.max(0, 1 - ((x - cx) / 16) ** 2 - ((y - cy - 1) / 4) ** 2);
+        rgba.set([32, 27, 23, Math.round(54 * scorch)], i);
+        continue;
+      }
+      const red = rgba[i]!, green = rgba[i + 1]!, blue = rgba[i + 2]!;
+      const light = 0.24 * red + 0.63 * green + 0.13 * blue;
+      const ash = light > 102 && (x * 7 + y * 13) % 11 < 3;
+      const charcoal = ash ? Math.min(140, light * 0.82 + 30) : 11 + light * 0.34;
+      rgba.set([charcoal + 3, charcoal + 2, charcoal], i);
+    }
+  }
+}
 
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 

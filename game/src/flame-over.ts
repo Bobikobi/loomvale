@@ -29,6 +29,12 @@ export interface FlameSplit extends FlameBands {
   foot: number;
 }
 
+/** The colours a part of the flame burns in now (flame-life.ts), on its copy. */
+function wear(copy: Phaser.GameObjects.Image, own: Phaser.GameObjects.Sprite): void {
+  if (copy.tintMode !== own.tintMode) copy.setTintMode(own.tintMode);
+  if (copy.tintTopLeft !== own.tintTopLeft || copy.tintBottomLeft !== own.tintBottomLeft) copy.setTint(own.tintTopLeft, own.tintTopRight, own.tintBottomLeft, own.tintBottomRight);
+}
+
 export class FlameOver {
   private img: Phaser.GameObjects.Image | undefined;
   /** the logs' own image of the same canvas, when the frame is split: the answer (a flare, a lean) never reaches it */
@@ -49,9 +55,10 @@ export class FlameOver {
   /**
    * The copy of `spr`'s frame where it stands, without what `covers` stand before; redrawn only when the frame, its place or a cover changes.
    * `spr` may be answered (scaled `sx` x `sy` against its own frame, and turned about its origin: a fire's flare, lean and breath): the cut is keyed to the
-   * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is.
+   * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is, times `share`.
+   * `bands`: the sprites the flame part's upper bands are drawn with, whose own widths and colours the copy wears.
    */
-  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers): void {
+  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers, wood = true, bands?: readonly Phaser.GameObjects.Sprite[], share = 1, revision = 0): void {
     const dw = spr.displayWidth / sx;
     const dh = spr.displayHeight / sy;
     const x = Math.round((spr.x - spr.originX * dw) * art);
@@ -59,9 +66,17 @@ export class FlameOver {
     const w = Math.round(dw * art);
     const h = Math.round(dh * art);
     const fr = spr.frame;
-    const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
+    if (revision && !covers.length && !low?.covers.length) {
+      const key = fr.texture.key;
+      this.img ??= this.scene.add.image(0, 0, key);
+      this.shown = '';
+      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share, key);
+      return;
+    }
+    const sourceFrame = `${fr.texture?.key}:${fr.name}`;
+    const shown = `${sourceFrame}:${revision}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
     if (shown === this.shown && this.img) {
-      this.place(spr, x, y, w, h, art, sx, sy, split, shifts);
+      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share);
       return;
     }
     if (!this.tex || this.tex.width !== w || this.tex.height !== h) {
@@ -74,32 +89,37 @@ export class FlameOver {
       for (const band of this.bands) band.setTexture(this.key);
     }
     const ctx = this.tex.getContext();
-    const frame = `${fr.name}|${w}x${h}`;
-    let rgba = this.frames.get(frame);
+    const frame = `${sourceFrame}|${w}x${h}`;
+    let rgba = revision ? undefined : this.frames.get(frame);
     if (!rgba) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, w, h);
       rgba = ctx.getImageData(0, 0, w, h).data;
-      this.frames.set(frame, rgba);
+      if (!revision) this.frames.set(frame, rgba);
     }
     ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art, low && { row: Math.round((low.row * h) / fr.cutHeight), covers: low.covers }), w, h), 0, 0);
     this.tex.refresh();
     this.img ??= this.scene.add.image(0, 0, this.key);
-    this.place(spr, x, y, w, h, art, sx, sy, split, shifts);
+    this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share);
     this.shown = shown;
   }
 
   /** The image on the art grid at the unanswered frame's place, then the answer on it: its origin is the sprite's, so the scale and the turn are about the same foot. */
-  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split?: FlameSplit, shifts?: readonly number[]): void {
+  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split: FlameSplit | undefined, shifts: readonly number[] | undefined, wood: boolean, bands: readonly Phaser.GameObjects.Sprite[] | undefined, share: number, key = this.key): void {
     const img = this.img!;
+    const sourceWidth = key === this.key ? w : spr.frame.cutWidth;
+    const sourceHeight = key === this.key ? h : spr.frame.cutHeight;
+    const unitX = w / sourceWidth / art, unitY = h / sourceHeight / art;
+    if (img.texture?.key !== key) img.setTexture(key);
     img.setOrigin(spr.originX, spr.originY)
       .setPosition((x + spr.originX * w) / art, (y + spr.originY * h) / art)
-      .setScale(sx / art, sy / art)
+      .setScale(sx * unitX, sy * unitY)
       .setRotation(spr.rotation)
       .setDepth(this.depth)
-      .setAlpha(spr.alpha)
+      .setAlpha(spr.alpha * share)
       .setVisible(true);
+    if (split) wear(img, spr);
     if (!split) {
       img.setCrop();
       this.logs?.setVisible(false);
@@ -109,33 +129,41 @@ export class FlameOver {
     // the same canvas drawn in pieces: the flame part in level bands, each moved sideways by its own shift (flame-bend.ts; the lowest, on the logs, stays), and the logs
     // from the cut line at the frame's own size and level
     const fh = spr.frame.cutHeight;
-    const rowAt = (frameRow: number): number => Math.min(h, Math.round((frameRow * h) / fh));
+    const rowAt = (frameRow: number): number => Math.min(sourceHeight, Math.round((frameRow * sourceHeight) / fh));
     const cut = rowAt(split.row);
     const low = split.bands - 1;
     const [lowFrom, lowTo] = bandRows(split, low);
-    img.setRotation(0).setCrop(0, rowAt(lowFrom), w, Math.max(1, rowAt(lowTo) - rowAt(lowFrom)));
+    img.setRotation(0).setCrop(0, rowAt(lowFrom), sourceWidth, Math.max(1, rowAt(lowTo) - rowAt(lowFrom)));
     img.setPosition((x + spr.originX * w) / art + (shifts?.[low] ?? 0), img.y);
-    while (this.bands.length < low) this.bands.push(this.scene.add.image(0, 0, this.key));
+    while (this.bands.length < low) this.bands.push(this.scene.add.image(0, 0, key));
     for (let i = 0; i < low; i++) {
       const [from, to] = bandRows(split, i);
-      this.bands[i]!.setTexture(this.key).setOrigin(spr.originX, spr.originY)
+      const band = this.bands[i]!;
+      const own = bands?.[i];
+      wear(band, own ?? spr);
+      if (band.texture?.key !== key) band.setTexture(key);
+      band.setOrigin(spr.originX, spr.originY)
         .setPosition((x + spr.originX * w) / art + (shifts?.[i] ?? 0), (y + spr.originY * h) / art)
-        .setScale(sx / art, sy / art)
+        .setScale((own ? (sx * own.scaleX) / spr.scaleX : sx) * unitX, sy * unitY)
         .setRotation(0)
-        .setCrop(0, rowAt(from), w, Math.max(1, rowAt(to) - rowAt(from)))
+        .setCrop(0, rowAt(from), sourceWidth, Math.max(1, rowAt(to) - rowAt(from)))
         .setDepth(this.depth)
-        .setAlpha(spr.alpha)
+        .setAlpha(spr.alpha * share)
         .setVisible(true);
     }
-    const logs = (this.logs ??= this.scene.add.image(0, 0, this.key));
-    logs.setTexture(this.key);
+    if (!wood) {
+      this.logs?.setVisible(false);
+      return;
+    }
+    const logs = (this.logs ??= this.scene.add.image(0, 0, key));
+    if (logs.texture?.key !== key) logs.setTexture(key);
     logs.setOrigin(spr.originX, split.foot / fh)
       .setPosition((x + spr.originX * w) / art, (y + (split.foot / fh) * h) / art)
-      .setScale(1 / art, 1 / art)
+      .setScale(unitX, unitY)
       .setRotation(0)
-      .setCrop(0, cut, w, h - cut)
+      .setCrop(0, cut, sourceWidth, sourceHeight - cut)
       .setDepth(this.depth + 0.01)
-      .setAlpha(spr.alpha)
+      .setAlpha(spr.alpha * share)
       .setVisible(true);
   }
 

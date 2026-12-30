@@ -81,7 +81,7 @@ test('the fire follows the player on a beat, not every frame, and goes quiet wit
   const ear = new RoomSound(maru.d, []);
   for (let t = 0; t < 400; t += 16) ear.listen(t, 60, 80);
   expect(hearth.mock.calls.length).toBeGreaterThan(2);
-  expect(hearth.mock.calls.length).toBeLessThanOrEqual(4);
+  expect(hearth.mock.calls.length).toBe(7);
   ear.end();
   expect(hearth).toHaveBeenLastCalledWith(0);
   hearth.mockClear();

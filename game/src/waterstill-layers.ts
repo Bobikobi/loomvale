@@ -7,7 +7,6 @@ import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
-import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
@@ -170,7 +169,14 @@ export class StillWater {
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
-  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
+  private readonly windDrift: [number, number] = [0, 0];
+
+  drift(offset: readonly [number, number]): void {
+    this.windDrift[0] = offset[0];
+    this.windDrift[1] = -offset[1];
+  }
+
+  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], sparkle: 0, warm: 0, noon: 0, lane: 0 };
   private fade = 0;
   private dashView = 0;
   /** how often the units' shadow canvases were drawn (shadeDrawn), and what each unit's picture on the card holds of it */
@@ -274,7 +280,7 @@ export class StillWater {
         set('uArt', STILL_CELL);
         set('uTime', this.clock());
         set('uPass', pass);
-        set('uWind', this.light.wind);
+        set('uWindDrift', this.windDrift);
         set('uLight', this.light.light);
         set('uNightK', nightOf(this.light.light));
         set('uHold', this.light.hold);

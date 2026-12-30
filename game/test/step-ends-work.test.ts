@@ -447,9 +447,9 @@ describe('the land during work', () => {
     const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', stageRise: newFireRise(), answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
     const none = { refresh() { /* not looked at here */ } };
     const world = Object.assign(r.world, {
-      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), campRises: new Map(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
+      night: 0, fires: new Map([[OWN_FIRE, own]]), risingFires: new Set(), campRises: new Map(), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campFireAir: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
       campCycles: new Map(), embers: new Map(), campGlows: new Map(), campLights: new Map(), restoreArt: new Map(), stormLamps: 0, stormAhead: false,
-      tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ }, refreshGlints() { /* not looked at here */ },
+      tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ },
       fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,
       carcasses: { refresh(state: PublicState, tick: number) { lain.splice(0, lain.length, ...carcassLooks(b, state, tick).map(({ id, scale }) => ({ id, scale }))); } },
     }) as unknown as { refresh(): void; fires: Map<string, { stage: string }>; campLit: Set<string>; fireLights(s: Session): unknown[] };
@@ -502,6 +502,6 @@ describe('the land during work', () => {
 
   test('the scene draws none of the land past `shownOf`', () => {
     const scene = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
-    expect(scene.match(/(firesideAt|soundscape|fireStage|fireBurns|questTargets|mistClears)\(this\.b, s\.state|carcasses\S*\.refresh\(s\.state/g)).toBeNull();
+    expect(scene.match(/(firesideAt|soundscape|fireStage|fireBurns|mistClears)\(this\.b, s\.state|carcasses\S*\.refresh\(s\.state/g)).toBeNull();
   });
 });
