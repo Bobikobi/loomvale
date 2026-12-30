@@ -7,14 +7,15 @@ export function fireStrength(fuel: number): number {
 
 /** The strength a fire just lit starts its climb from. */
 export const FIRE_STRENGTH_LIT = 0.45;
-/** how fast it may change, a share of itself a second: a fed log flares at once (fire-answer.ts), and its flame grows into the wood over two or three seconds with no step of it a jump */
-const STRENGTH_RATE = 0.22;
+/** how fast it may change, a share of itself a second, or of one log for a fire so low that its share is next to nothing: a fed log flares at once (fire-answer.ts), and its flame grows into the wood over two or three seconds with no step of it a jump */
+const STRENGTH_RATE = 0.22, LOW_RATE = 0.11;
 
 /** The strength shown `ms` later on its way to `to`: eased, and never faster than a flame grows. */
 export function easeStrength(now: number, to: number, ms: number): number {
   const eased = now + (to - now) * (1 - Math.exp(-Math.max(0, ms) / 500));
-  const most = Math.exp(STRENGTH_RATE * Math.max(0, ms) / 1000);
-  return Math.max(now / most, Math.min(now * most, eased));
+  const s = Math.max(0, ms) / 1000;
+  const most = Math.max(now * (Math.exp(STRENGTH_RATE * s) - 1), LOW_RATE * s);
+  return Math.max(now - most, Math.min(now + most, eased));
 }
 
 /** What a fed log's flare adds to a fire's light and what a full rain takes from it: the soft lights (fire-answer.ts) and the ground's pool (`fireBurn`) read the same two. */
