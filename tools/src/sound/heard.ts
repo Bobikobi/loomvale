@@ -85,7 +85,7 @@ export const SITES = {
   playerBlow: line(FIGHT, `id: 'swing'[\\s\\S]{0,200}?id: 'blow'[\\s\\S]{0,200}?id: 'crack'`),
   guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
   voice: line('game/src/ui/dialog.ts', sfx('voice')),
-  campFire: line(SOUNDSCAPE, `c\\.slot === 'fire'`),
+  campFire: line(SOUNDSCAPE, `\\?\\.slot === 'fire'`),
   mapFire: line(SOUNDSCAPE, `p\\.fire === true`),
   bowls: line(SOUNDSCAPE, `p\\.sprite in BOWL_FLAMES`),
   signCreak: line('game/src/sign-boards.ts', `sound\\.signCreak\\(`),
