@@ -33,12 +33,21 @@ export function realPose(height: number, wx: number, wy: number): { x: number; y
   return { x, y, high: Math.max(height * 0.1, UP * Math.sqrt(long * long - x * x - y * y) - DEPTH * y) };
 }
 
-/** how much farther than its share of the wind the meadow bends in the lightest air; at full strength it bends by the wind alone. A calm day's gusts were two thirds of the approved film's */
-export const REAL_CALM = 1.5;
+/**
+ * How the meadow answers the everyday wind: outside a gust's stream it all but rests (`rest` of the wind there), inside one it bends by `trough` to `crest` of it, in waves `length` figure heights
+ * apart that ride on the wind's own travel. `stream` is the wind at which a place begins to be in a stream and the wind at which it is wholly in it. A gale (`gale`: the wind's own lean, from an
+ * everyday one to a storm's) takes the waves away and bends the meadow by the wind alone.
+ */
+export const REAL_WAVES = { rest: 0.25, trough: 0.5, crest: 0.95, length: 4.1, stream: [0.25, 0.8], gale: [1.1, 1.7] } as const;
 
 /** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
 export const REAL_BEND = `
-float realLift(float strong) { return mix(${REAL_CALM.toFixed(2)}, 1.0, min(1.0, strong)); }
+float realAnswer(float strong, vec2 ground, float air) {
+  float wave = 0.5 + 0.5 * sin(6.2831853 * (ground.x + 0.22 * ground.y) / ${REAL_WAVES.length.toFixed(2)} + 1.3 * sin(ground.y / 1.7));
+  float inside = smoothstep(${REAL_WAVES.stream[0].toFixed(2)}, ${REAL_WAVES.stream[1].toFixed(2)}, strong);
+  float calm = mix(${REAL_WAVES.rest.toFixed(2)}, mix(${REAL_WAVES.trough.toFixed(2)}, ${REAL_WAVES.crest.toFixed(2)}, wave), inside);
+  return mix(calm, 1.0, smoothstep(${REAL_WAVES.gale[0].toFixed(2)}, ${REAL_WAVES.gale[1].toFixed(2)}, air));
+}
 vec3 bendBlade(float h, vec2 wind) {
   float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4);
   float pale = clamp(0.13 + 0.012 * h, 0.16, 0.27);
