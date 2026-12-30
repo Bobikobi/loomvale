@@ -24,6 +24,7 @@ import {
   leanOf,
   markBase,
   markChance,
+  paceOf,
   newDropNow,
   sizeOf,
   speedOf,
@@ -142,6 +143,48 @@ function born(seed: number, ms: number, over: Partial<RainFrame> = {}): Drop[] {
   }
   return out;
 }
+
+describe('the fall quickens with the wind (the owner, 29.12)', () => {
+  // the wind a blade feels between a calm day's gusts, as a storm comes in, in its middle and in its gusts
+  const WINDS = [0.1, 0.45, 0.75, 1.05];
+  const down = (d: Drop): number => d.speed / Math.hypot(d.lean * d.leanK, 1);
+
+  test('a drop comes down faster at every step of the storm: a gust\'s nearly twice a calm day\'s, and along its slant more than three times', () => {
+    const at = WINDS.map((w) => born(21, 4000, { wind: side(w) }));
+    const fall = at.map((ds) => stats(ds.map(down)).mean);
+    const along = at.map((ds) => stats(ds.map((d) => d.speed)).mean);
+    for (let i = 1; i < WINDS.length; i++) expect(fall[i]!).toBeGreaterThan(fall[i - 1]! * 1.12);
+    expect(fall[3]! / fall[0]!).toBeGreaterThan(1.8);
+    expect(along[3]! / along[0]!).toBeGreaterThan(3);
+    expect(paceOf(9)).toBeLessThan(2.3);
+    expect(paceOf(0)).toBe(1);
+  });
+
+  test('its streak is always longer than the way it goes in one frame at 60, so a fast drop reads as a line that moves and not as dots', () => {
+    for (const d of born(22, 4000, { wind: side(1.05) })) expect(d.length).toBeGreaterThan((d.speed / 60) * 1.5);
+  });
+
+  test('a streak runs in at the speed it fell with: no stop at the ground in a gust', () => {
+    for (const d of born(24, 2000, { wind: side(1.05) })) expect(d.length / (d.tail / 1000)).toBeCloseTo(d.speed, 3);
+  });
+
+  test('a gust does not thin the rain: as many drops in the air as in still air', () => {
+    const alive = (w: number): number => {
+      const f = new RainField(seeded(23), kindAt, () => false);
+      let t = run(f, 0, 6000, { wind: side(w) });
+      let sum = 0;
+      for (let i = 0; i < 60; i++) {
+        t = run(f, t, 100, { wind: side(w) });
+        const v = VIEW;
+        sum += liveDrops(f).filter((d) => d.x > v.x && d.x < v.x + v.width && d.y > v.y && d.y < v.y + v.height).length;
+      }
+      return sum / 60;
+    };
+    const share = alive(1.05) / alive(0);
+    expect(share).toBeGreaterThan(0.85);
+    expect(share).toBeLessThan(1.15);
+  });
+});
 
 describe('every drop has its own size, and size sets speed, streak and strength', () => {
   test('sizes are many small and few large inside the range; the physical fall speed is the Atlas fit', () => {
@@ -296,7 +339,7 @@ describe('drops are born as a Poisson stream and the count is the decided one', 
 });
 
 describe('a drop falls to its landing point and the streak runs into it', () => {
-  const d: Drop = { lean: 0, live: true, born: 0, life: 800, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
+  const d: Drop = { lean: 0, live: true, born: 0, life: 800, tail: TAIL_MS, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
 
   test('it is on its line to the landing point, faint at birth, and its head is on the point at the end of its life', () => {
     const out = newDropNow();
@@ -511,7 +554,8 @@ describe('gusts redistribute rain at the same rate', () => {
       const a = liveDrops(gust).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width);
       ratio += a.filter((d) => d.x > VIEW.width / 2).length / (a.length || 1);
     }
-    expect(ratio / 1000).toBeGreaterThan(.65);
+    // twice as many are born there, and each is gone sooner, its fall and its streak's run into the ground both: what is seen at once is over six in ten
+    expect(ratio / 1000).toBeGreaterThan(.6);
     // more are born than fall in still air, for those the wind carries land past the view's far side: what lands inside it is the count asked for
     expect(seen[1]! / seen[0]!).toBeGreaterThan(.9);
     expect(seen[1]! / seen[0]!).toBeLessThan(1.15);

@@ -203,6 +203,8 @@ float ripple(vec2 a, float t) {
   }
   return clamp(r, -16.0, 16.0);
 }
+// a place carried by the drift: along the row as it comes, across it by whole rows, since the dashes and the ripples pick their rows by a hash and a fraction there is another row every frame
+vec2 carried(vec2 a, vec2 d) { return vec2(a.x - d.x, a.y - floor(d.y)); }
 float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -314,7 +316,7 @@ void main () {
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-  vec2 dq = a - drift * ${S.dash.speed.toFixed(2)};
+  vec2 dq = carried(a, drift * ${S.dash.speed.toFixed(2)});
   float dcx = floor(dq.x / ${S.dash.cell.toFixed(1)});
   float dh = hash(vec2(dcx, dq.y) + 3.1);
   float dlen = ${S.dash.minLen.toFixed(1)} + floor(hash(vec2(dcx, dq.y) + 9.7) * ${(S.dash.maxLen - S.dash.minLen + 1).toFixed(1)});
@@ -324,7 +326,7 @@ void main () {
   float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
   float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
-  float rip = ripple(a - drift * 0.4, t) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
+  float rip = ripple(carried(a, drift * 0.4), t) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
   if (rip < 0.0 && litD * dim < ${S.floor.toFixed(3)}) rip = -rip; // the floor forbids darkening this water: that piece is a lighter one
   float lcR = 116.0 * pow(max(litD * dim, 0.001), 2.2 / 3.0);
   vec3 darkOut = vec3(1.0); // what the darks pass leaves of this pixel (a multiplier); the lights pass recomputes it for the outline lift

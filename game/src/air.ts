@@ -394,7 +394,6 @@ export function airAt(sky: Sky, place: AirPlace | AirCard, tick: number, dateMs:
   const dayIndex = Math.floor(tick / D);
   const number = sky.number ?? dayIndex;
   const x = tick - dayIndex * D;
-  const days = [sky.ago, sky.yesterday, sky.today, sky.tomorrow] as const;
   const here = calmSide(sky.today, number);
   const next = calmSide(sky.tomorrow, number + 1);
   const calmDirection = mix(here, next, ramp(x, 0, D));
@@ -413,7 +412,7 @@ export function airAt(sky: Sky, place: AirPlace | AirCard, tick: number, dateMs:
   let hush = 0;
   let recovery = 0;
   for (let i = 0; i < 3; i++) {
-    const day = days[i + 1]!;
+    const day = i === 0 ? sky.yesterday : i === 1 ? sky.today : sky.tomorrow;
     const at = x - (i - 1) * D;
     if (day.word === 'fog') {
       const level = Math.min(1, (card['fog.floor'] + (1 - card['fog.floor']) * 0.6 * keyed(fogKey, day, day, card, clamp(at, 0, D - 1), D)) * card['look.fog']);
@@ -423,7 +422,7 @@ export function airAt(sky: Sky, place: AirPlace | AirCard, tick: number, dateMs:
     if (day.word !== 'rain') continue;
     // The kernel's daily floor joins the neighbouring days on either side of noon.
     deck = Math.max(deck, 0.5 * ramp(at, -card['spell.gather'] * hour, 0) * (1 - ramp(at, D, D + 2 * hour)));
-    for (const s of sky.fronts?.[i] ?? frontsOf(day, days[i]!, card, D)) {
+    for (const s of sky.fronts?.[i] ?? frontsOf(day, i === 0 ? sky.ago : i === 1 ? sky.yesterday : sky.today, card, D)) {
       const drive = s.drive;
       const start = s.first;
       const peak = start + s.onset;

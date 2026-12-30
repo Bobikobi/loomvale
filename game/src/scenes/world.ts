@@ -180,6 +180,7 @@ import { gradeAt } from '../grade-shader';
 import { HAZE } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldWeather, rainAnswer } from '../air';
+import { flashOnTint } from '../lightning';
 import type { Fall } from '../wet-core';
 import { DayAir, type UnderSky } from '../day-air';
 import { eveningShows } from '../evening';
@@ -244,6 +245,8 @@ const MAPS_PUMP_MS = 2;
 const KEEP_LIT_MS = 100;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
+/** what `roomWeather` hands out: one object for its one reader, which takes the numbers out at once */
+const ROOM_AIR = { shade: 0, sun: 1, lamp: 0 };
 const PALETTE = {
   ink: 0x1b1a2e,
   cream: 0xebd3a2,
@@ -4514,7 +4517,7 @@ export class WorldScene extends Phaser.Scene {
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
       nature.hush = this.air.now.hush;
       nature.recovery = this.air.now.recovery;
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, app.painted ? wind : this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       if (s.started) sound.stepsAhead(this.b, () => app.painted?.deferredDone() ?? true);
       if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
       this.showSignatures(s);
@@ -4533,8 +4536,7 @@ export class WorldScene extends Phaser.Scene {
     else {
       // Fold the light into the existing hour tint, including on the canvas renderer.
       const shade = this.light ? 0 : shadeAt(this.night);
-      const alpha = shade * (1 - flash) + (this.air.moving ? 0 : flash);
-      const white = alpha > 0 && !this.air.moving ? flash / alpha : 0;
+      const { alpha, white } = flashOnTint(shade, flash);
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha).setVisible(alpha > 0);
     }
@@ -6074,9 +6076,13 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Daylight lost in the room while its windows face the front. */
-  get roomWeather(): { shade: number; sun: number; lamp: number } {
-    const air = this.air.now;
-    return this.air.moving ? { shade: air.dim, sun: air.light, lamp: this.stormLamps } : { shade: 0, sun: 1, lamp: 0 };
+  get roomWeather(): { readonly shade: number; readonly sun: number; readonly lamp: number } {
+    const { moving, now } = this.air;
+    const out = ROOM_AIR;
+    out.shade = moving ? now.dim : 0;
+    out.sun = moving ? now.light : 1;
+    out.lamp = moving ? this.stormLamps : 0;
+    return out;
   }
 
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
