@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
-import { CHUNK, TUFT_COVER, setRealGrass, shapes, pickSheets, spanOf, tuftNear, tuftOver } from '../src/painted-threads-core';
+import { CHUNK, TUFT_COVER, setRealGrass, shapes, pickSheets, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
@@ -139,6 +139,22 @@ describe('real meadow', () => {
       }
       expect(over).toBeGreaterThan(100);
       expect(passed).toBeGreaterThan(100);
+    } finally {
+      setRealGrass(false);
+    }
+  });
+
+  it('cuts a creature beside the walker no higher than the low blades drawn there', () => {
+    setRealGrass(true);
+    try {
+      const shape = shapes().list.findIndex((q) => q.real);
+      const field: { x: number; y: number; h: number; shape: number }[] = [];
+      for (let y = 190; y <= 212; y += 2) for (let x = 70; x <= 130; x += 3) field.push({ x, y, h: 13, shape });
+      const body = { ax: 100, ay: 200, hw: 8 };
+      const high = (ring?: { x: number; y: number }): number => body.ay - threadEdge(field, body, 20, [], ring)!.high;
+      expect(high()).toBeGreaterThan(10);
+      expect(high({ x: 100, y: 200 })).toBeLessThan(REAL_RING.low + 4); // the ragged tips are up to three rows
+      expect(high({ x: 100 + 2 * REAL_RING.far, y: 200 })).toBe(high());
     } finally {
       setRealGrass(false);
     }

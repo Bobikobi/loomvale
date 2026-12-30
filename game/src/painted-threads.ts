@@ -1127,6 +1127,8 @@ export class PaintedThreads {
     for (const p of under) p.ub = this.held!.depth - HELD_STEP;
     const groups = stabLayers(items, EPS);
     under.forEach((p, k) => (p.ub = ubs[k]!));
+    // a thread that comes into no layer keeps no member: lit again, it would be written over another's
+    for (const p of items) p.sheet = p.at = undefined;
     const picked = pickSheets(this.pieces.map((s) => s.size), groups.map((g) => g.items.length));
     const taken = new Set(picked);
     // the sheets nobody took, the smallest first: a sheet that must be made takes the place of one
@@ -1165,6 +1167,8 @@ export class PaintedThreads {
     }
     this.pieces.push(...spare);
     for (let n = groups.length; n < this.pieces.length; n++) this.pieces[n]!.layer.setVisible(false);
+    // left out for the tool in her hand alone: a new light on it asks for no new layers, they are made again when the tool goes
+    for (const p of under) if (!p.sheet) p.at = -1;
     this.used = groups.length;
   }
 
@@ -1358,7 +1362,7 @@ export class PaintedThreads {
     // about to be made again this frame: the member it stood in may no longer be its own
     if (this.dirty) return;
     if (p.sheet) this.write(p.sheet, p.at!, p.t, p.tint);
-    else if (p.lb < p.ub) this.dirty = true;
+    else if (p.at === undefined && p.lb < p.ub) this.dirty = true;
   }
 
   /** The ring goes where she goes, by her place and not by her picture's frame, so it moves as smoothly as she does and nothing changes as she steps or stops. */
@@ -1382,7 +1386,10 @@ export class PaintedThreads {
     this.bend.fill(0);
     let n = 0;
     const put = (ax: number, ay: number, k: number): void => {
-      if (n < MAX_BENDS) this.bend.set([this.x + ax / this.art, this.y + ay / this.art, k, 0], 4 * n++);
+      if (n >= MAX_BENDS) return;
+      this.bend[4 * n] = this.x + ax / this.art;
+      this.bend[4 * n + 1] = this.y + ay / this.art;
+      this.bend[4 * n++ + 2] = k;
     };
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
     if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now / 1000)) put(s.x, s.y, s.k);
@@ -1466,7 +1473,8 @@ export class PaintedThreads {
    */
   edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
     const t0 = performance.now();
-    const asked = `${body.ax},${body.ay},${body.hw},${capH}`;
+    const ring = capH === undefined ? undefined : this.ringBy(body);
+    const asked = `${body.ax},${body.ay},${body.hw},${capH}${ring ? `,${ring.x},${ring.y}` : ''}`;
     if (this.edges.has(asked)) {
       const had = this.edges.get(asked);
       this.cost.frame += performance.now() - t0;
@@ -1494,11 +1502,19 @@ export class PaintedThreads {
         if (ground !== undefined) stood.push([t, ground]);
       }
     }
-    const out = threadEdge(seeds, body, capH, stood);
+    const out = threadEdge(seeds, body, capH, stood, ring);
     if (this.edges.size >= 64) this.edges.clear();
     this.edges.set(asked, out);
     this.cost.frame += performance.now() - t0;
     return out;
+  }
+
+  /** The middle of the ring of low blades round the walker's feet, whole art px, when it reaches a creature's feet: the blades are low there, and so is its cut. */
+  private ringBy(body: { ax: number; ay: number; hw: number }): { x: number; y: number } | undefined {
+    if (!this.host.realRoot || this.feet[2]! < 0.5) return undefined;
+    const x = Math.round((this.feet[0]! - this.x) * this.art);
+    const y = Math.round((this.feet[1]! - this.y) * this.art);
+    return Math.abs(body.ax - x) < REAL_RING.far + body.hw + EDGE.reach && Math.abs(body.ay - y) < REAL_RING.far ? { x, y } : undefined;
   }
 
   /** A layer in front of something is drawn only while any of its threads is in view. */

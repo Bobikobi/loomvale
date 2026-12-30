@@ -120,6 +120,16 @@ describe('the tool in her hand', () => {
     return false;
   };
 
+  it('leaves no member to a thread that comes into no layer, so a new light on it is written over no other', () => {
+    const m = made();
+    m.step(false);
+    const shut = m.front[2]! as unknown as { lb: number; ub: number; sheet?: unknown; at?: number };
+    expect(shut.sheet).toBeDefined();
+    shut.ub = shut.lb;
+    m.step(true, 6);
+    expect(shut.sheet).toBeUndefined();
+  });
+
   it('has no layer over it whose threads only stand before a thing behind her, and every other thread stays inside its own window', () => {
     const m = made();
     m.step(false);

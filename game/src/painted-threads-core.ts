@@ -798,6 +798,7 @@ export function threadEdge(
   body: { ax: number; ay: number; hw: number },
   capH?: number,
   stood: readonly (readonly [Seed, number])[] = [],
+  ring?: { x: number; y: number },
 ): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
@@ -883,8 +884,9 @@ export function threadEdge(
   }
   for (let c = 0; c < w; c++) {
     if (Number.isNaN(hides[c]!)) continue;
-    // the walker's own cut follows the ring of low blades round her feet (real-grass.ts)
+    // the walker's own cut follows the ring of low blades round her feet (real-grass.ts), and so does the cut of a creature that stands in it
     if (realGrass && capH === undefined) hides[c] = ringHeight(hides[c]!, x0 + c - body.ax, 0);
+    else if (realGrass && ring) hides[c] = ringHeight(hides[c]!, x0 + c - ring.x, body.ay - ring.y);
     // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
     const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
@@ -924,6 +926,9 @@ export interface Bend {
 export class Trail {
   private readonly left: { x: number; y: number; at: number }[] = [];
   private last?: { x: number; y: number; at: number };
+  /** what a step answers, written over by the next: a walk makes no new object for it */
+  private readonly out: Bend[] = [];
+  private readonly spare: Bend[] = [];
   constructor(private readonly back = 0.2, private readonly every = 0.08, private readonly least = 0.15) {}
 
   step(x: number, y: number, t: number): Bend[] {
@@ -933,7 +938,9 @@ export class Trail {
       if (Math.hypot(x - last.x, y - last.y) >= 1) this.left.unshift(last);
       this.last = { x, y, at: t };
     }
-    const out: Bend[] = [{ x, y, k: 1 }];
+    const out = this.out;
+    while (out.length) this.spare.push(out.pop()!);
+    this.put(x, y, 1);
     for (let i = 0; i < this.left.length; i++) {
       const s = this.left[i]!;
       // it left the place a sample after it stood there
@@ -942,9 +949,17 @@ export class Trail {
         this.left.length = i;
         break;
       }
-      out.push({ x: s.x, y: s.y, k: (k - this.least) / (1 - this.least) });
+      this.put(s.x, s.y, (k - this.least) / (1 - this.least));
     }
     return out;
+  }
+
+  private put(x: number, y: number, k: number): void {
+    const b = this.spare.pop() ?? { x: 0, y: 0, k: 0 };
+    b.x = x;
+    b.y = y;
+    b.k = k;
+    this.out.push(b);
   }
 }
 
