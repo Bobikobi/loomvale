@@ -342,7 +342,7 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
     s.state.player.restored = ${JSON.stringify(s.restored)};
-    ${stillSceneWrite({ minute: minuteOf(s.hour), ...(dayFor(s) === undefined ? {} : { day: dayFor(s)! }), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
+    ${stillSceneWrite({ minute: minuteOf(s.hour), ...(dayFor(s) === undefined ? {} : { day: dayFor(s)! }), ...(s.fire ? { fire: { at: s.fire, lit: true, ...(s.logs === undefined ? {} : { logs: s.logs }) } } : {}) })};
     window.__quests ??= { ...s.state.player.quests }; window.__bag ??= { ...s.state.player.bag };
     s.state.player.quests = ${s.done} ? Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done'])) : { ...window.__quests };
     s.state.player.bag = { ...window.__bag };

@@ -110,6 +110,9 @@ describe('what a page shows', () => {
     const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
     expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
     expect(notTaken(fog, { ...facts, rain: 0, overcast: false })).toMatch(/not overcast/);
+    expect(readStills([{ ...one, fire: [13, 14], logs: 2 }])[0]!.logs).toBe(2);
+    expect(() => readStills([{ ...one, logs: 2 }])).toThrow('the wood of `fire`');
+    expect(() => readStills([{ ...one, fire: [13, 14], logs: 0 }])).toThrow('0.1 to 10');
     const fires = readStills([{ ...one, sky: 'rain', light: 'lantern', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
     expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
     expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();

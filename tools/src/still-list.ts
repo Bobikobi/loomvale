@@ -22,6 +22,8 @@ export interface Still {
   light: 'none' | 'lantern' | 'torch';
   /** her own fire on this tile, burning */
   fire?: [number, number];
+  /** how many logs' worth of wood `fire` still has, a part of one too (0.3: nearly spent); left out, as much as a fire holds */
+  logs?: number;
   /** the map's own fires that burn, by the prop's id (a town's fire, an elder's hearth); the others stay as a new game has them */
   hearths: string[];
   /** the camp's pieces that stand, by id; none when left out */
@@ -56,7 +58,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside', 'film'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'logs', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside', 'film'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -91,6 +93,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const light = s.light ?? 'none';
     if (!LIGHTS.includes(light as string)) throw bad(`\`light\` is ${LIGHTS.join(', ')}`);
     if (s.fire !== undefined && !tile(s.fire)) throw bad('`fire` is a tile, [x, y]');
+    if (s.logs !== undefined && (s.fire === undefined || typeof s.logs !== 'number' || !(s.logs >= 0.1 && s.logs <= 10))) throw bad('`logs` is the wood of `fire`, 0.1 to 10 logs');
     const ids = (v: unknown): v is string[] => Array.isArray(v) && v.every((c) => typeof c === 'string' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(c));
     const hearths = s.hearths ?? [];
     if (!ids(hearths)) throw bad('`hearths` is a list of the map\'s fires, like "core/town-fire"');
@@ -136,7 +139,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
       if (film.out !== undefined && s.fire === undefined && hearths.length === 0) throw bad('`film.out` ends a fire of the scene: give `fire` or `hearths`');
       if (film.out !== undefined && (film.out as number) >= (film.seconds as number)) throw bad('`film.out` is inside the film, before `film.seconds`');
     }
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(room ? { inside: { ...room, strike } } : {}), ...(film ? { film: { ...film, fps, lead } } : {}) } as Still;
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(s.logs === undefined ? {} : { logs: s.logs }), ...(room ? { inside: { ...room, strike } } : {}), ...(film ? { film: { ...film, fps, lead } } : {}) } as Still;
   });
 }
 
