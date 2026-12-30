@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_HOLE, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
+import { realFree, realGrassIn, realHeight, realDensity, realJoint, realPose, realShare, ringHeight, REAL_BEND, REAL_HOLE, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
 import { CHUNK, TUFT_COVER, setRealGrass, type Thread, shapes, pickSheets, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
@@ -224,9 +224,35 @@ describe('real meadow', () => {
   });
 
   it('projects a bent blade with constant length in two dimensions', () => {
-    const { x, y, high } = realPose(13, 0.6, 0.8);
-    expect(Math.hypot(x, y, (high + y * 0.5) / 0.87)).toBeCloseTo(13 / 0.87);
-    expect(high).toBeLessThan(realPose(13, 0.6, -0.8).high);
+    for (const wind of [0.1, 0.4, 0.72, 1.2, 2]) for (const h of [3.2, 6, 9, 13]) {
+      const { x, y, high, joint, half } = realPose(h, 0.6 * wind, 0.8 * wind);
+      // the lower half and the upper one, each as long as it stood
+      expect(Math.hypot(joint * x, joint * y, (half + joint * y * 0.5) / 0.87)).toBeCloseTo(h / 0.87 / 2);
+      expect(Math.hypot((1 - joint) * x, (1 - joint) * y, (high - half + (1 - joint) * y * 0.5) / 0.87)).toBeCloseTo(h / 0.87 / 2);
+    }
+    expect(realPose(13, 0.6, 0.8).high).toBeLessThan(realPose(13, 0.6, -0.8).high);
     expect(realPose(13, 0, 0).high).toBeCloseTo(13);
+  });
+
+  it('bends from the tip: the lower half stands in an everyday wind and leans with the whole blade only in a gale', () => {
+    // at the height of an everyday front the half height goes a tenth of the tip's way; a straight blade's goes half of it
+    expect(realJoint(0.3)).toBeCloseTo(0.0625);
+    expect(realJoint(0.72)).toBeLessThan(0.11);
+    expect(realJoint(1.7)).toBeCloseTo(0.5);
+    for (let w = 0; w < 2; w += 0.05) expect(realJoint(w + 0.05)).toBeGreaterThanOrEqual(realJoint(w));
+    // on the tallest grass the front still carries the tip some four art px, its lower half not one
+    const { x, joint } = realPose(13, 0.72, 0);
+    expect(x).toBeGreaterThan(4);
+    expect(joint * x).toBeLessThan(0.5);
+  });
+
+  it('holds short grass stiff: the shorter a blade, the less of the wind it takes', () => {
+    const way = (h: number, wind: number): number => realPose(h, wind, 0).x;
+    for (const wind of [0.72, 1.6]) for (let h = 3; h < 13; h++) expect(way(h + 1, wind)).toBeGreaterThan(way(h, wind));
+    // the shortest never go half an art px, in a gale either, and the tall ones bend as they did
+    expect(way(3.2, 2)).toBeLessThan(0.5);
+    expect(way(4, 0.72)).toBeLessThan(0.25);
+    expect(realFree(9)).toBe(1);
+    expect(REAL_BEND).toContain('mix(0.0400, 1.0, smoothstep(3.0000, 9.0000, h))');
   });
 });

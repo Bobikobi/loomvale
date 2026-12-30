@@ -343,6 +343,23 @@ const VERT_POSE = `if (y < 0.0) {
     }
     mat3 viewMatrix =`;
 
+/** the real meadow's corners up a tuft, as its shader numbers them: foot, half height, tip, left and right of each */
+const REAL_CORNERS = [0, 2, 4, 5, 1, 3] as const;
+const VERT_JOINT = `if (inVertex > 3.5)
+    {
+        // half way up, left and right
+        y = 0.5 - origin.y;
+        v += 0.5 * h;
+        tint = 0.5 * (inTintBL + inTintTL);
+        if (inVertex > 4.5)
+        {
+            x = 1.0 - origin.x;
+            u += w;
+            tint = 0.5 * (inTintBR + inTintTR);
+        }
+    }
+    else if (inVertex == 0.0)`;
+
 const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
 
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
@@ -498,6 +515,8 @@ export class PaintedThreads {
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
   private flowers?: (x: number, y: number) => boolean;
+  /** the corners of the real meadow's tufts, one buffer for all its layers */
+  private corners?: Phaser.Renderer.WebGL.Wrappers.WebGLBufferWrapper;
   private readonly trail = new Trail();
   private readonly bend = new Float32Array(MAX_BENDS * 4);
   private readonly bladeWay = new Float32Array(4);
@@ -597,7 +616,9 @@ export class PaintedThreads {
     const node = layer.submitterNode as unknown as {
       programManager: { currentConfig: { base: { vertexShader: string; fragmentShader: string } }; setBaseShader(n: string, v: string, f: string): void; setUniform(n: string, v: unknown): void };
       setupUniforms(context: unknown): void;
+      vertexBufferLayout: { buffer: unknown };
     };
+    if (real) node.vertexBufferLayout.buffer = this.corners ??= (world.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).createVertexBuffer(new Uint8Array(REAL_CORNERS).buffer, WebGL2RenderingContext.STATIC_DRAW);
     const base = node.programManager.currentConfig.base;
     let vs = base.vertexShader;
     const swap = (from: string, to: string): void => {
@@ -610,17 +631,19 @@ export class PaintedThreads {
     let pose = VERT_POSE;
     if (real) {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
-      lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\nfloat bladeWide = 1.0;\n' + lean.replace(
+      // a slot with no tuft in it leaves here, before the wind is read and the bodies are asked
+      lean = 'if (scaleX == 0.0) {\n  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n  return;\n}\nvec3 bladePose = vec3(0.0, 1.0, 1.0);\nvec2 joint = vec2(0.5, 1.0);\nfloat bladeWide = 1.0;\n' + lean.replace(
         'frame +=',
-        `if (inRotation.y > 0.0) {\n    vec2 off = (root - uFeet.xy) * uLand.z;\n    float share = ringShare(inRotation.y, off);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove);\n    bladePose.x += ringLean(inRotation.y * (1.0 - share), off);\n    bladePose.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
+        `if (inRotation.y > 0.0) {\n    vec2 off = (root - uFeet.xy) * uLand.z;\n    float share = ringShare(inRotation.y, off);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove, joint);\n    bladePose.x += ringLean(inRotation.y * (1.0 - share), off);\n    bladePose.y *= share;\n    joint.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
       );
       // and leans straight away from the body, not only to its left or right: beside it aside, before it toward the eye
       lean = lean
         .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);')
         .replace('if (abs(to) > abs(push)) push = to;', 'if (abs(to) > abs(push)) push = to;\n    vec2 away = abs(to) * d / uReach / max(0.2, 1.0 - q);\n    if (dot(away, away) > dot(shove, shove)) shove = away;');
-      pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
+      pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {\n      tip *= bladeFree(height);');
+      swap('if (inVertex == 0.0)', VERT_JOINT);
       const position = 'position = viewMatrix * transformMatrix * position;';
-      swap(position, `position.x *= bladeWide;\n    position.x -= y * bladePose.x * scaleX;\n    position.y *= bladePose.y;\n    ${position}`);
+      swap(position, `position.x *= bladeWide;\n    bool midway = y < -0.25 && y > -0.75;\n    position.x -= (midway ? -joint.x : y) * bladePose.x * scaleX;\n    position.y *= midway ? joint.y : bladePose.y;\n    ${position}`);
     }
     swap('float frame = animate(inFrame);', lean);
     swap('mat3 viewMatrix =', pose);
@@ -667,7 +690,19 @@ export class PaintedThreads {
   private lean(layer: Phaser.GameObjects.SpriteGPULayer, out: Sheet): void {
     const sub = layer.submitterNode as unknown as Submitter;
     const gpu = layer as unknown as { bufferUpdateSegments: number; frameDataTexture: unknown; frame: { source: { glTexture: unknown } }; memberCount: number };
-    const full = sub.run;
+    const count = this.host.realRoot ? REAL_CORNERS.length : 4;
+    const { renderer } = sub.manager;
+    // the engine's whole path draws four corners a member, by a number of its own
+    const engine = sub.run;
+    const full = count === 4 ? engine : function (this: Submitter, context: { camera: object }): void {
+      const draw = renderer.drawInstancedArrays;
+      renderer.drawInstancedArrays = (c, textures, program, vao, first, _four, instances) => draw.call(renderer, c, textures, program, vao, first, count, instances);
+      try {
+        engine.call(this, context);
+      } finally {
+        renderer.drawInstancedArrays = draw;
+      }
+    };
     let own: ReturnType<Submitter['programManager']['getCurrentProgramSuite']> = null;
     let textures: unknown[] = [];
     sub.run = (context) => {
@@ -677,7 +712,7 @@ export class PaintedThreads {
         own.program.setUniform('uBox', out.box);
         own.program.setUniform('uMover[0]', out.movers);
         own.program.setUniform('uMark[0]', out.marks);
-        sub.manager.renderer.drawInstancedArrays(context, textures, own.program, own.vao, 0, 4, gpu.memberCount);
+        sub.manager.renderer.drawInstancedArrays(context, textures, own.program, own.vao, 0, count, gpu.memberCount);
         return;
       }
       full.call(sub, context);
