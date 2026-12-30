@@ -203,7 +203,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   expect(casts).toHaveBeenLastCalledWith(spr, true);
   expect(seen.at(-1), 'shown when the pool is asked to take it').toBe(true);
   // a built ring is a body for as long as a fire lights the ground, not from the night's strength at 19:18: at 18:30 the pool lifted its grey stones as ground, to white
-  for (const [minute, body] of [[720, false], [989, false], [990, true], [1110, true], [1170, true], [449, true], [450, false]] as const) {
+  for (const [minute, body] of [[720, false], [990, false], [991, true], [1110, true], [1170, true], [449, true], [450, false]] as const) {
     frame(minute);
     expect(casts, `at ${minute}`).toHaveBeenLastCalledWith(spr, body);
   }

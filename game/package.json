@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node ../tools/src/game-build.mjs build",
     "preview": "vite preview",
     "build:3d": "vite build --config vite.3d.config.ts"
   },

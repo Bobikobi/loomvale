@@ -61,7 +61,7 @@ export class NaturePlayer {
   private readonly nightVoices: GainNode;
   /** the owl, which a wolf silences too */
   private readonly owlVoice: GainNode;
-  /** the frogs, which a step beside the water silences too */
+  /** the frogs, which a step beside the water or a splash silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
   private hushed = { frogs: false, crickets: false, owl: false, wolf: false, birds: false };
@@ -132,6 +132,10 @@ export class NaturePlayer {
     }
     this.follow(frame);
     this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
+  }
+
+  splash(spot: Spot, tick: number): void {
+    if (this.previous) this.hush.splash(spot, tick);
   }
 
   /** Whether a wolf near holds the night silent. */

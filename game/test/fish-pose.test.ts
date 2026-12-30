@@ -1,10 +1,40 @@
 import { describe, expect, test } from 'vitest';
-import { fishPose, silhouettes } from '../src/fishing';
+import { fishPose, fishScare, silhouettes } from '../src/fishing';
 
 /** The way each sheet's fish faces as drawn, in radians. */
 const DRAWN = { left: Math.PI, right: 0, up: -Math.PI / 2, down: Math.PI / 2 } as const;
 
 describe('the trout under a fishing spot', () => {
+  test('the nearby fish swim away and smoothly rejoin their orbit', () => {
+    const spot = { x: 16, y: 16 };
+    const start = 1_000;
+    const scare = fishScare(spot, { x: 0, y: 16 }, 16, start);
+    expect(scare).toBeDefined();
+    const orbit = (ms: number) => silhouettes(ms, spot, 2, 3);
+    const startled = (ms: number) => silhouettes(ms, spot, 2, 3, undefined, scare);
+    expect(startled(start)).toEqual(orbit(start));
+    expect(startled(start + 1_000)[0]!.x).toBeGreaterThan(orbit(start + 1_000)[0]!.x + 4);
+    expect(startled(start + 5_000)).toEqual(orbit(start + 5_000));
+    for (let ms = start; ms < start + 5_000; ms += 10) {
+      for (const [i, fish] of startled(ms).entries()) {
+        const next = startled(ms + 10)[i]!;
+        expect(Math.hypot(next.x - fish.x, next.y - fish.y)).toBeLessThan(0.5);
+      }
+    }
+  });
+
+  test('distant fish keep circling and a hooked fish stays under the float', () => {
+    const spot = { x: 16, y: 16 };
+    const distant = fishScare(spot, { x: 100, y: 16 }, 16, 0);
+    expect(distant).toBeUndefined();
+    expect(silhouettes(0, spot, 1, 0, undefined, distant)).toEqual([{ x: 20, y: 16, heading: Math.PI / 2 }]);
+    const scare = fishScare(spot, spot, 16, 0);
+    const float = { x: 15, y: 15 };
+    const [hooked, free] = silhouettes(1_000, spot, 2, 3, float, scare);
+    expect(hooked).toEqual({ x: 15, y: 17, heading: Math.PI / 2 });
+    expect(free).not.toEqual(silhouettes(1_000, spot, 2, 3)[1]);
+  });
+
   test('its sheet and its turn together face the way it swims, and the turn is never more than an eighth of a round', () => {
     for (let ms = 0; ms < 12_000; ms += 130) {
       for (const f of silhouettes(ms, { x: 0, y: 0 }, 2, 3)) {
