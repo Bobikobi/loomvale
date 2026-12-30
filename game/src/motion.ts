@@ -13,8 +13,9 @@
  */
 import * as Phaser from 'phaser';
 
-import { GUST, MOVES, SWAY } from './richground';
-import { TILE_PX, type Wind } from './wind';
+import { GUST, MOVES } from './richground';
+import { WIND_GLSL } from './wind-field';
+import type { WindTexture } from './wind-texture';
 
 const rgb = (c: number): [number, number, number] => [((c >> 16) & 0xff) / 255, ((c >> 8) & 0xff) / 255, (c & 0xff) / 255];
 
@@ -34,10 +35,8 @@ uniform float tol;
 uniform float speed;
 uniform float scale;
 uniform float table;
-uniform vec2 dir;
-uniform float span;
-uniform float phase;
-uniform float strength;
+uniform vec2 windOrigin;
+${WIND_GLSL}
 varying vec2 outTexCoord;
 
 float kind(vec3 c) {
@@ -50,22 +49,20 @@ void main () {
   vec2 px = outTexCoord * resolution;
   // the art pixel this screen pixel shows, anchored to the world so the gust stays on the ground as the camera moves
   vec2 art = floor(vec2(px.x + scroll.x, resolution.y - px.y + scroll.y) / artPx);
-  // the classic gust (table 0), or the swing along the table's wind (wind.ts, table 1): span is the art px the front crosses in one period, phase is how far into the period the clock is
-  float g = table > 0.5 ? sin(6.2831853 * (dot(art, dir) / span - phase)) * strength : sin(art.x * scale + art.y * scale * 0.6 - time * speed);
-  float lean = g > 0.85 ? 2.0 : (g > 0.55 ? 1.0 : 0.0);
-  // rows alternate every 6 art px: one row leans a step less, so a blade bends instead of sliding
-  if (mod(floor(art.y / 6.0), 2.0) > 0.5) lean = max(0.0, lean - 1.0);
-  float drift = floor(mod(time * 2.0 + art.y * 0.37, 3.0)) - 1.0;
+  vec2 gust = table > 0.5 ? windAt(art - windOrigin) : vec2(sin(art.x * scale + art.y * scale * 0.6 - time * speed), 0.0);
+  float lean = table > 0.5 ? sign(gust.x) * min(2.0, floor(abs(gust.x) * 2.0 + 0.5)) : (gust.x > 0.85 ? 2.0 : (gust.x > 0.55 ? 1.0 : 0.0));
+  if (mod(floor(art.y / 6.0), 2.0) > 0.5) lean = sign(lean) * max(0.0, abs(lean) - 1.0);
+  float drift = table > 0.5 ? clamp(gust.x, -1.0, 1.0) : floor(mod(time * 2.0 + art.y * 0.37, 3.0)) - 1.0;
   vec2 step = vec2(artPx / resolution.x, 0.0);
   vec4 here = texture2D(uMainSampler, outTexCoord);
   float k = kind(here.rgb);
   vec4 col = here;
   vec4 fromM = texture2D(uMainSampler, outTexCoord - step * lean);
   vec4 fromW = texture2D(uMainSampler, outTexCoord - step * drift);
-  if (lean > 0.0 && k != 2.0 && kind(fromM.rgb) == 1.0) {
+  if (lean != 0.0 && k != 2.0 && kind(fromM.rgb) == 1.0) {
     // the light green from the left leans over this pixel
     col = fromM;
-  } else if (lean > 0.0 && k == 1.0) {
+  } else if (lean != 0.0 && k == 1.0) {
     // this light green leaned away: what lay beside it shows through
     vec4 beside = texture2D(uMainSampler, outTexCoord + step * lean);
     if (kind(beside.rgb) == 0.0) col = beside;
@@ -104,7 +101,8 @@ type Context = Phaser.Renderer.WebGL.DrawingContext;
 export class Sway extends Phaser.Filters.Controller {
   time = 0;
   /** the table's wind at the hour now, when the door reads one (the painted door); the classic gust otherwise */
-  wind: Wind | undefined;
+  wind: WindTexture | undefined;
+  readonly windOrigin = new Float32Array(2);
   scroll: [number, number] = [0, 0];
   artPx = 1;
   constructor(camera: Phaser.Cameras.Scene2D.Camera) {
@@ -153,10 +151,10 @@ export function installMotion(game: Phaser.Game): boolean {
           p.setUniform('speed', GUST.speed);
           p.setUniform('scale', GUST.scale);
           p.setUniform('table', c.wind ? 1 : 0);
-          p.setUniform('dir', c.wind ? [c.wind.x, c.wind.y] : [0, 0]);
-          p.setUniform('span', c.wind ? c.wind.speed * TILE_PX * SWAY.period * (c.wind.way ?? 1) : 1); // under 0 the front runs the other way, as frontArrival has it
-          p.setUniform('phase', (c.time / SWAY.period) % 1);
-          p.setUniform('strength', c.wind ? c.wind.k : 1);
+          c.wind?.bind(3);
+          p.setUniform('uWindField', 3);
+          p.setUniform('windOrigin', c.windOrigin);
+          if (c.wind) p.setUniform('uWindBox', c.wind.grid.box);
         }
       } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,
     );

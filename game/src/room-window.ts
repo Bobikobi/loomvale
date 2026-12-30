@@ -7,10 +7,11 @@ import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
 import { rainAnswer, type SteadyAir } from './air';
-import { isOvercast, sunStrength } from './painted-sun';
+import { OVERCAST, isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
+import { leanOf } from './rain-core';
 import { MIST_INK } from './room-mist';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
@@ -22,6 +23,7 @@ export interface Outside {
   light: number;
   /** the rain's share of the decided look, 0 on a dry day */
   rain: number;
+  windX?: number;
   /** how thick the banks lie, 0 to 1 */
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
@@ -30,6 +32,8 @@ export interface Outside {
   cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
   gloom?: number;
+  dim?: number;
+  moonLift?: number;
   /** how much mist a cold rain leaves on a window with a fire behind it, 0 to 1 (day-air.ts `misted`); left out, none */
   misted?: number;
 }
@@ -43,6 +47,7 @@ export interface WindowLook {
   /** streaks of rain on the glass now, and their colour */
   drops: number;
   dropTint: number;
+  dropLean?: number;
   /** the mist on the inside of the glass: how much of it shows, and its colour */
   mist: number;
   mistTint: number;
@@ -91,9 +96,9 @@ export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
 
 /** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist, and dimmed by a passing cloud as the shadows outside are. */
 export function sunPatch(rows: readonly LightRow[], o: Outside): number {
-  if (isOvercast(o.light)) return 0;
+  if (o.dim === undefined && isOvercast(o.light)) return 0;
   const most = Math.max(...rows.map((r) => r.al));
-  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0)) : 0;
+  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0) * (o.dim === undefined ? 1 : Math.max(0, (o.light - OVERCAST) / (1 - OVERCAST)))) : 0;
 }
 
 /**
@@ -105,7 +110,7 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
   const now = landTone(rows, o.minute, o.light, o.gloom);
   // a room that lays no night of its own leaves the view as it is outside
   const back = now.map((_, c) => shade ? 1 / Math.max(0.05, 1 + (shade[c]! - 1) * o.night) : 1);
-  const light = now.map((v, c) => (v / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
+  const light = now.map((v, c) => (v * (1 + (o.moonLift ?? 0)) / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
   return {
     glass: tint([1, 1, 1]),
@@ -113,6 +118,7 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
     drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
+    dropLean: leanOf(o.windX ?? 0),
     mist: o.misted ?? 0,
     // it lies on the room's side of the glass, so the room's light is on it and not the hour's
     mistTint: hex(MIST_INK.map((v, c) => v * back[c]!)),
@@ -124,14 +130,19 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
 export type Pane = readonly [x: number, y: number, w: number, h: number];
 
 /** Where streak `i` is at a time, written into `out`: it falls down its own pane from the top edge to the bottom one and is as long as the pane has room for, so nothing of it is outside the glass. */
-export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number }): void {
+export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number; dx?: number }, lean = 0): void {
   const [x, y, w, h] = panes[i % panes.length]!;
   const long = 5;
   const fall = 520 + 90 * (i % 3);
   const turn = ms / fall + i * 0.37;
   const pass = Math.floor(turn);
   const top = Math.floor((turn - pass) * (h + long)) - long;
-  out.x = x + ((i * 5 + pass * 7) % w);
+  const start = Math.max(0, top);
+  const end = Math.min(h, top + long);
+  const dx = Math.max(-w + 1, Math.min(w - 1, Math.max(0, end - start) * lean));
+  const base = ((i * 5 + pass * 7) % w) + start * lean;
+  out.x = x + Math.max(-Math.min(0, dx), Math.min(w - 1 - Math.max(0, dx), base));
+  if (out.dx !== undefined) out.dx = dx;
   out.y = y + Math.max(0, top);
   out.h = Math.max(0, Math.min(h, top + long) - Math.max(0, top));
 }

@@ -13,7 +13,7 @@
  */
 import * as Phaser from 'phaser';
 
-import { GUST_WAVES } from './look';
+import type { WindTexture } from './wind-texture';
 import { GRASS, GRASS_FS } from './grass-shader';
 
 /** One unit's meadow, written each frame by the scene (painted.ts stepGrass). */
@@ -22,9 +22,8 @@ export interface MeadowUnit {
   mask: Phaser.Textures.Texture;
   size: [number, number];
   at: [number, number];
-  time: number;
   amp: number;
-  wind: [number, number, number];
+  field(): WindTexture | undefined;
   fig: [number, number, number];
   bend: number;
   /** false: the unit is drawn as it is (the holds `grass` and `nomeadow`) */
@@ -71,7 +70,10 @@ export function installMeadow(game: Phaser.Game): boolean {
         }
         super.batch(ctx, glTexture, ...rest);
         const e = this.currentBatchEntry;
-        if (u && e.count > 0) e.texture[2] = u.mask.source[0]?.glTexture;
+        if (u && e.count > 0) {
+          e.texture[2] = u.mask.source[0]?.glTexture;
+          e.texture[3] = u.field()?.texture;
+        }
       }
       setupUniforms(ctx: unknown): void {
         super.setupUniforms(ctx);
@@ -82,11 +84,11 @@ export function installMeadow(game: Phaser.Game): boolean {
         p.setUniform('uMask', 2);
         p.setUniform('uSize', u.size);
         p.setUniform('uAt', u.at);
-        p.setUniform('uTime', u.time);
-        p.setUniform('uAmp', u.amp);
+        const wind = u.field();
+        p.setUniform('uAmp', wind ? u.amp : 0);
+        p.setUniform('uWindField', 3);
+        if (wind) p.setUniform('uWindBox', wind.grid.box);
         p.setUniform('uFlip', u.flip);
-        p.setUniform('uWind', u.wind);
-        GUST_WAVES.forEach((w, i) => p.setUniform(`uWave${i}`, [...w]));
         p.setUniform('uFig', u.fig);
         p.setUniform('uBend', [GRASS.rx, GRASS.ry, u.bend, 0]);
       }

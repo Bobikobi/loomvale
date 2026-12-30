@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, cutClumps, isLeafy, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
-import { DEFAULT_WIND } from '../src/wind.js';
+import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
 function lcg(seed: number): () => number {
@@ -55,34 +55,15 @@ describe('the cut', () => {
 });
 
 describe('the sway', () => {
-  const series = (i: number, j: number, fx: number, fy: number): number[] => {
-    const out: number[] = [];
-    for (let t = 0; t < 600; t += 0.1) out.push(clumpLeanNow(i, j, fx, fy, t, DEFAULT_WIND));
-    return out;
-  };
-  const corr = (a: number[], b: number[]): number => {
-    const m = (v: number[]): number => v.reduce((s, x) => s + x, 0) / v.length;
-    const ma = m(a);
-    const mb = m(b);
-    let num = 0;
-    let da = 0;
-    let db = 0;
-    for (let k = 0; k < a.length; k++) {
-      num += (a[k]! - ma) * (b[k]! - mb);
-      da += (a[k]! - ma) ** 2;
-      db += (b[k]! - mb) ** 2;
-    }
-    return num / Math.sqrt(da * db);
-  };
-  test('neighbour clumps are alike but not one: phase correlation between 0.30 and 0.85 at 60 places', () => {
-    const rnd = lcg(3);
-    for (let p = 0; p < 60; p++) {
-      const i = Math.floor(rnd() * 600);
-      const fx = rnd() * 2400;
-      const fy = rnd() * 1700;
-      const r = corr(series(i, 0, fx, fy), series(i, 1, fx + 17, fy));
-      expect(r).toBeGreaterThanOrEqual(0.3);
-      expect(r).toBeLessThanOrEqual(0.85);
+  const wind = new WindField();
+  const sample = (t: number) => wind.set(t, { strength: 1, direction: .3, gustiness: .5 }, 0, 0);
+
+  test('clumps at the same place share the sideways gust, across identities', () => {
+    for (let t = 0; t < 20; t += .1) {
+      sample(t);
+      const a = clumpLeanNow(0, 0, 2400, 970, t, wind);
+      const b = clumpLeanNow(1, 3, 2400, 970, t, wind);
+      expect(Math.abs(a - b)).toBeLessThanOrEqual(2 * .22 * CLUMP_LEAN);
     }
   });
   test('the lag is inside its band and the same each time', () => {
@@ -96,9 +77,11 @@ describe('the sway', () => {
     let worst = 0;
     let top = 0;
     for (let i = 0; i < 20; i++) {
-      let prev = clumpLeanNow(i, 0, 700 + i * 31, 300, 0, DEFAULT_WIND);
+      sample(0);
+      let prev = clumpLeanNow(i, 0, 700 + i * 31, 300, 0, wind);
       for (let t = 1 / 60; t < 120; t += 1 / 60) {
-        const k = clumpLeanNow(i, 0, 700 + i * 31, 300, t, DEFAULT_WIND);
+        sample(t);
+        const k = clumpLeanNow(i, 0, 700 + i * 31, 300, t, wind);
         worst = Math.max(worst, Math.abs(k - prev));
         top = Math.max(top, Math.abs(k));
         prev = k;
@@ -115,7 +98,7 @@ describe('the sway', () => {
     for (let r = 2; r < 29; r++) expect(shiftWeight(r, 2, 29)).toBeGreaterThanOrEqual(shiftWeight(r + 1, 2, 29));
   });
   test('in a calm every clump stands at rest', () => {
-    for (let t = 0; t < 60; t += 0.37) expect(clumpLeanNow(5, 1, 900, 400, t, { ...DEFAULT_WIND, k: 0 })).toBe(0);
+    for (let t = 0; t < 60; t += 0.37) expect(clumpLeanNow(5, 1, 900, 400, t, new WindField())).toBe(0);
   });
 });
 

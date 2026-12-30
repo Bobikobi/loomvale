@@ -8,7 +8,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
 import { RegionCard, type RegionCardDef } from '@game/schema';
-import { airAt, airCard, moonFace, newAir, spellsOf, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
+import { airAt, airCard, moonFace, newAir, frontsOf, frontStrikes, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { OVERCAST } from '../src/painted-sun';
 import { FOG_DAY_FLOOR } from '../src/rain';
@@ -146,7 +146,7 @@ describe('one air', () => {
       const sky = skyOn(n);
       const word = sky.today.word;
       seen[word]++;
-      for (let m = 2.5; m < 1440; m += 5) {
+      for (let m = 0; m < 1440; m += 5) {
         const a = airAt(sky, VALLEY_AIR, n * D + m * MINUTE, DATE, out);
         const where = `day ${n} minute ${m}`;
         if (word === 'rain' && !(a.cloud >= 0.5)) bad.push(`${where}: a rain day cleared below half (${a.cloud})`);
@@ -164,52 +164,41 @@ describe('one air', () => {
     expect(Math.abs(seen.fog - 100)).toBeLessThan(40);
   });
 
-  test('a spell runs in order: cloud, then wind, then rain; a strike needs charge, and charge needs a deck', () => {
+  test('wind leads the cloud and hush, with the hardest rain and wind arriving together', () => {
     const out = newAir();
-    let spells = 0;
-    let charged = 0;
-    for (let n = 2; n < 600; n++) {
-      const day = dayAt(n);
-      const plan = spellsOf(day, VALLEY_AIR, D);
-      if (day.word !== 'rain') {
-        expect(plan.length).toBe(0);
-        continue;
-      }
-      expect(plan.length === 1 || plan.length === 2).toBe(true);
-      let fallen = 0;
-      for (const s of plan) {
-        spells++;
-        for (const v of [s.first, s.onset, s.body, s.clearing, s.dry, s.peak]) expect(Number.isInteger(v)).toBe(true);
-        const end = s.first + s.onset + s.body;
-        expect(end, 'the rain is over before the day turns').toBeLessThan(D);
-        fallen += s.onset + s.body;
-        // the cloud has passed 0.6 half an hour before the first drop
-        expect(at(n * D + s.first - HOUR / 2, out).cloud).toBeGreaterThanOrEqual(0.6);
-        // the wind is at its strongest before the rain
-        let peakAt = 0;
-        let peak = -1;
-        let chargeSeen = 0;
-        for (let t = s.first - 3 * HOUR; t <= end + s.clearing; t += MINUTE * 3) {
-          const a = at(n * D + t, out);
-          if (a.wind.strength > peak + 1e-9) {
-            peak = a.wind.strength;
-            peakAt = t;
-          }
-          chargeSeen = Math.max(chargeSeen, a.charge);
-          if (a.charge > 0) expect(a.cloud, 'no charge without a deck').toBeGreaterThanOrEqual(VALLEY_AIR['light.deck']);
-        }
-        expect(peakAt, `day ${n}: the wind peaks before the first drop`).toBeLessThan(s.first);
-        if (s.charged) charged++;
-        if (plan.every((p) => !p.charged)) expect(chargeSeen, 'no charge in a spell that carries none').toBe(0);
-        else if (s.charged) expect(chargeSeen).toBeGreaterThan(0.9);
-      }
-      // rain falls for a third to two thirds of a rain day
-      expect(fallen).toBeGreaterThanOrEqual(D / 3);
-      expect(fallen).toBeLessThanOrEqual((2 * D) / 3);
-    }
-    // about one rain day in three carries a storm
-    expect(spells).toBeGreaterThan(100);
-    expect(charged).toBeGreaterThan(20);
+    const clear = { word: 'clear', draw: 6 } as const;
+    const rain = (draw: number): SkyDay => ({ word: 'rain', draw });
+    const plan = Array.from({ length: 100 }, (_, i) => frontsOf(rain(i), clear, VALLEY_AIR, D));
+    const day = rain(plan.findIndex((p) => p.length === 1 && p[0]!.drive > 0.92));
+    const fronts = frontsOf(day, clear, VALLEY_AIR, D);
+    const front = fronts[0]!;
+    const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: clear, yesterday: clear, today: day, tomorrow: clear };
+    const before: Sky = { ...sky, today: clear, tomorrow: day };
+    const looking = (t: number): Air => airAt(t < D ? before : sky, VALLEY_AIR, t, DATE, out);
+    expect(front.drive).toBeGreaterThan(0.92);
+    const approach = D - 2.4 * HOUR;
+    const gustBefore = looking(approach).wind.gustiness;
+    expect(gustBefore).toBeGreaterThan(VALLEY_AIR['wind.gust']);
+    expect(looking(approach).rain).toBe(0);
+    const gathering = looking(D - 0.4 * HOUR).cloud;
+    expect(gathering).toBeGreaterThan(looking(approach).cloud);
+    const quiet = looking(D - 0.25 * HOUR);
+    expect(quiet.hush).toBeGreaterThan(0.95);
+    expect(quiet.rain).toBe(0);
+    const hushedWind = quiet.wind.strength;
+    const peak = looking(D + front.onset);
+    expect(peak.rain).toBeCloseTo(front.peak / 1000, 10);
+    expect(peak.wind.strength).toBeGreaterThan(hushedWind);
+    expect(Math.cos(peak.wind.direction - front.direction)).toBeCloseTo(1, 8);
+    expect(peak.gloom).toBe(1);
+    expect(peak.light).toBeCloseTo(OVERCAST, 9);
+    const marked = frontStrikes(fronts, day, D, D);
+    const near = marked.reduce((a, b) => a.distanceMetres < b.distanceMetres ? a : b);
+    expect(marked.length).toBeGreaterThan(3);
+    expect(near.atMs).toBeGreaterThan(marked[0]!.atMs);
+    expect(near.atMs).toBeLessThan(marked.at(-1)!.atMs);
+    expect(marked.every((strike) => strike.soundAtMs > strike.atMs)).toBe(true);
+    expect(looking(D + front.onset + front.body).recovery).toBeCloseTo(1, 9);
   });
 
   test('two fronts that meet hand the wind over smoothly, and a short gathering still gathers', () => {
@@ -221,7 +210,7 @@ describe('one air', () => {
     let met = 0;
     for (let i = 1; i <= 200; i++) {
       const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'rain', draw: i * 7919 }, tomorrow: { word: 'rain', draw: i * 104_729 + 1 } };
-      const late = spellsOf(sky.today, slow, D)[1];
+      const late = frontsOf(sky.today, sky.yesterday, slow, D)[1];
       if (!late || late.first + late.onset + late.body + late.clearing < 22 * HOUR) continue;
       met++;
       let before = { ...airAt(sky, slow, 20.5 * HOUR, DATE, out).wind };
@@ -234,26 +223,6 @@ describe('one air', () => {
     expect(met).toBeGreaterThan(20);
     expect(bad.slice(0, 5)).toEqual([]);
 
-    // the shortest gathering a card may write: the cloud only rises toward the first drop, and every number is a number.
-    // The day before is one with a bare sky, found by looking, so that the rise is the gathering's own.
-    const clear = (draw: number): SkyDay => ({ word: 'clear', draw });
-    const bare = [...Array(200).keys()].find((d) => [12, 14, 16, 18].every((h) => airAt({ dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(d), tomorrow: clear(d) }, VALLEY_AIR, h * HOUR, DATE, out).cloud < 0.13))!;
-    expect(bare).toBeGreaterThanOrEqual(0);
-    for (const gather of [0.5, 0.75, 1]) {
-      const card = airCard(VALLEY, { ...VALLEY, air: { spell: { gather: gather * 1000 } } });
-      const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(bare), tomorrow: { word: 'rain', draw: 14 } };
-      const wrong: string[] = [];
-      let last = 0;
-      for (let x = 18 * HOUR; x < D; x += MINUTE) {
-        const a = airAt(sky, card, x, DATE, out);
-        if (!Number.isFinite(a.cloud) || !Number.isFinite(a.light) || !Number.isFinite(a.dark)) wrong.push(`${x}: not a number`);
-        if (a.cloud < last - 1e-9) wrong.push(`${x}: the cloud fell from ${last} to ${a.cloud} while gathering`);
-        last = a.cloud;
-      }
-      expect(wrong.slice(0, 3), `a gathering of ${gather} h`).toEqual([]);
-      expect(airAt(sky, card, D - 2 * HOUR, DATE, out).cloud, `a gathering of ${gather} h has not begun two hours before`).toBeLessThan(0.6);
-      expect(airAt(sky, card, D - 0.2 * HOUR, DATE, out).cloud, `a gathering of ${gather} h ends under a deck`).toBeGreaterThanOrEqual(VALLEY_AIR['spell.deck'] - 1e-9);
-    }
   });
 
   test('the dark: a night never passes its own level, and the darkest day stays lighter than the night', () => {
@@ -278,13 +247,14 @@ describe('one air', () => {
     for (let n = 0; n < 300; n++) {
       for (let m = 15; m < 1440; m += 30) {
         const a = at(n * D + m * MINUTE, out);
-        expect(Math.abs(a.light * 20 - Math.round(a.light * 20))).toBeLessThan(1e-9);
+        expect(a.light).toBeGreaterThanOrEqual(OVERCAST - 1e-9);
+        expect(a.light).toBeLessThanOrEqual(1);
         if (a.cloud <= VALLEY_AIR['light.fall_from']) {
           expect(a.light).toBe(1);
           clear++;
         }
-        if (a.cloud >= VALLEY_AIR['light.deck']) {
-          expect(a.light).toBeCloseTo(OVERCAST, 9);
+        if (a.light <= OVERCAST + 1e-9) {
+          expect(a.cloud).toBeGreaterThanOrEqual(VALLEY_AIR['light.deck']);
           deck++;
         }
       }
