@@ -2,14 +2,18 @@ import { seeded } from './flicker';
 import { fireBurn } from './fire-strength';
 import { FLAME_LEVELS, PAINTED_LIGHTS } from './light';
 
+/** How fast a camp fire moves, on the pace it was first set at: its shapes, how long each stays and its light's flicker all go by it, so a step is no larger than it was. The wind hurries it further. */
+const PACE = 1.2;
+
 /**
  * What makes a camp fire's flame a living one: no two seconds of it are the same. Every fire has one `heat` that wanders by its own seed, quicker and wider in the wind the fire stands in, lower in
  * the rain, up with a fed log. Everything else follows it: which of the sheet's drawings comes next and how long it stays, how tall and how broad the flame is, the swells that climb it, its own sway and
  * the colour of every part (a strong flame is golden and pale, a weak one red). Its smoke reads the same `heat` (fire-smoke.ts). Pure: no scene, no clock of its own.
  */
 export const FLAME_LIFE_LOOK = {
+  pace: PACE,
   /** how long one drawing stays, ms, drawn anew each time; a gale takes up to `hurry` off it */
-  hold: [58, 118] as readonly [number, number],
+  hold: [58 / PACE, 118 / PACE] as readonly [number, number],
   hurry: 0.22,
   /** how many times a second the heat turns: in still air, and what a full gale adds */
   turns: 0.42,
@@ -39,7 +43,7 @@ export const FLAME_LIFE_LOOK = {
   swellWidth: 0.13,
   climb: 1.9,
   /** ms between two looks of its light at the heat (PAINTED_LIGHTS.fire's own) */
-  lightEvery: PAINTED_LIGHTS.fire.flicker.every,
+  lightEvery: PAINTED_LIGHTS.fire.flicker.every / PACE,
   /** the steps its light's strength stands at (fireBurn), and how far off it may stand between two of the flicker's steps, which lay the pool anew: a change this large does not wait for one */
   burnStep: 0.05,
   burnWait: 0.1,
@@ -157,7 +161,7 @@ export class FlameLife {
     const gap = time < this.last || time - this.last > 1000 ? 16 : time - this.last;
     if (time === this.last) return;
     this.last = time;
-    const s = gap / 1000;
+    const s = (gap / 1000) * look.pace;
     const ease = 1 - Math.exp(-gap / 260);
     this.wind = mix(this.wind, clamp(Math.abs(wind) / 2), ease);
     this.laid = mix(this.laid, Math.max(-1, Math.min(1, wind / 2.5)), 1 - Math.exp(-gap / look.leanMs));

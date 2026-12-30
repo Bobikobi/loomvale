@@ -175,7 +175,7 @@ export class FlameOutline {
 
   draw(time: number, air: FlameAir, wood: FlameWood, drawing: number): void {
     const { seed, pixels, middle, half, feet } = this;
-    const t = time / 1000;
+    const t = (time / 1000) * FLAME_LIFE_LOOK.pace;
     const gap = Math.max(0, time - this.lastTime);
     this.lastTime = time;
     const ease = 1 - Math.exp(-gap / 260);
@@ -184,7 +184,7 @@ export class FlameOutline {
     const { gust, wet } = this;
     const wind = Math.abs(gust);
     // a held page or a visit indoors is not a gust that blew all that time
-    this.carried += CLIMB * 0.5 * wind * Math.min(gap, 250) / 1000;
+    this.carried += CLIMB * 0.5 * wind * FLAME_LIFE_LOOK.pace * Math.min(gap, 250) / 1000;
     const climb = t * CLIMB + this.carried;
 
     const cold = air.cold > 0;
