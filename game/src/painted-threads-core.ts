@@ -951,32 +951,33 @@ export interface Bend {
  * seconds while the walker moves; its strength runs down to nothing where the blades' own time would leave `least` of it, so the last of it is no jump. `t` is in seconds.
  */
 export class Trail {
-  private readonly left: { x: number; y: number; at: number }[] = [];
-  private last?: { x: number; y: number; at: number };
+  private readonly left: { x: number; y: number; at: number; k: number }[] = [];
+  private last?: { x: number; y: number; at: number; k: number };
   /** what a step answers, written over by the next: a walk makes no new object for it */
   private readonly out: Bend[] = [];
   private readonly spare: Bend[] = [];
   constructor(private readonly back = 0.2, private readonly every = 0.08, private readonly least = 0.15) {}
 
-  step(x: number, y: number, t: number): Bend[] {
+  /** `k`: how hard it presses there now (a foot in the air, 0) */
+  step(x: number, y: number, t: number, k = 1): Bend[] {
     const last = this.last;
-    if (!last) this.last = { x, y, at: t };
+    if (!last) this.last = { x, y, at: t, k };
     else if (t - last.at >= this.every) {
       if (Math.hypot(x - last.x, y - last.y) >= 1) this.left.unshift(last);
-      this.last = { x, y, at: t };
+      this.last = { x, y, at: t, k };
     }
     const out = this.out;
     while (out.length) this.spare.push(out.pop()!);
-    this.put(x, y, 1);
+    this.put(x, y, k);
     for (let i = 0; i < this.left.length; i++) {
       const s = this.left[i]!;
       // it left the place a sample after it stood there
-      const k = Math.exp(-Math.max(0, t - s.at - this.every) / this.back);
-      if (k < this.least) {
+      const left = Math.exp(-Math.max(0, t - s.at - this.every) / this.back);
+      if (left < this.least) {
         this.left.length = i;
         break;
       }
-      this.put(s.x, s.y, (k - this.least) / (1 - this.least));
+      this.put(s.x, s.y, (s.k * (left - this.least)) / (1 - this.least));
     }
     return out;
   }

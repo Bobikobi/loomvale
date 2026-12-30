@@ -1583,6 +1583,7 @@ export class PaintedMount {
       wave: this.grassWave,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
+      maskSoon: (frame) => this.masks.soon(frame),
     });
   }
 

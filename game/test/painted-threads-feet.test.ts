@@ -352,4 +352,43 @@ describe('the grass behind a walker, by the clock the game steps it with', () =>
     // half a second after the stop only the grass at her feet is bent
     expect(seen[60 + 30]!.bends).toEqual([[last, 1]]);
   });
+
+  it('in the real meadow each foot treads by itself, a lifted one not at all, and their trails share the room', () => {
+    const [w, h] = [20, 24];
+    /** two feet, the left one `up` rows higher */
+    const cell = (up: number): { w: number; h: number; d: Uint8Array } => {
+      const d = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x >= 3 && x < 7 && y < h - up) || (x >= 12 && x < 16)) d[y * w + x] = 1;
+      return { w, h, d };
+    };
+    let shown = cell(0);
+    const player = { x: 50, y: 50, frame: {}, flipX: false, originX: 0.5, displayWidth: w / ART, scaleX: 1 / ART, scaleY: 1 / ART };
+    const host = { wind: () => undefined, realRoot: () => 0, maskSoon: () => shown };
+    const grass = Object.assign(new PaintedThreads(ART, host as never), { x: 0, y: 0, world: { player } }) as unknown as { uniforms(f: unknown, now: number): void; bend: Float32Array };
+    const ask = (now: number, bodies: object[] = []): number[][] => {
+      grass.uniforms({ time: now, figure: { ax: player.x * ART, ay: player.y * ART, hw: 9, h: 50, depth: 0 }, bodies, movers: [], logs: [], flowers: [] }, now);
+      const out: number[][] = [];
+      for (let n = 0; n < grass.bend.length; n += 4) if (grass.bend[n + 2]! > 0) out.push([(grass.bend[n]! - player.x) * ART, (grass.bend[n + 1]! - player.y) * ART, grass.bend[n + 2]!, grass.bend[n + 3]!]);
+      return out;
+    };
+    expect(ask(5000)).toEqual([[-5, 0, 1, 1], [4, 0, 1, 1]]);
+    // the left foot goes up: when it has eased there the grass under it is let go
+    shown = cell(10);
+    let last: number[][] = [];
+    for (let now = 5016; now < 7000; now += 16) last = ask(now);
+    expect(last.filter(([, , k]) => k! > 0.01)).toEqual([[4, 0, 1, 1]]);
+    // she walks with both down among three creatures: neither foot's trail is left out for the other's
+    shown = cell(0);
+    const bodies = [1, 2, 3].map((k) => ({ ax: 900 + k, ay: 0, hw: 9, h: 20, depth: 0 }));
+    for (let now = 7000; now < 9000; now += 16) {
+      player.x += 0.75;
+      last = ask(now, bodies);
+    }
+    const trail = last.filter(([, , k, foot]) => foot && k! < 1);
+    const left = trail.filter((_, i) => i % 2 === 0);
+    expect(last.length).toBeLessThanOrEqual(12);
+    expect(trail.length).toBeGreaterThanOrEqual(4);
+    // a pair is the same step of the two feet, nine art px apart
+    for (const [i, t] of left.entries()) if (trail[2 * i + 1]) expect(trail[2 * i + 1]![0]! - t[0]!).toBeCloseTo(9, 0);
+  });
 });

@@ -77,6 +77,8 @@ const FRONT = { half: 24, down: 15 } as const;
 const MAX_BENDS = 12;
 /** how long a foot takes from its place in one cell of the walk to the next, ms */
 const FOOT_EASE = 50;
+/** the rows (art px) a sole is over the lower one from which a foot begins to leave the grass, and from which it is off it */
+const FOOT_LIFT = [3, 7] as const;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
@@ -120,6 +122,8 @@ export interface ThreadsHost {
   people(): readonly Phaser.GameObjects.GameObject[];
   /** a frame's alpha as a mask */
   mask(frame: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null;
+  /** the same where it costs no read of a picture; undefined until the worker has read it */
+  maskSoon?(frame: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null | undefined;
 }
 
 /** A body in the grass, art px: its foot, half its feet's width, its height, and the depth it is drawn at. */
@@ -525,7 +529,7 @@ export class PaintedThreads {
   private readonly bladeWay = new Float32Array(4);
   private readonly bladePose = new Float32Array(4);
   /** the walker's two feet, art px, and where they are from her sprite's place, eased */
-  private readonly feet = [0, 1].map(() => ({ x: 0, y: 0, dx: 0, dy: 0, on: false }));
+  private readonly feet = [0, 1].map(() => ({ x: 0, y: 0, dx: 0, dy: 0, k: 1, on: false }));
   private readonly steps = [0, 1].map(() => new Trail(0.2, 0.12));
   private readonly soles = new WeakMap<object, ReturnType<typeof solesOf>>();
   /** when it was last asked, ms */
@@ -642,8 +646,9 @@ export class PaintedThreads {
       // a foot of the walker's lays what it treads on; from a creature's body it leans straight away, not only to its left or right: beside it aside, before it toward the eye
       lean = lean
         .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);\n  vec2 lay = vec2(0.0);')
-        .replace('vec2 d = root - b.xy;', 'vec2 d = root - b.xy;\n    if (b.w > 0.0) {\n      vec2 laid = inRotation.y > 0.0 ? b.z * footLay(d * uLand.z, own) : vec2(0.0);\n      if (dot(laid, laid) > dot(lay, lay)) lay = laid;\n      continue;\n    }')
+        .replace('vec2 d = root - b.xy;', 'vec2 d = root - b.xy;\n    if (b.w > 0.0 && inRotation.y > 0.0) {\n      vec2 laid = b.z * footLay(d * uLand.z, own);\n      if (dot(laid, laid) > dot(lay, lay)) lay = laid;\n      continue;\n    }')
         .replace('if (abs(to) > abs(push)) push = to;', 'if (abs(to) > abs(push)) push = to;\n    vec2 away = abs(to) * d / uReach / max(0.2, 1.0 - q);\n    if (dot(away, away) > dot(shove, shove)) shove = away;');
+      // a tuft along a log is as stiff as the meadow's blades of its height
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {\n      tip *= bladeFree(height);');
       swap('if (inVertex == 0.0)', VERT_JOINT);
       const position = 'position = viewMatrix * transformMatrix * position;';
@@ -697,9 +702,11 @@ export class PaintedThreads {
     const { renderer } = sub.manager;
     // the engine's whole path draws four corners a member, by a number of its own
     const engine = sub.run;
+    let draw = renderer.drawInstancedArrays;
+    const six: typeof draw = (c, textures, program, vao, first, _four, instances) => draw.call(renderer, c, textures, program, vao, first, count, instances);
     const full = count === 4 ? engine : function (this: Submitter, context: { camera: object }): void {
-      const draw = renderer.drawInstancedArrays;
-      renderer.drawInstancedArrays = (c, textures, program, vao, first, _four, instances) => draw.call(renderer, c, textures, program, vao, first, count, instances);
+      draw = renderer.drawInstancedArrays;
+      renderer.drawInstancedArrays = six;
       try {
         engine.call(this, context);
       } finally {
@@ -1408,9 +1415,9 @@ export class PaintedThreads {
   }
 
   /** The walker's two feet, art px: where her picture has them, eased from one cell of the walk to the next, so the grass gives way as a foot comes down and not at a jump. */
-  private treads(figure: Body, now: number): readonly { x: number; y: number }[] {
+  private treads(figure: Body, now: number): readonly { x: number; y: number; k: number }[] {
     const p = this.world?.player;
-    const mask = p?.frame && this.host.mask?.(p.frame);
+    const mask = p?.frame && this.host.maskSoon?.(p.frame);
     const ease = 1 - Math.exp(-Math.max(0, now - this.feetAt) / FOOT_EASE);
     this.feetAt = now;
     const soles = mask ? (this.soles.get(mask) ?? this.soles.set(mask, solesOf(mask)).get(mask)!) : undefined;
@@ -1419,14 +1426,24 @@ export class PaintedThreads {
     for (let k = 0; k < 2; k++) {
       const s = soles?.[k];
       const col = s && mask ? (p!.flipX ? mask.w - s.x : s.x) : 0;
-      const x = s ? (p!.x - p!.originX * p!.displayWidth + col * Math.abs(p!.scaleX) - this.x) * this.art : figure.ax;
-      const y = s ? figure.ay - s.up * Math.abs(p!.scaleY) * this.art : figure.ay;
       const f = this.feet[k]!;
+      // a cell the worker has not read yet: the feet stay where they are under her
+      if (!s && f.on) {
+        f.x = atX + f.dx;
+        f.y = atY + f.dy;
+        continue;
+      }
+      const x = s ? (p!.x - p!.originX * p!.displayWidth + col * Math.abs(p!.scaleX) - this.x) * this.art : figure.ax;
+      const up = s ? s.up * Math.abs(p!.scaleY) * this.art : 0;
+      const y = figure.ay - up;
+      // the far foot stands a few rows up; one higher than that is in the air and treads on nothing
+      const treads = 1 - Math.max(0, Math.min(1, (up - FOOT_LIFT[0]) / (FOOT_LIFT[1] - FOOT_LIFT[0])));
       // the ground she covers is not eased, or the feet would trail behind her; only where they are under her
       const dx = x - atX;
       const dy = y - atY;
       f.dx = f.on ? f.dx + (dx - f.dx) * ease : dx;
       f.dy = f.on ? f.dy + (dy - f.dy) * ease : dy;
+      f.k = f.on ? f.k + (treads - f.k) * ease : treads;
       f.on = true;
       f.x = atX + f.dx;
       f.y = atY + f.dy;
@@ -1449,9 +1466,16 @@ export class PaintedThreads {
       // her feet first, then the creatures, then the places her feet have just left: what finds no room is the least of them
       const feet = frame.figure ? this.treads(frame.figure, now) : undefined;
       if (!feet) for (const f of this.feet) f.on = false;
-      if (feet) for (const f of feet) put(f.x, f.y, 1, 1);
+      if (feet) for (const f of feet) put(f.x, f.y, f.k, 1);
       for (const b of frame.bodies) put(b.ax, b.ay, 1);
-      if (feet) for (let k = 0; k < 2; k++) for (const [i, s] of this.steps[k]!.step(feet[k]!.x, feet[k]!.y, now / 1000).entries()) if (i) put(s.x, s.y, s.k, 1);
+      if (feet) {
+        const a = this.steps[0]!.step(feet[0]!.x, feet[0]!.y, now / 1000, feet[0]!.k);
+        const b = this.steps[1]!.step(feet[1]!.x, feet[1]!.y, now / 1000, feet[1]!.k);
+        for (let i = 1; i < Math.max(a.length, b.length); i++) {
+          if (i < a.length) put(a[i]!.x, a[i]!.y, a[i]!.k, 1);
+          if (i < b.length) put(b[i]!.x, b[i]!.y, b[i]!.k, 1);
+        }
+      }
       return;
     }
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
