@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.72.0';
+export const KERNEL_VERSION = '0.73.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -234,6 +234,14 @@ export interface OwnFire extends FireState {
   log: number;
 }
 
+/** Logs laid by hand on a tile, the last one laid at the end (DECISIONS.md, 2026-12-30). It is no fire: it keeps nothing safe and nothing burns. */
+export interface LogPile {
+  at: [number, number];
+  logs: string[];
+  /** how many of them were found on a walk that has not come home (G33) */
+  finds?: number;
+}
+
 export interface ExpeditionState {
   climax: boolean;
   /** Tick of the first action or report inside the place on this visit. */
@@ -356,6 +364,8 @@ export interface Player {
   huntStock?: { bag: HuntStock; ground: Record<string, HuntStock> };
   /** the fire the player kindled outside the town, if any; one stands at a time (null in saves from before kernel 0.12) */
   own: OwnFire | null;
+  /** the logs laid for a fire and not lit yet (kernel 0.73); one pile at a time, absent with none */
+  pile?: LogPile;
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
   expeditions: Record<string, ExpeditionState>;
   /** falls so far: the draw counter of the tile they wake on (rule R4) */
