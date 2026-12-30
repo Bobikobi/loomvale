@@ -62,6 +62,39 @@ function ease(t: number): number {
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 }
 
+/**
+ * The everyday wind: broad soft fronts pass over the land, each long across the wind, and between them all but nothing stirs. Lengths are figure heights: `apart` from one front to the next along
+ * the wind, `bow` how far a front's line bends over `span` of its length. `rise` and `fall` are the shares of `apart` its leading and trailing edge take, `still` the share that rests between two;
+ * each front stands somewhere in that rest of its own, so no two gaps are alike and nothing swings to a beat. `rest` and `full` are the bend between fronts and at the height of one.
+ * The fronts lie across one of `sides` fixed bearings, the first at `slant`: a line that turned with the wind would sweep over far ground at every degree. Where the weather blows between two
+ * of them, in the middle `turn` of the way, one set fades into the other. From an everyday wind's lean to a storm's (`gale`) they give way to the gusts below.
+ */
+export const WIND_FRONTS = { apart: 7.5, bow: 0.6, span: 5, slant: 0.24, sides: 8, turn: 0.24, rise: 0.24, fall: 0.46, still: 0.26, rest: 0.04, full: 0.72, gale: [1.1, 1.7] } as const;
+
+/** The gusts' share of a wind that leans things this far: 0 while fronts alone pass, 1 in a gale. */
+export function galeShare(lean: number): number {
+  const [from, to] = WIND_FRONTS.gale;
+  return ease((lean - from) / (to - from));
+}
+
+/** How far a front of one bearing is over a place on the drifting ground: 0 between two, 1 at the height of one. */
+function frontOver(x: number, y: number, side: number, c: number, s: number): number {
+  const f = WIND_FRONTS;
+  const at = (x * c + y * s + f.bow * Math.sin((y * c - x * s) / f.span)) / f.apart;
+  const n = Math.floor(at);
+  return frontShape(at - n + frontPlace(n, side));
+}
+
+/** how far into its rest the front numbered `n` stands */
+function frontPlace(n: number, side: number): number {
+  return WIND_FRONTS.still * hash(Math.imul(n, 73856093) ^ Math.imul(side + 1, 19349663));
+}
+
+function frontShape(p: number): number {
+  const f = WIND_FRONTS;
+  return p <= f.still || p >= 1 ? 0 : ease((p - f.still) / f.fall) * (1 - ease((p - 1 + f.rise) / f.rise));
+}
+
 function heading(time: number, direction: number, wander: number): number {
   return direction + (Math.PI / 180) * wander * (.65 * Math.sin(TAU * time / 19 + 3) + .35 * Math.sin(TAU * time / 7.7 + 6.3));
 }
@@ -105,6 +138,16 @@ export class WindField implements WindReader {
   private c = 1;
   private s = 0;
   private revision = -1;
+  /** the gusts' share of the wind now, and the two bearings the fronts stand across, with the second's share */
+  private gale = 0;
+  private side = 0;
+  private c0 = 1;
+  private s0 = 0;
+  private c1 = 1;
+  private s1 = 0;
+  private turned = 0;
+  /** the fronts' bend at the grid's points */
+  private readonly bends = new Float32Array(WIND_TEXTURE_SIDE ** 2);
 
   get active(): boolean { return this.weather.strength > 0; }
 
@@ -140,6 +183,25 @@ export class WindField implements WindReader {
     const way = heading(time, weather.direction, this.tuning.wander);
     this.c = Math.cos(way);
     this.s = Math.sin(way);
+    this.gale = galeShare(this.tuning.lean);
+    const f = WIND_FRONTS, step = TAU / f.sides;
+    const at = (weather.direction - f.slant) / step, low = Math.floor(at);
+    this.side = ((low % f.sides) + f.sides) % f.sides;
+    this.turned = ease((at - low - .5) / f.turn + .5);
+    const a = f.slant + this.side * step;
+    this.c0 = Math.cos(a);
+    this.s0 = Math.sin(a);
+    this.c1 = Math.cos(a + step);
+    this.s1 = Math.sin(a + step);
+  }
+
+  /** The bend the everyday wind's fronts ask for at a place, figure heights on the ground. */
+  private front(x: number, y: number): number {
+    const f = WIND_FRONTS, t = this.turned;
+    const ax = x - this.dx, ay = y - this.dy;
+    const over = (t < 1 ? (1 - t) * frontOver(ax, ay, this.side, this.c0, this.s0) : 0)
+      + (t > 0 ? t * frontOver(ax, ay, (this.side + 1) % f.sides, this.c1, this.s1) : 0);
+    return Math.min(1, this.tuning.lean) * (f.rest + (f.full - f.rest) * over);
   }
 
   private slotWeather(i: number, source: WindWeatherAt): WindWeather {
@@ -201,8 +263,38 @@ export class WindField implements WindReader {
     return list;
   }
 
-  /** Finishes the patch average with three swells advected over fixed ground coordinates. */
-  private finish(sx: number, sy: number, total: number, out: WindSample, s1: number, s2: number, s3: number): WindSample {
+  /** `front` over the whole lattice, into `bends`: a sine carried along each row, and a front's own place worked out where a row enters it. */
+  private layFronts(width: number, height: number, x0: number, y0: number, dx: number, dy: number): void {
+    const f = WIND_FRONTS, bends = this.bends;
+    bends.fill(0, 0, width * height);
+    for (let k = 0; k < 2; k++) {
+      const share = k ? this.turned : 1 - this.turned;
+      if (!share) continue;
+      const side = (this.side + k) % f.sides, c = k ? this.c1 : this.c0, s = k ? this.s1 : this.s0;
+      const step = c * dx, turn = -s * dx / f.span, ds = Math.sin(turn), dc = Math.cos(turn);
+      for (let row = 0, j = 0; row < height; row++) {
+        const ax = x0 - this.dx, ay = y0 + row * dy - this.dy;
+        const angle = (ay * c - ax * s) / f.span;
+        let along = ax * c + ay * s, sn = Math.sin(angle), cs = Math.cos(angle), was = NaN, own = 0;
+        for (let col = 0; col < width; col++, j++, along += step) {
+          const at = (along + f.bow * sn) / f.apart, n = Math.floor(at);
+          if (n !== was) {
+            was = n;
+            own = frontPlace(n, side);
+          }
+          bends[j] = bends[j]! + share * frontShape(at - n + own);
+          const next = sn * dc + cs * ds;
+          cs = cs * dc - sn * ds;
+          sn = next;
+        }
+      }
+    }
+    const most = Math.min(1, this.tuning.lean), low = most * f.rest, more = most * (f.full - f.rest);
+    for (let j = 0; j < width * height; j++) bends[j] = low + more * bends[j]!;
+  }
+
+  /** Finishes the patch average with three swells advected over fixed ground coordinates, and lays the everyday wind's fronts (`front`, their bend here) under it by the gusts' share. */
+  private finish(front: number, sx: number, sy: number, total: number, out: WindSample, s1: number, s2: number, s3: number): WindSample {
     const w = this.tuning;
     const div = Math.max(1, total);
     let vx = sx / div, vy = sy / div;
@@ -212,8 +304,9 @@ export class WindField implements WindReader {
       vx += hold * (this.c - this.s * turn);
       vy += hold * (this.s + this.c * turn);
     }
-    out.x = vx * w.lean;
-    out.y = vy * w.lean;
+    const gusts = w.lean * this.gale, fronts = front * (1 - this.gale);
+    out.x = vx * gusts + this.c * fronts;
+    out.y = vy * gusts + this.s * fronts;
     out.strength = Math.sqrt(out.x * out.x + out.y * out.y);
     return out;
   }
@@ -224,6 +317,8 @@ export class WindField implements WindReader {
       return out;
     }
     const x = artX / FIGURE_ART, y = artY / (FIGURE_ART * WIND_DEPTH);
+    const front = this.gale < 1 ? this.front(x, y) : 0;
+    if (!this.gale) return this.finish(front, 0, 0, 0, out, 0, 0, 0);
     const list = this.view.slot === Math.floor(this.time / SLOT) && x >= this.view.x0 && y >= this.view.y0 && x <= this.view.x1 && y <= this.view.y1
       ? this.view : this.prepare(this.point, x, y, x, y);
     let sx = 0, sy = 0, total = 0;
@@ -245,17 +340,27 @@ export class WindField implements WindReader {
       total += weight * pulse;
     }
     const ax = x - this.dx, ay = y - this.dy;
-    return this.finish(sx, sy, total, out,
+    return this.finish(front, sx, sy, total, out,
       this.tuning.press ? Math.sin(TAU * (ax + .22 * ay) / 6.1 + 1.3 * Math.sin(ay / 1.7)) : 0,
       this.tuning.press ? Math.sin(TAU * (ax - .35 * ay) / 3.7 + 1.1 * Math.sin(ay / 2.6)) : 0,
       this.tuning.press ? Math.sin(TAU * (ax + .7 * ay) / 10.7 + .8 * Math.sin(ay / 3.9)) : 0);
-
   }
 
   /** Rasterise each live patch only over the part of the lattice its pulse can reach. */
   fill(grid: WindGrid): void {
     const { width, height, xs, ys, weights, left, top } = grid;
     const n = width * height;
+    const out = grid.scratch;
+    const x0 = left / FIGURE_ART, y0 = top / (FIGURE_ART * WIND_DEPTH);
+    const dx = WIND_STEP_X / FIGURE_ART, dy = WIND_STEP_Y / (FIGURE_ART * WIND_DEPTH);
+    if (this.active && !this.gale) {
+      this.layFronts(width, height, x0, y0, dx, dy);
+      for (let j = 0; j < n; j++) {
+        this.finish(this.bends[j]!, 0, 0, 0, out, 0, 0, 0);
+        grid.pack(j, out.x, out.y, out.strength);
+      }
+      return;
+    }
     xs.fill(0, 0, n);
     ys.fill(0, 0, n);
     weights.fill(0, 0, n);
@@ -263,8 +368,6 @@ export class WindField implements WindReader {
       grid.packCalm(n);
       return;
     }
-    const x0 = left / FIGURE_ART, y0 = top / (FIGURE_ART * WIND_DEPTH);
-    const dx = WIND_STEP_X / FIGURE_ART, dy = WIND_STEP_Y / (FIGURE_ART * WIND_DEPTH);
     const list = this.prepare(this.view, x0, y0, x0 + (width - 1) * dx, y0 + (height - 1) * dy);
     for (let i = 0; i < list.count; i++) {
       const g = list.items[i]!;
@@ -300,15 +403,8 @@ export class WindField implements WindReader {
         }
       }
     }
-    const out = grid.scratch;
-    const press = this.tuning.press > 0;
-    if (!press) {
-      for (let j = 0; j < n; j++) {
-        this.finish(xs[j]!, ys[j]!, weights[j]!, out, 0, 0, 0);
-        grid.pack(j, out.x, out.y, out.strength);
-      }
-      return;
-    }
+    const fronts = this.gale < 1;
+    if (fronts) this.layFronts(width, height, x0, y0, dx, dy);
     const k1 = TAU / 6.1, k2 = TAU / 3.7, k3 = TAU / 10.7;
     const dc1 = Math.cos(k1 * dx), dc2 = Math.cos(k2 * dx), dc3 = Math.cos(k3 * dx);
     const ds1 = Math.sin(k1 * dx), ds2 = Math.sin(k2 * dx), ds3 = Math.sin(k3 * dx);
@@ -321,7 +417,7 @@ export class WindField implements WindReader {
       let s1 = Math.sin(r1), s2 = Math.sin(r2), s3 = Math.sin(r3);
       let c1 = Math.cos(r1), c2 = Math.cos(r2), c3 = Math.cos(r3);
       for (let col = 0; col < width; col++, j++) {
-        this.finish(xs[j]!, ys[j]!, weights[j]!, out, s1, s2, s3);
+        this.finish(fronts ? this.bends[j]! : 0, xs[j]!, ys[j]!, weights[j]!, out, s1, s2, s3);
         grid.pack(j, out.x, out.y, out.strength);
         const next1 = s1 * dc1 + c1 * ds1, next2 = s2 * dc2 + c2 * ds2, next3 = s3 * dc3 + c3 * ds3;
         c1 = c1 * dc1 - s1 * ds1;
