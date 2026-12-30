@@ -3079,7 +3079,6 @@ export class WorldScene extends Phaser.Scene {
     // every tier keeps the emitters to the camera's view; the counts are the preset's (ambient.ts), a still valley's two included
     const amb = ambientOf(RICH);
     const area = this.viewRect;
-    const moteRate = amb.level === 'full' ? { every: 400, cap: 14 } : amb.level === 'lite' ? { every: 600, cap: 8 } : { every: 3600, cap: 2 };
     this.motes = app.painted ? undefined : this.add
       .particles(0, 0, 'fx-mote', {
         emitZone: { type: 'random', source: area, quantity: 1 },
@@ -3087,8 +3086,8 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -3, max: 3 },
         speedY: { min: -6, max: -2 },
         alpha: { values: [0, 0.65, 0] },
-        frequency: moteRate.every,
-        maxAliveParticles: moteRate.cap,
+        frequency: amb.motes.every,
+        maxAliveParticles: amb.motes.cap,
       })
       .setDepth(DEPTH.motes);
     this.flies = this.add
@@ -3143,7 +3142,7 @@ export class WorldScene extends Phaser.Scene {
     if (!RICH.light) return;
     // only the classic land draws motes along the sun's line
     if (!app.painted && RICH.motion) {
-      const rate = RICH.motionFull ? { every: 260, cap: 14 } : { every: 400, cap: 8 };
+      const rate = ambientOf(RICH).dust;
       const line = new Phaser.Geom.Line(0, 0, 1, 1);
       const dust = this.add
         .particles(0, 0, 'fx-mote', {

@@ -204,7 +204,7 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(shown(leaves).length).toBeGreaterThan(0);
   });
 
-  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
+  test('a butterfly rests in the rain (none is born past half the rain, as fireflies), a leaf falls on', () => {
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
     expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);

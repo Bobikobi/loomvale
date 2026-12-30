@@ -6032,7 +6032,7 @@ export class PaintedMount {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
+    // a room or a held air steps no rain, so its last share must not keep the fireflies and butterflies at rest
     const wet = w.room ? 0 : Math.max(this.rain?.heard ?? 0, w.weatherHush ?? 0);
     const falls = w.room ? 0 : (this.rain?.heard ?? 0);
     const sources = w.airSources(this.airSources);
