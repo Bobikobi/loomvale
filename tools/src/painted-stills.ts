@@ -65,6 +65,11 @@ export const FADES_LEFT = `window.__fades.filter((t) => t.isPlaying()).length`;
  * catch it at two moments. Only the drawn value is written, from what the beat itself began at: the beat goes on from where it was. One that has not begun yet is still at that value.
  */
 export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (!d.isPendingRender() && !d.isDelayed() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
+/**
+ * Every open flame drawn anew, for the wood, the wind and the rain it stands in now, and how many there are. The held clock holds a flame's picture and its easing too, so it kept the one it was given before its fire
+ * had grown into the scene: one log and four came out alike.
+ */
+export const FLAMES_AGAIN = `(() => { const w = window.__game.world; let n = 0; for (const f of [...w.fires.values(), ...w.ringFires.values()]) { const o = f.wild?.picture?.outline; if (!o) continue; o.beat = o.lastTime = -Infinity; n++; } return n; })()`;
 /** The page's own zoom did not come back. */
 const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
@@ -361,6 +366,7 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   if (s.inside) return takeInside(page, s, s.inside, before);
   const pieces = await settle(page, s, before);
+  if ((await page.eval<number>(FLAMES_AGAIN)) > 0) await frames(page, 2, before);
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
