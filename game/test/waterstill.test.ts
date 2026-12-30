@@ -340,3 +340,27 @@ describe('the outline at the waterline', () => {
     expect(STILL_FS).toContain('(-3.0 * t * t * t + 3.0 * t * t + 3.0 * t + 1.0) / 6.0');
   });
 });
+
+test('the dashes and the ripples on still water move by whole rows, so a wind that blows across them does not make them flicker', () => {
+  // the rows are picked by a hash: a row number that carries a fraction of the drift is another number every frame
+  const fract = (v: number) => v - Math.floor(v);
+  const hash = (x: number, y: number) => {
+    const p = [fract(x * 0.1031), fract(y * 0.1031), fract(x * 0.1031)] as const;
+    const d = p[0] * (p[1] + 33.33) + p[1] * (p[2] + 33.33) + p[2] * (p[0] + 33.33);
+    return fract((p[0] + d + p[1] + d) * (p[2] + d));
+  };
+  const turned = (row: (y: number, drift: number) => number) => {
+    let n = 0;
+    for (let y = 0; y < 200; y++) for (let f = 1; f < 60; f++) {
+      const before = row(y, (f - 1) * 0.01), now = row(y, f * 0.01); // under one row of drift in all
+      if (hash(before, 41.3) < 0.15 !== hash(now, 41.3) < 0.15) n++;
+    }
+    return n;
+  };
+  expect(turned((y, drift) => y - drift)).toBeGreaterThan(1000); // what flickered
+  const body = /vec2 carried\(vec2 a, vec2 d\) \{ return vec2\(a\.x - d\.x, (.+)\); \}/.exec(STILL_FS)?.[1];
+  expect(body).toBe('a.y - floor(d.y)');
+  expect(turned((y, drift) => y - Math.floor(drift))).toBe(0);
+  expect(STILL_FS).toMatch(/vec2 dq = carried\(a, drift \* /);
+  expect(STILL_FS).toMatch(/ripple\(carried\(a, drift \* /);
+});

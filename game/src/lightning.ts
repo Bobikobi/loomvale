@@ -67,6 +67,12 @@ export function flashAt(
   return stroke.lift * pulse * peak * (sheltered ? SHELTERED_STORM_LEVEL : 1);
 }
 
+/** The flash folded into the hour's flat tint where no grade pass draws it: the tint's cover, and how far its colour goes to white. */
+export function flashOnTint(shade: number, flash: number): { alpha: number; white: number } {
+  const alpha = shade * (1 - flash) + flash;
+  return { alpha, white: alpha > 0 ? flash / alpha : 0 };
+}
+
 interface ActiveStrike {
   strike: ThunderStrike;
   strokes: Stroke[];

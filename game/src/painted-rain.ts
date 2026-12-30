@@ -333,7 +333,8 @@ export class PaintedRain {
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const shade = rainDark(night, storm);
     // the storm eases all the time: its tints are worked out again only at a fine step of it, or of the dusk
-    const [nightStep, stormStep] = [Math.round(night * TINT_FINE), Math.round(Math.max(0, Math.min(1, storm)) * TINT_FINE)];
+    const nightStep = Math.round(night * TINT_FINE);
+    const stormStep = Math.round(Math.max(0, Math.min(1, storm)) * TINT_FINE);
     const tinted = nightStep * (TINT_FINE + 1) + stormStep;
     if (tinted !== this.tintedFor) {
       this.tintedFor = tinted;

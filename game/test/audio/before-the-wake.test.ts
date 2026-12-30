@@ -91,4 +91,12 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
   expect(asked).toContain('sounds/fire-synced.wav');
   expect(asked.some((file) => file.startsWith('sounds/rain-'))).toBe(true);
   expect(asked.some((file) => file.startsWith('sounds/thunder-'))).toBe(true);
+
+  // on the painted land the wind's bed takes the gust at her place and the day's own strength, two numbers (beds.ts windBedOf)
+  const weather = vi.spyOn(sound, 'weather');
+  app.painted = new Proxy({ gustAtPlayer: () => 0.8, hold: new Set() }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : stub) }) as unknown as typeof app.painted;
+  own.air = { now: { charge: 1, cloud: 1, rain: 1 }, windStrength: 2.5 };
+  frames();
+  expect(weather).toHaveBeenLastCalledWith(expect.anything(), 0.8, false, expect.anything(), 2.5);
+  weather.mockRestore();
 });
