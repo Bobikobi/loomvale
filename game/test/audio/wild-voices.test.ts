@@ -89,7 +89,7 @@ describe('the drawn animals', () => {
     const calls = new WildCalls(() => 0);
     const near = KINDS.map((kind) => animal(kind, 2));
     const weather = new NightHush();
-    const far = { distance: Infinity, dx: 0 };
+    const far = { distance: Infinity, pan: 0 };
     const hear = (now: number, rain = 0, hush = 0, fled: HeardAnimal[] = []) => {
       const rest = weather.look({
         seed: 0, tick: now * 1000, minute: 420, sunrise: SUNRISE, cover: 0, at: HER,

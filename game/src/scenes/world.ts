@@ -17,6 +17,7 @@ import {
   type FightOutcome,
   FULL_POWER,
   type GameEvent,
+  type Tile as KernelTile,
   type Hazard,
   type Slot,
   appearSlots,
@@ -9041,7 +9042,7 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private thrownSurface(s: GameSession, stop: Tile, touch: Tile): ImpactSurface | undefined {
+  private thrownSurface(s: GameSession, stop: KernelTile, touch: KernelTile): ImpactSurface | undefined {
     const [x, y] = stop;
     const ground = this.b.map.legend[this.b.map.ground[y]?.[x] ?? ''];
     if (!ground) return;
