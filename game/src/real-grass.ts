@@ -1,5 +1,5 @@
-/** The opt-in meadow's recipe, shared by the worker and the browserless proof. */
-export const realGrassIn = (search: string): boolean => new URLSearchParams(search).get('grass') === 'real';
+/** The meadow's recipe, shared by the page and the grass's worker. Every page grows it; `?grass=old` shows the grass before it, for a comparison. */
+export const realGrassIn = (search: string): boolean => new URLSearchParams(search).get('grass') !== 'old';
 
 export const REAL_SLOT = 1280;
 export const REAL_SPAN = 6;

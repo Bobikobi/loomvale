@@ -1346,6 +1346,7 @@ export class PaintedMount {
   private bladesLoad?: BladesLoad;
   /** the wave of wind one can see over the meadow (grass-trial.ts, a trial): absent unless the address asks */
   grassWave?: GrassTrial['wave'];
+  /** the meadow of real blades over plain ground (real-grass.ts): every page's, but for `?grass=old` */
   realGrass = false;
   private readonly grassPatches = new Map<string, Promise<Blob>>();
   private blades?: PaintedBlades;
@@ -4196,6 +4197,7 @@ export class PaintedMount {
     return `real-grass/valley-v1/${kind}-${unit.ux}-${unit.uy}.${kind === 'ground' ? 'webp' : 'png'}`;
   }
 
+  /** A ground unit's picture with the painted strokes of grass gone from under the blades: the patch of plain earth-green laid over it; for the relief, flat where the patch lies. */
   private async plainGround(b: Blob | HTMLImageElement, unit: StreamUnitMeta, normal: boolean): Promise<HTMLCanvasElement> {
     const file = this.realGrassFile(unit, 'ground');
     let source = this.grassPatches.get(file);
@@ -4235,7 +4237,14 @@ export class PaintedMount {
   private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
     const { cutsLoad, tiles } = this;
     const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
-    if (this.realGrass && (layer.name === 'ground' || layer.name === 'ground-n')) return pair(await this.plainGround(b, unit, layer.name === 'ground-n'));
+    if (this.realGrass && (layer.name === 'ground' || layer.name === 'ground-n')) {
+      // a patch that does not load leaves the ground as it was painted, never a hole in the land
+      const plain = await this.plainGround(b, unit, layer.name === 'ground-n').catch((e: unknown) => {
+        console.warn(`painted: the plain ground of ${unit.ux},${unit.uy} did not load (${String(e)})`);
+        return b;
+      });
+      return pair(plain);
+    }
     const relief = layer.name === 'objects-n';
     if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return pair(b);
     this.plated ??= platedUnits(cutsLoad, this.scene.objects, tiles.pieces);

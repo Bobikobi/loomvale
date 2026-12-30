@@ -5,11 +5,11 @@ import { realChunk } from '../src/painted-grass-edge';
 import { paintedQuery } from '../src/trial';
 
 describe('real meadow', () => {
-  it('selects the real meadow only with its explicit switch', () => {
-    for (const search of ['', '?grass', '?grass=1', '?grass=REAL', '?deepgrass=all']) {
-      expect(realGrassIn(search)).toBe(false);
+  it('grows on every page but the one that asks for the old grass', () => {
+    for (const search of ['', '?grass', '?grass=1', '?grass=real', '?deepgrass=all']) {
+      expect(realGrassIn(paintedQuery(search))).toBe(true);
     }
-    expect(realGrassIn(paintedQuery('?grass=real'))).toBe(true);
+    expect(realGrassIn(paintedQuery('?grass=old'))).toBe(false);
   });
 
   it('keeps the approved height and density limits', () => {
