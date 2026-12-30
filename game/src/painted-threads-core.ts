@@ -112,6 +112,24 @@ export function tuftOver(t: Seed, hits: (x0: number, y0: number, x1: number, y1:
   return (real?.roots ?? SINGLE_ROOT).some((d) => hits(t.x + d, t.y, t.x + d + 1, t.y + 1)) || px.some(({ d, r }) => hits(t.x + d, t.y - r, t.x + d + 1, t.y - r + 1, true));
 }
 
+/** A tuft's own px round its root: the columns and the rows up that `tuftOver` asks of, kept by its shape. */
+const tuftReach = new WeakMap<object, { x0: number; x1: number; up: number }>();
+function reachOf(shape: { px: readonly Px[]; real?: { roots: readonly number[] } }): { x0: number; x1: number; up: number } {
+  let r = tuftReach.get(shape);
+  if (!r) {
+    const cols = [0, ...(shape.real?.roots ?? SINGLE_ROOT), ...shape.px.map((q) => q.d)];
+    r = { x0: Math.min(...cols), x1: Math.max(...cols), up: Math.max(0, ...shape.px.map((q) => q.r)) };
+    tuftReach.set(shape, r);
+  }
+  return r;
+}
+
+/** Whether a tuft's own px can come within `pad` art px of a thing's box: where they cannot, `tuftOver` says no, and is not asked. */
+export function tuftNear(t: Seed, box: { x: number; y: number; w: number; h: number }, pad: number): boolean {
+  const r = reachOf(shapes().list[t.shape]!);
+  return t.x + r.x1 + 1 > box.x - pad && t.x + r.x0 < box.x + box.w + pad && t.y + 1 > box.y - pad && t.y - r.up < box.y + box.h + pad;
+}
+
 /** A thread's columns by row, to `bend` px at the tip: a straight thread rises and then curves (`power` 2), a soft blade curves along its whole length (`SOFT_POWER`). */
 export function offsets(h: number, bend: number, power = 2): number[] {
   const out = new Array<number>(h);
@@ -663,6 +681,23 @@ export function stabLayers<T extends Window>(items: readonly T[], eps = 1e-4): {
     out.push({ depth: 0, items: [q] });
   }
   close();
+  return out;
+}
+
+/**
+ * Which sheet each group of front threads is written into: the largest group chooses first, and takes the smallest free sheet that holds it (its own place's when that is as small).
+ * By place alone, a large group that moved one place along had a sheet made for it, 4 to 7 ms, beside the one it had left. -1 where no free sheet is large enough.
+ */
+export function pickSheets(sizes: readonly number[], needs: readonly number[]): number[] {
+  const free = new Set(sizes.keys());
+  const out = needs.map(() => -1);
+  for (const n of [...needs.keys()].sort((a, b) => needs[b]! - needs[a]! || a - b)) {
+    let best = -1;
+    for (const k of free) if (sizes[k]! >= needs[n]! && (best < 0 || sizes[k]! < sizes[best]! || (sizes[k] === sizes[best] && k === n))) best = k;
+    if (best < 0) continue;
+    free.delete(best);
+    out[n] = best;
+  }
   return out;
 }
 

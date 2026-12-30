@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
-import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
+import { CHUNK, TUFT_COVER, setRealGrass, shapes, pickSheets, spanOf, tuftNear, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
@@ -107,6 +107,38 @@ describe('real meadow', () => {
       const boxed = all.filter((t) => { const [l, r] = spanOf(t.shape); return !hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1); });
       expect(roots(boxed, ring)).toBeLessThan(0.3 * roots(all, ring));
       expect(roots(stay, ring)).toBeGreaterThan(0.65 * roots(all, ring));
+    } finally {
+      setRealGrass(false);
+    }
+  });
+
+  it('keeps a sheet for a large group of front threads when the group moves along the list', () => {
+    // the camp walk: one group of 845 stood at place 7, then 8, then 9
+    expect(pickSheets([256, 256, 1024, 256], [3, 1, 6, 845])).toEqual([1, 3, 0, 2]);
+    expect(pickSheets([256, 1024, 256], [5, 845, 9])).toEqual([0, 1, 2]);
+    // none large enough is left: one has to be made
+    expect(pickSheets([256, 1024], [900, 845, 2])).toEqual([1, -1, 0]);
+    expect(pickSheets([], [4])).toEqual([-1]);
+  });
+
+  it('passes over only the tufts that could not stand over a thing anyway', () => {
+    setRealGrass(true);
+    try {
+      let over = 0;
+      let passed = 0;
+      const reals = shapes().list.map((s, k) => [s, k] as const).filter(([s]) => s.real);
+      for (const press of [0, 3]) for (const [s, shape] of reals) for (let y = -8; y <= 60; y += 3) for (let x = -40; x <= 60; x += 3) {
+        const box = { x: 0, y: 0, w: 17, h: 23 };
+        const hits = (x0: number, y0: number, x1: number, y1: number): boolean => x1 + press > box.x && x0 - press < box.x + box.w && y1 + press > box.y && y0 - press < box.y + box.h;
+        const t = { x, y, shape, h: s.dx.length };
+        const near = tuftNear(t as Parameters<typeof tuftNear>[0], box, press + 1);
+        if (tuftOver(t as Parameters<typeof tuftOver>[0], hits)) {
+          over++;
+          if (!near) throw new Error(`a tuft of shape ${shape} at ${x},${y} stands over the thing and was passed over`);
+        } else if (!near) passed++;
+      }
+      expect(over).toBeGreaterThan(100);
+      expect(passed).toBeGreaterThan(100);
     } finally {
       setRealGrass(false);
     }

@@ -37,6 +37,7 @@ import {
   overHeld,
   toolCuts,
   type ToolBox,
+  pickSheets,
   stabLayers,
   threadEdge,
   tints,
@@ -46,6 +47,7 @@ import {
   type Patch,
   type Seed,
   TUFT_COVER,
+  tuftNear,
   tuftOver,
   type Thread,
   type Window,
@@ -222,6 +224,8 @@ interface Static {
   foot?: Map<number, number>;
   /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
   skirt?: boolean;
+  /** how far past its box `hits` can say yes, art px; none where it has no mask, and `hits` says yes everywhere */
+  pad?: number;
   /** whether any of the sprite's px lie in a rectangle of art px; `upper`: of its px over what a tuft before it may cover */
   hits(x0: number, y0: number, x1: number, y1: number, upper?: boolean): boolean;
 }
@@ -438,7 +442,7 @@ export class PaintedThreads {
   private rows = 0;
   private ground?: Sheet;
   private front?: Sheet;
-  private readonly pieces: Sheet[] = [];
+  private pieces: Sheet[] = [];
   /** chunks not in a slot: made ahead of the view, or pushed out of their slot and kept for the walk back (the oldest go first) */
   private readonly made = new Map<string, Chunk>();
   private job?: Job;
@@ -584,8 +588,9 @@ export class PaintedThreads {
     const layer = world.add.spriteGPULayer(threadKey(real), size);
     const raw = layer as unknown as Raw;
     if (raw.getDataByteSize() !== WORDS * 4) throw new Error(`threads: a layer's member is ${raw.getDataByteSize()} bytes`);
-    const hidden = { x: 0, y: 0, scaleX: 0, scaleY: 0, alpha: 0 };
-    for (let i = 0; i < size; i++) layer.addMember(hidden);
+    // a new buffer is all zeros, which is what `write` puts for an empty member: `addMember` a thousand times over took 4 to 7 ms of one frame
+    layer.memberCount = size;
+    layer.setAllSegmentsNeedUpdate();
     layer.setLighting(true).setDepth(depth);
     world.noCast.add(layer);
     const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL), frames: shapes().list.map((_, k) => raw.frameDataIndices[restName(k)]!), filled: size };
@@ -836,7 +841,7 @@ export class PaintedThreads {
     for (let k = lo; k < threads.length && threads[k]!.y - topH() < s.y + s.h; k++) {
       const t = threads[k]!;
       const [l, r] = spanOf(t.shape);
-      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && (shapes().list[t.shape]!.real ? tuftOver(t, s.hits) : s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1))) out.push(k);
+      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && (shapes().list[t.shape]!.real ? (s.pad === undefined || tuftNear(t, s, s.pad)) && tuftOver(t, s.hits) : s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1))) out.push(k);
     }
     return out;
   }
@@ -978,7 +983,7 @@ export class PaintedThreads {
           }
           return false;
         };
-    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), hits };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), ...(m ? { pad: press + 1 } : {}), hits };
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
@@ -1122,12 +1127,18 @@ export class PaintedThreads {
     for (const p of under) p.ub = this.held!.depth - HELD_STEP;
     const groups = stabLayers(items, EPS);
     under.forEach((p, k) => (p.ub = ubs[k]!));
+    const picked = pickSheets(this.pieces.map((s) => s.size), groups.map((g) => g.items.length));
+    const taken = new Set(picked);
+    // the sheets nobody took, the smallest first: a sheet that must be made takes the place of one
+    const spare = this.pieces.filter((_, k) => !taken.has(k)).sort((a, b) => a.size - b.size);
+    const had = this.pieces;
+    this.pieces = picked.map((k) => had[k]!);
     for (let n = 0; n < groups.length; n++) {
       const g = groups[n]!;
       g.items.sort((a, b) => a.t.y - b.t.y);
       let s = this.pieces[n];
-      if (!s || s.size < g.items.length) {
-        this.discard(s);
+      if (!s) {
+        this.discard(spare.shift());
         s = this.pieces[n] = this.sheet(Math.ceil(g.items.length / 256) * 256, g.depth);
       }
       for (let k = 0, to = Math.max(g.items.length, s.filled); k < to; k++) this.write(s, k, g.items[k]?.t, g.items[k]?.tint);
@@ -1152,6 +1163,7 @@ export class PaintedThreads {
       s.reach[3] = y1;
       s.layer.setDepth(g.depth);
     }
+    this.pieces.push(...spare);
     for (let n = groups.length; n < this.pieces.length; n++) this.pieces[n]!.layer.setVisible(false);
     this.used = groups.length;
   }
