@@ -1,4 +1,3 @@
-import { SQUASH } from './ring';
 import { galeShare, WIND_FRONTS } from './wind-field';
 
 /** The meadow's recipe, shared by the page and the grass's worker. Every page grows it; `?grass=old` shows the grass before it, for a comparison. */
@@ -76,32 +75,22 @@ export function realShare(strong: number, lean: number, own: number): number {
 }
 
 /**
- * The ring round the walker's feet, art px (she is 50 tall): blades within `near` of them reach no higher than `low` over her feet's row, the middle of her shin (one rooted before her may be taller
- * by as much as it stands lower), and come back to their own height by `far`. Before her the ring's depth is squashed as the ground's is; behind her, where a blade hides nothing of her, it is
- * `behind` times shallower than wide. Tall blades stand far apart, so a blade made lower is made wider, up to `wide` times, and still covers the ground between them. What a blade loses in height it
- * leans out from her legs, `out` art px for each it is lower and whole from `full` art px beside her, so the grass is pressed aside and not mown.
+ * The walker's feet, art px (each is some 7 wide): a blade rooted within `rx` to the side of a foot and `ry` rows of it lies down away from that foot, its length kept, by up to `down` of it. Every other
+ * blade stays as it was, and those before a foot stand across the ankle and the shin as they grow. The grass's cut on her own drawing hides no more than `cut` rows.
  */
-export const REAL_RING = { low: 5, near: 14, far: 54, behind: 4, wide: 1.8, out: 1, full: 6 } as const;
-
-/** A blade's height `x`, `y` art px from the walker's feet. The same sum as the shader's, for the cut on her legs and the checks. */
-export function ringHeight(h: number, x: number, y: number): number {
-  const t = Math.max(0, Math.min(1, (Math.hypot(x, y < 0 ? y * REAL_RING.behind : y / SQUASH) - REAL_RING.near) / (REAL_RING.far - REAL_RING.near)));
-  const low = Math.min(h, REAL_RING.low + Math.max(0, y));
-  return low + (h - low) * t * t * (3 - 2 * t);
-}
+export const REAL_FOOT = { rx: 8, ry: 4, down: 0.95, cut: 3 } as const;
 
 const g = (n: number): string => n.toFixed(4);
 
-/** Tip offset, projected height ratio and wind lightening; `joint`: the share of the tip's way the blade's half height goes, and that half's own height ratio. Wind is a vector on the ground. */
+/** Tip offset, projected height ratio and wind lightening; `lay`: which way and how far a foot lays the blade. `joint`: the share of the tip's way the blade's half height goes, and that half's own height ratio. Wind is a vector on the ground. */
 export const REAL_BEND = `
-uniform vec3 uFeet;
-float ringShare(float h, vec2 off) {
-  float back = smoothstep(${g(REAL_RING.near)}, ${g(REAL_RING.far)}, length(off * vec2(1.0, off.y < 0.0 ? ${g(REAL_RING.behind)} : ${g(1 / SQUASH)})));
-  return mix(1.0, mix(min(1.0, (${g(REAL_RING.low)} + max(0.0, off.y)) / h), 1.0, back), uFeet.z);
-}
-float ringLean(float lost, vec2 off) {
-  vec2 way = off * vec2(1.0, ${g(1 / SQUASH)});
-  return ${g(REAL_RING.out)} * lost * way.x / max(length(way), ${g(REAL_RING.full)});
+vec2 footLay(vec2 off, float own) {
+  // from the middle of the tuft; one right under the foot goes to a side of its own
+  vec2 from = off + vec2(${g(REAL_SPAN / 2)}, 0.0);
+  float near = 1.0 - length(from / vec2(${g(REAL_FOOT.rx)}, ${g(REAL_FOOT.ry)}));
+  if (near <= 0.0) return vec2(0.0);
+  vec2 way = vec2(from.x + (own < 0.5 ? -1.5 : 1.5), from.y);
+  return way / max(0.001, length(way)) * smoothstep(0.0, 0.6, near);
 }
 vec2 realWind(vec2 signal, float strong, float lean, float own) {
   float gale = (0.7 + 0.45 * own) * mix(${g(REAL_LIFT)}, 1.0, min(1.0, strong));
@@ -110,7 +99,7 @@ vec2 realWind(vec2 signal, float strong, float lean, float own) {
 float bladeFree(float h) {
   return mix(${g(REAL_STIFF.least)}, 1.0, smoothstep(${g(REAL_STIFF.from)}, ${g(REAL_STIFF.free)}, h));
 }
-vec3 bendBlade(float h, vec2 wind, out vec2 joint) {
+vec3 bendBlade(float h, vec2 wind, vec2 lay, out vec2 joint) {
   float own = bladeFree(h);
   float reach = clamp(h * (0.26 + 0.017 * h), 2.0 / 3.0, 6.4) * own;
   float pale = clamp(0.13 + 0.012 * h, 0.16, 0.27) * own;
@@ -118,9 +107,13 @@ vec3 bendBlade(float h, vec2 wind, out vec2 joint) {
   joint.x = exp2(-mix(${g(REAL_CURVE.calm)}, 1.0, smoothstep(${g(REAL_CURVE.wind[0])}, ${g(REAL_CURVE.wind[1])}, force)));
   float part = 0.5 * h / ${UP};
   vec2 tip = wind * min(reach, 0.90 * part / (1.0 - joint.x) / max(force, 0.001));
+  // a foot lays the whole blade, whatever the wind
+  float down = length(lay);
+  joint.x = mix(joint.x, 0.5, down);
+  tip = tip * (1.0 - down) + lay * ${g(2 * REAL_FOOT.down)} * part;
   float way = length(tip);
-  float low = ${UP} * sqrt(part * part - joint.x * joint.x * way * way);
-  float high = low + ${UP} * sqrt(part * part - (1.0 - joint.x) * (1.0 - joint.x) * way * way) - ${DEPTH} * tip.y;
+  float low = ${UP} * sqrt(max(0.0, part * part - joint.x * joint.x * way * way));
+  float high = low + ${UP} * sqrt(max(0.0, part * part - (1.0 - joint.x) * (1.0 - joint.x) * way * way)) - ${DEPTH} * tip.y;
   joint.y = max(0.10, (low - ${DEPTH} * joint.x * tip.y) / h) * 2.0;
   return vec3(tip.x, max(0.10, high / h), 1.0 + pale * min(force, 1.0));
 }

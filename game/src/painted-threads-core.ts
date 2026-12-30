@@ -6,7 +6,7 @@
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
-import { REAL_LOOKS, REAL_MAX_HEIGHT, REAL_SPAN, REAL_VALUE, ringHeight } from './real-grass';
+import { REAL_LOOKS, REAL_MAX_HEIGHT, REAL_SPAN, REAL_VALUE, REAL_FOOT } from './real-grass';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
@@ -798,7 +798,6 @@ export function threadEdge(
   body: { ax: number; ay: number; hw: number },
   capH?: number,
   stood: readonly (readonly [Seed, number])[] = [],
-  ring?: { x: number; y: number },
 ): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
@@ -884,9 +883,8 @@ export function threadEdge(
   }
   for (let c = 0; c < w; c++) {
     if (Number.isNaN(hides[c]!)) continue;
-    // the walker's own cut follows the ring of low blades round her feet (real-grass.ts), and so does the cut of a creature that stands in it
-    if (realGrass && capH === undefined) hides[c] = ringHeight(hides[c]!, x0 + c - body.ax, 0);
-    else if (realGrass && ring) hides[c] = ringHeight(hides[c]!, x0 + c - ring.x, body.ay - ring.y);
+    // the blades by the walker's feet lie down (real-grass.ts): what stands before them is drawn over her, blade by blade, and the cut takes her soles alone
+    if (realGrass && capH === undefined) hides[c] = Math.min(hides[c]!, REAL_FOOT.cut);
     // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
     const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
@@ -910,6 +908,35 @@ export function skirtSeeds(feet: readonly (readonly [number, number])[]): Seed[]
     out.push({ x, y: y + Math.floor(hash(x, y, 114) * 2), h, shape: shapeOf(x, y, h, bend, hash(x, y, 115), hash(x, y, 116), curvedAt) });
   }
   return out;
+}
+
+/** A standing figure's two feet in its picture's mask: the half of its lowest `FEET_ROWS` rows on either side, each foot's middle column at its sole and how many rows the sole lies over the lowest one. */
+const FEET_ROWS = 12;
+const SOLE_ROWS = 3;
+export function solesOf(m: { w: number; h: number; d: Uint8Array }): readonly { x: number; up: number }[] | undefined {
+  const lowest = (x0: number, x1: number, from: number): number => {
+    for (let y = from; y >= 0; y--) for (let x = x0; x < x1; x++) if (m.d[y * m.w + x]) return y;
+    return -1;
+  };
+  const foot = lowest(0, m.w, m.h - 1);
+  if (foot < 0) return undefined;
+  let l = m.w;
+  let r = -1;
+  for (let y = Math.max(0, foot - FEET_ROWS + 1); y <= foot; y++) for (let x = 0; x < m.w; x++) if (m.d[y * m.w + x]) {
+    l = Math.min(l, x);
+    r = Math.max(r, x);
+  }
+  const mid = (l + r + 1) >> 1;
+  return ([[l, Math.max(l + 1, mid)], [mid, r + 1]] as const).map(([x0, x1]) => {
+    const y = lowest(x0, x1, foot);
+    let sum = 0;
+    let n = 0;
+    for (let row = Math.max(0, y - SOLE_ROWS + 1); row <= y; row++) for (let x = x0; x < x1; x++) if (m.d[row * m.w + x]) {
+      sum += x + 0.5;
+      n++;
+    }
+    return { x: sum / n, up: foot - y };
+  });
 }
 
 /** A body that bends the grass, or a place it has just left: the spot and how strongly it still bends (1 while the body is there). */

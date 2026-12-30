@@ -21,6 +21,7 @@ import {
   STANDING,
   topH,
   Trail,
+  solesOf,
   ATLAS_PART,
   atlasLayout,
   atlasParts,
@@ -54,7 +55,7 @@ import {
 } from './painted-threads-core';
 import { FIELD_MARGIN, barePatch, bareTest, edgeField, edgeGrass, flowerTest, realChunkParts, unpackChunk, type PackedChunk, type RealRoot } from './painted-grass-edge';
 
-import { REAL_BEND, REAL_RING, REAL_SLOT } from './real-grass';
+import { REAL_BEND, REAL_SLOT } from './real-grass';
 
 export const THREADS_KEY = 'painted:threads';
 const threadKey = (real: boolean): string => real ? 'painted:threads-real' : THREADS_KEY;
@@ -74,6 +75,8 @@ const BEND = { rx: 64, ry: 40 } as const;
 /** the box round the walker's feet whose threads are drawn once more over it, art px: half its width, and how far below the foot row it reaches */
 const FRONT = { half: 24, down: 15 } as const;
 const MAX_BENDS = 12;
+/** how long a foot takes from its place in one cell of the walk to the next, ms */
+const FOOT_EASE = 50;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
@@ -381,7 +384,7 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 
 const VERT_REAL_CUT = VERT_CUT
   .replace('  bool cut', `  vec2 across = inRotation.y > 0.0
-    ? (vec2(-origin.x, 1.0 - origin.x) * width * bladeWide + vec2(min(0.0, bladePose.x), max(0.0, bladePose.x))) * scaleX
+    ? (vec2(-origin.x, 1.0 - origin.x) * width + vec2(min(0.0, bladePose.x), max(0.0, bladePose.x))) * scaleX
     : vec2(-3.0, 3.0) * scaleX;
   bool cut`)
   .replace('abs(root.x - m.x) < m.z + 3.0 * scaleX', 'root.x + across.y > m.x - m.z && root.x + across.x < m.x + m.z')
@@ -521,10 +524,10 @@ export class PaintedThreads {
   private readonly bend = new Float32Array(MAX_BENDS * 4);
   private readonly bladeWay = new Float32Array(4);
   private readonly bladePose = new Float32Array(4);
-  /** the middle of the ring of low blades (world px), and how much of it there is: 1 while she stands in sight */
-  private readonly feet = new Float32Array(3);
-  /** how far her foot's row lies under her sprite's place, eased: a stride lifts the foot, and the ring does not nod with it */
-  private footUnder = 0;
+  /** the walker's two feet, art px, and where they are from her sprite's place, eased */
+  private readonly feet = [0, 1].map(() => ({ x: 0, y: 0, dx: 0, dy: 0, on: false }));
+  private readonly steps = [0, 1].map(() => new Trail(0.2, 0.12));
+  private readonly soles = new WeakMap<object, ReturnType<typeof solesOf>>();
   /** when it was last asked, ms */
   private feetAt = 0;
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
@@ -632,18 +635,19 @@ export class PaintedThreads {
     if (real) {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
       // a slot with no tuft in it leaves here, before the wind is read and the bodies are asked
-      lean = 'if (scaleX == 0.0) {\n  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n  return;\n}\nvec3 bladePose = vec3(0.0, 1.0, 1.0);\nvec2 joint = vec2(0.5, 1.0);\nfloat bladeWide = 1.0;\n' + lean.replace(
+      lean = 'if (scaleX == 0.0) {\n  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n  return;\n}\nvec3 bladePose = vec3(0.0, 1.0, 1.0);\nvec2 joint = vec2(0.5, 1.0);\n' + lean.replace(
         'frame +=',
-        `if (inRotation.y > 0.0) {\n    vec2 off = (root - uFeet.xy) * uLand.z;\n    float share = ringShare(inRotation.y, off);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove, joint);\n    bladePose.x += ringLean(inRotation.y * (1.0 - share), off);\n    bladePose.y *= share;\n    joint.y *= share;\n    bladeWide = min(${REAL_RING.wide.toFixed(4)}, 1.0 / share);\n  } else frame +=`,
+        `if (inRotation.y > 0.0) {\n    bladePose = bendBlade(inRotation.y, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove, lay, joint);\n  } else frame +=`,
       );
-      // and leans straight away from the body, not only to its left or right: beside it aside, before it toward the eye
+      // a foot of the walker's lays what it treads on; from a creature's body it leans straight away, not only to its left or right: beside it aside, before it toward the eye
       lean = lean
-        .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);')
+        .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);\n  vec2 lay = vec2(0.0);')
+        .replace('vec2 d = root - b.xy;', 'vec2 d = root - b.xy;\n    if (b.w > 0.0) {\n      vec2 laid = inRotation.y > 0.0 ? b.z * footLay(d * uLand.z, own) : vec2(0.0);\n      if (dot(laid, laid) > dot(lay, lay)) lay = laid;\n      continue;\n    }')
         .replace('if (abs(to) > abs(push)) push = to;', 'if (abs(to) > abs(push)) push = to;\n    vec2 away = abs(to) * d / uReach / max(0.2, 1.0 - q);\n    if (dot(away, away) > dot(shove, shove)) shove = away;');
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {\n      tip *= bladeFree(height);');
       swap('if (inVertex == 0.0)', VERT_JOINT);
       const position = 'position = viewMatrix * transformMatrix * position;';
-      swap(position, `position.x *= bladeWide;\n    bool midway = y < -0.25 && y > -0.75;\n    position.x -= (midway ? -joint.x : y) * bladePose.x * scaleX;\n    position.y *= midway ? joint.y : bladePose.y;\n    ${position}`);
+      swap(position, `bool midway = y < -0.25 && y > -0.75;\n    position.x -= (midway ? -joint.x : y) * bladePose.x * scaleX;\n    position.y *= midway ? joint.y : bladePose.y;\n    ${position}`);
     }
     swap('float frame = animate(inFrame);', lean);
     swap('mat3 viewMatrix =', pose);
@@ -667,7 +671,6 @@ export class PaintedThreads {
       if (wind) p.setUniform('uWindBox', wind.grid.box);
       p.setUniform('uBladeWay', this.bladeWay);
       p.setUniform('uBladePose', this.bladePose);
-      if (real) p.setUniform('uFeet', this.feet);
       if (wave) p.setUniform('uOwnWave', this.ownWave);
     };
     this.lean(layer, out);
@@ -1404,32 +1407,53 @@ export class PaintedThreads {
     else if (p.at === undefined && p.lb < p.ub) this.dirty = true;
   }
 
-  /** The ring goes where she goes, by her place and not by her picture's frame, so it moves as smoothly as she does and nothing changes as she steps or stops. */
-  private ring(frame: ThreadFrame, now: number): void {
-    const p = this.world!.player;
-    const ease = 1 - Math.exp(-Math.max(0, now - this.feetAt) / 150);
+  /** The walker's two feet, art px: where her picture has them, eased from one cell of the walk to the next, so the grass gives way as a foot comes down and not at a jump. */
+  private treads(figure: Body, now: number): readonly { x: number; y: number }[] {
+    const p = this.world?.player;
+    const mask = p?.frame && this.host.mask?.(p.frame);
+    const ease = 1 - Math.exp(-Math.max(0, now - this.feetAt) / FOOT_EASE);
     this.feetAt = now;
-    if (frame.figure) {
-      const under = this.y + frame.figure.ay / this.art - p.y;
-      this.footUnder = this.feet[2]! > 0 ? this.footUnder + (under - this.footUnder) * ease : under;
-      this.feet[0] = p.x;
-      this.feet[1] = p.y + this.footUnder;
+    const soles = mask ? (this.soles.get(mask) ?? this.soles.set(mask, solesOf(mask)).get(mask)!) : undefined;
+    const atX = p ? (p.x - this.x) * this.art : figure.ax;
+    const atY = p ? (p.y - this.y) * this.art : figure.ay;
+    for (let k = 0; k < 2; k++) {
+      const s = soles?.[k];
+      const col = s && mask ? (p!.flipX ? mask.w - s.x : s.x) : 0;
+      const x = s ? (p!.x - p!.originX * p!.displayWidth + col * Math.abs(p!.scaleX) - this.x) * this.art : figure.ax;
+      const y = s ? figure.ay - s.up * Math.abs(p!.scaleY) * this.art : figure.ay;
+      const f = this.feet[k]!;
+      // the ground she covers is not eased, or the feet would trail behind her; only where they are under her
+      const dx = x - atX;
+      const dy = y - atY;
+      f.dx = f.on ? f.dx + (dx - f.dx) * ease : dx;
+      f.dy = f.on ? f.dy + (dy - f.dy) * ease : dy;
+      f.on = true;
+      f.x = atX + f.dx;
+      f.y = atY + f.dy;
     }
-    const to = frame.figure ? 1 : 0;
-    this.feet[2] = Math.abs(to - this.feet[2]!) < 0.01 ? to : this.feet[2]! + (to - this.feet[2]!) * ease;
+    return this.feet;
   }
 
   private uniforms(frame: ThreadFrame, now: number): void {
-    if (this.host.realRoot) this.ring(frame, now);
     this.host.wind()?.grid.field.bladeUniforms(this.bladeWay, this.bladePose);
     this.bend.fill(0);
     let n = 0;
-    const put = (ax: number, ay: number, k: number): void => {
+    const put = (ax: number, ay: number, k: number, foot = 0): void => {
       if (n >= MAX_BENDS) return;
       this.bend[4 * n] = this.x + ax / this.art;
       this.bend[4 * n + 1] = this.y + ay / this.art;
-      this.bend[4 * n++ + 2] = k;
+      this.bend[4 * n + 2] = k;
+      this.bend[4 * n++ + 3] = foot;
     };
+    if (this.host.realRoot) {
+      // her feet first, then the creatures, then the places her feet have just left: what finds no room is the least of them
+      const feet = frame.figure ? this.treads(frame.figure, now) : undefined;
+      if (!feet) for (const f of this.feet) f.on = false;
+      if (feet) for (const f of feet) put(f.x, f.y, 1, 1);
+      for (const b of frame.bodies) put(b.ax, b.ay, 1);
+      if (feet) for (let k = 0; k < 2; k++) for (const [i, s] of this.steps[k]!.step(feet[k]!.x, feet[k]!.y, now / 1000).entries()) if (i) put(s.x, s.y, s.k, 1);
+      return;
+    }
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
     if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now / 1000)) put(s.x, s.y, s.k);
   }
@@ -1512,8 +1536,7 @@ export class PaintedThreads {
    */
   edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
     const t0 = performance.now();
-    const ring = capH === undefined ? undefined : this.ringBy(body);
-    const asked = `${body.ax},${body.ay},${body.hw},${capH}${ring ? `,${ring.x},${ring.y}` : ''}`;
+    const asked = `${body.ax},${body.ay},${body.hw},${capH}`;
     if (this.edges.has(asked)) {
       const had = this.edges.get(asked);
       this.cost.frame += performance.now() - t0;
@@ -1541,19 +1564,11 @@ export class PaintedThreads {
         if (ground !== undefined) stood.push([t, ground]);
       }
     }
-    const out = threadEdge(seeds, body, capH, stood, ring);
+    const out = threadEdge(seeds, body, capH, stood);
     if (this.edges.size >= 64) this.edges.clear();
     this.edges.set(asked, out);
     this.cost.frame += performance.now() - t0;
     return out;
-  }
-
-  /** The middle of the ring of low blades round the walker's feet, whole art px, when it reaches a creature's feet: the blades are low there, and so is its cut. */
-  private ringBy(body: { ax: number; ay: number; hw: number }): { x: number; y: number } | undefined {
-    if (!this.host.realRoot || this.feet[2]! < 0.5) return undefined;
-    const x = Math.round((this.feet[0]! - this.x) * this.art);
-    const y = Math.round((this.feet[1]! - this.y) * this.art);
-    return Math.abs(body.ax - x) < REAL_RING.far + body.hw + EDGE.reach && Math.abs(body.ay - y) < REAL_RING.far ? { x, y } : undefined;
   }
 
   /** A layer in front of something is drawn only while any of its threads is in view. */

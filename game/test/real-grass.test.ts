@@ -1,8 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { realFree, realGrassIn, realHeight, realDensity, realJoint, realPose, realShare, ringHeight, REAL_BEND, REAL_HOLE, REAL_MAX_HEIGHT, REAL_RING, REAL_SLOT } from '../src/real-grass';
-import { CHUNK, TUFT_COVER, setRealGrass, type Thread, shapes, pickSheets, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
+import { realFree, realGrassIn, realHeight, realDensity, realJoint, realPose, realShare, REAL_BEND, REAL_FOOT, REAL_HOLE, REAL_SLOT } from '../src/real-grass';
+import { CHUNK, TUFT_COVER, setRealGrass, type Thread, shapes, pickSheets, solesOf, spanOf, threadEdge, tuftNear, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
 import { paintedQuery } from '../src/trial';
@@ -30,21 +30,30 @@ describe('real meadow', () => {
     expect(REAL_BEND).toContain('mix(1.5000, 1.0, min(1.0, strong))');
   });
 
-  it('keeps the blades round her feet at mid-shin, and brings them back within a tile with no edge to see', () => {
-    // she is 50 art px tall; the ragged cut on her legs goes one row over the blades
-    expect((REAL_RING.low + 1) / 50).toBeLessThanOrEqual(0.12);
-    expect(REAL_RING.far).toBe(54);
-    for (const h of [3.2, 8, 13.5, REAL_MAX_HEIGHT]) {
-      expect(ringHeight(h, 0, 0)).toBe(Math.min(h, REAL_RING.low));
-      expect(ringHeight(h, 54, 0)).toBe(h);
-      // a blade before her covers no more of her than one at her feet
-      for (let y = 0; y < 40; y++) expect(ringHeight(h, 0, y) - y).toBeLessThanOrEqual(REAL_RING.low + 0.05);
-      // a step of a whole art px changes no blade by half of one
-      for (let x = 0; x < 90; x++) expect(Math.abs(ringHeight(h, x + 1, 0) - ringHeight(h, x, 0))).toBeLessThan(0.5);
+  it('lays only the blades under a foot, and lets no blade lose height', () => {
+    // a foot is some 7 art px wide: what it lays reaches one foot's width to a side and no farther
+    expect(REAL_FOOT.rx).toBeLessThanOrEqual(8);
+    expect(REAL_FOOT.ry).toBeLessThanOrEqual(REAL_FOOT.rx / 2);
+    expect(REAL_BEND).toContain('length(from / vec2(8.0000, 4.0000))');
+    expect(REAL_BEND).not.toContain('uFeet');
+    // two feet apart in the picture, the left one lifted two rows
+    const [w, h] = [20, 16];
+    const d = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x >= 3 && x < 7 && y < 14) || (x >= 12 && x < 16)) d[y * w + x] = 1;
+    expect(solesOf({ w, h, d })).toEqual([{ x: 5, up: 2 }, { x: 14, up: 0 }]);
+    expect(solesOf({ w, h, d: new Uint8Array(w * h) })).toBeUndefined();
+    // the grass's cut takes her soles alone, however tall the field she stands in
+    setRealGrass(true);
+    try {
+      const shape = shapes().list.findIndex((q) => q.real);
+      const field: { x: number; y: number; h: number; shape: number }[] = [];
+      for (let y = 190; y <= 212; y += 2) for (let x = 70; x <= 130; x += 3) field.push({ x, y, h: 13, shape });
+      const cut = threadEdge(field, { ax: 100, ay: 200, hw: 8 });
+      expect(200 - cut!.high).toBeLessThanOrEqual(REAL_FOOT.cut + 4); // the ragged tips are up to three rows
+      expect(200 - threadEdge(field, { ax: 100, ay: 200, hw: 8 }, 20)!.high).toBeGreaterThan(10);
+    } finally {
+      setRealGrass(false);
     }
-    // what a blade loses in height it leans aside, whole beside her and not at all where the ring ends
-    expect(REAL_BEND).toContain('return 1.0000 * lost * way.x / max(length(way), 6.0000);');
-    expect(REAL_BEND).toContain('smoothstep(14.0000, 54.0000, length(off * vec2(1.0, off.y < 0.0 ? 4.0000 : 2.0000)))');
   });
 
   it('keeps the approved height and density limits', () => {
@@ -141,22 +150,6 @@ describe('real meadow', () => {
       }
       expect(over).toBeGreaterThan(100);
       expect(passed).toBeGreaterThan(100);
-    } finally {
-      setRealGrass(false);
-    }
-  });
-
-  it('cuts a creature beside the walker no higher than the low blades drawn there', () => {
-    setRealGrass(true);
-    try {
-      const shape = shapes().list.findIndex((q) => q.real);
-      const field: { x: number; y: number; h: number; shape: number }[] = [];
-      for (let y = 190; y <= 212; y += 2) for (let x = 70; x <= 130; x += 3) field.push({ x, y, h: 13, shape });
-      const body = { ax: 100, ay: 200, hw: 8 };
-      const high = (ring?: { x: number; y: number }): number => body.ay - threadEdge(field, body, 20, [], ring)!.high;
-      expect(high()).toBeGreaterThan(10);
-      expect(high({ x: 100, y: 200 })).toBeLessThan(REAL_RING.low + 4); // the ragged tips are up to three rows
-      expect(high({ x: 100 + 2 * REAL_RING.far, y: 200 })).toBe(high());
     } finally {
       setRealGrass(false);
     }
