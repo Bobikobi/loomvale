@@ -1026,7 +1026,7 @@ export class PaintedPool {
         casterKeys.join('|'),
         her >= 0 ? casterKeys[her]! : '',
         `${ox},${oy};${faceOn ? 1 : 0}`,
-        lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')}`).join(';'),
+        lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${l.lean ?? 0}`).join(';'),
         lights.map((l, k) => `${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';'),
         `${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`,
         suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+'),
