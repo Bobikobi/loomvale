@@ -48,6 +48,23 @@ describe('valley wind', () => {
     expect(asked).toBeLessThanOrEqual(80);
   });
 
+  it('asks the sky eighty times at most on a jump inside the day too, and goes on from where the drift stood', () => {
+    let asked = 0;
+    const source: WindWeatherAt = (_t, out) => { asked++; Object.assign(out, weather); };
+    const drift = new WindDrift(), whole = new WindDrift();
+    drift.at(9000.5, weather, source);
+    const x = drift.x;
+    asked = 0;
+    drift.at(9000.5 + 1199, weather, source);
+    expect(asked).toBeLessThanOrEqual(80);
+    // the same steady wind counted a second at a time covers the same ground
+    whole.at(9000.5, weather, source);
+    for (let t = 1; t <= 1199; t++) whole.at(9000.5 + t, weather, source);
+    expect(drift.x).toBeGreaterThan(x);
+    expect(drift.x).toBeCloseTo(whole.x, 6);
+    expect(drift.breath).toBeCloseTo(whole.breath, 6);
+  });
+
   it('matches the direct field at lattice nodes and packs both signed components', () => {
     const field = new WindField();
     const grid = new WindGrid(field);

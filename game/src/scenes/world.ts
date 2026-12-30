@@ -180,6 +180,7 @@ import { gradeAt } from '../grade-shader';
 import { HAZE } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldWeather, rainAnswer } from '../air';
+import { flashOnTint } from '../lightning';
 import type { Fall } from '../wet-core';
 import { DayAir, type UnderSky } from '../day-air';
 import { eveningShows } from '../evening';
@@ -4533,8 +4534,7 @@ export class WorldScene extends Phaser.Scene {
     else {
       // Fold the light into the existing hour tint, including on the canvas renderer.
       const shade = this.light ? 0 : shadeAt(this.night);
-      const alpha = shade * (1 - flash) + (this.air.moving ? 0 : flash);
-      const white = alpha > 0 && !this.air.moving ? flash / alpha : 0;
+      const { alpha, white } = flashOnTint(shade, flash);
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha).setVisible(alpha > 0);
     }

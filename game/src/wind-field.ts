@@ -477,7 +477,7 @@ vec2 windAt(vec2 artPx) {
 /** Seconds of past weather a drift counts at most when it begins: a game day. An old save opens as fast as a new one. */
 const CATCH_UP = 1200;
 
-/** The past is counted a minute at a time, so a load or a jump of the clock asks the sky for 80 moments at most in its one frame. */
+/** The past is counted a minute at a time, so a load or a jump of the clock, long or short, asks the sky for 80 moments at most in its one frame. */
 const COARSE = 60;
 
 /** Integral of the regional weather on the world clock, in ground figure heights. It begins at the last whole `CATCH_UP`; a game that goes on keeps its own count past the next one.
@@ -516,11 +516,14 @@ export class WindDrift {
       this.breath = this.tuning.breath * time;
       return;
     }
-    if (this.source !== source || this.revision !== revision || end < this.tick || end - this.tick > CATCH_UP) {
+    const anew = this.source !== source || this.revision !== revision || end < this.tick || end - this.tick > CATCH_UP;
+    if (anew) {
       this.source = source;
       this.revision = revision;
       this.tick = Math.floor(end / CATCH_UP) * CATCH_UP;
       this.baseX = this.baseY = this.baseBreath = 0;
+    }
+    if (anew || end - this.tick >= COARSE) {
       for (; this.tick + COARSE <= end; this.tick += COARSE) {
         this.velocity(this.tick, current, source, COARSE);
         this.baseX += this.vx * COARSE;
