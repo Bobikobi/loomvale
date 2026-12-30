@@ -177,7 +177,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.size = Math.max(0.60, mix(1.04, 1.28, thermal) + 1.46 * mass + 0.65 * damp + 0.83 * feed)
     * (1 - 0.48 * embers) * (1 - 0.24 * steam);
   p.speed = Math.max(4, mix(10.9, 9.3, thermal) + 12 * pace + 1.1 * s.flutter + 6.0 * feed)
-    * (1 - 0.44 * damp) * (1 - 0.35 * shred) * (1 - 0.28 * rain) * (1 - 0.41 * embers);
+    * (1 - 0.44 * damp) * (1 - 0.35 * shred) * (1 - 0.16 * rain) * (1 - 0.41 * embers);
   p.life = (mix(6100, 4200, thermal) + 2300 * pace + 1170 * s.veil + 920 * damp + 130 * s.flutter)
     * (1 - 0.36 * rain) * (1 - 0.40 * shred);
   p.drag = mix(0.14, 0.52, hang) + 0.20 * spread * r() + 0.24 * damp;
@@ -205,7 +205,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.size *= s.girth;
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
-  p.strength *= Math.min(1, 0.5 + 0.5 * s.girth) * (1 + 0.4 * Math.max(rain, shred));
+  p.strength *= Math.min(1, 0.5 + 0.5 * s.girth) * (1 + Math.max(0.32 * rain, 0.4 * shred));
   // steam is grey over any ground, and never white
   p.shade = mix(p.shade, 0.58, 0.8 * rain);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers - 0.5 * rain;
@@ -232,7 +232,8 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const flatten = Math.max(p.flat, p.hang * smooth((age - 0.41) / 0.31));
   const flight = s * mix(2.7, 14, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
   p.x = (p.curl * wave + p.wander * s) * near * p.scale + wind * flight;
-  p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, 0.08, flatten)) * smooth(s / 0.34);
+  // an upright stamp leans with the wind, a flat one lies along the way it climbs
+  p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, -0.16, smooth(flatten / 0.55))) * smooth(s / 0.34);
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
   p.width = p.size * (mix(2.7, mix(11.6, 3.6, p.hang), bloom) + 11.4 * flatten + 1.3 * loose);
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
