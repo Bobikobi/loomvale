@@ -167,7 +167,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   return state;
 }
 
-/** A pile whose tile takes no fire in this content goes to the player's feet, so its logs are never shut away; a log that left the content is gone. */
+/** A pile whose tile takes no fire in this content goes to the player's feet, so its logs are never shut away; a log that left the content is gone. The walk ended with the old content, so no log is a find at stake (`finds`). */
 function fitPile(bundle: Bundle, state: State): void {
   const p = state.player;
   if (!p.pile) return;

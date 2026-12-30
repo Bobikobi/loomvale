@@ -4,6 +4,7 @@
  */
 import type { Bundle } from './bundle';
 import { fireArea, isTownTile, watchedAt } from './danger';
+import { fireStandsOn } from './fires';
 import { groundKey, type LogPile, type PublicState } from './state';
 import { type Tile, walkableFor } from './step';
 import { lyingAt } from './stones';
@@ -44,7 +45,7 @@ export function noFireAt(bundle: Bundle, state: PublicState, fire: Tile, at: rea
   const ground = noFireOn(bundle, fire);
   if (ground) return ground;
   if (Object.values(bundle.instances).some((inst) => inst.x === fire[0] && inst.y === fire[1])) return 'taken';
-  if (bundle.map.props.some((p) => p.fire === true && inRect(fire[0], fire[1], p))) return 'taken';
+  if (fireStandsOn(bundle, fire)) return 'taken';
   return fireArea(bundle, fire).some((tile) => watchedAt(bundle, tile)) ? 'wolf' : undefined;
 }
 
