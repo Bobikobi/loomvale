@@ -17,7 +17,6 @@ import {
   type FightOutcome,
   FULL_POWER,
   type GameEvent,
-  type Tile as KernelTile,
   type Hazard,
   type Slot,
   appearSlots,
