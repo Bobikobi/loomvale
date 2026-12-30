@@ -498,6 +498,12 @@ export class PaintedThreads {
   private readonly bend = new Float32Array(MAX_BENDS * 4);
   private readonly bladeWay = new Float32Array(4);
   private readonly bladePose = new Float32Array(4);
+  /** the middle of the ring of low blades (world px), and how much of it there is: 1 while she stands in sight */
+  private readonly feet = new Float32Array(3);
+  /** how far her foot's row lies under her sprite's place, eased: a stride lifts the foot, and the ring does not nod with it */
+  private footUnder = 0;
+  /** when it was last asked, ms */
+  private feetAt = 0;
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
   private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
@@ -601,7 +607,7 @@ export class PaintedThreads {
       // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
       lean = 'vec3 bladePose = vec3(0.0, 1.0, 1.0);\n' + lean.replace(
         'frame +=',
-        'if (inRotation.y > 0.0) bladePose = bendBlade(inRotation.y, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n  else frame +=',
+        'if (inRotation.y > 0.0) {\n    float share = ringShare(inRotation.y, (root - uFeet.xy) * uLand.z);\n    bladePose = bendBlade(inRotation.y * share, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + vec2(0.5 * push, 0.0));\n    bladePose.y *= share;\n  } else frame +=',
       );
       pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {');
       const position = 'position = viewMatrix * transformMatrix * position;';
@@ -629,6 +635,7 @@ export class PaintedThreads {
       if (wind) p.setUniform('uWindBox', wind.grid.box);
       p.setUniform('uBladeWay', this.bladeWay);
       p.setUniform('uBladePose', this.bladePose);
+      if (real) p.setUniform('uFeet', this.feet);
       if (wave) p.setUniform('uOwnWave', this.ownWave);
     };
     this.lean(layer, out);
@@ -1342,7 +1349,23 @@ export class PaintedThreads {
     else if (p.lb < p.ub) this.dirty = true;
   }
 
+  /** The ring goes where she goes, by her place and not by her picture's frame, so it moves as smoothly as she does and nothing changes as she steps or stops. */
+  private ring(frame: ThreadFrame, now: number): void {
+    const p = this.world!.player;
+    const ease = 1 - Math.exp(-Math.max(0, now - this.feetAt) / 150);
+    this.feetAt = now;
+    if (frame.figure) {
+      const under = this.y + frame.figure.ay / this.art - p.y;
+      this.footUnder = this.feet[2]! > 0 ? this.footUnder + (under - this.footUnder) * ease : under;
+      this.feet[0] = p.x;
+      this.feet[1] = p.y + this.footUnder;
+    }
+    const to = frame.figure ? 1 : 0;
+    this.feet[2] = Math.abs(to - this.feet[2]!) < 0.01 ? to : this.feet[2]! + (to - this.feet[2]!) * ease;
+  }
+
   private uniforms(frame: ThreadFrame, now: number): void {
+    if (this.host.realRoot) this.ring(frame, now);
     this.host.wind()?.grid.field.bladeUniforms(this.bladeWay, this.bladePose);
     this.bend.fill(0);
     let n = 0;

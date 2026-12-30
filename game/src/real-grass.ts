@@ -1,3 +1,4 @@
+import { SQUASH } from './ring';
 import { galeShare, WIND_FRONTS } from './wind-field';
 
 /** The meadow's recipe, shared by the page and the grass's worker. Every page grows it; `?grass=old` shows the grass before it, for a comparison. */
@@ -49,10 +50,28 @@ export function realShare(strong: number, lean: number, own: number): number {
   return strong * ((1 - k) * (1 - REAL_UNEVEN * own) + k * (0.7 + 0.45 * own) * (REAL_LIFT + (1 - REAL_LIFT) * Math.min(1, strong)));
 }
 
+/**
+ * The ring round the walker's feet, art px (she is 50 tall): blades within `near` of them stand no higher than `low`, to the middle of her shin, and come back to their own height over a tile, up to
+ * `far`. Its depth is squashed as the ground's is.
+ */
+export const REAL_RING = { low: 4.5, near: 14, far: 78 } as const;
+
+/** A blade's height `x`, `y` art px from the walker's feet. The same sum as the shader's, for the cut on her legs and the checks. */
+export function ringHeight(h: number, x: number, y: number): number {
+  const t = Math.max(0, Math.min(1, (Math.hypot(x, y / SQUASH) - REAL_RING.near) / (REAL_RING.far - REAL_RING.near)));
+  const low = Math.min(h, REAL_RING.low);
+  return low + (h - low) * t * t * (3 - 2 * t);
+}
+
 const g = (n: number): string => n.toFixed(4);
 
 /** Tip offset, projected height ratio and wind lightening. Wind is a vector on the ground. */
 export const REAL_BEND = `
+uniform vec3 uFeet;
+float ringShare(float h, vec2 off) {
+  float back = smoothstep(${g(REAL_RING.near)}, ${g(REAL_RING.far)}, length(off / vec2(1.0, ${g(SQUASH)})));
+  return mix(1.0, mix(min(1.0, ${g(REAL_RING.low)} / h), 1.0, back), uFeet.z);
+}
 vec2 realWind(vec2 signal, float strong, float lean, float own) {
   float gale = (0.7 + 0.45 * own) * mix(${g(REAL_LIFT)}, 1.0, min(1.0, strong));
   return signal * mix(1.0 - ${g(REAL_UNEVEN)} * own, gale, smoothstep(${g(WIND_FRONTS.gale[0])}, ${g(WIND_FRONTS.gale[1])}, lean));

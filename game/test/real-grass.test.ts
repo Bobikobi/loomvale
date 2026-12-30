@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { realGrassIn, realHeight, realDensity, realPose, realShare, REAL_BEND } from '../src/real-grass';
+import { realGrassIn, realHeight, realDensity, realPose, realShare, ringHeight, REAL_BEND, REAL_MAX_HEIGHT, REAL_RING } from '../src/real-grass';
 import { CHUNK, TUFT_COVER, setRealGrass, shapes, spanOf, tuftOver } from '../src/painted-threads-core';
 import { realChunk } from '../src/painted-grass-edge';
 import { windTuning } from '../src/wind-field';
@@ -24,6 +24,21 @@ describe('real meadow', () => {
       expect(realShare(1.6, leanAt(s), 0.5)).toBeCloseTo((0.7 + 0.225) * 1.6);
     }
     expect(REAL_BEND).toContain('mix(1.5000, 1.0, min(1.0, strong))');
+  });
+
+  it('keeps the blades round her feet at mid-shin, and brings them back over a tile with no edge to see', () => {
+    // she is 50 art px tall; the ragged cut on her legs goes one row over the blades
+    expect((REAL_RING.low + 1) / 50).toBeLessThanOrEqual(0.12);
+    expect(REAL_RING.far - REAL_RING.near).toBe(64);
+    for (const h of [3.2, 8, 13.5, REAL_MAX_HEIGHT]) {
+      expect(ringHeight(h, 0, 0)).toBe(Math.min(h, REAL_RING.low));
+      expect(ringHeight(h, 80, 0)).toBe(h);
+      // a blade before her covers no more of her than one at her feet
+      for (let y = 0; y < 40; y++) expect(ringHeight(h, 0, y) - y).toBeLessThanOrEqual(REAL_RING.low);
+      // a step of a whole art px changes no blade by a third of one
+      for (let x = 0; x < 90; x++) expect(Math.abs(ringHeight(h, x + 1, 0) - ringHeight(h, x, 0))).toBeLessThan(0.33);
+    }
+    expect(REAL_BEND).toContain('smoothstep(14.0000, 78.0000, length(off / vec2(1.0, 0.5000)))');
   });
 
   it('keeps the approved height and density limits', () => {

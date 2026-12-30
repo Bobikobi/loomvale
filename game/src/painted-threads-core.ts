@@ -6,7 +6,7 @@
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
-import { REAL_LOOKS, REAL_MAX_HEIGHT, REAL_SPAN, REAL_VALUE } from './real-grass';
+import { REAL_LOOKS, REAL_MAX_HEIGHT, REAL_SPAN, REAL_VALUE, ringHeight } from './real-grass';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
@@ -848,6 +848,8 @@ export function threadEdge(
   }
   for (let c = 0; c < w; c++) {
     if (Number.isNaN(hides[c]!)) continue;
+    // the walker's own cut follows the ring of low blades round her feet (real-grass.ts)
+    if (realGrass && capH === undefined) hides[c] = ringHeight(hides[c]!, x0 + c - body.ax, 0);
     // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
     const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
