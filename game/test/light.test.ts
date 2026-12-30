@@ -180,7 +180,7 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 
-  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire from 16:30', () => {
+  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire rises from nothing at 16:30', () => {
     expect(poolAt(12 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 59, 'lamp')).toBe(0);
     expect(poolAt(17 * 60, 'lamp')).toBe(0.5);
@@ -190,7 +190,9 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(poolAt(6 * 60, 'lamp')).toBe(0.75);
     expect(poolAt(7 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 29, 'fire')).toBe(0);
-    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0);
+    expect(poolAt(17 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(7 * 60 + 30 - 1, 'fire')).toBeLessThan(0.01);
     expect(poolAt(18 * 60 + 30, 'fire')).toBe(1);
   });
 
