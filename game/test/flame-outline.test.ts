@@ -209,10 +209,53 @@ describe('the open flame as one field of heat', () => {
         const at = (y * width + x) * 4;
         const own = x >= left && x < left + sheetWidth && y >= top ? ((y - top) * sheetWidth + x - left) * 4 : -1;
         const same = own >= 0 && [0, 1, 2, 3].every((c) => pixels[at + c] === source[own + c]);
-        if (y >= woodRow) expect(own < 0 ? pixels[at + 3] === 0 : same).toBe(true);
+        if (y >= woodRow && own < 0) expect(pixels[at + 3]).toBe(0);
         else if (pixels[at + 3] && !same) expect(colours.has((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!)).toBe(true);
       }
     }
+  });
+
+  // any drawing of burning logs, not the sheet's alone: one log on the slant, the sheet's two crossed, and a stack
+  const pile = (rows: (x: number) => number) => {
+    const data = new Uint8ClampedArray(sheetWidth * sheetHeight * 4);
+    for (let x = 4; x < 36; x++) for (let y = rows(x); y < rows(x) + 6; y++) data.set([0x5a, 0x32, 0x21, 255], (y * sheetWidth + x) * 4);
+    return flameWood([data]);
+  };
+  const piles = { slant: pile((x) => 42 + Math.floor(x / 6)), sheet: wood, stack: pile((x) => 40 + Math.floor(Math.abs(x - 20) / 3)) };
+
+  it.each(Object.entries(piles))('stands on the wood that is drawn, with no level foot: %s', (name, logsOf) => {
+    let flat = 0, burning = 0, over = 0, before = 0, steps = 0;
+    const outline = new FlameOutline(seed);
+    const colours = new Set<number>(FLAME_COLOURS);
+    for (let time = 1000; time < 21_000; time += 1000 / 60) outline.step(time, { ...still, heat: 0.5, wild: 1 }, logsOf, 0, (pixels) => {
+      steps++;
+      const hot = (x: number, y: number): boolean => {
+        const at = ((y + top) * width + x + left) * 4;
+        return pixels[at + 3]! > 0 && colours.has((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!);
+      };
+      let run = 0, last = -1;
+      for (let x = 12; x < 28; x++) {
+        const line = logsOf.crest[x]!;
+        // the flame reaches the wood in every column of its middle
+        if (!hot(x, line - 1)) continue;
+        burning++;
+        let y = line;
+        while (hot(x, y)) y++;
+        if (y > line) before++;
+        const at = ((line - 2 + top) * width + x + left) * 4;
+        if (hot(x, line - 1) && ((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!) !== FLAME_COLOURS[4]) over++;
+        run = y === last ? run + 1 : 1;
+        last = y;
+        flat = Math.max(flat, run);
+      }
+    });
+    console.info({ name, reached: burning / (16 * steps), before: before / burning, dimRoot: over / burning, flat });
+    expect(burning / (16 * steps)).toBeGreaterThan(0.97);
+    // some tongues lick down before a log, and most do not
+    expect(before / burning).toBeGreaterThan(0.1);
+    expect(before / burning).toBeLessThan(0.6);
+    // the level run of its lower edge: it was 26 px on every fire
+    expect(flat).toBeLessThan(12);
   });
 
   it('has more sparks with fuel and wind, fewer in rain, and bounded cooling bursts', () => {
