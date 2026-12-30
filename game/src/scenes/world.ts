@@ -193,7 +193,7 @@ import { isOvercast } from '../painted-sun';
 import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
-import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
+import { FISH_CAST_MS, FISH_REEL_MS, fishScare } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, besideNow, besideStand, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP } from '../work';
@@ -6252,16 +6252,19 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ working
 
-  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
-  private drawFishing(s: GameSession, time: number): void {
-    if (!this.fishing) return;
-    this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
+  private fishingSpotIds(): readonly string[] {
+    return this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
       const r = this.b.resources[this.b.instances[id]!.source];
       return r !== undefined && resourceKind(r) === 'fish';
     });
+  }
+
+  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
+  private drawFishing(s: GameSession, time: number): void {
+    if (!this.fishing) return;
     const view = this.cameras.main.worldView;
     const spots: { id: string; at: { x: number; y: number } }[] = [];
-    for (const id of this.fishSpots) {
+    for (const id of this.fishingSpotIds()) {
       const inst = this.b.instances[id]!;
       const x = inst.x * T + T / 2;
       const y = inst.y * T + T / 2;
@@ -8674,9 +8677,19 @@ export class WorldScene extends Phaser.Scene {
     return this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self', as);
   }
 
-  /** Rings spreading and fading on the water where a stone went under (the timeline is ring.ts's, drawn by the layer). */
+  /** The ring where a stone went under, and the frogs and fish that notice it. */
   private splashAt(tile: Tile): void {
-    this.effects.ring((tile[0] + 0.5) * T, (tile[1] + 0.6) * T, this.time.now);
+    const now = this.time.now;
+    const splash = { x: (tile[0] + 0.5) * T, y: (tile[1] + 0.6) * T };
+    this.effects.ring(splash.x, splash.y, now);
+    if (this.session) sound.stoneSplash({ x: tile[0], y: tile[1] }, this.session.tick);
+    if (!this.fishing) return;
+    for (const id of this.fishingSpotIds()) {
+      const { x, y } = this.b.instances[id]!;
+      const spot = this.paintedFish(x, y) ?? { x: (x + 0.5) * T, y: (y + 0.5) * T };
+      const scare = fishScare(spot, splash, T, now);
+      if (scare) this.fishing.startle(id, scare);
+    }
   }
 
   /**

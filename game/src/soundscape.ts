@@ -95,9 +95,9 @@ function nearest(spots: readonly Spot[], x: number, y: number): { distance: numb
   return { distance: best, spot: at };
 }
 
-function groundSound(spots: readonly Spot[], x: number, y: number, whole: number): NearbyGround {
+function groundSound(spots: readonly Spot[], x: number, y: number, whole: number): NearbyGround & { spot?: Spot } {
   const { distance, spot } = nearest(spots, x, y);
-  return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0 };
+  return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0, spot };
 }
 
 /** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out, and `trees` where the drawn land's trees stand (left out, one on each tile of the grove). */
