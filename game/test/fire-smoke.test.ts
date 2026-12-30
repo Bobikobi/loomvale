@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newFireSmoke, SMOKE_FULL, stepFireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
-import { airRelations, flameBond, FRAME, gustResponse, measureCases, plumeOver, sampleSmoke, smokeCases, weatherJump, worstPlume } from './fire-smoke-cases';
+import { airRelations, flameBond, FRAME, gustResponse, measureCases, overTheTip, plumeOver, sampleSmoke, smokeCases, weatherJump, worstPlume } from './fire-smoke-cases';
+
+/** of all the smoke that shows, the least part that stands in the first flame height over the tip */
+const LEAST_OVER_TIP = 0.3;
 
 it('changes what smoke the air can make and narrows the chance in a still night', () => {
   for (const [name, passes] of airRelations(measureCases())) expect(passes, name).toBe(true);
@@ -74,6 +77,21 @@ describe('the column fits the flame that is seen', () => {
       expect.soft(seen.beside.worst, `${name}, ${fuel} logs, thickness on the flame's width`).toBeLessThanOrEqual(1.9);
       // the ring of stones is 50 art px wide
       if (fuel <= 1) expect.soft(seen.thick.worst, `${name}, ${fuel} logs, thickness`).toBeLessThanOrEqual(45);
+    }
+  }, 60_000);
+
+  it.each([
+    ['calm', { wind: 0.3, gustiness: 0.35, rain: 0, storm: 0, direction: 0 }],
+    ['the filmed wind', { wind: 1.53, gustiness: 0.88, rain: 0.05, storm: 0.9, direction: 0.965 }],
+    ['the filmed rain', { wind: 2.25, gustiness: 0.88, rain: 0.92, storm: 0.9, direction: 0.965 }],
+  ] as const)('stands over the tip of the flame, %s', (name, weather) => {
+    for (const fuel of [0.5, 1, 3]) {
+      const { aside, share, gap, climb } = overTheTip(fuel, weather);
+      console.info('TIP', name, fuel, Object.entries({ aside, share, gap, climb }).map(([key, { middle, bad }]) => `${key} ${middle.toFixed(2)} bad ${bad.toFixed(2)}`).join(' | '));
+      expect.soft(aside.bad, `${name}, ${fuel} logs, its middle from the tip, on the flame's width`).toBeLessThanOrEqual(0.5);
+      expect.soft(share.middle, `${name}, ${fuel} logs, its share in the first flame height`).toBeGreaterThanOrEqual(LEAST_OVER_TIP);
+      expect.soft(gap.bad, `${name}, ${fuel} logs, empty rows over the tip`).toBeLessThanOrEqual(4);
+      expect.soft(climb.middle, `${name}, ${fuel} logs, climb on slide`).toBeGreaterThanOrEqual(1);
     }
   }, 60_000);
 });

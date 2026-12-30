@@ -3,7 +3,7 @@ import { newFireSmoke, SMOKE_FULL, smokeShapes, smokeTexel, stepFireSmoke, WISP_
 import { seeded } from '../src/flicker';
 import { FlameLife } from '../src/flame-life';
 import { CAMPFIRE_SPLIT } from '../src/effects';
-import { FlameOutline, flameWood } from '../src/flame-outline';
+import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { fireStrength } from '../src/fire-strength';
 import { WindDrift, WindField, windSample, type WindWeather } from '../src/wind-field';
 
@@ -243,12 +243,14 @@ const stamps = smokeShapes(seeded(4199212839)).map((shape) => {
 /** art px a cell, and the picture's size in cells with the fire at its foot */
 const CELL = 2, ACROSS = 200, DOWN = 120;
 
-/** The plume as it is seen, its stamps laid over each other: how much its densest 5 x 5 art px hide, and how thick the column is across its own length, art px. */
-export function seenPlume(smoke: FireSmoke, cover = new Float32Array(ACROSS * DOWN)) {
+const cover = new Float32Array(ACROSS * DOWN);
+
+/** How much every cell is hidden by the stamps laid over each other, with the plume's root at `x0`, `y0`, world px from the fire's foot. */
+function layPlume(smoke: FireSmoke, x0: number, y0: number): Float32Array {
   cover.fill(0);
   for (const p of smoke.wisps) {
     if (!(p.alpha > 0)) continue;
-    const cx = ACROSS / 2 + p.x * 4 / CELL, cy = DOWN - 20 + p.y * 4 / CELL;
+    const cx = ACROSS / 2 + (x0 + p.x) * 4 / CELL, cy = DOWN - 20 + (y0 + p.y) * 4 / CELL;
     const wide = p.width * 4 / CELL, tall = p.height * 4 / CELL, cos = Math.cos(p.rotation), sin = Math.sin(p.rotation);
     const reach = Math.hypot(wide, tall) / 2;
     for (let y = Math.max(0, Math.floor(cy - reach)); y < Math.min(DOWN, cy + reach); y++) {
@@ -261,6 +263,12 @@ export function seenPlume(smoke: FireSmoke, cover = new Float32Array(ACROSS * DO
       }
     }
   }
+  return cover;
+}
+
+/** The plume as it is seen, its stamps laid over each other: how much its densest 5 x 5 art px hide, and how thick the column is across its own length, art px. */
+export function seenPlume(smoke: FireSmoke) {
+  const cover = layPlume(smoke, 0, 0);
   let densest = 0, n = 0, sx = 0, sy = 0, xx = 0, yy = 0, xy = 0;
   for (let y = 1; y < DOWN - 1; y++) for (let x = 1; x < ACROSS - 1; x++) {
     const at = y * ACROSS + x;
@@ -315,4 +323,75 @@ export function worstPlume(fuel: number, weather: { wind: number; gustiness: num
     return { middle: list[list.length >> 1]!, worst: list.at(-1)! };
   };
   return { densest: read(densest), thick: read(thick), beside: read(beside) };
+}
+
+/**
+ * Where the smoke stands over the flame, art px, for a minute of a few fires. Of the smoke that shows (what the flame covers does not count):
+ * `aside`, how far its middle in the first flame height over the tip lies from the tip, on the flame's width (a flame under 14 px, half a log in rain, counts as 14); `share`, how much of it all is in that height;
+ * `gap`, the longest run of empty rows between the tip and smoke, or in the smoke, within that height (all of it when nothing stands there); `climb`, how much it climbs for one px it slides.
+ */
+export function overTheTip(fuel: number, weather: { wind: number; gustiness: number; rain: number; storm: number; direction: number }, seeds = 4, seconds = 60) {
+  const lists = { aside: [] as number[], share: [] as number[], gap: [] as number[], climb: [] as number[] };
+  const { wind, rain, storm, direction, gustiness } = weather;
+  const { width, centre, split: { row: logs } } = LIVE_FLAME;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const strength = fireStrength(fuel);
+    const life = new FlameLife(seed, CAMPFIRE_SPLIT.bands), flame = new FlameOutline(seed), smoke = newFireSmoke(seeded(seed), true);
+    smoke.air = Object.assign(airOf(0.4, 0.3, wind, gustiness), { rain, wet: rain, cloud: Math.max(rain, storm), charge: storm, gloom: storm });
+    smoke.air.wind.direction = direction;
+    smoke.rain = rain;
+    smoke.heat = 1;
+    const blow = windAtHearth();
+    for (let frame = 0; frame < seconds * 30; frame++) {
+      const time = 1000 + frame * FRAME;
+      smoke.lean = blow(time / 1000, smoke.air.wind) * Math.cos(direction);
+      life.step(time, smoke.lean, rain, 0, strength);
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
+      [smoke.x, smoke.y] = [flame.smokeX / 4, -flame.smokeUp / 4];
+      stepFireSmoke(smoke, time, SMOKE_FULL);
+      if (frame < 90 || frame % 8) continue;
+      const seen = layPlume(smoke, smoke.rootX, smoke.rootY);
+      const lit = (x: number, up: number) => x >= 0 && x < width && up > 0 && up <= logs && flame.bytes[((logs - up) * width + x) * 4 + 3]! > 0;
+      const tall = flame.seenTall;
+      let tip = 0, n = 0;
+      for (let up = tall; up > tall - 3; up--) for (let x = 0; x < width; x++) if (lit(x, up)) {
+        tip += x - centre;
+        n++;
+      }
+      tip /= n || 1;
+      let all = 0, near = 0, side = 0, gap = 0, run = 0, stood = false, sx = 0, sy = 0;
+      for (let y = DOWN - 1; y >= 0; y--) {
+        const up = (DOWN - 20 - y) * CELL;
+        let row = 0;
+        for (let x = 0; x < ACROSS; x++) {
+          const ink = seen[y * ACROSS + x]!, px = (x - ACROSS / 2) * CELL;
+          if (ink < 0.06 || lit(px + centre, up)) continue;
+          all += ink;
+          sx += ink * (px - tip);
+          sy += ink * (up - tall);
+          if (up <= tall || up > tall * 2) continue;
+          near += ink;
+          side += ink * (px - tip);
+          row = Math.max(row, ink);
+        }
+        if (up <= tall || up > tall * 2) continue;
+        if (row > 0.1) {
+          gap = Math.max(gap, run);
+          run = 0;
+          stood = true;
+        } else run += CELL;
+      }
+      lists.aside.push(near ? Math.abs(side / near) / Math.max(14, flame.seenWide) : 9);
+      lists.share.push(near / (all || 1));
+      lists.gap.push(stood ? gap : tall);
+      lists.climb.push(sy / Math.max(1, Math.abs(sx)));
+    }
+  }
+  /** the middle moment, and the one that nine of ten are better than */
+  const read = (list: number[], more: boolean) => {
+    list.sort((a, b) => more ? b - a : a - b);
+    return { middle: list[list.length >> 1]!, bad: list[Math.floor(list.length * 0.9)]! };
+  };
+  return { aside: read(lists.aside, false), share: read(lists.share, true), gap: read(lists.gap, false), climb: read(lists.climb, true) };
 }
