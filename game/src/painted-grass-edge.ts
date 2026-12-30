@@ -629,7 +629,7 @@ function* fillHoles(cover: Uint8Array, w: number, x0: number, y0: number, grow: 
   /** how many bare rows of meadow stand in each column from this one down */
   const bare = new Uint8Array(w);
   for (let r = cover.length / w - 1; r >= 0; r--) {
-    for (let c = 0; c < w; c++) bare[c] = cover[r * w + c] || !root(x0 + c, y0 + r) ? 0 : Math.min(REAL_HOLE, bare[c]! + 1);
+    for (let c = 0; c < w; c++) bare[c] = cover[r * w + c] || !((root(x0 + c, y0 + r) >>> 8) & 255) ? 0 : Math.min(REAL_HOLE, bare[c]! + 1);
     let run = 0;
     for (let c = 0; c < w; c++) {
       run = bare[c] === REAL_HOLE ? run + 1 : 0;
@@ -645,7 +645,7 @@ function* fillHoles(cover: Uint8Array, w: number, x0: number, y0: number, grow: 
       run = 0;
       c = from - 1;
     }
-    if (r % 16 === 0) yield;
+    if (r % 8 === 0) yield;
   }
   return out;
 }
@@ -699,7 +699,7 @@ export function* realChunkParts(i: number, j: number, ground: Patch, root: RealR
       stand(cover, w, t);
       if (from === side) own[r]!.push(t);
     }
-    if (r % 16 === 15) yield;
+    if (r % 8 === 7) yield;
   }
   // a blade on every second px of a hole's foot, so one tuft holds dark and light; it is not gathered with the draw's, which stay as they were
   const patch = (c: number, r: number): Tuft | undefined => {
@@ -715,7 +715,12 @@ export function* realChunkParts(i: number, j: number, ground: Patch, root: RealR
     return first < 0 ? undefined : tuft(first, r, Math.abs(h), mask, h < 0);
   };
   for (const t of yield* fillHoles(cover, w, gx, gy, patch, root)) if (t.c >= side && t.c < side + CHUNK.w) own[t.r]!.push(t);
+  let told = up;
   for (const { c, r: down, h, wood, shape } of own.slice(up, up + CHUNK.h).flat()) {
+    if (down >= told + 8) {
+      told = down;
+      yield;
+    }
     const x = gx + c;
     const y = gy + down;
     const q = ((y - ground.y) * ground.w + x - ground.x) * 4;

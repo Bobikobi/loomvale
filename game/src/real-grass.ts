@@ -4,7 +4,7 @@ import { galeShare, WIND_FRONTS } from './wind-field';
 /** The meadow's recipe, shared by the page and the grass's worker. Every page grows it; `?grass=old` shows the grass before it, for a comparison. */
 export const realGrassIn = (search: string): boolean => new URLSearchParams(search).get('grass') !== 'old';
 
-/** tufts a chunk holds at most: the fullest of the valley grows 1,006 with nothing standing in it (real-grass.test.ts counts them; one over it would go missing) */
+/** tufts a chunk holds at most: the fullest of the valley grows 1,010 with nothing standing in it (real-grass.test.ts counts them; one over it would go missing) */
 export const REAL_SLOT = 1024;
 export const REAL_SPAN = 6;
 export const REAL_MAX_HEIGHT = 15;
