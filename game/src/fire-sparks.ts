@@ -1,7 +1,10 @@
 import { FireCracks, type FireAir, type FireCrack } from './fire-cracks';
 import { fireNoise } from './flame-outline';
+import { AIR_PREFIX } from './idle-air';
 import { windSample, type WindAt } from './wind-field';
 
+/** One white pixel of the sparks' own. Its key says it is air: by day a spark flies just in front of the fire, and as a cover it had the fire's light worked out again nearly every frame. */
+export const FIRE_SPARK_KEY = `${AIR_PREFIX}fire-spark`;
 export const FIRE_SPARKS_FULL = 24;
 export const FIRE_SPARKS_LITE = 10;
 export const FIRE_SPARK_TINTS = [0xfff2bc, 0xffbd54, 0xff842d, 0xd94a21, 0x761c16] as const;

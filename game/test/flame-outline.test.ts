@@ -6,7 +6,8 @@ import { CAMPFIRE_SPLIT, EFFECTS, cellOf } from '../src/effects';
 import { FlameLife } from '../src/flame-life';
 import { FLAME_COLOURS, FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { easeStrength, fireStrength } from '../src/fire-strength';
-import { FIRE_SPARK_TINTS, FireSparks, newSparkPlace, sparkLanding, sparkPlace, type SparkFire } from '../src/fire-sparks';
+import { FIRE_SPARK_KEY, FIRE_SPARK_TINTS, FireSparks, newSparkPlace, sparkLanding, sparkPlace, type SparkFire } from '../src/fire-sparks';
+import { AIR_PREFIX } from '../src/idle-air';
 
 const requireTools = createRequire(new URL('../../tools/package.json', import.meta.url));
 const { PNG } = requireTools('pngjs') as typeof import('../../tools/node_modules/@types/pngjs');
@@ -280,4 +281,11 @@ describe('the open flame as one field of heat', () => {
     outline.step(500_000, { ...air, wild: 0 }, wood, 0, upload);
     expect(uploads).toHaveLength(2000);
   });
+});
+
+it('a spark covers nothing from a light: it wears a key of the air', () => {
+  const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+  expect(FIRE_SPARK_KEY.startsWith(AIR_PREFIX)).toBe(true);
+  expect(world).toContain('wild.images[i] = this.add.image(0, 0, FIRE_SPARK_KEY)');
+  expect(world).toContain('make(FIRE_SPARK_KEY, 1, 1');
 });

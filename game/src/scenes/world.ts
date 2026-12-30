@@ -96,7 +96,7 @@ import { FlameLife, type FlameTint, flameTint } from '../flame-life';
 import { easeStrength, FIRE_STRENGTH_LIT, fireStrength } from '../fire-strength';
 import { type FlameAir, LIVE_FLAME } from '../flame-outline';
 import { FireCracks, type FireAir, type FireCrack } from '../fire-cracks';
-import { FIRE_SPARKS_FULL, FIRE_SPARKS_LITE, FireSparks, newSparkPlace, sparkPlace, type SparkFire } from '../fire-sparks';
+import { FIRE_SPARK_KEY, FIRE_SPARKS_FULL, FIRE_SPARKS_LITE, FireSparks, newSparkPlace, sparkPlace, type SparkFire } from '../fire-sparks';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, bodyInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
@@ -1425,6 +1425,7 @@ export class WorldScene extends Phaser.Scene {
     // a drop of water thrown up by a fish on the line
     make('fx-drop', 1, 2, () => px(PALETTE.paper, 0, 0, 1, 2));
     make('fx-spark', 1, 1, () => px(PALETTE.yellow, 0, 0));
+    make(FIRE_SPARK_KEY, 1, 1, () => px(0xffffff, 0, 0));
     // the flame of a tended fire, drawn so its four stages read by size (NEXT 21b): a red rim, gold body, yellow heart
     make('fx-flame', 7, 15, () => {
       const rows = [
@@ -4995,7 +4996,7 @@ export class WorldScene extends Phaser.Scene {
       }
       let img = wild.images[i];
       if (!img) {
-        img = wild.images[i] = this.add.image(0, 0, '__WHITE');
+        img = wild.images[i] = this.add.image(0, 0, FIRE_SPARK_KEY);
         img.vertexRoundMode = 'full';
       }
       sparkPlace(this.sparkAt, p, time, app.painted ? this.sparkWind : undefined);
