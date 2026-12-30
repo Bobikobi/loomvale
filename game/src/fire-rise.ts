@@ -3,6 +3,7 @@ import type { FireStage } from './fires';
 
 /** How long a fire's light takes to rise to a higher stage, game ms: the flame's own ease over its full range. */
 export const FIRE_STAGE_RISE_MS = FIRE_ANSWER_LOOK.easeMs;
+const FIRE_STAGE_OUT_MS = 400;
 
 /**
  * A burning fire's levels at rest, by stage: the warm disc's alpha (`nightLight`), the glow's strength (the painted pool's share too), `lit`, how far it has caught (its
@@ -35,11 +36,11 @@ export interface FireRise {
 export const newFireRise = (): FireRise => ({ shown: { ...FIRE_STAGE_LOOK.out }, from: { ...FIRE_STAGE_LOOK.out }, stage: undefined, since: 0, rising: false });
 
 /**
- * Takes a fire to `stage`: a higher level rises from what is shown now, a lower one is set at once, and so is every level of a fire `atLoad`. A fire lit from cold starts at
+ * Takes a fire to `stage`: a higher level rises from what is shown now, a lower one is set at once unless the loop eases down. A fire `atLoad` takes its levels at once. A fire lit from cold starts at
  * the embers' levels, so the ground is never dark under a lit fire; its crackle alone starts from nothing. With `lanternOut` the lantern went out as it was lit, and its light
  * takes that place at once: only its flame and its crackle grow.
  */
-export function setFireStage(rise: FireRise, stage: FireStage, time: number, atLoad = false, lanternOut = false): void {
+export function setFireStage(rise: FireRise, stage: FireStage, time: number, atLoad = false, lanternOut = false, easeLoopDown = false): void {
   if (stage === rise.stage && !atLoad) return;
   const to = FIRE_STAGE_LOOK[stage];
   rise.stage = stage;
@@ -52,8 +53,9 @@ export function setFireStage(rise: FireRise, stage: FireStage, time: number, atL
     for (const key of ['nightLight', 'glow'] as const) rise.shown[key] = (lanternOut ? to : FIRE_STAGE_LOOK.embers)[key];
   }
   for (const key of KEYS) {
-    if (atLoad || to[key] <= rise.shown[key]) rise.shown[key] = to[key];
-    else rise.rising = true;
+    const easeDown = easeLoopDown && (key === 'loop' || (stage === 'out' && (key === 'nightLight' || key === 'glow')));
+    if (atLoad || (to[key] < rise.shown[key] && !easeDown)) rise.shown[key] = to[key];
+    else if (to[key] !== rise.shown[key]) rise.rising = true;
     rise.from[key] = rise.shown[key];
   }
 }
@@ -62,7 +64,8 @@ export function setFireStage(rise: FireRise, stage: FireStage, time: number, atL
 export function stepFireRise(rise: FireRise, time: number): boolean {
   if (!rise.rising || !rise.stage) return false;
   const to = FIRE_STAGE_LOOK[rise.stage];
-  const u = Math.max(0, Math.min(1, (time - rise.since) / FIRE_STAGE_RISE_MS));
+  const duration = rise.stage === 'out' ? FIRE_STAGE_OUT_MS : FIRE_STAGE_RISE_MS;
+  const u = Math.max(0, Math.min(1, (time - rise.since) / duration));
   for (const key of KEYS) rise.shown[key] = u < 1 ? rise.from[key] + (to[key] - rise.from[key]) * u : to[key];
   rise.rising = u < 1;
   return true;

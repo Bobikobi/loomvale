@@ -54,8 +54,7 @@ describe('the rise of a fire stage', () => {
       stepFireRise(rise, FIRE_STAGE_RISE_MS);
       expect([rise.shown.nightLight, rise.shown.glow, rise.shown.size, rise.shown.fit], stage).toEqual(before[stage]);
       expect(flameGrown(rise), stage).toBe(1);
-      // the loop shows from steady up
-      if (stage === 'steady' || stage === 'full') expect([rise.shown.loop, loopGrown(rise)], stage).toEqual([before[stage][3] === 1 ? 1 : 0.9, 1]);
+      if (stage !== 'out') expect(rise.shown.fit * loopGrown(rise), stage).toBeCloseTo(FIRE_STAGE_LOOK[stage].loop);
     }
   });
 
