@@ -252,16 +252,18 @@ const STACK_DRY = 1, STACK_RAIN = 0.76;
 function thinStack(smoke: FireSmoke): void {
   const { wisps } = smoke;
   const most = mix(STACK_DRY, STACK_RAIN, smoke.rainLoad);
-  for (const p of wisps) {
-    p.load = 0;
-    if (!(p.alpha > 0)) continue;
-    for (const q of wisps) {
-      if (!(q.alpha > 0)) continue;
+  for (const p of wisps) p.load = 0;
+  // the puff that covers goes outside, so its turn and its depth are worked out once and not for every pair
+  for (const q of wisps) {
+    if (!(q.alpha > 0)) continue;
+    const cos = Math.cos(q.rotation), sin = Math.sin(q.rotation), depth = Math.log(1 - q.alpha);
+    // read wider than it is, for the thickest point lies between two middles
+    const wide = 0.62 * q.width, tall = 0.62 * q.height;
+    for (const p of wisps) {
+      if (!(p.alpha > 0)) continue;
       const dx = p.x - q.x, dy = p.y - q.y;
-      const cos = Math.cos(q.rotation), sin = Math.sin(q.rotation);
-      // read wider than it is, for the thickest point lies between two middles
-      const across = (dx * cos + dy * sin) / (0.62 * q.width), along = (dy * cos - dx * sin) / (0.62 * q.height);
-      p.load -= Math.log(1 - q.alpha) * Math.max(0, 1 - across * across - along * along);
+      const across = (dx * cos + dy * sin) / wide, along = (dy * cos - dx * sin) / tall;
+      p.load -= depth * Math.max(0, 1 - across * across - along * along);
     }
   }
   for (const p of wisps) if (p.load > 0) p.alpha *= (1 + (p.load / most) ** 2) ** (-1 / 2);

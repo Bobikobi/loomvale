@@ -27,22 +27,24 @@ const STAGES = {
   full: [1, 1, 1],
 } as const;
 
-/** The fire's event rate (per second), size mix, crack level and the roar's. */
-export function fireVoice({ strength, wind, rain, heat = 0.5, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir) {
-  const [pace, size, breath] = STAGES[stage];
+const newVoice = () => ({ rate: 0, pop: 0, snap: 0, gain: 0, breath: 0 });
+
+/** The fire's event rate (per second), size mix, crack level and the roar's. A fire read every frame hands in its own `out`. */
+export function fireVoice({ strength, wind, rain, heat = 0.5, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir, out = newVoice()) {
+  const stages = STAGES[stage];
+  const pace = stages[0], size = stages[1], breath = stages[2];
   const gust = sheltered ? 0 : Math.min(1, Math.abs(wind) / 2.5);
   const wet = sheltered ? 0 : Math.max(0, Math.min(1, rain));
   const shelter = sheltered ? 0.72 : 1;
   const wood = Math.max(0, Math.min(1.6, strength));
   const fresh = sinceLit >= 0 && sinceLit < 4_500 ? 1 - sinceLit / 4_500 : 0;
   const fed = sinceFeed >= 0 && sinceFeed < 2_200 ? 1 - sinceFeed / 2_200 : 0;
-  return {
-    rate: 1.4 * pace * wood ** 0.85 * (1 + 1.05 * gust) * (1 - 0.68 * wet) * (1 + 3 * fresh + 5 * fed) * shelter,
-    pop: size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh),
-    snap: size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh),
-    gain: Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter,
-    breath: breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat),
-  };
+  out.rate = 1.4 * pace * wood ** 0.85 * (1 + 1.05 * gust) * (1 - 0.68 * wet) * (1 + 3 * fresh + 5 * fed) * shelter;
+  out.pop = size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh);
+  out.snap = size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh);
+  out.gain = Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter;
+  out.breath = breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat);
+  return out;
 }
 
 export class FireCracks {
@@ -51,6 +53,7 @@ export class FireCracks {
   private due = 0;
   private serial = 0;
   private fedAt = -Infinity;
+  private readonly voice = newVoice();
 
   constructor(private readonly seed: number) {}
 
@@ -60,7 +63,7 @@ export class FireCracks {
 
   /** Integrate the changing rate up to the next randomly drawn gap. Missed frames never pay back cracks. */
   step(time: number, air: FireAir): FireCrack | undefined {
-    const voice = fireVoice(air);
+    const voice = fireVoice(air, this.voice);
     if (voice.rate <= 0) {
       this.clear();
       return;

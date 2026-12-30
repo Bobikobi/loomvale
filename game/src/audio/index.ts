@@ -192,7 +192,7 @@ const played: Record<string, number> = {};
 const silenced: Record<string, number> = {};
 /** when each effect last sounded, in ms of the page's clock, for the gap of a repeated cause */
 const lastSounded: Partial<Record<SfxId, number>> = {};
-interface FireHearing {
+export interface FireHearing {
   level: number;
   pan: number;
   highs?: number;

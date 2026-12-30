@@ -70,7 +70,7 @@ import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, s
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
-import { sound, type Heard, type Owner } from '../audio';
+import { sound, type FireHearing, type Heard, type Owner } from '../audio';
 import { DISTANCES, type DistanceId } from '../audio/distance';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
@@ -465,6 +465,8 @@ const STAGE_LOOK: Record<FireStage, { alpha: number; tint?: number }> = {
   out: { alpha: 0 },
 };
 
+/** the camp's fire and the nearest other as the sound reads them: the same two objects each time */
+const CAMP_HEARING: FireHearing = { level: 0, pan: 0 }, NEAR_HEARING: FireHearing = { level: 0, pan: 0 };
 const bandTint: FlameTint = { top: 0xffffff, foot: 0xffffff, strong: false };
 
 type Standing = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
@@ -2207,15 +2209,14 @@ export class WorldScene extends Phaser.Scene {
       }
       if (stage !== 'out') {
         this.sizeLoop(f, stage);
-        if (!wood || f.pv.isTinted) {
-          const { alpha, tint } = STAGE_LOOK[stage];
-          for (const sprite of [f.pv, ...bands]) {
-            sprite.setAlpha(alpha);
-            // a living flame wears its stage's tint within its own colours (colourFlame)
-            if (f.life) continue;
-            if (tint === undefined) sprite.clearTint();
-            else sprite.setTint(tint);
-          }
+        const { alpha, tint } = STAGE_LOOK[stage];
+        const tints = !f.life && (!wood || f.pv.isTinted);
+        for (const sprite of [f.pv, ...bands]) {
+          sprite.setAlpha(alpha);
+          // a living flame wears its stage's tint within its own colours (colourFlame)
+          if (!tints) continue;
+          if (tint === undefined) sprite.clearTint();
+          else sprite.setTint(tint);
         }
       } else {
         this.placeBands(f);
@@ -4858,7 +4859,10 @@ export class WorldScene extends Phaser.Scene {
         plume.lean = wind;
         plume.air = air ?? plume.air;
         plume.heat = 1;
-        if (ring?.life) [plume.flame, plume.sink] = [ring.life.heat, ring.life.sink];
+        if (ring?.life) {
+          plume.flame = ring.life.heat;
+          plume.sink = ring.life.sink;
+        }
         plume.depth = this.fireDark > 0.15 ? this.fireNightDepth() + 0.39 : smoke.ground + 0.005;
         if (ring?.pv?.visible) this.rootSmoke(ring, ring.pv, plume);
         if (!painted) drawFireSmoke(this, camp.smokeImages ??= [], plume, this.night, time, smoke.ground);
@@ -4872,7 +4876,10 @@ export class WorldScene extends Phaser.Scene {
     plume.x = pv.x + (live ? live.smokeX * pv.scaleX : (f.bendShifts?.[2] ?? 0));
     plume.y = pv.y - pv.scaleY * (live ? live.smokeUp : CAMPFIRE_CUT.row * SMOKE_IN_FLAME);
     // a fire that is out keeps the plume its last flame left
-    if (live && plume.coolAge < 0) [plume.seenTall, plume.seenWide] = [live.seenTall * pv.scaleY, live.seenWide * pv.scaleX];
+    if (live && plume.coolAge < 0) {
+      plume.seenTall = live.seenTall * pv.scaleY;
+      plume.seenWide = live.seenWide * pv.scaleX;
+    }
   }
 
   private answerFireSmoke(f: Fire, rain: number, time: number, age: number, sinceFeed: number, gust: number): void {
@@ -5906,11 +5913,18 @@ export class WorldScene extends Phaser.Scene {
       const campAir = campSource && this.fireAir(campSource, rain, true);
       if (campAir) campAir.heat = this.ringFires.get(camp!)?.life?.heat;
       const air = outdoor && this.fireAir(outdoor, rain, true, id, fire, fire ? 1 : 0.65);
-      sound.fires(
-        { ...this.heardCamp, level: campAir ? this.heardCamp.level : 0, air: campAir },
-        { ...this.crackle, id: id ?? (bowlIndex === undefined ? undefined : `bowl-${bowlIndex}`),
-          level: air ? this.crackle.level * this.crackleGain(time) : 0, air },
-      );
+      const far = CAMP_HEARING, near = NEAR_HEARING;
+      far.level = campAir ? this.heardCamp.level : 0;
+      far.pan = this.heardCamp.pan;
+      far.highs = this.heardCamp.highs;
+      far.id = camp;
+      far.air = campAir;
+      near.level = air ? this.crackle.level * this.crackleGain(time) : 0;
+      near.pan = this.crackle.pan;
+      near.highs = this.crackle.highs;
+      near.id = id ?? (bowlIndex === undefined ? undefined : `bowl-${bowlIndex}`);
+      near.air = air;
+      sound.fires(far, near);
     }
     for (const [id, f] of this.fires) {
       const burning = f.stage !== 'out';
@@ -5958,7 +5972,8 @@ export class WorldScene extends Phaser.Scene {
         const event = this.smallFireCrack(fire, time, fire.x, fire.y - 4, air, visible);
         if (event && heard) sound.fireCrack('camp', event);
       }
-      for (const [i, { flame, post }] of this.bowls.entries()) {
+      for (let i = 0; i < this.bowls.length; i++) {
+        const { flame, post } = this.bowls[i]!;
         const heard = this.crackle.bowlIndex === i;
         const visible = this.fireInView(post.x, post.y, FIRE_SPRITE_PAD);
         if (!heard && !visible) continue;

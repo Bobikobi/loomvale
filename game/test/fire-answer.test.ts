@@ -919,6 +919,10 @@ describe('the scene’s fire response', () => {
     expect(fire.wild.air.strength).toBeLessThan(0.1);
     world.riseFires(25100);
     expect(fire.pv.visible).toBe(false);
+    // its last wood was drawn a little see-through: fed or lit again, it is whole
+    draw(30000, 900);
+    expect(fire.stage).toBe('full');
+    expect(fire.pv.alpha).toBe(1);
   });
 
   it('uses the saved burnout time and remembers rain that shortened cooling', () => {
