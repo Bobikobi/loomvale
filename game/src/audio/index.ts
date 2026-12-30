@@ -3,6 +3,7 @@ import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
 import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
+import { HEARTH_AIR, type FireAir, type FireCrack } from '../fire-cracks';
 import { RainSound } from './rain';
 import { isPlop, PlopSound } from './plops';
 import { hissBuffers, RainHiss } from './rain-hiss';
@@ -147,6 +148,8 @@ export interface SoundApi {
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1, with its highs up to `highs` Hz; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number, highs?: number): void;
+  fires(camp: FireHearing, nearest: FireHearing): void;
+  fireCrack(where: 'fire' | 'camp' | 'hearth', event: FireCrack): void;
   /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   hiss(level: number, pan?: number): void;
   /** Sets the fire of the room the player is in to a level 0..1 and a pan -1..1, dull under `cutoff` Hz behind iron; at 0 it stops and holds no node. */
@@ -189,7 +192,14 @@ const played: Record<string, number> = {};
 const silenced: Record<string, number> = {};
 /** when each effect last sounded, in ms of the page's clock, for the gap of a repeated cause */
 const lastSounded: Partial<Record<SfxId, number>> = {};
-const bedRequests: Record<BedId, { level: number; pan: number; highs?: number }> = {
+export interface FireHearing {
+  level: number;
+  pan: number;
+  highs?: number;
+  id?: string;
+  air?: FireAir;
+}
+const bedRequests: Record<BedId, FireHearing> = {
   fire: { level: 0, pan: 0 },
   stream: { level: 0, pan: 0 },
   prowl: { level: 0, pan: 0 },
@@ -203,7 +213,7 @@ let cellarRequest = false;
 /** which of the two fires is the one heard, and how much louder the other must be to take its place */
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
-let crackleRequest: { level: number; pan: number; highs?: number } = { level: 0, pan: 0 };
+let crackleRequest: FireHearing = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
 let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
@@ -304,6 +314,7 @@ function installVisibility(): void {
     if (!context) return;
     if (page.hidden) {
       graph?.nature.reset();
+      if (graph) silenceFires(graph);
       void context.suspend();
     } else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
   });
@@ -342,7 +353,7 @@ function syncRequests(): void {
   audio.rain.day(rainPlayed());
   setFire(audio);
   audio.hiss.set(hissHeard(), hissRequest.pan);
-  audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
+  setHearth(audio);
   audio.walls.set(shelterRequest);
 }
 
@@ -541,13 +552,21 @@ function bed(id: BedId, level: number, pan = 0, highs?: number): void {
   else graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-/** The camp's built fire and the nearest burning one are the same recording, often the same fire: one is heard, the louder, so they never add up. */
+function silenceFires(audio: AudioGraph): void {
+  audio.fire.silence();
+  audio.hearth.silence();
+}
+
+const firesSilent = (): boolean => isMuted || volume <= 0 || Boolean(globalThis.document?.hidden);
+
+/** Choose one outdoor fire while no hearth is heard. */
 function setFire(audio: AudioGraph): void {
+  if (firesSilent() || hearthRequest.level > 0) return;
   // the crackle flickers with its flame: of two fires about as near, the one heard stays until the other is clearly louder, so the sound does not jump from side to side
   const [heard, other] = fireAtCamp ? [bedRequests.fire, crackleRequest] : [crackleRequest, bedRequests.fire];
   if (other.level > heard.level * FIRE_SWAP) fireAtCamp = !fireAtCamp;
-  const { level, pan, highs } = fireAtCamp ? bedRequests.fire : crackleRequest;
-  audio.fire.set(level, pan, highs);
+  const { level, pan, highs, air, id } = fireAtCamp ? bedRequests.fire : crackleRequest;
+  audio.fire.set(level, pan, highs, air, id ?? (fireAtCamp ? 'camp' : 'fire'));
 }
 
 /** A muted game plays no rain, so it fetches none; nor does a cellar, which has no roof for it to fall on. */
@@ -610,6 +629,13 @@ function crackle(level: number, pan = 0, highs?: number): void {
   if (graph && context?.state === 'running') setFire(graph);
 }
 
+function fires(camp: FireHearing, nearest: FireHearing): void {
+  loadPreference();
+  bedRequests.fire = camp;
+  crackleRequest = nearest;
+  if (graph && context?.state === 'running') setFire(graph);
+}
+
 function hiss(level: number, pan = 0): void {
   loadPreference();
   hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
@@ -624,7 +650,22 @@ function hissHeard(): number {
 function hearth(level: number, pan = 0, cutoff?: number): void {
   loadPreference();
   hearthRequest = { level: Math.max(0, Math.min(1, level)), pan, cutoff };
-  if (graph && context?.state === 'running') graph.hearth.set(hearthRequest.level, pan, cutoff);
+  if (graph && context?.state === 'running') setHearth(graph);
+}
+
+function setHearth(audio: AudioGraph): void {
+  if (firesSilent()) return;
+  if (hearthRequest.level > 0) audio.fire.silence();
+  audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff, HEARTH_AIR);
+}
+
+function fireCrack(where: 'fire' | 'camp' | 'hearth', event: FireCrack): void {
+  if (!graph || context?.state !== 'running' || firesSilent()) return;
+  if (where === 'hearth') {
+    if (hearthRequest.level > 0) graph.hearth.crack(event);
+  } else if (!shelterRequest && where === (fireAtCamp ? 'camp' : 'fire')) {
+    graph.fire.crack(event);
+  }
 }
 
 function level(): number {
@@ -649,6 +690,7 @@ function setMuted(muted: boolean): void {
   writeSoundPreference(storage(), { muted, volume });
   syncMusic();
   if (muted) graph?.nature.reset();
+  refreshFires();
   updateMasterGain();
 }
 
@@ -656,7 +698,17 @@ function setVolume(value: number): void {
   loadPreference();
   volume = soundVolume(value);
   writeSoundPreference(storage(), { muted: isMuted, volume });
+  refreshFires();
   updateMasterGain();
+}
+
+function refreshFires(): void {
+  if (!graph) return;
+  if (firesSilent()) silenceFires(graph);
+  else if (context?.state === 'running') {
+    setFire(graph);
+    setHearth(graph);
+  }
 }
 
 function audibleGain(): number {
@@ -755,6 +807,8 @@ export const sound: SoundApi = {
   underground,
   storm,
   crackle,
+  fires,
+  fireCrack,
   hiss,
   hearth,
   level,

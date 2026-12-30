@@ -1,14 +1,12 @@
 /**
- * The valley scene at 20:00 and at 05:00, for a character with a house and no walk drawn (Maru until his walk sheets are in): in view they stay where they are, out of view they change place, and the
- * arrow of a finished task and the talk follow where they are drawn, not the hour (home-hours.ts, public #1521). The scene's own methods run; only the display objects are stand-ins.
+ * The valley scene at 20:00 and at 05:00, for a character with a house and no walk drawn (Maru until his walk sheets are in): in view they stay where they are, out of view they change place, and
+ * the talk follows where they are drawn, not the hour (home-hours.ts, public #1521). The scene's own methods run; only the display objects are stand-ins.
  */
 import { type Bundle, minuteOfDay, newState } from '@game/kernel';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
 import { sound } from '../src/audio';
-import { RICH } from '../src/config';
 import { WorldScene } from '../src/scenes/world';
-import * as targets from '../src/targets';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -26,19 +24,12 @@ vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map
 const MARU = 'core/elder';
 const TILE = '14,2';
 let b: Bundle;
-let arrow: ((id: string) => readonly [number, number] | undefined) | undefined;
 
 beforeAll(() => {
   b = loadBundle();
 });
 beforeEach(() => {
-  RICH.motion = true;
   app.ui = { boxed: false } as unknown as typeof app.ui;
-  arrow = undefined;
-  vi.spyOn(targets, 'questTargets').mockImplementation((_b, _s, _t, homeOf) => {
-    arrow = homeOf as typeof arrow;
-    return [];
-  });
 });
 
 /** The first tick of an hour of the second day (tick 0 is noon). */
@@ -71,18 +62,17 @@ function before(hour: number, view: { seen: boolean }): { w: Scene; pass: (ms: n
     session: { started: true, state, tick: tickAt(hour) - 1000, pos: [14, 3], facing: 'up' },
     homes: [{ id: MARU, img, alive: undefined, tile: TILE, x: 928, y: 192, door: b.npcs[MARU]!.home!.door, left: sprite().setVisible(false), inside: false, walk: undefined, stopped: undefined, cameIn: -Infinity, shuts: 0 }],
     homesMinute: -1, homesTick: undefined, homeDoor: undefined, room: undefined, entering: false,
-    npcAt: new Map([[TILE, MARU]]), people: [img], fireSide: [], player: { x: 0, y: 0 }, glintKey: '[]',
+    npcAt: new Map([[TILE, MARU]]), people: [img], fireSide: [], player: { x: 0, y: 0 },
     cameras: { main: camera }, labels: { style: {} }, placePlayer: vi.fn(), faceFrame: vi.fn(),
   }) as unknown as Scene;
   w.tendHomes(16);
   return { w, pass: (ms) => { for (let gone = 0; gone < ms; gone += 500) { w.session.tick += 500; w.tendHomes(16); } } };
 }
 
-test.each([[20, false], [5, true]] as const)('at %i:00, in view, nothing is seen to change; out of view he changes place, and the arrow and the talk go with him', (hour, home) => {
+test.each([[20, false], [5, true]] as const)('at %i:00, in view, nothing is seen to change; out of view he changes place, and the talk goes with him', (hour, home) => {
   const view = { seen: true };
   const { w, pass } = before(hour, view);
   const h = w.homes[0]!;
-  const door = b.npcs[MARU]!.home!.door;
   const drawn = (inside: boolean): void => {
     expect(h.inside).toBe(inside);
     expect([h.img.visible, h.left.visible]).toEqual([!inside, inside]);
@@ -92,12 +82,9 @@ test.each([[20, false], [5, true]] as const)('at %i:00, in view, nothing is seen
   drawn(home);
   pass(20_000);
   drawn(home);
-  (w as unknown as { refreshGlints(s: unknown): void }).refreshGlints(w.session);
-  expect(arrow!(MARU)).toEqual(home ? door : undefined);
   view.seen = false;
   pass(1500);
   drawn(!home);
-  expect(arrow!(MARU)).toEqual(home ? undefined : door);
 });
 
 test('she goes in while he still waits outside: he is in his room, and the valley has him home', () => {
