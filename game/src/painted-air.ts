@@ -129,10 +129,31 @@ function bakeFireSmoke(scene: Phaser.Scene): boolean {
   return false;
 }
 
-export function drawFireSmoke(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], smoke: FireSmoke, darkness: number, time: number, ground: number, cover?: CoverLookup): void {
+/** Use the youngest wisp for the cooking result, inside the plume's existing budget. */
+export function finishSmokePuff(smoke: FireSmoke, time: number, result: NonNullable<AirSource['smokePuff']>): void {
+  let youngest: FireSmoke['wisps'][number] | undefined;
+  for (const wisp of smoke.wisps) {
+    if (wisp.at > (youngest?.at ?? -Infinity)) youngest = wisp;
+  }
+  if (!youngest) return;
+  youngest.at = time;
+  youngest.shade = result === 'lost' ? 0.18 : 0.92;
+  youngest.size *= 1.4;
+  youngest.strength *= 1.7;
+  youngest.life = Math.min(1800, youngest.life);
+  youngest.forked = true;
+  youngest.density = 1;
+  youngest.alpha = 0;
+}
+
+export function drawFireSmoke(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], smoke: FireSmoke, darkness: number, time: number, ground: number, cover?: CoverLookup, source?: AirSource): void {
   if (!bakeFireSmoke(scene)) return;
   const cap = RICH.motionFull ? SMOKE_FULL : SMOKE_LITE;
   stepFireSmoke(smoke, time, cap);
+  if (source?.smokePuff) {
+    finishSmokePuff(smoke, time, source.smokePuff);
+    delete source.smokePuff;
+  }
   for (let i = 0; i < smoke.wisps.length; i++) {
     const p = smoke.wisps[i]!;
     let img = imgs[i];
@@ -610,7 +631,7 @@ export class PaintedAir {
         }
         let imgs = this.smokeImages.get(s.key);
         if (!imgs) this.smokeImages.set(s.key, imgs = []);
-        drawFireSmoke(this.scene, imgs, s.fireSmoke, darkness, time, s.ground, this.cover);
+        drawFireSmoke(this.scene, imgs, s.fireSmoke, darkness, time, s.ground, this.cover, s);
         continue;
       }
       let kind = this.sourced.get(s.key);

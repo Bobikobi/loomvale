@@ -50,6 +50,9 @@ export const FIRE_ANSWER_LOOK = {
   feedRiseMs: 150,
   feedHoldMs: 600,
   feedFallMs: 2200,
+  // Food uses the fed-log envelope and adds steam up to a full fire's rain ceiling.
+  cookJump: 1,
+  cookSteam: 0.8,
   // Proposal: rain takes up to 24% of the soft light where it is drawn as its own image.
   rainLight: FIRE_LIGHT.rain,
   // Proposal: ease a full-range change in at least 480 ms, including when the weather jumps.
@@ -62,7 +65,7 @@ export interface FireAnswer {
   flameWidth: number;
   /** the fed log's envelope, 0 to 1: rises, holds, settles; followed no faster than the rise's steepest slope, and the flame's size takes it as height x (1 + feedHeight x flare) */
   flare: number;
-  /** the gain of the rain's hiss, 0 to rainHiss */
+  /** the gain of the shared fire hiss, 0 to rainHiss */
   hiss: number;
   flameLean: number;
   smokeAmount: number;
@@ -84,6 +87,16 @@ export const hissOf = (steam: number): number => FIRE_ANSWER_LOOK.rainHiss * ste
 
 const between = (n: number, [from, to]: readonly [number, number]): number => Math.max(0, Math.min(1, (n - from) / (to - from)));
 
+const flareAt = (since: number): number => {
+  const { feedRiseMs, feedHoldMs, feedFallMs } = FIRE_ANSWER_LOOK;
+  return smooth(since / feedRiseMs) * (1 - smooth((since - feedRiseMs - feedHoldMs) / feedFallMs));
+};
+
+const withFoodSteam = (steam: number): number => Math.min(1, steam + FIRE_ANSWER_LOOK.cookSteam);
+
+/** The camp is at full heat. Audio can read its cooking answer with motion disabled. */
+export const cookingHiss = (rain: number): number => hissOf(withFoodSteam(Math.max(0, rain)));
+
 /** The smoke's share at a fire's level (`FireLevels.loop`, 0 for one that is out), with the cooling time after burnout advanced faster by rain. */
 export function fireSmokeShare(level: number, sinceOut: number, rain: number): number {
   const look = FIRE_ANSWER_LOOK;
@@ -99,7 +112,7 @@ export function fireWindLean(wind: number): number {
 }
 
 /** Ease the previous reading into the next one in caller-owned storage. `level` is how high the fire burns (`FireLevels.loop`), 0 for one that is out. Wind is signed and rain is 0 to 1. The caller supplies cooling time for a fire that still smokes after going out. */
-export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: number, sinceFeed: number, elapsed: number, sinceOut = Infinity): void {
+export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: number, sinceFeed: number, elapsed: number, sinceOut = Infinity, cookingFor?: number): void {
   const look = FIRE_ANSWER_LOOK;
   const gust = Math.max(-1, Math.min(1, wind));
   const wet = Math.max(0, Math.min(1, rain));
@@ -111,7 +124,8 @@ export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: n
     out.smokeLean = share === 0 ? 0 : toward(out.smokeLean, gust * look.smokeLean, 2 * look.smokeLean * step);
     return;
   }
-  const flareTo = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs - look.feedHoldMs) / look.feedFallMs));
+  const fed = flareAt(sinceFeed);
+  const flareTo = cookingFor === undefined ? fed : Math.max(fed, look.cookJump * flareAt(cookingFor));
   const sparks = between(level, look.coolFrom);
   // a second log in the flare restarts the envelope: the reading follows it no faster than the rise's steepest slope, so the size never pops
   const flare = (out.flare = toward(out.flare, flareTo, (1.5 * Math.max(0, elapsed)) / look.feedRiseMs));
@@ -121,7 +135,8 @@ export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: n
   out.smokeAmount = toward(out.smokeAmount, fireSmokeShare(level, sinceOut, wet) * (1 + look.feedSmoke * flare * sparks), (1 + look.feedSmoke) * step);
   out.smokeLean = toward(out.smokeLean, gust * look.smokeLean, 2 * look.smokeLean * step);
   out.embers = toward(out.embers, sparks * (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet), (1 + look.feedEmbers) * step);
-  out.steam = toward(out.steam, wet * between(level, look.steam) ** 0.66, step);
+  const rainSteam = wet * between(level, look.steam) ** 0.66;
+  out.steam = toward(out.steam, cookingFor === undefined ? rainSteam : withFoodSteam(rainSteam), step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
   out.hiss = hissOf(out.steam);
 }

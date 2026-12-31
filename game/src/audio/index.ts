@@ -154,8 +154,8 @@ export interface SoundApi {
   crackle(level: number, pan?: number, highs?: number): void;
   fires(camp: FireHearing, nearest: FireHearing): void;
   fireCrack(where: 'fire' | 'camp' | 'hearth', event: FireCrack): void;
-  /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
-  hiss(level: number, pan?: number): void;
+  /** Sets the shared fire hiss to a level 0..1 and a pan -1..1. At 0 it stops and releases its nodes. */
+  hiss(level: number, pan?: number, cooking?: boolean): void;
   /** Sets the fire of the room the player is in to a level 0..1 and a pan -1..1, dull under `cutoff` Hz behind iron; at 0 it stops and holds no node. */
   hearth(level: number, pan?: number, cutoff?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -218,7 +218,7 @@ let cellarRequest = false;
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
 let crackleRequest: FireHearing = { level: 0, pan: 0 };
-let hissRequest = { level: 0, pan: 0 };
+let hissRequest = { level: 0, pan: 0, cooking: false };
 let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
@@ -675,15 +675,15 @@ function fires(camp: FireHearing, nearest: FireHearing): void {
   if (graph && context?.state === 'running') setFire(graph);
 }
 
-function hiss(level: number, pan = 0): void {
+function hiss(level: number, pan = 0, cooking = false): void {
   loadPreference();
-  hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
+  hissRequest = { level: Math.max(0, Math.min(1, level)), pan, cooking };
   if (graph && context?.state === 'running') graph.hiss.set(hissHeard(), pan);
 }
 
-/** The rain's hiss on a fire as heard: silent while its sound is code. */
+/** Cooking uses the shared voice for the duration of the craft. Rain alone keeps its steady-sound switch. */
 function hissHeard(): number {
-  return steadyOn('rainOnFire') ? hissRequest.level : 0;
+  return hissRequest.cooking || steadyOn('rainOnFire') ? hissRequest.level : 0;
 }
 
 function hearth(level: number, pan = 0, cutoff?: number): void {

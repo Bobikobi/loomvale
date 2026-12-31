@@ -21,8 +21,8 @@ export type ActResult = { ok: true; events: GameEvent[] } | { ok: false; error: 
 
 export interface SessionEvents {
   /** an action started that keeps the player busy for `ms` */
-  /** `what`: the camp part or the place a build or a mend is of */
-  busy: { verb: string; ms: number; what?: string };
+  /** `what` names a build or mend, and `recipe` names a craft. */
+  busy: { verb: string; ms: number; what?: string; recipe?: string };
   /** what an action produced, shown once the player is free again */
   events: GameEvent[];
   /** the state changed: redraw what depends on it */

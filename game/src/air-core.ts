@@ -243,6 +243,8 @@ export interface AirSource {
   gain?: number;
   steam?: number;
   fireSmoke?: FireSmoke;
+  /** A cooking result gives the camp's existing plume one last puff. */
+  smokePuff?: 'ready' | 'lost';
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
