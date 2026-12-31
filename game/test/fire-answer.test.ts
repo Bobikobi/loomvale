@@ -953,7 +953,7 @@ describe('the scene’s fire response', () => {
     const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
     const painted = Object.assign(Object.create(PaintedMount.prototype), {
       hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, windWeather: { strength: 1, direction: 0, gustiness: 0 },
-      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
+      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [], body: { moving: false } },
       chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
       minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
       airOf: () => ({ step: draw, hide: vi.fn() }),
