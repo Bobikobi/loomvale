@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
+import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf, type GradedRow } from '../src/painted-table';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, secondary, waterBand, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
  * the uniforms the filter sets.
  */
 const SAMPLE: [number, number, number][] = [[0, 0, 0], [1, 1, 1], [0.5, 0.5, 0.5], [0.2, 0.6, 0.3], [0.9, 0.4, 0.1], [0.05, 0.1, 0.8]];
-const WARM: GradeRow = { k: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
+const WARM: GradeRow = { k: 1, own: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
 
 describe('the identity and the strength', () => {
   test('k 0 returns every colour unchanged, whatever the other numbers say', () => {
@@ -158,8 +159,10 @@ describe('the hue-band secondary (round 2)', () => {
   });
   test('no hue family is crossed: in every row that has a secondary the hue map keeps its order and moves a hue by at most 15 degrees', () => {
     const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+    // no row carries a secondary since 23.12.2026: the old sunrise's stands here, so the sums of the map stay held for the next row that takes one
+    const SUNRISE = { minute: -1, grade: { k: 1, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941] } as Partial<GradeRow> };
     let seen = 0;
-    for (const r of rows) {
+    for (const r of [...rows, SUNRISE]) {
       const g = gradeOf(r);
       if (!g || (g.hue.every((h) => h === 0) && g.chroma.every((c) => c === 1))) continue;
       seen++;
@@ -173,7 +176,7 @@ describe('the hue-band secondary (round 2)', () => {
         last = out;
       }
     }
-    expect(seen, 'the two sunrise rows carry a secondary').toBeGreaterThanOrEqual(2);
+    expect(seen, 'the old sunrise at least was read').toBeGreaterThanOrEqual(1);
   });
   test('the rows carry the secondary and a row without one is the identity', () => {
     expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
@@ -228,24 +231,23 @@ describe('the sunset rows are one soft light', () => {
     const stone = applyGrade([189 / 255, 122 / 255, 85 / 255], at(1050));
     expect(stone[0]).toBeGreaterThan(stone[1] + 0.15);
   });
-  test('the afternoon keeps its look until 16:00: the held row lies on the line the table drew before', () => {
-    const noon = at(780);
-    // the 17:30 row until 23.12.2026
-    const before: GradeRow = { ...noon, mat: [1.325, -0.327, -0.203, 0.248, 1.225, -0.649, 0.317, -0.26, 0.553], gamma: 0.96, contrast: 0.484, sat: 1.004, shadow: [0.061, 0.112, 0.118], light: [-0.032, 0.028, 0.15], pool: 0.05, water: [1, 0, 0.75, 203, 0.5] };
-    for (const m of [840, 900, 960]) {
-      const was = gradeBetween(noon, before, (m - 780) / 270);
+  test('from 17:00 on the afternoon is as it was: the held row lies on the line the table drew before 24.12.2026', () => {
+    // the 16:00 row until 24.12.2026
+    const before: GradeRow = { ...IDENTITY_GRADE, k: 1, mat: [1.306, -0.32067, -0.09767, 0.24133, 1.14233, -0.45267, 0.26833, -0.189, 0.69533], gamma: 0.98033, contrast: 0.43667, sat: 1.04667, shadow: [0.035, 0.069, 0.08067], light: [-0.01, 0.003, 0.076], pool: 0.05, water: [0.66667, 0, 0.75, 203, 0.5] };
+    for (const m of [1020, 1030, 1040, 1050]) {
+      const was = gradeBetween(before, at(1050), (m - 960) / 90);
       for (const c of SAMPLE) applyGrade(c, at(m)).forEach((v, i) => expect(Math.abs(v - applyGrade(c, was)[i]!), `${c} at ${m}`).toBeLessThan(1 / 255));
     }
   });
 });
 
-describe('the figure keeps her own colour through the grade', () => {
+describe('by day the figure keeps her own colour through the grade', () => {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>;
   // the warm skin of the base body B as the engine draws it (the sheet's ramp (237,168,58) and (184,102,31), lit: stills of the town door, grade off)
   const SKIN: [number, number, number][] = [[252, 174, 59], [196, 106, 32], [217, 131, 65], [172, 90, 49]].map((c) => c.map((v) => v / 255) as [number, number, number]);
   const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
   const GRASS: [number, number, number] = [0.35, 0.55, 0.2];
-  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 1110].map((m) => [id, m] as const))) {
+  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 960].map((m) => [id, m] as const))) {
     const g = gradeAt(worlds[w]!.rows, minute);
     if (g.k <= 0) continue;
     test(`world ${w} at ${minute}: on her body the skin comes out within 6 of 255 per channel of the engine's own, and stone and grass still take the grade`, () => {
@@ -303,6 +305,46 @@ describe('the figure keeps her own colour through the grade', () => {
   });
 });
 
+describe("in the evening the figure takes the hour's light", () => {
+  const valley = { id: 'valley-v1' };
+  const sets: Record<string, GradedRow[]> = { calm: lightRowsOf(valley) as GradedRow[], ...Object.fromEntries(YEAR_EVENINGS.map((n) => [n, yearEveningRowsOf(valley, n)])) };
+  const SKIN = [[222, 124, 45], [167, 74, 21], [110, 45, 18]].map((c) => c.map((v) => v / 255) as [number, number, number]);
+  const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
+  /** the most any channel moves from the minute before to `m`, of 255, over the pool's two ends */
+  const step = (rows: Parameters<typeof gradeAt>[0], c: [number, number, number], m: number): number => {
+    let most = 0;
+    for (const pool of [0, 1]) {
+      const was = applyGrade(c, gradeAt(rows, (m + 1439) % 1440), pool, 1);
+      applyGrade(c, gradeAt(rows, m), pool, 1).forEach((v, i) => (most = Math.max(most, Math.abs(v - was[i]!) * 255)));
+    }
+    return most;
+  };
+  for (const [name, rows] of Object.entries(sets)) {
+    test(`${name}: from 17:30 to 21:30 her skin is graded as the ground is, and from 23:00 to 16:00 it is held back as before`, () => {
+      for (const c of SKIN) {
+        for (let m = 1050; m <= 1290; m++) expect(applyGrade(c, gradeAt(rows, m), 0, 1), `${c} at ${m}`).toEqual(applyGrade(c, gradeAt(rows, m), 0, 0));
+        for (let m = 1380; m <= 1440 + 960; m++) expect(gradeAt(rows, m % 1440).own, `at ${m % 1440}`).toBe(1);
+      }
+    });
+    test(`${name}: no minute of the day moves her skin by a step`, () => {
+      for (const c of SKIN) {
+        for (let m = 0; m < 1440; m++) {
+          // An evening is held whole to 19:30 and the plain row of 20:00 is another picture, so the whole frame turns in that half hour: there she may pass 3, but only with the pale stone
+          // beside her, at most 0.4 over it and 4.5 in all. The picked overcast evening measures 4.40 and 0.36 (the old grey one, for which the bar was 4.1 and 0.3, was slower); the look lead
+          // allowed it on 24.12.2026 and closed it there: an evening that goes over 4.5 gets a softer turn, not a wider bar.
+          const turns = m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.5, step(rows, STONE, m) + 0.4)) : 3);
+        }
+      }
+    });
+  }
+  test('a row that does not name it holds her colour back whole, and a fade to an ungraded row keeps the share', () => {
+    expect(gradeOf({ grade: { k: 1 } })!.own).toBe(1);
+    expect(gradeBetween({ ...WARM, own: 0 }, undefined, 0.5).own).toBe(0);
+    expect(gradeBetween({ ...WARM, own: 0 }, { ...WARM, own: 1 }, 0.25).own).toBeCloseTo(0.25, 9);
+  });
+});
+
 describe('the shader text', () => {
   test('reads the uniforms the filter sets', () => {
     for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uBody', 'uBox', 'uCut', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
@@ -323,6 +365,25 @@ describe('the brightest channel through the grade, with no array made (the night
         }
       }
     }
+  });
+
+  test('reuses a graded RGB scratch across colours while standalone bands return independent colours', () => {
+    const g: GradeRow = { ...WARM, hue: [8, -5, 0], chroma: [1.2, 0.9, 1], water: [1, 14, 0.75, 197, 1] };
+    const a = [0.096, 0.278, 0.229] as const;
+    const b = [0.8, 0.3, 0.25] as const;
+    const top = gradeTopOf(g, 1);
+    const first = top(...a);
+    const turned = secondary(a, g.hue, g.chroma);
+    const water = waterBand(a, turned, g.water);
+    const firstTurn = turned.slice();
+    const firstWater = water.slice();
+    expect(top(...b)).toBeCloseTo(Math.max(...applyGrade(b, g, 1)), 9);
+    expect(top(...a)).toBe(first);
+    expect(first).toBeCloseTo(Math.max(...applyGrade(a, g, 1)), 9);
+    expect(secondary(b, g.hue, g.chroma)).not.toBe(turned);
+    expect(waterBand(b, b, g.water)).not.toBe(water);
+    expect(turned).toEqual(firstTurn);
+    expect(water).toEqual(firstWater);
   });
 
   test('below(x) is safe: no colour whose brightest channel is under it shows over x, for every evening row and a made one', () => {
@@ -349,8 +410,8 @@ describe('the brightest channel through the grade, with no array made (the night
 describe("the water's band", () => {
   const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
   const at = (minute: number): GradeRow => gradeAt(rows, minute);
-  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows no longer need a band; the morning's still do. */
-  const STRONG: GradeRow = { k: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
+  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows and the morning rows no longer need a band; the night's still do. */
+  const STRONG: GradeRow = { k: 1, own: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
   const plain = (g: GradeRow): GradeRow => ({ ...g, water: [0, 0, 1, 200, 0] });
   /** the source colours of the engine's own stills at 19:30 with `hold=grade` (the river under the bridge, the lake's deep and its shallows, the foam in the shade and on the sun's side) */
   const WATER: [number, number, number][] = [[0.127, 0.294, 0.254], [0.096, 0.278, 0.229], [0.067, 0.251, 0.268], [0.065, 0.241, 0.238]];
@@ -390,7 +451,13 @@ describe("the water's band", () => {
     }
   });
   test('every row whose matrix turns the water green carries the band (a refit that drops it fails here)', () => {
-    for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+    for (const m of [1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  });
+  test('the morning carries no band and needs none: from 05:30 to 08:30 no water is greener than it was painted', () => {
+    for (const c of WATER) for (let m = 330; m <= 510; m++) {
+      const o = applyGrade(c, at(m));
+      expect(o[2] / o[1], `${c} at ${m}`).toBeGreaterThan(c[2]! / c[1]! - 0.02);
+    }
   });
   test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
     const blue = (c: readonly [number, number, number], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };

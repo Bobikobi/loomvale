@@ -14,6 +14,7 @@ import {
   FULL_POWER,
   STONE_RANGE,
   adaptState,
+  firstSky,
   canonical,
   chargePower,
   gaitStepMs,
@@ -54,6 +55,9 @@ interface Layout {
 function world({ ground, levels, spots = [], params = {}, liftables = {} }: Layout): Bundle {
   const map = { ...base.map, width: ground[0]!.length, height: ground.length, ground, props: [], slots: [], spawn: { x: 0, y: 0 }, stones: { spots } };
   const b = { ...base, map, instances: {}, npcs: {}, restores: {}, pockets: {}, params: { ...base.params, stones: { ...base.params.stones, ...params }, liftables: { ...base.params.liftables, ...liftables } } } as Bundle;
+  // a made map never moved: its squares are counted from its own corner
+  delete b.map.moved;
+  delete b.map.earlier;
   if (levels) (b.map as { levels?: string[] }).levels = levels;
   else delete (b.map as { levels?: unknown }).levels;
   return b;
@@ -711,7 +715,8 @@ test('a 0.36 save with drops, both return sizes, and both hands occupied plays l
   })) as State;
   const loaded = adaptState(b, old)!;
   const actual = run(b, loaded, setdown).state;
-  expect(actual).toEqual(run(b, start, setdown).state);
+  // the one thing it keeps of its age: the day it was opened on has its own weather (one sky for all, kernel 0.61.0)
+  expect(actual).toEqual({ ...run(b, start, setdown).state, sky: firstSky(b, old.tick) });
   expect(migrateState(old).player.stones).toEqual(start.player.stones);
   expect(lyingAt(b, actual, [1, 1]).spot).toBe(STONE_ITEM);
   expect(lyingAt(b, actual, [2, 1]).spot).toBe(ARMS_STONE);

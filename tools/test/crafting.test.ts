@@ -12,7 +12,7 @@ import type { CampFile, ParamsFile, ProfessionFile, ReactionFile, ShopFile } fro
 import { missOutcome, recipeProfession, recipeTier } from '@game/kernel';
 import { afterAll, describe, expect, it } from 'vitest';
 import { classFits } from '../src/assemble';
-import { type CheckResult, runCheck } from '../src/check';
+import { assembleCore, type CheckResult, runCheck } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
 
 const roots: string[] = [];
@@ -66,8 +66,6 @@ const CORE_WORKSHOP = [
   'recipes/stone-trowel.json',
   'recipes/reed-cord.json',
   'recipes/woven-mat.json',
-  'recipes/reed-basket.json',
-  'recipes/fine-basket.json',
   'recipes/reed-hat.json',
   'recipes/reed-sandals.json',
   'recipes/lucky-charm.json',
@@ -526,10 +524,13 @@ describe('an average try the check refuses (CR-16)', () => {
 describe('the core workshop', () => {
   const core = runCheck();
   const b = core.assembled.bundle!;
-  const worth = (stacks: readonly { item: string; qty: number }[]) => stacks.reduce((n, s) => n + b.values[s.item]! * s.qty, 0);
+  const worth = (values: typeof b.values, stacks: readonly { item: string; qty: number }[]) =>
+    stacks.reduce((n, s) => n + values[s.item]! * s.qty, 0);
 
   it('dyes cord with each berry: one recipe a berry, known from the start', () => {
-    const made = Object.values(b.recipes).filter((r) => r.template === 'core/dye-cord');
+    // Use the core bundle so contributor berries and recipes can add variants or change the dye value.
+    const coreBundle = assembleCore().bundle!;
+    const made = Object.values(coreBundle.recipes).filter((r) => r.template === 'core/dye-cord');
     expect(made.map((r) => r.id)).toEqual(['core/dye-cord+core/bellberry', 'core/dye-cord+core/berry']);
     for (const r of made) {
       expect(r.known).toBe('start');
@@ -541,15 +542,15 @@ describe('the core workshop', () => {
       expect(r.outputs).toEqual([{ item: 'core/dyed-cord', qty: 1, share_pct: 100 }]);
     }
     // the cheaper berry sets the value: hard work for 4000 ms over its inputs
-    expect(b.values['core/dyed-cord']).toBe(b.params.effort_permille.hard * 4 + Math.min(...made.map((r) => worth(r.inputs))));
+    expect(coreBundle.values['core/dyed-cord']).toBe(coreBundle.params.effort_permille.hard * 4 + Math.min(...made.map((r) => worth(coreBundle.values, r.inputs))));
   });
 
   it('every recipe pays back its inputs on an average try at its own level (CR-16)', () => {
     const chances = b.params.craft_chance_bp;
     for (const c of Object.values(b.recipes).filter((r) => r.id.startsWith('core/'))) {
       const chance = chances[Math.min(recipeTier(b, c), chances.length) - 1]!;
-      const tried = chance * worth(c.outputs) + (10_000 - chance) * worth(missOutcome(b, c).keep);
-      expect(tried, c.id).toBeGreaterThanOrEqual(10_000 * worth(c.inputs));
+      const tried = chance * worth(b.values, c.outputs) + (10_000 - chance) * worth(b.values, missOutcome(b, c).keep);
+      expect(tried, c.id).toBeGreaterThanOrEqual(10_000 * worth(b.values, c.inputs));
     }
     expect(messages(core).filter((m) => m.startsWith('a try gives'))).toEqual([]);
   });
@@ -590,6 +591,8 @@ describe('core rules the check refuses', () => {
         d.params.tier_min_level = [2, 2];
         d.params.craft_chance_bp = [8000, 9000];
         d.params.wear_effect_max_pct = [8, 5];
+        d.params.tool_speed_permille = [0, 300, 200];
+        d.params.helper_speed_permille = [150, 100];
       }),
       editCore<ProfessionFile>('professions/foraging.json', (d) => {
         d.profession.stations = ['workshop'];
@@ -608,6 +611,10 @@ describe('core rules the check refuses', () => {
   });
   it('one station worked by two professions', () => {
     expect(said.some((m) => /^the fire is already worked by core\/(carpentry|cooking)$/.test(m))).toBe(true);
+  });
+  it('a better tool that is slower, whether the work asks for it or it only helps', () => {
+    const where = errors(result).filter((i) => i.message === 'the speed a tool adds never falls with its tier').map((i) => i.where);
+    expect(where).toEqual(['params.tool_speed_permille.2', 'params.helper_speed_permille.1']);
   });
   it('a craft chance that rises with the tier, or a cap on worn effects that falls', () => {
     expect(said).toContain('the craft chance never rises with the tier');

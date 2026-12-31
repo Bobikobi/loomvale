@@ -48,7 +48,7 @@ export const PLAY_LEVEL: Issue['level'] = 'error';
 
 /** Items that only digging gives: never gathered, made or sold. */
 export function digOnlyItems(b: Bundle): Set<string> {
-  const gathered = new Set(Object.values(b.resources).map((r) => r.output));
+  const gathered = new Set(Object.values(b.resources).flatMap((r) => [r.output, ...(r.find ? [r.find.item] : [])]));
   const made = madeItems(b);
   const sold = soldItems(b);
   // a wake pocket's own spot is a gift, not a source
@@ -66,7 +66,9 @@ export function findableItems(b: Bundle): Set<string> {
   const made = madeItems(b);
   const sold = soldItems(b);
   const givers = new Map<string, number>();
-  for (const r of Object.values(b.resources)) givers.set(r.output, (givers.get(r.output) ?? 0) + 1);
+  for (const r of Object.values(b.resources)) {
+    for (const item of [r.output, ...(r.find ? [r.find.item] : [])]) givers.set(item, (givers.get(item) ?? 0) + 1);
+  }
   for (const r of Object.values(b.resources)) {
     if (r.hours === undefined || givers.get(r.output) !== 1 || made.has(r.output) || sold.has(r.output)) continue;
     out.add(r.output);
@@ -88,6 +90,29 @@ function soldItems(b: Bundle): Set<string> {
  */
 export function rewardItems(rewards: readonly { items?: readonly { item: string; instead?: string }[] }[]): Set<string> {
   return new Set(rewards.flatMap((r) => (r.items ?? []).flatMap((s) => (s.instead === undefined ? [s.item] : [s.item, s.instead]))));
+}
+
+/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
+export function itemSources(b: Bundle): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const add = (item: string | undefined, how: string) => {
+    if (item === undefined) return;
+    if (!out.has(item)) out.set(item, new Set());
+    out.get(item)!.add(how);
+  };
+  for (const r of Object.values(b.resources)) {
+    add(r.output, 'gathered');
+    add(r.find?.item, 'found while gathering');
+  }
+  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
+  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
+  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
+  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
+  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
+  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
+  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
+  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
+  return out;
 }
 
 /**
@@ -394,6 +419,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
       d.family ?? [],
       ...(n.remarks ?? []).map((r) => r.say),
       ...(n.topics ?? []).map((t) => t.lines),
+      n.treat ? [n.treat.offer, n.treat.given, n.treat.full] : [],
     ].flat();
     const long = boxes.filter((line) => line.length > BOX_CHARS).length;
     if (long > 0) {
@@ -412,6 +438,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
       (['offer', 'waiting', 'done', 'done_bitten'] as const).map((k): [string, string, readonly string[]] => [q.id, `quest.talk.${k}`, q.talk?.[k] ?? []]),
     ),
     ...Object.values(b.restores).map((r): [string, string, readonly string[]] => [r.id, 'restore.done', r.done ?? []]),
+    ...Object.values(b.restores).map((r): [string, string, readonly string[]] => [r.id, 'restore.work', r.work ? [r.work.start ?? '', r.work.when?.shut ?? ''] : []]),
   ];
   for (const [id, where, lines] of lined) {
     // "{name}" becomes the player's name, up to a name's 16 characters
@@ -743,8 +770,8 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
   }
   for (const r of Object.values(b.restores)) {
     if (openedByDay.has(r.id)) continue;
-    // a restore with no inputs opens only as a reward: named by an expedition's reward alone, the night is its only road
-    if (r.inputs.length === 0 && openedByNight.has(r.id)) {
+    // a restore with no inputs and no work opens only as a reward: named by an expedition's reward alone, the night is its only road
+    if (r.inputs.length === 0 && !r.work && openedByNight.has(r.id)) {
       issues.push({
         file: at(r.id),
         where: 'restore.inputs',

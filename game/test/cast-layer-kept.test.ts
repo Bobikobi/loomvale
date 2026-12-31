@@ -56,7 +56,7 @@ function rig(casters: Caster[]): Rig {
     shadows: new Map(), masks: new Map(), shadowsSun: '', owns: new Map(), ownTex: new Map(), bodies: new Map(), placedSet: new Set(), litSet: new Set(),
     draws: { under: [], standing: [] }, movedPlanes: { under: false, standing: false }, areaRect: area,
     counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 }, verify: false,
-    fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
+    fit: { caster: undefined, frame: undefined, box: new Float64Array(5) },
     night: nightSun,
     // a silhouette by the frame's own number, with clear rows under its feet
     solidOf: (_s: unknown, f: { cutWidth: number; cutHeight: number; name: string }) => Uint8Array.from({ length: f.cutWidth * f.cutHeight }, (_, i) => {
@@ -113,6 +113,20 @@ function oldRule(l: Rig, minute: number): Record<Name, { sig: string; draws: Dra
   }
   return out;
 }
+
+describe('where a caster\'s night light is looked up', () => {
+  it('hers at her place, whether a gait\'s ground is set or not, so her shadow does not turn as she starts or stops', () => {
+    const [her] = land();
+    const asked: [number, number][] = [];
+    Object.assign(her!, { enabled: true, suns: (x: number, y: number) => { asked.push([x, y]); return []; } });
+    Object.assign(her!.image, { x: 100, y: 60, visible: true, alpha: 1 });
+    const l = rig([her!]);
+    l.update(1400);
+    her!.ground = [100, 74];
+    l.update(1400);
+    expect(asked).toEqual([[100, 60], [100, 60]]);
+  });
+});
 
 describe('a standing caster\'s draw is kept while its numbers stand', () => {
   it('paints the same planes on the same frames with the same draws as a key built anew each frame, over a walk by day and by night', () => {

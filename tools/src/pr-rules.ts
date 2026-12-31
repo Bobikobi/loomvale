@@ -9,7 +9,7 @@
  *   `Source:`       where a picture added under content/kit/ came from (docs/art/PROP_FROM_REF.md). Nothing else
  *                   checks that: `pnpm check` tests a sprite's size and palette, not where it came from.
  *   `Player eye:`  (a warning, never a failure) the one-line verdict of the player-eye skill (pass, fail or unsure), asked when an interaction clip
- *                   (lift, carry, throw, push: a clip with hand or held-object data) is added or changed, or a new
+ *                   (lift, carry, throw, push, fell: a clip with hand or held-object data) is added or changed, or a new
  *                   object (a prop or an item) is added under content/kit/ (issue #878);
  *   `Privacy review:` (a warning, never a failure) the one-line verdict of the privacy-keeper skill (pass, fail or unsure), asked when
  *                   a file that takes, stores or sends personal data, or the pages that describe it, changes (docs/legal/DATA_INVENTORY.md, issue #995);
@@ -49,6 +49,9 @@ export interface Change {
   from?: string;
 }
 
+/** The files of the locked 3D door (decisions/2026-12-24-the-3d-door-is-locked.md). */
+export const DOOR_3D_PATHS = /^game\/(?:src\/play3d|public3d)\//;
+
 /** The quest files: core's and an extension's (the single place the path list lives). */
 export const QUEST_PATHS = /^content\/(?:core|extensions\/[^/]+)\/quests\/.+\.json$/;
 
@@ -63,7 +66,7 @@ export const KIT_PICTURES = /^content\/kit\/.+\.png$/;
  * An interaction clip: a character sheet whose verb carries hand or held-object data (`clip.hand` in kit.json), core's
  * or an extension's. A new held verb is added to the list here; a test holds it to the core kit's clips.
  */
-export const PLAYER_EYE_CLIPS = /^content\/kit\/[^/]+\/chars\/.+_(?:lift|carry|throw|push)_[a-z]+\.png$/;
+export const PLAYER_EYE_CLIPS = /^content\/kit\/[^/]+\/chars\/.+_(?:lift|carry|throw|push|fell)_[a-z]+\.png$/;
 
 /** A new object a player sees or holds: a prop or an item (ground and characters are not objects). */
 export const PLAYER_EYE_OBJECTS = /^content\/kit\/[^/]+\/(?:props|items)\/.+\.png$/;
@@ -87,9 +90,10 @@ export const PRIVACY_PATHS = new RegExp(
       'game/src/net/.+',
       'game/src/(?:remote|feedback-payload)\\.ts',
       'game/src/ui/signup\\.ts',
-      'game/src/audio/storage\\.ts',
+      'game/src/audio/(?:storage|source)\\.ts',
       'schema/src/s1\\.ts',
       'server/(?:src|migrations)/.+',
+      'relay/src/.+',
       'deploy/.+',
       'vercel\\.json',
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',
@@ -328,7 +332,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const list = [...quests, ...deletedQuests];
     if (review === undefined) {
       problems.push(
-        `This pull request changes a quest (${list.slice(0, 3).join(', ')}${list.length > 3 ? ', ...' : ''}). Run the quest-designer skill (.claude/skills/quest-designer) on it and put its verdict in one line in the body, as "Quest review: <verdict>".`,
+        `This pull request changes a quest (${list.slice(0, 3).join(', ')}${list.length > 3 ? ', ...' : ''}). Run the quest-designer skill (.claude/skills/quest-designer) on it, or without that skill hold the quest to docs/design/GAME_RULES.md yourself. Put the verdict in one line in the body, as "Quest review: <verdict>".`,
       );
     } else if (NONE.test(review)) {
       problems.push(`The body says "Quest review: ${review}", but this pull request changes ${list.length} quest file${list.length === 1 ? '' : 's'}. Run the quest-designer skill and give its verdict.`);
@@ -341,7 +345,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   if (stories.length > 0) {
     if (story === undefined) {
       problems.push(
-        `This pull request changes text a player reads as the story (${stories.slice(0, 3).join(', ')}${stories.length > 3 ? ', ...' : ''}). Run the story-keeper skill (.claude/skills/story-keeper) on it, send what needs an answer to the manager, and put its verdict in one line in the body, as "Story review: <verdict>".`,
+        `This pull request changes text a player reads as the story (${stories.slice(0, 3).join(', ')}${stories.length > 3 ? ', ...' : ''}). Run the story-keeper skill (.claude/skills/story-keeper) on it, or without that skill hold your lines to rules S1 to S6 in docs/design/STORY.md yourself. Put the verdict in one line in the body, as "Story review: <verdict>", and ask in the pull request about anything you cannot settle.`,
       );
     } else if (NONE.test(story)) {
       problems.push(`The body says "Story review: ${story}", but this pull request changes ${stories.length} story file${stories.length === 1 ? '' : 's'}. Run the story-keeper skill and give its verdict.`);
@@ -476,6 +480,13 @@ export function decide(changes: readonly Change[], body: string, context: Review
         `This pull request adds a check (${gates.slice(0, 3).join(', ')}${gates.length > 3 ? ', ...' : ''}). Run it on a real bad case and a real good one, and say in the body ${owed.join(' and ')}, both numbers from the same run. A file that judges nothing says "Fails on: n/a - <why>". (A notice: it does not fail the check.)`,
       );
     }
+  }
+
+  // The 3D door is locked: shared code may touch it only to compile and pass, and says why (a notice, never a failure).
+  const door = exempt ? [] : changes.filter((c) => DOOR_3D_PATHS.test(c.path) || (c.from !== undefined && DOOR_3D_PATHS.test(c.from))).map((c) => c.path);
+  const doorLine = labelled(body, '3D door');
+  if (door.length > 0 && doorLine === undefined) {
+    warnings.push(`This pull request changes the locked 3D door (${door.slice(0, 3).join(', ')}${door.length > 3 ? ', ...' : ''}). Nothing is built or carried across there until the owner opens it: say why the shared code needs it, as "3D door: <why the shared code needs it>". (A notice: it does not fail the check.)`);
   }
 
   const treeLine = labelled(body, 'Tree');

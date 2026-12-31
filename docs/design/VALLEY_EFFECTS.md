@@ -97,10 +97,10 @@ built and tested by event, and light up when it is.
 
 | # | Moment | Before | Should have | Now |
 |---|---|---|---|---|
-| 33 | The chase's bite | the pack's starburst on the player, the red flash, the shake | also the body's own white flash | had + **new** `hurt` |
+| 33 | The chase's bite | the red flash, the shake | also the body's own white flash | had + **new** `hurt` |
 | 34 | Hurt by a hazard (thorns, cold) | the red flash, the shake (`jolt.ts`) | also the body's flash | had + **new** `hurt` |
 | 35 | The player's blow lands (fight) | the spark or the starburst, the number, the foe's bar (`effects.ts` `spawnsOf`, `foe-bar.ts`) | also the foe's body flash | had + **new** `foe-hurt` (waits for the fight) |
-| 36 | A foe's blow lands (fight) | the starburst, the number | also the body's flash | had + **new** `hurt` (waits for the fight) |
+| 36 | A foe's blow lands (fight) | the number | also the body's flash | had + **new** `hurt` (waits for the fight) |
 | 37 | A miss | the word MISS (`fightwords.ts`) | as is | had |
 | 38 | A dodge | the word DODGE | also the ground kicked at the feet | had + **new** `dodge` (waits for the fight) |
 | 39 | A guard | the word BLOCK | also sparks off the guard | had + **new** `guard` (waits for the fight) |

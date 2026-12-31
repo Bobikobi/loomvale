@@ -49,7 +49,7 @@ export interface Variant {
 export const LEVERS: readonly { id: string; removes: string }[] = [
   { id: 'nowater', removes: 'the water and still-water quads' },
   { id: 'air', removes: 'the air emitters (motes, birds, mist)' },
-  { id: 'nofog', removes: 'the fog quads' },
+  { id: 'nofog', removes: 'the mist quad' },
   { id: 'grade', removes: 'the hour\'s colour-grade pass' },
   { id: 'shadow', removes: 'cast shadows, shade and the wood shade' },
   { id: 'cloud', removes: 'the cloud shade (by day)' },
@@ -64,7 +64,6 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   // from the speed sweep's pull request (not in #1486): the band of pieces, trees, people and her; the night's pools whole
   { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her, with the rows 18 to 25 of the layer map that lie in it (see-through windows, strips and cuts, contact, rim, circle...)' },
   { id: 'nopools', removes: 'the night pools whole (map and passes), and the night shadows the pools lay' },
-  { id: 'fogflat', removes: 'not a layer: the fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`)' },
   // the ceilings of two designs of the speed sweep (game/src/hold-rows.ts): the ground lit once and kept, the still water's shader baked
   { id: 'groundflat', removes: 'not a layer: the ground drawn unlit, without its relief and the meadow\'s program (the most a kept, lit-once ground could save)' },
   { id: 'waterstale', removes: 'not a layer: the still water\'s cells worked out on the first frame only (the per-frame shader, clears and targets: the most a bake of the shader could save)' },
@@ -86,8 +85,8 @@ export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
 const PART1 = ['nowalls', 'nofootrow', 'nopools', 'noground'] as const;
 export const LAYERS1: Readonly<Record<string, readonly Variant[]>> = Object.fromEntries(['camp-night', 'meadow-wind', 'town-noon'].map((s) => [s, [BASE, ...PART1.map(lever)]]));
 
-/** Part 2: `fogflat` (the fog's noise as one number: not a removal, read beside `nofog`; the bar is 1.5 Mcycles at the camp), the pool passes alone, the water and the fog, at the camp and at noon in town. `noframe` and `nohourshade` read zero on the painted land: the `checks` plan shows that on one run each. */
-const PART2 = ['fogflat', 'nopoolpasses', 'nowater', 'nofog'] as const;
+/** Part 2: the pool passes alone, the water and the mist, at the camp and at noon in town. `noframe` and `nohourshade` read zero on the painted land: the `checks` plan shows that on one run each. */
+const PART2 = ['nopoolpasses', 'nowater', 'nofog'] as const;
 export const LAYERS2: Readonly<Record<string, readonly Variant[]>> = Object.fromEntries(['camp-night', 'town-noon'].map((s) => [s, [BASE, ...PART2.map(lever)]]));
 
 /** The ceilings of the two designs (the ground kept, the water's shader baked): each lever beside `nowater`, at the camp's night and the meadow, where the water is. */

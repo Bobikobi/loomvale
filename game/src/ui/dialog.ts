@@ -6,6 +6,7 @@
 import { app } from '../app';
 import { sound } from '../audio';
 import { voicePitch } from '../audio/spatial';
+import { standBeside } from './clear-figure';
 import { button, h } from './dom';
 import type { Layer, UI } from './ui';
 
@@ -39,6 +40,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
     // only a named person of the valley has a voice; a sign, a place or the narrator is silent
     const voiced = speaker !== null && Object.values(app.bundle.npcs).some((n) => n.name === speaker);
     const pitch = voiced ? voicePitch(speaker ?? '') : 0;
+
+    const place = () => standBeside(el, box, app.world?.figureOnPage?.());
 
     const finish = (value: string | null) => {
       if (done) return;
@@ -134,6 +137,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       el,
       behind,
       holdsToasts: true,
+      // however the box is closed, its watch on the screen's size goes with it
+      onClose: () => window.removeEventListener?.('resize', place),
       onButton: (b) => {
         if (b === 'a') next();
         else if (b === 'up') moveFocus(-1);
@@ -146,6 +151,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       },
     };
     ui.push(layer);
+    place();
+    window.addEventListener?.('resize', place);
     showLine();
   });
 }

@@ -52,8 +52,8 @@ try {
   await page.eval(`(() => { const g = window.__game, s = g.session;
     s.state.player.quests['core/herbs-for-pell'] = 'done';
     if (!s.state.player.restored.includes('core/old-bridge')) s.state.player.restored.push('core/old-bridge');
-    s.pos = [35, 11]; s.state.player.at = [35, 11]; s.facing = 'down';
-    ${stillSceneWrite({ minute: hour * 60, fire: { at: [36, 11], lit: true } })};
+    s.pos = [35, 16]; s.state.player.at = [35, 16]; s.facing = 'down';
+    ${stillSceneWrite({ minute: hour * 60, fire: { at: [36, 16], lit: true } })};
     g.world.bind(g.session);
     return true; })()`);
   for (let i = 0; i < 20; i++) { if (!(await page.eval<boolean>('!!document.querySelector(".dialog")'))) break; await page.press('Enter'); await sleep(100); }

@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, moteAt } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep } from '../src/mist';
 import { loadBundle, seedFor } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -191,35 +191,21 @@ describe('the pocket and its first push (criterion 3)', () => {
   });
 });
 
-describe("the north meadow's mote", () => {
-  test('at the wake it stands at the pocket edge, on the line to the glint (11,19)', () => {
-    const wake = b.pockets['core/north-meadow']!.wake;
-    const m = moteAt([wake.x, wake.y], [11, 19], 5);
-    expect(Math.hypot(m.x - (wake.x + 0.5), m.y - (wake.y + 0.5))).toBeCloseTo(5, 6);
-    const ang = (p: { x: number; y: number }) => Math.atan2(p.y - (wake.y + 0.5), p.x - (wake.x + 0.5));
-    expect(ang(m)).toBeCloseTo(ang({ x: 11.5, y: 19.5 }), 6);
-  });
+/** The bundle with a restore that draws the mist back, as the old bridge did until the owner's word of 21.12.2026: the valley's mist stays until its quests end, so no content does it now. */
+const drawing = (): Bundle => ({ ...b, restores: { ...b.restores, 'core/old-bridge': { ...b.restores['core/old-bridge']!, mist: 14 } } });
 
-  test('it goes with the character and rests on the find once it is within reach', () => {
-    expect(moteAt([9, 14], [11, 19], 5)).not.toEqual({ x: 11.5, y: 19.5 });
-    expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
-  });
-
-  test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
-    const f = frame('core/north-meadow');
-    const { width, height } = b.map;
-    expect(mistDensity(f.clears, width, height, 11.5, 19.5)).toBe(1);
-  });
+test('nothing mended in the valley draws the mist back (DECISIONS 2026-12-21)', () => {
+  for (const [id, r] of Object.entries(b.restores)) expect(r.mist, id).toBeUndefined();
 });
 
-describe('the bridge draws the mist back (criterion 4)', () => {
+describe('a mend that draws the mist back (criterion 4)', () => {
   const mended = (pocket: string): State => {
     const fresh = started(pocket);
     return { ...fresh, player: { ...fresh.player, restored: ['core/old-bridge'] } };
   };
 
   test.each(POCKETS)('%s: a mended bridge clears at least 13 tiles around the middle of its slot, all three wake tiles inside', (id) => {
-    const clears = mistClears(b, mended(id));
+    const clears = mistClears(drawing(), mended(id));
     // the bridge's slot read from the map (the painted valley moved it, public #919): its middle tile, as mistClears takes it
     const slot = findSlot(b.map, b.restores['core/old-bridge']!.place.slot)!;
     const bridge = clears.find((c) => c.x === slot.x + Math.floor(slot.w / 2) && c.y === slot.y + Math.floor(slot.h / 2))!;
@@ -247,8 +233,8 @@ describe('the bridge draws the mist back (criterion 4)', () => {
 
   test('a reload keeps it: the same save gives the same clears; an unmended save has none of it', () => {
     const m = mended('core/west-bank');
-    expect(mistClears(b, JSON.parse(JSON.stringify(m)) as State)).toEqual(mistClears(b, m));
-    expect(mistClears(b, started('core/west-bank'))).toHaveLength(1);
+    expect(mistClears(drawing(), JSON.parse(JSON.stringify(m)) as State)).toEqual(mistClears(drawing(), m));
+    expect(mistClears(drawing(), started('core/west-bank'))).toHaveLength(1);
   });
 });
 

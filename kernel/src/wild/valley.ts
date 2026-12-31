@@ -18,7 +18,7 @@ import { type Seed, draw } from '../rng';
 import { type PublicState, hourOf, valleyDay } from '../state';
 import { walkableFor } from '../step';
 import { tagAt } from '../world';
-import { settle, think } from './brain';
+import { settle, think, thinkThunder } from './brain';
 import { anchorId } from './den';
 import { seatOf } from './seat';
 import { d2 } from './senses';
@@ -45,7 +45,9 @@ export interface WildWorld {
   pulse: number;
   animals: WildAnimal[];
   /** the ALERT tells made at the last think steps, heard by the others until `until` */
-  noises: { at: [number, number]; r: number; until: number; by: number }[];
+  noises: { at: [number, number]; r: number; until: number; by: number; work?: boolean }[];
+  /** One roll for the whole valley, heard in the round after this pulse. */
+  thunder?: NonNullable<WildView['thunder']> & { after: number };
   /**
    * Tiles (y * width + x) the walking animals never enter, though the kernel's map is open there: what the caller's land holds finer than the map (the painted valley's walls and stone
    * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
@@ -56,6 +58,15 @@ export interface WildWorld {
    * game/src/painted-wild.ts). It has no exception, the anchor included: a swimmer that lives on one stays put. Absent for a map whose water tiles are all water.
    */
   dry?: number[];
+  /**
+   * Tiles (y * width + x) the caller's land draws a tree over (the painted valley's oaks and pines, game/src/painted-wild.ts). The map's grove is whole fields with a tree here and there, and a
+   * tree stands in the open meadow too, so where it is given an animal shelters from the rain on these tiles alone, whatever the map calls them. Absent for a map whose every grove tile is a tree.
+   */
+  crowns?: number[];
+  /** Tiles (y * width + x) with a roof the caller's land draws, for a bird to sit on. Absent for a land that names none: no bird goes up to one. */
+  roofs?: number[];
+  /** whether the rain is one to shelter from (`SHELTER_RAIN`), and the game ms since when it is so; absent until it first is */
+  rain?: { on: boolean; since: number };
 }
 
 /** What the step reads of the player beside its state: how it moves now. */
@@ -64,6 +75,8 @@ export interface WildSense {
   face: Tile;
   gait: Gait | 'still';
   asleep: boolean;
+  /** how hard it rains here now, in thousandths of the scale of the air the caller draws; absent or 0, it does not */
+  rain?: number;
 }
 
 /** The public key of the behaviour draw: not the world's secret seed (rule R4), the same for every client. */
@@ -94,6 +107,7 @@ export function wildKindOf(bundle: Bundle, id: string): WildKind | undefined {
     ...(k.hours ? { hours: [k.hours[0]!, k.hours[1]!] as const } : {}),
     ...(b.drinks && b.drink ? { drink: b.drink } : {}),
     small: (k.hunt?.size ?? 'small') === 'small',
+    ...(b.weather === 'cover' ? { shelters: 'under' as const } : b.weather === 'roosts' && b.flight === 'fly' ? { shelters: 'up' as const } : {}),
   } : undefined;
   cache.set(id, kind);
   return kind;
@@ -105,7 +119,7 @@ export function wildReach(kind: WildKind): number {
 }
 
 /** The world as it is before anything was stepped: an animal at each spot whose kind has a `behaviour`, standing at its anchor. */
-export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readonly number[]): WildWorld {
+export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readonly number[], crowns?: readonly number[], roofs?: readonly number[]): WildWorld {
   const animals: WildAnimal[] = [];
   for (const [spot, s] of (bundle.map.creatures?.spots ?? []).entries()) {
     if (!wildKindOf(bundle, s.kind)) continue;
@@ -115,7 +129,7 @@ export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readon
       c: { id: spot + 1, anchor: anchorId(s.kind, s.x, s.y), at, face: [0, 1], state: 'IDLE', since: 0, count: 0, left: 2, credit: 0, grade: 1, draws: 0 },
     });
   }
-  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}), ...(dry?.length ? { dry: [...dry] } : {}) };
+  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}), ...(dry?.length ? { dry: [...dry] } : {}), ...(crowns ? { crowns: [...crowns] } : {}), ...(roofs?.length ? { roofs: [...roofs] } : {}) };
 }
 
 /** Whether an animal is on the map to be seen: stepped, not gone to ground, not at its night's rest (day kinds leave the map at night). */
@@ -144,15 +158,15 @@ function brokenFootprints(bundle: Bundle, state: PublicState): { x: number; y: n
   return out;
 }
 
-/** The tiles an animal of a flight may stand on: the water for a swimmer (less the tiles the land draws dry), any tile for a bird in flight, else the ground it walks. */
-function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, dry: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
+/** The tiles an animal of a flight may stand on: the water for a swimmer (less the tiles the land draws dry), any tile for a bird in flight (`standing` asks where it may come down), else the ground it walks. */
+function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, dry: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[], standing = c.state !== 'FLEE' && c.state !== 'ROOST'): (x: number, y: number) => boolean {
   const map = bundle.map;
   const walk = walkableFor(bundle);
   const k = map.creatures!.kinds[kind.id]!;
   const avoidsTown = k.behaviour?.town === 'avoids';
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height;
   if (kind.flight === 'swim') return (x, y) => inside(x, y) && tagAt(map, x, y) === 'water' && !dry?.has(y * map.width + x);
-  if (kind.flight === 'fly' && c.state === 'FLEE') return inside;
+  if (kind.flight === 'fly' && !standing) return inside;
   const perch = kind.flight === 'fly' && k.perch === 'tree';
   return (x, y) => {
     if (x === anchor[0] && y === anchor[1]) return true;
@@ -163,6 +177,40 @@ function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature
     if (shut?.has(y * map.width + x) || broken.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)) return false;
     return walk(x, y, state.player);
   };
+}
+
+/**
+ * How hard it must rain, in thousandths, before the animals mind it: where a light rain ends (game/src/air.ts). They feed on through a drizzle, and once it was this hard they stay
+ * at their trees until the last drop, so a rain that swells and slackens moves them once.
+ */
+export const SHELTER_RAIN = 400;
+
+/** Within how long of the rain being that hard, and of its last drop, every animal has set off: each in its own time inside it. */
+export const RAIN_SPREAD_MS = 30_000;
+
+/** Whether an animal minds the rain now: it goes to its tree its own time after the rain is hard enough, and once there leaves it its own time after the rain ends. */
+function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
+  if (!rain) return false;
+  if (rain.on && c.cover && !c.roof) return true;
+  const own = mulDiv(draw(WILD_KEY, `rain:${c.id}`, rain.on ? 0 : 1), RAIN_SPREAD_MS, 4_294_967_296);
+  return rain.on ? now - rain.since >= own : !!c.cover && !c.roof && now - rain.since < own;
+}
+
+/** The tree tiles free for an animal: every tree the land draws, the map's grove for a land that names none, less those another that shelters the same way has. */
+function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal): (x: number, y: number) => boolean {
+  const { map } = bundle;
+  // worked out only when it looks for a tree, which one that has its own does not
+  let had: Tile[] | undefined;
+  return (x, y) => {
+    if (world.crowns ? !world.crowns.includes(y * map.width + x) : tagAt(map, x, y) !== 'grove') return false;
+    had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
+    return !had.some((t) => t[0] === x && t[1] === y);
+  };
+}
+
+/** The roof tiles free for a bird: each has room for one. */
+function roofsFor(bundle: Bundle, world: WildWorld, a: WildAnimal): (x: number, y: number) => boolean {
+  return (x, y) => !!world.roofs?.includes(y * bundle.map.width + x) && !world.animals.some((o) => o !== a && o.stepped && o.c.roof && o.c.cover?.[0] === x && o.c.cover[1] === y);
 }
 
 /** The public behaviour draw for the map and the valley day: the same animal's two days do not walk alike (DECISIONS 2026-10-30). */
@@ -183,7 +231,15 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const target = idiv(ms, tickMs);
   if (target <= world.pulse) return [];
   const longest = w.catchup_max_steps * round;
-  if (world.pulse < 0 || target - world.pulse > longest) world.pulse = target - round;
+  const fresh = world.pulse < 0 || target - world.pulse > longest;
+  if (fresh) world.pulse = target - round;
+  const falls = sense.rain ?? 0;
+  const minded = falls >= SHELTER_RAIN || (falls > 0 && !fresh && !!world.rain?.on);
+  if (minded !== !!world.rain?.on) {
+    const now = (world.pulse + 1) * tickMs;
+    // what the first step finds, and what changed while nobody looked, is long since so
+    world.rain = { on: minded, since: fresh ? now - RAIN_SPREAD_MS : now };
+  }
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
   const dry = world.dry ? new Set(world.dry) : undefined;
@@ -192,6 +248,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const noise = noiseRadius(bundle, sense.gait);
   const wake = w.wake_tiles * w.wake_tiles;
   const forget = w.catchup_max_steps * THINK_MS;
+  const roll = world.thunder;
   for (let p = world.pulse + 1; p <= target; p++) {
     const now = p * tickMs;
     chooseStepped(bundle, world, state, now, player, wake, w.awake_max);
@@ -201,8 +258,10 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
     const dayMs = bundle.params.day_length_ms;
     const day = idiv(now + idiv(dayMs, 2), dayMs);
     const rand = randOf(valleyDay(bundle, now));
+    const thunder = roll && p > roll.after && p <= roll.after + round ? roll : undefined;
     for (const a of world.animals) {
-      if (!a.stepped || a.c.id % round !== phase) continue;
+      if ((!a.stepped && !thunder) || a.c.id % round !== phase) continue;
+      if (!a.stepped && taken(bundle, state, a, now)) continue;
       const kind = wildKindOf(bundle, a.kind)!;
       const spot = seatOfAnimal(bundle, state, a);
       const anchorAt: Tile = [spot.x, spot.y];
@@ -210,26 +269,38 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         tick: now,
         hour,
         open: openFor(bundle, state, kind, a.c, anchorAt, shut, dry, broken),
+        ...(kind.flight === 'fly' ? { lands: openFor(bundle, state, kind, a.c, anchorAt, shut, dry, broken, true) } : {}),
         blocks: (x, y) => {
           const tag = tagAt(bundle.map, x, y);
           return tag === undefined || (tag !== 'water' && !walkableFor(bundle)(x, y, state.player));
         },
         // tall grass and bushes are no tile tag yet: no cover, so sight is never cut short (HUNTING 3)
         cover: () => false,
+        ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a) } : {}),
+        // none sets off for a roof once it rains, before its own time to mind the rain too
+        ...(world.roofs && !world.rain?.on && kind.flight === 'fly' && bundle.map.creatures!.kinds[kind.id]!.behaviour?.town !== 'avoids' ? { roof: roofsFor(bundle, world, a) } : {}),
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
-        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r })),
+        noises: a.stepped ? world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })) : [],
+        thunder,
         anchorAt,
-        kin: world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c),
+        kin: a.stepped ? world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c) : [],
         pace: { walk: bundle.params.walk_step_ms, run: idiv(bundle.params.walk_step_ms, bundle.params.gait.run_div), sneak: bundle.params.walk_step_ms * bundle.params.gait.sneak_mul },
         rand,
       };
+      if (!a.stepped) {
+        thinkThunder(kind, a.c, view);
+        continue;
+      }
       a.from = [a.c.at[0], a.c.at[1]];
-      if (a.last < 0 || now - a.last > forget) {
+      const settles = a.last < 0 || now - a.last > forget;
+      if (settles) {
         settle(kind, a.c, view);
         a.path = [];
-      } else {
+        if (thunder) a.from = a.c.at;
+      }
+      if (!settles || thunder) {
         const out = think(kind, a.c, view);
         a.path = a.c.trail ?? [];
         events.push(...out.events);
@@ -238,6 +309,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
       a.last = now;
     }
   }
+  if (roll && target >= roll.after + round) delete world.thunder;
   world.pulse = target;
   return events;
 }
@@ -258,6 +330,17 @@ function seatOfAnimal(bundle: Bundle, state: PublicState, a: WildAnimal): { kind
   return s;
 }
 
+/** A bird nobody steps gives its seat on a roof back, for another may take it: it stands at its anchor when it is stepped again. */
+function leaveRoof(bundle: Bundle, state: PublicState, a: WildAnimal): void {
+  const s = seatOfAnimal(bundle, state, a);
+  a.c.at = [s.x, s.y];
+  a.from = [s.x, s.y];
+  a.c.state = 'IDLE';
+  delete a.c.roof;
+  delete a.c.cover;
+  delete a.c.way;
+}
+
 /** Marks the stepped animals at a pulse; one that drops out is forgotten (`last` -1), so it settles when it is stepped again. */
 function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now: number, player: Tile, wake: number, max: number): void {
   const near: { a: WildAnimal; d: number }[] = [];
@@ -273,18 +356,33 @@ function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now
     if (!stepped && a.stepped) {
       a.last = -1;
       a.path = [];
+      if (a.c.roof) leaveRoof(bundle, state, a);
     }
     a.stepped = stepped;
   }
 }
 
 /**
- * A stone coming down on the ground (#923): the crack of it is as loud as the noise that skips an animal straight to flight
+ * A stone coming down on the ground (#923), a felled trunk or a rock that breaks (#2009): the crack of it is as loud as the noise that skips an animal straight to flight
  * (`WILD.loud`, the same sound a hit makes), heard by every animal within that radius and its ear at their next think. It lasts
- * one think step. `now` is the game ms of the throw.
+ * one think step. `now` is the game ms it comes down.
  */
 export function wildNoise(world: WildWorld, at: Tile, now: number): void {
   world.noises.push({ at: [at[0], at[1]], r: WILD.loud, until: now + THINK_MS, by: 0 });
+}
+
+/**
+ * One blow of an axe on a tree or a pick on a rock (public #2009): heard within `wild.work_noise` and the animal's ear, below the
+ * noise that starts a flight. The first at a tree or a rock lifts a head; the blows that follow there are known work (`WILD.workKnown`). What comes down at the
+ * end, the trunk or the broken rock, is a `wildNoise`, as a stone is. Called once a blow, never by the frame.
+ */
+export function wildBlow(bundle: Bundle, world: WildWorld, at: Tile, now: number): void {
+  world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.work_noise, until: now + THINK_MS, by: 0, work: true });
+}
+
+/** A thunder heard anywhere in the valley. Called once at sound arrival, for the next staggered round. */
+export function wildThunder(world: WildWorld, near: boolean, now: number): void {
+  world.thunder = { near, tick: now, after: world.pulse };
 }
 
 /** The animal standing for a spot, or none. */

@@ -28,8 +28,20 @@ export function doorTileOf(b: Bundle, id: string, npcTileOf: (id: string) => [nu
   return home ? [home.door[0], home.door[1]] : npcTileOf(id);
 }
 
-/** Whether the door into this character's room opens now: a shop's always, a home's while its `when` holds. */
-export function doorOpensFor(b: Bundle, state: PublicState, id: string): boolean {
+/** Whether the door into this character's room opens at `tick` (the state's own is the last action's): a shop's always, a home's while its `when` holds. */
+export function doorOpensFor(b: Bundle, state: PublicState, id: string, tick: number = state.tick): boolean {
   const home = b.npcs[id]?.home;
-  return !home?.when || holds(b, state, home.when);
+  return !home?.when || holds(b, state, home.when, tick);
+}
+
+/** How near a door into a room is when its boards are asked for, tiles. */
+export const DOOR_NEAR = 8;
+
+/** Whether a door lies within `DOOR_NEAR` of a tile. `doors`: their tiles, as `doorsOf` names them. */
+export function nearDoor(doors: Iterable<string>, x: number, y: number): boolean {
+  for (const at of doors) {
+    const [dx, dy] = at.split(',').map(Number) as [number, number];
+    if (Math.abs(dx - x) <= DOOR_NEAR && Math.abs(dy - y) <= DOOR_NEAR) return true;
+  }
+  return false;
 }

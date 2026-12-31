@@ -23,12 +23,12 @@ valley**, and **two of each new kind with each one's cost recorded** (two quests
 
 - **The classic pixel valley is what ships.** The painted engine (the owner's 22.11 pick for the base look) mounts only behind
   `?preview` or `?debug&painted=` (`game/src/main.ts`), and public #919 (the painted valley becomes the first place) is open. The
-  world scene runs on both, so its atmosphere layers draw on both; the painted engine adds its own fog, wind, water and lights.
+  world scene runs on both, so its atmosphere layers draw on both; the painted engine adds its own mist, wind, water and lights.
 - **The preset Auto picks for the named phone is medium, and medium has no motion group.** `qualityOfTier('mid')` is `medium`, and
   `richOf` gives `motion: high && !reducedMotion` (`game/src/settings.ts:105-138`). `RICH.motion` is read at 55 sites of
   `game/src/scenes/world.ts` (and in `motion.ts` and `room.ts`). Charter section 6 rules that the look is judged on the preset Auto
   picks, and that a valley moving thing that is off there is listed in that row's pull request. Section 1.2 is that list. The
-  painted engine (`painted.ts`) and the effect layer read no `RICH` flag: the painted fog, wind and water run on every preset, and a
+  painted engine (`painted.ts`) and the effect layer read no `RICH` flag: the painted mist, wind and water run on every preset, and a
   moment's burst, ground bits and ring are skipped with the motion group off (`effect-layer.ts:223`).
 
 ### The totals and the order
@@ -83,21 +83,21 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Thing | Classic valley (ships) | Painted engine (dark) | On the medium preset |
 |---|---|---|---|
 | The hour's tint, shade, lantern and fire pools, cast shadows | Built (LIGHTING C; `light-layer.ts`, `cast-layer.ts`) | Built (`painted-pool.ts`, `her-shadow.ts`) | On (light group) |
-| Fog banks, gathering before dawn and after dusk | 2 pale banks (`sky.ts`); a bank drifts only with motion (`world.ts:2277`) | Lit fog, 3 drifting layers (`painted.ts`, `look.ts` `FOG_LAYERS`, `fogform.ts`) | Banks stand still; painted fog runs |
+| Fog banks, gathering before dawn and after dusk | 2 pale banks (`sky.ts`); a bank drifts only with motion (`world.ts:2277`) | Valley mist, three drifting layers (`painted-mist.ts`, `mist-form.ts`) | Banks stand still; painted mist runs |
 | Cloud shade by day | 1 repeated patch, 4 weights (`CLOUD_BUCKETS` 0, 0.3, 0.55, 0.8); drift needs motion (`world.ts:2267`) | Not separate | Patch stands still |
 | Rain | Streaks and landing marks need motion; the cool wash is the light group (`world.ts:3019-3029`); `RAIN_MAX` 600 | The same scene's rain | The wash only, no drops |
 | Weather kinds | 3: clear, rain, fog (`WEATHERS`, `schema/src/index.ts:1212`); NATURE.md rows for overcast and snow are design only | Same | Same |
-| Dust motes in the sun shaft | 1 band, `#f8de62` at 6 percent, only on a cloudy late afternoon 15:30 to 16:30 (`SHAFT`, `light.ts`); dust needs motion | Same | Band yes, dust no |
-| Drifting motes, fireflies | `fx-mote` 1 x 1 px, at most 14 alive in view; `fx-fly` 2 x 2 px, at most 8, after dark (`world.ts:2076-2106`) | Same | **Different, see below** |
+| Dust along the sun's line | On a dry, cloudy late afternoon from 15:30 (`sunDustAt`, `light.ts`); needs motion. The band of light under it is off since 23.12 | None since 29.12 | No |
+| Drifting motes, fireflies | `fx-mote` 1 x 1 px, at most 14 alive in view; `fx-fly` 2 x 2 px, at most 8, after dark (`world.ts:2076-2106`) | No motes since 29.12; fireflies the same | **Different, see below** |
 | Butterflies, falling leaves | 6 and 10 at most, over the meadow and grove zones; both need motion (`world.ts:2107`) | Same | Off |
 | Birds crossing the sky | 1 or 2 silhouettes of 3 x 2 px every 20 to 40 s by day (`flyBirds`, `world.ts:3107`); motion only | Same | Off |
 | The birds' cue over a find, the fish's rise at dusk | 2 cues (`CUES`); birds are 3 sprites, a still shape without motion | Same | A still shape |
-| Chimney smoke | Only the prop `house_small` (`world.ts:1371`); motion only. `drift.ts` can drive any sheet but is behind `?drift=sheet` | Same | Off |
-| Wind on trees, grass and flowers | Sway of the two lightest greens by a mask (`motion.ts`, `swaymask.ts`), classic door only and motion only | Pieces lean and the figure parts the cover (`painted-wind.ts`, no preset flag) | Classic: off. Painted: on |
+| Chimney smoke | Puffs from the `house_small` prop (`world.ts`), motion only | Smooth air (`air-core.ts`, `painted-air.ts`) | Classic: off. Painted: on |
+| Wind on trees, grass and flowers | Sway of the two lightest greens by a mask (`motion.ts`), classic door only and motion only | Pieces lean and the figure parts the cover (`painted-wind.ts`, no preset flag) | Classic: off. Painted: on |
 | Water: ripples, glints, reflections | Layered water (`waterlayers.ts`) | Shader: two ripple layers, depth, mirror, glitter (`painted.ts`) | Painted: on |
 | Fire: flicker, embers, the flame's lick | `flicker.ts`, `fires.ts`; the campfire effect loop needs motion (`world.ts:2932`) | Same scene | Flicker on, loop off |
 | Effects of moments (#924) | 56 of 57 moments (`docs/design/VALLEY_EFFECTS.md`); 4 sheets in `EFFECTS` (`effects.ts:40`) and code-drawn bursts | Same | Only the light and the flash play |
-| Sound beds | Day: wind and a bird call every 8 to 20 s; night: crickets every 2 to 6 s (`audio/ambience.ts`); `BED_IDS` fire, stream, dread, prowl (`audio/beds.ts`); 43 sound rows in the inventory | Same | Same |
+| Sound beds | Day: wind and a bird call every 8 to 20 s; night: crickets every 2 to 6 s (`audio/ambience.ts`); `BED_IDS` fire, stream, prowl (`audio/beds.ts`); 43 sound rows in the inventory | Same | Same |
 
 **One odd line to check, not a finding.** With motion off, `world.ts:2081-2103` gives the motes and fireflies an emit every 70 and
 120 ms over the whole map and no live cap, against 400 and 600 ms and caps of 14 and 8 in the view with motion on. It may be a
@@ -116,7 +116,7 @@ Each line is something a player would see missing or static. Size is in new pict
 |---|---|---|
 | A1 | On the medium phone the classic fog banks and clouds stand still, rain falls as a wash with no drops, butterflies, leaves, birds, sway, chimney smoke, the campfire loop and every burst or ground bit of a moment are off: the valley is nearly still on the phone the charter measures | 0 pictures, about 150 + 80 lines (step 1.2) |
 | A2 | No counter says how many lights, particles or full-screen layers a frame holds, so B14 to B16 cannot be checked and no new layer can show its cost | 0 pictures, about 200 + 100 lines (step 1.1) |
-| A3 | The sun is never seen and the shaft shows only on cloudy late afternoons | 0 pictures, about 60 lines |
+| A3 | The sun is never seen; the shaft is off since 23.12 and only its dust drifts on dry cloudy late afternoons | 0 pictures, about 60 lines |
 | A4 | Chimney smoke comes from one prop kind only; the town's other roofs and the tower have none | 0 new pictures (the drafts store holds the CC0 `fx-chimney-smoke` sheet), about 80 lines |
 | A5 | There are no falls in the valley at all: `waterfall` appears nowhere in `game/src` or `content/core`, while the key art and FIRST_MAP's plan have them | the falls are a place (#919); their spray and mist 1 effect sheet, about 120 lines |
 | A6 | A fish never leaps; the rise at dusk is a ring and a sound | 1 trout clip, about 70 lines |
@@ -159,8 +159,8 @@ at 1920 x 1080 and a clip beside its reference crop; a builder cannot sign one.
 
 | # | Moment (a sight) | Set against | Exists | Gap |
 |---|---|---|---|---|
-| M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), lit fog (painted) | Still on medium (A1) |
-| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint, shaft on cloudy afternoons | A3 |
+| M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), valley mist (painted) | Still on medium (A1) |
+| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint; the shaft is off since 23.12 | A3 |
 | M3 | Chimney smoke over the red roofs and from the tower's top | FIRST_MAP rows "the town" (x 240 to 720, y 440 to 640) and "tall tower" (x 278 to 342, y 445 to 550) | One prop kind | A4 |
 | M4 | Mist and spray at the falls on the west heights | FIRST_MAP row "the waterfall" (x 40 to 130, y 640 to 760) | No falls | A5 |
 | M5 | Glints on the river and a fish leaping | DECISIONS 2026-10-23: the key art clip bakes in river glints and two small fish jumps | Glints, glitter, a ring at dusk | A6 |

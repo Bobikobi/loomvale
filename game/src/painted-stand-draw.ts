@@ -32,6 +32,8 @@ interface Entry {
   o: StandPiece;
   spr: Phaser.GameObjects.Sprite;
   st: PieceStand;
+  /** a plant that would sway without its reading: its foot is a skirt of ferns, and no grass rooted on them stands over them (painted-threads.ts) */
+  skirt: boolean;
   /** the ground row of every pixel (-1: baked ground), made once */
   g: Int16Array;
   rects?: StandRect[];
@@ -60,10 +62,10 @@ export class PaintedStand {
     private readonly made: (im: Phaser.GameObjects.Image, spr: Phaser.GameObjects.Sprite) => void,
   ) {}
 
-  add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand): void {
+  add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand, skirt = false): void {
     // the depth it counts as for whoever reads the scene's objects and not this (target-ring.ts)
     spr.setData('footDepth', this.own(o));
-    this.entries.set(o.i, { o, spr, st, g: groundMap(st, o.fy - o.y0, o.w, o.h), imgs: [], built: '' });
+    this.entries.set(o.i, { o, spr, st, skirt, g: groundMap(st, o.fy - o.y0, o.w, o.h), imgs: [], built: '' });
   }
 
   has(i: number): boolean {
@@ -117,9 +119,12 @@ export class PaintedStand {
     const depth = this.off ? this.own(e.o) : seen ? SUNK : this.low;
     if (e.spr.depth !== depth) e.spr.setDepth(depth);
     const { alpha, tintTopLeft, visible } = e.spr;
-    for (const [imgs, on] of [[e.imgs, !this.off], [e.flat ?? [], seen]] as const) {
+    for (let k = 0; k < 2; k++) {
+      const imgs = k === 0 ? e.imgs : e.flat;
+      if (!imgs) continue;
+      const on = visible && (k === 0 ? !this.off : seen);
       for (const im of imgs) {
-        if (im.visible !== (visible && on)) im.setVisible(visible && on);
+        if (im.visible !== on) im.setVisible(on);
         if (im.alpha !== alpha) im.setAlpha(alpha);
         if (im.tintTopLeft !== tintTopLeft) im.setTint(tintTopLeft);
       }
@@ -157,6 +162,7 @@ export class PaintedStand {
     const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
     // 'rectOf': a row of a piece, not a thing of its own; a scan of the scene's objects leaves it out and reads the sprite (the ring's covers, the grass's footings)
     im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true).setData('rectOf', spr);
+    if (e.skirt) im.setData('skirt', true);
     this.world.noCast.add(im);
     this.made(im, spr);
     return im;
@@ -213,9 +219,10 @@ export class PaintedStand {
     const { o } = e;
     let n = 0;
     for (let k = 0; k < points.length; k++) {
-      const [X, Y] = points[k]!;
-      const x = Math.floor(X - o.x0);
-      const y = Math.floor(Y - o.y0);
+      // read by index: taken apart as `[X, Y]` every point made an iterator and its answers, 350 kB a frame in the town (29.12)
+      const p = points[k]!;
+      const x = Math.floor(p[0] - o.x0);
+      const y = Math.floor(p[1] - o.y0);
       if (x < 0 || y < 0 || x >= o.w || y >= o.h) continue;
       const g = e.g[y * o.w + x]!;
       if (g >= 0 && this.depthAt(o, g) > depth && e.drawn!(x, y)) {

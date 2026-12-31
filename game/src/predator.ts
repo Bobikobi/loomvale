@@ -5,6 +5,7 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
+import { BITE_EYE } from './bite-plan';
 import { DIRS, type Dir } from './input';
 import { catchPace, nextBiteAt } from './telegraph';
 
@@ -70,6 +71,8 @@ export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, n
   wolf_walk_left: [[21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
   wolf_idle_front: [[65, 80.5], [65, 79.5], [65, 79.5], [65, 78.5], [65, 77.5], [65, 78.5], [65, 79.5], [65, 81.5]],
   wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
+  // a den wolf's held crouch stands in the bite sheet: its eye keeps showing through the wind-up
+  wolf_bite_left: BITE_EYE,
 };
 
 /** The frame of a sheet in which the head, by its eye, is carried lowest: the one a still wind-up holds; the first for a sheet with no eye. */
@@ -351,8 +354,14 @@ export function wolfDrawn(
 }
 
 /**
+ * How long before the kernel's bite a drawn run means to be beside the player. A run that aims at the bite itself aims at where they are, so a player who
+ * walks away is bitten while the wolf is still a tile or two behind; over this stretch it dashes and closes that.
+ */
+export const CATCH_EARLY_MS = 900;
+
+/**
  * How fast a hunting wolf is drawn running, in game ms a tile (the threat telegraph's act, NEXT.md 12 c): at its
- * pace, or faster when it must, so it stands beside the player by the kernel's next bite (`catchPace`). The
+ * pace, or faster when it must, so it stands beside the player `CATCH_EARLY_MS` before the kernel's next bite (`catchPace`). The
  * steps are counted from the tile it is on or walks to; with no telegraph in the params it keeps its pace.
  */
 function chasePace(
@@ -370,7 +379,7 @@ function chasePace(
   const on: Spot = run.to ?? [Math.round(run.at[0]), Math.round(run.at[1])];
   const left = run.to ? Math.abs(run.to[0] - run.at[0]) + Math.abs(run.to[1] - run.at[1]) : 0;
   const steps = (walkSteps(on, goal, 1, walk, stepOpen) ?? 0) + left;
-  return catchPace(steps, nextBiteAt(b, chase) - from, rule.pace, t.dash_ms);
+  return catchPace(steps, nextBiteAt(b, chase) - from - CATCH_EARLY_MS, rule.pace, t.dash_ms);
 }
 
 /** Which way a run faces, four-way: where it walks, else toward what it waits by. */

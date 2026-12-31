@@ -5,7 +5,7 @@
  *   - a sheet the clip shows (`measured_from.sheets` of the recorder; every sheet when the meta names none, or one no build has) is `origin/develop`'s now, picture and kit entry;
  *   - any other sheet is develop's picture now or one develop held before (it moved on while the clips were made). A picture that never landed fails, whatever the meta says.
  * And the other clip of the pair is there, with a meta of the same walk: gait, view, pace, poses, cycle and headings (so a code change that lays the same sheets another way is seen).
- * A clip about a gait can never pass here. Not proved: that the two clips were filmed on the two builds named, and a painted scale changed in both.
+ * A clip about a gait can never pass here. Not proved: that the two clips were filmed on the two builds named (their step logs carry the build's sha, and are held to it), and a painted scale changed in both.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -14,6 +14,8 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { GAITS } from '@game/kernel';
 
+import { CARRY } from './clip-gate-load.js';
+import type { StepsToday } from './clip-gate-steps.js';
 import { git } from './git.js';
 
 /** `compare` of a clip that is about something else than the walk in it. Paths are read from the clip's own folder. */
@@ -24,6 +26,8 @@ export interface SubjectComparison {
   beside: string;
   /** the folders of the two builds: today's game, and the one this clip was taken from */
   builds: { today: string; ours: string };
+  /** a side view: the 60 frames a second log of the clip beside it (its own `--steps`), for a walk that is over the bar of `step-slip` as it ships. Both logs carry `build`, the sha of the build they were taken on */
+  steps?: string;
 }
 
 export const SUBJECT_BAR =
@@ -33,6 +37,8 @@ export const DEVELOP = 'origin/develop';
 /** The clips' verbs a figure travels by: the jog is the game's walk, and a carry is laid by the distance walked. */
 const TRAVEL = new Set<string>([...GAITS, 'jog', 'carry']);
 const GAIT_WORD = /\b(?:walk|jog|run|sprint|sneak|creep|gait|stride|step|footstep|cadence|pace|foot|feet|leg)(?:s|d|ing|ning|ped|ping|ged|ging)?\b|\b(?:strode|striding|pacing|ran)\b/i;
+/** What a carry is about when it is about the carry: asked of `figure-carry` alone, a walking figure may well hold something. */
+const CARRY_WORD = /\b(?:carr(?:y|ies|ied|ying)|haul(?:s|ed|ing)?|lug(?:s|ged|ging)?|load(?:s|ed|ing)?|lift(?:s|ed|ing)?)\b/i;
 /** How far two takes of one walk may read apart, as a share: the pace line's own tolerance. */
 const SAME_WALK = 0.02;
 const SAME_WALK_NUMBERS = ['pace_ms_per_tile', 'cycle_ms', 'ground_speed_art_px_per_s'] as const;
@@ -173,6 +179,11 @@ export function walkProblems(ours: object, today: object): string[] {
   return problems;
 }
 
+function shownSheets(meta: object): string[] | undefined {
+  const sheets = record((meta as { measured_from?: unknown }).measured_from)?.sheets;
+  return Array.isArray(sheets) && sheets.length > 0 && sheets.every((s) => typeof s === 'string') ? (sheets as string[]) : undefined;
+}
+
 /** The compare line of a clip about something else than the walk in it (`compare.about`). `clip` is the clip's own path, `root` a checkout that knows `develop`. */
 export function checkSubject(meta: object & { compare?: unknown; body?: string }, clip: string, root: string, body = meta.body, develop = DEVELOP): { pass: boolean; value: unknown } {
   const block = record(meta.compare) ?? {};
@@ -180,12 +191,10 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
   const beside = words(block.beside);
   const named = record(block.builds) ?? {};
   const folders = { today: words(named.today), ours: words(named.ours) };
-  const sheets = record((meta as { measured_from?: unknown }).measured_from)?.sheets;
-  const shown = Array.isArray(sheets) && sheets.length > 0 && sheets.every((s) => typeof s === 'string') ? (sheets as string[]) : undefined;
   const problems: string[] = [];
   const read: Record<string, unknown> = {};
   if (!about) problems.push('compare.about must say what the clip is about');
-  else if (GAIT_WORD.test(about)) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks (if it is not about that, say it in other words)`);
+  else if (GAIT_WORD.test(about) || (body === CARRY && CARRY_WORD.test(about))) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks (if it is not about that, say it in other words)`);
   if (!body?.startsWith('figure-')) problems.push(`compare.about is for a clip in which the figure walks, not for body "${body}"`);
   if (block.refs !== undefined || block.ours !== undefined) problems.push('compare.about and a measured block do not go together');
   const here = dirname(resolve(clip));
@@ -203,7 +212,7 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
       else if (missing.length > 0) problems.push(...missing.map(([side, dir]) => `the build of ${side} is not there: ${dir}`));
       else {
         read.develop = git(root, ['rev-parse', '--short=9', `${develop}^{commit}`]).trim();
-        const found = sheetProblems(builds, root, develop, shown);
+        const found = sheetProblems(builds, root, develop, shownSheets(meta));
         read.walk_sheets = found.sheets;
         if (found.older.length > 0) read.not_shown_and_older_than_develop = found.older;
         problems.push(...found.problems);
@@ -213,4 +222,43 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
     problems.push(`the clips, the builds or develop could not be read: ${(error as Error).message.split('\n')[0]}`);
   }
   return { pass: problems.length === 0, value: { about: about ?? null, beside: beside ?? null, ...read, ...(problems.length > 0 ? { problems } : {}) } };
+}
+
+/** The sha of a build, which a recorder writes into its step log as `build`: of the page itself, for it names the entry script by its content, and the entry every other script. */
+export const buildSha = (build: string): string => createHash('sha256').update(readFileSync(join(build, 'index.html'))).digest('hex');
+
+/** What `step-slip` reads of the clip beside this one. Only for a clip whose `compare` line passed: its walk sheets are develop's, so the walk in it is the one the game ships. */
+export function stepsBeside(meta: { compare?: unknown }, clip: string, root: string, cells: { sheet?: Buffer; width?: number; log?: string }, develop = DEVELOP): StepsToday {
+  const steps = words(record(meta.compare)?.steps);
+  const here = dirname(resolve(clip));
+  const named = record(record(meta.compare)?.builds) ?? {};
+  const builds = [named.today, named.ours].map((dir) => resolve(here, String(dir)));
+  let held: Map<string, DevelopSheet> | undefined;
+  const liveSheets = () => held ??= developSheets(root, develop);
+  // develop's picture now, and the one both takes were filmed with: a sheet the clip does not name may be an older one in the builds
+  const shipped = (tex: string, width = cells.width): boolean => {
+    const live = liveSheets().get(tex);
+    if (live === undefined || cells.sheet === undefined || (width !== undefined && width !== live.laid.w)) return false;
+    const files = builds.map((dir) => join(dir, 'kit', `${tex.replace(':', '/')}.png`));
+    return live.blob === blobOf(cells.sheet) && files.every((file) => existsSync(file) && readFileSync(file).equals(cells.sheet!));
+  };
+  const shippedHold = (width: number): boolean =>
+    Array.from(shownSheets(meta) ?? liveSheets().keys()).some((tex) => shipped(tex, width));
+  const today = { shipped, shippedHold };
+  if (steps === undefined) return today;
+  const path = resolve(here, steps);
+  if (!existsSync(path)) return { ...today, problem: `the log of the clip beside it is not there: ${steps}` };
+  if (cells.log !== undefined && existsSync(cells.log) && realpathSync(path) === realpathSync(cells.log)) return { ...today, problem: 'compare.steps is the log of this clip itself' };
+  try {
+    // the two takes come from the two builds of the pair, one each
+    const shas = builds.map(buildSha);
+    const log = readFileSync(path, 'utf8');
+    const [own, other] = [cells.log === undefined ? '{}' : readFileSync(cells.log, 'utf8'), log].map((text) => shas.indexOf(String(record(JSON.parse(text))?.build)));
+    if (own === -1) return { ...today, problem: 'the log of this clip carries no `build`, or one that is not named in compare.builds' };
+    if (other === -1) return { ...today, problem: 'the log of the clip beside it carries no `build`, or one that is not named in compare.builds' };
+    if (own === other) return { ...today, problem: 'both logs were taken on one build' };
+    return { ...today, log };
+  } catch (error) {
+    return { ...today, problem: `the logs or the builds could not be read: ${(error as Error).message.split('\n')[0]}` };
+  }
 }

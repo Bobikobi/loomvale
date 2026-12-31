@@ -157,7 +157,7 @@ async function main(): Promise<number> {
     // a probe: put the feet on this tile first (scene columns, rows), STUTTER_AT="-5,22", where one build's route never takes the figure
     const at0 = (process.env.STUTTER_AT ?? '').split(',').map(Number);
     if (at0.length === 2 && at0.every((n) => Number.isFinite(n))) {
-      console.log('placed: ' + (await page.eval<string>(`(() => { const t = [${x0 + at0[0]!}, ${at0[1]!}]; const s = window.__game.session; s.pos = [t[0], t[1]]; const st = s.state ?? s.st; if (st && st.player && st.player.at) st.player.at = [t[0], t[1]]; window.__game.world.body.place(t); return JSON.stringify({ kind: s.constructor.name, state: !!(st && st.player) }); })()`)));
+      console.log('placed: ' + (await page.eval<string>(`(() => { const t = [${x0 + at0[0]!}, ${at0[1]!}]; const s = window.__game.session; s.pos = [t[0], t[1]]; const st = s.state ?? s.st; if (st && st.player && st.player.at) st.player.at = [t[0], t[1]]; window.__game.world.placePlayer(t[0], t[1]); return JSON.stringify({ kind: s.constructor.name, state: !!(st && st.player) }); })()`)));
       await sleep(3000);
     }
     const t0 = Date.now();

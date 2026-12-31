@@ -1,5 +1,6 @@
 /** Words for numbers and events. Display only: the kernel never sees these. */
 import {
+  MINE_TOOLS,
   OWN_FIRE,
   type Attribute,
   attrAt,
@@ -10,7 +11,9 @@ import {
   type WearSlot,
   loadLimit,
   campBuilt,
+  digMs,
   findSlot,
+  gatherMs,
   hazardsOf,
   hintReach,
   isNight,
@@ -24,7 +27,7 @@ import {
   powerCap,
   questSatisfied,
   recipeTier,
-  riddleKey,
+  riddleAnswered,
   rareFindPermille,
   searchDawn,
   searchStands,
@@ -36,6 +39,8 @@ import {
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
+import { isVacantPost } from './places';
+import { onWorkedWay } from './unfinished-way';
 
 /** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
 export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
@@ -127,24 +132,23 @@ export function clock(minuteOfDay: number): string {
   return `${hh}:${String(mm).padStart(2, '0')}`;
 }
 
-/** One plain word or two per attribute, as the start cards show it (the owner's finding of 10.10: as simple as other games). */
-export const ATTRIBUTE_LABEL: Record<string, string> = {
-  might: 'Might',
-  senses: 'Keen eyes',
-  agility: 'Quick hands',
-  luck: 'Luck',
-  stamina: 'Stamina',
-  spirit: 'Spirit',
+/** What each attribute does, in a line under its one name (the content's `attribute_names`). */
+const ATTRIBUTE_DOES: Record<string, string> = {
+  might: 'a bigger bag, carry more',
+  senses: 'see hidden finds from farther away',
+  agility: 'work goes faster',
+  luck: 'rare finds come more',
+  stamina: 'eat less often',
+  spirit: 'counts for nothing yet; its first use comes in a later update',
 };
 
-export const ATTRIBUTE_TEXT: Record<string, string> = {
-  might: 'Might: a bigger bag, carry more',
-  senses: 'Keen eyes: see hidden finds from farther away',
-  agility: 'Quick hands: work goes faster',
-  luck: 'Luck: rare finds come more',
-  stamina: 'Stamina: eat less often',
-  spirit: 'Spirit: counts for nothing yet; its first use comes in a later update',
-};
+export function attributeName(b: Bundle, attr: string): string {
+  return b.params.attribute_names[attr as Attribute] ?? attr;
+}
+
+export function attributeText(b: Bundle, attr: string): string {
+  return `${attributeName(b, attr)}: ${ATTRIBUTE_DOES[attr] ?? ''}`;
+}
 
 /** The most points one attribute can take (the kernel refuses more). */
 export const ATTRIBUTE_MAX = 10;
@@ -170,12 +174,12 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
   const capped = rareFindPermille(b, luckNext) === rareFindPermille(b, s) && rareFindPermille(b, s) >= powerCap(b, s);
   return [
     // might carries weight, not room (DECISIONS.md, 2026-10-23): the bag on the back gives the grid
-    { attr: 'might', name: 'Might', what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
-    { attr: 'senses', name: 'Keen eyes', what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
-    { attr: 'agility', name: 'Quick hands', what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
+    { attr: 'might', name: attributeName(b, 'might'), what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
+    { attr: 'senses', name: attributeName(b, 'senses'), what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
+    { attr: 'agility', name: attributeName(b, 'agility'), what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
     {
       attr: 'luck',
-      name: 'Luck',
+      name: attributeName(b, 'luck'),
       what: 'Rare finds come',
       now: times(rareFindPermille(b, s)),
       next: `${times(rareFindPermille(b, luckNext))} as often`,
@@ -183,7 +187,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     },
     {
       attr: 'stamina',
-      name: 'Stamina',
+      name: attributeName(b, 'stamina'),
       what: 'Your health holds',
       now: `${points(s)}`,
       next: `${points(plus('stamina'))} points`,
@@ -191,7 +195,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     // spirit has no rule that reads it yet (schema per_point): the row shows the points and says so plainly
     {
       attr: 'spirit',
-      name: 'Spirit',
+      name: attributeName(b, 'spirit'),
       what: 'Your spirit',
       now: `${attrAt(b, s, 'spirit')}`,
       next: `${attrAt(b, plus('spirit'), 'spirit')} points`,
@@ -232,7 +236,7 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
         return { text: done ? `${itemName(b, st.item)}: found` : st.clue, done, short: firstLine(st.clue) };
       }
       case 'riddle':
-        return { text: st.clue, done: p.solved.includes(riddleKey(questId, i)), short: firstLine(st.clue) };
+        return { text: st.clue, done: riddleAnswered(b, s, questId, i), short: firstLine(st.clue) };
       case 'bring': {
         const have = Math.min(st.qty, p.bag[st.item] ?? 0);
         return { text: `${itemName(b, st.item)} ${have}/${st.qty}`, done: have >= st.qty };
@@ -244,6 +248,8 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'restore': {
         const r = b.restores[st.restore];
         const done = p.restored.includes(st.restore);
+        // a place opened by the player's own work says it in the content's words
+        if (r?.work) return { text: r.work.clue, done };
         return { text: done ? `Mend the ${r?.title ?? st.restore}` : need(r?.inputs ?? [], `mend the ${r?.title ?? st.restore}`), done };
       }
       case 'build': {
@@ -293,9 +299,11 @@ export function activeQuests(b: Bundle, s: PublicState): string[] {
     .sort((x, y) => questOrder(b, x) - questOrder(b, y) || x.localeCompare(y));
 }
 
-/** Quests that need nobody else come first: they carry the story. */
+/** The waking place's own task comes first, since the waking box speaks of it; then the quests that need nobody else, which carry the story. */
 function questOrder(b: Bundle, id: string): number {
-  return b.quests[id]?.giver ? 1 : 0;
+  const q = b.quests[id];
+  if (q?.pocket !== undefined) return 0;
+  return q?.giver ? 2 : 1;
 }
 
 /** Whether the giver takes the quest now; `tick` is the live game tick (a tend step reads the clock), the state's own by default. */
@@ -321,7 +329,7 @@ export function digRiddleOpen(b: Bundle, s: PublicState, treasure: string): bool
   return Object.keys(s.player.quests).some((id) => {
     if (s.player.quests[id] !== 'active') return false;
     return (b.quests[id]?.steps ?? []).some(
-      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !s.player.solved.includes(riddleKey(id, i)),
+      (st, i) => st.kind === 'riddle' && st.answer.kind === 'dig' && st.answer.treasure !== treasure && !riddleAnswered(b, s, id, i),
     );
   });
 }
@@ -476,12 +484,13 @@ export function nightCountdown(b: Bundle, s: PublicState, at: readonly [number, 
 }
 
 /**
- * Which night the lantern warning belongs to (G31): the tick that night ends,
+ * Which night the torch is lit for (G31): the tick that night ends,
  * while it is dark and the player stands outside a safe place in a world that
- * has hazards; undefined otherwise. The warning opens once for each value.
+ * has hazards; undefined otherwise. The torch is lit once for each value.
+ * On a way opened by work it stays lit on the safe row too: the torch is a sign and no shield.
  */
 export function lanternNight(b: Bundle, s: PublicState, at: readonly [number, number], tick: number): number | undefined {
-  if (hazardsOf(b).length === 0 || !isNight(b, tick) || isSafe(b, s, [at[0], at[1]])) return undefined;
+  if (hazardsOf(b).length === 0 || !isNight(b, tick) || (isSafe(b, s, [at[0], at[1]]) && !onWorkedWay(b, at[0], at[1]))) return undefined;
   return nightEnds(b, tick);
 }
 
@@ -551,6 +560,8 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     }
     case 'discover':
       return { text: `New in your journal: ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'info' };
+    case 'node':
+      return { text: `Learned: ${treeNode(b, e.node)?.node.name ?? e.node}`, tone: 'good' };
     case 'learn':
       return { text: `New recipe: ${b.recipes[e.recipe]?.title ?? e.recipe}`, tone: 'good' };
     case 'quest':
@@ -599,7 +610,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'tool_broke':
       return { text: `Your ${itemName(b, e.item)} broke`, tone: 'bad' };
     case 'attr':
-      return { text: `${e.attr[0]?.toUpperCase()}${e.attr.slice(1)} is now ${e.value}`, tone: 'good' };
+      return { text: `${attributeName(b, e.attr)} is now ${e.value}`, tone: 'good' };
     case 'riddle':
       return { text: `That was it: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'good' };
     case 'dawn':
@@ -608,7 +619,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
       const slot = findSlot(b.map, e.slot);
       // a named area the banner has named already needs no second word (G63)
       if (s.player.seen?.includes(e.slot)) return undefined;
-      return slot?.label ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
+      return slot?.label && !isVacantPost(b, slot) ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
     }
     default:
       return undefined;
@@ -698,15 +709,37 @@ export function toolOpens(b: Bundle, s: PublicState, kind: string): string[] {
     .sort();
 }
 
-/** Concrete effect/benefit of an item: tool speed & durability, the health a food gives or takes, recipe learned, or description. */
-export function itemBenefit(b: Bundle, id: string): string {
+/**
+ * How fast a tool works in this player's hands, in seconds and never in percent: "Oak trees: 2.3s each", "Hall rubble:
+ * 3.8s a dig". It names one thing the tool works, the easiest one (the lowest level), then the one with the most places in
+ * the land. The time is the kernel's own, with their skills, clothes and level counted. Nothing for a tool no work asks for.
+ */
+export function toolPace(b: Bundle, s: PublicState, id: string): string {
+  const kind = b.items[id]?.tool?.kind;
+  if (!kind) return '';
+  const places: Record<string, number> = {};
+  for (const i of Object.values(b.instances)) places[i.source] = (places[i.source] ?? 0) + 1;
+  const works = [
+    ...Object.values(b.resources)
+      .filter((r) => (r.tool ? r.tool === kind : r.work === 'mine' && MINE_TOOLS.includes(kind)))
+      .map((r) => ({ id: r.id, level: r.level, line: `${r.title}: ${seconds(gatherMs(b, s, r, id))} each` })),
+    ...Object.values(b.treasures)
+      .filter((t) => t.tool === kind && t.pocket === undefined)
+      .map((t) => ({ id: t.id, level: t.level, line: `${t.title}: ${seconds(digMs(b, s, t, id))} a dig` })),
+  ].filter((w) => places[w.id]);
+  works.sort((x, y) => x.level - y.level || places[y.id]! - places[x.id]! || (x.id < y.id ? -1 : 1));
+  return works[0]?.line ?? '';
+}
+
+/** Concrete effect/benefit of an item: what a tool works, how long it lasts and its pace in this player's hands, the health a food gives or takes, recipe learned, or description. */
+export function itemBenefit(b: Bundle, s: PublicState, id: string): string {
   const it = b.items[id];
   if (!it) return '';
   if (it.tool) {
     const tier = `Tier ${it.tool.tier} ${it.tool.kind}`;
     // a tool with no uses never wears out
     const uses = it.tool.uses === undefined ? 'lasts' : `${it.tool.uses} uses`;
-    const speed = it.tool.tier > 1 ? ` · +${15 * (it.tool.tier - 1)}% gathering speed` : '';
+    const pace = toolPace(b, s, id);
     // two patches of the same plant read as one; a wake pocket's own spot is no dig site of the trowel's
     const resources = [...new Set(Object.values(b.resources)
       .filter((resource) => resource.tool === it.tool?.kind)
@@ -722,7 +755,7 @@ export function itemBenefit(b: Bundle, id: string): string {
       resources.length ? `${it.tool.kind === 'axe' ? 'fells' : it.tool.kind === 'rod' ? 'fishes for' : 'gathers'} ${resources.join(' & ')}` : '',
       digSites.length ? `digs ${digSites.join(' & ')}` : '',
     ].filter(Boolean).join(' · ') || `tool for ${it.tool.kind}`;
-    return `${tier} · ${unlocks} · ${uses}${speed}`;
+    return [tier, unlocks, uses, pace].filter(Boolean).join(' · ');
   }
   if (it.food) {
     // food is in whole points of health (`food.satiety` in the content); nothing drains the bar by the clock (G28)

@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
-import { BARREL, BED, CELLAR_LINE, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, SHELF, STAIRS, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces, reachable, standingTiles } from '../src/room-home';
+import { BARREL, BED, CELLAR_LINE, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, HOST_TILE, SHELF, STAIRS, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces, reachable, standingTiles } from '../src/room-home';
 import { HOME_PROPS } from '../src/room-native';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -106,6 +106,28 @@ describe("Maru's room: the way through it", () => {
     const plain = { ...b, npcs: { ...b.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: undefined } } } } as Bundle;
     expect([...homeFaces(plain, 'core/elder').values()].some((f) => f.act.kind === 'stairs')).toBe(false);
     expect(homeFaces(plain, 'core/elder', true).size).toBe(0);
+  });
+});
+
+describe('Maru at home', () => {
+  test('stands on open floor: off the desk, the runner to the door and the tiles the map is read from, with floor on three sides to talk to him from', () => {
+    const [x, y] = HOST_TILE;
+    expect(y).toBeGreaterThan(HOME_BACK_ROWS - 1);
+    expect(DESK.tiles.map(String)).not.toContain(String(HOST_TILE));
+    // the door's column is 3 and the runner lies along it; the desk and the map are faced from row 4 and row 3
+    expect(x).not.toBe(3);
+    expect(DESK.tiles.map(([dx, dy]) => String([dx, dy + 1]))).not.toContain(String(HOST_TILE));
+    expect(WALL_PIECE.tiles.map(([wx, wy]) => String([wx, wy + 1]))).not.toContain(String(HOST_TILE));
+    const taken = new Set([...DESK.tiles.map(String), String(HOST_TILE)]);
+    const open = ([[x - 1, y], [x + 1, y], [x, y + 1]] as const).filter(([nx, ny]) => nx >= 0 && nx < 7 && ny < 9 && !taken.has(String([nx, ny])));
+    expect(open).toHaveLength(3);
+  });
+
+  test('with him in the room every piece can still be faced, and no floor tile is walled in', () => {
+    const blocked = new Set([...homeBlocked(b, 'core/elder'), HOST_TILE.join(',')]);
+    for (const piece of [...DESK.tiles, ...WALL_PIECE.tiles, STAIRS.tile]) expect(standingTiles(blocked, piece).some((t) => reachable(blocked, t)), `no way to face ${piece}`).toBe(true);
+    for (let y = HOME_BACK_ROWS; y < HOME_ROWS; y++) for (let x = 0; x < HOME_COLS; x++) if (!blocked.has(`${x},${y}`)) expect(reachable(blocked, [x, y]), `${x},${y}`).toBe(true);
+    expect(homeBlocked(b, 'core/elder').has(HOST_TILE.join(','))).toBe(false);
   });
 });
 

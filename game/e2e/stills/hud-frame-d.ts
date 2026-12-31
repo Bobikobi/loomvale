@@ -149,12 +149,6 @@ async function main(): Promise<void> {
           s.tick = t;
         })()`);
         await page.waitFor(`!document.querySelector('.tracker').hidden`, 'the tracker', 10_000);
-        // the night's lantern warning may open a box: it is read away so the HUD stands alone
-        await sleep(1200);
-        for (let i = 0; i < 10 && (await page.eval<boolean>(`!!document.querySelector('#ui > .layer, .dialog')`)); i++) {
-          await page.press('Enter');
-          await sleep(200);
-        }
         await page.waitFor(`document.querySelectorAll('.toasts > *').length === 0`, 'the toasts to leave', 30_000);
         const file = `${date}-hud-D-${form.name}-${label}`;
         // the clock's minutes change a chip's width: the clock is held, and the boxes are read on both sides of the

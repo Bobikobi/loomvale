@@ -26,6 +26,13 @@ concurrency:
     || startsWith(github.ref_name, 'run/10/') && '10' || '1' }}
   queue: max
 
+# A fetch of the repo now and then stalls on the way to a runner: the connection stays open and nothing comes. git waits for ever by itself,
+# so the job stood until its own limit and the whole run was lost. With these two, git gives a dead line up after a minute and the checkout
+# step's own second and third try take over.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   work:
     name: Run the job

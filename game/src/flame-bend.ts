@@ -37,3 +37,28 @@ export function bendShifts(out: number[], bands: number, lean: number, rise: num
 
 /** The share of the flame part's rise a flame's tip usually reaches (the sheet's loop: its lit body is about 0.7 of the rows above the log line). */
 const TIP_REACH = 0.7;
+
+/** Cut the bare flame back on either side of the ash, with a steeper lip on the right. Bake on the sheet's own pixel grid. */
+export function shapeColdFlame(rgba: Uint8ClampedArray, w: number, h: number, row: number, pivot: number): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(rgba);
+  for (let x = 0; x < w; x++) {
+    const side = x + 0.5 - pivot;
+    const edge = row - Math.floor(Math.abs(side) * (side < 0 ? 0.61 : 0.74));
+    for (let y = edge; y < h; y++) out[(y * w + x) * 4 + 3] = 0;
+  }
+  return out;
+}
+
+/** The flame of a frame mirrored about its pivot, one art pixel over so it stands on the middle of its fire; from `row` down the wood stays as drawn. */
+export function mirrorFlame(rgba: Uint8ClampedArray, w: number, h: number, row: number, pivot: number): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(rgba);
+  for (let y = 0; y < Math.min(row, h); y++) {
+    for (let x = 0; x < w; x++) {
+      const from = 2 * pivot - x;
+      const at = (y * w + x) * 4;
+      if (from < 0 || from >= w) out.fill(0, at, at + 4);
+      else out.set(rgba.subarray((y * w + from) * 4, (y * w + from) * 4 + 4), at);
+    }
+  }
+  return out;
+}

@@ -46,6 +46,10 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/dead_tree': { m: 7, art: 95, pick: '2026-11-30', source: `a dead standing tree; ${TWIN}` },
   'props/young_tree': { m: 2.3, art: 67, source: 'a young tree a few years old' },
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
+  // the pine's stages for the felling: the painting's grown dark pine stands 59 art px, and each stage is smaller than the next (the look lead, 24.12: a young one 0.65 to 0.7 of the grown)
+  'props/young_pine': { m: 1.4, art: 40, source: 'a young pine at the chest' },
+  'props/pine_sapling': { m: 0.9, art: 25, source: 'a pine a few years old, at the hip' },
+  'props/pine_stump': { m: 0.5, art: 14, source: 'a slim pine cut at the knee' },
   // built and raised things
   'props/town_fire_low_cold': { m: 1.85, art: 52.8, pick: '2026-12-21', source: "the town's fire basket on its legs; the owner's still of 21.12" },
   'props/town_fire_low_base': { m: 1.83, art: 52.4, pick: '2026-12-21', source: 'the same basket with its coals, at the same factor' },
@@ -63,8 +67,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // bushes: the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big")
   'props/bush_berry': { m: 1.2, art: 36, pick: '2026-12-06', source: 'a berry bush at the waist' },
   'props/bush_empty': { m: 1.2, art: 36, pick: '2026-12-06', source: 'the berry bush, picked' },
-  'props/fig_bush': { m: 1.8, art: 50, source: "a fig grown as a bush, a person's height" },
-  'props/fig_bush_empty': { m: 1.8, art: 50, source: 'the fig bush, picked' },
+  'props/fig_tree': { m: 2.8, art: 80, source: 'a fig kept low for picking, its crown over a head (1 sheet px = 1 art px)' },
+  'props/fig_tree_empty': { m: 2.8, art: 80, source: 'the fig tree, picked' },
   // rocks and heaps
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
@@ -73,6 +77,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/pebbles': { m: 0.14, art: 8, source: 'stones of a fist, scattered' },
   // wood on the ground
   'props/stump': { m: 0.5, art: 19, source: 'an oak cut at the knee' },
+  'props/oak_stump': { m: 0.8, art: 26, source: "the grown oak's own foot, cut over its roots: the roots' depth on the ground counts (1 sheet px = 1 art px)" },
   'props/log_fallen': { m: 0.5, art: 28, source: "a felled trunk's thickness" },
   'props/log_mossy': { m: 0.5, art: 28, source: 'an old hollow trunk, its thickness' },
   'props/fallen_branches': { m: 0.4, art: 17, source: 'a knee-high heap of sticks' },
@@ -111,14 +116,17 @@ export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], 
   maru: { height: townPerson(46), rows: 65 },
   wenna: { height: 47, rows: 65 },
   ketil: { height: 50, rows: 65 },
-  pell: { height: townPerson(50), rows: 66 },
+  pell: { height: townPerson(50), rows: 96 },
 };
+
+/** A sheet still cut at other rows than its person's idle, by its path: Pell's walk keeps the first cut (66 rows) until the walks are drawn again. */
+const OWN_ROWS: Readonly<Record<string, number>> = { 'chars/pell_walk_left': 66 };
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
   const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
   const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
-  return row === undefined ? undefined : row.height / row.rows;
+  return row === undefined ? undefined : row.height / (OWN_ROWS[path] ?? row.rows);
 }
 
 /**
@@ -131,6 +139,19 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/flame_licking_a': 31.96,
   'props/flame_licking_b': 29.92,
   'props/flame_licking_c': 23.8,
+  // the oak's further kinds of root and their stumps, at the first one's 1 art px a sheet px: crown and trunk are the same drawing, so a longer root adds rows and makes no smaller tree
+  'props/tree_oak_b': 111,
+  'props/tree_oak_c': 110,
+  'props/tree_oak_d': 111,
+  'props/tree_oak_e': 111,
+  'props/tree_oak_f': 109,
+  'props/tree_oak_g': 107,
+  'props/oak_stump_b': 33,
+  'props/oak_stump_c': 32,
+  'props/oak_stump_d': 33,
+  'props/oak_stump_e': 33,
+  'props/oak_stump_f': 31,
+  'props/oak_stump_g': 29,
   // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
   'chars/elder': townPerson(46),
   'chars/elder_blink': townPerson(46),

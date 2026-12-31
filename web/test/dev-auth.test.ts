@@ -73,8 +73,11 @@ const cookieValue = (res: Response, name: string): string | null => {
   return null;
 };
 
+/** The name each provider gives itself in its answer (RFC 9207), as its own published metadata has it. */
+const ISS = { google: 'https://accounts.google.com', github: 'https://github.com/login/oauth' } as const;
+
 /** Run a whole sign-in against a provider and return the callback's response, the store and what the provider saw. */
-async function signIn(provider: 'google' | 'github', over: { code?: string; next?: string; store?: FakeStore } = {}) {
+async function signIn(provider: 'google' | 'github', over: { code?: string; next?: string; store?: FakeStore; iss?: string } = {}) {
   const store = over.store ?? new FakeStore();
   const prov = fakeProvider();
   const d = deps({ fetch: prov.fetch }, store);
@@ -82,7 +85,7 @@ async function signIn(provider: 'google' | 'github', over: { code?: string; next
   const to = new URL(began.headers.get('location')!);
   const state = to.searchParams.get('state')!;
   prov.nonce = to.searchParams.get('nonce');
-  const back = await callback(req(`/api/dev/auth/${provider}/callback?code=${over.code ?? 'good'}&state=${state}`, { cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` }), provider, d);
+  const back = await callback(req(`/api/dev/auth/${provider}/callback?code=${over.code ?? 'good'}&state=${state}&iss=${encodeURIComponent(over.iss ?? ISS[provider])}`, { cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` }), provider, d);
   return { began, to, state, back, store, d, prov };
 }
 
@@ -131,6 +134,15 @@ describe('built closed', () => {
 });
 
 describe('the sign-in', () => {
+  it.each(['google', 'github'] as const)('takes an answer from %s under the name it gives itself, and none under another', async (provider) => {
+    const { back } = await signIn(provider);
+    expect(back.headers.get('location')).toBe('/developers/');
+    expect(cookieValue(back, SESSION_COOKIE)).toBeTruthy();
+    const other = await signIn(provider, { iss: 'https://elsewhere.example' });
+    expect(other.back.headers.get('location')).toBe('/developers/join/?signin=failed');
+    expect(cookieValue(other.back, SESSION_COOKIE)).toBeNull();
+  });
+
   it('sends Google to its page with a state, PKCE S256 and the scopes openid profile, and binds the state to the browser', async () => {
     const { began, to, state, store } = await signIn('google');
     expect(`${to.origin}${to.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
@@ -212,6 +224,40 @@ describe('the sign-in', () => {
     expect(mix.headers.get('location')).toBe('/developers/join/?signin=failed');
     expect(began.status).toBe(302);
     expect([...store.data.keys()].filter((k) => k.startsWith('dev:sess:'))).toHaveLength(1);
+  });
+  it('sends a sign-in begun on the home page back to its window when it stops, and to the area when it works', async () => {
+    const prov = fakeProvider();
+    const store = new FakeStore();
+    const d = deps({ fetch: prov.fetch }, store);
+    const begin = async () => {
+      const began = await start(req('/api/dev/auth/github/start?next=/developers/&from=home'), 'github', d);
+      const state = new URL(began.headers.get('location')!).searchParams.get('state')!;
+      return { state, cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` };
+    };
+    const end = (query: string, cookie: string) => callback(req(`/api/dev/auth/github/callback?${query}`, { cookie }), 'github', d);
+    let s = await begin();
+    expect((await end(`error=access_denied&state=${s.state}`, s.cookie)).headers.get('location')).toBe('/?signin=declined');
+    s = await begin();
+    expect((await end(`code=bad&state=${s.state}`, s.cookie)).headers.get('location')).toBe('/?signin=failed');
+    s = await begin();
+    const good = await end(`code=good&state=${s.state}`, s.cookie);
+    expect(good.headers.get('location')).toBe('/developers/');
+    expect(cookieValue(good, SESSION_COOKIE)).not.toBeNull();
+    // the mark alone lets nothing in: the state before the dot must still be the one in the address
+    s = await begin();
+    expect((await end(`code=good&state=${s.state}`, `${STATE_COOKIE}=other.home`)).headers.get('location')).toBe('/?signin=failed');
+    // a cookie without the mark is the landing's sign-in, as before
+    s = await begin();
+    expect((await end(`code=bad&state=${s.state}`, `${STATE_COOKIE}=${s.state}`)).headers.get('location')).toBe('/developers/join/?signin=failed');
+    // closed sign-in: back to the window too; any other `from` is the landing, never an address from the request
+    expect((await start(req('/api/dev/auth/google/start?from=home'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/?signin=soon');
+    expect((await start(req('/api/dev/auth/google/start?from=https://elsewhere.example'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/developers/join/?signin=soon');
+    // the area's own window: back to the feed, under it
+    expect((await start(req('/api/dev/auth/google/start?from=area'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/developers/?signin=soon');
+    const began = await start(req('/api/dev/auth/github/start?next=%2Fdevelopers%2F%23i-pr-12&from=area'), 'github', d);
+    const state = new URL(began.headers.get('location')!).searchParams.get('state')!;
+    const res = await end(`error=access_denied&state=${state}`, `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}`);
+    expect(res.headers.get('location')).toBe('/developers/?signin=declined');
   });
   it('says "declined" when the person turned the provider down', async () => {
     const res = await callback(req('/api/dev/auth/google/callback?error=access_denied&state=x&code=y', { cookie: `${STATE_COOKIE}=x` }), 'google', deps());

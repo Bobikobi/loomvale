@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import { readFileSync } from 'node:fs';
 
-import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
+import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, campTile, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile, weatherOn } from '@game/kernel';
 import { app } from '../src/app';
 import { LEGACY_SAVE_KEY, SAVE_KEY } from '../src/config';
 import { s1Use } from '../src/net/s1';
@@ -85,7 +85,22 @@ describe('session persistence', () => {
     session.save();
 
     expect(Session.restore(bundle, true)?.pos).toEqual(at);
-    expect(Session.restore(bundle)?.pos).toEqual([bundle.map.spawn.x, bundle.map.spawn.y]);
+    // the doors that shut the whole tile open the save a step away, not at the spawn
+    const beside = Session.restore(bundle)!.pos;
+    expect(Math.abs(beside[0] - at[0]) + Math.abs(beside[1] - at[1])).toBe(1);
+    expect(makeWalkable(bundle)(beside[0], beside[1], session.state.player)).toBe(true);
+  });
+
+  test('a save kept at the fire\'s stones opens beside the fire where the whole tile is shut', () => {
+    const session = startedSession();
+    session.state.player.camp = ['core/campfire'];
+    const at: Tile = campTile(bundle, 'fire')!;
+    session.pos = at;
+    session.state.player.at = at;
+    session.save();
+    expect(Session.restore(bundle, true)?.pos).toEqual(at);
+    const beside = Session.restore(bundle)!.pos;
+    expect(Math.abs(beside[0] - at[0]) + Math.abs(beside[1] - at[1])).toBe(1);
   });
 
   test('restores the saved tick while work is still busy', () => {
@@ -190,8 +205,8 @@ describe('session persistence', () => {
     expect('carry' in p.attrs).toBe(false);
     expect((p as { starter?: string }).starter).toBeUndefined();
     expect(restored.state.format).toBe(STATE_FORMAT);
-    // the old start carried the basket and the axe: the spots that lay them by the wake are spent
-    for (const id of ['core/bank-basket#0', 'core/bank-axe#0']) expect(restored.state.nodes[id]).toBeDefined();
+    // the old start carried the axe: the spot that lays it by the wake is spent
+    expect(restored.state.nodes['core/bank-axe#0']).toBeDefined();
   });
 
   test('a new world holds a 128-bit key of its own, and a debug seed widens as an old save does', () => {
@@ -827,4 +842,20 @@ describe('a night in a bed (public #1521, PR 3b)', () => {
     expect(r.ok).toBe(false);
     expect(session.tick).toBe(H21);
   });
-});
+
+  test('a save from before the world had one sky keeps the weather of the day it is opened on, though its last step was days before', () => {
+    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other; the key is fixed, for some keys have no such day here
+    const session = Session.fresh(bundle, 1);
+    expect(session.act({ t: 'start', race: 'core/human', name: 'Tester' }).ok).toBe(true);
+    session.save();
+    const { seed } = session.state;
+    const day = [4, 5, 6, 7, 8, 9, 10, 11, 12].find((d) => weatherOn(bundle, { seed, sky: -(d + 1) }, ...session.pos, d) !== weatherOn(bundle, { seed }, ...session.pos, d))!;
+    expect(day, 'no such day: the two skies agree on days 4 to 12 under this key').toBeDefined();
+    const file = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string; tick: number };
+    file.state = JSON.stringify({ ...(JSON.parse(file.state) as object), kernel: '0.59.0' });
+    file.tick = day * bundle.params.day_length_ms + 5000;
+    storage.setItem(SAVE_KEY, JSON.stringify(file));
+    const back = Session.restore(bundle)!;
+    expect(back.state.sky).toBe(-(day + 1));
+    expect(back.sky()).toBe(weatherOn(bundle, { seed, sky: -(day + 1) }, ...session.pos, day));
+  });});

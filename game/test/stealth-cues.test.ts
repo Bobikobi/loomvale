@@ -33,6 +33,7 @@ import {
 import { app } from '../src/app';
 import { SONG_OF, musicState, signalsOf } from '../src/audio/state';
 import {
+  CATCH_EARLY_MS,
   HOME_SPEED,
   type Run,
   SEEN,
@@ -320,10 +321,10 @@ describe('the wolf drawn on a hunt', () => {
       prev = drawn.at;
     }
     // straight down the meadow, four tiles once the moment it saw the player is over: at its pace, or faster when that
-    // pace would bring it after the first bite (the threat telegraph's act), and then it waits beside them
+    // pace would bring it later than a moment before the first bite (`CATCH_EARLY_MS`: a player who walks away is not bitten from behind), and then it waits beside them
     expect(ran).toEqual(['11,26', '11,27', '11,28', '11,29']);
     const bite = t0 + base.params.hazard.predator.catch_ms;
-    expect(Math.abs(arrived! - Math.min(t0 + SEEN.hold + 4 * wolf.pace, bite))).toBeLessThanOrEqual(FRAME);
+    expect(Math.abs(arrived! - Math.min(t0 + SEEN.hold + 4 * wolf.pace, bite - CATCH_EARLY_MS))).toBeLessThanOrEqual(FRAME);
     expect(prev).toEqual([11, 29]);
     expect(run?.to).toBeUndefined();
     expect(wolfDrawn(base, wolf, chased.state, end, run, walk).heading).toEqual([0, 1]);

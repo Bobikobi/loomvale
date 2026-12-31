@@ -1,6 +1,6 @@
 /**
  * The jump and the fall (DECISIONS.md, 2026-11-22; G68, G33): up one level anywhere, down any height, across a gap of
- * water one tile wide; a little breath each; never in the first minute; a fall hurts by its height, up to death.
+ * water one tile wide; a little breath each; from the first second on; a fall hurts by its height, up to death.
  */
 import { describe, expect, test } from 'vitest';
 
@@ -15,8 +15,11 @@ import {
   canonical,
   fallHarm,
   hpCap,
+  flightRule,
   jumpRule,
   jumpTargets,
+  makeWalkable,
+  stepRuleFor,
   newState,
   replay,
   step,
@@ -26,8 +29,8 @@ import { loadBundle } from '../../tools/test/helpers/world.js';
 
 const base: Bundle = loadBundle();
 const J = base.params.jump;
-/** Past the first minute, with room to spare. */
-const LATER = J.first_minute_ms + 10_000;
+/** A minute and more after waking. */
+const LATER = 70_000;
 
 interface Layout {
   ground: string[];
@@ -139,13 +142,12 @@ describe('a jump down, and the fall', () => {
 describe('across a gap', () => {
   const gap = (mid: string): Bundle => world({ ground: [`.${mid}.`] });
 
-  test('one tile of water is crossed, two are not, and land or a tree is not a gap', () => {
+  test('one tile of water is crossed, two are not, and a tree is not a gap', () => {
     const one = must(jump(gap('~'), standing([0, 0]), [2, 0]));
     expect(one.state.player.at).toEqual([2, 0]);
     expect(one.events.find((e) => e.e === 'jump')).toMatchObject({ across: true, drop: 0 });
     const two = jump(world({ ground: ['.~~.'] }), standing([0, 0]), [3, 0]);
     expect(two.ok).toBe(false);
-    expect(jump(gap('.'), standing([0, 0]), [2, 0])).toEqual({ ok: false, error: 'There is nothing to jump over.' });
     expect(jump(gap('T'), standing([0, 0]), [2, 0])).toEqual({ ok: false, error: 'There is nothing to jump over.' });
   });
 
@@ -156,11 +158,8 @@ describe('across a gap', () => {
     expect(jump(lv('300'), standing([0, 0]), [2, 0]).ok).toBe(true);
   });
 
-  test('the landing must be a tile a foot can stand on, and a jump goes straight, never on a diagonal', () => {
+  test('the landing must be a tile a foot can stand on', () => {
     expect(jump(world({ ground: ['.~T'] }), standing([0, 0]), [2, 0])).toEqual({ ok: false, error: 'You cannot land there.' });
-    const b = world({ ground: ['..', '..'] });
-    expect(jump(b, standing([0, 0]), [1, 1])).toEqual({ ok: false, error: 'You can only jump straight ahead, one tile or across a gap.' });
-    expect(jump(b, standing([0, 0]), [0, 0]).ok).toBe(false);
   });
 
   test('the rule lists the same landings the kernel accepts', () => {
@@ -172,7 +171,79 @@ describe('across a gap', () => {
   });
 });
 
-describe('breath and the first minute', () => {
+describe('a jump from a run: it lands where the arc ends (`flightRule`)', () => {
+  const field = (levels?: string[]) => world({ ground: ['.....', '.....', '.....', '.....', '.....'], levels });
+
+  test('on open ground every tile of two on either axis is a landing, her own among them, and none further', () => {
+    const b = field();
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+      const r = must(jump(b, standing([2, 2]), [x, y]));
+      expect(r.state.player.at).toEqual([x, y]);
+      expect(r.state.player.busyUntil).toBe(LATER + J.air_ms);
+    }
+    expect(jump(b, standing([0, 0]), [3, 0]).ok).toBe(false);
+    expect(jump(b, standing([0, 0]), [1, 3]).ok).toBe(false);
+  });
+
+  test('a wall, a tree and two tiles of water stop it; one tile of water does not, whatever is behind it', () => {
+    expect(jump(world({ ground: ['.T.', 'TTT', '...'] }), standing([0, 0]), [2, 0]).ok).toBe(false);
+    expect(jump(world({ ground: ['.T', 'T.'] }), standing([0, 0]), [1, 1]).ok).toBe(false);
+    expect(jump(world({ ground: ['.~~', '~~~', '~~.'] }), standing([0, 0]), [2, 2]).ok).toBe(false);
+    // a stream one tile wide, crossed on the slant
+    const stream = must(jump(world({ ground: ['.~.', '.~.'] }), standing([0, 0]), [2, 1]));
+    expect(stream.events.find((e) => e.e === 'jump')).toMatchObject({ across: true, drop: 0 });
+  });
+
+  test('it climbs one level and no more, and a fall hurts by the tile it left', () => {
+    expect(must(jump(row('001'), standing([0, 0]), [2, 0])).state.player.at).toEqual([2, 0]);
+    expect(jump(row('012'), standing([0, 0]), [2, 0])).toEqual({ ok: false, error: 'That is too high to jump up.' });
+    expect(jump(row('020'), standing([0, 0]), [2, 0]).ok, 'over a face of two levels').toBe(false);
+    const cap = hpCap(base, standing([0, 0]));
+    expect(must(jump(row('220'), standing([0, 0]), [2, 0])).state.player.hp).toBe(cap - cap / 5);
+  });
+
+  test('it reaches no tile that a jump of one tile and a walk do not reach, so G71 stays as measured', () => {
+    // every map of nine tiles of grass, water and forest with two heights would be many: a fixed walk through 400 of them
+    let seed = 7;
+    const next = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    let flights = 0;
+    for (let k = 0; k < 400; k++) {
+      const pick = (of: string) => Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => of[next(of.length)]).join(''));
+      const b = world({ ground: pick('...~T'), levels: pick('0001') });
+      const view = standing([0, 0]).player;
+      const walkable = makeWalkable(b);
+      const open = (x: number, y: number) => walkable(x, y, view);
+      const walks = stepRuleFor(b);
+      const flight = flightRule(b, open);
+      const reach = (from: Tile): Set<string> => {
+        const seen = new Set([from.join()]);
+        const queue: Tile[] = [from];
+        for (let at = queue.shift(); at; at = queue.shift()) {
+          const [x, y] = at;
+          const near = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([nx, ny]) => walks(x, y, nx, ny));
+          for (const to of [...near, ...jumpTargets(b, at).map((t) => t.to)]) {
+            if (!open(to[0], to[1]) || seen.has(to.join())) continue;
+            seen.add(to.join());
+            queue.push(to);
+          }
+        }
+        return seen;
+      };
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+        if (!open(x, y)) continue;
+        const reached = reach([x, y]);
+        for (let ty = 0; ty < 5; ty++) for (let tx = 0; tx < 5; tx++) {
+          if (!open(tx, ty) || !flight([x, y], [tx, ty]).ok) continue;
+          flights++;
+          expect(reached.has(`${tx},${ty}`), `map ${k}: ${x},${y} to ${tx},${ty}`).toBe(true);
+        }
+      }
+    }
+    expect(flights).toBeGreaterThan(1000);
+  });
+});
+
+describe('breath and time', () => {
   test('a jump costs breath, and the cap is the fight\'s', () => {
     const b = row('000000000000000000');
     const s0 = standing([0, 0]);
@@ -214,13 +285,9 @@ describe('breath and the first minute', () => {
     expect(step(b, s, { t: 'move', at: [2, 0] }, LATER + 1).ok).toBe(true);
   });
 
-  test('the first minute after waking refuses a jump, and the minute is the param', () => {
+  test('she jumps from the first second after waking: at 0, 5, 20 and 40 s', () => {
     const b = row('00');
-    const s = standing([0, 0]);
-    const refused = { ok: false, error: 'You have only just woken. Your legs are not ready to jump.' };
-    expect(jump(b, s, [1, 0], 0)).toEqual(refused);
-    expect(jump(b, s, [1, 0], J.first_minute_ms - 1)).toEqual(refused);
-    expect(jump(b, s, [1, 0], J.first_minute_ms).ok).toBe(true);
+    for (const tick of [0, 5_000, 20_000, 40_000]) expect(jump(b, standing([0, 0]), [1, 0], tick).ok, `${tick} ms`).toBe(true);
   });
 
   test('a refused jump changes nothing', () => {

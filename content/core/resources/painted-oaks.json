@@ -12,7 +12,7 @@
     "respawn_ms": 1200000,
     "count": 1,
     "sprite": "core/base-kit:props/tree_oak",
-    "sprite_empty": "core/base-kit:props/stump",
+    "sprite_empty": "core/base-kit:props/oak_stump",
     "growth": [
       "core/base-kit:props/sapling",
       "core/base-kit:props/young_tree"
@@ -23,17 +23,10 @@
     "level": 1,
     "game": "snap",
     "place": {
-      "slot": "core/painted-oak-3",
+      "slot": "core/painted-oak-5",
       "scatter": [
-        "core/painted-oak-1",
-        "core/painted-oak-2",
-        "core/painted-oak-4",
-        "core/painted-oak-5",
-        "core/painted-oak-6",
-        "core/painted-oak-7",
         "core/painted-oak-8",
         "core/painted-oak-9",
-        "core/painted-oak-10",
         "core/painted-oak-11",
         "core/painted-oak-12",
         "core/painted-oak-14"

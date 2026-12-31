@@ -8,237 +8,279 @@
   "description": "The valley: a river and its bay, a town on its shelf, a grove, the ruins and the hills; every road out opens by its own quest.",
   "map": {
     "width": 41,
-    "height": 30,
-    "frame": 2,
+    "height": 35,
+    "frame": 3,
     "retired_fires": [
       {
         "id": "core/elder-hearth",
         "x": 13,
-        "y": 3,
+        "y": 8,
         "last_content": "0.1.22"
       }
     ],
     "moved_nodes": [
       {
+        "id": "ceosisrael/glade-figs#0",
+        "x": 3,
+        "y": 18,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/ruins-gate#2",
         "x": 22,
-        "y": 10,
+        "y": 15,
         "last_content": "0.1.22"
       },
       {
         "id": "core/berry-bushes#0",
         "x": 12,
-        "y": 10,
+        "y": 15,
         "last_content": "0.1.22"
       },
       {
         "id": "core/berry-bushes#1",
         "x": 10,
-        "y": 8,
+        "y": 13,
         "last_content": "0.1.22"
       },
       {
         "id": "core/berry-bushes#2",
         "x": 12,
-        "y": 8,
+        "y": 13,
         "last_content": "0.1.22"
       },
       {
         "id": "core/fallen-logs#0",
         "x": 14,
-        "y": 16,
+        "y": 21,
         "last_content": "0.1.22"
       },
       {
         "id": "core/fallen-logs#1",
         "x": 17,
-        "y": 16,
+        "y": 21,
         "last_content": "0.1.22"
       },
       {
         "id": "core/fallen-logs#2",
         "x": 19,
-        "y": 19,
+        "y": 24,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#0",
         "x": 18,
-        "y": 22,
+        "y": 27,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#1",
         "x": 16,
-        "y": 22,
+        "y": 27,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#1",
         "x": 18,
-        "y": 26,
+        "y": 31,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#11",
         "x": 13,
-        "y": 23,
+        "y": 28,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#2",
         "x": 17,
-        "y": 21,
+        "y": 26,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#4",
         "x": 23,
-        "y": 16,
+        "y": 21,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#5",
         "x": 12,
-        "y": 22,
+        "y": 27,
         "last_content": "0.1.22"
       },
       {
         "id": "core/forest-mushrooms#6",
         "x": 14,
-        "y": 19,
+        "y": 24,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#7",
+        "x": 22,
+        "y": 24,
+        "last_content": "0.1.23"
       },
       {
         "id": "core/forest-mushrooms#9",
         "x": 17,
-        "y": 23,
+        "y": 28,
         "last_content": "0.1.22"
       },
       {
         "id": "core/mushrooms-after-rain@core/fallen-logs#0",
         "x": 14,
-        "y": 17,
+        "y": 22,
         "last_content": "0.1.22"
       },
       {
         "id": "core/mushrooms-after-rain@core/fallen-logs#1",
         "x": 17,
-        "y": 17,
+        "y": 22,
         "last_content": "0.1.22"
       },
       {
         "id": "core/mushrooms-after-rain@core/fallen-logs#2",
         "x": 19,
-        "y": 20,
+        "y": 25,
         "last_content": "0.1.22"
       },
       {
         "id": "core/river-stones#0",
         "x": 6,
-        "y": 2,
+        "y": 7,
         "last_content": "0.1.22"
       },
       {
         "id": "core/river-stones#1",
         "x": 6,
-        "y": 4,
+        "y": 9,
         "last_content": "0.1.22"
       },
       {
         "id": "core/river-stones#2",
         "x": 7,
-        "y": 1,
+        "y": 6,
         "last_content": "0.1.22"
       },
       {
         "id": "core/wild-herbs#0",
         "x": 14,
-        "y": 18,
+        "y": 23,
         "last_content": "0.1.22"
       },
       {
         "id": "core/wild-herbs#1",
         "x": 12,
-        "y": 18,
+        "y": 23,
         "last_content": "0.1.22"
       },
       {
         "id": "core/wild-herbs#2",
         "x": 13,
-        "y": 17,
+        "y": 22,
         "last_content": "0.1.22"
       },
       {
         "id": "core/windfall-berries@core/berry-bushes#0",
         "x": 12,
-        "y": 11,
+        "y": 16,
         "last_content": "0.1.22"
       },
       {
         "id": "core/windfall-berries@core/berry-bushes#1",
         "x": 10,
-        "y": 9,
+        "y": 14,
         "last_content": "0.1.22"
       },
       {
         "id": "core/windfall-berries@core/berry-bushes#2",
         "x": 12,
-        "y": 9,
+        "y": 14,
         "last_content": "0.1.22"
       },
       {
         "id": "core/ruins-deep#1",
         "x": 27,
-        "y": 13,
+        "y": 18,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/lantern-foot#0",
+        "x": 29,
+        "y": 20,
+        "last_content": "0.1.23"
       },
       {
         "id": "core/ruins-hall#0",
         "x": 26,
-        "y": 16,
+        "y": 21,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/ruins-hall#0",
+        "x": 27,
+        "y": 21,
+        "last_content": "0.1.23"
       },
       {
         "id": "core/ruins-hall#1",
         "x": 24,
-        "y": 16,
+        "y": 21,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/ruins-hall#2",
+        "x": 28,
+        "y": 21,
+        "last_content": "0.1.23"
       },
       {
         "id": "core/ruins-hall#3",
         "x": 25,
-        "y": 15,
+        "y": 20,
         "last_content": "0.1.22"
       },
       {
         "id": "core/ruins-hall#4",
         "x": 27,
-        "y": 15,
+        "y": 20,
         "last_content": "0.1.22"
       },
       {
         "id": "core/ruins-hall#5",
         "x": 25,
-        "y": 17,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/meadow-staff#0",
+        "x": 3,
+        "y": 12,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/bridge-glint#0",
+        "x": 6,
+        "y": 11,
         "last_content": "0.1.22"
       },
       {
         "id": "core/slid-trowel#0",
         "x": 4,
-        "y": 14,
+        "y": 19,
         "last_content": "0.1.22"
       },
       {
         "id": "core/oak-trees#4",
         "x": 5,
-        "y": 11,
+        "y": 16,
         "last_content": "0.1.22"
       },
       {
         "id": "core/oak-trees#2",
         "x": 2,
-        "y": 10,
+        "y": 15,
         "last_content": "0.1.22"
       }
     ],
@@ -246,7 +288,7 @@
       {
         "id": "core/hollow-log",
         "x": 36,
-        "y": 6,
+        "y": 11,
         "last_content": "0.1.22"
       }
     ],
@@ -254,7 +296,25 @@
       {
         "spot": 7,
         "x": 38,
-        "y": 12,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "spot": 2,
+        "x": 1,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "spot": 17,
+        "x": 23,
+        "y": 27,
+        "last_content": "0.1.22"
+      },
+      {
+        "spot": 13,
+        "x": 7,
+        "y": 33,
         "last_content": "0.1.22"
       }
     ],
@@ -263,6 +323,11 @@
         "sprite": "core/base-kit:tiles/grass",
         "solid": false,
         "tag": "meadow"
+      },
+      "g": {
+        "sprite": "core/base-kit:tiles/grass",
+        "solid": false,
+        "tag": "town"
       },
       ",": {
         "sprite": "core/base-kit:tiles/grass_flowers",
@@ -337,25 +402,30 @@
     },
     "ground": [
       "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
       "^\"\"\"\"\"_.~~~==^^^^^=^^^^^^^^^...........^^",
-      "^\"\"\"\"\"_.~~~===^.===^^^^^^^^^...........^^",
-      "^\"\"\"\"\"..~~~===...^========^........^...^^",
-      "^\"\"\"\"\"..~~_=.^============^............^^",
+      "^\"\"\"\"\"_.~~~===gg===^^^^^^^^^...........^^",
+      "^\"\"\"\"\"..~~~==^ggg^========^............^^",
+      "^\"\"\"\"\"..~~_=g^^===========^............^^",
       "^T\"\"\"\"_~~~._..^^^.^^^^^.^^.............^^",
       "^....._.j_._..^::.^.##########.........^^",
       "^....._.j_^_::::::..##########.........^^",
       "^....._~~~._.....:.^###%%###%#.........^^",
-      "^....._~~~.^.^...::^%#%%%%##%#~^^......^^",
-      "^\"\"\"\"\"_~~~~..^....::%%#%%###%~~........^^",
-      "^\"\"\"\"\"....~_......:::::#####%~~........^^",
-      "^\"\"\"\"\"...~~_......:.%#####%#%~~^.......^^",
-      "^\"\"\"\"\"...~~_.....^:.#%%%#%%#%%~.......^^^",
-      "^\"\"\"\"\"...~~~......:.####%#####.........^^",
+      "^....._~~~.^.....::.%#%%%%####~^^......^^",
+      "^\"\"\"\"\"_~~~~..^....::%%#%%####~~........^^",
+      "^\"\"\"\"\"....~_......:::::######~~........^^",
+      "^\"\"\"\"\"...~~_......:.%########~~^.......^^",
+      "^\"\"\"\"\"...~~_.....^:.#####%###%~.......^^^",
+      "^\"\"\"\"\"...~~~......:.##########.........^^",
       "^\"^^__~~~~~~\"\"T\":::\"\"\"\"\"\"\"\"\"\"\"T........^^",
       "^.^^~~~~~~~~T\"\"\":\"\"\"\"\"\"\"\"\"\"\"\"\"\".^....^.^^",
       "^..~~~~~~~~~\"\"\"::\"\"\"\"\"\"\"\"\"\"\"\"\"T^^..^^.^^^",
-      "^.~~~~~~~~~~\"\"\":\"T\"\"\"\"\"\"\"\"\"\"\"\"\"^.^.^^^^^^",
-      "^..~~~~~~~~_\"\"\":\"\"\"\"\"\"\"\"T\"T\"\"\"\"...^^.^^^^",
+      "^.~~~~~~~~~~\"\"\":\"T\"\"\"\"\"\"\"\"\"\"\"\"\"^...^^^^^^",
+      "^..~~~~~~~~_\"\"\":\"\"\"\"\"\"\"\"T\"T\"\"\"\"....^.^^^^",
       "^....~~~~~__\"\"\"\"T\"\"\"\"\"\"\"\"\"\"\"\"\"\".......^^^",
       "^.__~~~~~~__\"\"######...................^^",
       "^\"\"_~~~~~~_~\"\"######.......^...........^^",
@@ -368,6 +438,11 @@
       "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
     ],
     "levels": [
+      "00000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000",
+      "00000000000000000000000000000000000000000",
       "00000000000000000000000000000000000000000",
       "01111111000001111111111111100000000000000",
       "01111111000001111111111111100000000000000",
@@ -390,7 +465,7 @@
       "00000000000000000000000000000000000000000",
       "00000000000000000000000000000000000000000",
       "00000000000000000000000111100000000000000",
-      "00000000000001111111100111100000000000000",
+      "00000000000001111111100000000000000000000",
       "00000000000001111111100000000000000000000",
       "00000000000000000000000000000000000000000",
       "00000000000000000000000000000000000000000",
@@ -407,7 +482,7 @@
           "cells": [
             [
               0,
-              0,
+              5,
               41,
               1
             ]
@@ -426,7 +501,7 @@
           "cells": [
             [
               1,
-              6,
+              11,
               6,
               5
             ]
@@ -449,7 +524,7 @@
           "cells": [
             [
               1,
-              11,
+              16,
               6,
               4
             ]
@@ -473,7 +548,7 @@
           "cells": [
             [
               1,
-              25,
+              30,
               10,
               4
             ]
@@ -496,7 +571,7 @@
           "cells": [
             [
               8,
-              1,
+              6,
               4,
               25
             ]
@@ -512,7 +587,7 @@
           "cells": [
             [
               1,
-              15,
+              20,
               9,
               10
             ]
@@ -534,7 +609,7 @@
           "cells": [
             [
               11,
-              6,
+              11,
               9,
               6
             ]
@@ -556,7 +631,7 @@
           "cells": [
             [
               11,
-              12,
+              17,
               9,
               5
             ]
@@ -578,7 +653,7 @@
           "cells": [
             [
               11,
-              1,
+              6,
               16,
               5
             ]
@@ -599,7 +674,7 @@
           "cells": [
             [
               27,
-              1,
+              6,
               12,
               9
             ]
@@ -621,7 +696,7 @@
           "cells": [
             [
               20,
-              6,
+              11,
               5,
               4
             ]
@@ -642,7 +717,7 @@
           "cells": [
             [
               20,
-              10,
+              15,
               10,
               5
             ]
@@ -664,7 +739,7 @@
           "cells": [
             [
               26,
-              8,
+              13,
               4,
               3
             ]
@@ -685,7 +760,7 @@
           "cells": [
             [
               29,
-              11,
+              16,
               6,
               6
             ]
@@ -706,7 +781,7 @@
           "cells": [
             [
               34,
-              1,
+              6,
               5,
               9
             ]
@@ -728,7 +803,7 @@
           "cells": [
             [
               20,
-              15,
+              20,
               10,
               2
             ]
@@ -750,7 +825,7 @@
           "cells": [
             [
               11,
-              17,
+              22,
               10,
               8
             ]
@@ -774,7 +849,7 @@
           "cells": [
             [
               21,
-              17,
+              22,
               10,
               4
             ]
@@ -796,7 +871,7 @@
           "cells": [
             [
               20,
-              28,
+              33,
               4,
               2
             ]
@@ -819,7 +894,7 @@
           "cells": [
             [
               11,
-              21,
+              26,
               19,
               8
             ]
@@ -844,7 +919,7 @@
           "cells": [
             [
               4,
-              28,
+              33,
               3,
               2
             ]
@@ -867,7 +942,7 @@
           "cells": [
             [
               35,
-              11,
+              16,
               5,
               18
             ]
@@ -889,7 +964,7 @@
           "cells": [
             [
               1,
-              1,
+              6,
               5,
               5
             ]
@@ -908,71 +983,71 @@
           "via": [
             [
               12,
-              7
+              12
             ],
             [
               15,
-              7
+              12
             ],
             [
               15,
-              6
-            ],
-            [
-              16,
-              6
-            ],
-            [
-              16,
-              7
-            ],
-            [
-              17,
-              7
-            ],
-            [
-              17,
-              9
-            ],
-            [
-              18,
-              9
-            ],
-            [
-              18,
-              10
-            ],
-            [
-              19,
-              10
-            ],
-            [
-              19,
               11
             ],
             [
-              18,
+              16,
               11
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              17,
+              12
+            ],
+            [
+              17,
+              14
+            ],
+            [
+              18,
+              14
             ],
             [
               18,
               15
             ],
             [
-              16,
+              19,
               15
             ],
             [
+              19,
+              16
+            ],
+            [
+              18,
+              16
+            ],
+            [
+              18,
+              20
+            ],
+            [
               16,
-              17
+              20
+            ],
+            [
+              16,
+              22
             ],
             [
               15,
-              17
+              22
             ],
             [
               15,
-              19
+              24
             ]
           ]
         },
@@ -982,11 +1057,11 @@
           "via": [
             [
               19,
-              11
+              16
             ],
             [
               22,
-              11
+              16
             ]
           ]
         }
@@ -1002,31 +1077,31 @@
           "via": [
             [
               18,
-              2
+              7
             ],
             [
               22,
-              4
+              9
             ],
             [
               24,
-              4
+              9
             ],
             [
               29,
-              5
+              10
             ],
             [
               31,
-              8
-            ],
-            [
-              33,
               13
             ],
             [
+              33,
+              18
+            ],
+            [
               31,
-              16
+              21
             ]
           ]
         },
@@ -1040,35 +1115,35 @@
           "via": [
             [
               22,
-              11
+              16
             ],
             [
               17,
-              12
+              17
             ],
             [
               15,
-              15
+              20
             ],
             [
               17,
+              24
+            ],
+            [
+              15,
               19
             ],
             [
-              15,
-              14
-            ],
-            [
               12,
-              7
+              12
             ],
             [
               7,
-              7
+              12
             ],
             [
               6,
-              7
+              12
             ]
           ]
         },
@@ -1082,7 +1157,7 @@
           "via": [
             [
               22,
-              4
+              9
             ]
           ]
         },
@@ -1096,7 +1171,7 @@
           "via": [
             [
               14,
-              20
+              25
             ]
           ]
         },
@@ -1110,27 +1185,27 @@
           "via": [
             [
               20,
-              6
+              11
             ],
             [
               15,
-              9
+              14
             ],
             [
               12,
-              7
+              12
             ],
             [
               6,
-              7
+              12
             ],
             [
               2,
-              23
+              28
             ],
             [
               3,
-              26
+              31
             ]
           ]
         },
@@ -1144,19 +1219,19 @@
           "via": [
             [
               16,
-              7
+              12
             ],
             [
               18,
-              9
+              14
             ],
             [
               17,
-              6
+              11
             ],
             [
               19,
-              3
+              8
             ]
           ]
         },
@@ -1170,7 +1245,7 @@
           "via": [
             [
               23,
-              3
+              8
             ]
           ]
         },
@@ -1184,23 +1259,23 @@
           "via": [
             [
               3,
-              26
+              31
             ],
             [
               4,
-              13
+              18
             ],
             [
               6,
-              8
+              13
             ],
             [
               12,
-              7
+              12
             ],
             [
               22,
-              11
+              16
             ]
           ]
         }
@@ -1208,31 +1283,31 @@
       "rests": [
         {
           "x": 6,
-          "y": 11
+          "y": 16
         },
         {
           "x": 15,
-          "y": 24
+          "y": 29
         },
         {
           "x": 21,
-          "y": 21
+          "y": 26
         },
         {
           "x": 28,
-          "y": 1
-        },
-        {
-          "x": 31,
           "y": 6
         },
         {
-          "x": 32,
+          "x": 31,
           "y": 11
         },
         {
+          "x": 32,
+          "y": 16
+        },
+        {
           "x": 36,
-          "y": 7
+          "y": 12
         }
       ],
       "wakes": [
@@ -1272,7 +1347,7 @@
           "id": "core/ferry",
           "at": [
             3,
-            27
+            32
           ],
           "to": "core/bay",
           "min_road_steps": 2102
@@ -1288,7 +1363,7 @@
         "solid": true,
         "sign": "core/town-square",
         "x": 25,
-        "y": 4
+        "y": 9
       },
       {
         "id": "core/town-sign-board",
@@ -1297,7 +1372,7 @@
         "h": 1,
         "solid": false,
         "x": 25,
-        "y": 4
+        "y": 9
       },
       {
         "id": "core/marked-stone",
@@ -1307,7 +1382,7 @@
         "solid": true,
         "note": "Bridge, fire, bell, cut in a row. Under the bell, a lantern facing the hills.",
         "x": 5,
-        "y": 10
+        "y": 15
       },
       {
         "id": "core/town-lantern",
@@ -1317,7 +1392,7 @@
         "solid": true,
         "note": "An iron lantern post, turned to the town. Paving stones at its feet.",
         "x": 21,
-        "y": 4
+        "y": 9
       },
       {
         "id": "core/arch-stone",
@@ -1327,7 +1402,7 @@
         "solid": true,
         "note": "Cut deep: \"By day the rubble, by night the way.\"",
         "x": 22,
-        "y": 6
+        "y": 11
       },
       {
         "id": "core/doorstep-pit",
@@ -1342,7 +1417,7 @@
           ]
         },
         "x": 23,
-        "y": 11
+        "y": 16
       },
       {
         "id": "core/ruins-wolf",
@@ -1352,12 +1427,13 @@
         "solid": true,
         "hazard": {
           "kind": "predator",
+          "reach": 1,
           "window": [
             "night"
           ]
         },
-        "x": 26,
-        "y": 23
+        "x": 15,
+        "y": 25
       },
       {
         "id": "core/bank-wolf",
@@ -1373,54 +1449,54 @@
           "round": [
             [
               11,
-              23
+              28
             ],
             [
               12,
-              23
+              28
             ],
             [
               13,
-              23
+              28
             ],
             [
               14,
-              23
+              28
             ],
             [
               14,
-              24
+              29
             ],
             [
               14,
-              25
+              30
             ],
             [
               13,
-              25
+              30
             ],
             [
               12,
-              25
+              30
             ],
             [
               11,
-              25
+              30
             ],
             [
               11,
-              24
+              29
             ]
           ]
         },
         "x": 11,
-        "y": 23
+        "y": 28
       },
       {
         "id": "core/camp-wolf",
         "sprite": "core/base-kit:props/hazard_wolf",
         "x": 14,
-        "y": 16,
+        "y": 21,
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1441,7 +1517,7 @@
         "solid": true,
         "note": "A stone lantern, its fire bowl facing the hills, where the mist comes from. Soft earth below.",
         "x": 29,
-        "y": 14
+        "y": 19
       },
       {
         "sprite": "core/base-kit:props/broken_statue",
@@ -1450,7 +1526,7 @@
         "solid": true,
         "id": "core/founder",
         "x": 19,
-        "y": 6
+        "y": 11
       },
       {
         "sprite": "core/base-kit:props/broken_statue",
@@ -1459,7 +1535,7 @@
         "solid": true,
         "id": "core/stag",
         "x": 17,
-        "y": 15
+        "y": 20
       },
       {
         "sprite": "core/base-kit:props/rubble",
@@ -1468,7 +1544,7 @@
         "solid": true,
         "id": "core/knight",
         "x": 19,
-        "y": 12
+        "y": 17
       },
       {
         "sprite": "core/base-kit:props/lantern_post_stone",
@@ -1477,7 +1553,7 @@
         "solid": false,
         "id": "core/arch-bowl-west",
         "x": 21,
-        "y": 11
+        "y": 16
       },
       {
         "sprite": "core/base-kit:props/lantern_post_stone_b",
@@ -1486,7 +1562,7 @@
         "solid": false,
         "id": "core/arch-bowl-east",
         "x": 22,
-        "y": 11
+        "y": 16
       },
       {
         "sprite": "core/base-kit:props/town_fire_low_cold",
@@ -1496,16 +1572,7 @@
         "fire": true,
         "id": "core/town-fire",
         "x": 17,
-        "y": 3
-      },
-      {
-        "sprite": "core/base-kit:props/campfire_unlit",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "id": "core/ember-camp",
-        "x": 18,
-        "y": 15
+        "y": 8
       },
       {
         "sprite": "core/base-kit:props/standing_stone",
@@ -1514,7 +1581,7 @@
         "solid": true,
         "id": "core/cutting-stone",
         "x": 27,
-        "y": 20
+        "y": 25
       },
       {
         "id": "core/hollow-log",
@@ -1523,7 +1590,7 @@
         "h": 1,
         "solid": true,
         "x": 35,
-        "y": 5
+        "y": 10
       },
       {
         "id": "core/branch-heap",
@@ -1532,7 +1599,7 @@
         "h": 1,
         "solid": true,
         "x": 35,
-        "y": 14
+        "y": 19
       },
       {
         "id": "core/hollow-tree",
@@ -1541,7 +1608,7 @@
         "h": 1,
         "solid": true,
         "x": 34,
-        "y": 2
+        "y": 7
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1550,7 +1617,7 @@
         "solid": false,
         "cover": true,
         "x": 10,
-        "y": 26
+        "y": 31
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1559,7 +1626,7 @@
         "solid": false,
         "cover": true,
         "x": 10,
-        "y": 27
+        "y": 32
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1568,7 +1635,7 @@
         "solid": false,
         "cover": true,
         "x": 11,
-        "y": 26
+        "y": 31
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1577,7 +1644,7 @@
         "solid": false,
         "cover": true,
         "x": 11,
-        "y": 27
+        "y": 32
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1586,7 +1653,7 @@
         "solid": false,
         "cover": true,
         "x": 9,
-        "y": 27
+        "y": 32
       },
       {
         "sprite": "core/base-kit:props/grass_tall",
@@ -1595,12 +1662,12 @@
         "solid": false,
         "cover": true,
         "x": 14,
-        "y": 26
+        "y": 31
       },
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 13,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1,
         "solid": false
@@ -1608,7 +1675,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 25,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1616,7 +1683,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 12,
-        "y": 5,
+        "y": 10,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1624,7 +1691,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 22,
-        "y": 15,
+        "y": 20,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1632,7 +1699,7 @@
       {
         "sprite": "core/base-kit:props/rock_mossy",
         "x": 28,
-        "y": 19,
+        "y": 24,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1640,7 +1707,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 19,
-        "y": 24,
+        "y": 29,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1650,7 +1717,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 20,
-        "y": 24,
+        "y": 29,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1660,7 +1727,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 23,
-        "y": 23,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1669,18 +1736,8 @@
       },
       {
         "sprite": "core/base-kit:props/crossing_mark",
-        "x": 24,
-        "y": 23,
-        "w": 1,
-        "h": 1,
-        "solid": false,
-        "id": "core/valley-steps-24-23",
-        "crossing": true
-      },
-      {
-        "sprite": "core/base-kit:props/crossing_mark",
         "x": 17,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1690,7 +1747,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 23,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1700,7 +1757,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 23,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1710,7 +1767,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 24,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1720,7 +1777,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 25,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1730,7 +1787,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 26,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1740,7 +1797,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 13,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1750,7 +1807,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 14,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1760,7 +1817,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 15,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1770,7 +1827,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 16,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1780,7 +1837,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 17,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1790,7 +1847,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 18,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1800,7 +1857,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 19,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1810,7 +1867,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 20,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1820,7 +1877,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 22,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1830,7 +1887,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 27,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1840,7 +1897,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 12,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1850,7 +1907,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 21,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1860,7 +1917,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 22,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1870,7 +1927,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 12,
-        "y": 23,
+        "y": 28,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1880,7 +1937,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 21,
-        "y": 23,
+        "y": 28,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1890,7 +1947,7 @@
       {
         "sprite": "core/base-kit:props/crossing_mark",
         "x": 5,
-        "y": 4,
+        "y": 9,
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1900,7 +1957,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 1,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1908,7 +1965,7 @@
       {
         "sprite": "core/base-kit:props/rock_mossy",
         "x": 2,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1916,7 +1973,7 @@
       {
         "sprite": "core/base-kit:props/rubble",
         "x": 3,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1924,7 +1981,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 18,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1,
         "solid": true
@@ -2398,217 +2455,217 @@
         {
           "kind": "core/sparrow",
           "x": 7,
-          "y": 4
+          "y": 9
         },
         {
           "kind": "core/sparrow",
           "x": 15,
-          "y": 8
+          "y": 13
         },
         {
           "kind": "core/sparrow",
           "x": 16,
-          "y": 7
+          "y": 12
         },
         {
           "kind": "core/sparrow",
           "x": 25,
-          "y": 4
+          "y": 9
         },
         {
           "kind": "core/sparrow",
           "x": 19,
-          "y": 7
+          "y": 12
         },
         {
           "kind": "core/sparrow",
           "x": 6,
-          "y": 12
-        },
-        {
-          "kind": "core/crow",
-          "x": 14,
-          "y": 15
-        },
-        {
-          "kind": "core/crow",
-          "x": 1,
-          "y": 5
-        },
-        {
-          "kind": "core/trout",
-          "x": 9,
-          "y": 3
-        },
-        {
-          "kind": "core/trout",
-          "x": 8,
-          "y": 4
-        },
-        {
-          "kind": "core/trout",
-          "x": 10,
-          "y": 12
-        },
-        {
-          "kind": "core/trout",
-          "x": 8,
-          "y": 8
-        },
-        {
-          "kind": "core/trout",
-          "x": 10,
-          "y": 13
-        },
-        {
-          "kind": "core/hare",
-          "x": 4,
-          "y": 1
-        },
-        {
-          "kind": "core/hare",
-          "x": 31,
-          "y": 10
-        },
-        {
-          "kind": "core/roe",
-          "x": 4,
-          "y": 7
-        },
-        {
-          "kind": "core/roe",
-          "x": 2,
-          "y": 9
-        },
-        {
-          "kind": "core/hare",
-          "x": 1,
-          "y": 16
-        },
-        {
-          "kind": "core/hare",
-          "x": 2,
-          "y": 9
-        },
-        {
-          "kind": "core/hare",
-          "x": 4,
-          "y": 7
-        },
-        {
-          "kind": "core/hare",
-          "x": 32,
-          "y": 8
-        },
-        {
-          "kind": "core/hare",
-          "x": 3,
-          "y": 8
-        },
-        {
-          "kind": "core/hare",
-          "x": 31,
-          "y": 3
-        },
-        {
-          "kind": "core/roe",
-          "x": 4,
-          "y": 15
-        },
-        {
-          "kind": "core/roe",
-          "x": 1,
-          "y": 6
-        },
-        {
-          "kind": "core/roe",
-          "x": 3,
-          "y": 6
-        },
-        {
-          "kind": "core/sparrow",
-          "x": 30,
-          "y": 8
-        },
-        {
-          "kind": "core/sparrow",
-          "x": 18,
-          "y": 8
-        },
-        {
-          "kind": "core/sparrow",
-          "x": 8,
-          "y": 13
-        },
-        {
-          "kind": "core/crow",
-          "x": 24,
-          "y": 19
-        },
-        {
-          "kind": "core/crow",
-          "x": 16,
-          "y": 20
-        },
-        {
-          "kind": "core/crow",
-          "x": 26,
-          "y": 19
-        },
-        {
-          "kind": "core/trout",
-          "x": 9,
-          "y": 16
-        },
-        {
-          "kind": "core/trout",
-          "x": 9,
-          "y": 2
-        },
-        {
-          "kind": "core/hare",
-          "x": 33,
-          "y": 11
-        },
-        {
-          "kind": "core/hare",
-          "x": 20,
-          "y": 21
-        },
-        {
-          "kind": "core/sparrow",
-          "x": 30,
-          "y": 14
-        },
-        {
-          "kind": "core/crow",
-          "x": 30,
           "y": 17
         },
         {
           "kind": "core/crow",
-          "x": 17,
+          "x": 14,
+          "y": 20
+        },
+        {
+          "kind": "core/crow",
+          "x": 1,
+          "y": 10
+        },
+        {
+          "kind": "core/trout",
+          "x": 9,
+          "y": 8
+        },
+        {
+          "kind": "core/trout",
+          "x": 8,
+          "y": 9
+        },
+        {
+          "kind": "core/trout",
+          "x": 10,
+          "y": 17
+        },
+        {
+          "kind": "core/trout",
+          "x": 8,
+          "y": 13
+        },
+        {
+          "kind": "core/trout",
+          "x": 10,
           "y": 18
         },
         {
-          "kind": "core/crow",
-          "x": 12,
-          "y": 16
+          "kind": "core/hare",
+          "x": 4,
+          "y": 6
         },
         {
-          "kind": "core/crow",
-          "x": 30,
+          "kind": "core/hare",
+          "x": 31,
           "y": 15
         },
         {
           "kind": "core/roe",
+          "x": 4,
+          "y": 12
+        },
+        {
+          "kind": "core/roe",
+          "x": 2,
+          "y": 14
+        },
+        {
+          "kind": "core/hare",
           "x": 1,
+          "y": 21
+        },
+        {
+          "kind": "core/hare",
+          "x": 2,
+          "y": 14
+        },
+        {
+          "kind": "core/hare",
+          "x": 4,
+          "y": 12
+        },
+        {
+          "kind": "core/hare",
+          "x": 32,
+          "y": 13
+        },
+        {
+          "kind": "core/hare",
+          "x": 3,
+          "y": 13
+        },
+        {
+          "kind": "core/hare",
+          "x": 31,
+          "y": 8
+        },
+        {
+          "kind": "core/roe",
+          "x": 4,
+          "y": 20
+        },
+        {
+          "kind": "core/roe",
+          "x": 1,
+          "y": 11
+        },
+        {
+          "kind": "core/roe",
+          "x": 3,
+          "y": 11
+        },
+        {
+          "kind": "core/sparrow",
+          "x": 30,
+          "y": 13
+        },
+        {
+          "kind": "core/sparrow",
+          "x": 18,
+          "y": 13
+        },
+        {
+          "kind": "core/sparrow",
+          "x": 8,
+          "y": 18
+        },
+        {
+          "kind": "core/crow",
+          "x": 24,
           "y": 24
+        },
+        {
+          "kind": "core/crow",
+          "x": 16,
+          "y": 25
+        },
+        {
+          "kind": "core/crow",
+          "x": 26,
+          "y": 24
+        },
+        {
+          "kind": "core/trout",
+          "x": 9,
+          "y": 21
+        },
+        {
+          "kind": "core/trout",
+          "x": 9,
+          "y": 7
+        },
+        {
+          "kind": "core/hare",
+          "x": 33,
+          "y": 16
+        },
+        {
+          "kind": "core/hare",
+          "x": 20,
+          "y": 26
+        },
+        {
+          "kind": "core/sparrow",
+          "x": 31,
+          "y": 18
+        },
+        {
+          "kind": "core/crow",
+          "x": 30,
+          "y": 22
+        },
+        {
+          "kind": "core/crow",
+          "x": 17,
+          "y": 23
+        },
+        {
+          "kind": "core/crow",
+          "x": 12,
+          "y": 21
+        },
+        {
+          "kind": "core/crow",
+          "x": 30,
+          "y": 20
+        },
+        {
+          "kind": "core/roe",
+          "x": 1,
+          "y": 29
         },
         {
           "kind": "core/roe",
           "x": 21,
-          "y": 21
+          "y": 26
         }
       ]
     },
@@ -2616,47 +2673,12 @@
       "spots": [
         {
           "x": 3,
-          "y": 8,
+          "y": 13,
           "kind": "core/large-stone"
         },
         {
           "x": 5,
-          "y": 8,
-          "kind": "core/stone"
-        },
-        {
-          "x": 1,
-          "y": 12,
-          "kind": "core/stone"
-        },
-        {
-          "x": 11,
           "y": 13,
-          "kind": "core/stone"
-        },
-        {
-          "x": 20,
-          "y": 15,
-          "kind": "core/large-stone"
-        },
-        {
-          "x": 17,
-          "y": 11,
-          "kind": "core/stone"
-        },
-        {
-          "x": 23,
-          "y": 15,
-          "kind": "core/stone"
-        },
-        {
-          "x": 38,
-          "y": 11,
-          "kind": "core/large-stone"
-        },
-        {
-          "x": 38,
-          "y": 14,
           "kind": "core/stone"
         },
         {
@@ -2665,60 +2687,95 @@
           "kind": "core/stone"
         },
         {
-          "x": 4,
-          "y": 20,
-          "kind": "core/stone"
-        },
-        {
           "x": 11,
-          "y": 21,
+          "y": 18,
           "kind": "core/stone"
         },
         {
-          "x": 4,
-          "y": 28,
-          "kind": "core/stone"
-        },
-        {
-          "x": 7,
-          "y": 28,
+          "x": 20,
+          "y": 20,
           "kind": "core/large-stone"
         },
         {
-          "x": 29,
+          "x": 17,
           "y": 16,
           "kind": "core/stone"
         },
         {
-          "x": 21,
-          "y": 17,
+          "x": 23,
+          "y": 20,
           "kind": "core/stone"
         },
         {
-          "x": 27,
+          "x": 38,
+          "y": 16,
+          "kind": "core/large-stone"
+        },
+        {
+          "x": 38,
+          "y": 19,
+          "kind": "core/stone"
+        },
+        {
+          "x": 2,
+          "y": 24,
+          "kind": "core/stone"
+        },
+        {
+          "x": 4,
+          "y": 25,
+          "kind": "core/stone"
+        },
+        {
+          "x": 11,
+          "y": 26,
+          "kind": "core/stone"
+        },
+        {
+          "x": 4,
+          "y": 33,
+          "kind": "core/stone"
+        },
+        {
+          "x": 3,
+          "y": 32,
+          "kind": "core/large-stone"
+        },
+        {
+          "x": 29,
           "y": 21,
           "kind": "core/stone"
         },
         {
-          "x": 23,
+          "x": 21,
           "y": 22,
+          "kind": "core/stone"
+        },
+        {
+          "x": 27,
+          "y": 26,
+          "kind": "core/stone"
+        },
+        {
+          "x": 29,
+          "y": 27,
           "kind": "core/large-stone"
         },
         {
           "x": 34,
-          "y": 17,
+          "y": 22,
           "kind": "core/stone"
         },
         {
           "x": 37,
-          "y": 20,
+          "y": 25,
           "kind": "core/stone"
         }
       ]
     },
     "spawn": {
       "x": 6,
-      "y": 7
+      "y": 12
     },
     "card": "valley-floor",
     "cards": [
@@ -2737,6 +2794,69 @@
         "ambience": {
           "day": "day",
           "night": "night"
+        },
+        "air": {
+          "fog": {
+            "floor": 350
+          },
+          "light": {
+            "overcast": 200,
+            "deck": 800,
+            "fall_from": 550
+          },
+          "storm": {
+            "from": 500,
+            "share": 333
+          },
+          "night": {
+            "dark": 920,
+            "dusk_sun": 200
+          },
+          "moon": {
+            "lift": 40
+          },
+          "dim": {
+            "cloud": 180,
+            "rain": 300,
+            "storm": 400,
+            "cap": 450
+          },
+          "wind": {
+            "strength": 1000,
+            "from": 243,
+            "front": 1600,
+            "storm": 2500,
+            "gust": 300
+          },
+          "clear": {
+            "cloudless": 500,
+            "grey": 120,
+            "windy": 150
+          },
+          "spell": {
+            "gather": 3000,
+            "wind_lead": 1500,
+            "hush": 500,
+            "onset_min": 500,
+            "onset_max": 2000,
+            "clear_min": 1000,
+            "clear_max": 2000,
+            "dry_min": 3000,
+            "dry_max": 10000,
+            "deck": 900
+          },
+          "rain": {
+            "peak_min": 300
+          },
+          "mist": {
+            "after_rain": 250
+          },
+          "haze": {
+            "max": 1000
+          },
+          "warm": {
+            "day": 900
+          }
         }
       },
       {
@@ -2831,7 +2951,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 6,
-        "y": 2,
+        "y": 7,
         "w": 2,
         "h": 3
       },
@@ -2840,7 +2960,7 @@
         "kind": "resource",
         "tag": "water",
         "x": 8,
-        "y": 1,
+        "y": 6,
         "w": 3,
         "h": 4
       },
@@ -2849,7 +2969,7 @@
         "kind": "restore",
         "label": "Old bridge",
         "x": 8,
-        "y": 6,
+        "y": 11,
         "w": 2,
         "h": 2,
         "description": "The bridge over the river, whole and open."
@@ -2860,7 +2980,7 @@
         "tag": "ruin",
         "danger": 1,
         "x": 23,
-        "y": 6,
+        "y": 11,
         "w": 2,
         "h": 1
       },
@@ -2869,7 +2989,7 @@
         "kind": "restore",
         "tag": "ruin",
         "x": 23,
-        "y": 7,
+        "y": 12,
         "w": 2,
         "h": 5,
         "label": "Broken arch",
@@ -2883,7 +3003,7 @@
         "safe": true,
         "danger": 0,
         "x": 23,
-        "y": 10,
+        "y": 15,
         "w": 2,
         "h": 1
       },
@@ -2892,7 +3012,7 @@
         "kind": "camp",
         "label": "Your camp",
         "x": 12,
-        "y": 12,
+        "y": 17,
         "w": 5,
         "h": 4
       },
@@ -2901,7 +3021,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 10,
-        "y": 8,
+        "y": 13,
         "w": 3,
         "h": 2
       },
@@ -2910,7 +3030,7 @@
         "kind": "resource",
         "tag": "riverbank",
         "x": 11,
-        "y": 7,
+        "y": 12,
         "w": 1,
         "h": 1
       },
@@ -2919,7 +3039,7 @@
         "kind": "resource",
         "tag": "riverbank",
         "x": 11,
-        "y": 11,
+        "y": 16,
         "w": 1,
         "h": 1
       },
@@ -2928,7 +3048,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 17,
-        "y": 12,
+        "y": 17,
         "w": 3,
         "h": 4
       },
@@ -2937,7 +3057,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 16,
-        "y": 18,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -2946,7 +3066,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 15,
-        "y": 16,
+        "y": 21,
         "w": 1,
         "h": 1
       },
@@ -2955,7 +3075,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 19,
-        "y": 16,
+        "y": 21,
         "w": 1,
         "h": 1
       },
@@ -2964,17 +3084,17 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 18,
-        "y": 24,
+        "y": 29,
         "w": 2,
         "h": 4,
         "tiles": [
           {
             "x": 18,
-            "y": 24
+            "y": 29
           },
           {
             "x": 19,
-            "y": 27
+            "y": 32
           }
         ]
       },
@@ -2983,7 +3103,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 17,
-        "y": 27,
+        "y": 32,
         "w": 1,
         "h": 1
       },
@@ -2992,7 +3112,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 29,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1
       },
@@ -3001,7 +3121,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 20,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1
       },
@@ -3010,7 +3130,7 @@
         "kind": "resource",
         "tag": "riverbank",
         "x": 10,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1
       },
@@ -3019,7 +3139,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 12,
-        "y": 21,
+        "y": 26,
         "w": 1,
         "h": 1
       },
@@ -3027,8 +3147,8 @@
         "id": "core/lone-mushrooms-5",
         "kind": "resource",
         "tag": "grove",
-        "x": 22,
-        "y": 19,
+        "x": 23,
+        "y": 24,
         "w": 1,
         "h": 1
       },
@@ -3037,7 +3157,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 28,
-        "y": 18,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -3046,7 +3166,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 20,
-        "y": 23,
+        "y": 28,
         "w": 1,
         "h": 1
       },
@@ -3055,7 +3175,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 30,
-        "y": 23,
+        "y": 28,
         "w": 1,
         "h": 1
       },
@@ -3064,7 +3184,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 13,
-        "y": 25,
+        "y": 30,
         "w": 1,
         "h": 1
       },
@@ -3075,7 +3195,7 @@
         "label": "Town square",
         "danger": 0,
         "x": 17,
-        "y": 1,
+        "y": 6,
         "w": 2,
         "h": 2,
         "description": "The town. Elder Maru's house stands at its west end, and Pell's shop buys what you find."
@@ -3085,7 +3205,7 @@
         "kind": "npc",
         "tag": "town",
         "x": 11,
-        "y": 1,
+        "y": 6,
         "w": 3,
         "h": 3,
         "label": "Elder Maru's house",
@@ -3096,37 +3216,51 @@
         "kind": "npc",
         "tag": "town",
         "x": 18,
-        "y": 1,
+        "y": 6,
         "w": 1,
         "h": 1,
         "label": "Pell's shop",
-        "description": "Pell sells baskets, trowels and food, and buys what you find."
+        "description": "Pell sells tools and food, and buys what you find."
       },
       {
         "id": "core/ruins-gate",
         "kind": "ruin",
         "tag": "ruin",
         "x": 20,
-        "y": 11,
+        "y": 16,
         "w": 5,
-        "h": 4
+        "h": 4,
+        "tiles": [
+          {
+            "x": 22,
+            "y": 17
+          },
+          {
+            "x": 20,
+            "y": 19
+          },
+          {
+            "x": 24,
+            "y": 17
+          }
+        ]
       },
       {
         "id": "core/ruins-deep",
         "kind": "ruin",
         "tag": "ruin",
         "x": 26,
-        "y": 9,
+        "y": 14,
         "w": 4,
         "h": 5,
         "tiles": [
           {
             "x": 27,
-            "y": 11
+            "y": 16
           },
           {
             "x": 29,
-            "y": 9
+            "y": 14
           }
         ]
       },
@@ -3137,7 +3271,7 @@
         "label": "Heart of the tangle",
         "danger": 1,
         "x": 25,
-        "y": 18,
+        "y": 23,
         "w": 3,
         "h": 2
       },
@@ -3147,7 +3281,7 @@
         "tag": "grove",
         "danger": 1,
         "x": 21,
-        "y": 18,
+        "y": 23,
         "w": 10,
         "h": 3
       },
@@ -3157,7 +3291,7 @@
         "tag": "town",
         "label": "Ruined house",
         "x": 23,
-        "y": 1,
+        "y": 6,
         "w": 3,
         "h": 3,
         "description": "A ruined house at the edge of the town."
@@ -3169,7 +3303,7 @@
         "label": "Empty corner",
         "reserved": "A player places a stall at the town's free corner (the owner's answer)",
         "x": 19,
-        "y": 5,
+        "y": 10,
         "w": 2,
         "h": 2
       },
@@ -3178,34 +3312,34 @@
         "kind": "ruin",
         "tag": "grove",
         "label": "Collapsed hall",
-        "x": 24,
-        "y": 14,
-        "w": 5,
-        "h": 4,
+        "x": 23,
+        "y": 18,
+        "w": 6,
+        "h": 5,
         "tiles": [
           {
-            "x": 27,
-            "y": 16
+            "x": 23,
+            "y": 19
           },
           {
             "x": 25,
-            "y": 14
+            "y": 19
           },
           {
-            "x": 28,
-            "y": 16
-          },
-          {
-            "x": 27,
-            "y": 17
+            "x": 24,
+            "y": 18
           },
           {
             "x": 27,
-            "y": 14
+            "y": 22
+          },
+          {
+            "x": 27,
+            "y": 19
           },
           {
             "x": 28,
-            "y": 14
+            "y": 19
           }
         ]
       },
@@ -3215,7 +3349,7 @@
         "tag": "ruin",
         "label": "Overgrown garden",
         "x": 26,
-        "y": 9,
+        "y": 14,
         "w": 3,
         "h": 2
       },
@@ -3225,9 +3359,24 @@
         "tag": "grove",
         "label": "Quiet glade",
         "x": 2,
-        "y": 12,
+        "y": 17,
         "w": 3,
-        "h": 4
+        "h": 4,
+        "tiles": [
+          {
+            "x": 1,
+            "y": 16
+          },
+          {
+            "x": 2,
+            "y": 17
+          },
+          {
+            "x": 4,
+            "y": 17
+          }
+        ],
+        "tiles_for": "ceosisrael/glade-figs"
       },
       {
         "id": "core/grove-clearing",
@@ -3236,7 +3385,7 @@
         "label": "Clearing",
         "reserved": "The grove clearing is the traveller's ember camp (decision 35 of 22.10)",
         "x": 13,
-        "y": 20,
+        "y": 25,
         "w": 3,
         "h": 2
       },
@@ -3244,8 +3393,8 @@
         "id": "core/lantern-foot",
         "kind": "ruin",
         "tag": "grove",
-        "x": 29,
-        "y": 15,
+        "x": 30,
+        "y": 19,
         "w": 1,
         "h": 1
       },
@@ -3254,7 +3403,7 @@
         "kind": "resource",
         "tag": "riverbank",
         "x": 6,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1
       },
@@ -3263,34 +3412,40 @@
         "kind": "ruin",
         "tag": "meadow",
         "x": 6,
-        "y": 14,
+        "y": 19,
         "w": 1,
         "h": 1
       },
       {
         "id": "core/bridge-glint",
         "kind": "ruin",
-        "tag": "riverbank",
-        "x": 6,
-        "y": 6,
+        "tag": "meadow",
+        "x": 5,
+        "y": 14,
         "w": 1,
         "h": 1
       },
       {
         "id": "core/meadow-staff",
         "kind": "ruin",
-        "tag": "meadow",
-        "x": 3,
-        "y": 7,
+        "tag": "grove",
+        "x": 4,
+        "y": 8,
         "w": 1,
-        "h": 1
+        "h": 1,
+        "tiles": [
+          {
+            "x": 4,
+            "y": 8
+          }
+        ]
       },
       {
-        "id": "core/bank-basket",
+        "id": "core/bank-staff",
         "kind": "ruin",
         "tag": "meadow",
         "x": 5,
-        "y": 7,
+        "y": 12,
         "w": 1,
         "h": 1
       },
@@ -3299,7 +3454,7 @@
         "kind": "ruin",
         "tag": "meadow",
         "x": 4,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1
       },
@@ -3308,13 +3463,13 @@
         "kind": "ruin",
         "tag": "grove",
         "x": 5,
-        "y": 14,
+        "y": 19,
         "w": 1,
         "h": 1,
         "tiles": [
           {
             "x": 5,
-            "y": 14
+            "y": 19
           }
         ]
       },
@@ -3323,7 +3478,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 2,
-        "y": 9,
+        "y": 14,
         "w": 3,
         "h": 3
       },
@@ -3333,7 +3488,7 @@
         "tag": "riverbank",
         "label": "Reed bank",
         "x": 2,
-        "y": 25,
+        "y": 30,
         "w": 4,
         "h": 3
       },
@@ -3343,7 +3498,7 @@
         "tag": "ruin",
         "label": "Moon bank",
         "x": 10,
-        "y": 24,
+        "y": 29,
         "w": 2,
         "h": 2
       },
@@ -3352,7 +3507,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 3,
-        "y": 20,
+        "y": 25,
         "w": 1,
         "h": 1
       },
@@ -3361,7 +3516,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 1,
-        "y": 13,
+        "y": 18,
         "w": 1,
         "h": 1
       },
@@ -3370,7 +3525,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 2,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1
       },
@@ -3379,7 +3534,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 14,
-        "y": 10,
+        "y": 15,
         "w": 1,
         "h": 1
       },
@@ -3388,7 +3543,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 27,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1
       },
@@ -3397,7 +3552,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 20,
-        "y": 7,
+        "y": 12,
         "w": 1,
         "h": 1
       },
@@ -3406,7 +3561,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 29,
-        "y": 6,
+        "y": 11,
         "w": 1,
         "h": 1
       },
@@ -3415,7 +3570,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 18,
-        "y": 7,
+        "y": 12,
         "w": 1,
         "h": 1
       },
@@ -3424,7 +3579,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 29,
-        "y": 4,
+        "y": 9,
         "w": 1,
         "h": 1
       },
@@ -3433,7 +3588,7 @@
         "kind": "resource",
         "tag": "riverbank",
         "x": 11,
-        "y": 19,
+        "y": 24,
         "w": 1,
         "h": 1
       },
@@ -3442,7 +3597,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 20,
-        "y": 22,
+        "y": 27,
         "w": 1,
         "h": 1
       },
@@ -3451,7 +3606,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 15,
-        "y": 23,
+        "y": 28,
         "w": 1,
         "h": 1
       },
@@ -3460,7 +3615,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 19,
-        "y": 18,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -3469,7 +3624,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 21,
-        "y": 24,
+        "y": 29,
         "w": 1,
         "h": 1
       },
@@ -3478,52 +3633,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 28,
-        "y": 20,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-0",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 15,
-        "y": 9,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-1",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 16,
-        "y": 9,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-2",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 16,
-        "y": 11,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-3",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 12,
-        "y": 12,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-4",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 15,
-        "y": 12,
+        "y": 25,
         "w": 1,
         "h": 1
       },
@@ -3532,25 +3642,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 16,
-        "y": 12,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-6",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 13,
-        "y": 13,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-7",
-        "kind": "resource",
-        "tag": "meadow",
-        "x": 12,
-        "y": 14,
+        "y": 17,
         "w": 1,
         "h": 1
       },
@@ -3559,7 +3651,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 13,
-        "y": 16,
+        "y": 21,
         "w": 1,
         "h": 1
       },
@@ -3568,16 +3660,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 14,
-        "y": 17,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-10",
-        "kind": "resource",
-        "tag": "grove",
-        "x": 17,
-        "y": 17,
+        "y": 22,
         "w": 1,
         "h": 1
       },
@@ -3586,7 +3669,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 19,
-        "y": 19,
+        "y": 24,
         "w": 1,
         "h": 1
       },
@@ -3595,7 +3678,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 16,
-        "y": 19,
+        "y": 24,
         "w": 1,
         "h": 1
       },
@@ -3604,7 +3687,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 18,
-        "y": 18,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -3613,7 +3696,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 19,
-        "y": 20,
+        "y": 26,
         "w": 1,
         "h": 1
       },
@@ -3622,7 +3705,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 20,
-        "y": 16,
+        "y": 21,
         "w": 1,
         "h": 1
       },
@@ -3631,7 +3714,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 20,
-        "y": 18,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -3640,7 +3723,7 @@
         "kind": "resource",
         "tag": "grove",
         "x": 5,
-        "y": 12,
+        "y": 17,
         "w": 1,
         "h": 1
       },
@@ -3649,7 +3732,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 21,
-        "y": 8,
+        "y": 13,
         "w": 1,
         "h": 1
       },
@@ -3658,7 +3741,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 17,
-        "y": 10,
+        "y": 15,
         "w": 1,
         "h": 1
       },
@@ -3668,7 +3751,7 @@
         "label": "North gate",
         "danger": 1,
         "x": 7,
-        "y": 0,
+        "y": 5,
         "w": 1,
         "h": 2
       },
@@ -3678,7 +3761,7 @@
         "label": "Descent gate",
         "danger": 1,
         "x": 22,
-        "y": 28,
+        "y": 33,
         "w": 1,
         "h": 2
       },
@@ -3688,7 +3771,7 @@
         "label": "Shore gate",
         "danger": 1,
         "x": 5,
-        "y": 28,
+        "y": 33,
         "w": 1,
         "h": 2
       },
@@ -3699,7 +3782,7 @@
         "label": "Collapsed stair",
         "danger": 1,
         "x": 22,
-        "y": 12,
+        "y": 17,
         "w": 1,
         "h": 1
       },
@@ -3709,7 +3792,7 @@
         "tag": "town",
         "label": "Workshop stall",
         "x": 17,
-        "y": 3,
+        "y": 8,
         "w": 3,
         "h": 1,
         "description": "A stall on the town's north row."
@@ -3719,506 +3802,1044 @@
         "kind": "npc",
         "tag": "town",
         "label": "Trainers' stall",
-        "x": 21,
-        "y": 3,
+        "x": 15,
+        "y": 8,
         "w": 2,
         "h": 1,
         "description": "A stall on the town's north row."
       }
     ],
-    "remap": {
-      "slots": [
-        {
-          "id": "core/river-stones",
-          "x": 9,
-          "y": 13,
-          "w": 3,
-          "h": 6
-        },
-        {
-          "id": "core/river-fishing",
-          "x": 13,
-          "y": 6,
-          "w": 3,
-          "h": 6
-        },
-        {
-          "id": "core/old-bridge",
-          "x": 13,
-          "y": 17,
-          "w": 3,
-          "h": 2
-        },
-        {
-          "id": "core/arch-mouth",
-          "x": 36,
-          "y": 18,
-          "w": 2,
-          "h": 1
-        },
-        {
-          "id": "core/arch-way",
-          "x": 36,
-          "y": 19,
-          "w": 2,
-          "h": 1
-        },
-        {
-          "id": "core/night-threshold",
-          "x": 36,
-          "y": 20,
-          "w": 2,
-          "h": 1
-        },
-        {
-          "id": "core/camp",
-          "x": 18,
-          "y": 19,
-          "w": 5,
-          "h": 4
-        },
-        {
-          "id": "core/berry-bushes",
-          "x": 17,
-          "y": 12,
-          "w": 6,
-          "h": 4
-        },
-        {
-          "id": "core/camp-oaks",
-          "x": 23,
-          "y": 19,
-          "w": 4,
-          "h": 5
-        },
-        {
-          "id": "core/wild-herbs",
-          "x": 19,
-          "y": 26,
-          "w": 5,
-          "h": 4
-        },
-        {
-          "id": "core/forest-mushrooms",
-          "x": 25,
-          "y": 27,
-          "w": 5,
-          "h": 4
-        },
-        {
-          "id": "core/lone-mushrooms-1",
-          "x": 45,
-          "y": 16,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-2",
-          "x": 44,
-          "y": 31,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-3",
-          "x": 23,
-          "y": 32,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-4",
-          "x": 27,
-          "y": 36,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-5",
-          "x": 33,
-          "y": 40,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-6",
-          "x": 43,
-          "y": 36,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-7",
-          "x": 34,
-          "y": 47,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-8",
-          "x": 43,
-          "y": 46,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-mushrooms-9",
-          "x": 23,
-          "y": 46,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/town-square",
-          "x": 26,
-          "y": 7,
-          "w": 4,
-          "h": 4
-        },
-        {
-          "id": "core/elder-house",
-          "x": 26,
-          "y": 4,
-          "w": 3,
-          "h": 3
-        },
-        {
-          "id": "core/trader-stall",
-          "x": 35,
-          "y": 10,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/ruins-gate",
-          "x": 34,
-          "y": 22,
-          "w": 5,
-          "h": 5
-        },
-        {
-          "id": "core/ruins-deep",
-          "x": 39,
-          "y": 26,
-          "w": 5,
-          "h": 5
-        },
-        {
-          "id": "core/tangle-heart",
-          "x": 21,
-          "y": 45,
-          "w": 3,
-          "h": 2
-        },
-        {
-          "id": "core/tangle",
-          "x": 20,
-          "y": 34,
-          "w": 25,
-          "h": 15
-        },
-        {
-          "id": "core/town-edge",
-          "x": 36,
-          "y": 4,
-          "w": 3,
-          "h": 4
-        },
-        {
-          "id": "core/town-corner",
-          "x": 31,
-          "y": 11,
-          "w": 2,
-          "h": 2
-        },
-        {
-          "id": "core/ruins-hall",
-          "x": 35,
-          "y": 28,
-          "w": 4,
-          "h": 4
-        },
-        {
-          "id": "core/ruins-garden",
-          "x": 40,
-          "y": 20,
-          "w": 4,
-          "h": 4
-        },
-        {
-          "id": "core/west-glade",
-          "x": 3,
-          "y": 21,
-          "w": 5,
-          "h": 4
-        },
-        {
-          "id": "core/grove-clearing",
-          "x": 25,
-          "y": 31,
-          "w": 3,
-          "h": 2
-        },
-        {
-          "id": "core/lantern-foot",
-          "x": 44,
-          "y": 26,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/bank-herbs",
-          "x": 10,
-          "y": 20,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/slid-bank",
-          "x": 11,
-          "y": 25,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/bridge-glint",
-          "x": 11,
-          "y": 19,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/meadow-staff",
-          "x": 8,
-          "y": 6,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/bank-basket",
-          "x": 7,
-          "y": 17,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/bank-axe",
-          "x": 4,
-          "y": 18,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/slid-trowel",
-          "x": 7,
-          "y": 23,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/sun-bank",
-          "x": 7,
-          "y": 3,
-          "w": 3,
-          "h": 3
-        },
-        {
-          "id": "core/reed-bank",
-          "x": 9,
-          "y": 26,
-          "w": 3,
-          "h": 5
-        },
-        {
-          "id": "core/moon-bank",
-          "x": 9,
-          "y": 31,
-          "w": 3,
-          "h": 3
-        },
-        {
-          "id": "core/lone-oak-1",
-          "x": 4,
-          "y": 8,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-2",
-          "x": 7,
-          "y": 25,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-3",
-          "x": 3,
-          "y": 13,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-4",
-          "x": 20,
-          "y": 9,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-5",
-          "x": 38,
-          "y": 15,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-6",
-          "x": 10,
-          "y": 4,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-7",
-          "x": 42,
-          "y": 14,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-8",
-          "x": 19,
-          "y": 3,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-9",
-          "x": 42,
-          "y": 8,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-10",
-          "x": 27,
-          "y": 37,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-11",
-          "x": 33,
-          "y": 39,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-12",
-          "x": 43,
-          "y": 35,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-13",
-          "x": 27,
-          "y": 45,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-14",
-          "x": 33,
-          "y": 47,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-oak-15",
-          "x": 43,
-          "y": 47,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/fallen-logs",
-          "x": 28,
-          "y": 25,
-          "w": 2,
-          "h": 2
-        },
-        {
-          "id": "core/lone-log-1",
-          "x": 21,
-          "y": 31,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-log-2",
-          "x": 45,
-          "y": 25,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-log-3",
-          "x": 22,
-          "y": 2,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/lone-log-4",
-          "x": 43,
-          "y": 11,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/north-gate",
-          "x": 6,
-          "y": 0,
-          "w": 1,
-          "h": 2
-        },
-        {
-          "id": "core/descent-gate",
-          "x": 45,
-          "y": 34,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/shore-gate",
-          "x": 16,
-          "y": 34,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/hall-stair",
-          "x": 36,
-          "y": 31,
-          "w": 1,
-          "h": 1
-        },
-        {
-          "id": "core/workshop-stall",
-          "x": 25,
-          "y": 12,
-          "w": 3,
-          "h": 1
-        },
-        {
-          "id": "core/trainers-stall",
-          "x": 34,
-          "y": 8,
-          "w": 2,
-          "h": 1
-        }
-      ]
-    }
+    "moved": {
+      "dx": 0,
+      "dy": 5
+    },
+    "earlier": [
+      {
+        "frame": 2,
+        "width": 41,
+        "height": 30,
+        "remap": {
+          "slots": [
+            {
+              "id": "core/river-stones",
+              "x": 9,
+              "y": 13,
+              "w": 3,
+              "h": 6
+            },
+            {
+              "id": "core/river-fishing",
+              "x": 13,
+              "y": 6,
+              "w": 3,
+              "h": 6
+            },
+            {
+              "id": "core/old-bridge",
+              "x": 13,
+              "y": 17,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "id": "core/arch-mouth",
+              "x": 36,
+              "y": 18,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "core/arch-way",
+              "x": 36,
+              "y": 19,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "core/night-threshold",
+              "x": 36,
+              "y": 20,
+              "w": 2,
+              "h": 1
+            },
+            {
+              "id": "core/camp",
+              "x": 18,
+              "y": 19,
+              "w": 5,
+              "h": 4
+            },
+            {
+              "id": "core/berry-bushes",
+              "x": 17,
+              "y": 12,
+              "w": 6,
+              "h": 4
+            },
+            {
+              "id": "core/camp-oaks",
+              "x": 23,
+              "y": 19,
+              "w": 4,
+              "h": 5
+            },
+            {
+              "id": "core/wild-herbs",
+              "x": 19,
+              "y": 26,
+              "w": 5,
+              "h": 4
+            },
+            {
+              "id": "core/forest-mushrooms",
+              "x": 25,
+              "y": 27,
+              "w": 5,
+              "h": 4
+            },
+            {
+              "id": "core/lone-mushrooms-1",
+              "x": 45,
+              "y": 16,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-2",
+              "x": 44,
+              "y": 31,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-3",
+              "x": 23,
+              "y": 32,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-4",
+              "x": 27,
+              "y": 36,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-5",
+              "x": 33,
+              "y": 40,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-6",
+              "x": 43,
+              "y": 36,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-7",
+              "x": 34,
+              "y": 47,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-8",
+              "x": 43,
+              "y": 46,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-mushrooms-9",
+              "x": 23,
+              "y": 46,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/town-square",
+              "x": 26,
+              "y": 7,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "id": "core/elder-house",
+              "x": 26,
+              "y": 4,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "id": "core/trader-stall",
+              "x": 35,
+              "y": 10,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/ruins-gate",
+              "x": 34,
+              "y": 22,
+              "w": 5,
+              "h": 5
+            },
+            {
+              "id": "core/ruins-deep",
+              "x": 39,
+              "y": 26,
+              "w": 5,
+              "h": 5
+            },
+            {
+              "id": "core/tangle-heart",
+              "x": 21,
+              "y": 45,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "id": "core/tangle",
+              "x": 20,
+              "y": 34,
+              "w": 25,
+              "h": 15
+            },
+            {
+              "id": "core/town-edge",
+              "x": 36,
+              "y": 4,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "id": "core/town-corner",
+              "x": 31,
+              "y": 11,
+              "w": 2,
+              "h": 2
+            },
+            {
+              "id": "core/ruins-hall",
+              "x": 35,
+              "y": 28,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "id": "core/ruins-garden",
+              "x": 40,
+              "y": 20,
+              "w": 4,
+              "h": 4
+            },
+            {
+              "id": "core/west-glade",
+              "x": 3,
+              "y": 21,
+              "w": 5,
+              "h": 4
+            },
+            {
+              "id": "core/grove-clearing",
+              "x": 25,
+              "y": 31,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "id": "core/lantern-foot",
+              "x": 44,
+              "y": 26,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/bank-herbs",
+              "x": 10,
+              "y": 20,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/slid-bank",
+              "x": 11,
+              "y": 25,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/bridge-glint",
+              "x": 11,
+              "y": 19,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/meadow-staff",
+              "x": 8,
+              "y": 6,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/bank-staff",
+              "x": 7,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/bank-axe",
+              "x": 4,
+              "y": 18,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/slid-trowel",
+              "x": 7,
+              "y": 23,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/sun-bank",
+              "x": 7,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "id": "core/reed-bank",
+              "x": 9,
+              "y": 26,
+              "w": 3,
+              "h": 5
+            },
+            {
+              "id": "core/moon-bank",
+              "x": 9,
+              "y": 31,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "id": "core/lone-oak-1",
+              "x": 4,
+              "y": 8,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-2",
+              "x": 7,
+              "y": 25,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-3",
+              "x": 3,
+              "y": 13,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-4",
+              "x": 20,
+              "y": 9,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-5",
+              "x": 38,
+              "y": 15,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-6",
+              "x": 10,
+              "y": 4,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-7",
+              "x": 42,
+              "y": 14,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-8",
+              "x": 19,
+              "y": 3,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-9",
+              "x": 42,
+              "y": 8,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-10",
+              "x": 27,
+              "y": 37,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-11",
+              "x": 33,
+              "y": 39,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-12",
+              "x": 43,
+              "y": 35,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-13",
+              "x": 27,
+              "y": 45,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-14",
+              "x": 33,
+              "y": 47,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-oak-15",
+              "x": 43,
+              "y": 47,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/fallen-logs",
+              "x": 28,
+              "y": 25,
+              "w": 2,
+              "h": 2
+            },
+            {
+              "id": "core/lone-log-1",
+              "x": 21,
+              "y": 31,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-log-2",
+              "x": 45,
+              "y": 25,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-log-3",
+              "x": 22,
+              "y": 2,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/lone-log-4",
+              "x": 43,
+              "y": 11,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/north-gate",
+              "x": 6,
+              "y": 0,
+              "w": 1,
+              "h": 2
+            },
+            {
+              "id": "core/descent-gate",
+              "x": 45,
+              "y": 34,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/shore-gate",
+              "x": 16,
+              "y": 34,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/hall-stair",
+              "x": 36,
+              "y": 31,
+              "w": 1,
+              "h": 1
+            },
+            {
+              "id": "core/workshop-stall",
+              "x": 25,
+              "y": 12,
+              "w": 3,
+              "h": 1
+            },
+            {
+              "id": "core/trainers-stall",
+              "x": 34,
+              "y": 8,
+              "w": 2,
+              "h": 1
+            }
+          ]
+        },
+        "slots": [
+          {
+            "id": "core/river-stones",
+            "x": 6,
+            "y": 2,
+            "w": 2,
+            "h": 3
+          },
+          {
+            "id": "core/river-fishing",
+            "x": 8,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          {
+            "id": "core/old-bridge",
+            "x": 8,
+            "y": 6,
+            "w": 2,
+            "h": 2
+          },
+          {
+            "id": "core/arch-mouth",
+            "x": 23,
+            "y": 6,
+            "w": 2,
+            "h": 1
+          },
+          {
+            "id": "core/arch-way",
+            "x": 23,
+            "y": 7,
+            "w": 2,
+            "h": 5
+          },
+          {
+            "id": "core/night-threshold",
+            "x": 23,
+            "y": 10,
+            "w": 2,
+            "h": 1
+          },
+          {
+            "id": "core/camp",
+            "x": 12,
+            "y": 12,
+            "w": 5,
+            "h": 4
+          },
+          {
+            "id": "core/berry-bushes",
+            "x": 10,
+            "y": 8,
+            "w": 3,
+            "h": 2
+          },
+          {
+            "id": "core/lone-berries-1",
+            "x": 11,
+            "y": 7,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-berries-2",
+            "x": 11,
+            "y": 11,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/camp-oaks",
+            "x": 17,
+            "y": 12,
+            "w": 3,
+            "h": 4
+          },
+          {
+            "id": "core/wild-herbs",
+            "x": 16,
+            "y": 18,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-herbs-1",
+            "x": 15,
+            "y": 16,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-herbs-2",
+            "x": 19,
+            "y": 16,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/forest-mushrooms",
+            "x": 18,
+            "y": 24,
+            "w": 2,
+            "h": 4
+          },
+          {
+            "id": "core/lone-mushrooms-0",
+            "x": 17,
+            "y": 27,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-1",
+            "x": 29,
+            "y": 8,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-2",
+            "x": 20,
+            "y": 20,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-3",
+            "x": 10,
+            "y": 22,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-4",
+            "x": 12,
+            "y": 21,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-5",
+            "x": 22,
+            "y": 19,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-6",
+            "x": 28,
+            "y": 18,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-7",
+            "x": 20,
+            "y": 23,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-8",
+            "x": 30,
+            "y": 23,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-mushrooms-9",
+            "x": 13,
+            "y": 25,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/town-square",
+            "x": 17,
+            "y": 1,
+            "w": 2,
+            "h": 2
+          },
+          {
+            "id": "core/elder-house",
+            "x": 11,
+            "y": 1,
+            "w": 3,
+            "h": 3
+          },
+          {
+            "id": "core/trader-stall",
+            "x": 18,
+            "y": 1,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/ruins-gate",
+            "x": 20,
+            "y": 11,
+            "w": 5,
+            "h": 4
+          },
+          {
+            "id": "core/ruins-deep",
+            "x": 26,
+            "y": 9,
+            "w": 4,
+            "h": 5
+          },
+          {
+            "id": "core/tangle-heart",
+            "x": 25,
+            "y": 18,
+            "w": 3,
+            "h": 2
+          },
+          {
+            "id": "core/tangle",
+            "x": 21,
+            "y": 18,
+            "w": 10,
+            "h": 3
+          },
+          {
+            "id": "core/town-edge",
+            "x": 23,
+            "y": 1,
+            "w": 3,
+            "h": 3
+          },
+          {
+            "id": "core/town-corner",
+            "x": 19,
+            "y": 5,
+            "w": 2,
+            "h": 2
+          },
+          {
+            "id": "core/ruins-hall",
+            "x": 24,
+            "y": 14,
+            "w": 5,
+            "h": 4
+          },
+          {
+            "id": "core/ruins-garden",
+            "x": 26,
+            "y": 9,
+            "w": 3,
+            "h": 2
+          },
+          {
+            "id": "core/west-glade",
+            "x": 2,
+            "y": 12,
+            "w": 3,
+            "h": 4
+          },
+          {
+            "id": "core/grove-clearing",
+            "x": 13,
+            "y": 20,
+            "w": 3,
+            "h": 2
+          },
+          {
+            "id": "core/lantern-foot",
+            "x": 29,
+            "y": 15,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/bank-herbs",
+            "x": 6,
+            "y": 8,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/slid-bank",
+            "x": 6,
+            "y": 14,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/bridge-glint",
+            "x": 5,
+            "y": 9,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/meadow-staff",
+            "x": 4,
+            "y": 3,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/bank-staff",
+            "x": 5,
+            "y": 7,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/bank-axe",
+            "x": 4,
+            "y": 8,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/slid-trowel",
+            "x": 5,
+            "y": 14,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/sun-bank",
+            "x": 2,
+            "y": 9,
+            "w": 3,
+            "h": 3
+          },
+          {
+            "id": "core/reed-bank",
+            "x": 2,
+            "y": 25,
+            "w": 4,
+            "h": 3
+          },
+          {
+            "id": "core/moon-bank",
+            "x": 10,
+            "y": 24,
+            "w": 2,
+            "h": 2
+          },
+          {
+            "id": "core/lone-oak-1",
+            "x": 3,
+            "y": 20,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-2",
+            "x": 1,
+            "y": 13,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-3",
+            "x": 2,
+            "y": 8,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-4",
+            "x": 14,
+            "y": 10,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-5",
+            "x": 27,
+            "y": 6,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-6",
+            "x": 20,
+            "y": 7,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-7",
+            "x": 29,
+            "y": 6,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-8",
+            "x": 18,
+            "y": 7,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-9",
+            "x": 29,
+            "y": 4,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-10",
+            "x": 11,
+            "y": 19,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-11",
+            "x": 20,
+            "y": 22,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-12",
+            "x": 15,
+            "y": 23,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-13",
+            "x": 19,
+            "y": 18,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-14",
+            "x": 21,
+            "y": 24,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-oak-15",
+            "x": 28,
+            "y": 20,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/fallen-logs",
+            "x": 20,
+            "y": 16,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-log-1",
+            "x": 20,
+            "y": 18,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-log-2",
+            "x": 5,
+            "y": 12,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-log-3",
+            "x": 21,
+            "y": 8,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/lone-log-4",
+            "x": 17,
+            "y": 10,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/north-gate",
+            "x": 7,
+            "y": 0,
+            "w": 1,
+            "h": 2
+          },
+          {
+            "id": "core/descent-gate",
+            "x": 22,
+            "y": 28,
+            "w": 1,
+            "h": 2
+          },
+          {
+            "id": "core/shore-gate",
+            "x": 5,
+            "y": 28,
+            "w": 1,
+            "h": 2
+          },
+          {
+            "id": "core/hall-stair",
+            "x": 22,
+            "y": 12,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "id": "core/workshop-stall",
+            "x": 17,
+            "y": 3,
+            "w": 3,
+            "h": 1
+          },
+          {
+            "id": "core/trainers-stall",
+            "x": 15,
+            "y": 3,
+            "w": 2,
+            "h": 1
+          }
+        ]
+      }
+    ]
   }
 }

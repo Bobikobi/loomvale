@@ -1,12 +1,14 @@
 interface StillSceneWrite {
   minute: number;
-  fire?: { at: readonly [number, number]; lit: boolean };
+  /** the game's day (0 the first, noon to noon); left out, the clock only goes on to the next such minute */
+  day?: number;
+  fire?: { at: readonly [number, number]; lit: boolean; /** the wood it still has, in logs; left out, as much as a fire holds */ logs?: number };
 }
 
 /** A page expression for capture rigs. Resolve the session and player at each write. */
 export function stillSceneWrite(write: StillSceneWrite): string {
   return `(() => {
-    const { minute, fire } = ${JSON.stringify(write)};
+    const { minute, day: onDay, fire } = ${JSON.stringify(write)};
     const game = window.__game;
     const day = game.bundle.params.day_length_ms;
     const painted = window.__painted;
@@ -19,9 +21,15 @@ export function stillSceneWrite(write: StillSceneWrite): string {
       const days = Math.max(0, Math.ceil((session.tick - firstTick) / day));
       session.tick = firstTick + days * day;
     }
+    if (onDay !== undefined) {
+      const tick = onDay * day + Math.round(((((minute - 720) % 1440) + 1440) % 1440 / 1440) * day);
+      game.session.tick = tick;
+      // hold=clock puts its own frozen tick back on the next frame
+      if (painted && painted.frozenTick !== undefined) painted.frozenTick = tick;
+    }
     if (fire) {
       const { tick, state } = game.session;
-      state.player.own = { at: fire.at, lit: tick - 1000, until: fire.lit ? tick + 10 * day : tick, log: 100000 };
+      state.player.own = { at: fire.at, lit: tick - 1000, until: !fire.lit ? tick : fire.logs === undefined ? tick + 10 * day : tick + Math.round(fire.logs * 100000), log: 100000 };
     }
     return 1;
   })()`;

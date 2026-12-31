@@ -4,7 +4,7 @@ Tracker #826. Decision: DECISIONS 2026-11-22 "The jump and the fall". Built in k
 
 ## 1. What the player does
 
-A jump is a base verb of the body, free to every player from the first minute on (not the very first minute itself): one tile ahead, or across a gap of water one tile wide, costing a little breath. Up it climbs one level where a step is refused (G68). Down it falls from any height, and the fall hurts by its levels: 1 level nothing, 2 a fifth of the health cap, 3 half, 4 or more death (G33). The numbers are `params.jump` with bounds (basis points), not code.
+A jump is a base verb of the body, free to every player from the first second after waking, costing a little breath. From standing it goes one tile ahead, or across a gap of water one tile wide. From a walk or a run she leaves from where her body is, keeps her speed and her way (all eight), and lands where the arc ends; a landing obeys the same map as a step, and no tile is reached that a jump from standing and a walk do not reach (`flightRule`). Up it climbs one level where a step is refused (G68). Down it falls from any height, and the fall hurts by its levels: 1 level nothing, 2 a fifth of the health cap, 3 half, 4 or more death (G33). The numbers are `params.jump` with bounds (basis points), not code.
 
 ## 2. Where the work sits in the tree
 

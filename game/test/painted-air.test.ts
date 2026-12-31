@@ -11,10 +11,11 @@ vi.mock('phaser', () => {
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { GLINT } = await import('../src/air-core');
+const { BUTTERFLY, FLY, LEAF, SMOKE } = await import('../src/air-core');
 
-function fakeImage() {
+function fakeImage(key: string) {
   const img = {
+    key,
     visible: true,
     setTint: () => img,
     setFrame: (f: number) => ((img.frame = f), img),
@@ -25,7 +26,7 @@ function fakeImage() {
     x: 0,
     y: 0,
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
-    setScale: (sx: number) => ((img.scaleX = sx), img),
+    setScale: (sx: number, _sy?: number) => ((img.scaleX = sx), img),
     alpha: 1,
     setAlpha: (a: number) => ((img.alpha = a), img),
     setDepth: () => img,
@@ -39,17 +40,17 @@ function fakeImage() {
 /** a body's sprite as the lookup reads it: 16 x 16 world px, its foot's middle at (x, y) */
 const body = (x: number, y: number) => ({ x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: 70, alpha: 1, active: true, visible: true, flipX: false, texture: { key: 'body' }, frame: { name: 0, data: {} } });
 
-/** the air over a scene with `list` standing in it; no ambient speck is lit by day, so every ask is the test's source's */
+/** the air over a scene with `list` standing in it; every cover ask by day comes from a source */
 function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
     time: { now: 0 },
-    cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+    cameras: { main: { zoom: 12, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
     children: { list },
     textures: { exists: () => true },
     add: {
-      image: () => {
-        const img = fakeImage();
+      image: (_x: number, _y: number, key: string) => {
+        const img = fakeImage(key);
         images.push(img);
         return img;
       },
@@ -58,8 +59,8 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
   return { air: new PaintedAir(scene as never, covered), images, scene };
 }
 
-/** a glint's own look (lit, so it asks), with the flight set by the test */
-const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
+/** a firefly's own look (lit, so it asks), with the flight set by the test */
+const speck = (vx: number) => ({ ...FLY, lift: [0, 0] as const, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
 
 /** `frames` steps of the game at 60 a second (or at `fps`) */
 function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1, fps = 60): void {
@@ -76,7 +77,7 @@ function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof 
   }
 }
 
-/** the source's image, taken after the first frame: the day's motes add theirs behind it later */
+/** the source's most recently created image */
 const speckImage = (a: ReturnType<typeof air>) => a.images.at(-1)!;
 
 describe('what covers a lit speck', () => {
@@ -203,7 +204,7 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(shown(leaves).length).toBeGreaterThan(0);
   });
 
-  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
+  test('a butterfly rests in the rain (none is born past half the rain, as fireflies), a leaf falls on', () => {
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
     expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);
@@ -241,29 +242,41 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   });
 });
 
-describe('pollen and fireflies in the rain', () => {
-  function drift(night: boolean, wet: number, ms: number) {
+describe('fireflies in the rain', () => {
+  function drift(wet: number, ms: number) {
     const a = air(() => false);
-    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
+    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet });
     return a.images;
   }
 
-  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
-    for (const night of [false, true]) {
-      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
-      expect(drift(night, 0.6, 20_000).length).toBe(0);
-    }
+  test('are born on a dry night and stop being born once it rains past half', () => {
+    expect(drift(0, 20_000).length).toBeGreaterThan(0);
+    expect(drift(0.6, 20_000)).toHaveLength(0);
   });
 
   test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
-    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
-    expect(dry.length).toBeGreaterThan(0);
-    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
+    // the same night twice, to the same moment: a firefly glows and dims by itself, so two moments cannot be compared
+    const glow = (last: number) => {
+      const a = air(() => false);
+      for (let t = 0; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: t < 20_000 ? 0 : last });
+      return Math.max(0, ...a.images.filter((i) => i.visible).map((i) => i.alpha));
+    };
+    const dry = glow(0);
+    expect(dry).toBeGreaterThan(0);
+    expect(glow(0.5)).toBeCloseTo(dry * 0.5, 5);
+  });
+});
+
+describe('daylight air', () => {
+  test('daylight draws only leaves, butterflies and air rising from a source', () => {
     const a = air(() => false);
-    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
-    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
-    const half = top(a.images.filter((i) => i.visible));
-    expect(half).toBeGreaterThan(0);
-    expect(half).toBeLessThan(top(dry) * 0.6);
+    const zone = { count: 1, pick: () => [50, 50] as const };
+    const sources = [{ key: 'fire', spec: SMOKE, rate: { every: 500, cap: 4 }, x: 50, y: 50, ground: 60, emitting: true }];
+    const drawn = new Set<string>();
+    for (let t = 0; t < 10_000; t += 100) {
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources, zones: { grove: zone, meadow: zone } });
+      for (const img of a.images) if (img.visible && img.alpha > 0) drawn.add(img.key);
+    }
+    expect(drawn).toEqual(new Set([LEAF.key, BUTTERFLY.key, SMOKE.key]));
   });
 });

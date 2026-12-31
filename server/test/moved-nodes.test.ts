@@ -78,7 +78,7 @@ describe('the mushrooms that stood behind the stone heap', () => {
   const PATCH = 'core/forest-mushrooms#1';
 
   test('are gathered again in a replay from every tile they were gathered from, and a live gather from out of reach is refused', () => {
-    const was = now.map.moved_nodes!.find((m) => m.id === PATCH && m.x === 18 && m.y === 26)!;
+    const was = now.map.moved_nodes!.find((m) => m.id === PATCH && m.x === 18 && m.y === 31)!;
     const world = structuredClone(now);
     world.instances[PATCH] = { ...world.instances[PATCH]!, x: was.x, y: was.y };
     delete world.map.moved_nodes;
@@ -130,6 +130,8 @@ describe('a find the map moved', () => {
     const t = world.treasures[world.instances[id]!.source]!;
     const started = step(world, s, { t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
     if (!started.ok) throw new Error(started.error);
+    // the seed wakes at one place only, and each wake's own find is there for that wake alone
+    if (t.pocket !== undefined) started.state.player.pocket = t.pocket;
     started.state.player.xp[world.verbs.dig] = 1_000_000_000;
     if (t.tool !== undefined) {
       const tool = Object.values(world.items).find((i) => i.tool?.kind === t.tool)!;
@@ -140,14 +142,19 @@ describe('a find the map moved', () => {
 
   test('is listed with every tile it left', () => {
     expect(spots().map((m) => [m.id, m.x, m.y])).toEqual([
-      ['core/ruins-gate#2', 22, 10],
-      ['core/ruins-deep#1', 27, 13],
-      ['core/ruins-hall#0', 26, 16],
-      ['core/ruins-hall#1', 24, 16],
-      ['core/ruins-hall#3', 25, 15],
-      ['core/ruins-hall#4', 27, 15],
-      ['core/ruins-hall#5', 25, 17],
-      [TROWEL, 4, 14],
+      ['core/ruins-gate#2', 22, 15],
+      ['core/ruins-deep#1', 27, 18],
+      ['core/lantern-foot#0', 29, 20],
+      ['core/ruins-hall#0', 26, 21],
+      ['core/ruins-hall#0', 27, 21],
+      ['core/ruins-hall#1', 24, 21],
+      ['core/ruins-hall#2', 28, 21],
+      ['core/ruins-hall#3', 25, 20],
+      ['core/ruins-hall#4', 27, 20],
+      ['core/ruins-hall#5', 25, 22],
+      ['core/meadow-staff#0', 3, 12],
+      ['core/bridge-glint#0', 6, 11],
+      [TROWEL, 4, 19],
     ]);
   });
 

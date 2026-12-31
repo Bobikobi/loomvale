@@ -10,6 +10,10 @@ import { MUSIC_PREF_NAME } from '../../src/audio/source';
 import type { MusicState } from '../../src/audio/state';
 import { stepSeconds, type StepGround } from '../../src/audio/steps';
 
+// the music's machinery is tested whole, with its switch on; the switch off is tested at the end of the file
+const switched = vi.hoisted(() => ({ on: true }));
+vi.mock('../../src/audio/music-on', () => ({ get MUSIC_ON() { return switched.on; } }));
+
 /** Every value an AudioParam was sent to, with the time it gets there. */
 class FakeParam {
   value = 0;
@@ -165,13 +169,16 @@ test('volume adjusts the master and survives a mute change, including an explici
   expect(JSON.parse(store.get('openfold.sound.1')!)).toEqual({ muted: false, volume: 0 });
 });
 
-test('a footfall entering water starts a water contact', async () => {
+test('a footfall entering water is a water contact: made by code for a caller that names no walk, and never under the recording', async () => {
   const { sound, context } = await page();
   sound.unlock();
   const makeBuffer = vi.spyOn(context, 'createBuffer');
   const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as unknown as StepGround;
   sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
   expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
+  // laid by the round of the walk on screen, a foot at 50 of 100: the recording's, silent until its file has come
+  sound.footsteps(ground, [], { x: 72, y: 32, walked: 40 }, { x: 86, y: 32, walked: 54 }, 64, false, { id: 'player', race: 'core/human' }, 100);
+  expect(makeBuffer).toHaveBeenCalledTimes(1);
 });
 
 describe('the files and play', () => {
@@ -440,6 +447,25 @@ describe('a change of music', () => {
     await settle(3_000);
     expect(sound.state().playing).toEqual({ state: 'routine', source: 'synth' });
     expect(sound.state().fetched).toEqual([]);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+});
+
+describe('the music switched off', () => {
+  afterEach(() => { switched.on = true; });
+
+  test('no piece plays, on the title or in play, and no file is fetched', async () => {
+    switched.on = false;
+    const { sound, fetched } = await page();
+    sound.music('valley', 1500);
+    sound.unlock();
+    await settle(5_000);
+    sound.playBegan();
+    sound.music('night', 2000);
+    await settle(5_000);
+    expect(sound.state().playing).toBeNull();
+    expect(sound.state().fetched).toEqual([]);
+    expect(FakeAudio.made).toHaveLength(0);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

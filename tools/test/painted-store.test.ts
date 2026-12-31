@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { type BlobSource, type Manifest, fetchAll, fetchPainted, makeManifest, manifestProblems, readSet, sha256, storeSource } from '../src/painted-store';
+import { type BlobSource, type Manifest, fetchAll, fetchPainted, makeManifest, manifestProblems, placeRooms, readSet, sha256, storeSource } from '../src/painted-store';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -20,13 +20,13 @@ function put(path: string, data: string | Uint8Array): void {
   writeFileSync(path, data);
 }
 
-/** a scene folder cut into units: what a page reads, and two whole layers it does not */
+/** a scene folder cut into units: what a page reads, plus whole layers and retired drawings */
 function scene(root: string, tiled = true): string {
   const dir = join(root, 'scene');
   put(join(dir, 'scene.json'), JSON.stringify({ id: 'test-vale', ...(tiled ? { tiles: { format: 1 } } : {}) }));
   put(join(dir, 'water.json'), '[1,2,3]');
   put(join(dir, 'figures', 'lynx.json'), '{}');
-  put(join(dir, 'figures', 'walk.png'), new Uint8Array([1, 2, 3, 4]));
+  put(join(dir, 'figures', 'slim_jog_down.png'), new Uint8Array([1, 2, 3, 4]));
   put(join(dir, 'tiles', 'ground-0-0.webp'), new Uint8Array(3000).map((_, i) => i % 251));
   put(join(dir, 'tiles', 'alpha-0-0.bin'), new Uint8Array([9, 9, 9]));
   put(join(dir, 'ground.png'), new Uint8Array(500).fill(7));
@@ -47,15 +47,14 @@ function counted(src: BlobSource): { source: BlobSource; reads: () => number } {
 }
 
 describe('the read set and the manifest', () => {
-  it('a land cut into units lists the scene, the water, the figures and the units, never the whole layers', () => {
+  it('a land cut into units lists the scene, water and units', () => {
     const dir = scene(tmp());
-    expect(readSet(dir)).toEqual(['figures/lynx.json', 'figures/walk.png', 'scene.json', 'tiles/alpha-0-0.bin', 'tiles/ground-0-0.webp', 'water.json']);
+    expect(readSet(dir)).toEqual(['scene.json', 'tiles/alpha-0-0.bin', 'tiles/ground-0-0.webp', 'water.json']);
   });
 
-  it('a land laid whole lists every file', () => {
+  it('a land laid whole lists the whole layers and skips retired drawings', () => {
     const dir = scene(tmp(), false);
-    expect(readSet(dir)).toContain('ground.png');
-    expect(readSet(dir)).toHaveLength(8);
+    expect(readSet(dir)).toEqual(['ground.png', 'objects.png', 'scene.json', 'tiles/alpha-0-0.bin', 'tiles/ground-0-0.webp', 'water.json']);
   });
 
   it('every line holds the file\'s own size and sha256, and the store holds each file under its sha256', () => {
@@ -98,15 +97,15 @@ describe('the fetch', () => {
     const { m, store, cache, out } = setup();
     const src = counted(storeSource(store));
     const first = await fetchPainted(m, { source: src.source, cache, out });
-    expect(first).toMatchObject({ files: 6, fetched: 6, cached: 0, kept: 0, removed: 0 });
+    expect(first).toMatchObject({ files: 4, fetched: 4, cached: 0, kept: 0, removed: 0 });
     for (const f of m.files) expect(sha256(readFileSync(join(out, 'test-vale', f.path)))).toBe(f.sha256);
     const again = await fetchPainted(m, { source: src.source, cache, out });
-    expect(again).toMatchObject({ fetched: 0, kept: 6 });
+    expect(again).toMatchObject({ fetched: 0, kept: 4 });
     // the page's folder cleared: everything comes back from the cache, the store is not read
     rmSync(out, { recursive: true });
     const fromCache = await fetchPainted(m, { source: src.source, cache, out });
-    expect(fromCache).toMatchObject({ fetched: 0, cached: 6 });
-    expect(src.reads()).toBe(6);
+    expect(fromCache).toMatchObject({ fetched: 0, cached: 4 });
+    expect(src.reads()).toBe(4);
   });
 
   it('one changed byte in the store fails the run naming the file, and the file is neither placed nor cached', async () => {
@@ -130,7 +129,7 @@ describe('the fetch', () => {
     writeFileSync(placed, spoiled);
     writeFileSync(join(cache, unit.sha256), spoiled);
     const src = counted(storeSource(store));
-    expect(await fetchPainted(m, { source: src.source, cache, out })).toMatchObject({ fetched: 1, kept: 5 });
+    expect(await fetchPainted(m, { source: src.source, cache, out })).toMatchObject({ fetched: 1, kept: 3 });
     expect(sha256(readFileSync(placed))).toBe(unit.sha256);
     expect(sha256(readFileSync(join(cache, unit.sha256)))).toBe(unit.sha256);
   });
@@ -161,7 +160,7 @@ describe('the fetch', () => {
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
     try {
       const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/store/`;
-      expect(await fetchPainted(m, { source: storeSource(base), cache, out })).toMatchObject({ fetched: 6 });
+      expect(await fetchPainted(m, { source: storeSource(base), cache, out })).toMatchObject({ fetched: 4 });
       const missing = { ...m, files: [{ path: 'x.png', bytes: 1, sha256: 'a'.repeat(64) }] };
       await expect(fetchPainted(missing, { source: storeSource(base), cache, out })).rejects.toThrow('the store answered 404');
     } finally {
@@ -211,13 +210,13 @@ describe('the fetch', () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
     put(join(manifests, 'test-vale.json'), JSON.stringify(m));
-    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual([`painted test-vale: no store named (PAINTED_STORE or the manifest's store), so its 6 pictures are not placed`]);
+    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual([`painted test-vale: no store named (PAINTED_STORE or the manifest's store), so its 4 pictures are not placed`]);
     expect(existsSync(out)).toBe(false);
     await expect(fetchAll({ manifestDir: manifests, cache, out, required: true })).rejects.toThrow('no store named');
-    expect(await fetchAll({ manifestDir: manifests, cache, out, store })).toEqual(['painted test-vale: 6 files, 0.0 MB (0 in place, 0 from the cache, 6 from the store)']);
+    expect(await fetchAll({ manifestDir: manifests, cache, out, store })).toEqual(['painted test-vale: 4 files, 0.0 MB (0 in place, 0 from the cache, 4 from the store)']);
     // the manifest's own store, when nothing overrides it
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
-    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual(['painted test-vale: 6 files, 0.0 MB (6 in place, 0 from the cache, 0 from the store)']);
+    expect(await fetchAll({ manifestDir: manifests, cache, out })).toEqual(['painted test-vale: 4 files, 0.0 MB (4 in place, 0 from the cache, 0 from the store)']);
     // no manifests folder: nothing to do
     expect(await fetchAll({ manifestDir: join(root, 'none'), cache, out })).toEqual([]);
   });
@@ -237,6 +236,7 @@ describe('the fetch', () => {
     put(join(manifests, 'test-vale.heights.json'), '{"format":1,"scene":"test-vale","pieces":{}}');
     put(join(manifests, 'test-vale.walls.json'), '{"format":1}');
     put(join(manifests, 'test-vale.ground.json'), '{"format":1}');
+    put(join(manifests, 'test-vale.shelter.json'), '{"format":1}');
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
@@ -248,6 +248,7 @@ describe('the fetch', () => {
       'painted test-vale: heights.json placed (44 bytes)',
       'painted test-vale: walls.json placed (12 bytes)',
       'painted test-vale: ground.json placed (12 bytes)',
+      'painted test-vale: shelter.json placed (12 bytes)',
       'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);
@@ -301,6 +302,20 @@ describe('the fetch', () => {
     // whole again, the same run passes
     writeFileSync(join(store, unit.sha256), blob);
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
-    expect(await run()).toEqual(['painted test-vale: 6 files, 0.0 MB (0 in place, 0 from the cache, 6 from the store)']);
+    expect(await run()).toEqual(['painted test-vale: 4 files, 0.0 MB (0 in place, 0 from the cache, 4 from the store)']);
+  });
+});
+
+describe('the painted rooms', () => {
+  it('are placed beside the lands, sheet and rows; a folder without them places nothing', () => {
+    const root = tmp();
+    const from = join(root, 'painted');
+    const out = join(root, 'out');
+    expect(placeRooms(from, out)).toEqual([]);
+    put(join(from, 'rooms', 'a-house.json'), '{}');
+    put(join(from, 'rooms', 'a-house.png'), new Uint8Array([1]));
+    put(join(from, 'rooms', 'notes.txt'), 'x');
+    expect(placeRooms(from, out)).toEqual(['painted rooms: 2 files placed']);
+    expect(readdirSync(join(out, 'rooms')).sort()).toEqual(['a-house.json', 'a-house.png']);
   });
 });

@@ -7,6 +7,7 @@ import { app } from '../src/app';
 import { kitRest } from '../src/cast';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
+import { firstRow } from '../src/map-shift';
 import { TWIN_TILES2, drawingAt, drawingsOf, emptiesOf, emptyOf, familyOf, pickDrawings } from '../src/nodedrawing';
 import { nodeModel } from '../src/play3d/art';
 import { seatsOnStone } from '../src/tree-seat-core';
@@ -39,9 +40,9 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
-    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
-    expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
+  test('a node with no list wears its sprite everywhere: in the valley of today, all but the oaks and the figs of the glade', () => {
+    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource' && !base.resources[i.source]!.sprite_more) expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
+    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(expect.arrayContaining(['ceosisrael/glade-figs', OAK]));
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
   });
 
@@ -89,14 +90,14 @@ describe('the pick', () => {
 
   test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([52, 22, 11, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([52, 22, 11, 6, 3]);
   });
 });
 
 describe('a gathered node keeps the shape it wore', () => {
-  const STUMP = 'core/base-kit:props/stump';
+  const STUMP = 'core/base-kit:props/oak_stump';
   const EMPTY = ['core/base-kit:props/fence', STUMP, 'core/base-kit:props/well'];
-  const oak = b.resources[OAK]!;
+  const oak = { ...b.resources[OAK]!, sprite_empty_more: undefined };
   const full = { ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_empty_more: EMPTY } } };
   const own = full.resources[OAK]!;
 
@@ -156,6 +157,14 @@ describe('a further drawing is known by its family', () => {
     app.bundle = b;
   });
 
+  test('a tree keeps the tone it had before rows were put on top of the map', () => {
+    expect(firstRow(base.map)).toBe(5);
+    const bark = new PaintedBark({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, barkSetOf('valley-v1')!);
+    // where trees stand today, in world units, and the tone each had on the map without the five rows (the first two are the oaks the fault was found on)
+    const trees = [[296, 208, 8], [328, 208, 1], [104, 288, 3], [520, 368, 6], [56, 512, 8]] as const;
+    for (const [x, y, tone] of trees) expect(bark.skin(FIRST, x, y)).toBe(`bark${tone}:${FIRST}`);
+  });
+
   test('it takes the seat of a tree on stone, before and after the recolour', () => {
     for (const ref of MORE) for (const key of [ref, `bark3:${ref}`, `stone:bark3:${ref}`]) {
       expect(seatsOnStone(familyOf(b, key))).toBe(true);
@@ -178,20 +187,20 @@ describe('a further drawing is known by its family', () => {
   });
 
   test('its foot is its own picture\'s, turned the way its family stands', () => {
-    const foot = { left: -2, right: 6, below: 0 };
+    const foot = { left: -2, right: 6, below: 0, hem: { left: -2, right: 6, gaps: [0, 0, 0, 0, 0, 0, 0, 0] } };
     const asked = new Set<string>();
-    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {} } as unknown as State });
+    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {}, player: { camp: [] } } as unknown as State });
     expect(discs(b)).toEqual(discs(base));
     for (const ref of MORE) expect(asked).toContain(ref);
   });
 });
 
-test('a felled node goes through the same stump and young stages, whatever it wears', () => {
+test('a felled node goes through its own stump and the young stages all share', () => {
   const r = b.resources[OAK]!;
   for (const standing of drawingsOf(r)) {
     expect(nodeLook(r, 0, standing)).toEqual({ sprite: standing, alpha: 1, flat: false });
     const stages = [1, 0.5, 0.1].map((share) => nodeLook(r, Math.round(r.respawn_ms * share), standing).sprite);
-    expect(stages).toEqual([r.sprite_empty, ...r.growth!]);
+    expect(stages).toEqual([emptyOf(r, standing), ...r.growth!]);
   }
   // a node with no bare picture fades in the drawing it wears
   const stones = b.resources['core/river-stones']!;

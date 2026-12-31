@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { assemble } from '../../src/assemble.js';
 import { readBoard } from '../../src/board.js';
-import { runCheck } from '../../src/check.js';
+import { assembleCore, runCheck } from '../../src/check.js';
 import { loadAll } from '../../src/load.js';
 
 export type Tile = [number, number];
@@ -27,6 +27,19 @@ export function loadBundle(): Bundle {
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('Content did not assemble into a bundle.');
   return bundle;
+}
+
+/** The content without any creator's extension, for a test that pins a list: a creator's file adds nothing to it. */
+export function loadCoreBundle(): Bundle {
+  const bundle = assembleCore().bundle;
+  if (!bundle) throw new Error('Core content did not assemble into a bundle.');
+  return bundle;
+}
+
+/** The one warning a creator's content may carry into a clean run: an item that starts on a core picture, as the guide's
+ * own examples do. Every other warning on a creator's file still fails. */
+export function creatorBorrows(i: { level: string; where: string; message: string }): boolean {
+  return i.level === 'warning' && !i.where.startsWith('core/') && i.where.endsWith('.sprite') && i.message.includes(' shows the picture of ');
 }
 
 const PIXEL_VALLEY = new URL('../fixtures/pixel-valley/', import.meta.url);
@@ -48,6 +61,24 @@ function layAsThen(data: Placed): boolean {
 
 /** Nodes that are trees of the painting: the pixel valley has no painting, no such tree and no slot for one. */
 const ofThePainting = (data: Placed): boolean => data.type === 'resource' && data.node?.painted === true;
+type Housed = { type?: string; id?: string; npc?: { home?: { door: [number, number] } } };
+/** Where the door of a home stands on the frozen map: its step beside the owner's place there, as the build asks (`npc.home.door`). */
+const PIXEL_HOMES = JSON.parse(readFileSync(new URL('homes.json', PIXEL_VALLEY), 'utf8')) as Record<string, [number, number]>;
+function doorAsThen(data: Housed): boolean {
+  const door = data.type === 'npc' && data.id ? PIXEL_HOMES[data.id] : undefined;
+  if (!door || !data.npc?.home) return false;
+  data.npc.home.door = door;
+  return true;
+}
+
+type Worked = { type?: string; id?: string; restore?: { work?: { stages: { id: string; x: number; y: number; w: number; h: number }[] } } };
+/** The broken arch is one tile deep on the frozen map: what stands in its way there is one thing, over the whole of it. */
+function stonesAsThen(data: Worked): boolean {
+  const work = data.type === 'restore' && data.id === 'core/arch-way' ? data.restore?.work : undefined;
+  if (!work) return false;
+  work.stages = [{ id: work.stages[0]!.id, x: 0, y: 0, w: 2, h: 1 }];
+  return true;
+}
 
 /**
  * The first valley as it is drawn in pixels (the map and the three wake tiles of develop at ff32d25b, 28.11), frozen in
@@ -56,8 +87,8 @@ const ofThePainting = (data: Placed): boolean => data.type === 'resource' && dat
  * when the shipped map is redrawn (the painted valley, public #919). A test of the shipped content (the opening, the
  * mist on the wake pockets, the maze, the balance pages' minutes) uses `loadBundle` and the content as it stands.
  */
-export function loadPixelBundle(): Bundle {
-  const { files } = loadAll();
+export function loadPixelBundle({ core = false } = {}): Bundle {
+  const files = loadAll().files.filter((f) => !core || !f.rel.startsWith('extensions/'));
   const map = JSON.parse(readFileSync(new URL('map.json', PIXEL_VALLEY), 'utf8')) as unknown;
   const wakes = pixelWakes();
   const kept = files.filter((f) => !ofThePainting(f.data as unknown as Placed));
@@ -65,7 +96,7 @@ export function loadPixelBundle(): Bundle {
     const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
     if (f.rel === 'core/map.json') f.data = map as typeof f.data;
     else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
-    else layAsThen(data as Placed);
+    else if (!doorAsThen(data as Housed) && !stonesAsThen(data as Worked)) layAsThen(data as Placed);
   }
   // the board as `runCheck` reads it, so the frozen bundle differs from the shipped one by the map and the wake tiles alone
   const bundle = assemble(kept, readBoard()).bundle;
@@ -86,6 +117,14 @@ export function pinPixelValley(root: string): void {
   for (const name of readdirSync(resources)) {
     if (ofThePainting(JSON.parse(readFileSync(join(resources, name), 'utf8')) as Placed)) rmSync(join(resources, name));
   }
+  for (const name of readdirSync(join(root, 'core', 'npcs'))) {
+    const file = join(root, 'core', 'npcs', name);
+    const data = JSON.parse(readFileSync(file, 'utf8')) as Housed;
+    if (doorAsThen(data)) writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+  const arch = join(root, 'core', 'restores', 'arch-way.json');
+  const way = JSON.parse(readFileSync(arch, 'utf8')) as Worked;
+  if (stonesAsThen(way)) writeFileSync(arch, `${JSON.stringify(way, null, 2)}\n`);
   for (const id of Object.keys(PIXEL_PLACES)) {
     const file = join(root, 'core', 'resources', `${id.split('/')[1]}.json`);
     const data = JSON.parse(readFileSync(file, 'utf8')) as Placed;

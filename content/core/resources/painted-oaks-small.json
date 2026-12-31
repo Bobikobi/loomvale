@@ -12,7 +12,7 @@
     "respawn_ms": 1200000,
     "count": 1,
     "sprite": "core/base-kit:props/tree_oak",
-    "sprite_empty": "core/base-kit:props/stump",
+    "sprite_empty": "core/base-kit:props/oak_stump",
     "growth": [
       "core/base-kit:props/sapling",
       "core/base-kit:props/young_tree"

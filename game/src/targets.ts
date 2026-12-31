@@ -9,6 +9,7 @@ import {
   FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
+import { homeNow } from './home-hours';
 import { activeQuests, questSteps, readyToHandIn } from './text';
 
 export interface Target {
@@ -81,12 +82,14 @@ export function huntingNearby(b: Bundle, s: PublicState, tick: number, at: Tile,
   return target;
 }
 
-export function questTargets(b: Bundle, s: PublicState, tick: number): Target[] {
+/** Where rooms are available, finished work follows its giver to their door while they are home. */
+export function questTargets(b: Bundle, s: PublicState, tick: number, rooms = false): Target[] {
   const main = activeQuests(b, s)[0];
   if (!main) return [];
   const q = b.quests[main]!;
   if (readyToHandIn(b, s, main, tick) && q.giver) {
-    const t = npcTile(b, q.giver);
+    const door = rooms && homeNow(b, s, q.giver, tick) ? b.npcs[q.giver]?.home?.door : undefined;
+    const t = door ?? npcTile(b, q.giver);
     return t ? [{ x: t[0], y: t[1], h: heightOf(b, b.npcs[q.giver]?.sprite, 24) }] : [];
   }
   const i = questSteps(b, s, main, tick).findIndex((st) => !st.done);

@@ -2,7 +2,7 @@
  * pnpm valley:inventory - one row per thing a player meets in the valley, and the state of its art as the repo says it
  * (Track #899: the valley stage exits when everything a player meets is built at final quality; this turns "not done" into a count).
  *
- * Rows come from the content and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
+ * Rows come from the core content (no creator's extension, so a creator's file asks its author to regenerate nothing) and the kit, never from a hand list: every prop, node, stone, creature spot and ground sprite
  * of the valley map (`content/core/map.json`, `core/world`), every NPC, camp, restore and passage, every item that something
  * gives, makes or sells, every quest, every clip the figure and the creatures can play, and every sound the game makes.
  * Nothing here judges quality: a state is what the repo says.
@@ -35,7 +35,8 @@ import { emptySlots } from '../../game/src/places';
 import { drawingAt, emptiesOf } from '../../game/src/nodedrawing';
 import { canopyGroups } from '../../game/src/richground';
 import type { Assembled } from './assemble';
-import { rewardItems } from './play';
+import { itemSources } from './play';
+export { itemSources };
 import { REPO_ROOT } from './load';
 import { SIXTEEN_PX_LEFT } from './kit/rich';
 
@@ -190,26 +191,6 @@ function digSprite(b: Bundle, source: string): string {
   return t && !t.tool ? (b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE) : DIG_SPOT_SPRITE;
 }
 
-/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
-export function itemSources(b: Bundle): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  const add = (item: string | undefined, how: string) => {
-    if (item === undefined) return;
-    if (!out.has(item)) out.set(item, new Set());
-    out.get(item)!.add(how);
-  };
-  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
-  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
-  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
-  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
-  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
-  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
-  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
-  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
-  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
-  return out;
-}
-
 function sixteenCheck(rows: Row[]): Inventory['sixteen_px_left'] {
   const reached = new Set<string>();
   for (const r of rows) {
@@ -280,7 +261,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   // --- the ground: one row per sprite the legend lays, and the edges and crowns the world lays over it; none under a painted base
   if (!reads.paintedBase) groundRows(b, rows, art, mapFile);
 
-  // --- the mist over the slots nothing fills (world.ts buildFog): one baked sprite, drawn over each
+  // --- the mist over the slots nothing fills (world-air.ts buildFog): one baked sprite, drawn over each
   const fogSlots = emptySlots(b);
   if (fogSlots.length > 0) rows.push(rowOf(FOG_SPRITE, 'fog', `${fogSlots.length} slots`, art(FOG_SPRITE), mapFile, 'baked into a soft patch over each slot nothing fills'));
 
@@ -433,6 +414,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const id of Object.keys(songs).sort()) rows.push(noArt(`song:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a tune written as notes'));
   for (const id of Object.keys(jingles).sort()) rows.push(noArt(`jingle:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a short tune written as notes'));
   for (const id of [...BED_IDS].sort()) rows.push(noArt(`bed:${id}`, 'sound', '-', 'game/src/audio/beds.ts', 'a bed that follows the player\'s distance'));
+  rows.push(noArt('bed:fire', 'sound', '-', 'game/src/audio/fire.ts', 'a recording that follows the player\'s distance'));
   const ambience = new Set((m.cards ?? []).flatMap((c) => Object.values(c.ambience ?? {})));
   for (const id of [...ambience].sort()) rows.push(noArt(`ambience:${id}`, 'sound', '-', mapFile, 'a region card\'s day or night air'));
   for (const id of [...CUES].sort()) rows.push(noArt(`cue:${id}`, 'sound', '-', 'game/src/cues.ts', `shape and sound: ${CUE_LOOK[id].sfx}`));

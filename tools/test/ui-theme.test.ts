@@ -256,7 +256,8 @@ describe('the kit theme', () => {
     expect(style).toMatch(/@import\s+'\.\/ui\/theme\.css';/);
     expect(style).toMatch(/font-family:\s*'Jersey 15';\s*src:\s*url\('\/fonts\/jersey-15\/jersey-15-latin\.woff2'\)/);
     const root = /:root\s*\{([^}]*)\}/.exec(style)?.[1] ?? '';
-    expect(root).toMatch(/--font:\s*'Jersey 15'/);
+    // only 6 and 9 come from another face, ahead of it (game/test/six-and-nine.test.ts)
+    expect(root).toMatch(/--font:\s*'Jersey Mends',\s*'Jersey 15'/);
     expect(root).toMatch(/--font-body:\s*var\(--font\)/);
     const fonts = join(REPO_ROOT, 'game', 'public', 'fonts', 'jersey-15');
     expect(existsSync(join(fonts, 'jersey-15-latin.woff2'))).toBe(true);

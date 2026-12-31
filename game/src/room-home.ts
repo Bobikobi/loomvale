@@ -20,6 +20,8 @@ export const DESK = { x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArra
 /** Where the wall piece hangs: on the back wall right of the window, in room units; the wall tiles under it (row 2) are what the player faces from row 3. */
 export const WALL_PIECE = { x: 80, y: 12, tiles: [[5, 2], [6, 2]] as ReadonlyArray<readonly [number, number]> };
 
+/** Where the character stands in their own home at night (home-hours.ts), in tiles: on the floor left of the desk, clear of the way from the door to every piece. */
+export const HOST_TILE: readonly [number, number] = [1, 4];
 /** Where the lantern hangs, in room units: its chain's top on the beam, over the desk; the height of its flame, and its light at night (room-shade.ts), full down the wall to near the desk. */
 export const LAMP = { x: 48, top: 3, flame: 9.5, heart: 24, reach: 104 } as const;
 
@@ -39,12 +41,13 @@ export const CELLAR_LINE = 'This cellar is yours to sleep in.';
 /** Where the player stands when they come up the cellar stairs: the floor tile beside them. */
 export const STAIRS_TOP: readonly [number, number] = [1, 6];
 
-/** What pressing A on a faced piece does: look inside a searchable, read a line in the character's voice, take the stairs, or lie down in the bed. */
+/** What pressing A on a faced piece does: look inside a searchable, read a line in the character's voice, take the stairs, lie down in the bed, or talk to the character who is at home. */
 export type HomeAct =
   | { kind: 'search'; spot: string }
   | { kind: 'note'; text: string; by: string }
   | { kind: 'stairs'; to: 'cellar' }
-  | { kind: 'sleep'; place: string };
+  | { kind: 'sleep'; place: string }
+  | { kind: 'talk' };
 
 export interface HomeFace {
   label: string;

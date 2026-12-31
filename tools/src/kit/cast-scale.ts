@@ -13,7 +13,7 @@
 import { join } from 'node:path';
 import { BODY_ART_PX, GROUND_FIND, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
-import { artHeightOf, townPersonFactor } from './object-sizes';
+import { artHeightOf, CAST_OBJECT_ART_H, townPersonFactor } from './object-sizes';
 
 /** the one factor: art pixels per native sheet pixel (contact.ts KIT_ART_PX) */
 export const CAST_SCALE = KIT_ART_PX;
@@ -118,7 +118,7 @@ export interface CastReport {
 /**
  * The overlay of every cast sprite of the bundle's table: the kit's factor, or for a hand-cut object the height it is cut to over the tallest drawing of its sheet (read at
  * `publicDir/<url>`). A sheet that is not the size its frames say stops the build. No picture is written. `family` gives the ref whose height a sprite is cut to: a node's
- * further drawing stands as tall as its first (nodedrawing.ts `familyOf`).
+ * further drawing stands as tall as its first (nodedrawing.ts `familyOf`), unless it has a height of its own.
  */
 export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; report: CastReport } {
   const overlay: Record<string, CastOverlay> = {};
@@ -139,7 +139,7 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
   }
   for (const [ref, s] of Object.entries(sprites).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!inCast(ref, s)) continue;
-    const height = cutHeightOf(family(ref));
+    const height = CAST_OBJECT_ART_H[pathOf(ref)] ?? cutHeightOf(family(ref));
     let factor = factorOf(ref);
     if (height !== undefined) {
       const png = readPng(join(publicDir, s.url));

@@ -1,8 +1,6 @@
 {
-  "note": "The items pool: the 19 rich items as picked, 64x64. New items join as they are designed. Fields as in ground.json.",
+  "note": "The items pool: the 18 rich items as picked, 64x64. New items join as they are designed. Fields as in ground.json.",
   "entries": [
-    { "name":"basket","ref":"items/basket","kit_id":"items/basket","kind":"sprite","width":64,"height":64,"ramps":["wood","bark"],
-      "what":"woven wicker basket with a round handle","detail":"reed strips crossing in a weave, a darker rim, an arched handle, light from the upper left" },
     { "name":"berry","ref":"items/berry","kit_id":"items/berry","kind":"sprite","width":64,"height":64,"ramps":["red","green"],
       "what":"cluster of three ripe red berries with a leaf","detail":"round glossy berries with a bright highlight each, one small green leaf and a short stem" },
     { "name":"berry_mash","ref":"items/berry-mash","kit_id":"items/berry-mash","kind":"sprite","width":64,"height":64,"ramps":["wood","red"],

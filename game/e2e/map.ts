@@ -53,6 +53,20 @@ async function tap(page: Page, selector: string, text = ''): Promise<void> {
 const text = (page: Page, selector: string) => page.eval<string>(`(document.querySelector(${JSON.stringify(selector)})?.textContent ?? '').replace(/\\s+/g, ' ')`);
 const rows = (page: Page) => page.eval<string[]>(`[...document.querySelectorAll('.panel.map .map-row')].map((e) => e.textContent.replace(/\\s+/g, ' '))`);
 
+/** How much of the map window's height the drawn land fills where it can be seen, and whether the player's pin is in sight. */
+const LAND_SEEN = `(() => {
+  const panel = document.querySelector('.panel.map').getBoundingClientRect();
+  const svg = document.querySelector('.panel.map .map-chart svg');
+  const box = svg.getBoundingClientRect();
+  const chart = svg.parentElement.getBoundingClientRect();
+  const view = svg.viewBox.baseVal;
+  const tall = Math.min(box.height, (box.width * view.height) / view.width);
+  const top = box.top + (box.height - tall) / 2;
+  const from = Math.max(top, chart.top, panel.top, 0), to = Math.min(top + tall, chart.bottom, panel.bottom, innerHeight);
+  const pin = svg.querySelector('path[stroke-width="2.2"]').getBoundingClientRect();
+  return { share: (to - from) / panel.height, pin: pin.top >= from && pin.bottom <= to };
+})()`;
+
 async function openMap(page: Page): Promise<void> {
   await openMinimap(page);
   await tap(page, '.hud-map', 'THE VALLEY');
@@ -108,6 +122,12 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   const cornerSeen = await page.eval<boolean>(`window.__game.session.seen.has(${JSON.stringify(CORNER)})`);
   if (cornerSeen) throw new Error('the town corner is seen from the spawn');
   await openMap(page);
+  if (viewport.mobile) {
+    // a phone on its side opens on the land: it fills the window's height and the player's place is in it, with no scroll
+    const land = await page.eval<{ share: number; pin: boolean }>(LAND_SEEN);
+    if (land.share < 0.8 || !land.pin) throw new Error(`the map does not open on the land: ${JSON.stringify(land)}`);
+    log(`the land fills ${Math.round(land.share * 100)}% of the window's height`);
+  }
   const strip = await text(page, '.panel.map .map-strip');
   if (/stall/i.test(strip)) throw new Error(`the strip speaks of a stall before the corner is found: "${strip}"`);
   orders = await rows(page);

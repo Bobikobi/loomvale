@@ -17,6 +17,7 @@ import {
   type GameEvent,
   type Tile,
   campTile,
+  findSlot,
   npcTile,
   questShut,
 } from '@game/kernel';
@@ -95,7 +96,7 @@ export async function playSession(bundle: Bundle, player: Player, start: Start):
 }
 
 /**
- * The opening, to the doorstep of the night ruins: its own first task, the first tree, the first fire, the town, the two helps, Maru's coin, and the arch that opens at night.
+ * The opening, to the doorstep of the night ruins: its own first task, the first tree, the first fire, the town, the two helps, Maru's coin, and the arch, cleared by night.
  */
 export async function playOpening(bundle: Bundle, player: Player, start: Start): Promise<void> {
   const elder = at(one(npcTile(bundle, 'core/elder'), 'The elder has no tile.'));
@@ -121,10 +122,7 @@ export async function playOpening(bundle: Bundle, player: Player, start: Start):
 
   await player.visit('core/town-square');
 
-  // the real choice: whom to help first. Both helps pick with a basket, so a start without one buys it.
-  if ((player.state.player.bag['core/basket'] ?? 0) < 1) {
-    await player.actNear(trader, (tile) => ({ t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 1, at: tile }));
-  }
+  // the real choice: whom to help first. Both helps are picked by hand.
 
   // Maru's bells: a basket of bell flowers for the elder
   await player.actNear(elder, (tile) => ({ t: 'accept', quest: 'core/three-fruits', at: tile }));
@@ -141,13 +139,16 @@ export async function playOpening(bundle: Bundle, player: Player, start: Start):
   await player.dig(one(instancesOf(bundle, 'core/lantern-foot')[0], 'The map places no lantern foot.')[0]);
   await player.actNear(elder, (tile) => ({ t: 'turnin', quest: 'core/a-coin-for-maru', at: tile }));
 
-  // the night discovery: the rubble fills the arch by day, and a way runs under it after dark
+  // the night discovery: by day the stones in the arch grip each other, and after dark they are cleared, one press a thing
   await player.visit('core/arch-mouth');
   const dusk = firstOpenTick(bundle, Math.max(player.tick, player.state.player.busyUntil), [20, 5]);
-  const events = await player.visit('core/arch-mouth', dusk);
-  if (!events.some((event) => event.e === 'restore' && event.restore === 'core/arch-way')) {
-    throw new Error('The arch did not open at night.');
+  await player.visit('core/arch-mouth', dusk);
+  const way = one(findSlot(bundle.map, 'core/arch-way'), 'The map has no arch way.');
+  for (let k = 0; k < bundle.restores['core/arch-way']!.work!.stages.length; k++) {
+    if (player.state.player.restored.includes('core/arch-way')) throw new Error('The arch opened before its last stone.');
+    await player.actNear(way, (tile) => ({ t: 'restore', restore: 'core/arch-way', at: tile }));
   }
+  if (!player.state.player.restored.includes('core/arch-way')) throw new Error('The arch did not open at night.');
   await player.visit('core/night-threshold');
 }
 

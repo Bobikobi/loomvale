@@ -309,7 +309,7 @@ void main() {
       t = vec3(c);
     }
   }
-  if (uHasColour) {
+  if (uHasColour && (flags & 4u) == 0u) {
     // the palest of the sheet's pixels the texel shows
     vec3 pc = vec3(texelFetch(uColour, ivec2(px, py), 0).rgb);
     for (int e = 0; e < 4; e++) {
@@ -321,7 +321,7 @@ void main() {
     }
     pc /= 255.0;
     uint glass = flags & 3u;
-    if ((flags & 4u) == 0u && uGlassOn && glass != 0u) {
+    if (uGlassOn && glass != 0u) {
       // a lamp's lit glass (glassTexel): its heart as painted, the rest the warmer of its lit painting and the light's colour (warmerTexel)
       float luma = 0.299 * pc.r + 0.587 * pc.g + 0.114 * pc.b;
       vec3 night = pc * uBaseNight;
@@ -411,6 +411,8 @@ export interface BodyMore {
   rim: boolean;
   glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
+  /** what a flame's pixel is lifted from (pool-casters.ts flameBase); left out, `poolBase` */
+  flameBase?: readonly number[];
   keep?: Float32Array;
   /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
   twin?: number;
@@ -692,7 +694,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
       gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
       gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
-      const gt = glowTexel(more.poolBase, passes);
+      const gt = glowTexel(more.flameBase ?? more.poolBase, passes);
       gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);
       i1('uKeep', 10);
       i1('uHasKeep', tKeep ? 1 : 0);

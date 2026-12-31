@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { type ClipMeta, checkCompare } from '../src/clip-gate';
-import { checkSubject, sheetEntries } from '../src/clip-gate-subject';
+import { buildSha, checkSubject, sheetEntries, stepsBeside } from '../src/clip-gate-subject';
 
 const JOG = { file: 'chars/human_jog_left.png', w: 128, h: 128, frames: 5, density: 4, clip: { race: 'core/human', view: 'left', verb: 'jog', frame_ms: 120, travel_mpx: 19750, anchor: [64, 118] } };
 const IDLE = { ...JOG, file: 'chars/human_idle_left.png', clip: { ...JOG.clip, verb: 'idle' } };
@@ -29,6 +29,7 @@ const put = (path: string, text: string) => {
 function build(name: string, pictures: Record<string, string> = PICTURES, sprites: Record<string, object> = SPRITES, fit = 698): void {
   for (const [ref, bytes] of Object.entries(pictures)) put(`${name}/kit/core/base-kit/${ref}.png`, bytes);
   put(`${name}/assets/index-x.js`, `const a={sprites:${JSON.stringify(Object.fromEntries(Object.entries(sprites).map(([k, v]) => [`core/base-kit:${k}`, v])))}};`);
+  put(`${name}/index.html`, `<script src="./assets/index-${name}.js"></script>`);
   put(`${name}/assets/painted-x.js`, `var p={"core/base-kit:chars/human_jog_left":{density:5.36,clip:{verb:\`jog\`,fit_permille:${fit}}}};`);
 }
 
@@ -59,6 +60,13 @@ describe('a clip that is about something else than the walk in it', () => {
   test("passes when both builds hold develop's walk sheets and today's game walks the same walk beside it", () => {
     expect(judge(mist())).toMatchObject({ pass: true, value: { about: expect.stringContaining('mist'), beside: 'day-today.mp4', walk_sheets: 4 } });
     expect(problems(mist())).toEqual([]);
+  });
+
+  test('a carry is not about something else when its words are the carry; a walk past a carried torch may be', () => {
+    const about = 'carrying the large stone';
+    expect(problems({ ...mist(about), body: 'figure-carry' })).toEqual(expect.arrayContaining([expect.stringContaining('names a gait')]));
+    expect(problems({ ...mist(), body: 'figure-carry' }).join()).not.toContain('names a gait');
+    expect(problems(mist('the light of the torch she is carrying')).join()).not.toContain('names a gait');
   });
 
   test('never passes alone: the clip itself is not the one beside it', () => {
@@ -128,6 +136,7 @@ describe('a clip that is about something else than the walk in it', () => {
 
   test('fails with no subject, no build, no clip of today, or a measured block beside it', () => {
     expect(problems(mist(' '))).toEqual([expect.stringContaining('must say what the clip is about')]);
+    expect(problems({ ...mist(), compare: { ...(mist().compare as object), beside: undefined } } as unknown as ClipMeta)).toEqual([expect.stringContaining('compare.beside must name')]);
     expect(problems({ ...mist(), compare: { about: 'the mist', beside: 'day-today.mp4' } } as unknown as ClipMeta)).toEqual([expect.stringContaining('must name the two builds')]);
     expect(problems({ ...mist(), compare: { about: 'the mist', beside: 'gone.mp4', builds: { today: '../dist-today', ours: '../gone' } } })).toEqual([expect.stringContaining('gone.mp4'), expect.stringContaining('the build of ours is not there')]);
     expect(problems({ ...mist(), compare: { ...(mist().compare as object), refs: [] } } as unknown as ClipMeta)).toEqual([expect.stringContaining('do not go together')]);
@@ -157,5 +166,70 @@ describe('the compare line', () => {
 
   test('a reason for no reference still fails, and the builds are not read', () => {
     expect(checkCompare(mist(), undefined, 'figure-walk', 'no reference', () => { throw new Error('read'); })).toMatchObject({ pass: false, value: 'not compared: no reference' });
+  });
+});
+
+describe('the step log of the clip beside it', () => {
+  const meta = (steps?: string): ClipMeta => ({ ...mist(), compare: { ...(mist().compare as object), steps } }) as ClipMeta;
+  const read = (steps: string | undefined, cells: Parameters<typeof stepsBeside>[3] = {}) => stepsBeside(meta(steps), join(root, 'clips/day-mist.mp4'), root, cells, 'develop');
+  const JOG_REF = 'core/base-kit:chars/human_jog_left';
+
+  const log = (name: string, dist?: string): string => {
+    put(`clips/${name}`, JSON.stringify({ ...(dist === undefined ? {} : { build: buildSha(join(root, dist)) }), rows: [] }));
+    return join(root, 'clips', name);
+  };
+
+  test('is read from the folder of the clip; one that is not named, not there or the own one says so', () => {
+    const own = log('steps-mist.json', 'dist-mist');
+    log('steps-today.json', 'dist-today');
+    expect(read('steps-today.json', { log: own })).toMatchObject({ log: expect.stringContaining('"rows":[]') });
+    expect(read('steps-today.json', { log: own })).not.toHaveProperty('problem');
+    // today's own clip is held to the new one the same way
+    expect(read('steps-mist.json', { log: join(root, 'clips/steps-today.json') })).not.toHaveProperty('problem');
+    expect(read(undefined)).not.toHaveProperty('problem');
+    expect(read('gone.json', { log: own }).problem).toContain('gone.json');
+    expect(read('steps-mist.json', { log: own }).problem).toContain('this clip itself');
+  });
+
+  test('is refused when it does not carry the sha of the other build of the pair', () => {
+    const own = log('steps-mist.json', 'dist-mist');
+    build('dist-old');
+    log('steps-old.json', 'dist-old');
+    log('steps-bare.json');
+    log('steps-again.json', 'dist-mist');
+    expect(read('steps-old.json', { log: own }).problem).toContain('the log of the clip beside it carries no `build`');
+    expect(read('steps-bare.json', { log: own }).problem).toContain('the log of the clip beside it carries no `build`');
+    expect(read('steps-again.json', { log: own }).problem).toContain('both logs were taken on one build');
+    log('steps-today.json', 'dist-today');
+    expect(read('steps-today.json', { log: join(root, 'clips/steps-bare.json') }).problem).toContain('the log of this clip carries no `build`');
+    expect(read('steps-today.json').problem).toContain('the log of this clip carries no `build`');
+    put('clips/steps-broken.json', '{');
+    expect(read('steps-broken.json', { log: own }).problem).toContain('could not be read');
+    expect(read('.', { log: own }).problem).toContain('could not be read');
+  });
+
+  test("knows develop's own picture of a sheet from a changed one, and its cells' width", () => {
+    const sheet = Buffer.from(PICTURES['chars/human_jog_left']);
+    expect(read(undefined, { sheet }).shipped(JOG_REF)).toBe(true);
+    expect(read(undefined, { sheet, width: 128 }).shipped(JOG_REF)).toBe(true);
+    expect(read(undefined, { sheet, width: 64 }).shipped(JOG_REF)).toBe(false);
+    expect(read(undefined, { sheet: Buffer.from('drawn again') }).shipped(JOG_REF)).toBe(false);
+    expect(read(undefined, { sheet }).shipped('core/base-kit:chars/elf_jog_left')).toBe(false);
+    expect(read(undefined).shipped(JOG_REF)).toBe(false);
+    // develop's picture now, but the builds were made with the one before it
+    build('dist-mist', { ...PICTURES, 'chars/human_jog_left': 'the jog before' });
+    expect(read(undefined, { sheet }).shipped(JOG_REF)).toBe(false);
+  });
+
+  test('checks the shown sheet and its actual cell width for foot-hold without a step log', () => {
+    const sheet = Buffer.from(PICTURES['chars/human_jog_left']);
+    const hold = (meta: ClipMeta, width = 128, picture = sheet) =>
+      stepsBeside(meta, join(root, 'clips/day-mist.mp4'), root, { sheet: picture }, 'develop').shippedHold?.(width);
+    expect(judge(showing(JOG_REF)).pass).toBe(true);
+    expect(hold(showing(JOG_REF))).toBe(true);
+    expect(hold(showing(JOG_REF), 64)).toBe(false);
+    expect(hold(showing(JOG_REF), 128, Buffer.from('drawn again'))).toBe(false);
+    expect(hold(showing('core/base-kit:chars/elf_jog_left'))).toBe(false);
+    expect(hold(mist())).toBe(true);
   });
 });

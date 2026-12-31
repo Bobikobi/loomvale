@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import type { Check } from '../src/clip-gate';
-import { STEP_SLID_MAX_ART_PX, checkSteps, readCells, readSteps, soleOnItsRow } from '../src/clip-gate-steps';
+import { type Check, checkMeta } from '../src/clip-gate';
+import { STEP_SLID_MAX_ART_PX, type StepsToday, checkSteps, readCells, readSteps, soleOnItsRow } from '../src/clip-gate-steps';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures/clip-steps');
 type Row = Parameters<typeof readSteps>[0][number];
@@ -141,7 +141,7 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     return [[50, 40, 28, 40, 'lit'], [n < 8 ? 52 : 68, 80, 8, (at < down ? 40 - at * rise : 24), 'lit']];
   });
   const meta = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176 };
-  const line = (hold: string, sheet: PNG | undefined, over = {}): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over } }).find((c) => c.id === 'foot-hold')!;
+  const line = (hold: string, sheet: PNG | undefined, over = {}, today?: StepsToday): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over }, today }).find((c) => c.id === 'foot-hold')!;
 
   test.each(['figure-walk', 'figure-run'])('%s: a foot that rises with the ground passes, one that keeps its row fails by the ground that passed', (gait) => {
     expect(line(gait, front(2, 8))).toMatchObject({ pass: true, value: { slides_art_px: 0, poses_on_one_row: 1 } });
@@ -159,6 +159,18 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     expect(soleOnItsRow(higher)).toEqual({ poses: 16, passes: 16 });
     const touched = sheetOf(16, (n) => (n < 5 ? [body, [52, 80, 8, 40, 'lit'], ...(n === 2 ? [[60, 80, 10, 40, 'lit'] as [number, number, number, number, Tone]] : [])] : [body]));
     expect(soleOnItsRow(touched)).toEqual({ poses: 5, passes: 4 });
+  });
+
+  test("reports the shipped sheet's own slide as INFO once the subject is proved", () => {
+    const sheet = front(2, 0);
+    const today: StepsToday = { shipped: () => false, shippedHold: (width) => width === 128 };
+    expect(line('figure-walk', sheet, {}, today)).toMatchObject({
+      pass: true, info: true, value: { slides_art_px: 6, poses_on_one_row: 2 }, bar: expect.stringContaining("held to today's game"),
+    });
+    expect(line('figure-walk', sheet)).toMatchObject({ pass: false, value: { slides_art_px: 6 } });
+    expect(line('figure-walk', sheet, {}, { ...today, shippedHold: () => false })).toMatchObject({ pass: false });
+    expect(line('figure-walk', sheet, { poses: 12 }, today)).toMatchObject({ pass: false });
+    expect(line('figure-walk', undefined, {}, today)).toMatchObject({ pass: false });
   });
 
   test('two poses a pixel apart are a foot coming down, not a slide', () => {
@@ -224,5 +236,95 @@ describe('the refused jog of 2026-12-22', () => {
 
   test('its shadow is found in the nine pictures that show it', () => {
     expect(readCells(sheet).flatMap((c, i) => (c.shadow > 3 ? [i] : []))).toEqual([0, 1, 2, 3, 8, 9, 10, 11, 15]);
+  });
+});
+
+describe("step-slip of a clip about something else, beside today's game", () => {
+  /** The skeleton's walk as it ships (4 poses), from the built game at 60 frames a second: today's take, and one of the same walk with dark smoke round the body (23.12). */
+  const cells = PNG.sync.read(readFileSync(join(FIXTURES, 'four-pose-cells.png')));
+  const real = (name: string): Row[] => {
+    const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')) as { columns: string[]; rows: unknown[][] };
+    return rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))) as unknown as Row[];
+  };
+  const [was, ours] = [real('four-pose-today'), real('four-pose-ours')];
+  const beside = (rows: readonly object[] = was, over: Partial<StepsToday> = {}): StepsToday => ({ log: JSON.stringify({ rows }), shipped: () => true, ...over });
+  const line = (rows: readonly object[], today?: StepsToday, sheet: PNG = cells): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }, { today }).find((c) => c.id === 'step-slip')!;
+
+  test('a missing stride is INFO only with the subject proof and a passing step-slip', () => {
+    const meta = { body: 'figure-walk', view: 'side', poses: 4, cycle_ms: 333.3, ground_speed_art_px_per_s: 176 };
+    const foot = (today?: StepsToday, stride?: number) =>
+      checkMeta({ ...meta, stride_art_px: stride }, meta.body, undefined, {}, today !== undefined && line(ours, today).pass).find((c) => c.id === 'foot-slip');
+    expect(foot(beside())).toMatchObject({ pass: true, info: true, value: 'missing', bar: expect.stringContaining('step-slip passed') });
+    expect(foot()).toMatchObject({ pass: false });
+    expect(foot(beside(was, { shipped: () => false }))).toMatchObject({ pass: false });
+    expect(foot(beside(), 1)).toMatchObject({ pass: false });
+  });
+  /** The body covers `by` times the ground its pictures walk. */
+  const outrun = (rows: readonly Row[], by: number): Row[] => {
+    const travel = 7.47 * by;
+    return rows.map((r) => ({ ...r, frame: Math.floor((r.bpx - rows[0]!.bpx) / travel) % 4 }));
+  };
+
+  test('the walk as it ships fails alone and passes beside itself, both numbers printed', () => {
+    expect(line(ours)).toMatchObject({ pass: false, value: { slid_art_px: { worst: 2.71 } } });
+    expect(line(ours, beside())).toMatchObject({ pass: true, value: { slid_art_px: { worst: 2.71 }, today: { slid_art_px: { worst: 2.71 }, at_most: { median: 0, worst: 2.71 } }, shipped: expect.stringContaining('itself is over the bar') }, bar: expect.stringContaining("bar 2.71 = today's highest of 65 readings") });
+  });
+
+  test('feet the reader does not tell apart in either take are printed and do not count', () => {
+    expect(line(was, beside(ours))).toMatchObject({ pass: true, value: { stances: 38, unread: expect.stringContaining('38 planted feet'), today: { stances: 37 } } });
+  });
+
+  test('one odd moment of a walk that is read well excuses no clip, nor does its reading raise the bar', () => {
+    // the stances of today fall apart in the last quarter only: 1.5 a step is passed at a few moments, not by the take itself
+    const today = take({ frames: 400 }).map((r, i) => ({ ...r, x: r.x + Math.floor(Math.max(0, i - 288) / 6) * 8 }));
+    const alone = line(today, undefined, run).value as { unread?: string };
+    const split = take().map((r, i) => ({ ...r, x: r.x + Math.floor(i / 6) * 8 }));
+    expect(alone.unread).toBeUndefined();
+    expect(line(split, beside(today), run).pass).toBe(false);
+  });
+
+  test("such feet count against the clip when today's walk is read well at every moment", () => {
+    // the drawing leaps ahead every third picture: each stance falls apart, and no piece of it slides
+    const split = take().map((r, i) => ({ ...r, x: r.x + Math.floor(i / 6) * 8 }));
+    expect(line(split, beside(take()), run)).toMatchObject({ pass: false, value: { slid_art_px: { worst: 0 }, unread: expect.stringContaining('not told apart'), today: { slid_art_px: { worst: 0 } }, shipped: expect.stringContaining('within the bar') } });
+  });
+
+  test("today's take by chance read low: the bar is what its walk reads at any moment of the picture change", () => {
+    const low = outrun(was, 1);
+    expect((line(low).value as { slid_art_px: { worst: number } }).slid_art_px.worst).toBeLessThan(2.71);
+    expect(line(ours, beside(low))).toMatchObject({ pass: true, value: { today: { at_most: { worst: 2.71 } } } });
+  });
+
+  test.each([1.1, 1.2, 1.3, 1.5])('fails a clip that slips more than today: a body that covers %d times the ground of its feet', (by) => {
+    expect(line(outrun(ours, by), beside()).pass).toBe(false);
+  });
+
+  test("fails a clip whose steps are today's but whose feet slide further in them", () => {
+    let ahead = 0;
+    const pushed = ours.map((r, i) => ({ ...r, x: r.x + (ahead += i > 0 && r.frame !== ours[i - 1]!.frame ? 0.5 : 0) }));
+    const read = line(pushed, beside());
+    expect(read).toMatchObject({ pass: false, value: { step_art_px: 15.2, today: { at_most: { worst: 2.71 } } } });
+    expect((read.value as { slid_art_px: { worst: number } }).slid_art_px.worst).toBeGreaterThan(2.71);
+  });
+
+  test('a walk under the bar needs no take beside it', () => {
+    expect(line(take(), { shipped: () => false }, run)).toMatchObject({ pass: true });
+    expect(line(take(), { shipped: () => false }, run).value).not.toHaveProperty('today');
+  });
+
+  test.each([
+    ['no log named', { log: undefined }, 'names no log'],
+    ['a log that is not there', { problem: 'the log of the clip beside it is not there: gone.json' }, 'gone.json'],
+    ['a changed sheet', { shipped: () => false }, "not develop's picture of core/base-kit:chars/skeleton_jog_left"],
+    ['a log that is none', { log: '{' }, 'the log of the clip beside it'],
+    ['another sheet', { log: JSON.stringify({ rows: was.map((r) => ({ ...r, tex: 'core/base-kit:chars/elf_jog_left' })) }) }, 'elf_jog_left'],
+    ['a short take', { log: JSON.stringify({ rows: was.slice(0, 50) }) }, 'gives no reading'],
+    ['another speed', { log: JSON.stringify({ rows: was.map((r) => ({ ...r, x: r.x * 1.2, bpx: r.bpx * 1.2, speed: r.speed * 1.2 })) }) }, 'art px a second'],
+  ] as const)('keeps the bar of 1 art px and says why: %s', (_name, over, why) => {
+    expect(line(ours, beside(was, over as Partial<StepsToday>))).toMatchObject({ pass: false, value: { today: expect.stringContaining(why) } });
+  });
+
+  test('a take of 30 frames a second is not excused by the one beside it', () => {
+    expect(line(ours.filter((_, i) => i % 2 === 0), beside())).toMatchObject({ pass: false, value: { unread: expect.stringContaining('hides') } });
   });
 });

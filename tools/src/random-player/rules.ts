@@ -45,6 +45,7 @@ export function owned(state: State): Counts {
   const all: Counts = {};
   const p = state.player;
   for (const box of [p.bag, ...Object.values(p.ground ?? {}), ...(p.packs ?? []).map((k) => k.items)]) for (const [id, n] of Object.entries(box)) add(all, id, n);
+  for (const id of p.pile?.logs ?? []) add(all, id, 1);
   return all;
 }
 
@@ -85,7 +86,11 @@ function sources(bundle: Bundle, before: State, a: Action, after: State, events:
       for (const s of bundle.races[after.player.race]?.outfit ?? []) add(may, s.item, s.qty);
       break;
     case 'gather':
-      if (placedAt(bundle, a.node)) add(may, resourceOf(bundle, a.node)!.output, 1);
+      if (placedAt(bundle, a.node)) {
+        const r = resourceOf(bundle, a.node)!;
+        add(may, r.output, 1);
+        if (r.find) add(may, r.find.item, 1);
+      }
       break;
     case 'dig': {
       const inst = bundle.instances[a.spot];
@@ -120,7 +125,7 @@ function sources(bundle: Bundle, before: State, a: Action, after: State, events:
 }
 
 /** What a step may take away without a word: spent, sold, eaten, burned, thrown, or a clock that ran out. */
-const SPENDS: ReadonlySet<Action['t']> = new Set(['eat', 'learn', 'feed', 'kindle', 'craft', 'restore', 'build', 'turnin', 'board', 'answer', 'sell', 'set_snare', 'throw']);
+const SPENDS: ReadonlySet<Action['t']> = new Set(['eat', 'learn', 'feed', 'kindle', 'light', 'craft', 'restore', 'build', 'turnin', 'board', 'answer', 'sell', 'set_snare', 'throw']);
 
 export function checkAccepted(bundle: Bundle, before: State, beforeText: string, a: Action, after: State, events: readonly GameEvent[], tick: number): Fault[] {
   const out: Fault[] = [];

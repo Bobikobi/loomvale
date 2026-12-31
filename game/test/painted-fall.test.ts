@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinShapes, joinTrees, lightMeets, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -34,22 +34,14 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
   return out;
 };
 
-test('the pieces of one tree are one shape', () => {
-  const [a, b] = [crown(0, 0, 4, 4), crown(3, 2, 4, 4)];
-  const one = joinShapes([a, b]);
-  expect([one.x0, one.y0, one.w, one.h]).toEqual([0, 0, 7, 6]);
-  expect(picture(8, 8, [one])).toEqual(picture(8, 8, [a, b]));
-  expect(joinShapes([a])).toBe(a);
-});
-
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
-    expect(nodes).toHaveLength(15);
+    expect(nodes).toHaveLength(7);
     expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
-    expect(new Set(file.trees.map((t) => t.piece)).size).toBe(15);
+    expect(new Set(file.trees.map((t) => t.piece)).size).toBe(7);
   });
 
-  test("each line's first piece holds the trunk: its foot stands on the tile or on one beside it", () => {
+  test("each piece holds the trunk: its foot stands on the node tile or beside it", () => {
     const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!;
     const crowns = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number, number, string][] }).pieces;
     const byNumber = new Map(crowns.map((c) => [c[0].split('#')[1], c]));
@@ -57,17 +49,15 @@ describe('which piece is which tree', () => {
       const i = Object.keys(pieces.pieces).find((k) => pieces.pieces[k] === t.piece)!;
       const [who, x, , w, , foot] = byNumber.get(i)!;
       expect(who, t.piece).toBe(`oak #${i}`);
-      // the painting's first tile is the map's tile 1
-      expect(Math.abs(Math.floor(foot / 64) + 1 - t.y), t.piece).toBeLessThanOrEqual(1);
+      // the painted scene starts at column 1 and row 6
+      expect(Math.abs(Math.floor(foot / 64) + 6 - t.y), t.piece).toBeLessThanOrEqual(1);
       expect(x < (t.x + 1) * 64 && x + w > (t.x - 2) * 64, t.piece).toBe(true);
     }
   });
 
   test('the pieces that are no single tree stay out: each took something else with it, or left a crown in the air', () => {
-    const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!.pieces;
-    const named = file.trees.flatMap((t) => [t.piece, ...(t.parts ?? [])]);
-    // 382 a pine without its trunk, 414 two trunks without their crowns, 424 three pines and a bush, 435 two pines, an oak and the ruined pillar, 440 crowns without a trunk; 426's crown lies partly in 414
-    for (const i of ['382', '414', '424', '426', '435', '440']) expect(named, i).not.toContain(pieces[i]);
+    const named = file.trees.map((t) => t.piece);
+    for (const piece of ['567fb58e3447', '8db33e15187a', 'b3a3df611f4d', '1d9d9fb87013', '5a6c9c90588f', '81d17fd201af', '37395a1d9281', '788c670318a8']) expect(named).not.toContain(piece);
     expect(new Set(named).size).toBe(named.length);
   });
 
@@ -77,13 +67,13 @@ describe('which piece is which tree', () => {
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: 'oak' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: '567fb58e3447', parts: ['leaf'] }] }, 'valley-v1')).toBeUndefined();
     const o = { i: 3, kind: 'oak', x0: 0, y0: 0, w: 1, h: 1, fx: 0, fy: 0 };
-    const [trunk, tip] = ['567fb58e3447', '304c68072d4b'];
-    const one = { ...file, trees: [{ x: 15, y: 9, piece: trunk, parts: [tip] }] };
-    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '3': trunk, '4': tip } };
-    const p = { ...o, i: 4, kind: 'rock', x0: -5, y0: -7, w: 3, h: 3 };
-    expect([...joinTrees(one, pieces, [p, o])]).toEqual([['15,9', { trunk: o, parts: [o, p], box: { x0: -5, y0: -7, w: 6, h: 8 } }]]);
-    // half a tree never falls
-    expect(joinTrees(one, pieces, [o]).size).toBe(0);
+    const [trunk, rock] = ['36e38ba732ae', '304c68072d4b'];
+    const one = { ...file, trees: [{ x: 16, y: 17, piece: trunk }] };
+    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '3': trunk, '4': rock } };
+    const p = { ...o, i: 4, kind: 'rock' };
+    expect([...joinTrees(one, pieces, [p, o])]).toEqual([['16,17', o]]);
+    expect(joinTrees(one, pieces, [p]).size).toBe(0);
+    expect(joinTrees({ ...one, trees: [{ x: 16, y: 17, piece: rock }] }, pieces, [p, o]).size).toBe(0);
     expect(joinTrees(undefined, pieces, [o]).size).toBe(0);
   });
 });
@@ -109,13 +99,6 @@ describe('the lamps mask over a tree', () => {
     expect(restampBox(mask, W, H, edge, [edge])).toEqual({ x0: 0, y0: 0, x1: 30, y1: 32 });
   });
 
-  test('only a lamp whose square reaches the change is filled again', () => {
-    const r = { x0: 100, y0: 100, x1: 150, y1: 160 };
-    expect(lightMeets([60, 120], 50, r, 0)).toBe(true);
-    expect(lightMeets([40, 120], 50, r, 0)).toBe(false);
-    expect(lightMeets([40, 120], 50, r, 15)).toBe(true);
-    expect(lightMeets([125, 300], 100, r, 15)).toBe(false);
-  });
 });
 
 describe('the forest floor under a tree that fell', () => {
@@ -168,19 +151,19 @@ describe('the node', () => {
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
   });
 
-  test('a tree gives logs by the size it is drawn in: 1, 3 or 5, a second each', () => {
+  test('the retained oaks give one or three logs by size, a second each', () => {
     const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!.pieces;
     const rows = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number][] }).pieces;
     const objects = rows.map(([who, x0, y0, w, h]) => ({ i: Number(who.split('#')[1]), kind: who.split(' ')[0]!, x0, y0, w, h, fx: 0, fy: 0 }));
     const drawn = joinTrees(file, { format: 1, scene: 'valley-v1', pieces }, objects);
     const logs = nodes.map(([, i]) => {
-      const { w, h } = drawn.get(tileKey(i.x, i.y))!.box;
+      const { w, h } = drawn.get(tileKey(i.x, i.y))!;
       const kind = bundle.resources[i.source]!;
       expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
       expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
       return kind.yield;
     });
-    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 13, 1]);
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 6, 0]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
@@ -188,7 +171,7 @@ describe('the node', () => {
     const foot = { left: -2, right: 6, below: 0 };
     const [first] = nodes[0]!;
     const at = (onPainting: (id: string) => boolean, down: boolean): number =>
-      kitFeetOf(own, () => foot, onPainting)({ tick: 0, state: { nodes: down ? { [first]: { readyAt: r.respawn_ms, draws: 1 } } : {} } as never }).length;
+      kitFeetOf(own, () => foot, {}, [], onPainting)({ tick: 0, state: { nodes: down ? { [first]: { readyAt: r.respawn_ms, draws: 1 } } : {} } as never }).length;
     expect(at(() => true, false)).toBe(0);
     const one = at((id) => id !== first, false);
     expect(one).toBeGreaterThan(0);

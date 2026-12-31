@@ -49,7 +49,7 @@ describe('felling', () => {
   test('a tree is worked with an axe and trains the felling verb', () => {
     expect(b.resources['core/oak-trees']!.tool).toBe('axe');
     expect(nodeVerb(b.resources['core/oak-trees']!)).toBe('fell');
-    expect(nodeVerb({ tool: 'basket' })).toBe('gather');
+    expect(nodeVerb({ tool: 'trowel' })).toBe('gather');
     expect(nodeVerb({})).toBe('gather');
     expect(b.verbs.fell).toBe('core/woodcutting');
   });
@@ -147,21 +147,11 @@ describe("the painting's own oaks (trees step 1)", () => {
     expect(second.state.nodes[two]!.readyAt - second.state.player.busyUntil).toBe(b.params.day_length_ms);
   });
 
-  test('a small one gives one log, a great one five', () => {
-    for (const [source, logs] of [['core/painted-oaks-small', 1], ['core/painted-oaks-great', 5]] as const) {
-      const s = begin(b);
-      delete s.player.bag['core/log'];
-      const id = mine(source)[0]!;
-      // the bag of the start has no room for a great tree's logs beside its kit: each is laid down before the next
-      let cut = 0;
-      for (let r = fell(b, s, id, 1000); ; r = fell(b, r.state, id, r.state.player.busyUntil)) {
-        if (!r.ok) throw new Error(`${source}: ${r.error}`);
-        cut += r.state.player.bag['core/log'] ?? 0;
-        delete r.state.player.bag['core/log'];
-        if (r.state.nodes[id]?.taken === undefined) break;
-      }
-      expect(cut, source).toBe(logs);
-    }
+  test('a small painted oak gives one log', () => {
+    const id = mine('core/painted-oaks-small')[0]!;
+    const result = fellAll(b, begin(b), id, 1000);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.state.player.bag['core/log']).toBe(1);
   });
 
   test('grown or cut, its tile stays open to the kernel, so a step an older log took there still plays', () => {

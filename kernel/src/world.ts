@@ -4,6 +4,7 @@
  */
 import type { Bundle, Instance, MapDef, ResourceDef, TreasureDef } from './bundle';
 import { idiv } from './num';
+import { stageOpens, type Quarried } from './quarried';
 
 export interface Rect {
   x: number;
@@ -49,6 +50,21 @@ export function centerOf(r: Rect): [number, number] {
 /** A fixed solid prop has a foot on painted ground. Hazard tiles keep their gameplay boundary. */
 export function isKitFootProp(prop: MapDef['props'][number]): boolean {
   return prop.solid && !prop.hazard;
+}
+
+/**
+ * Where the map's ground began before it was moved whole: the sum of the `moved` steps since the last `remap` (a redrawn map lays its ground
+ * anew, from 0,0). A rule that reads a tile's own number (the checkerboard below) counts from here, so ground that only moved keeps what stood
+ * on it, by an odd step too.
+ */
+export function gridOrigin(map: Pick<MapDef, 'moved' | 'remap' | 'earlier'>): [number, number] {
+  let [x, y] = [0, 0];
+  for (const step of [...(map.earlier ?? []), map]) {
+    if (step.remap) [x, y] = [0, 0];
+    x += step.moved?.dx ?? 0;
+    y += step.moved?.dy ?? 0;
+  }
+  return [x, y];
 }
 
 /** Ground and props only: what never changes during play. */
@@ -116,11 +132,12 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
 
 /**
  * Places every resource node and dig spot inside its slot. Deterministic:
- * candidates are open, non-path tiles on a checkerboard (so nodes never wall
- * each other in); the first is the one nearest the slot's center, and each
+ * candidates are open, non-path tiles on a checkerboard counted from
+ * `gridOrigin` (so nodes never wall each other in); the first is the one nearest the slot's center, and each
  * next one is the candidate farthest from those already placed. A slot that
  * names its tiles (`tiles`) lays its nodes or its dig spots on them instead, in
- * their order.
+ * their order; tiles named for one extension's node (`tiles_for`) hold for that
+ * node alone.
  */
 export function layoutInstances(
   map: MapDef,
@@ -128,6 +145,7 @@ export function layoutInstances(
   treasures: Record<string, TreasureDef>,
 ): Record<string, Instance> {
   const solid = staticSolid(map);
+  const [ox, oy] = gridOrigin(map);
   const used = new Set<number>();
   const instances: Record<string, Instance> = {};
   const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean }[] = [
@@ -145,7 +163,7 @@ export function layoutInstances(
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
-    if (slot.tiles) {
+    if (slot.tiles && (slot.tiles_for === undefined || slot.tiles_for === source.id)) {
       slot.tiles.slice(0, source.count).forEach(({ x, y }) => {
         used.add(y * map.width + x);
         const n = (made[source.id] = (made[source.id] ?? 0) + 1) - 1;
@@ -161,7 +179,7 @@ export function layoutInstances(
         // a fishing spot lies on the water, beside land the player can stand on (DECISIONS.md, 2026-10-25: fishing)
         if (source.water) {
           if (tagAt(map, x, y) === 'water' && besideLand(map, solid, x, y)) candidates.push([x, y]);
-        } else if ((source.scattered || (x + y) % 2 === 0) && !solid[i] && tagAt(map, x, y) !== 'path') candidates.push([x, y]);
+        } else if ((source.scattered || (x + y - ox - oy) % 2 === 0) && !solid[i] && tagAt(map, x, y) !== 'path') candidates.push([x, y]);
       }
     }
     const [cx, cy] = [slot.x * 2 + slot.w - 1, slot.y * 2 + slot.h - 1]; // doubled center, stays integral
@@ -217,15 +235,18 @@ export function campTile(bundle: Bundle, spot: CampSpot): [number, number] | und
 export interface WorldView {
   restored: readonly string[];
   camp: readonly string[];
+  /** what is gone of the places opened by work; left out: nothing */
+  quarried?: Readonly<Record<string, Quarried>>;
 }
 
 /**
  * Can a player stand on (x, y)? Ground and props, NPCs and built camp parts
- * block; a restored passable thing (a bridge) opens its tiles. Resource nodes
+ * block; a restored passable thing (a bridge) opens its tiles, and a place opened
+ * by work opens each tile as the last thing on it leaves (`restore.work`). Resource nodes
  * do not: a gathered rock opens the way, and one that grows back under the
  * player must never trap them. The game blocks a node only while it shows.
  * Solid nodes (trees) normally block grown or felled. With kitFeet, the tiles
- * of fixed props and trees are open at this resolution. The painted walker
+ * of fixed props, trees and built camp parts are open at this resolution. The painted walker
  * resolves their contact inside the tile. Landing, throws and the pixel
  * walker still use the default whole-tile rules.
  */
@@ -244,19 +265,19 @@ export function makeWalkable(bundle: Bundle, kitFeet = false): (x: number, y: nu
   }
   const passable = Object.values(bundle.restores)
     .filter((r) => r.passable)
-    .map((r) => ({ id: r.id, slot: findSlot(map, r.place.slot) }))
-    .filter((r): r is { id: string; slot: Slot } => r.slot !== undefined);
+    .map((r) => ({ id: r.id, slot: findSlot(map, r.place.slot), work: r.work }))
+    .filter((r): r is { id: string; slot: Slot; work: typeof r.work } => r.slot !== undefined);
   return (x, y, view) => {
     if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const i = y * map.width + x;
     if (blockers.has(i)) return false;
-    for (const id of view.camp) {
+    for (const id of kitFeet ? [] : view.camp) {
       const camp = bundle.camps[id];
       const t = camp && campTile(bundle, camp.slot);
       if (t && t[0] === x && t[1] === y) return false;
     }
     if (solid[i]) {
-      return passable.some((r) => view.restored.includes(r.id) && inRect(x, y, r.slot));
+      return passable.some((r) => inRect(x, y, r.slot) && (view.restored.includes(r.id) || (r.work !== undefined && stageOpens(r, r.slot, view.quarried?.[r.id], x, y))));
     }
     return true;
   };

@@ -19,14 +19,16 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
-import type { Bundle, QuestDef, RecipeDef, SearchDef, Verb } from './bundle';
+import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
-import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
+import { bitesAfter, dangerAt, distanceTo, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
+import { KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
 import {
@@ -34,9 +36,10 @@ import {
   huntGoods, huntGoodsExpiry, huntOf, placeCarcass, preyKey, recordHuntBatches, snareAt, snareGround, snareKind, snarePrey,
   flightHits, stonePrey, takeHuntBatches,
 } from './hunt';
+import { nextStage } from './quarried';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
-import { breathLeft, fallHarm, jumpRule } from './jump';
+import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -47,6 +50,7 @@ import {
   type OnceFind,
   type Pack,
   type HuntStock,
+  type NodeState,
   LEGACY_STARTERS,
   legacyNodeId,
   legacyStoneKind,
@@ -128,9 +132,17 @@ export type Action =
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
   | { t: 'craft'; recipe: string; at: Tile }
   | { t: 'eat'; item: string }
+  /** eat the one free dish a character gives each player (`npc.treat`), beside them: it never enters the bag */
+  | { t: 'treat'; npc: string; at: Tile }
   | { t: 'feed'; fire: string; item: string; at: Tile }
   /** build the player's own fire on `fire`, a free tile beside `at`, outside the town (G30) */
   | { t: 'kindle'; fire: Tile; at: Tile }
+  /** lay one log of the bag on `tile`, beside `at`: the pile a fire is lit from; a log beside the pile joins it */
+  | { t: 'lay'; item: string; tile: Tile; at: Tile }
+  /** take the last log laid back into the bag */
+  | { t: 'unlay'; at: Tile }
+  /** light the laid pile: the player's own fire, or in the ring the camp's */
+  | { t: 'light'; at: Tile }
   | { t: 'buy'; npc: string; item: string; qty: number; at: Tile }
   | { t: 'sell'; npc: string; item: string; qty: number; at: Tile }
   | { t: 'restore'; restore: string; at: Tile }
@@ -182,8 +194,8 @@ export type Action =
   /** `gait` is how the step was taken (default walk: an old save or client without it reads walk) */
   | { t: 'move'; at: Tile; gait?: Gait }
   /**
-   * jump to `at`, one tile ahead in a straight line or two across a gap of water (DECISIONS.md, 2026-11-22): up at most one level,
-   * down from any height, a little breath, never in the first minute. A fall of two levels or more hurts by its height, four kill (G33).
+   * jump to `at`: from standing one tile ahead or two across a gap of water, from a walk or a run up to two tiles any way (`flightRule`): up at most one level,
+   * down from any height, a little breath, from the first second on. A fall of two levels or more hurts by its height, four kill (G33).
    */
   | { t: 'jump'; at: Tile };
 
@@ -251,7 +263,7 @@ export type GameEvent =
   | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
-  /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
+  /** a hunt was outrun: the player reached a safe place (G30) or left a den's reach (G34); not an end at dawn, in a fall or at a walk-out (G49). `bitten` when it bit at least once */
   | { e: 'safe'; id: string; bitten: boolean }
   | { e: 'bell'; expedition: string; n: number }
   | { e: 'walked_out'; expedition: string }
@@ -274,7 +286,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`), a step beside a character or a home's door where they stood (`map.moved_people`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -367,12 +379,24 @@ function refuse(message: string): never {
 /** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
 function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
-  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
-  if (name === undefined) refuse('No room for what is here.');
+  if (new Set(items).size !== 1) refuse('No room for what is here.');
+  refuse(`No room for ${theThing(b, items[0]!)}.`);
+}
+
+/** A thing as a line of text names it. */
+function theThing(b: Bundle, item: string): string {
+  const name = b.items[item]?.name ?? item;
   // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
   const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
   const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
-  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
+  return person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+}
+
+/** A giver's reward that does not fit waits with them: the line names it and says what is short, so the player knows what to make room for. */
+function refuseReward({ b, s }: Ctx, item: string): never {
+  if (weightRoom(b, s, item) < 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
+  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse(`Your bag is full: no room for ${theThing(b, item)}.`);
+  refuse(`No room for ${theThing(b, item)}. Make room in your bag first.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -517,6 +541,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     spoilHuntStock(ctx);
     sweepPacks(ctx);
     settleStones(bundle, ctx.s.player, tick);
+    trimFinds(ctx.s.player);
     ctx.walkOut = walkOutDue(ctx);
     firesOut(ctx, state.tick);
     // the valley's day turns at its dawn, before the action: the tally of the day that ended closes, and the nodes worked out are counted
@@ -524,6 +549,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    trimFinds(ctx.s.player);
     const p = ctx.s.player;
     if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
       if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
@@ -591,6 +617,11 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
   if (options.validateTravel) {
     checkTravel(ctx, tileOf(a, s.player.at));
     if (a.t === 'kindle') checkTravel(ctx, a.fire);
+    if (a.t === 'lay') {
+      const on = isTilePair(a.tile) ? layTile(s, a.tile) : a.tile;
+      // the ring's tile may be shut to feet, and `lay` asks that it is beside her
+      if (!(isTilePair(on) && isFireRing(ctx.b, on))) checkTravel(ctx, on);
+    }
   }
   // wherever the action is made, the world acts on the player first; a fall ends the step and the action does not happen
   if (arrive(ctx, tileOf(a, s.player.at))) return;
@@ -618,7 +649,7 @@ function perform(ctx: Ctx, a: Action): void {
 }
 
 function act(ctx: Ctx, a: Action): void {
-  if (ctx.s.player.fight != null && (a.t === 'craft' || a.t === 'kindle' || a.t === 'restore')) refuse('Not during a fight.');
+  if (ctx.s.player.fight != null && (a.t === 'craft' || a.t === 'kindle' || a.t === 'lay' || a.t === 'light' || a.t === 'restore')) refuse('Not during a fight.');
   switch (a.t) {
     case 'gather':
       return gather(ctx, a.node, a.at);
@@ -639,10 +670,18 @@ function act(ctx: Ctx, a: Action): void {
       return craft(ctx, a.recipe, a.at);
     case 'eat':
       return eat(ctx, a.item);
+    case 'treat':
+      return treat(ctx, a.npc, a.at);
     case 'feed':
       return feed(ctx, a.fire, a.item, a.at);
     case 'kindle':
       return kindle(ctx, a.fire, a.at);
+    case 'lay':
+      return lay(ctx, a.item, a.tile, a.at);
+    case 'unlay':
+      return unlay(ctx, a.at);
+    case 'light':
+      return light(ctx, a.at);
     case 'buy':
       return buy(ctx, a.npc, a.item, a.qty, a.at);
     case 'sell':
@@ -796,6 +835,20 @@ function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile)
   return { x, y, w: 1, h: 1 };
 }
 
+/** The tile a character is met on. One the map moved is met on their old tiles too, for a logged action only (`map.moved_people`): a live one finds them where they stand now. */
+function metAt(ctx: Ctx, npcId: string, tile: Tile, at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  const [x, y] = was ? [was.x, was.y] : tile;
+  return { x, y, w: 1, h: 1 };
+}
+
+/** The tile of a home's door, by the same rule (`map.moved_people`, `door`). */
+function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && m.door !== undefined && near(at, { x: m.door[0], y: m.door[1], w: 1, h: 1 })) : undefined;
+  const [x, y] = was?.door ?? door;
+  return { x, y, w: 1, h: 1 };
+}
+
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
@@ -822,13 +875,12 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  const toolBonus = tool ? 150 * (toolTier(ctx, tool) - 1) : helper ? 150 * toolTier(ctx, helper) : 0;
-  const speed = speedPermille(ctx, toolBonus + agilityBonus(ctx) + 10 * effectValue(b, s, 'gather_speed_pct'));
   // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
-  const total = duration(ctx, r.active_ms, speed);
+  const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
+  if (r.find) sideFind(ctx, nodeId, node, r.find);
   const last = done + 1 >= r.yield;
   if (last) {
     // the node is worked out: the tool wears once for the whole node, and the respawn starts
@@ -840,6 +892,21 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
+}
+
+/** The node's rare find, rolled once a unit after the unit itself is taken: one draw every time, so the order is fixed (R4). */
+function sideFind(ctx: Ctx, nodeId: string, node: NodeState, find: NonNullable<ResourceDef['find']>): void {
+  const { b, s } = ctx;
+  const roll = drawBasisPoints(s.seed, nodeId, node.draws);
+  node.draws += 1;
+  const bp = sideFindBp(find.chance_bp, rarityRank(b.items[find.item]?.rarity ?? 'common'), rareFindPermille(b, s), b.params.find_chance_max_bp);
+  const { found, dry } = rollSideFind(roll, bp, s.player.dry ?? 0, b.params.first_find_acts);
+  s.player.dry = dry;
+  // no room for it: it lies at the feet, as a dig's find does
+  if (found && take(ctx, find.item, 1, true) < 1) {
+    layRest(ctx, find.item, 1);
+    markFinds(ctx, find.item, 1);
+  }
 }
 
 /** Whether a dig's find is a recipe scrap of a recipe the player already knows or carries (DECISIONS.md, 2026-10-10: a dig draws only among recipes neither known nor carried). */
@@ -871,7 +938,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuseRoom(ctx, d.tool ? [] : d.finds.map((f) => f.item)); // what lies buried is not named before it is dug
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
 
-  const ms = duration(ctx, d.active_ms, speedPermille(ctx, (tool ? 150 * (toolTier(ctx, tool) - 1) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'dig_speed_pct')));
+  const ms = digMs(b, s, d, tool);
   // luck and the rare-find technique raise only rare and legendary chances, inside the power cap
   const luck = rareFindPermille(b, s);
   const roll = drawBasisPoints(s.seed, spotId, node.draws);
@@ -903,8 +970,10 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
     }
   }
   // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
-  if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
-  else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
+  if (found && take(ctx, found, 1, true) < 1) {
+    layRest(ctx, found, 1);
+    markFinds(ctx, found, 1, d.pocket === undefined ? [] : [{ spot: spotId, item: found }]);
+  } else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
   if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
@@ -934,7 +1003,7 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
   if (!home) refuse('There is nothing to search here.');
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, homeId!, home.door, at));
   return def;
 }
 
@@ -959,7 +1028,7 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   const home = b.npcs[placeId]?.home;
   if (!home?.bed) refuse('There is no bed here.');
   if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, placeId, home.door, at));
   const until = sleepUntil(b, ctx.tick);
   if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
   if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
@@ -1101,24 +1170,49 @@ function craft(ctx: Ctx, recipeId: string, at: Tile): void {
 
 function eat(ctx: Ctx, itemId: string): void {
   const { b, s } = ctx;
-  const item = b.items[itemId];
-  if (!item?.food) refuse('That is not something to eat.');
+  if (!b.items[itemId]?.food) refuse('That is not something to eat.');
   if ((s.player.bag[itemId] ?? 0) < 1) refuse('You do not have that.');
-  const cap = hpCap(b, s);
-  // only a food that does nothing but good can be too much; a bad fruit is eaten full or not
-  const hurts = item.food.hurt ?? 0;
-  if (hurts === 0 && s.player.hp >= cap) refuse('You are full.');
+  checkHungry(ctx, itemId);
+  removeItem(ctx, itemId, 1);
+  swallow(ctx, itemId);
+}
+
+/** Only a food that does nothing but good can be too much; a bad fruit is eaten full or not. */
+function checkHungry(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  if ((b.items[itemId]!.food!.hurt ?? 0) === 0 && s.player.hp >= hpCap(b, s)) refuse('You are full.');
+}
+
+/** What one of a food does to the body, wherever it came from. */
+function swallow(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  const item = b.items[itemId]!;
+  const food = item.food!;
   // a hearty eater gets more from a meal, not from a bandage; a body with nothing to digest gets less from food, never from a bandage (2026-10-23)
   const meal = item.kind === 'food';
   const fill = mulDiv(
-    mulDiv(item.food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
+    mulDiv(food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
     meal ? foodFillPermille(b, s) : 1000,
     1000,
   );
-  removeItem(ctx, itemId, 1);
-  s.player.hp = Math.min(cap, s.player.hp + fill);
+  s.player.hp = Math.min(hpCap(b, s), s.player.hp + fill);
   ctx.events.push({ e: 'eat', item: itemId, hp: s.player.hp });
+  const hurts = food.hurt ?? 0;
   if (hurts > 0) hurt(ctx, hurts * 1000, 'food');
+}
+
+/** The one free dish of a character, once for each player: eaten where it is given, so nothing enters the bag and no gold moves. */
+function treat(ctx: Ctx, npcId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const gift = b.npcs[npcId]?.treat;
+  const tile = npcTile(b, npcId);
+  if (!gift || !tile) refuse('Nobody offers that.');
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
+  if (s.player.treated?.includes(npcId)) refuse('You already had that.');
+  // full, the offer is kept: it is not spent on a body that needs nothing
+  checkHungry(ctx, gift.item);
+  s.player.treated = [...(s.player.treated ?? []), npcId].sort();
+  swallow(ctx, gift.item);
 }
 
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
@@ -1147,9 +1241,6 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   ctx.events.push({ e: 'fire', id: fireId, until: next.until });
 }
 
-/** The camp part whose logs and time build the player's own fire: the same two logs as the camp's fire (NEXT 21). */
-const KINDLE_FROM = 'core/campfire';
-
 /**
  * The player's own fire (G30; DECISIONS.md, 2026-10-19): built on a free tile beside them, outside the town and every
  * slot, never during a hunt and never where a predator's round watches the ground it would make safe, so it is a stay
@@ -1158,32 +1249,106 @@ const KINDLE_FROM = 'core/campfire';
  * fire does). A log of it lasts `fire.log_ms` shortened by the danger of its ground, fixed here so the rest stays whole numbers.
  */
 function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
-  const { b, s, tick } = ctx;
+  const { b, s } = ctx;
   const camp = b.camps[KINDLE_FROM];
   if (!camp) refuse('There is nothing to kindle a fire with.');
-  if (!Array.isArray(fire) || fire.length !== 2 || !Number.isSafeInteger(fire[0]) || !Number.isSafeInteger(fire[1])) refuse('Where would the fire go?');
+  if (!isTilePair(fire)) refuse('Where would the fire go?');
   checkAt(ctx, at, { x: fire[0], y: fire[1], w: 1, h: 1 });
-  if (at[0] === fire[0] && at[1] === fire[1]) refuse('Step off that spot first.');
-  if (s.player.chase !== null) refuse('Not with the wolf at your heels.');
-  if (!walkableFor(b)(fire[0], fire[1], s.player)) refuse('Nothing here will hold a fire.');
-  if (isTownTile(b, fire)) refuse('The town has its own fires.');
-  if (b.map.slots.some((slot) => inRect(fire[0], fire[1], slot))) refuse('A fire has no place here.');
-  if (Object.values(b.instances).some((inst) => inst.x === fire[0] && inst.y === fire[1]) || b.map.props.some((p) => p.fire === true && inRect(fire[0], fire[1], p))) {
-    refuse('Something is already there.');
-  }
-  if (fireArea(b, fire).some((tile) => watchedAt(b, tile))) refuse('A wolf watches this ground. Not here.');
+  const why = noFireAt(b, s, fire, at);
+  if (why) refuse(NO_FIRE[why]);
+  if (pileOn(s, fire)) refuse(NO_FIRE.taken);
   for (const input of camp.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
   }
   const ms = duration(ctx, camp.active_ms, 1000);
+  for (const input of camp.inputs) removeItem(ctx, input.item, input.qty);
+  burnOwn(ctx, fire, ms);
+}
+
+/** The player's own fire takes on `fire`, its logs already paid. */
+function burnOwn(ctx: Ctx, fire: Tile, ms: number): void {
+  const { b, s, tick } = ctx;
   const log = mulDiv(b.params.fire.log_ms, 100, 100 + b.params.fire.burn_pct_per_d * dangerAt(b, fire));
   const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log };
   // a night the fire it replaces had kept stays kept until the next dusk: moving the fire by day does not undo it
   if (tendHolds(b, s, OWN_FIRE, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
-  for (const input of camp.inputs) removeItem(ctx, input.item, input.qty);
   s.player.own = next;
   ctx.events.push({ e: 'fire', id: OWN_FIRE, until: next.until });
   busy(ctx, 'kindle', ms);
+}
+
+function isTilePair(tile: unknown): tile is Tile {
+  return Array.isArray(tile) && tile.length === 2 && tile.every(Number.isSafeInteger);
+}
+
+function pileOn(s: State, tile: readonly [number, number]): boolean {
+  const pile = s.player.pile;
+  return pile !== undefined && pile.at[0] === tile[0] && pile.at[1] === tile[1];
+}
+
+/** Where a log for `tile` comes to lie: on the pile when that is the tile or next to it, else on the tile itself. */
+function layTile(s: State, tile: Tile): Tile {
+  const at = s.player.pile?.at;
+  return at && Math.max(Math.abs(at[0] - tile[0]), Math.abs(at[1] - tile[1])) <= 1 ? [at[0], at[1]] : [tile[0], tile[1]];
+}
+
+/**
+ * Lay one log from the bag on `tile`, beside the player (DECISIONS.md, 2026-12-30). There is one pile: a log for its tile
+ * or one next to it joins it, from beside the pile, and one for anywhere else is refused. Every refusal comes before the log leaves the bag.
+ */
+function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  if (!isTilePair(tile)) refuse('Where would the fire go?');
+  const pile = p.pile;
+  const on = layTile(s, tile);
+  checkAt(ctx, at, { x: on[0], y: on[1], w: 1, h: 1 });
+  if (pile && !pileOn(s, on)) refuse('Your logs lie elsewhere.');
+  const why = noPileAt(b, s, on, at);
+  if (why) refuse(NO_FIRE[why]);
+  if (pile && pileReady(b, pile)) refuse('The logs are ready to light.');
+  if (logsWanted(b, pile, itemId) < 1) refuse('A fire is not started with that.');
+  if ((p.bag[itemId] ?? 0) < 1) refuse('You do not have any.');
+  const gained = p.outing?.gained[itemId] ?? 0;
+  removeItem(ctx, itemId, 1, true);
+  // a log found on this walk is still at stake if it is taken back (G33), as a thing put down is
+  const finds = (pile?.finds ?? 0) + gained - (p.outing?.gained[itemId] ?? 0);
+  p.pile = { at: on, logs: [...(pile?.logs ?? []), itemId], ...(finds > 0 ? { finds } : {}) };
+  ctx.events.push({ e: 'drop', item: itemId, qty: 1, at: [on[0], on[1]] });
+}
+
+/** Take the last log laid back into the bag, from the pile's tile or beside it. */
+function unlay(ctx: Ctx, at: Tile): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  const pile = p.pile;
+  if (!pile) refuse('No logs are laid.');
+  checkAt(ctx, at, { x: pile.at[0], y: pile.at[1], w: 1, h: 1 });
+  const item = pile.logs[pile.logs.length - 1]!;
+  if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
+  if (weightRoom(b, s, item) < 1) refuse(TOO_HEAVY);
+  addItem(ctx, item, 1, false, false);
+  const logs = pile.logs.slice(0, -1);
+  // what was brought from home goes back first, as from a pile on the ground
+  const finds = Math.min(pile.finds ?? 0, logs.length);
+  if (p.outing && (pile.finds ?? 0) > finds) p.outing.gained[item] = (p.outing.gained[item] ?? 0) + 1;
+  if (logs.length === 0) delete p.pile;
+  else p.pile = { at: pile.at, logs, ...(finds > 0 ? { finds } : {}) };
+}
+
+/** Light the laid logs: in the ring they become the camp's fire, by `build`, and anywhere else the player's own. The weather is never asked (G48). */
+function light(ctx: Ctx, at: Tile): void {
+  const { b, s } = ctx;
+  const pile = s.player.pile;
+  if (!pile) refuse('No logs are laid.');
+  const tile: Tile = [pile.at[0], pile.at[1]];
+  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  if (!pileReady(b, pile)) refuse('It needs another log.');
+  const why = noPileAt(b, s, tile, at);
+  if (why) refuse(NO_FIRE[why]);
+  delete s.player.pile;
+  if (isFireRing(b, tile)) return build(ctx, KINDLE_FROM, at, true);
+  burnOwn(ctx, tile, duration(ctx, b.camps[KINDLE_FROM]!.active_ms, 1000));
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -1328,7 +1493,7 @@ function shopOf(ctx: Ctx, npcId: string, at: Tile) {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!npc || !shop) refuse('Nobody is trading here.');
   const tile = npcTile(b, npcId)!;
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   return shop;
 }
 
@@ -1403,7 +1568,8 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   const slot = findSlot(b.map, r.place.slot);
   if (!slot) refuse('Its place is missing from the map.');
   checkAt(ctx, at, slot);
-  // a restore with no inputs opens only as a quest's reward (reward.opens)
+  if (r.work) return quarry(ctx, r, slot, at);
+  // a restore with no inputs and no work opens only as a quest's reward (reward.opens)
   if (r.inputs.length === 0) refuse('This does not open by hand.');
   for (const input of r.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
@@ -1415,7 +1581,40 @@ function restore(ctx: Ctx, restoreId: string, at: Tile): void {
   busy(ctx, 'restore', ms);
 }
 
-function build(ctx: Ctx, campId: string, at: Tile): void {
+/**
+ * One thing out of the way of a place opened by work: the end nearest the player goes, and it stays gone. The time, the
+ * tool and the experience follow a mined node's rules (`gather`), split evenly over the things; the last one opens the place.
+ */
+function quarry(ctx: Ctx, r: RestoreDef, slot: Rect, at: Tile): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  const work = r.work!;
+  if (work.when && work.when.at !== (isNight(b, ctx.tick) ? 'night' : 'day')) refuse(work.when.shut);
+  const gone = p.quarried?.[r.id];
+  const next = nextStage(r, slot, gone, at);
+  if (!next) refuse('There is nothing left to break here.');
+  const parts = work.stages.length;
+  const helper = bestTool(ctx, MINE_TOOLS);
+  const ms = unitShare(gatherMs(b, s, { active_ms: r.active_ms }, helper), parts, next.done);
+  const book = { ...p.quarried };
+  if (next.done + 1 >= parts) {
+    // the way is open: the place is restored like any other, and the tool wears once for the whole of it
+    if (helper) wearTool(ctx, helper);
+    delete book[r.id];
+    p.restored = [...p.restored, r.id].sort();
+    ctx.events.push({ e: 'restore', restore: r.id });
+  } else {
+    const [first, last] = gone ?? [0, 0];
+    book[r.id] = next.from === 'first' ? [first + 1, last] : [first, last + 1];
+  }
+  if (Object.keys(book).length > 0) p.quarried = book;
+  else delete p.quarried;
+  busy(ctx, 'restore', ms, helper);
+  gainXp(ctx, 'dig', unitShare(r.active_ms, parts, next.done));
+}
+
+/** `laid`: the part's inputs lie on its tile already (`light`), so none leaves the bag. */
+function build(ctx: Ctx, campId: string, at: Tile, laid = false): void {
   const { b, s } = ctx;
   const camp = b.camps[campId];
   if (!camp) refuse('Unknown camp part.');
@@ -1427,15 +1626,18 @@ function build(ctx: Ctx, campId: string, at: Tile): void {
   const tile = campTile(b, camp.slot);
   if (!tile) refuse('The camp is missing from the map.');
   checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
-  // a built part blocks its tile, so building under your own feet would strand you
-  if (at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
+  // a first part would rise under your own feet; an upgrade replaces the part the painted walk already keeps the feet off, inside the tile or beside it
+  if (base === undefined && at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
   // and what lies there would be shut in for good: it is picked up only from its own tile
   if (walkableFor(b)(tile[0], tile[1], s.player) && s.player.ground?.[groundKey(tile)]) refuse('Something is already there.');
-  for (const input of camp.inputs) {
+  // logs laid there would be shut in too: they are lit, or taken back first
+  if (pileOn(s, tile)) refuse('Something is already there.');
+  const inputs = laid ? [] : camp.inputs;
+  for (const input of inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
   }
   const ms = duration(ctx, camp.active_ms, 1000);
-  for (const input of camp.inputs) removeItem(ctx, input.item, input.qty);
+  for (const input of inputs) removeItem(ctx, input.item, input.qty);
   s.player.camp = [...s.player.camp.filter((id) => id !== base), campId].sort();
   ctx.events.push({ e: 'build', camp: campId });
   busy(ctx, 'build', ms);
@@ -1450,7 +1652,7 @@ function accept(ctx: Ctx, questId: string, at: Tile): void {
   if (!(q.requires ?? []).every((r) => s.player.quests[r] === 'done')) refuse('Not yet.');
   const tile = npcTile(b, q.giver);
   if (!tile) refuse('Nobody offers that task.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   s.player.quests[questId] = 'active';
   ctx.events.push({ e: 'quest', quest: questId, state: 'active' });
 }
@@ -1481,7 +1683,7 @@ export function questSatisfied(bundle: Bundle, state: PublicState, questId: stri
         } else bring[st.item] = (bring[st.item] ?? 0) + 1;
         break;
       case 'riddle':
-        if (!p.solved.includes(riddleKey(questId, i))) return false;
+        if (!riddleAnswered(bundle, state, questId, i)) return false;
         break;
       case 'make':
         if ((p.made[st.recipe] ?? 0) < 1) return false;
@@ -1511,7 +1713,7 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   if (q.giver && explicit) {
     const tile = npcTile(b, q.giver);
     if (!tile || !at) refuse('Bring it to whoever asked.');
-    checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+    checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   }
   // a task nobody gave is handed to nobody: what it asked for stays in the bag
   for (const st of q.giver ? q.steps : []) {
@@ -1535,18 +1737,25 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
 
 /**
  * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
- * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
- * the player's tile, as what a dressed animal gives does.
+ * hands over (`handed`) waits with them (the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other
+ * lies on the player's tile, as what a dressed animal gives does. A bag a giver hands to a bare back is hung there at once
+ * and takes no place.
  */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) {
-    const item = rewardItem(b, s.player.pocket, stack);
-    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
-    if (rest > 0 && waits) {
-      if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
-      refuse(TOO_HEAVY);
+  // a bag first: hung, it holds what comes after it
+  const stacks = (reward.items ?? []).map((stack) => ({ item: rewardItem(b, s.player.pocket, stack), qty: stack.qty }));
+  const isBag = (item: string): boolean => b.items[item]?.wear?.grid !== undefined && !b.items[item]!.wear!.look;
+  for (const stack of stacks.sort((x, y) => Number(isBag(y.item)) - Number(isBag(x.item)))) {
+    const { item } = stack;
+    let { qty } = stack;
+    if (handed && isBag(item) && s.player.worn.back === undefined && weightRoom(b, s, item) >= 1) {
+      gain(ctx, item, 1);
+      wear(ctx, item, 'back');
+      qty -= 1;
     }
+    const rest = qty - addItem(ctx, item, qty, true);
+    if (rest > 0 && handed) refuseReward(ctx, item);
     if (rest > 0) layRest(ctx, item, rest);
   }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
@@ -1717,6 +1926,16 @@ export function riddleKey(questId: string, step: number): string {
   return `${questId}#${step}`;
 }
 
+/**
+ * Whether a riddle step is answered: it was solved, or the step after it is a place opened by work and that work is done.
+ * The work is what the riddle leads to, so whoever already did it, from the far side or before the quest was offered, is never sent back to be told where it is.
+ */
+export function riddleAnswered(bundle: Bundle, state: PublicState, questId: string, step: number): boolean {
+  if (state.player.solved.includes(riddleKey(questId, step))) return true;
+  const next = bundle.quests[questId]?.steps[step + 1];
+  return next?.kind === 'restore' && bundle.restores[next.restore]?.work !== undefined && state.player.restored.includes(next.restore);
+}
+
 type RiddleHit = { kind: 'dig'; treasure: string } | { kind: 'visit'; slot: string; at: 'day' | 'night' };
 
 /** A riddle completes on its answer's event and on nothing else (GRUNT P-2). */
@@ -1748,7 +1967,7 @@ export function riddleSlots(bundle: Bundle, state: PublicState): Set<string> {
   for (const id of Object.keys(state.player.quests)) {
     if (state.player.quests[id] !== 'active') continue;
     bundle.quests[id]?.steps.forEach((st, i) => {
-      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !state.player.solved.includes(riddleKey(id, i))) out.add(st.answer.slot);
+      if (st.kind === 'riddle' && st.answer.kind === 'visit' && !riddleAnswered(bundle, state, id, i)) out.add(st.answer.slot);
     });
   }
   return out;
@@ -1880,6 +2099,16 @@ function gradeEvents(ctx: Ctx, from: readonly [number, number]): void {
 
 // ------------------------------------------------------------------ danger
 
+/** Tiles a walk makes in `elapsedMs` at `stepMs` a tile, two of them free: the one formula of both reach checks. */
+export function stepReach(elapsedMs: number, stepMs: number): number {
+  return 2 + idiv(elapsedMs, stepMs);
+}
+
+/** The reach a live report is held to (G56): `stepReach`, never for less than no time and never past `move_reach_max`. The relay reads it too. */
+export function moveReach(params: Pick<Bundle['params'], 'move_reach_max'>, elapsedMs: number, stepMs: number): number {
+  return Math.min(stepReach(Math.max(0, elapsedMs), stepMs), params.move_reach_max);
+}
+
 /** A position report (DECISIONS.md, 2026-10-10): the tile the player stands on now. It is the one place travel is checked. */
 function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'): void {
   if (!GAITS.includes(gait)) refuse('That is not a way to walk.');
@@ -1892,15 +2121,16 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
   const { b, s } = ctx;
   if (!Array.isArray(at) || at.length !== 2 || !Number.isSafeInteger(at[0]) || !Number.isSafeInteger(at[1])) refuse('Where are you?');
   if (!walkableFor(b, true)(at[0], at[1], s.player)) refuse('You cannot stand there.');
-  const reach = 2 + idiv(ctx.tick - s.player.movedAt, gaitStepMs(b, s, gait));
+  // the logged path: no cap and no floor on the elapsed time, unlike `moveReach` below, so old logs replay
+  const reach = stepReach(ctx.tick - s.player.movedAt, gaitStepMs(b, s, gait));
   if (Math.max(Math.abs(at[0] - s.player.at[0]), Math.abs(at[1] - s.player.at[1])) > reach) refuse('That is further than a walk goes in that time.');
   arrive(ctx, at, gait);
 }
 
 /** G56: travel and action tiles must be reachable by a four-way walk inside the elapsed-time square. */
 /**
- * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `jumpRule`'s, the landing must be a tile a foot can
- * stand on, the first minute after waking is refused, and a jump costs breath. The world acts at the landing as it
+ * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `flightRule`'s, the landing must be a tile a foot can
+ * stand on, and a jump costs breath. The world acts at the landing as it
  * does at the end of a walk (`arrive`), and then the fall: a drop of two levels or more takes health by its height, and
  * one that takes the last of it is a death where the body landed (G33).
  */
@@ -1914,8 +2144,7 @@ function jump(ctx: Ctx, at: Tile): void {
     return;
   }
   if (p.fight != null) refuse('Not during a fight.');
-  if (tick < b.params.jump.first_minute_ms) refuse('You have only just woken. Your legs are not ready to jump.');
-  const hop = jumpRule(b)(p.at, at);
+  const hop = flightRule(b, (x, y) => walkableFor(b, true)(x, y, p))(p.at, at);
   if (!hop.ok) refuse(hop.why);
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
@@ -1938,7 +2167,7 @@ function jump(ctx: Ctx, at: Tile): void {
     fallIfDown(ctx);
     return;
   }
-  if (arrive(ctx, at)) return;
+  if (arrive(ctx, at, jumpGait(from, at, hop.across))) return;
   p.busyUntil = tick + b.params.jump.air_ms;
   if (harm > 0) {
     hurt(ctx, harm, 'fall');
@@ -1950,9 +2179,8 @@ function checkTravel(ctx: Ctx, target: Tile, gait: Gait = 'walk'): void {
   const { b, s, tick } = ctx;
   const from = s.player.at;
   if (!Array.isArray(target) || target.length !== 2 || !target.every(Number.isSafeInteger)) refuse('Where are you?');
-  const elapsed = Math.max(0, tick - s.player.movedAt);
   // the pace the load allows (DECISIONS.md, 2026-10-23): a heavy player cannot report a light walk
-  const reach = Math.min(2 + idiv(elapsed, gaitStepMs(b, s, gait)), b.params.move_reach_max);
+  const reach = moveReach(b.params, tick - s.player.movedAt, gaitStepMs(b, s, gait));
   const dx = target[0] - from[0];
   const dy = target[1] - from[1];
   if (Math.abs(dx) > reach || Math.abs(dy) > reach) refuse('That is further than a walk goes in that time.');
@@ -1991,7 +2219,10 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   } else {
     p.outing ??= { gained: {}, solved: [], visited: [] };
     // past an expedition's last bell the mist walks the player out: nothing wakes under this tile (G49)
-    if (ctx.walkOut === undefined) strike(ctx, before, at, gait);
+    if (ctx.walkOut === undefined) {
+      leaveDen(ctx);
+      strike(ctx, before, at, gait);
+    }
   }
   // a tile that took the last of the health is not entered: the fall below wakes the player elsewhere
   if (!ctx.hurt || p.hp > 0) enterPlaces(ctx, at);
@@ -2097,17 +2328,34 @@ function enterPlaces(ctx: Ctx, at: Tile): void {
 
 /**
  * The player stands somewhere safe (G30): the outing is over, and a hunt ends here. A hunt outrun
- * gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
+ * (here, or out of a den's reach) gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
  * (G32): what was lost before the hunt, or to anything but its bites, stays food's to give back, so
  * stepping in and out of a predator's reach heals nothing. A hunt that ended before (at dawn, in a
  * fall, at a walk-out, or with its predator gone) is over already: nothing is told and nothing given.
  */
 function reachSafety(ctx: Ctx): void {
+  closeOuting(ctx);
+  endHunt(ctx);
+}
+
+/**
+ * A predator with no round keeps its den and is never drawn running, so it hunts only inside its reach: a step out ends
+ * the hunt as an outrun one ends. The ground out there is as wild as before, so the outing goes on (G33).
+ */
+function leaveDen(ctx: Ctx): void {
+  const { b, s } = ctx;
+  const chase = s.player.chase;
+  if (chase === null) return;
+  const h = hazardsOf(b).find((x) => x.id === chase.hazard);
+  if (h && !h.round && distanceTo(s.player.at, h.rect) > h.reach) endHunt(ctx);
+}
+
+/** The hunt under way is outrun: it gives back what its bites took, once, and is told. */
+function endHunt(ctx: Ctx): void {
   const { b, s } = ctx;
   const p = s.player;
   const chase = p.chase;
   p.chase = null;
-  closeOuting(ctx);
   if (chase === null) return;
   const cap = hpCap(b, s);
   const floor = mulDiv(cap, b.params.hazard.predator.refill_bp, 10_000);
@@ -2368,20 +2616,48 @@ export function workSpeedPermille(bundle: Bundle, state: PublicState): number {
   return clamp(1000 + agilityWorkPermille(bundle, state), 1000, powerCap(bundle, state));
 }
 
-function agilityBonus(ctx: Ctx): number {
-  return agilityWorkPermille(ctx.b, ctx.s);
-}
-
 /** Rule R9: every speed bonus goes through this one clamp. */
 function speedPermille(ctx: Ctx, bonusPermille: number): number {
-  return clamp(1000 + bonusPermille, 1000, powerCap(ctx.b, ctx.s));
+  return cappedSpeed(ctx.b, ctx.s, bonusPermille);
+}
+
+function cappedSpeed(bundle: Bundle, state: PublicState, bonusPermille: number): number {
+  return clamp(1000 + bonusPermille, 1000, powerCap(bundle, state));
 }
 
 function duration(ctx: Ctx, baseMs: number, speed: number): number {
-  let ms = Math.max(ctx.b.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
+  return lasting(ctx.b, ctx.s, baseMs, speed);
+}
+
+function lasting(bundle: Bundle, state: PublicState, baseMs: number, speed: number): number {
+  let ms = Math.max(bundle.params.t_min_ms, mulDivUp(baseMs, 1000, speed));
   // low health slows work (G32): at or below hp_low_pct of the bar, and 0 means only when it is empty
-  if (ctx.s.player.hp * 100 <= hpCap(ctx.b, ctx.s) * ctx.b.params.hp_low_pct) ms = idivUp(ms * 3, 2);
+  if (state.player.hp * 100 <= hpCap(bundle, state) * bundle.params.hp_low_pct) ms = idivUp(ms * 3, 2);
   return ms;
+}
+
+/**
+ * What a tool adds to the speed of the work, in permille, before the power cap (docs/design/COLLECTING.md 3): by its
+ * grade, from one table when the work asks for the tool and from the other when it only helps bare hands (a pick or a
+ * hammer on a mined node). The last entry holds for the grades above it; no tool adds nothing.
+ */
+export function toolSpeedPermille(bundle: Bundle, item: string | undefined, helps: boolean): number {
+  if (item === undefined) return 0;
+  const table = helps ? bundle.params.helper_speed_permille : bundle.params.tool_speed_permille;
+  const tier = bundle.items[item]?.tool?.tier ?? 1;
+  return table[Math.min(tier, table.length) - 1] ?? 0;
+}
+
+/** How long a node takes this player from its first unit to its last with `item` in hand (none: bare hands): the kernel's own time, and the seconds a tool's card shows. */
+export function gatherMs(bundle: Bundle, state: PublicState, r: Pick<ResourceDef, 'active_ms' | 'tool'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, !r.tool) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'gather_speed_pct');
+  return lasting(bundle, state, r.active_ms, cappedSpeed(bundle, state, bonus));
+}
+
+/** How long a dig takes this player with `item` in hand (none: a find picked up by hand); see `gatherMs`. */
+export function digMs(bundle: Bundle, state: PublicState, d: Pick<TreasureDef, 'active_ms'>, item?: string): number {
+  const bonus = toolSpeedPermille(bundle, item, false) + agilityWorkPermille(bundle, state) + 10 * effectValue(bundle, state, 'dig_speed_pct');
+  return lasting(bundle, state, d.active_ms, cappedSpeed(bundle, state, bonus));
 }
 
 function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
@@ -2389,12 +2665,8 @@ function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
-function toolTier(ctx: Ctx, itemId: string): number {
-  return ctx.b.items[itemId]?.tool?.tier ?? 1;
-}
-
 /** The tool kinds that help break a mined node; none is needed. */
-const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
+export const MINE_TOOLS: readonly string[] = ['pick', 'hammer'];
 
 /**
  * The highest-tier tool of these kinds in the bag; on a tier tie a lasting one (no `uses`) wins, then the first id
@@ -2498,7 +2770,11 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     if (why) refuse(why);
   }
   const uses = usesLeaving(p, itemId, qty);
+  const gained = p.outing?.gained[itemId] ?? 0;
+  const once = p.outing?.once ?? [];
   dropItem(ctx, itemId, qty, removeItem(ctx, itemId, qty, true));
+  // the finds leave the bag first: put down they are finds still
+  markFinds(ctx, itemId, gained - (p.outing?.gained[itemId] ?? 0), once.filter((f) => !(p.outing?.once ?? []).includes(f)));
   if (uses > 0) {
     const key = groundKey(p.at);
     const pile = p.ground![key]!;
@@ -2549,6 +2825,46 @@ function layRest(ctx: Ctx, itemId: string, qty: number): void {
   dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
 }
 
+/** A find that lies on the ground, put down, thrown or with no room in the bag, is not home yet (G33). On safe ground there is no walk and nothing is at stake. */
+function markFinds(ctx: Ctx, itemId: string, qty: number, once: readonly OnceFind[] = [], key = groundKey(ctx.s.player.at)): void {
+  const p = ctx.s.player;
+  if (!p.outing || qty < 1) return;
+  const finds = ((p.groundFinds ??= {})[key] ??= { items: {} });
+  finds.items[itemId] = (finds.items[itemId] ?? 0) + qty;
+  if (once.length > 0) finds.once = [...(finds.once ?? []), ...once];
+}
+
+/** `kept` of the `n` that lay on a tile went into the bag. What was brought from home goes first; the finds among the rest are at stake on this walk, or home when there is none. */
+function pickFinds(ctx: Ctx, key: string, itemId: string, n: number, kept: number): void {
+  const p = ctx.s.player;
+  const finds = p.groundFinds?.[key];
+  const lay = Math.min(finds?.items[itemId] ?? 0, n);
+  const up = Math.max(0, kept - (n - lay));
+  if (!finds || up < 1) return;
+  finds.items[itemId] = lay - up;
+  if (p.outing) p.outing.gained[itemId] = (p.outing.gained[itemId] ?? 0) + up;
+  const left = onceLeft(finds.once, finds.items);
+  for (const f of finds.once ?? []) if (f.item === itemId && !left.includes(f)) tookOnce(ctx, f.spot, f.item);
+  finds.once = left;
+}
+
+/** A pile that shrank (spoiled goods, a tool used up, a stone gone home) holds no more finds than units. */
+function trimFinds(p: State['player']): void {
+  if (!p.groundFinds) return;
+  for (const [key, finds] of Object.entries(p.groundFinds)) {
+    for (const [item, qty] of Object.entries(finds.items)) {
+      const left = Math.min(qty, p.ground?.[key]?.[item] ?? 0);
+      if (left > 0) finds.items[item] = left;
+      else delete finds.items[item];
+    }
+    const once = onceLeft(finds.once, finds.items);
+    if (once.length > 0) finds.once = once;
+    else delete finds.once;
+    if (Object.keys(finds.items).length === 0) delete p.groundFinds[key];
+  }
+  if (Object.keys(p.groundFinds).length === 0) delete p.groundFinds;
+}
+
 /** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
@@ -2562,6 +2878,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (placeRoom(b, s, itemId) < 1) refuseRoom(ctx, [itemId]);
   if (weightRoom(b, s, itemId) < 1) refuse(TOO_HEAVY);
   const kept = addItem(ctx, itemId, Math.min(n, qty ?? n), false, false);
+  pickFinds(ctx, key, itemId, n, kept);
   if (b.params.liftables[itemId]?.class === 'hand') unloan(p, key, itemId, kept);
   const stock = p.huntStock?.ground[key];
   if (p.huntStock && stock) {
@@ -2691,10 +3008,14 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
     const why = whyNoRoom(b, s, flight.rest);
     if (why) refuse(why);
   }
+  const gained = p.outing?.gained[kind] ?? 0;
   if (b.params.liftables[kind]?.class === 'hand') removeItem(ctx, kind, 1, true);
   else delete p.stones!.carry;
   const key = flight.rest ? groundKey(flight.rest) : '';
-  if (flight.rest) placeLoose(b, p, key, kind);
+  if (flight.rest) {
+    placeLoose(b, p, key, kind);
+    markFinds(ctx, kind, gained - (p.outing?.gained[kind] ?? 0), [], key);
+  }
   lendStone(b, p, key, kind, tick);
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: flight.rest ?? null, ms: b.params.stones.throw_ms });
   busy(ctx, 'throw', b.params.stones.throw_ms);
@@ -2732,11 +3053,30 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   for (const g of goods) {
     // quiet: the drop event below says where the rest went
     const kept = take(ctx, g.item, g.qty, true);
-    if (kept < g.qty) layRest(ctx, g.item, g.qty - kept);
+    if (kept < g.qty) {
+      layRest(ctx, g.item, g.qty - kept);
+      markFinds(ctx, g.item, g.qty - kept);
+    }
   }
   p.carcasses = list.filter((x) => x.id !== carcassId);
   busy(ctx, 'dress', ms);
   ctx.events.push({ e: 'dress', kind: c.kind, grade: c.grade, goods, left: 0 });
+}
+
+/** The units are the player's: counted in the bag and known to the journal. Asks no room: the caller did, or hangs it on the body. */
+function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
+  const { b, s } = ctx;
+  s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + qty;
+  const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
+  if (until !== undefined) {
+    const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
+    recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
+  }
+  ctx.events.push({ e: 'gain', item: itemId, qty });
+  if (!s.player.journal.includes(itemId)) {
+    s.player.journal = [...s.player.journal, itemId].sort();
+    ctx.events.push({ e: 'discover', item: itemId });
+  }
 }
 
 /** Put something into the bag; returns how many fit. */
@@ -2744,19 +3084,7 @@ function addItem(ctx: Ctx, itemId: string, qty: number, quiet = false, fresh = t
   const { b, s } = ctx;
   const room = Math.min(placeRoom(b, s, itemId), weightRoom(b, s, itemId));
   const kept = Math.min(qty, room);
-  if (kept > 0) {
-    s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + kept;
-    const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
-    if (until !== undefined) {
-      const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
-      recordHuntBatches(stock.bag, itemId, [{ qty: kept, until }]);
-    }
-    ctx.events.push({ e: 'gain', item: itemId, qty: kept });
-    if (!s.player.journal.includes(itemId)) {
-      s.player.journal = [...s.player.journal, itemId].sort();
-      ctx.events.push({ e: 'discover', item: itemId });
-    }
-  }
+  if (kept > 0) gain(ctx, itemId, kept, fresh);
   // quiet: the caller says itself where the rest went
   if (kept < qty && !quiet) ctx.events.push({ e: 'bag_full', item: itemId, qty: qty - kept });
   return kept;
@@ -2828,6 +3156,9 @@ function spoilHuntStock(ctx: Ctx): void {
       const left = (pile[item] ?? 0) - qty;
       if (left > 0) pile[item] = left;
       else delete pile[item];
+      // the finds spoil first: what is left is hers before it is at stake
+      const finds = p.groundFinds?.[key]?.items;
+      if (finds?.[item]) finds[item] = Math.max(0, finds[item] - qty);
     }
     if (pile && Object.keys(pile).length === 0) delete p.ground![key];
     if (Object.keys(items).length === 0) delete stock.ground[key];

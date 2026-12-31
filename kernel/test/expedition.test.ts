@@ -39,8 +39,8 @@ const LAST = BELLS[3]!;
 const INSIDE: [number, number] = [8, 8];
 const REWARD_ITEM = 'core/stone';
 const OPENED = 'core/arch-way';
-/** A predator of the shipped valley: a hunt it begins bites by the clock. */
-const WOLF = 'core/ruins-wolf';
+/** A predator of the shipped valley that runs after her (a den one's hunt ends a step out of its reach): a hunt it begins bites by the clock. */
+const WOLF = 'core/bank-wolf';
 
 let base: Bundle;
 
@@ -56,7 +56,9 @@ function world(): Bundle {
     { id: CLIMAX, kind: 'ruin', x: 8, y: 8, w: 1, h: 1 },
     { id: SPOT, kind: 'ruin', x: SPOT_TILE[0], y: SPOT_TILE[1], w: 1, h: 1 },
   ];
-  const source = b.quests['core/the-night-arch']!;
+  const arch = b.quests['core/the-night-arch']!;
+  // its riddle alone: the stones cleared after it lie outside the place
+  const source = { ...arch, steps: arch.steps.filter((st) => st.kind === 'riddle') };
   b.quests[QUESTS[0]] = {
     ...source,
     id: QUESTS[0],

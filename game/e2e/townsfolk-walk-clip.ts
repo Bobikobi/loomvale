@@ -3,15 +3,15 @@
 //
 //   DIST=<a game build with painted/valley-v1 and the walker> OUT=<dir> WHO=wenna|ketil|pell [DIR=ew|ns] [AX=12 AY=4 LEN=4] [SECS=12] [FPS=30] E2E_GPU=1 tsx game/e2e/townsfolk-walk-clip.ts
 //
-// Writes OUT/frames/NNNNN.jpg, OUT/clip.mp4 (ffmpeg), OUT/take.json (a row every 15 frames: the time, the walker's place, the pose), OUT/feet.json, the walker's feet in clip pixels,
+// Writes OUT/frames/NNNNN.jpg (gone once the clip holds them all; KEEP_FRAMES=1 leaves them), OUT/clip.mp4 (ffmpeg), OUT/take.json (a row every 15 frames: the time, the walker's place, the pose), OUT/feet.json, the walker's feet in clip pixels,
 // at each sampled frame (the gate's subject_feet_px). The render meta is built by the lane's script from the sheet's own numbers (footspeed.py), not here.
 // Needs the browser slot (one browser at a time, E2E_GPU=1) and ffmpeg. Closes its own browser, by the pid it started (OUT/pid).
-import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { moveExpression } from './teleport';
+import { filmOf } from '../../tools/src/film-pictures';
 
 const env = process.env;
 const dist = env.DIST ? resolve(env.DIST) : '';
@@ -44,7 +44,7 @@ const AX = Number(env.AX ?? 12), AY = Number(env.AY ?? 4), LEN = Math.max(2, Num
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0&walker=${WHO}&walkerat=${AX},${AY},${LEN}${DIR === 'ns' ? '&walkerdir=ns' : ''}`);
+  await page.goto(`${url}?debug&pace=brisk&seed=7&frame=off&painted=valley-v1&base=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0&walker=${WHO}&walkerat=${AX},${AY},${LEN}${DIR === 'ns' ? '&walkerdir=ns' : ''}`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -58,7 +58,7 @@ try {
     await sleep(350);
   }
   await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return true; })()`);
-  await page.waitFor('(() => { const P = window.__painted; return P.sprites.length > 0 && P.sprites.length === P.scene.objects.length && !!P.shine; })()', 'the pieces and the shine', 300_000, false);
+  await page.waitFor('(() => { const P = window.__painted; return P.sprites.length > 0 && P.sprites.length === P.scene.objects.length && !!P.shine && !(P.shine.waiting > 0); })()', 'the pieces and the shine', 300_000, false);
   await sleep(4000);
   const rend = await page.eval<string>(`(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'n/a'; })()`);
   if (/swiftshader|llvmpipe|software/i.test(String(rend))) throw new Error('software renderer: ' + rend);
@@ -73,7 +73,7 @@ try {
   const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await aim(); };
   if (!(await page.eval<boolean>(`!!__game.world.walker`))) throw new Error('no walker: the sheet is not in the build, or the lever is off');
   await place(DIR === 'ew' ? AX + Math.floor(LEN / 2) : AX + 2, DIR === 'ew' ? AY + 2 : AY + Math.floor(LEN / 2));
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
   await frames(30);
   // from here the frame clock is ours: rAF callbacks queue and run once per step, with a virtual time that grows by exactly dt
@@ -112,6 +112,7 @@ try {
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, pace_override: env.PACE ? Number(env.PACE) : null, who: WHO, dir: DIR, at: [AX, AY, LEN], frames: n, rows }));
   writeFileSync(join(out, 'feet.json'), JSON.stringify(feet));
   if (PLAYER) writeFileSync(join(out, 'player.json'), JSON.stringify(player));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

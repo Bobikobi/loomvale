@@ -1,0 +1,232 @@
+{
+  "note": "Seven kinds of root for the valley's one grown oak (the first is the oak as it is), and a stump of each: crown and trunk are the oak's own to the pixel, so only the roots reach on. The roots are one drawing of many kinds in the oak's own bark ramp; a stump is the tree's own rows from the cut down, under the kit stump's cut face.",
+  "entries": [
+    {
+      "name": "tree_oak_b",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on one long root reaching to the left",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "tree_oak_c",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on a straight wide skirt of roots",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "tree_oak_d",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on forked roots standing off the ground",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "tree_oak_e",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on roots that twist over each other",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "tree_oak_f",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on short roots spread to both sides, one forked",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "tree_oak_g",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak to the pixel down to its trunk, on two bent roots, one to each side",
+      "palette": "snap",
+      "style": "rich",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "moss",
+        "green",
+        "bark"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump",
+      "ref": "core/base-kit:props/tree_oak",
+      "what": "the grown oak's own foot and roots under the cut face of the kit's stump",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_b",
+      "ref": "core/base-kit:props/tree_oak_b",
+      "what": "the foot of tree_oak_b under the same cut face: one long root reaching to the left",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_c",
+      "ref": "core/base-kit:props/tree_oak_c",
+      "what": "the foot of tree_oak_c under the same cut face: a straight wide skirt of roots",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_d",
+      "ref": "core/base-kit:props/tree_oak_d",
+      "what": "the foot of tree_oak_d under the same cut face: forked roots standing off the ground",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_e",
+      "ref": "core/base-kit:props/tree_oak_e",
+      "what": "the foot of tree_oak_e under the same cut face: roots that twist over each other",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_f",
+      "ref": "core/base-kit:props/tree_oak_f",
+      "what": "the foot of tree_oak_f under the same cut face: short roots spread to both sides, one forked",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    },
+    {
+      "name": "oak_stump_g",
+      "ref": "core/base-kit:props/tree_oak_g",
+      "what": "the foot of tree_oak_g under the same cut face: two bent roots, one to each side",
+      "palette": "snap",
+      "style": "rich",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "subject": "oak-roots",
+      "view": "three-quarter",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "outline": true
+    }
+  ]
+}

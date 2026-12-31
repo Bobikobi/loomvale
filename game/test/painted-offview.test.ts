@@ -19,6 +19,41 @@ const child = (depth = 0, cameraFilter = 0) => ({ depth, cameraFilter, visible: 
 const compare = (a: ReturnType<typeof child>, b: ReturnType<typeof child>) => a.depth - b.depth;
 
 describe('painted off-view chunks', () => {
+  test.each([
+    { source: 'shine', left: 220, top: 18, right: 226, bottom: 28, padding: 0 },
+    { source: 'woods', left: 191, top: -22, right: 225, bottom: 50, padding: 0 },
+    { source: 'lit pane', left: 245, top: 4, right: 260, bottom: 20, padding: 0 },
+    { source: 'kit prop', left: 180, top: 8, right: 205, bottom: 43, padding: 0 },
+    { source: 'resource node', left: 250, top: 6, right: 281, bottom: 59, padding: 5 },
+  ])('$source leaves only the main render list beyond the margin', ({ left, top, right, bottom, padding }) => {
+    const cull = new PaintedOffview<ReturnType<typeof child>>();
+    const image = { ...child(), getBounds: () => ({ left, top, right, bottom }) };
+    const cast = child();
+    const list = [cast, image];
+    const edge = left - padding - 32;
+    const outside = viewOf(0, 0, edge - 0.5, 60);
+    cull.addDraw(image, padding);
+    expect(cull.prepare(list, outside, 1)).toEqual([cast]);
+    expect(image).toMatchObject({ visible: true, cameraFilter: 0 });
+    expect(cull.prepare(list, viewOf(0, 0, edge, 60), 1)).toEqual(list);
+    expect(cull.prepare(list, outside, 1)).toEqual([cast]);
+    expect(cull.prepare(list, undefined, 1)).toBe(list);
+  });
+
+  test('a resource whose next drawing reaches farther rejoins at its new margin', () => {
+    const cull = new PaintedOffview<ReturnType<typeof child>>();
+    let left = 205;
+    const image = { ...child(), getBounds: () => ({ left, top: 0, right: 215, bottom: 12 }) };
+    const view = viewOf(0, 0, 100, 60);
+    cull.addDraw(image);
+    expect(cull.prepare([image], view, 1)).toEqual([]);
+    left = 130;
+    cull.addDraw(image);
+    expect(cull.prepare([image], view, 1)).toEqual([image]);
+    cull.remove(image);
+    expect(cull.prepare([], view, 1)).toEqual([]);
+  });
+
   test('a tree stays in reach by its crown, including the widest wind frame', () => {
     const cull = new PaintedOffview<ReturnType<typeof child>>();
     const tree = child(145);
@@ -103,7 +138,7 @@ describe('painted off-view chunks', () => {
 test('camera filter uses the current zoom and size, preserves stable depth ties and leaves the peek independent', () => {
   const back = child(0);
   const front = child(1);
-  const distant = child(1);
+  const distant = { ...child(1), getBounds: () => ({ left: 140, top: 0, right: 160, bottom: 20 }) };
   const list = {
     list: [back, distant, front],
     sortChildrenFlag: false,
@@ -124,12 +159,12 @@ test('camera filter uses the current zoom and size, preserves stable depth ties 
   let search = '';
   const scene = { children: list, cameras, events } as unknown as Parameters<typeof installPaintedOffview>[0];
   const cull = installPaintedOffview(scene, () => holdOf(search).has(OFFVIEW_CULL_LEVER), work);
-  cull.add(distant as unknown as Parameters<typeof cull.add>[0], [140, 0, 160, 20]);
+  cull.addDraw(distant as unknown as Parameters<typeof cull.addDraw>[0]);
   const render = () => cameras.getVisibleChildren(list.list, main);
   expect(render()).toEqual([back, front]);
   expect(work).toEqual({ full: 3, walked: 2, submitted: 2, rebuilt: 3 });
   expect(cameras.getVisibleChildren(list.list, peek)).toEqual([back, distant, front]);
-  expect(distant.cameraFilter).toBe(1);
+  expect(distant.cameraFilter).toBe(0);
 
   // Two sorts between render calls. The intermediate order decides the final tie.
   front.depth = -1;
@@ -228,7 +263,7 @@ function valleyChildren() {
     const object = child();
     const x = T + o.x0 / ART;
     const y = T + o.y0 / ART;
-    const lean = pieceLean(o);
+    const lean = pieceLean(o, !!stands?.pieces[pieceOf(pics, o.i) ?? ""]);
     cull.add(object, paintedPieceBounds({ x: x + o.w / (2 * ART), y: y + o.h / ART }, o, ART));
     drawables.push({ object, bounds: [x - lean / ART, y, x + (o.w + lean) / ART, y + o.h / ART], label: `piece ${o.i}` });
     const id = pieceOf(pics, o.i);

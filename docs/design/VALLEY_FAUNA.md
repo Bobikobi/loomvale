@@ -18,7 +18,7 @@ Kinds in the valley's content on develop (`content/core/map.json`, `map.creature
 
 The owner's word of 28.11 turned the hostile group into monsters of the worlds, in the area near each world: one at the north rim toward the elf wood, one at the south rim toward the undead south. Section 2.3 is that.
 
-How many animals stand near the player is a measured number, `pnpm fauna:count` (#964), not a design number. #964 (open, not yet on develop) measured it again on the painted valley (#955): develop alone holds 18.7 on a full frame by day (ambient 13.0, huntable 5.7), and #964's two laid roe spots and its `awake_max` 44 bring it to 19.4 (the study's 8 to 12 was below the content already there, so the test ceiling is today's: 20). Ambient was already above the 3 to 4 asked. What the cap does not allow needs more kinds, which is this page.
+How many animals stand near the player is a measured number, `pnpm fauna:count` (#964), not a design number. #964 (open, not yet on develop) measured it again on the painted valley (#955): develop alone holds 18.7 on a full frame by day (ambient 13.0, huntable 5.7), and #964's two laid roe spots and its `awake_max` 44 bring it to 19.4 (the study's 8 to 12 was below the content already there, so the test ceiling is what the valley holds). Since 24.12 (#2013) it is 20.1, and 23.3 on the phone with its ring, because an alarm with nothing behind it no longer empties the place and birds land again: the ceilings are 21 and 24. Ambient was already above the 3 to 4 asked. What the cap does not allow needs more kinds, which is this page.
 
 ## 2. The kinds
 
