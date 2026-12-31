@@ -27,6 +27,7 @@ import {
   OWN_FIRE,
   fireBurns,
   fireOf,
+  ownFireTakesWood,
   logMsOf,
   hazardsOf,
   lastDusk,
@@ -68,6 +69,7 @@ import {
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
 import { Piles, pileAt } from './piles';
+import { BurntPlaces } from './burnt-places';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
@@ -888,6 +890,7 @@ export class WorldScene extends Phaser.Scene {
   private refreshIn = 0;
   /** what the player put down, drawn on its tiles */
   private piles?: Piles;
+  private burntPlaces?: BurntPlaces;
   /** the loose stones, by count, and the flight of a thrown one (DECISIONS 2026-11-22, #831) */
   private stones?: StoneLayer;
   private zoneIn = 0;
@@ -2358,6 +2361,7 @@ export class WorldScene extends Phaser.Scene {
   /** Flames only while the fire burns, and one still being laid does not (`shownOf`); in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
+    (this.burntPlaces ??= new BurntPlaces(this, this.effects, this.b)).refresh(shownOf(s), s.tick, this.air.now.rain, this.room ? undefined : app.painted);
     const over = this.fireNightDepth();
     // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
     // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls
@@ -2388,7 +2392,7 @@ export class WorldScene extends Phaser.Scene {
       const loop = !f.own && this.effects.has('campfire');
       const paintedLoop = !!app.painted && loop;
       const kindledHere = !!app.painted && id === OWN_FIRE;
-      const gone = id === OWN_FIRE && shownOf(s).player.own === null;
+      const gone = id === OWN_FIRE && !ownFireTakesWood(this.b, shownOf(s), s.tick);
       f.fixedLogs = kindledHere && loop;
       this.riseTo(f, f.stageRise, fireWood(this.b, shownOf(s), id, s.tick), s, paintedLoop);
       const { loop: high, fit } = f.stageRise.shown;
@@ -2426,7 +2430,8 @@ export class WorldScene extends Phaser.Scene {
       }
       this.campfireFlame(f, pvOn && !gone, stage, night, gone);
       if (f.fixedLogs && !gone) this.showKindledLogs(f, stage, night);
-      if (kindledHere && (loop || !full)) f.spr.setVisible(false);
+      if (gone) f.logs?.setVisible(false);
+      if (gone || (kindledHere && (loop || !full))) f.spr.setVisible(false);
       f.flame.setDepth(night && !paintedFallback ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // the last wood cools the tongue; a change from one tint to another (low to embers) is a tint too
@@ -3305,6 +3310,8 @@ export class WorldScene extends Phaser.Scene {
     this.carcasses = undefined;
     this.snares?.destroy();
     this.snares = undefined;
+    this.burntPlaces?.destroy();
+    this.burntPlaces = undefined;
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
@@ -4222,8 +4229,10 @@ export class WorldScene extends Phaser.Scene {
     if (!RICH.motion) return out;
     const flicker = !!this.flicker;
     const lean = this.fireAnswers ? 0 : fireWind(this.time.now);
-    return airSources(out, flicker, this.fireAnswers, lean, this.cameras, fireInView,
+    airSources(out, flicker, this.fireAnswers, lean, this.cameras, fireInView,
       this.fires, this.campLit, this.campFireAir, this.ringFires);
+    if (this.burntPlaces?.wisps.length) out.push(...this.burntPlaces.wisps);
+    return out;
   }
 
   private refreshNodes(): void {
@@ -9086,7 +9095,7 @@ export class WorldScene extends Phaser.Scene {
     if (fire && woodToFeed(b, s.state)) return { label: `Feed the ${fireName(fire)}`, run: () => app.ui.feed(fire), tile };
     // the fire of one's own stands on no prop: its tile is offered the same way (NEXT 21b)
     const own = s.state.player.own;
-    if (own !== null && own.at[0] === x && own.at[1] === y && woodToFeed(b, s.state)) {
+    if (own && own.at[0] === x && own.at[1] === y && ownFireTakesWood(b, s.state, s.tick) && woodToFeed(b, s.state)) {
       return { label: `Feed the ${fireName(OWN_FIRE)}`, run: () => app.ui.feed(OWN_FIRE), tile };
     }
     // a prop lit by a fire reads only while that fire burns (lit_by)

@@ -396,6 +396,7 @@ function moveTiles(bundle: Bundle, state: State): void {
   const p = state.player;
   p.at = shift(p.at);
   if (p.own) p.own.at = shift(p.own.at);
+  for (const place of p.burnt ?? []) place.at = shift(place.at);
   if (p.pile) p.pile.at = shift(p.pile.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);

@@ -173,6 +173,7 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   // whoever talks has the voice, drawn by whichever kit
   for (const [owner, n] of Object.entries(b.npcs)) onSprite(n.sprite, 'acted', 'sfx:voice', 'voice', owner);
   onSprite(`${BASE_KIT}:props/campfire_unlit`, 'acted', 'sfx:fire-lit', gone.has('unlit') ? 'unlit' : 'fireLit');
+  add(BASE_KIT, 'props/burnt_logs', 'acted', 'sfx:fire-lit', 'fireLit');
   for (const p of b.map.props) {
     if (b.sprites[p.sprite]?.sign_pivot) onSprite(p.sprite, 'moves', 'creak', 'signCreak');
     if (p.fire !== true) continue;

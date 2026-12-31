@@ -12,11 +12,14 @@ import {
   type GameEvent,
   OWN_FIRE,
   type State,
+  burntPlacesAt,
+  burntStage,
   dangerAt,
   fireArea,
   fireBurns,
   hazardsOf,
   isSafe,
+  migrateState,
   mulDiv,
   newState,
   nextLogAt,
@@ -127,6 +130,80 @@ function ok(b: Bundle, s: State, a: Action, tick: number): { state: State; event
 
 const kindle = (b: Bundle, s: State, tick: number, fire: Tile = F, at: Tile = P) => ok(b, s, { t: 'kindle', fire, at }, tick);
 const feed = (b: Bundle, s: State, tick: number, at: Tile = P) => ok(b, s, { t: 'feed', fire: OWN_FIRE, item: WOOD, at }, tick);
+
+describe('the burnt place', () => {
+  test('changes stage at each half day and is gone after two game days', () => {
+    const b = world();
+    const since = NOON;
+    const halfDay = DAY / 2;
+    expect(burntStage(b, since, since - 1)).toBe('gone');
+    for (const [i, stage] of ['logs', 'heap', 'thin', 'patch'].entries()) {
+      expect(burntStage(b, since, since + i * halfDay)).toBe(stage);
+      expect(burntStage(b, since, since + (i + 1) * halfDay - 1)).toBe(stage);
+    }
+    expect(burntStage(b, since, since + 2 * DAY)).toBe('gone');
+  });
+
+  test('records the actual out tick, survives a reload in the heap stage, and lets the player cross', () => {
+    const b = world();
+    const s = kindle(b, begin(b), NOON).state;
+    const since = s.player.own!.until;
+    const middle = since + DAY * 3 / 4;
+    expect(burntPlacesAt(b, s, middle)).toEqual([{ at: F, since }]);
+    const walked = ok(b, s, { t: 'move', at: F }, middle).state;
+    expect(walked.player.burnt).toEqual([{ at: F, since }]);
+    const loaded = migrateState(JSON.parse(serialize(walked)) as State);
+    expect(serialize(loaded)).toBe(serialize(walked));
+    expect(burntStage(b, loaded.player.burnt![0]!.since, loaded.tick)).toBe('heap');
+    expect(ok(b, loaded, { t: 'move', at: P }, since + 2 * DAY).state.player.burnt).toEqual([]);
+  });
+
+  test('replacing a burning fire leaves its tile, and the fifth site evicts the oldest', () => {
+    const b = world();
+    const tiles: Tile[] = [[8, 6], [8, 5], [7, 5], [6, 5], [6, 6], [6, 7]];
+    let s = begin(b);
+    const sites: { at: Tile; since: number }[] = [];
+    for (const [i, tile] of tiles.entries()) {
+      const tick = NOON + i * 10_000;
+      s = kindle(b, s, tick, tile).state;
+      if (i) sites.push({ at: tiles[i - 1]!, since: tick });
+    }
+    expect(s.player.burnt).toEqual(sites.slice(1));
+  });
+
+  test('a laid log clears its burnt tile, and taking the log back does not bring the ash back', () => {
+    const b = world();
+    const s = kindle(b, begin(b), NOON).state;
+    const until = s.player.own!.until;
+    const laid = ok(b, s, { t: 'lay', item: WOOD, tile: F, at: P }, until).state;
+    expect(laid.player.pile?.at).toEqual(F);
+    expect(laid.player.burnt).toEqual([]);
+    const cleared = ok(b, laid, { t: 'unlay', at: P }, until + 1_000).state;
+    expect(cleared.player.burnt).toEqual([]);
+    expect(step(b, cleared, { t: 'feed', fire: OWN_FIRE, item: WOOD, at: P }, until + 2_000).ok).toBe(false);
+  });
+
+  test('loads a 0.73 save without burnt places and ages its cold logs from their out tick', () => {
+    const b = world();
+    const old = kindle(b, begin(b), NOON).state;
+    old.kernel = '0.73.0';
+    const since = old.player.own!.until;
+    old.tick = since + 1_000;
+    const loaded = migrateState(JSON.parse(serialize(old)) as State);
+    expect(loaded.player.burnt).toBeUndefined();
+    expect(ok(b, loaded, { t: 'move', at: P }, old.tick).state.player.burnt).toEqual([{ at: F, since }]);
+  });
+
+  test('a heap takes a fresh pile; a logged feed from before the stages still replays', () => {
+    const b = world();
+    const s = kindle(b, begin(b), NOON).state;
+    const tick = s.player.own!.until + DAY / 2;
+    const a: Action = { t: 'feed', fire: OWN_FIRE, item: WOOD, at: P };
+    expect(step(b, s, a, tick)).toEqual({ ok: false, error: 'There is no fire there.' });
+    expect(step(b, s, a, tick, { replay: true }).ok).toBe(true);
+    expect(ok(b, s, { t: 'lay', item: WOOD, tile: F, at: P }, tick).state.player.burnt).toEqual([]);
+  });
+});
 
 /** A refusal leaves the world as it was: the state is not returned, so the caller's own is compared. */
 function refused(b: Bundle, s: State, a: Action, tick: number, error: string): void {
@@ -463,6 +540,18 @@ describe('the long night out in the wild', () => {
     expect(r.state.player.own!.lit).toBe(morning + 1_000);
     const held = { ...r.state, tick: morning + 2_000 };
     expect(questSatisfied(b, held, QUEST)).toBe(true);
+  });
+
+  test('feeding the black logs clears the burnt place and keeps the night it held', () => {
+    const b = world();
+    const s = night(b);
+    const until = s.player.own!.until;
+    const cold = ok(b, s, { t: 'move', at: P }, until).state;
+    expect(cold.player.burnt).toEqual([{ at: F, since: until }]);
+    const lit = feed(b, cold, until + 1_000).state;
+    expect(lit.player.burnt).toEqual([]);
+    expect(lit.player.own?.kept).toBe(DAWN);
+    expect(questSatisfied(b, lit, QUEST)).toBe(true);
   });
 });
 
