@@ -4287,6 +4287,11 @@ export class WorldScene extends Phaser.Scene {
         retex(img, ref, frame);
         app.painted?.trackNodeDraw(img);
       }
+      if (own) {
+        // its lowest drawn row stands on the painted trunk's foot: the stump's sheet has empty rows under its roots, and the stump stood up behind the fallen tree
+        const { bottom, h } = standingRows(img.texture);
+        img.setOrigin(0.5, (bottom + 1) / h);
+      }
       const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
