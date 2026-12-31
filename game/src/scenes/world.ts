@@ -8081,7 +8081,7 @@ export class WorldScene extends Phaser.Scene {
       setRel(img.setAngle(0), 1);
       img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
     }
-    const own = this.paintedNodes.get(w.node);
+    const own = this.paintedNodes?.get(w.node);
     if (own) {
       this.tweens.killTweensOf(this.treePose);
       this.treePose.dx = this.treePose.angle = 0;
