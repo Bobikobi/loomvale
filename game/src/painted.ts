@@ -2767,15 +2767,15 @@ export class PaintedMount {
       const crowns = this.scene.objects.filter((p) => !tree.parts.includes(p) && this.crownNear(tree.box, p));
       for (const o of [...own, ...crowns]) {
         if (read.has(o.i)) continue;
-        read.set(o.i, this.shapeOfPiece(o));
+        const shape = this.shapeOfPiece(o);
+        read.set(o.i, shape);
+        // said at once: the piece may come in before this tree is done, and its coming asks for a new round only while one waits
+        if (!shape) this.fallWaits = true;
         yield;
       }
       const shapes = own.map((o) => read.get(o.i));
       // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
-      if (shapes.includes(undefined) || crowns.some((p) => !read.get(p.i))) {
-        this.fallWaits = true;
-        continue;
-      }
+      if (shapes.includes(undefined) || crowns.some((p) => !read.get(p.i))) continue;
       fallen.push(joinShapes(shapes as Shape[]));
       for (const p of crowns) if (!this.isCleared(p.i)) near.set(p.i, read.get(p.i)!);
       yield;
