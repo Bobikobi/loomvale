@@ -2755,6 +2755,34 @@ export class PaintedMount {
   }
 
   /** Patch the forest floor's masks in slices and pass the result to the existing cover bake. */
+  /** The masks without the felled trees, their pieces read one a step: many trees down in one grove would hold a frame if they were read at once. A tree that falls meanwhile starts it over. */
+  private *gatherFallen(whole: CoverMasks): Generator<void, CoverMasks, void> {
+    const read = new Map<number, Shape | undefined>();
+    const fallen: Shape[] = [];
+    const near = new Map<number, Shape>();
+    this.fallWaits = false;
+    for (const tree of this.paintedTrees.values()) {
+      if (!this.felled.has(tree.trunk.i)) continue;
+      const own = tree.parts.filter((o) => CANOPY.has(o.kind));
+      const crowns = this.scene.objects.filter((p) => !tree.parts.includes(p) && this.crownNear(tree.box, p));
+      for (const o of [...own, ...crowns]) {
+        if (read.has(o.i)) continue;
+        read.set(o.i, this.shapeOfPiece(o));
+        yield;
+      }
+      const shapes = own.map((o) => read.get(o.i));
+      // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
+      if (shapes.includes(undefined) || crowns.some((p) => !read.get(p.i))) {
+        this.fallWaits = true;
+        continue;
+      }
+      fallen.push(joinShapes(shapes as Shape[]));
+      for (const p of crowns) if (!this.isCleared(p.i)) near.set(p.i, read.get(p.i)!);
+      yield;
+    }
+    return yield* fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
+  }
+
   private stepFallCover(): boolean {
     const whole = this.coverWhole;
     if (!whole || (!this.fallCoverStale && !this.fallCoverJob)) return false;
@@ -2762,25 +2790,7 @@ export class PaintedMount {
     if (this.tiles && (!this.settled() || this.alphaQueue.length || this.alphaJob)) return false;
     if (this.fallCoverStale) {
       this.fallCoverStale = false;
-      const fallen: Shape[] = [];
-      const near = new Map<number, Shape>();
-      this.fallWaits = false;
-      for (const tree of this.paintedTrees.values()) {
-        if (!this.felled.has(tree.trunk.i)) continue;
-        const own = tree.parts.filter((o) => CANOPY.has(o.kind)).map((o) => this.shapeOfPiece(o));
-        const crowns = this.scene.objects.filter((p) => !tree.parts.includes(p) && this.crownNear(tree.box, p));
-        const shapes = crowns.map((p) => this.shapeOfPiece(p));
-        // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
-        if (own.includes(undefined) || shapes.includes(undefined)) {
-          this.fallWaits = true;
-          continue;
-        }
-        fallen.push(joinShapes(own as Shape[]));
-        crowns.forEach((p, k) => { if (!this.isCleared(p.i)) near.set(p.i, shapes[k]!); });
-      }
-      this.fallCoverJob = fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
-      // the crowns' gathering was this frame's part
-      return true;
+      this.fallCoverJob = this.gatherFallen(whole);
     }
     const t0 = performance.now();
     let r = this.fallCoverJob!.next();
@@ -5742,7 +5752,7 @@ export class PaintedMount {
     if (!this.hold.has('shadow')) {
       if (!this.shadeShare) {
         const foot = new FootShade(objs, FOOT_POINTS.points);
-        const solid = (j: number, r: number, c: number): boolean => !this.felled.has(objs[j]!.i) && this.alphaAt(objs[j]!, r, c) >= 128;
+        const solid = (j: number, r: number, c: number): boolean => (this.felled.size === 0 || !this.felled.has(objs[j]!.i)) && this.alphaAt(objs[j]!, r, c) >= 128;
         this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid));
       }
       this.shadeShare.set(((this.litMinute % 1440) + 1440) % 1440, this.piecesVersion);
