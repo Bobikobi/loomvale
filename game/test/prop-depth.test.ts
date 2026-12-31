@@ -11,6 +11,13 @@ import { TUFTS, plantLook } from '../src/plantlook';
 import { LIES_FLAT, airRow, figureDepth, propDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
 import { SignBoards } from '../src/sign-boards';
+import { PaintedMount } from '../src/painted';
+import { PaintedOffview } from '../src/painted-offview';
+
+vi.mock('../src/kitart', async (original) => ({
+  ...await original<typeof import('../src/kitart')>(),
+  standingRows: () => ({ top: 0, bottom: 7, h: 8 }),
+}));
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -152,48 +159,84 @@ test('standing painted trees stay out of the sprite list and the periodic refres
   }
 });
 
-test('the painted trunk is hidden and restored with its temporary stump', () => {
+test('a spent painted tree waits for release and tracks only its living stump through two falls', () => {
   const id = 'core/painted-oaks#0';
   const tile = [15, 14];
+  const respawn = bundle.resources['core/painted-oaks']!.respawn_ms;
   const state = newState(bundle, 1);
   const session = { state, tick: 0 };
-  const stump = {
+  const add = vi.fn(() => ({
     texture: { key: 'core/base-kit:props/oak_stump' },
+    x: 248, y: 235, displayWidth: 16, displayHeight: 8, cameraFilter: 0,
+    getBounds: () => ({ left: 240, top: 227, right: 256, bottom: 235 }),
     setData() { return this; },
     setScale() { return this; },
     setOrigin() { return this; },
     setDepth() { return this; },
+    setAlpha() { return this; },
     destroy: vi.fn(),
-  };
-  const add = vi.fn(() => stump);
+  }));
   const fell = vi.fn();
   const nodes = new Map();
   const noCast = new Set();
   const held = new Set([id]);
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b: bundle, session, nodes, noCast, held, appearing: new Set(), digs: new Map(), add: { sprite: add },
+    b: bundle, session, nodes, noCast, held, appearing: new Set(), digs: new Map(), kitBelow: new Map(), add: { sprite: add },
     paintedNodes: new Map([[id, { tile, foot: [248, 235] }]]),
-  }) as unknown as { ensurePaintedStump(s: typeof session, id: string): void; refreshNodes(): void };
+  }) as unknown as { refreshNodes(): void };
+  const offview = new PaintedOffview<ReturnType<typeof add>>();
   const saved = app.painted;
-  app.painted = { fell, trackNodeDraw: vi.fn() } as unknown as typeof app.painted;
+  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { fell, offview, nodeSkin: () => undefined });
   try {
-    state.nodes[id] = { readyAt: 1000, draws: 1 };
-    scene.ensurePaintedStump(session, id);
+    scene.refreshNodes();
+    state.nodes = { ...state.nodes, [id]: { readyAt: respawn, draws: 1 } };
+    scene.refreshNodes();
     expect(add).toHaveBeenCalledTimes(0);
     held.delete(id);
-    scene.ensurePaintedStump(session, id);
-    scene.ensurePaintedStump(session, id);
+    scene.refreshNodes();
+    scene.refreshNodes();
     expect(add).toHaveBeenCalledTimes(1);
+    const stump = add.mock.results[0]!.value;
     expect(nodes.get(id)).toBe(stump);
     expect(fell).toHaveBeenCalledWith(...tile, true);
-    session.tick = 1000;
+    session.tick = respawn;
     scene.refreshNodes();
     expect(fell).toHaveBeenLastCalledWith(...tile, false);
     expect(nodes.has(id) || noCast.has(stump)).toBe(false);
     expect(stump.destroy).toHaveBeenCalledOnce();
+    state.nodes = { ...state.nodes, [id]: { readyAt: respawn * 2, draws: 2 } };
+    scene.refreshNodes();
+    expect(add).toHaveBeenCalledTimes(2);
+    const second = add.mock.results[1]!.value;
+    expect([...(offview as unknown as { members: Map<unknown, unknown> }).members.keys()]).toEqual([second]);
+    expect(second.destroy).not.toHaveBeenCalled();
   } finally {
     app.painted = saved;
   }
+});
+
+test('felling removes just that tree’s shelter, including a seat on the next tile', () => {
+  const trunk = { i: 110, kind: 'oak', x0: 2092, y0: 243, w: 69, h: 78 };
+  const shelter = { format: 1, scene: 'valley-v1', trees: [
+    { cell: [33, 4], stand: [2123, 328], crown: [2125, 272], foot: 321, piece: 'oak #110' },
+    { cell: [34, 3], stand: [2228, 254], crown: [2236, 210], foot: 243, piece: 'oak #87' },
+  ] };
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    scene: { id: 'valley-v1', cell: 64 }, shelter, x0: 1, y0: 6,
+    paintedTrees: new Map([['33,10', { trunk, parts: [trunk], box: trunk }]]),
+    felled: new Set(), felledTrees: new Set(), fallBoxes: [], sprites: [], spriteObj: [],
+  }) as PaintedMount;
+  const changed = vi.fn();
+  const { crowns, cuttable } = mount.treeShelter(41, changed);
+  const seat = 10 * 41 + 34;
+  const neighbour = 9 * 41 + 35;
+  expect(cuttable).toEqual(new Set([seat]));
+  const standing = crowns.get(seat);
+  mount.fell(33, 10, true);
+  expect([...crowns.keys()]).toEqual([neighbour]);
+  mount.fell(33, 10, false);
+  expect(crowns.get(seat)).toBe(standing);
+  expect(changed).toHaveBeenCalledTimes(2);
 });
 
 test('the copy of a felled tree falls in the tree\'s own row, over its stump, and not before whoever stood in front of the tree', () => {

@@ -2,10 +2,10 @@
  "format": 2,
  "scene": "valley-v1",
  "from": {
-  "scene.json": "9d2d3edf488fbfcaa26ebfa4d918b43b4962fd4427d247c408af149fd35ba0b7",
-  "tiles/index.json": "74706592a9a689cfc60428fd346b1d2acde18575e2b535c1817ea9ccac4a5d1e",
+  "scene.json": "e17010189e802b26d2e65944f27f091ddc0f02714d8c39d307cfa766a9570258",
+  "tiles/index.json": "88ff87c0221aaba2611ae2b4ca52b223e1525be9a6aa4ad2925d6ac47de8c833",
   "tiles/objects-0-0.webp": "79dbc17f622e041f356177b41947ff3f2deaec30d41ddb00fe4289bc6d3e8fa6",
-  "tiles/objects-1-0.webp": "92afdfff963867bbaf954cbe5b6b13a6ed041093db20e549fd48de843e72882b",
+  "tiles/objects-1-0.webp": "e4960d27a57229dd74a26d390055289401fc08fe0200ee2de0b0d5b55c5f3645",
   "tiles/objects-0-1.webp": "3483a43427d7680063bf87277a92068bbd1a5bf26a14c503e12c8403337bf490",
   "tiles/objects-1-1.webp": "2e6419e0101c7ccf85ea9a69ef930cd46b15c8f4137f4a01fa248392d4a2d8ee"
  },
@@ -97,7 +97,7 @@
   ["oak #84",2038,125,126,102,226,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAMAHAADwDwAA+B8AAPgfAAD4HwAA+B8AAP8PAAD/AwAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
   ["house #85",808,144,86,86,229,"/v/P///3///9/3///9////f///3/f///3///9///+f9//v+f///n///5/3/+/5///+f///3/f/7/H0LAAA=="],
   ["oak #86",256,183,63,56,238,"AAwADrAP/j/+P/8//n////3/+H/4P/AfwA9AAA=="],
-  ["oak #87",2203,176,66,67,242,"MADwD/D/4P/g/8P/n/8//z/+f/z//P/z/+f/jf8BPwB8ADAAAA=="],
+  ["oak #87",2203,176,66,67,242,"AAAgD+D/4P/g/8P/j/8f/x/+f/x/8P+B/wH/AX4ABgAMAAAAAA=="],
   ["bush #88",1978,236,14,15,250,"/04="],
   ["sign #89",1251,165,55,82,246,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],
   ["rock #90",1163,225,27,23,247,"HM/v//cA"],
@@ -120,7 +120,7 @@
   ["rock #107",458,289,18,13,301,"7j8D"],
   ["rock #108",479,294,22,17,310,"jPd9Dg=="],
   ["bush #109",2092,306,7,7,312,"AA=="],
-  ["oak #110",2092,243,69,78,320,"gA/A/4D/B/8f/v/4//P/z/8////9/+//B/8f/L/z/8eXBx4CsAHAAAAeAGAA"],
+  ["oak #110",2092,243,69,78,320,"AAtAf4D/B/4f/v/4/+P/gf8//H/w/4P/B/8f/D/gHwAHAAwAMADAAAAAAAAA"],
   ["bush #111",30,311,17,13,323,"xhwB"],
   ["rock #112",690,293,48,36,328,"4AM/+Md//v///88fcAA="],
   ["oak #113",136,295,49,46,340,"4AAe4A/+4//8///7//+v/+AfcAA="],
@@ -672,6 +672,8 @@
   ["fence #659",1916,1256,47,29,1284,"wA384P8///EPj/AA"],
   ["pillar #660",174,983,30,51,1031,"Bn9/LnZ2dnYGBgYPAg=="],
   ["crate #661",110,1000,30,23,1022,"Hn/+fnwY"],
-  ["fence #662",67,987,49,41,1027,"A2AAPIA/wAfgB/gH/gAfgAMg"]
+  ["fence #662",67,987,49,41,1027,"A2AAPIA/wAfgB/gH/gAfgAMg"],
+  ["plant #663",2092,243,69,78,320,"AAAAAAAAAAAAAAAAABAATgAAA8ANAGwAAAAAAIAD8MeQBxICgAEAAAAcAGAA"],
+  ["plant #664",2203,176,66,67,242,"MADwABAAAIAAAAAAEAAgAAAAAAAAHAByAOYAjIEAOQBwADAAAA=="]
  ]
 }

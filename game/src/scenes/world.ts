@@ -100,7 +100,7 @@ import { FireCracks, type FireAir, type FireCrack } from '../fire-cracks';
 import { FIRE_SPARK_KEY, FIRE_SPARKS_FULL, FIRE_SPARKS_LITE, FireSparks, newSparkPlace, sparkPlace, type SparkFire } from '../fire-sparks';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, bodyInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
+import { perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { FLAME_LEVELS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -835,6 +835,7 @@ export class WorldScene extends Phaser.Scene {
   /** the nodes that are trees of the painting, by id: their tile, and where the drawn trunk stands. Their sprite here is the stump and the young tree, hidden while the painted one stands. */
   private readonly paintedNodes = new Map<string, { tile: readonly [number, number]; foot: readonly [number, number] }>();
   private paintedNodeState?: GameSession['state']['nodes'];
+  private paintedStumpsHeld?: Set<string>;
   private readonly treePose = { dx: 0, angle: 0 };
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -1186,7 +1187,8 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterCasters(props);
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
-    const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
+    const shelter = app.painted?.baseMode ? app.painted.treeShelter(this.b.map.width, () => this.wild?.refreshTreeShelter()) : undefined;
+    const crowns = shelter?.crowns;
     const roofs = app.painted?.baseMode ? roofTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
@@ -1195,8 +1197,13 @@ export class WorldScene extends Phaser.Scene {
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
       crowns, roofs);
-    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)),
-      (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
+    this.trees = undefined;
+    if (shelter) {
+      const treesThatFall = new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x));
+      for (const tile of shelter.cuttable) treesThatFall.add(tile);
+      this.trees = perches(shelter.crowns, treesThatFall,
+        (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
+    }
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -4253,9 +4260,20 @@ export class WorldScene extends Phaser.Scene {
   private refreshNodes(): void {
     const s = this.session;
     if (!s) return;
+    if (this.paintedStumpsHeld) {
+      for (const id of this.paintedStumpsHeld) {
+        if (this.held.has(id)) continue;
+        this.paintedStumpsHeld.delete(id);
+        this.ensurePaintedStump(s, id);
+      }
+      if (this.paintedStumpsHeld.size === 0) this.paintedStumpsHeld = undefined;
+    }
     if (this.paintedNodes?.size && this.paintedNodeState !== s.state.nodes) {
       this.paintedNodeState = s.state.nodes;
-      for (const id in s.state.nodes) this.ensurePaintedStump(s, id);
+      for (const id in s.state.nodes) {
+        if (this.held.has(id) && this.paintedNodes.has(id)) (this.paintedStumpsHeld ??= new Set()).add(id);
+        else this.ensurePaintedStump(s, id);
+      }
     }
     const hour = hourOf(this.b, s.tick);
     for (const [id, img] of this.nodes) {
@@ -4272,6 +4290,7 @@ export class WorldScene extends Phaser.Scene {
         app.painted?.fell(...own.tile, false);
         this.nodes.delete(id);
         this.noCast.delete(img);
+        app.painted?.untrackNodeDraw(img);
         img.destroy();
         continue;
       }

@@ -101,6 +101,10 @@ export class WildLife {
     return wildWorld(this.b, this.shut, this.dry?.(), this.crowns && [...this.crowns.keys()], this.roofs && [...this.roofs.keys()]);
   }
 
+  refreshTreeShelter(): void {
+    if (this.crowns) this.world.crowns = [...this.crowns.keys()];
+  }
+
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
     this.world = this.fresh();

@@ -150,7 +150,7 @@ function litAnswer(b: Bundle, s: PublicState, tick: number, st: RiddleStep): Tar
   return slot && lit(slot) ? slotTarget(b, a.slot) : [];
 }
 
-type Supply = { id: string; target: Target };
+type Supply = { id: string; x: number; y: number; sprite: string };
 const supplies = new WeakMap<Bundle, Map<string, [Supply[], Supply[], Supply[]]>>();
 
 /** Prefer the map's original sources for a quest. The added valley trees are the last available source. */
@@ -165,7 +165,7 @@ function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Tar
       if (!groups) byItem.set(r.output, (groups = [[], [], []]));
       const [ordinary, original, extra] = groups;
       const list = !r.painted ? ordinary : inst.source.startsWith('core/painted-valley-') ? extra : original;
-      list.push({ id, target: { x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) } });
+      list.push({ id, x: inst.x, y: inst.y, sprite: r.sprite });
     }
     supplies.set(b, byItem);
   }
@@ -173,7 +173,7 @@ function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Tar
   const groups = byItem.get(item);
   if (!groups) return out;
   for (const group of groups) {
-    for (const { id, target } of group) if ((s.nodes[id]?.readyAt ?? 0) <= tick) out.push({ ...target });
+    for (const { id, x, y, sprite } of group) if ((s.nodes[id]?.readyAt ?? 0) <= tick) out.push({ x, y, h: heightOf(b, sprite, 16) });
     if (out.length) break;
   }
   return out;

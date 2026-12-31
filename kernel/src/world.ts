@@ -47,8 +47,10 @@ export function slotsAt(map: MapDef, x: number, y: number): readonly Slot[] {
   if (!index) {
     index = new Map();
     for (const slot of map.slots) {
-      for (let row = slot.y; row < slot.y + slot.h; row++) {
-        for (let col = slot.x; col < slot.x + slot.w; col++) {
+      const right = Math.min(map.width, slot.x + slot.w);
+      const bottom = Math.min(map.height, slot.y + slot.h);
+      for (let row = Math.max(0, slot.y); row < bottom; row++) {
+        for (let col = Math.max(0, slot.x); col < right; col++) {
           const key = row * map.width + col;
           let list = index.get(key);
           if (!list) index.set(key, (list = []));

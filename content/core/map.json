@@ -3864,6 +3864,36 @@
             "y": 23
           }
         ]
+      },
+      {
+        "id": "core/painted-oak-0104219be53a",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 33,
+        "y": 10,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 33,
+            "y": 10
+          }
+        ]
+      },
+      {
+        "id": "core/painted-oak-df98c15e6e82",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 35,
+        "y": 9,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 35,
+            "y": 9
+          }
+        ]
       }
     ],
     "moved": {

@@ -40,7 +40,7 @@ import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
 import { FootRows, ROWS_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
+import { crownTiles, dryTiles, openWater, waterAtMuzzle, type Crown } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
@@ -1255,7 +1255,7 @@ export class PaintedMount {
   /** where each piece meets the ground, column by column (painted-heights.ts): read for the pieces that lie, so each covers her by its foot line and not by one row */
   private heights?: Heights;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
-  private pictureIds?: Pieces;
+  private readonly pictureIds?: Pieces;
   /** the pieces cut from the painting along a square side, by scene number (see-cut-side.ts) */
   private cutSides: ReadonlyMap<number, readonly CutSide[]> = new Map();
   private emitters?: Emitters;
@@ -1735,7 +1735,8 @@ export class PaintedMount {
   /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
   private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
   constructor(raw: Bundle, scene: PaintedScene, base: string, hold: Set<string>, tileMeans: [number, number, number], stage: number,
-    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
+    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles,
+    pieces?: unknown, trees?: unknown) {
     this.tiles = tiles;
     this.figZoom = presence.figZoom ?? 0;
     this.link = presence.link ?? false;
@@ -1746,6 +1747,16 @@ export class PaintedMount {
     this.circleLook = presence.circle ?? circleOf('');
     this.seeThrough = presence.seeThrough;
     this.scene = scene;
+    this.pictureIds = parsePieces(pieces, scene.id);
+    this.cutSides = cutSidesOf(this.pictureIds);
+    if (pieces && !this.pictureIds) console.warn(`painted: ${scene.id}'s pieces file was refused, no painted lamps or panes`);
+    const treesFile = parseTrees(trees, scene.id);
+    if (trees && !treesFile) console.warn(`painted: ${scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
+    this.paintedTrees = this.baseMode ? joinTrees(treesFile, this.pictureIds, scene.objects) : new Map();
+    const joined = [...this.paintedTrees.values()];
+    this.fallNeeds = new Set(joined.length ? scene.objects.filter((p) => joined.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
+    const lost = this.baseMode ? (treesFile?.trees.length ?? 0) - joined.length : 0;
+    if (lost) console.warn(`painted: ${lost} trees of ${scene.id}'s file name a piece this land has not`);
     this.tileMeans = tileMeans;
     this.waterStage = stage;
     this.base = base;
@@ -2486,14 +2497,12 @@ export class PaintedMount {
     this.notStone = notStoneOf(data, this.pictureIds, this.scene.id);
   }
 
-  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
-  setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
-    this.pictureIds = parsePieces(pieces, this.scene.id);
-    this.cutSides = cutSidesOf(this.pictureIds);
+  /** The land's emitters and openings files, once read. */
+  setEmitters(emitters: unknown, openings?: unknown): void {
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.chimneyRising = undefined;
     this.openings = parseOpenings(openings, this.scene.id);
-    if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
+    if ((emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s emitters or openings file was refused, no painted lamps or panes`);
     // the rests name pieces by id: one this land lacks, or every one with no pieces file, stands, and a fire ring so missed is not used (hearthSpot)
     const lost = lostRests(this.rests, this.pictureIds).length;
     if (lost) console.warn(`painted: ${this.scene.id}'s rests name ${lost} pieces ${this.pictureIds ? 'that this land lacks' : 'with no pieces file to find them by'}: they stand`);
@@ -2629,20 +2638,12 @@ export class PaintedMount {
     this.standingStale = true;
   }
 
-  /** Which pieces of the painting are the tree of which node, by the node's tile (painted-fall.ts); a land without the file, or shown elsewhere than at its own place, has none. */
-  setTrees(raw: unknown): void {
-    const treesFile = parseTrees(raw, this.scene.id);
-    if (raw && !treesFile) console.warn(`painted: ${this.scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
-    this.paintedTrees = this.baseMode ? joinTrees(treesFile, this.pictureIds, this.scene.objects) : new Map();
-    const all = [...this.paintedTrees.values()];
-    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
-    const lost = this.baseMode ? (treesFile?.trees.length ?? 0) - this.paintedTrees.size : 0;
-    if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file name a piece this land has not`);
-  }
-  private paintedTrees: ReadonlyMap<string, PaintedTree<PaintedObject>> = new Map();
+  /** Tree joins are fixed at mount construction, so a fallen tree keeps the same parts until it regrows. */
+  private readonly paintedTrees: ReadonlyMap<string, PaintedTree<PaintedObject>>;
   /** the pieces of the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
   private readonly felled = new Set<number>();
   private readonly felledTrees = new Set<PaintedTree<PaintedObject>>();
+  private shelterStanding?: (piece: number, standing: boolean) => void;
   private fallBoxes: PaintedFallBox[] = [];
   /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
   private coverWhole?: CoverMasks;
@@ -2651,7 +2652,7 @@ export class PaintedMount {
   /** a felled tree is still in the forest floor's masks, because a crown near it has not been read yet: they are worked out again when one of `fallNeeds` arrives */
   private fallWaits = false;
   /** the trees that can fall and every crown their part of the forest floor is worked out from, by object number; their alpha is kept when their unit goes */
-  private fallNeeds: ReadonlySet<number> = new Set();
+  private readonly fallNeeds: ReadonlySet<number>;
   private readonly fallAlpha = new Map<number, Uint8Array>();
   private fallCoverJob?: Generator<void, CoverMasks, void>;
 
@@ -2665,6 +2666,29 @@ export class PaintedMount {
   treeHeight(tx: number, ty: number): number | undefined {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
     return tree && tree.box.h / ART;
+  }
+
+  /** Shelter follows the drawn piece, even when the seat is on a tile beside the trunk. */
+  treeShelter(width: number, onChange: () => void): { crowns: Map<number, Crown>; cuttable: Set<number> } {
+    const links = new Map<number, number>();
+    const numbers = new Set([...this.paintedTrees.values()].flatMap((tree) => tree.parts.map((part) => part.i)));
+    const crowns = crownTiles(this.shelter, this.scene.id, this.scene.cell, this.x0, this.y0, width, (piece, tile) => {
+      const number = Number(piece?.split('#')[1]);
+      if (numbers.has(number)) links.set(tile, number);
+    });
+    const seats = [...links].map(([tile, number]) => ({ tile, number, crown: crowns.get(tile)! }));
+    for (const { tile, number } of seats) if (this.felled.has(number)) crowns.delete(tile);
+    this.shelterStanding = (piece, standing) => {
+      let changed = false;
+      for (const { tile, number, crown } of seats) {
+        if (number !== piece) continue;
+        if (standing) crowns.set(tile, crown);
+        else crowns.delete(tile);
+        changed = true;
+      }
+      if (changed) onChange();
+    };
+    return { crowns, cuttable: new Set(links.keys()) };
   }
 
   /** The pieces under axe blows move together about the drawn foot. */
@@ -2694,6 +2718,7 @@ export class PaintedMount {
     for (const o of tree.parts) {
       if (down) this.felled.add(o.i);
       else this.felled.delete(o.i);
+      this.shelterStanding?.(o.i, !down);
       const spr = this.sprites[this.spriteObj.indexOf(o)];
       if (spr) {
         const a = this.isCleared(o.i) ? 0 : 1;
@@ -4763,6 +4788,10 @@ export class PaintedMount {
     // A work blow can translate the trunk two pixels and turn it three degrees.
     const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
     this.offview?.addDraw(node, swing);
+  }
+
+  untrackNodeDraw(node: Phaser.GameObjects.Sprite): void {
+    this.offview?.remove(node);
   }
 
   /**
@@ -8186,15 +8215,14 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
-  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
+  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
   mount.setHeights(await heights);
   mount.setBlocks(await blocks);
-  mount.setEmitters(await pieces, await emitters, await openings);
-  mount.setTrees(await trees);
+  mount.setEmitters(await emitters, await openings);
   mount.setNotStone(await notStone);
   mount.setStand(await stand);
   mount.setGround(await ground);
