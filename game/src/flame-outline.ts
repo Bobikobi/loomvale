@@ -1,5 +1,5 @@
+import { CAMPFIRE_SPLIT, charCampfireLogs, EFFECTS } from './effects';
 import { flameTall, flameWide } from './fire-strength';
-import { CAMPFIRE_SPLIT, EFFECTS } from './effects';
 import { FLAME_LIFE_LOOK } from './flame-life';
 
 /**
@@ -78,6 +78,10 @@ export interface FlameWood {
   /** the first and the last column whose wood lies near enough under the field's foot to burn; the whole frame where a drawing has no wood, so its flame still burns on the field's own foot */
   from: number;
   to: number;
+  /** the same wood when it is burnt out, as the logs lie on after the fire */
+  burnt: Uint32Array;
+  /** for every pixel when it chars, 0 first to 1 last: from under the flame outward along the logs, in ragged patches */
+  chars: Float32Array;
 }
 
 /** Reads the wood off the drawings (one frame's RGBA each). A pixel is wood where at least half of them are, so a spark drawn before a log is no hole in it. */
@@ -113,8 +117,14 @@ export function flameWood(frames: readonly Uint8ClampedArray[]): FlameWood {
       else if (x > first && x < last && (solid[(y - 1) * sheetWidth + x] || solid[(y - 2) * sheetWidth + x])) gaps[y * sheetWidth + x] = 1;
     }
   }
+  const cold = frames[0]!.slice();
+  charCampfireLogs(cold);
+  const chars = new Float32Array(over.length);
+  for (let y = 0; y < sheetHeight; y++) for (let x = 0; x < sheetWidth; x++) {
+    chars[y * sheetWidth + x] = clamp(0.75 * Math.abs(x + 0.5 - sheetCentre) / sheetCentre + 0.55 * (grain(77, x / 3.2, y / 2.6) - 0.35));
+  }
   const burning = Array.from(crest.keys()).filter((x) => burns(crest[x]!));
-  return { drawings, over, crest, gaps, from: burning[0] ?? 0, to: burning.at(-1) ?? sheetWidth - 1 };
+  return { drawings, over, crest, gaps, from: burning[0] ?? 0, to: burning.at(-1) ?? sheetWidth - 1, burnt: new Uint32Array(cold.buffer), chars };
 }
 
 export interface FlameAir {
@@ -125,8 +135,8 @@ export interface FlameAir {
   flare: number;
   strength: number;
   wild: number;
-  /** 0 on its wood; over 0 it burns on the bare ash, redder */
-  cold: number;
+  /** how much of its wood is charred, 0 fresh to 1 the burnt logs it leaves: its last flames stand apart, and redder */
+  burnt: number;
 }
 
 /** One picture per visible fire. Its clock is independent of the render frame rate. */
@@ -136,7 +146,6 @@ export class FlameOutline {
   /** by the height over the foot: the middle line, half the width, and how much the noise eats at the middle */
   private readonly middle = new Float32Array(height);
   private readonly half = new Float32Array(height);
-  private readonly feet = new Int16Array(width);
   /** the row of every column's top, `height` where nothing is lit */
   private readonly tops = new Int16Array(width);
   private beat = -Infinity;
@@ -175,7 +184,7 @@ export class FlameOutline {
   }
 
   draw(time: number, air: FlameAir, wood: FlameWood, drawing: number): void {
-    const { seed, pixels, middle, half, feet } = this;
+    const { seed, pixels, middle, half } = this;
     const t = (time / 1000) * FLAME_LIFE_LOOK.pace;
     const gap = Math.max(0, time - this.lastTime);
     this.lastTime = time;
@@ -188,13 +197,14 @@ export class FlameOutline {
     this.carried += CLIMB * 0.5 * wind * FLAME_LIFE_LOOK.pace * Math.min(gap, 250) / 1000;
     const climb = t * CLIMB + this.carried;
 
-    const cold = air.cold > 0;
-    const low = Math.max(air.cold, clamp((0.6 - air.strength) / 0.3));
+    const low = Math.max(clamp((air.burnt - 0.08) / 0.6), clamp((0.6 - air.strength) / 0.3));
     const beat = grain(seed + 9, t * 2, 0);
-    const size = Math.max(0.12 * clamp(air.strength * 20), flameTall(air.strength));
-    const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * clamp(air.strength * 20));
-    const wide = (13.2 * flameWide(air.strength) + 7 * low) * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
-    const top = Math.min(foot, Math.ceil(tall * 1.5));
+    // the last of it draws in from its edges as it sinks
+    const alive = clamp(air.strength * 20);
+    const size = Math.max(0.12 * alive, flameTall(air.strength));
+    const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * alive);
+    const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
+    const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
     const lean = Math.sign(gust) * LEAN * Math.pow(wind, LEAN_POWER);
     for (let up = 0; up <= top; up++) {
       const v = up / tall;
@@ -203,14 +213,9 @@ export class FlameOutline {
       const shoulder = v < 0.12 ? 0.86 + 0.14 * Math.sin((v / 0.12) * Math.PI / 2) : 1;
       half[up] = wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001;
     }
-    for (let x = 0; x < width; x++) {
-      const side = x + 0.5 - centre;
-      // on the bare ash each little flame has its own foot among the burnt wood, higher to the sides as the ash's far rim is
-      feet[x] = cold ? logRow - 1 - Math.floor(Math.abs(side) * 0.16 + 3 * grain(seed + 12, side / 7, 0)) : foot;
-    }
-    const smokeAt = Math.min(top, Math.round(0.42 * tall));
+    const smokeAt = Math.min(Math.max(0, top), Math.round(0.42 * tall));
     this.smokeX = middle[smokeAt]! - centre;
-    this.smokeUp = Math.max(1, smokeAt - (cold ? 0 : foot - logRow));
+    this.smokeUp = Math.max(1, smokeAt - (foot - logRow));
 
     pixels.fill(0);
     // a hot fire is paler, a cool one redder: by where the sheet's colours change, never by another colour
@@ -220,10 +225,9 @@ export class FlameOutline {
     const tongue = 3.7 * (1 + 0.45 * wind);
     const eaten = 1 + 0.3 * wind + 0.12 * wet;
     for (let x = 0; x < width; x++) {
-      const base = feet[x]!;
       const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
       // past the ends of the wood it hangs in the air: its underside slopes up from there
-      const aside = cold ? 0 : Math.max(0, LEFT + wood.from - x, x - LEFT - wood.to);
+      const aside = Math.max(0, LEFT + wood.from - x, x - LEFT - wood.to);
       for (let up = Math.ceil(aside * 1.7); up <= top; up++) {
         const off = x - middle[up]!;
         const r = Math.abs(off) / half[up]!;
@@ -233,7 +237,7 @@ export class FlameOutline {
         const v = up / tall / reach;
         const d = 1 - r * Math.sqrt(r);
         const rough = Math.min(1.9, 0.2 + 1.55 * v + 0.6 * v * r) * eaten;
-        const body = 0.98 * d + 0.55 * (1 - v) - 0.22 - 3.2 * Math.max(0, v - 1) - gate * (cold ? 1 : 0.35 + 0.65 * Math.min(1, v * 2));
+        const body = 0.98 * d + 0.55 * (1 - v) - 0.22 - 3.2 * Math.max(0, v - 1) - gate * (0.35 + 0.65 * Math.min(1, v * 2));
         // where even the noise's least bite leaves nothing
         if (body + rough * 0.171 <= 0) continue;
         const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
@@ -242,27 +246,28 @@ export class FlameOutline {
         const heat = body - rough * (0.74 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.26 * fine - 0.12) * 1.42;
         if (heat <= 0) continue;
         const high = up / 27;
-        pixels[(base - up) * width + x] = heat > 0.97 + 0.45 * high + cool ? PALE : heat > 0.62 + 0.22 * high + cool ? GOLD : heat > 0.21 + 0.5 * cool ? ORANGE : heat > 0.06 ? RED : RIM;
+        pixels[(foot - up) * width + x] = heat > 0.97 + 0.45 * high + cool ? PALE : heat > 0.62 + 0.22 * high + cool ? GOLD : heat > 0.21 + 0.5 * cool ? ORANGE : heat > 0.06 ? RED : RIM;
       }
     }
     // each mends what the other left: they only ever take pixels away, and two rounds nearly always settle it
     for (let round = 0; round < 8; round++) {
-      const trimmed = !cold && this.trim();
+      const trimmed = this.trim();
       const sloped = this.breakShoulders();
       if (!this.breakLevels() && !sloped && (round > 0 || !trimmed)) break;
     }
     this.readShape();
-    if (cold) return;
-    this.layWood(wood, wood.drawings[drawing % wood.drawings.length]!, t, air.strength, low);
+    this.layWood(wood, wood.drawings[drawing % wood.drawings.length]!, t, air.strength, low, air.burnt);
   }
 
   /**
    * The wood, and the flame's foot on it: over every column the flame goes down to the wood that is drawn there, dimmer at its root, and its tongues first show at heights of their own, some over the log and
-   * some down its face. The gaps between the logs glow.
+   * some down its face. The gaps between the logs glow, and the wood chars from under the flame outward, with a glowing edge while it burns.
    */
-  private layWood({ over, crest, gaps }: FlameWood, drawn: Uint32Array, t: number, strength: number, low: number): void {
+  private layWood({ over, crest, gaps, burnt, chars }: FlameWood, drawn: Uint32Array, t: number, strength: number, low: number, charred: number): void {
     const { pixels, seed } = this;
     const hot = clamp(strength);
+    // the coals go on a little after the last flame, and dim to nothing
+    const spent = clamp((charred - 0.9) / 0.1);
     for (let x = 0; x < sheetWidth; x++) {
       const line = crest[x]!;
       if (line === sheetHeight) continue;
@@ -272,17 +277,28 @@ export class FlameOutline {
       for (let y = CAMPFIRE_SPLIT.row; y < sheetHeight; y++) {
         const from = y * sheetWidth + x;
         if (y >= line) {
-          pixels[at(y)] = drawn[from]!;
-          if (gaps[from]) {
-            const glow = grain(seed + 14, x / 2.4, y / 1.8 + t * 1.3) + 0.35 * (hot - 1) - (gaps[from] === 1 ? 0.42 : 0);
-            pixels[at(y)] = glow > 0.72 ? GOLD : glow > 0.4 ? ORANGE : glow > 0.2 ? RED : glow > 0.1 ? RIM : 0;
+          const since = charred - chars[from]!;
+          const coal = since > 0 || spent === 1;
+          let texel = coal ? burnt[from]! : drawn[from]!;
+          // where the wood fell in, the flame behind it shows
+          if (coal && y < WOOD_ROW && above && texel >>> 24 < 255) texel = above;
+          // coals in the burnt wood, breathing slowly, most of them where it burnt longest
+          else if (coal && texel >>> 24 === 255) {
+            const ember = grain(seed + 16, x / 2.6, y / 1.7 + t * 0.22) - 0.5 - 0.3 * chars[from]! - 0.4 * spent;
+            if (ember > 0) texel = ember > 0.18 ? ORANGE : ember > 0.05 ? RED : RIM;
           }
+          if (gaps[from]) {
+            const glow = grain(seed + 14, x / 2.4, y / 1.8 + t * 1.3) + 0.35 * (hot - 1) - (gaps[from] === 1 ? 0.42 : 0) - 0.7 * spent;
+            texel = glow > 0.72 ? GOLD : glow > 0.4 ? ORANGE : glow > 0.2 ? RED : glow > 0.1 ? RIM : coal ? texel : 0;
+          } else if (coal && since < 0.035 && spent === 0 && drawn[from]) texel = RED;
+          pixels[at(y)] = texel;
         } else if (y >= WOOD_ROW) pixels[at(y)] = above;
 
       }
       if (!above) {
-        // no flame here: the wood's own edge is still alight where the drawings burn
-        if (burns(line) && over[(line - 1) * sheetWidth + x] && line > CAMPFIRE_SPLIT.row) pixels[at(line - 1)] = grain(seed + 14, x / 2.4, t) < 0.35 + 0.4 * hot ? RED : RIM;
+        // no flame here: the wood's own edge is still alight where the drawings burn, unless it fell in
+        const edge = line * sheetWidth + x;
+        if (!(charred > chars[edge]! && burnt[edge]! >>> 24 < 255) && burns(line) && over[(line - 1) * sheetWidth + x] && line > CAMPFIRE_SPLIT.row && spent <= grain(seed + 15, x / 2.4, 0) * 0.9) pixels[at(line - 1)] = grain(seed + 14, x / 2.4, t) < 0.35 + 0.4 * hot ? RED : RIM;
         continue;
       }
       const root = (grain(seed + 13, x / 2.3, t * 0.8) - 0.5) * 2.6 * (1 - 0.5 * low);
@@ -301,6 +317,11 @@ export class FlameOutline {
           pixels[at(line + k)] = k === down - 1 ? RED : above === PALE && k < down - 2 ? GOLD : ORANGE;
         }
       }
+    }
+    // what fell in lies over the crest and beside the logs too
+    if (charred > 0) for (let y = CAMPFIRE_SPLIT.row; y < sheetHeight; y++) for (let x = 0; x < sheetWidth; x++) {
+      const from = y * sheetWidth + x, to = (y + TOP) * width + x + LEFT;
+      if (y < crest[x]! && !pixels[to] && charred > chars[from]!) pixels[to] = burnt[from]!;
     }
   }
 

@@ -14,7 +14,7 @@ const [sheetWidth, sheetHeight] = def.frame;
 const { width, height, centre, left, top, woodRow, split: { row: logs } } = LIVE_FLAME;
 const stills = flameStills, wood = sheetWood;
 const seed = 329;
-const still = { wind: 0, rain: 0, flare: 0, strength: 1, cold: 0 };
+const still = { wind: 0, rain: 0, flare: 0, strength: 1, burnt: 0 };
 type Weather = Partial<typeof still>;
 interface Step { pixels: Uint8ClampedArray; drawing: number; time: number }
 

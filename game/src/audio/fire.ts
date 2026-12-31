@@ -186,7 +186,7 @@ export class FireSound {
       this.silence();
       this.id = id;
     }
-    if (level <= 0 || air.stage === 'out' || air.strength <= 0 || this.context.state !== 'running' || globalThis.document?.hidden) {
+    if (level <= 0 || air.level === 0 || air.strength <= 0 || this.context.state !== 'running' || globalThis.document?.hidden) {
       this.silence();
       return;
     }
