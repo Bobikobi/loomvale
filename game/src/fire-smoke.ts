@@ -246,7 +246,7 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
 }
 
 /** What the puffs laid over each other may hide at most, as an optical depth: hardly more than half of the ground. */
-const STACK_DRY = 1, STACK_RAIN = 0.76;
+const STACK_DRY = 0.95, STACK_RAIN = 0.69;
 
 /** Puffs that lie over each other share one depth, so a crowd of them stays smoke and never closes to a wall. */
 function thinStack(smoke: FireSmoke): void {

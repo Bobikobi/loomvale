@@ -41,7 +41,7 @@ export interface BoxUniforms {
   uRect: readonly number[];
   /** the box's top left on the target; 1 when there is a box (0: only black under her shadow); the box's side */
   uBox: readonly number[];
-  /** the box's top left on the land; 1 when the pieces take the light by their facing */
+  /** the box's top left on the land; 1 when the pieces take the light by their facing; how far aside the pool's stamp is laid (BoxInputs.off) */
   uLandAt: readonly number[];
   /** 1 when her shadow is laid; its rectangle's width and height; which layer is this light's share (0: none) */
   uHerAt: readonly number[];
@@ -91,7 +91,8 @@ void main() {
   if (uBox.z == 0) { oColour = none; return; }
   ivec2 b = p - uBox.xy;
   int i = b.y * uBox.w + b.x;
-  int code = byteAt(uStamp, i);
+  int sx = b.x - uLandAt.w;
+  int code = sx < 0 || sx >= uBox.w ? 0 : byteAt(uStamp, b.y * uBox.w + sx);
   if (code == 0) { oColour = none; return; }
   int row = 1;
   if (uLandAt.z == 1) {
@@ -140,7 +141,8 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
   const bx = x - u.uBox[0]!;
   const by = y - u.uBox[1]!;
   const i = by * u.uBox[3]! + bx;
-  const code = byteAt(stamp, i);
+  const sx = bx - u.uLandAt[3]!;
+  const code = sx < 0 || sx >= u.uBox[3]! ? 0 : byteAt(stamp, by * u.uBox[3]! + sx);
   if (!code) return none;
   let row = 1;
   if (u.uLandAt[2]) {
@@ -305,6 +307,7 @@ export interface BoxCard<T> {
   shareRows?: Rows;
   hasShare: boolean;
   stamp?: Uint8Array;
+  off?: number;
   st?: Standing;
   /** the land under the box as it was filled, its own copy from (x0, y0): the game writes a field's planes again two fields later, and a steady lamp's box is not filled again then */
   held?: Standing;
@@ -482,13 +485,13 @@ export class BoxGl<T, Target> {
       uRect: rect,
       uBox: [box[0], box[1], c ? 1 : 0, this.size],
       // a picture of the box's own starts at its corner; the pattern's place on the land (the corner's last two bits) is kept
-      uLandAt: c?.differs ? [c.x0 & 3, c.y0 & 3, 1, 0] : [c?.x0 ?? 0, c?.y0 ?? 0, c?.st ? 1 : 0, 0],
+      uLandAt: c?.differs ? [c.x0 & 3, c.y0 & 3, 1, c.off ?? 0] : [c?.x0 ?? 0, c?.y0 ?? 0, c?.st ? 1 : 0, c?.off ?? 0],
       uHerAt: her,
     };
   }
 
   /** Fills a box's own target (its side the box's) from what `boxTexel` reads. `share` the pieces' shadows' shares and the rows they may lie in. False when nothing was drawn (the context is lost). */
-  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'lut' | 'water' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
+  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'off' | 'lut' | 'water' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
     if (!this.d.ready()) return false;
     this.common();
     const size = this.size;
@@ -511,6 +514,7 @@ export class BoxGl<T, Target> {
       c.shareRows = now;
     }
     c.stamp = p.stamp;
+    c.off = p.off ?? 0;
     c.st = p.st;
     c.x0 = p.x0;
     c.y0 = p.y0;

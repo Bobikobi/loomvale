@@ -61,8 +61,10 @@ export interface PoolLight {
   seed?: number;
   /** the step its flame stands at now, when the flame is a living one that is drawn (flame-life.ts): the light then rises and falls with what is seen, and not by a wander of its own */
   level?: number;
-  /** Fuel strength on the same beat as level, as a signed step around one log. */
-  wood?: number;
+  /** a living flame's own strength now, over its share (flame-life.ts burn): the pool alone takes it, with a step of the flame. No still piece is lit again for it and no shadow is cast again */
+  gain?: number;
+  /** how far the flame's lean lays the pool aside, whole art px along x (BoxInputs.off): the light itself stays where it is, and so do the shadows */
+  lean?: number;
   /** the one she holds: it lights her and her ground and what stands there, and of her own only the torch casts a shadow (her-shadow.ts) */
   held?: boolean;
   /** a held light's flame and her sole (light.ts heldLight) */
@@ -727,11 +729,11 @@ export class PaintedPool {
   }
 
   /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
-  private fill(b: Box, R: number, lut: Uint8Array, water: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
+  private fill(b: Box, R: number, lut: Uint8Array, water: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false, off = 0): void {
     const size = this.size;
     const [ux, uy] = towardOf(size);
     const c = size / 2;
-    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, water, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
+    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), off, lut, water, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
     if (b.card) {
       // given up in this very drawing: the next one starts over on the processor (freshCard)
       if (this.boxGlOff || !this.boxGl) return;
@@ -834,11 +836,11 @@ export class PaintedPool {
         b.shareBox = layShare(sh, size, artX - size / 2, artY - size / 2, own.map((e) => e.sh));
       }
     }
-    const shown = lightBoxKey(l.kind, R, gain, artX, artY, standing !== undefined, shareKey);
+    const shown = lightBoxKey(l.kind, R, gain, artX, artY, standing !== undefined, shareKey, l.lean);
     if (shown !== b.shown) {
       b.shown = shown;
       // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
-      this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base, noonBound(l.kind) ? noon : undefined)), standing, artX, artY, l.brief);
+      this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base, noonBound(l.kind) ? noon : undefined)), standing, artX, artY, l.brief, l.lean);
       const c = this.size / 2;
       const st = standing?.data;
       if (st && !b.card && (b.land?.st !== st || b.land.x !== artX || b.land.y !== artY)) b.under = holdLand(b.under, st, artX - c, artY - c, this.size);
@@ -900,7 +902,7 @@ export class PaintedPool {
     const keys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
     const slots = casters.length ? casterSlots(keys, this.casterSlot) : [];
     const pl = this.pieceLights(lights);
-    const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0, l.wood));
+    const rows = lights.map((l) => lightNow(PAINTED_LIGHTS[l.kind], 0));
     const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: rows[k]!.radius, held: false, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
     const shades: { li: number; key: string; sh: HerShade }[] = [];
     for (const [i, cs] of casters.entries()) {
@@ -967,14 +969,15 @@ export class PaintedPool {
       const l = lights[k]!;
       const row = PAINTED_LIGHTS[l.kind];
       const level = l.level ?? flameLevel(row, world.clock, l.seed ?? k);
-      const now = lightNow(row, level, l.wood, l.weatherReach);
+      const now = lightNow(row, level, l.weatherReach);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(Math.round(now.radius));
       const lamp = lampOf(l.kind, l.held);
-      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength * (l.weatherGain ?? 1), lamp, noonBound(l.kind) ? world.noon : undefined));
+      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength * (l.gain ?? 1) * (l.weatherGain ?? 1), lamp, noonBound(l.kind) ? world.noon : undefined));
       if (l.brief) continue;
       const most = Math.max(...lamp);
       this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
+      // without a flame's own gain: her shadow is cast from these, and a step of the flame casts none again
       this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1) * (l.weatherGain ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
@@ -997,7 +1000,7 @@ export class PaintedPool {
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey}${lasting.some((l) => l.lean) ? `;o${lasting.map((l) => l.lean ?? 0).join(',')}` : ''};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
     // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into
@@ -1432,7 +1435,7 @@ export class PaintedPool {
     const out = this.steadySuns;
     out.length = 0;
     for (const l of lights) {
-      const now = lightNow(PAINTED_LIGHTS[l.kind], 0, l.wood);
+      const now = lightNow(PAINTED_LIGHTS[l.kind], 0);
       out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, hand: l.hand, kind: l.kind, ...(l.high === undefined ? {} : { high: l.high }) });
     }
     return out;

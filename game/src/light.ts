@@ -384,23 +384,23 @@ export function flameLevel(row: PaintedLightRow, ms: number, seed: number = 0): 
 }
 
 /** A light's radius (art px) and strength (a share of the lamp's colour at the night's full depth) at a flame level: the table's reach and strength, moved together by the flicker. */
-export function lightNow(row: PaintedLightRow, level: number, wood = 0, weatherReach = 0): { radius: number; strength: number } {
+export function lightNow(row: PaintedLightRow, level: number, weatherReach = 0): { radius: number; strength: number } {
   const q = level / FLAME_LEVELS;
   const reach = poolRadiusArt() * row.reach;
-  const radius = Math.round(reach * (1 + row.flicker.radius * q) * (1 + 0.35 * wood));
+  const radius = Math.round(reach * (1 + row.flicker.radius * q));
   let shorter = radius;
   // Use the torch's existing stamps and stay within 5% after rounding.
   for (let i = 1; i <= weatherReach && level - i >= -FLAME_LEVELS; i++) {
     const trim = (level - i) / FLAME_LEVELS;
-    const candidate = Math.round(reach * (1 + row.flicker.radius * trim) * (1 + 0.35 * wood));
+    const candidate = Math.round(reach * (1 + row.flicker.radius * trim));
     if (candidate >= radius * 0.95) shorter = candidate;
   }
-  return { radius: shorter, strength: row.strength * (1 + row.flicker.strength * q) * (1 + 0.55 * wood) };
+  return { radius: shorter, strength: row.strength * (1 + row.flicker.strength * q) };
 }
 
 /** A pool box's fill key, including its position where it lights standing pieces. */
-export function lightBoxKey(kind: PaintedLightKind, radius: number, gain: readonly number[], x: number, y: number, standing: boolean, share: string): string {
-  return `${kind},${radius},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${x},${y}` : 0};${share}`;
+export function lightBoxKey(kind: PaintedLightKind, radius: number, gain: readonly number[], x: number, y: number, standing: boolean, share: string, lean = 0): string {
+  return `${kind},${radius},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${x},${y}` : 0},${lean};${share}`;
 }
 
 /** The square the pool's hole takes, edge included. */

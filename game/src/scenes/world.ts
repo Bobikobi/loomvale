@@ -187,7 +187,7 @@ import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldCloud, heldWeather, rainAnswer } from '../air';
 import { flashOnTint } from '../lightning';
 import type { Fall } from '../wet-core';
-import { DayAir, type UnderSky } from '../day-air';
+import { DayAir, sleptWeather, type UnderSky } from '../day-air';
 import { eveningShows } from '../evening';
 import { isOvercast } from '../painted-sun';
 import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
@@ -4667,8 +4667,8 @@ export class WorldScene extends Phaser.Scene {
     source.cap = RICH.motionFull ? FIRE_SPARKS_FULL : FIRE_SPARKS_LITE;
     if (picture) {
       source.tear = wild.tear;
-      source.tipX = pv.x + (picture.outline.tearX - LIVE_FLAME.centre) * pv.scaleX;
-      source.tipY = pv.y + (picture.outline.tearY - LIVE_FLAME.split.row) * pv.scaleY;
+      source.tipX = pv.x + picture.outline.seenX * pv.scaleX;
+      source.tipY = pv.y - picture.outline.seenTall * pv.scaleY;
     }
     wild.sparks.step(time, source);
     const pixel = 1 / this.cameras.main.zoom;
@@ -4685,7 +4685,8 @@ export class WorldScene extends Phaser.Scene {
       }
       sparkPlace(this.sparkAt, p, time, app.painted ? this.sparkWind : undefined);
       const { x, y, alpha, tint } = this.sparkAt;
-      img.setPosition(x, y).setDisplaySize(pixel * p.px, pixel * p.px).setTint(tint).setAlpha(alpha)
+      const size = p.up ? pv.scaleX : pixel * p.px;
+      img.setPosition(x, y).setDisplaySize(size, size).setTint(tint).setAlpha(alpha)
         .setDepth(this.night > 0.15 ? this.fireNightDepth() + 0.9 : f.baseDepth + 0.02).setVisible(true);
     }
     for (let i = source.cap; i < wild.images.length; i++) wild.images[i]?.setVisible(false);
@@ -6182,6 +6183,16 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  sleptOutside(s: GameSession, from: number, until: number, before = s.sky()) {
+    const air = new DayAir(this.b);
+    const length = this.b.params.day_length_ms;
+    const read = (tick: number) => air.read({ tick, pos: s.pos, state: s.state, sky: () => Math.floor(tick / length) === Math.floor(from / length) ? before : s.sky() }, this.skyForce, this.cloudForce, this.gloomForce);
+    const weather = sleptWeather(air, from, until, seedOf(this.b.map.id), read);
+    const { rain: dawnRain, cloud, hush } = read(until);
+    const dawn = natureAt(this.b, until, this.body.x / ART_PX, this.body.y / ART_PX, cloud, app.painted?.houseDawn(), Infinity, this.trees);
+    return { ...weather, dawn: { ...dawn, hush }, dawnRain };
+  }
+
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
@@ -6883,6 +6894,16 @@ export class WorldScene extends Phaser.Scene {
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
 
   /**
+   * What a drawn flame gives its pool: its flicker, its lean, and its own strength in place of its stage's (`glow`), which steps with the wood and knows neither the rain nor a fed log.
+   * The stage's share stays the light's own for what must not be lit again with every step: the still pieces and the shadows.
+   * Under the embers' glow, the least a burning fire has, the share alone counts: a fire going out fades to nothing.
+   */
+  private flameLight(f: LoopFlame | undefined, glow: number = FIRE_STAGE_LOOK.full.glow): Pick<PoolLight, 'level' | 'gain' | 'lean'> {
+    if (!f?.life) return {};
+    return { level: f.life.level, gain: f.wild ? (f.life.burn * FIRE_STAGE_LOOK.full.glow) / Math.max(glow, FIRE_STAGE_LOOK.embers.glow) : 1, lean: f.wild ? f.life.lean : 0 };
+  }
+
+  /**
    * The fires that light a painted land's pool now: a camp's built fire, and every fire on the map or of her own that burns, dimmed with its
    * last wood (FIRE_STAGE_LOOK's glow, rising with a higher stage). Their light stands on the hearth, where the fire's pool stood in the light layer.
    */
@@ -6894,14 +6915,13 @@ export class WorldScene extends Phaser.Scene {
     for (const f of this.fires.values()) {
       if (!f.pvOn && (!f.spr.visible || f.stage === 'out')) continue;
       const share = (f.stageRise.shown.glow / FIRE_STAGE_LOOK.full.glow) * hours;
-      const wood = (f.life?.fuelLevel ?? 0) / FLAME_LEVELS;
-      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share, wood, level: f.pvOn ? f.life?.level : undefined });
+      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share, ...this.flameLight(f.pvOn ? f : undefined, f.stageRise.shown.glow) });
     }
     for (const [id, spr] of this.campArt) {
       if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !shownOf(s).player.camp.includes(id)) continue;
       const rise = this.campRises.get(id);
       const share = (rise ? rise.shown.glow / FIRE_STAGE_LOOK.full.glow : 1) * hours;
-      if (share > 0) out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share, level: this.ringFires.get(id)?.life?.level });
+      if (share > 0) out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share, ...this.flameLight(this.ringFires.get(id), rise?.shown.glow) });
     }
     return out;
   }
