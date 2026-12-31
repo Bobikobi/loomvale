@@ -288,8 +288,9 @@ export class NaturePlayer {
     void this.thunderTakes.farRoll(strike, destination, signal);
   }
 
+  /** The bird that wakes a sleeper: the first of the morning's own, a little before the sun as first birds are, so a sleep that ends in the last dark still ends by it. */
   morningBird(frame: NatureFrame, rain: number) {
-    const bird = birdSchedule(frame.minute, frame.sunrise, rain);
+    const bird = birdSchedule(Math.max(frame.minute, frame.sunrise), frame.sunrise, rain);
     if (!bird.share || new NightHush().look(frame, rain).birds) return;
     const singers = new Singers(SONGBIRDS, seeded(frame.seed ^ frame.tick), ({ area }) => birdsOf(area).length > 0);
     const first = singers.look({ ...frame, ...bird, row: rowInto('songbird', true), seconds: bird.gap[0], first: true })[0];

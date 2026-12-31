@@ -233,7 +233,8 @@ test('the first recorded morning bird follows the sunrise and rain schedule', ()
   };
   expect(player.morningBird(dawn, 0)).toBeDefined();
   expect(voice).toHaveBeenCalledTimes(1);
-  expect(player.morningBird({ ...dawn, sunrise: 330 }, 0)).toBeUndefined();
+  expect(player.morningBird({ ...dawn, minute: dawn.sunrise - 90 }, 0)).toBeDefined();
+  expect(player.morningBird({ ...dawn, minute: 1230 }, 0)).toBeUndefined();
   expect(player.morningBird(dawn, 1)).toBeUndefined();
-  expect(voice).toHaveBeenCalledTimes(1);
+  expect(voice).toHaveBeenCalledTimes(2);
 });
