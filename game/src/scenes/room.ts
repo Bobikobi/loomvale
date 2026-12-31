@@ -178,7 +178,7 @@ export class RoomScene extends Phaser.Scene {
   /** the pieces the player can face, by tile "x,y": the desk to search, the map to read, the counter to talk across */
   private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
-  /** the character in their own home at night (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
+  /** the character in their own home (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
   private host: Phaser.GameObjects.Sprite | undefined;
   private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined; thunderAt?: number; window?: { dx: number; dy: number } } | undefined;
   private readonly rings = new TargetRings(this);
@@ -283,7 +283,7 @@ export class RoomScene extends Phaser.Scene {
         if (this.cellar) this.furnishCellar();
         else this.furnishHome();
       }
-      // whose house it is, painted or not: at home at night, else not in the room at all. Asked once: nobody comes or goes in front of her
+      // whose house it is, painted or not: at home by their hours or for shelter. Asked once: nobody comes or goes in front of her
       if (!this.cellar && this.world.settleHome(this.npcId)) this.seatHost();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;

@@ -1,16 +1,14 @@
 /**
- * Where a character with a house is now (public #1521): at home in their hours (20:00 to 05:00 unless the home names its own) while their door opens to this player, at their place in the open the
- * rest of the time.
- *
- * `homeNow` is the one place that decides it, for everyone, by one condition: the home's `hours`, and its own `when` (Maru's: the player holds his key). Before the key is found he has no way in, so he
- * stays outside all night; a player who drops the key finds him outside again. So nobody is ever shut out from him: whoever cannot walk in finds him at his place.
+ * A character with a house is at home during their hours. Maru also goes in for a downpour.
+ * Both reasons require the home's `when`. Without his key, Maru stays where the player can reach him.
  *
  * Pure: no Phaser and no clock of its own. The world scene asks once a game minute and moves him (`homeMove`, `wayAt`); his room asks as the player steps in. The kernel does not know of it:
  * taking and handing in work asks for a tile beside his place, and the doorstep, where the session keeps a player who is inside, is one.
  *
  * Where it sits in the skill tree: nowhere a player grows in.
  */
-import { type Bundle, type PublicState, holds, hourOf, minuteOfDay } from '@game/kernel';
+import { type Bundle, type PublicState, cardAt, dayOf, holds, hourOf, minuteOfDay, skyNumber, worldSky } from '@game/kernel';
+import { airCard, frontRainAt, frontsOf, type AirCard, type Front } from './air';
 import { HOUSE_NIGHT } from './light';
 import { type Sheets, type View, personOf, sheetPath } from './townsfolk';
 import { TILE_ART_PX, WALK_PACE, type WalkPace } from './townwalk';
@@ -23,17 +21,59 @@ export function atHomeHour([from, to]: readonly [number, number], hour: number):
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
+const MARU = 'core/elder';
+const DOWNPOUR = 0.72;
+const RAIN_EASED = 0.12;
+const DRY_MINUTES = 30;
+
+const homeFronts = new WeakMap<Bundle, { number: number; card: AirCard; fronts: readonly Front[] }>();
+
+/** Each front rises once to its peak, then falls. Remember the peak and give the tail time to pass. */
+function shelterFromRain(b: Bundle, state: PublicState, door: readonly [number, number], tick: number): boolean {
+  const length = b.params.day_length_ms;
+  const day = dayOf(b, tick);
+  const number = skyNumber(state, day);
+  let plan = homeFronts.get(b);
+  if (plan?.number !== number) {
+    const [x, y] = door;
+    const base = b.map.cards?.find((c) => c.id === b.map.card);
+    if (!base?.air) return false;
+    const card = airCard(base, cardAt(b, x, y));
+    // A pre-shared-sky save can see different rain from Maru until its next noon.
+    const before = worldSky(b, state, x, y, day - 1);
+    const fronts = [
+      ...frontsOf(before, worldSky(b, state, x, y, day - 2), card, length)
+        .map((front) => ({ ...front, first: front.first - length })),
+      ...frontsOf(worldSky(b, state, x, y, day), before, card, length),
+    ];
+    plan = { number, card, fronts };
+    homeFronts.set(b, plan);
+  }
+  const { card, fronts } = plan;
+  const minute = length / 1440;
+  const at = Math.floor((tick - day * length) * 1440 / length) * minute;
+  return fronts.some((front) => {
+    const peak = front.first + front.onset;
+    if (at < front.first || at >= peak + front.body + DRY_MINUTES * minute) return false;
+    const rain = (when: number) => frontRainAt([front], card, when, length);
+    return rain(Math.min(at, peak)) >= DOWNPOUR &&
+      rain(Math.max(peak, at - DRY_MINUTES * minute)) >= RAIN_EASED;
+  });
+}
+
 /** Whether this character is at home at `tick`, for this player. False for everyone without a house. */
 export function homeNow(b: Bundle, state: PublicState, npcId: string, tick: number): boolean {
   const home = b.npcs[npcId]?.home;
-  return home !== undefined && atHomeHour(home.hours ?? HOME_HOURS, hourOf(b, tick)) && (home.when === undefined || holds(b, state, home.when, tick));
+  if (!home || (home.when !== undefined && !holds(b, state, home.when, tick))) return false;
+  return atHomeHour(home.hours ?? HOME_HOURS, hourOf(b, tick)) ||
+    (npcId === MARU && shelterFromRain(b, state, home.door, tick));
 }
 
 /** ms of the valley's clock from their last step in to the first light in their window: the door swings shut (door-leaf.ts CLOSE_MS), then a breath in the dark while they light the lamp. */
 export const LAMP_MS = 1000;
 
 /**
- * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity where the clock jumped over it) until their hours end, dark
+ * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity where the clock jumped over it) until their hours or shelter end, dark
  * by the minute they walk out. It comes and goes in the houses' own steps, one a game minute (light.ts houseLit). Undefined where they have no house or do not go home for this player (Maru without his
  * key): their windows then keep the hours every house has.
  */
@@ -41,10 +81,10 @@ export function homeLamp(b: Bundle, state: PublicState, npcId: string, tick: num
   const home = b.npcs[npcId]?.home;
   if (!home || (home.when !== undefined && !holds(b, state, home.when, tick))) return undefined;
   const hours = home.hours ?? HOME_HOURS;
-  if (!inside || !atHomeHour(hours, hourOf(b, tick))) return 0;
+  if (!inside || !homeNow(b, state, npcId, tick)) return 0;
   const since = tick - cameIn - LAMP_MS;
   if (since < 0) return 0;
-  const left = (hours[1] * 60 - minuteOfDay(b, tick) + 1440) % 1440;
+  const left = atHomeHour(hours, hourOf(b, tick)) ? (hours[1] * 60 - minuteOfDay(b, tick) + 1440) % 1440 : Infinity;
   const lit = Math.floor((since * 1440) / b.params.day_length_ms) + 1;
   return Math.min(1, lit / HOUSE_NIGHT.fade, left / HOUSE_NIGHT.fade);
 }
