@@ -157,6 +157,7 @@ export const houseHazes = (d: RoomSheet): RoomHaze[] => flamesOf(d).map(({ at, a
 });
 
 export class HouseRoom {
+  hourlyLight = false;
   private readonly day: Phaser.GameObjects.Image;
   private readonly glass: Phaser.GameObjects.Image;
   private readonly veil: Phaser.GameObjects.Image;
@@ -239,7 +240,7 @@ export class HouseRoom {
     for (let i = 0; i < this.drops.length; i++) this.drops[i]!.setTint(look.dropTint).setVisible(i < look.drops);
     // the air's light goes with the patch's: one measure of the sun for both
     if (!this.shaft || (was && was.sun === look.sun)) return;
-    this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
+    if (!this.hourlyLight) this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
     for (const m of this.dust) m.setVisible(look.sun > 0);
     this.drift(this.when);
   }
@@ -296,7 +297,7 @@ export class HouseRoom {
     // a stroke outside is behind the mist: it lights it most of the way to the sky's own white
     const mist = this.shown?.mist ?? 0;
     this.mist?.setTint(laidOver(this.shown?.mistTint ?? 0xffffff, 1, STRIKE.sky, MIST_LIT * pane).tint).setAlpha(mist).setVisible(mist > 0);
-    const lit = laidOver(0xffffff, this.shown?.sun ?? 0, STRIKE.patch, patch);
+    const lit = laidOver(0xffffff, (this.hourlyLight ? 0 : this.shown?.sun) ?? 0, STRIKE.patch, patch);
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
 
