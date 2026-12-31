@@ -1600,18 +1600,16 @@ export class WorldScene extends Phaser.Scene {
     const meadow: number[] = [];
     const grove: number[] = [];
     const bank: number[] = [];
-    if (RICH.motion) {
-      for (let y = 0; y < m.height; y++) {
-        for (let x = 0; x < m.width; x++) {
-          const tag = at(x, y)?.tag;
-          if (tag === 'meadow') meadow.push(x, y);
-          else if (tag === 'grove') grove.push(x, y);
-          else if (tag === 'riverbank') bank.push(x, y);
-          const landing = tag === undefined ? undefined : LANDING[tag];
-          if (landing) {
-            if (!this.rainTiles.has(landing)) this.rainTiles.set(landing, []);
-            this.rainTiles.get(landing)!.push(x, y);
-          }
+    for (let y = 0; y < m.height; y++) {
+      for (let x = 0; x < m.width; x++) {
+        const tag = at(x, y)?.tag;
+        if (tag === 'meadow') meadow.push(x, y);
+        else if (tag === 'grove') grove.push(x, y);
+        else if (tag === 'riverbank') bank.push(x, y);
+        const landing = tag === undefined || !RICH.motion ? undefined : LANDING[tag];
+        if (landing) {
+          if (!this.rainTiles.has(landing)) this.rainTiles.set(landing, []);
+          this.rainTiles.get(landing)!.push(x, y);
         }
       }
     }
@@ -1707,12 +1705,11 @@ export class WorldScene extends Phaser.Scene {
       this.stream = stream;
       this.chunks = new GroundChunks(this, m.width, m.height, gd, T, this.groundFrames, DEPTH.ground, makePainter, (tx, ty) => stream.holds(tx, ty));
     }
-    if (RICH.motion) {
-      this.meadowZone = new TileZone(meadow);
-      this.groveZone = new TileZone(grove);
-      this.bankZone = new TileZone(bank);
-      this.zones = airZones(this.meadowZone, this.groveZone, this.bankZone);
-    }
+    // with motion off too: the fireflies are born over the meadow and the bank there as well
+    this.meadowZone = new TileZone(meadow);
+    this.groveZone = new TileZone(grove);
+    this.bankZone = new TileZone(bank);
+    this.zones = airZones(this.meadowZone, this.groveZone, this.bankZone);
     // eyes watch from the edge of the forest and from the rubble, never from open ground
     for (let y = 1; y < m.height - 1; y++) {
       for (let x = 1; x < m.width - 1; x++) {
@@ -4981,7 +4978,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.rainNow > 0) this.tuneRain();
     const day = this.night < 0.5;
     // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
-    if (this.meadowZone && (this.butterflies || RICH.motion)) {
+    if (this.meadowZone) {
       this.meadowZone.refresh(view);
       // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
       if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && Math.max(rainAnswer(this.rainNow), this.weatherHush) < 0.5);

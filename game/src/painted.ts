@@ -6091,6 +6091,7 @@ export class PaintedMount {
       fireDark: w.fireDark,
       sources,
       zones: RICH.motion ? w.airZones() : undefined,
+      flyZones: w.airZones(),
       indoors: !!w.room,
       walker: w.body.moving && w.player.visible ? w.player : undefined,
       wet,

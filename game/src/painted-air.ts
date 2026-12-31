@@ -79,9 +79,14 @@ export interface AirNow {
   wind?: WindAt;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone; bank?: AirZone };
+  /** where fireflies are born, given with motion off too */
+  flyZones?: AirNow['zones'];
   walker?: { x: number; y: number };
   indoors?: boolean;
 }
+
+/** a firefly is dark for most of its life, so this many live for each one the eye is meant to see */
+const FLY_LIVES = 35 / 8;
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
 const smokeSeed = Math.floor(Math.random() * 2 ** 32);
@@ -462,7 +467,7 @@ export class PaintedAir {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
     bake(scene, FLY);
-    this.fly = { spec: FLY, flight: new AirFlight(FLY, { every: amb.flies.every * 7 / 6, cap: 35 }, this.flyRng), imgs: [] };
+    this.fly = { spec: FLY, flight: new AirFlight(FLY, { every: amb.flies.every * 7 / 6, cap: Math.ceil(amb.flies.cap * FLY_LIVES) }, this.flyRng), imgs: [] };
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({
       spec,
       flight: new AirFlight(spec, rate, this.rng),
@@ -594,10 +599,10 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind, walker, indoors }: AirNow): void {
+  step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors }: AirNow): void {
     this.wind = wind;
     this.cover.step();
-    this.flyZones = zones;
+    this.flyZones = flyZones;
     this.drawFly(time, view, night && !indoors, wet, walker);
     this.stepSources(time, view, fireDark, sources);
     this.stepThrown(time, darkness);
