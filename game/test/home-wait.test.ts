@@ -51,7 +51,7 @@ interface Scene {
 }
 
 /** The scene a moment before `hour`, looked at once, with his place in the view or out of it. */
-function before(hour: number, view: { seen: boolean }): { w: Scene; pass: (ms: number) => void } {
+function before(hour: number, view: { seen: boolean }, tick = tickAt(hour) - 1000): { w: Scene; pass: (ms: number) => void } {
   const state = newState(b, 1);
   state.player.bag['core/maru-house-key'] = 1;
   const sprite = () => ({ visible: true, setVisible(v: boolean) { this.visible = v; return this; }, setPosition() { return this; }, setDepth() { return this; } });
@@ -59,7 +59,7 @@ function before(hour: number, view: { seen: boolean }): { w: Scene; pass: (ms: n
   const camera = { worldView: { contains: () => view.seen }, setVisible: vi.fn(), resetFX: vi.fn(), fadeIn: vi.fn() };
   const w = Object.assign(Object.create(WorldScene.prototype) as Scene, {
     b,
-    session: { started: true, state, tick: tickAt(hour) - 1000, pos: [14, 3], facing: 'up' },
+    session: { started: true, state, tick, pos: [14, 3], facing: 'up' },
     homes: [{ id: MARU, img, alive: undefined, tile: TILE, x: 928, y: 192, door: b.npcs[MARU]!.home!.door, left: sprite().setVisible(false), inside: false, walk: undefined, stopped: undefined, cameIn: -Infinity, shuts: 0 }],
     homesMinute: -1, homesTick: undefined, homeDoor: undefined, room: undefined, entering: false,
     npcAt: new Map([[TILE, MARU]]), people: [img], fireSide: [], player: { x: 0, y: 0 },
@@ -105,10 +105,13 @@ test('a short visit indoors over 05:00: he stands at his place as she steps out,
   expect(w.homes[0]!.inside).toBe(false);
 });
 
-test.each([[20, 'in'], [5, 'out']] as const)('at %i:00 he walks %s: one latch, and the window lights after the door or goes dark before it', (hour, way) => {
+test.each([[20, 'in', undefined], [5, 'out', undefined], [12, 'in', 35], [17, 'out', 306]] as const)(
+  'in the %i:00 hour he walks %s: one latch, and the window lights after the door or goes dark before it', (hour, way, rainMinute) => {
   const latches: number[] = [];
   const lit: [number, number | undefined][] = [];
-  const { w } = before(hour, { seen: true });
+  const day = b.params.day_length_ms;
+  const tick = rainMinute === undefined ? undefined : 2 * day + Math.ceil(rainMinute * day / 1440) - 1000;
+  const { w } = before(hour, { seen: true }, tick);
   const h = w.homes[0]! as unknown as { alive: unknown; walk?: { walked: number; wait: number }; inside: boolean };
   h.alive = { spec: { person: 'maru' }, prefix: '', shown: {} };
   Object.assign(w, { sheetsOf: () => ({ has: () => true, frames: () => 6 }) });
@@ -170,4 +173,21 @@ test.each([20, 5])('at %i:00, out of her view: he changes place with one latch, 
     if (hour === 20) expect(lit.find((v) => v !== undefined && v > 0)).toBeCloseTo(jump ? 1 : 1 / 3);
     expect(lit.at(-1)).toBe(hour === 20 ? 1 : 0);
   }
+});
+
+test('the room and valley agree through the whole rainy day and Maru rides out its falling rain', () => {
+  const day = b.params.day_length_ms;
+  const { w } = before(12, { seen: false }, 2 * day);
+  const changes: [number, boolean][] = [];
+  let previous = false;
+  for (let minute = 0; minute < 1440; minute++) {
+    w.session.tick = 2 * day + Math.ceil(minute * day / 1440);
+    w.tendHomes(16);
+    const inside = w.homes[0]!.inside;
+    w.session.tick += Math.floor(day / 2880);
+    expect(w.settleHome(MARU), `weather day minute ${minute}`).toBe(inside);
+    if (inside !== previous) changes.push([minute, inside]);
+    previous = inside;
+  }
+  expect(changes).toEqual([[35, true], [306, false], [480, true], [1020, false]]);
 });

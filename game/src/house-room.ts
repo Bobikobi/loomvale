@@ -7,7 +7,7 @@ import type * as Phaser from 'phaser';
 import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, roomGlow, stairsPool, windowPool } from './room-shade';
 import { CELL, type House } from './room-house';
 import type { FlameAir, RoomHaze } from './room-air';
-import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
+import { type Beam, DROPS, MOTES, type Pane, type PaneInk, type PanePoint, type WindowLook, dropAt, moteAt } from './room-window';
 import { type RoomStrike, STRIKE, laidOver } from './room-strike';
 import { type WindowMist, mistPicture } from './room-mist';
 
@@ -170,6 +170,8 @@ export class HouseRoom {
   private readonly at = { x: 0, y: 0, h: 0, dx: 0 };
   private readonly mote = { x: 0, y: 0, a: 0 };
   private shown: WindowLook | undefined;
+  private ink: readonly PaneInk[] = [];
+  private glassPixels?: { tex: Phaser.Textures.CanvasTexture; base: Uint8ClampedArray; out: ImageData };
   /** the stroke in the window now: how much of the panes and of the patch is its light */
   private struck = { pane: 0, patch: 0 };
   private fireFrame = 0;
@@ -178,7 +180,7 @@ export class HouseRoom {
   private paneLean = 0;
 
   /** `add`: Phaser's own ADD blend mode, handed in so this file loads no Phaser. */
-  constructor(private readonly scene: Phaser.Scene, readonly data: RoomSheet, private readonly add: number) {
+  constructor(private readonly scene: Phaser.Scene, readonly data: RoomSheet, private readonly add: number, readonly points: readonly PanePoint[] = []) {
     const d = data;
     const tex = scene.textures.get(houseKey(d.id));
     const frame = (name: string, [x, y, w, h]: Rect): void => void (tex.has(name) || tex.add(name, 0, x, y, w, h));
@@ -226,11 +228,13 @@ export class HouseRoom {
   }
 
   /** The window as it is outside now; nothing is set while nothing changed. */
-  window(look: WindowLook): void {
+  window(look: WindowLook, ink: readonly PaneInk[] = []): void {
     const was = this.shown;
+    const changed = ink.some((p, i) => p.alpha !== (this.ink[i]?.alpha ?? 0) || (p.alpha > 0 && p.tint !== this.ink[i]?.tint));
+    if (changed || was?.glass !== look.glass) this.tintGlass(look.glass, ink);
+    this.ink = ink;
     if (was && (Object.keys(look) as (keyof WindowLook)[]).every((k) => was[k] === look[k])) return;
     this.shown = look;
-    this.glass.setTint(look.glass);
     this.panes();
     for (let i = 0; i < this.drops.length; i++) this.drops[i]!.setTint(look.dropTint).setVisible(i < look.drops);
     // the air's light goes with the patch's: one measure of the sun for both
@@ -238,6 +242,43 @@ export class HouseRoom {
     this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
     for (const m of this.dust) m.setVisible(look.sun > 0);
     this.drift(this.when);
+  }
+
+  /** Replace the pixels of the existing glass image beneath the weather, only when its tint or lights change. */
+  private tintGlass(tint: number, ink: readonly PaneInk[]): void {
+    const sheet = houseKey(this.data.id);
+    if (!ink.some((p) => p.alpha > 0)) {
+      if (this.glassPixels && this.glass.texture.key !== sheet) this.glass.setTexture(sheet, 'glass');
+      this.glass.setTint(tint);
+      return;
+    }
+    const [x, y, w, h] = this.data.window.glass;
+    if (!this.glassPixels) {
+      const key = `${sheet}:glass`;
+      const tex = this.scene.textures.createCanvas(key, w, h);
+      if (!tex) return;
+      const ctx = tex.getContext();
+      ctx.drawImage(this.scene.textures.get(sheet).getSourceImage() as CanvasImageSource, x, y, w, h, 0, 0, w, h);
+      this.glassPixels = { tex, base: ctx.getImageData(0, 0, w, h).data, out: ctx.createImageData(w, h) };
+      this.scene.events.once('shutdown', () => this.scene.textures.remove(key));
+    }
+    const { tex, base, out } = this.glassPixels;
+    const shifts = [16, 8, 0];
+    const rgb = shifts.map((s) => ((tint >> s) & 255) / 255);
+    out.data.set(base);
+    for (let i = 0; i < base.length; i += 4) {
+      for (let c = 0; c < 3; c++) out.data[i + c] = base[i + c]! * rgb[c]!;
+    }
+    this.points.forEach((p, index) => {
+      const light = ink[index];
+      if (!light?.alpha) return;
+      for (let i = (p.y * w + p.x) * 4; i < (p.y * w + p.x + p.w) * 4; i += 4) {
+        for (let c = 0; c < 3; c++) out.data[i + c] = out.data[i + c]! * (1 - light.alpha) + ((light.tint >> shifts[c]!) & 255) * light.alpha;
+      }
+    });
+    tex.getContext().putImageData(out, 0, 0);
+    tex.refresh();
+    if (this.glass.texture.key !== tex.key) this.glass.setTexture(tex.key).setTint(0xffffff);
   }
 
   /** A stroke of lightning in the window, or none: the panes are lit sky and the patch lies on the floor for as long as it lasts, both by the pictures they have. */
@@ -258,6 +299,8 @@ export class HouseRoom {
     const lit = laidOver(0xffffff, this.shown?.sun ?? 0, STRIKE.patch, patch);
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
+
+  get hearthBurning(): boolean { return this.fire.visible; }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
   step(time: number, lantern: boolean, motion: boolean): void {

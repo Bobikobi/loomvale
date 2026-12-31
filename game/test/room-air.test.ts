@@ -65,18 +65,40 @@ describe.each(Object.values(HOUSES).map((h) => h.sheet))('the air of %s', (name)
     }
   });
 
-  test('nothing of it is drawn by day; at night the haze and the specks lie at one depth in one blend, and the shadows at one depth under what covers them', () => {
+  test('a cold room is clear by day; at night the haze and the specks lie at one depth in one blend, and the shadows at one depth under what covers them', () => {
     const { air, made, of } = build(name);
-    air.step(1000, 0, true);
+    air.step(1000, 0, true, false);
     expect(seen(made)).toEqual([]);
-    air.step(1000, 1, true);
+    air.step(1000, 1, true, true);
     expect(of('white')).toHaveLength(8);
     expect([...of('haze'), ...of('white')].every((p) => p.visible && p.alpha > 0 && p.blend === 3 && p.depth === HAZE_DEPTH)).toBe(true);
     expect([HAZE_DEPTH > GLOW_DEPTH, HAZE_DEPTH < STRIKE_DEPTH]).toEqual([true, true]);
     expect(of('floor').every((p) => p.depth === CAST_DEPTH && p.blend === 0)).toBe(true);
     expect(of('cover').length).toBeGreaterThan(0);
     expect(of('cover').every((p) => p.visible && p.depth === COVER_DEPTH)).toBe(true);
-    air.step(1100, 0, true);
+    air.step(1100, 0, true, false);
+    expect(seen(made)).toEqual([]);
+  });
+
+  test('the pot steams while the hearth burns, fainter by day', () => {
+    const { air, made, of } = build(name);
+    const puffs = of('puff');
+    expect(puffs).toHaveLength(3);
+    air.step(1000, 0, true, true);
+    expect(seen(made)).toEqual(puffs);
+    const day = puffs.map((p) => p.alpha);
+
+    air.step(1000, 1, true, true);
+    for (const [i, puff] of puffs.entries()) {
+      const at = { t: 0, a: 0 };
+      puffAt(i, 1000, at);
+      expect(puff.alpha).toBe(at.a * (d.pot?.steam ?? 1));
+      expect(day[i]).toBeLessThan(puff.alpha);
+    }
+
+    air.step(1000, 0, true, true);
+    expect(seen(made)).toEqual(puffs);
+    air.step(1000, 0, true, false);
     expect(seen(made)).toEqual([]);
   });
 
@@ -84,18 +106,18 @@ describe.each(Object.values(HOUSES).map((h) => h.sheet))('the air of %s', (name)
     const { air, make, pictures, made } = build(name);
     make();
     expect(pictures()).toBe(1);
-    air.step(750, 1, true);
+    air.step(750, 1, true, true);
     const set = made.map((p) => p.set);
-    air.step(790, 1, true);
+    air.step(790, 1, true, true);
     expect(made.map((p) => p.set)).toEqual(set);
   });
 
   test('without motion it hangs still, in sight', () => {
     const { air, of } = build(name);
-    air.step(5000, 1, false);
+    air.step(5000, 1, false, true);
     const at = () => [...of('white'), ...of('puff')].map((p) => [p.x, p.y, p.alpha]);
     const was = at();
-    air.step(9000, 1, false);
+    air.step(9000, 1, false, true);
     expect(at()).toEqual(was);
     expect(of('white').every((p) => p.visible && p.alpha > 0.1)).toBe(true);
   });
@@ -170,7 +192,7 @@ describe('a shadow of the fire', () => {
     expect(air.people[0].alpha).toBeGreaterThan(0.6);
     air.people[0].setVisible(false);
     air.person(0, 90, 56, BODY, 32, 1, false);
-    air.step(100, 1, true);
+    air.step(100, 1, true, true);
     expect(air.people[0].visible).toBe(false);
   });
 });

@@ -68,6 +68,7 @@ export class PaintedWindows {
     private readonly seed: number,
     /** the minute the land's last windows are out by (painted-table.ts dawnOf) */
     private readonly dawn: number,
+    private readonly trackDraw?: (image: Phaser.GameObjects.Image) => void,
   ) {
     this.ranks = houseRanks(windows.map((w) => w.house), seed);
     for (const win of windows) {
@@ -284,6 +285,7 @@ export class PaintedWindows {
     const top = o.y - o.displayHeight + (box[1] - 1) / ART;
     const img = this.world.add.image(left, top, key, frame).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
     this.world.noCast.add(img);
+    this.trackDraw?.(img);
     return img;
   }
 

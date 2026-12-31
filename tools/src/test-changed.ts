@@ -312,7 +312,10 @@ function show(run: TestRun): string {
 export function main(argv = process.argv.slice(2), root = process.cwd()): number {
   const { stage, planOnly } = parseStage(argv);
   const paths = changedPaths(root);
-  const runs = withWorkers(routeChangedTests(paths, stage, () => readTestSources(root)), process.env.TEST_WORKERS);
+  const selected = routeChangedTests(paths, stage, () => readTestSources(root));
+  // The remote runner already bundled before building the dist it will upload.
+  const runs = withWorkers(process.env.TEST_BUNDLE_READY === '1'
+    ? selected.filter((run) => run.id !== 'content:bundle') : selected, process.env.TEST_WORKERS);
   if (runs.length === 0) {
     const reason = paths.length === 0 ? 'no changed paths' : 'only documentation paths changed';
     const outcome = stage === 'handover' && paths.length > 0 ? 'no test names these docs' : 'No test suites selected';

@@ -131,7 +131,7 @@ export interface PaintedWindow {
 }
 
 /** A tile's quarter in world px: a window's pool lies this far in front of its piece's foot, as a kit building's does (scenes/world.ts lightWindow). */
-const POOL_AHEAD = 4;
+export const POOL_AHEAD = 4;
 
 /**
  * Every window the land's pieces draw (`openings` keyed by piece id, painted-openings.ts; `pieceOf` names an object's piece), each one its house's: a window with no place in the

@@ -88,9 +88,10 @@ import { CHUNK as THREAD_CHUNK, setRealGrass, type Patch } from './painted-threa
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
+import { type Pane, type PanePoint, panePoints } from './room-window';
 import { PaintedDoors } from './painted-doors';
 import { closedDoors } from './door-leaf';
-import { glassMask, paintedWindows } from './window-glow';
+import { POOL_AHEAD, glassMask, paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitter, type Emitters } from './painted-emitters';
@@ -109,7 +110,7 @@ import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare, type Air } from './air';
 import { stormLit, stormMist, stormTop } from './storm-light';
-import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
+import { DAY_LIGHT, afternoonLit, afternoonMist, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
@@ -926,6 +927,7 @@ export class PaintedMount {
   readonly windWork = { frames: 0, listed: 0, near: 0, clumps: 0 };
   /** Main camera's latest render counts, for the rigs. */
   readonly offviewWork = { full: 0, walked: 0, submitted: 0, rebuilt: 0 };
+  private offview?: ReturnType<typeof installPaintedOffview>;
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -1843,7 +1845,7 @@ export class PaintedMount {
     const w = this.world;
     // The foot-row measuring lever also owns the main camera's bit for pieces.
     const rowsHeld = this.hold.has(ROWS_LEVER);
-    const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
+    const cull = this.offview = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     this.wet = undefined;
     this.wetTargets = undefined;
@@ -1914,7 +1916,7 @@ export class PaintedMount {
     }
     if (this.woodsLoad) {
       this.woods = new PaintedWoods(this.woodsLoad, ART);
-      this.woods.build(w, x, y);
+      this.woods.build(w, x, y, (sprite) => cull.addDraw(sprite));
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id)) {
@@ -4628,7 +4630,7 @@ export class PaintedMount {
    * so the figure, the town's people and the kit's props stood outside them: their drawn colours by day, and at night not darkened by the night's light as the ground is,
    * then lifted by the pool as if they were (the elder at 22:00 x2.3 the ground before any lamp; the owner's eye on Maru by the lamp, 20.12).
    */
-  afterCasters(): void {
+  afterCasters(props: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = []): void {
     const cast = this.world.cast;
     if (cast) {
       cast.flat = this.hold.has('flatcast');
@@ -4646,7 +4648,19 @@ export class PaintedMount {
     }
     this.world.player.setLighting(true);
     if (this.baseMode) this.lightKit();
+    if (this.offview) {
+      for (const prop of props) this.offview.addDraw(prop);
+      for (const [id, node] of this.world.nodes ?? []) {
+        if (this.bundle.instances[id]?.kind === 'resource') this.trackNodeDraw(node);
+      }
+    }
     this.applyLight(true);
+  }
+
+  trackNodeDraw(node: Phaser.GameObjects.Sprite): void {
+    // A work blow can translate the trunk two pixels and turn it three degrees.
+    const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
+    this.offview?.addDraw(node, swing);
   }
 
   /**
@@ -5155,6 +5169,12 @@ export class PaintedMount {
     return dayWeight(litAt(this.rows, minute, this.hold.has('twohours')).elev);
   }
 
+  /** The land's light at a minute before a storm's dark: the row, the day's look over it, and the afternoon's share (day-light.ts), which a storm of `gloom` gives back. */
+  private skyLit(minute: number, gloom: number): Lit {
+    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
+    return worldOf(this.scene) === DAY_LIGHT.world ? afternoonLit(l, minute, gloom) : l;
+  }
+
   /** The sun everything casts from at a minute: the table's, longer by day. */
   private castSun(minute: number): Sun {
     const table = this.bundle.params.light?.sun;
@@ -5312,16 +5332,13 @@ export class PaintedMount {
   noonLight(): readonly [number, number, number] {
     return this.flatAt(this.noonKept, NOON_MINUTE);
   }
-  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop). */
+  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop), which comes back from the clear afternoon's share as the storm darkens, a twentieth at a time. */
   lampTop(minute = this.minuteNow()): readonly [number, number, number] {
     const noon = this.noonLight();
     if (this.stormNext <= 0 && this.storm <= 0) return noon;
     const m = Math.floor(minute);
-    return this.stormTopKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, this.dryLight(m)));
-  }
-  /** The light on a flat patch of ground at a whole minute with no storm in it. */
-  private dryLight(m: number): readonly [number, number, number] {
-    return groundLightOf(dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m))).flat;
+    const gloom = Math.ceil(Math.min(1, Math.max(this.storm, this.stormNext)) * 20) / 20;
+    return this.stormTopKept.get([this.rows, m, gloom, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, groundLightOf(this.skyLit(m, gloom)).flat));
   }
   /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
   lampsOnLight(): readonly [number, number, number] {
@@ -5330,14 +5347,11 @@ export class PaintedMount {
   /** The light on a flat patch of ground at `minute` in a storm dark enough for the first lamp (gloomShare), as groundLight will give it then: what the storm's lamps are made ahead from. */
   stormOnLight(minute: number): readonly [number, number, number] {
     const m = Math.floor(minute);
-    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => {
-      const l = dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m));
-      return groundLightOf(stormLit(l, 0.5)).flat;
-    });
+    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => groundLightOf(stormLit(this.skyLit(m, 0.5), 0.5)).flat);
   }
   private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
-    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
+    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(this.skyLit(minute, 0)).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];
@@ -5418,7 +5432,7 @@ export class PaintedMount {
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
-      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, this.shineData());
+      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, this.shineData(), (img) => this.offview?.addDraw(img));
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
       this.shine.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
@@ -5438,7 +5452,7 @@ export class PaintedMount {
   private stepWindows(): void {
     if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
-      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn(), (img) => this.offview?.addDraw(img));
       this.windows.addHeads(this.scene.objects.flatMap((o, i) => (this.litGlass(i) ?? []).map((e) => ({ obj: i, w: o.w, h: o.h, box: e.box, at: e.at }))), this.sprites);
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
@@ -5458,7 +5472,7 @@ export class PaintedMount {
         return m && o ? { data: m.normal, w: o.w } : undefined;
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
-      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps) ?? 0;
+      this.doors.lit = (house) => this.roomHouseShare(house, this.minuteNow());
       this.world.lightHomes?.();
     }
   }
@@ -5490,6 +5504,20 @@ export class PaintedMount {
   /** The lit windows' pools and lights, world px, each with its house (light.ts houseWindowLights); none until the pieces are sprites. */
   windowLamps(): ReturnType<PaintedWindows['lamps']> {
     return this.hold.has('nowindows') ? [] : (this.windows?.lamps() ?? []);
+  }
+
+  roomPoints(house: string, panes: readonly Pane[], lamps: readonly Lamp[]): PanePoint[] {
+    const openings = this.openings?.openings[house];
+    const opening = openings?.find((p) => p.kind === 'window') ?? openings?.find((p) => p.kind === 'door');
+    const piece = this.scene.objects.find((o) => pieceOf(this.pictureIds, o.i) === house);
+    if (!opening || !piece) return [];
+    const at = { x: this.origin[0] + (piece.x0 + (opening.box[0] + opening.box[2]) / 2) / 4, y: this.origin[1] + piece.fy / 4 };
+    const windows = this.windowLamps().map((p) => ({ ...p, y: p.y - POOL_AHEAD }));
+    return panePoints(at, opening.face, house, windows, lamps, panes);
+  }
+
+  roomHouseShare(house: string, minute: number): number {
+    return this.windows?.shareOf(house, minute, !this.hold.has('nowindows'), this.stormLamps) ?? 0;
   }
 
   /** the camera followed the figure at the last render, so the shine is aimed there */
@@ -5524,7 +5552,7 @@ export class PaintedMount {
     }
     const table = sunTableOf(this.bundle.params.light?.sun as never);
     this.storm = this.stormNext;
-    const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
+    const l = stormLit(this.skyLit(minute, this.storm), this.storm);
     if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
     this.lit = l;
     const w = this.world;
@@ -5580,7 +5608,8 @@ export class PaintedMount {
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
-    this.mist?.light(stormMist(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    const tones = mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded);
+    this.mist?.light(stormMist(worldOf(this.scene) === DAY_LIGHT.world ? afternoonMist(tones, minute, this.storm) : tones, this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;

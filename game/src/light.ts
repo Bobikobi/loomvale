@@ -384,9 +384,23 @@ export function flameLevel(row: PaintedLightRow, ms: number, seed: number = 0): 
 }
 
 /** A light's radius (art px) and strength (a share of the lamp's colour at the night's full depth) at a flame level: the table's reach and strength, moved together by the flicker. */
-export function lightNow(row: PaintedLightRow, level: number, wood = 0): { radius: number; strength: number } {
+export function lightNow(row: PaintedLightRow, level: number, wood = 0, weatherReach = 0): { radius: number; strength: number } {
   const q = level / FLAME_LEVELS;
-  return { radius: Math.round(poolRadiusArt() * row.reach * (1 + row.flicker.radius * q) * (1 + 0.35 * wood)), strength: row.strength * (1 + row.flicker.strength * q) * (1 + 0.55 * wood) };
+  const reach = poolRadiusArt() * row.reach;
+  const radius = Math.round(reach * (1 + row.flicker.radius * q) * (1 + 0.35 * wood));
+  let shorter = radius;
+  // Use the torch's existing stamps and stay within 5% after rounding.
+  for (let i = 1; i <= weatherReach && level - i >= -FLAME_LEVELS; i++) {
+    const trim = (level - i) / FLAME_LEVELS;
+    const candidate = Math.round(reach * (1 + row.flicker.radius * trim) * (1 + 0.35 * wood));
+    if (candidate >= radius * 0.95) shorter = candidate;
+  }
+  return { radius: shorter, strength: row.strength * (1 + row.flicker.strength * q) * (1 + 0.55 * wood) };
+}
+
+/** A pool box's fill key, including its position where it lights standing pieces. */
+export function lightBoxKey(kind: PaintedLightKind, radius: number, gain: readonly number[], x: number, y: number, standing: boolean, share: string): string {
+  return `${kind},${radius},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${x},${y}` : 0};${share}`;
 }
 
 /** The square the pool's hole takes, edge included. */
@@ -659,13 +673,14 @@ export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] }
 
 /**
  * When a kind of light paints (the owner, 30.10, question 2): lamps and lit windows from 17:00 at half strength,
- * full by 19:00, none by day; a burning fire from 16:30. The morning is the evening backwards: full until `fade`,
- * down to half by `off`, then out. Minutes of the day.
+ * full by 19:00, none by day; a burning fire from 16:30, rising from nothing as the sun goes down
+ * (at half strength it lay a yellow pool on the sunlit grass). The morning is the evening backwards: full until `fade`,
+ * down to `from` by `off`, then out. Minutes of the day.
  */
 export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade: number; off: number; from: number }>> = {
   lamp: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
   window: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
-  fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0.5 },
+  fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0 },
 };
 
 /**
@@ -780,10 +795,10 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }
 
-/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
+/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) the storm lights the house in proportion to its own share, or in full if it has no owner override. */
 export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0, own?: number): number {
   const gate = poolAt(minute, 'window');
-  return Math.max(storm, gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
+  return Math.max(storm * (own ?? 1), gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
 }
 
 /** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */
