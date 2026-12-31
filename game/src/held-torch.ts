@@ -9,6 +9,9 @@
  */
 import type * as Phaser from 'phaser';
 
+import { FIRE_ANSWER_LOOK, fireWindLean } from './fire-answer';
+import { toward } from './rain-core';
+import type { PoolLight } from './painted-pool';
 import { type NormalMaps, workStage } from './normal-maps';
 import { type Band, adoptStorage, bandRenderer, bandStorage, layBand } from './tex-bands';
 import { PIECES, type Picture, cleanCells, composeStage, paint, torchOffset, torchSheetOf, whole } from './torch-compose';
@@ -28,6 +31,58 @@ const FLAMES: Readonly<Record<string, number>> = { human: 14, elf: 13, skeleton:
 
 /** The sheet a key shows, its torch copy or itself. */
 export const untorched = (key: string): string => (key.startsWith(TORCH_PREFIX) ? key.slice(TORCH_PREFIX.length) : key);
+
+/** The held pool and the drawn flame share the same stepped wind answer. */
+export class HeldLightWeather {
+  private x = NaN;
+  private y = NaN;
+  private next = -Infinity;
+  private last = -Infinity;
+  private offset = 0;
+  private loss = 0;
+  lean: number | undefined;
+
+  reset(): void {
+    this.x = this.y = NaN;
+    this.next = this.last = -Infinity;
+    this.offset = this.loss = 0;
+    this.lean = undefined;
+  }
+
+  step(ms: number, light: PoolLight, wind: number, rain: number, moving: boolean, sheltered: boolean, motion: boolean): void {
+    if (ms < this.last) this.reset();
+    const torch = light.kind === 'torch';
+    const { flameLean, stormLean, rainHissFrom, breathHz } = FIRE_ANSWER_LOOK;
+    const fullLean = flameLean + stormLean;
+    const gust = fireWindLean(wind) / fullLean;
+    const force = Math.abs(gust) < 0.12 ? 0 : Math.abs(gust);
+    const wet = torch ? Math.max(0, Math.min(1, (rain - rainHissFrom) / (1 - rainHissFrom))) : 0;
+    if (sheltered || !motion || (!wind && !wet)) {
+      this.reset();
+      if (motion) this.lean = 0;
+      return;
+    }
+    const moved = light.x !== this.x || light.y !== this.y;
+    this.x = light.x;
+    this.y = light.y;
+    this.last = ms;
+    // While moving, spend a weather step on a box the sole has already moved.
+    if (ms < this.next || (moving && !moved)) return;
+    this.next = ms + (Math.max(force, wet) >= 0.75 ? 250 : 500);
+    const phase = ms * Math.PI * breathHz / 1000;
+    const swing = Math.sin(phase + 0.6 * Math.sin(phase / 3));
+    const aim = force ? Math.round(torch ? 3 * gust : 2 * gust * swing) : 0;
+    this.offset = toward(this.offset, aim, 1);
+    this.loss = toward(this.loss, Math.min(9, Math.round((torch ? 5 : 2) * force + 6 * wet)), 1);
+    this.lean = torch ? this.offset * fullLean / 3 : 0;
+  }
+
+  apply(light: PoolLight, art: number): void {
+    if (this.offset) light.x += this.offset / art;
+    if (this.loss) light.weatherGain = (50 - this.loss) / 50;
+    if (this.loss && light.kind === 'torch') light.weatherReach = Math.ceil(this.loss / 5);
+  }
+}
 
 export type SpriteTable = Record<string, { url: string; w: number; h: number }>;
 

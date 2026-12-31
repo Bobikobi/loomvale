@@ -125,7 +125,7 @@ a) #69 `feat/site-mcp` (daf2bd5), GRUNT 15 and 16: built, `pnpm verify` exit 0 (
 
 b) The coming-soon boxes, branch `feat/site-coming-soon`. Owner's answers are in issue #57.
 - On the hub and home, "Your card", Levels and Badges become coming-soon boxes with no sample numbers: every number on a page equals `content/board.json`.
-- The 3D version ships as a parallel version, with its own button on the home page (owner, 11.10, DECISIONS "The 3D version is a second door"). The button starts the 3D game at `/play3d/` and hides while `/play3d/` is not in the build; section 8 puts it there.
+- The 3D version ships as a parallel version, with its own button on the home page (owner, 11.10, DECISIONS "The 3D version is a second door"). The button starts the 3D game at `/play3d/` and hides while `/play3d/` is not in the build; section 8 puts it there. Locked since 2026-12-24: the page stays and the home page button stays hidden, nothing new is built for it.
 - Measurable: no digit inside a coming-soon box; the home page has the 3D button; captures at 390x844 and 1440x900 with headless Chrome on its own port, closed by PID; `pnpm verify` green.
 
 ## 4. Game feel: walk, swing, auto-work, sound
@@ -201,6 +201,8 @@ A docs pull request: chapter 1 approved, and how the three races differ in it.
 
 Status: built (#96)
 
+**Locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). What follows is the record of the work, not an order.
+
 Read DECISIONS 2026-10-11 "The 3D version is a second door" and "The 3D door lands", 2026-10-18 "The Meshy credits are spent, not saved", `docs/3d/meshy-notes.md` (plans, costs, the credits log), `docs/3d/style-compass.md` and `game/public3d/models/README.md`. The 3D game moves at its own pace and never holds the classic game back.
 
 a) Landed 11.10: `/play3d/` runs the classic game's kernel, bundle and save under a three.js world. `game/src/play3d/art.ts` names the model for a sprite or a person; anything without an entry is drawn as the bundle's flat picture, or as a Kenney mini character for a person.
@@ -223,7 +225,7 @@ d) Spend and download (owner, 18.10: more credits may not come, so none is left 
 - Not without the owner's yes: posting a draft to the Meshy community (+50, it publishes the draft), connecting a Discord account (+100), a paid month.
 - Log each day's credits earned and spent per account in `docs/3d/meshy-notes.md`.
 
-e) One game, two doors (owner, 18.10): every rule and every development decided for the game holds in `/play3d/` too, in 3D's own means; only what is truly 2D (pixels, a sprite sheet) has no twin. The pixel game gets the effort first and the 3D game follows: a twin is built after its original lands in the classic game, and never takes a builder from the pixel game's work. First on the list, after the cast of (c) and (d):
+e) One game, two doors (owner, 18.10): every rule and every development decided for the game holds in `/play3d/` too, in 3D's own means; only what is truly 2D (pixels, a sprite sheet) has no twin. The pixel game gets the effort first and the 3D game follows: a twin is built after its original lands in the classic game, and never takes a builder from the pixel game's work. First on the list, after the cast of (c) and (d): (Locked since 2026-12-24: nothing on this list is owed until the owner opens the door.)
 - The proportions of STYLE.md section 1b, measured in world units against a character's height: a grown tree at least 3, a small house 3, a street lamp 2, a bush half. The six role models set the height of 1.
 - Light and shadow (STYLE 4, C): the sun's shadows exist; add the body's own shade and the light on it.
 - The night (STYLE 5): darker than N3 out in the wild, the town lit by its own lights.
@@ -563,7 +565,7 @@ The decisions this section builds on, all the owner's:
 - A rock face blocks both ways; the crossings vary by place (Q8, G68).
 - The valley (48 by 49) is too small. It must feel like a valley framed by mountains in parts, with passes out; after the first bridge the player must feel the world is huge; the starters' areas must be really apart. A one-time, pointed exception to G59 lets the core team reshape the valley and improve the opening when the first map is built; creators never touch the opening (DECISIONS and GAME_RULES section 6).
 - Danger rises with distance from town (G64) and not through doors; the difficulty reckoning is how that rule gets numbers.
-- The pixel game comes first; everything here holds in the 3D door too, which may be desktop-only. The 3D door reads the same height and chunk data.
+- The pixel game comes first; everything here holds in the 3D door too, which may be desktop-only. The 3D door reads the same height and chunk data. (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 Ten items, in this order (the branch names are the ones `streams.json` lists, so `ring-gen` now holds the difficulty reckoning), each off `origin/develop` once the one before it has merged. A change to a shared file (the schema, `NEXT.md`, `streams.json`, `GAME_RULES.md`) lands as its own small pull request first.
 
@@ -919,4 +921,4 @@ Where it sits in the tree: a bag is a made thing (`content/core/schools/handcraf
   - the opening's simulation bar above holds.
 - The stills go to the manager. The look of the cells is polish inside the C pick (DECISIONS 2026-12-08), so no new direction is asked of the owner.
 
-Not here: rotation, a second bag carried in the bag, the camp chest's own grid, the 3D door (it is paused; the rule carries across when it reopens, AGENTS.md "One game, two doors").
+Not here: rotation, a second bag carried in the bag, the camp chest's own grid, the 3D door (it is paused; the rule carries across when it reopens, AGENTS.md "One game, two doors"). (The 3D door is locked, 2026-12-24: nothing there is owed.)

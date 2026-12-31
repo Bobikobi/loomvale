@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ Textures: { FilterMode: { NEAREST: 1, LINEAR: 0 } } }));
 import valleyOpenings from '../painted/valley-v1.openings.json';
 import valleyPieces from '../painted/valley-v1.pieces.json';
+import maru from '../painted/rooms/maru-house.json';
+import pell from '../painted/rooms/pell-shop.json';
 import { dawnOf, lightRowsOf } from '../src/painted-table';
 import { PaintedWindows } from '../src/painted-windows';
 import { paintedWindows } from '../src/window-glow';
-import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights, poolAt } from '../src/light';
+import { type Pane, paneInk, panePoints } from '../src/room-window';
+import { HEARTH_FADE, HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseSmoke, houseWindowLights, nightAt, poolAt } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
 const ids = Array.from({ length: 600 }, (_, i) => ((i * 2654435761) >>> 0).toString(16).padStart(12, '0').slice(-12));
@@ -88,6 +91,34 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(valley.some((id) => houseMinutes(id, seed, ranks.get(id)).again)).toBe(true);
   });
 
+  describe("a house's chimney", () => {
+    const valley = ['6a15227aab4d', '6d8881128304', '6ea03173f25e', '90b2a96f0fb8', '9d202702e029', 'a7d128923c96', 'b57970513831', 'c5cffaa0109c'];
+    const seed = houseHash('valley-v1', 0);
+    const ranks = houseRanks(valley, seed);
+    const dawn = 390;
+    const smoke = (id: string, m: number): number => houseSmoke(id, m, seed, ranks.get(id), dawn);
+    const out = (id: string): number => houseMinutes(id, seed, ranks.get(id), dawn).out;
+
+    it('smokes in full by day and at dusk, until its own windows go out', () => {
+      for (const id of valley) for (const m of [dawn + HEARTH_FADE, 12 * 60, 17 * 60, 19 * 60, 22 * 60 + 27, out(id)]) expect(smoke(id, m), `${id} at ${m}`).toBe(1);
+    });
+
+    it('thins from that minute and is out for the rest of the night, a window lit again or not', () => {
+      expect(valley.some((id) => houseMinutes(id, seed, ranks.get(id), dawn).again)).toBe(true);
+      for (const id of valley) {
+        expect(smoke(id, out(id) + HEARTH_FADE / 2)).toBeCloseTo(0.5);
+        for (let m = out(id) + HEARTH_FADE; m <= 1440 + dawn; m += 1) expect(smoke(id, m), `${id} at ${m}`).toBe(0);
+      }
+    });
+
+    it("rises again from the land's dawn, and never jumps", () => {
+      for (const id of valley) {
+        expect(smoke(id, dawn + HEARTH_FADE / 2)).toBeCloseTo(0.5);
+        for (let m = 0; m < 1440; m += 1) expect(Math.abs(smoke(id, m + 1) - smoke(id, m)), `${id} at ${m}`).toBeLessThanOrEqual(1 / HEARTH_FADE + 1e-9);
+      }
+    });
+  });
+
   it("lights a window's pool at its house's share, none for a dark house or out of view", () => {
     const view = { x: 0, y: 0, width: 400, height: 300 };
     const [a, b] = ids;
@@ -155,6 +186,63 @@ describe("the valley's windows light one by one at dusk and go out one by one at
     };
   }
 
+  it('cuts the storm panes one a frame while the storm gathers, before any is lit, and shows none without a storm', () => {
+    const sprite = { visible: true, texture: { key: 'piece' }, depth: 0 };
+    const windows = new PaintedWindows({} as never, list, objects.map(() => sprite as never), houseHash('valley-v1', 0), dawnOf(lightRowsOf({ id: 'valley-v1' }))!);
+    const image = () => {
+      const o = { shown: false, alpha: 0, setVisible(v: boolean) { o.shown = v; return o; }, setAlpha(a: number) { o.alpha = a; return o; }, setDepth: () => o };
+      return o;
+    };
+    let cut = 0;
+    Object.assign(windows, {
+      rebuild(e: { built: string; img?: unknown }, key: string) { cut++; e.built = key; e.img = image(); },
+      addStorm(e: { storm?: unknown }) { cut++; e.storm = image(); },
+    });
+    const storms = () => windows.entries.map((e) => e.storm as unknown as ReturnType<typeof image> | undefined);
+    windows.step(12 * 60);
+    expect(cut).toBe(0);
+    for (let k = 1; k <= 2 * list.length; k++) {
+      windows.step(12 * 60, true, 0, 0.1);
+      expect(cut).toBe(k);
+    }
+    expect(storms().some((s) => !s || s.shown)).toBe(false);
+    // the first dark frame makes nothing
+    windows.step(12 * 60, true, 0.5, 0.5);
+    expect(cut).toBe(2 * list.length);
+    expect(storms().every((s) => s!.shown && s!.alpha === 0.5)).toBe(true);
+    // one image a window, and none once the storm is over
+    expect(windows.entries.some((e) => (e.img as unknown as ReturnType<typeof image>).shown)).toBe(false);
+    windows.step(12 * 60);
+    expect(storms().some((s) => s!.shown)).toBe(false);
+  });
+
+  it('gives the lamps their storm glass one a frame, in a storm she wakes into too, and takes it off with the storm', () => {
+    const sprite = { visible: true, texture: { key: 'piece' }, depth: 0 };
+    const windows = new PaintedWindows({} as never, [], [], houseHash('valley-v1', 0), dawnOf(lightRowsOf({ id: 'valley-v1' }))!);
+    windows.addHeads([1, 2, 3].map((obj) => ({ obj, w: 20, h: 60, box: [-1, 4, 8, 9], at: [3, 8] })), [undefined, sprite, sprite, sprite] as never);
+    expect(windows.heads.map((h) => h.box)).toEqual([[0, 4, 7, 13], [0, 4, 7, 13], [0, 4, 7, 13]]);
+    let cut = 0;
+    Object.assign(windows, {
+      cutHead(e: { built: string; storm?: unknown }, key: string) {
+        cut++;
+        e.built = key;
+        const o = { shown: false, alpha: 1, setVisible(v: boolean) { o.shown = v; return o; }, setAlpha(v: number) { o.alpha = v; return o; }, setDepth: () => o };
+        e.storm = o;
+      },
+    });
+    const shown = () => windows.heads.filter((h) => (h.storm as unknown as { shown: boolean } | undefined)?.shown).length;
+    windows.step(23 * 60);
+    expect(cut).toBe(0);
+    for (const n of [1, 2, 3, 3]) {
+      windows.step(12 * 60, true, 1, 1);
+      expect([cut, shown()]).toEqual([n, n]);
+    }
+    windows.step(12 * 60);
+    expect(shown()).toBe(0);
+    windows.step(23 * 60);
+    expect(shown()).toBe(0);
+  });
+
   /** The minute each house first shows as `lit` says, from one minute to another, in the order it happens. */
   function turns(from: number, to: number, lit: boolean): [string, number][] {
     const at = land();
@@ -213,4 +301,100 @@ describe("the valley's windows light one by one at dusk and go out one by one at
     expect(turns(17 * 60, 18 * 60 + 5, true)).toEqual(turns(17 * 60, 18 * 60 + 5, true));
     expect(turns(20 * 60, 26 * 60 + 5, false)).toEqual(turns(20 * 60, 26 * 60 + 5, false));
   });
+});
+
+describe('a house whose windows follow the one who lives there (public #2009)', () => {
+  const house = 'aaaaaaaaaaaa';
+  const win = { house, obj: 0, piece: 0, box: [0, 0, 8, 8] as const, lamp: { x: 50, y: 50, head: 10 } };
+  const land = () => new PaintedWindows({} as never, [win, { ...win, house: 'bbbbbbbbbbbb' }], [{ visible: true, texture: { key: 'p' } } as never], 7, 390);
+  const view = { x: 0, y: 0, width: 100, height: 100 };
+  const NIGHT = 21 * 60;
+
+  it('is dark when it is told so, pane and pool, and the house beside it keeps its own minutes', () => {
+    const w = land();
+    expect(w.shareOf(house, NIGHT)).toBe(1);
+    w.follow(house, 0, NIGHT, true);
+    expect(w.shareOf(house, NIGHT)).toBe(0);
+    expect(w.shareOf('bbbbbbbbbbbb', NIGHT)).toBe(1);
+    expect(houseWindowLights(w.lamps(), NIGHT, view, 7, 390)).toHaveLength(1);
+  });
+
+  it('is lit when it is told so, past the hour it would have gone dark at', () => {
+    const w = land();
+    w.follow(house, 1, 4 * 60 + 30, true);
+    expect(w.shareOf(house, 4 * 60 + 30)).toBe(1);
+  });
+
+  it('fades to it in the steps of a house, never at a stroke, and goes back to its own minutes', () => {
+    const w = land();
+    const seen = [0, 0, 0].map(() => {
+      w.follow(house, 0, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(seen.map((v) => Math.round(v * 3))).toEqual([2, 1, 0]);
+    const back = [0, 0, 0].map(() => {
+      w.follow(house, undefined, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(back.map((v) => Math.round(v * 3))).toEqual([1, 2, 3]);
+    expect(w.own.has(house)).toBe(false);
+  });
+});
+
+describe('street lights seen through a room window', () => {
+  const ids = ['own', 'west', 'east', 'behind'];
+  const scene = [
+    { i: 0, x0: 0, y0: 0, fy: 0 },
+    { i: 1, x0: -24, y0: 60, fy: 80 },
+    { i: 2, x0: 48, y0: 120, fy: 140 },
+    { i: 3, x0: 0, y0: -80, fy: -60 },
+  ];
+  const list = paintedWindows(Object.fromEntries(ids.map((id) => [id, [{ kind: 'window', box: [0, 0, 4, 4] }]])), (i) => ids[i], scene, [0, 0]);
+  const street = new PaintedWindows({} as never, list, scene.map(() => ({}) as never), 7, HOUSE_NIGHT.dawn);
+
+  it.each([maru, pell])('keeps the nearest lights in the lower glass of $id, clear of every bar', ({ window }) => {
+    const panes = window.panes as unknown as Pane[];
+    const lights = street.lamps();
+    const points = panePoints(lights[0]!, 's', 'own', lights, [{ x: 4, y: 18 }, { x: 8, y: 20 }], panes);
+    expect(points.map((p) => p.house)).toEqual([undefined, 'west', 'east']);
+    expect(points[1]!.x).toBeLessThan(points[0]!.x);
+    expect(points[0]!.x).toBeLessThan(points[2]!.x);
+    expect(points[2]!.y).toBeLessThan(points[1]!.y);
+    expect(points[2]!.w).toBeLessThan(points[0]!.w);
+    const pixels = points.flatMap(({ x, y, w }) => Array.from({ length: w }, (_, i) => [x + i, y] as const));
+    expect(new Set(pixels.map(([x, y]) => `${x},${y}`)).size).toBe(pixels.length);
+    for (const [x, y] of pixels) {
+      expect(panes.some(([px, py, w, h]) => py > 0 && x > px && x < px + w - 1 && y > py && y < py + h - 1)).toBe(true);
+    }
+    expect(panePoints(lights[0]!, 's', 'own', [lights[0]!, lights[3]!], [], panes)).toEqual([]);
+  });
+
+  it('shows each street share in the evening through its own last minute, including an owner and a storm', () => {
+    const o = { minute: 12 * 60, night: 0, light: 1, rain: 0, fog: 0, mist: 0 };
+    const ink = (house: string, minute: number, storm = 0, fog = 0) =>
+      paneInk({ ...o, minute, night: nightAt(minute), fog, gloom: storm }, undefined, street.shareOf(house, minute, true, storm), false).alpha;
+    expect(ink('west', o.minute)).toBe(0);
+    expect(ink('west', o.minute, 1)).toBe(1);
+    expect(ink('west', 21 * 60)).toBe(1);
+    expect(ink('west', 21 * 60, 0, 1)).toBe(0);
+    const ranks = houseRanks(ids, 7);
+    const ends = ['west', 'east'].map((house) => houseMinutes(house, 7, ranks.get(house)).out);
+    expect(ends[0]).not.toBe(ends[1]);
+    for (const [i, house] of ['west', 'east'].entries()) {
+      const out = ends[i]!;
+      expect(ink(house, out - 1)).toBe(street.shareOf(house, out - 1));
+      expect(ink(house, out - 1)).toBeGreaterThan(0);
+      expect(ink(house, out)).toBe(0);
+    }
+    street.follow('west', 0.5, 21 * 60, true);
+    expect(ink('west', 21 * 60)).toBe(0.5);
+  });
+});
+
+it('keeps a street light warm when the room gives back more than a channel can hold', () => {
+  const night = { minute: 21 * 60, night: 1, light: 1, rain: 0, fog: 0, mist: 0 };
+  const plain = paneInk(night, undefined, 1, false).tint;
+  const back = paneInk(night, [0.5, 0.5, 0.5], 1, false).tint;
+  const share = (c: number): number => ((c >> 8) & 255) / (c >> 16);
+  expect(share(back)).toBeCloseTo(share(plain), 2);
 });

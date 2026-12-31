@@ -26,6 +26,7 @@ import type { WeatherName } from '@game/schema';
 import { SEEN_CONTENT_KEY } from './config';
 import { LONGEST_FRAME_MS } from './session';
 import { type ActResult, type Facing, type GameSession, type LogEntry, type SessionEvents, burnEnded } from './session-surface';
+import { builtOf } from './work-sounds';
 
 export type { ActResult } from './session-surface';
 
@@ -473,7 +474,7 @@ export class RemoteSession implements GameSession {
     const busy = reply.events.find((e) => e.e === 'busy');
     if (busy?.e === 'busy') {
       this.deferred.push(...reply.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms, ...(action.t === 'craft' && { recipe: action.recipe }) });
+      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(reply.events), ...(action.t === 'craft' && { recipe: action.recipe }) });
     } else {
       this.emit('events', reply.events);
       this.emit('change', undefined);

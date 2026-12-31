@@ -15,6 +15,9 @@ describe('her normal map is asked for by day as well as by night (#1204)', () =>
   });
   test('askNormals makes the maps and asks for the sheet she shows and the animals\' sheets (#1204, the animals)', () => {
     expect(world).toMatch(/private askNormals\(\)[^]*?this\.normals \?\?= new NormalMaps\([^]*?\.of\(this\.player\.texture\.key\)/);
-    expect(world).toMatch(/private askNormals\(\)[^}]*?this\.wild\?\.sprites\(\)[^}]*?\.of\(a\.texture\.key\)/);
+    const body = world.slice(world.indexOf('  private askNormals('), world.indexOf('\n  }\n', world.indexOf('  private askNormals(')));
+    // `ask` asks first and only then counts how far the thing stands: the animals, the kit's pieces and the people all go through it
+    expect(body).toMatch(/const ask = \([^\n]*=> \{\n\s*n\.of\(o\.texture\.key\);/);
+    expect(body).toMatch(/of this\.wild\?\.sprites\(\) \?\? \[\]\) ask\(a\);/);
   });
 });

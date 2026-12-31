@@ -63,7 +63,8 @@ export interface CrownsFile {
 
 interface PlateObject { i: number; kind: string; x0: number; y0: number; w: number; h: number; fy: number }
 interface PlateIndex { units: StreamUnitMeta[]; pieces: ([number, number, number] | null)[] }
-interface WoodsFile { trees: { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }
+interface WoodsPiece { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }
+interface WoodsFile { trees: WoodsPiece[]; stones?: WoodsPiece[] }
 
 /** A picture's shape in cells of `GRAIN` px: a cell is filled when half of its pixels are opaque. */
 export function shapeOf(w: number, h: number, opaque: (x: number, y: number) => boolean): string {
@@ -157,8 +158,9 @@ export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []
 export function setCovers(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Cover[] {
   const out: Cover[] = [];
   const sheet = readPng(join(repo, WOODS_SHEET));
-  for (const t of (JSON.parse(readFileSync(join(repo, WOODS), 'utf8')) as WoodsFile).trees) {
-    out.push({ who: `woods tree ${t.id}`, foot: t.y, x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, opaque: (x, y) => sheet.data[((t.sy + y) * sheet.width + t.sx + x) * 4 + 3]! >= OPAQUE });
+  const { trees, stones = [] } = JSON.parse(readFileSync(join(repo, WOODS), 'utf8')) as WoodsFile;
+  for (const t of [...trees, ...stones]) {
+    out.push({ who: `woods ${stones.includes(t) ? 'stones' : 'tree'} ${t.id}`, foot: t.y, x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, opaque: (x, y) => sheet.data[((t.sy + y) * sheet.width + t.sx + x) * 4 + 3]! >= OPAQUE });
   }
   for (const p of b.map.props) {
     const name = p.sprite.split('/').pop()!;
@@ -201,22 +203,29 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   ];
 }
 
-/** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
-export async function writeCrowns(repo = REPO_ROOT): Promise<number> {
-  const read = openPaintedScene(SCENE);
+/** The standing pieces of the plate with their pictures: `rgba` gives the four bytes of a piece's own pixel. */
+export async function platePieces(read: ReturnType<typeof openPaintedScene>): Promise<{ index: PlateIndex; pieces: { who: string; o: PlateObject; rgba(x: number, y: number): Uint8Array }[] }> {
   const json = async <T>(path: string): Promise<T> => JSON.parse(Buffer.from(await read(path)).toString()) as T;
   const { objects } = await json<{ objects: PlateObject[] }>('scene.json');
   const index = await json<PlateIndex>(INDEX);
   const layers = index.units.map((u) => u.layers.find((l) => l.name === 'objects'));
   const sheets: (PNG | undefined)[] = [];
   for (const l of layers) sheets.push(l && await readLayer(read, l));
-  const pieces = objects.flatMap((o, i): Piece[] => {
+  const pieces = objects.flatMap((o, i) => {
     const at = index.pieces[i];
     if (!at) return [];
     const sheet = sheets[at[0]];
     if (!sheet) throw new Error(`${o.kind} #${o.i} names unit ${at[0]}, which has no objects picture`);
-    return [[`${o.kind} #${o.i}`, o.x0, o.y0, o.w, o.h, o.fy, shapeOf(o.w, o.h, (x, y) => sheet.data[((at[2] + y) * sheet.width + at[1] + x) * 4 + 3]! >= OPAQUE)]];
+    return [{ who: `${o.kind} #${o.i}`, o, rgba: (x: number, y: number) => { const k = ((at[2] + y) * sheet.width + at[1] + x) * 4; return sheet.data.subarray(k, k + 4); } }];
   });
+  return { index, pieces };
+}
+
+/** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
+export async function writeCrowns(repo = REPO_ROOT): Promise<number> {
+  const { index, pieces: drawn } = await platePieces(openPaintedScene(SCENE));
+  const layers = index.units.map((u) => u.layers.find((l) => l.name === 'objects'));
+  const pieces = drawn.map(({ who, o, rgba }): Piece => [who, o.x0, o.y0, o.w, o.h, o.fy, shapeOf(o.w, o.h, (x, y) => rgba(x, y)[3]! >= OPAQUE)]);
   const sums = new Map((JSON.parse(readFileSync(join(repo, 'game', 'painted', `${SCENE}.json`), 'utf8')) as { files: ManifestFile[] }).files.map((f) => [f.path, f.sha256]));
   const from = Object.fromEntries(['scene.json', INDEX, ...layers.flatMap((l) => (l ? [l.file] : []))].map((path) => [path, sums.get(path)!]));
   const head = { format: 2, scene: SCENE, from };

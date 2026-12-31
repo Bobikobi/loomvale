@@ -9,6 +9,7 @@
  *
  * At `k` 0 the frame keeps its engine colours. Lightning adds light after the grade.
  */
+import { HAZE } from './morning-haze';
 
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
 export interface GradeRow {
@@ -36,6 +37,8 @@ export interface GradeRow {
   water: readonly [number, number, number, number, number];
   /** how much of the figure's own skin colour is held back from the grade (FIGURE_KEEP): 1 by day, 0 in the evening, when the hour's light falls on her as on the ground and the trees */
   own: number;
+  /** how far the skin held back goes to its own grey: a storm's paler colour (storm-light.ts stormGrade); none in any row of the table */
+  pale?: number;
 }
 
 export const IDENTITY_MAT: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -180,6 +183,12 @@ const smooth = (e0: number, e1: number, x: number): number => {
 
 /** The secondary on one colour (0..1 per channel): the shader's maths. */
 export function secondary(v: readonly number[], hue: readonly number[], chroma: readonly number[]): number[] {
+  const out = [v[0]!, v[1]!, v[2]!];
+  secondaryInto(out, hue, chroma);
+  return out;
+}
+
+function secondaryInto(v: number[], hue: readonly number[], chroma: readonly number[]): void {
   const l = v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2];
   const a = (v[0]! - l) / 0.587;
   const b = (l - v[2]!) / 0.587;
@@ -203,7 +212,9 @@ export function secondary(v: readonly number[], hue: readonly number[], chroma: 
   const r = l + 0.587 * a2;
   const bl = l - 0.587 * b2;
   const g = (l - LUMA[0] * r - LUMA[2] * bl) / LUMA[1];
-  return [clamp01(r), clamp01(g), clamp01(bl)];
+  v[0] = clamp01(r);
+  v[1] = clamp01(g);
+  v[2] = clamp01(bl);
 }
 
 const cosDeg = (deg: number): number => Math.cos((deg * Math.PI) / 180);
@@ -214,9 +225,13 @@ export const FOAM_WARM = [0.587 * WARMTH.share * cosDeg(WARMTH.deg), 0.587 * WAR
 
 /** How much of the water's band a source colour takes, 0 to 1 (before the row's own share): the water by its opponent angle round `centreDeg`, the foam (and with `sun` the shallows) by its window, none for a grey. */
 export function waterWeight(c: readonly number[], centreDeg: number, sun: number): number {
-  const l = c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
-  const a = (c[0]! - l) / 0.587;
-  const b = (l - c[2]!) / 0.587;
+  return waterWeightOf(c[0]!, c[1]!, c[2]!, centreDeg, sun);
+}
+
+function waterWeightOf(r: number, g: number, b0: number, centreDeg: number, sun: number): number {
+  const l = r * LUMA[0] + g * LUMA[1] + b0 * LUMA[2];
+  const a = (r - l) / 0.587;
+  const b = (l - b0) / 0.587;
   const ch2 = a * a + b * b;
   const n = Math.sqrt(Math.max(ch2, 1e-7));
   const strong = smooth(WATER_BAND.strong[0] ** 2, WATER_BAND.strong[1] ** 2, ch2 / Math.max(l * l, 1e-5));
@@ -229,11 +244,17 @@ export function waterWeight(c: readonly number[], centreDeg: number, sun: number
 
 /** The water's band on one graded colour `v` whose source is `c`: the shader's maths. */
 export function waterBand(c: readonly number[], v: readonly number[], water: readonly number[]): number[] {
-  const w = waterWeight(c, water[3]!, water[4]!) * water[0]!;
-  if (w <= 0) return [v[0]!, v[1]!, v[2]!];
-  const lc = c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
-  const a = (c[0]! - lc) / 0.587;
-  const b = (lc - c[2]!) / 0.587;
+  const out = [v[0]!, v[1]!, v[2]!];
+  waterBandInto(c[0]!, c[1]!, c[2]!, out, water);
+  return out;
+}
+
+function waterBandInto(r0: number, g0: number, b0: number, v: number[], water: readonly number[]): void {
+  const w = waterWeightOf(r0, g0, b0, water[3]!, water[4]!) * water[0]!;
+  if (w <= 0) return;
+  const lc = r0 * LUMA[0] + g0 * LUMA[1] + b0 * LUMA[2];
+  const a = (r0 - lc) / 0.587;
+  const b = (lc - b0) / 0.587;
   const l = v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2];
   const pale = smooth(WATER_BAND.pale[0], WATER_BAND.pale[1], l);
   const gain = water[2]! * (1 - pale);
@@ -243,7 +264,9 @@ export function waterBand(c: readonly number[], v: readonly number[], water: rea
   const r = l + 0.587 * (cs * a - sn * b) + warm * FOAM_WARM[0];
   const bl = l - 0.587 * (sn * a + cs * b) - warm * FOAM_WARM[1];
   const g = (l - LUMA[0] * r - LUMA[2] * bl) / LUMA[1];
-  return [mix(v[0]!, clamp01(r), w), mix(v[1]!, clamp01(g), w), mix(v[2]!, clamp01(bl), w)];
+  v[0] = mix(v[0]!, clamp01(r), w);
+  v[1] = mix(v[1]!, clamp01(g), w);
+  v[2] = mix(v[2]!, clamp01(bl), w);
 }
 
 /** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
@@ -270,11 +293,13 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
   const keep = figureKeep(c, body) * g.own;
-  return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
+  const grey = c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
+  const own = (x: number): number => mix(x, grey, g.pale ?? 0);
+  return [mix(mix(c[0], v[0]!, g.k), own(c[0]), keep), mix(mix(c[1], v[1]!, g.k), own(c[1]), keep), mix(mix(c[2], v[2]!, g.k), own(c[2]), keep)];
 }
 
 /**
- * The brightest channel of one colour through the grade (applyGrade with no figure), with no array made unless the row has a secondary: the night pool's knee asks it for many
+ * The brightest channel of one colour through the grade (applyGrade with no figure), with no array made per colour: the night pool's knee asks it for many
  * pixels a redraw (pool-casters.ts kneeTexel), so a lit body is held under white after the grade too.
  */
 export function gradeTop(r: number, gr: number, b: number, g: GradeRow, pool = 0): number {
@@ -305,6 +330,8 @@ export function gradeTopOf(g: GradeRow, pool = 0): GradeTop {
     const y = Math.pow(clamp01(x), p);
     return mix(y, y * y * (3 - 2 * y), contrast);
   };
+  // The bands write into this grade’s own RGB scratch. Only a scalar leaves top.
+  const rgb = [0, 0, 0];
   const top = ((r: number, gr: number, b: number) => {
     let v0 = curve(m0 * r + m1 * gr + m2 * b);
     let v1 = curve(m3 * r + m4 * gr + m5 * b);
@@ -319,8 +346,17 @@ export function gradeTopOf(g: GradeRow, pool = 0): GradeTop {
     v0 = clamp01(v0 + s0 * dark + h0 * lit);
     v1 = clamp01(v1 + s1 * dark + h1 * lit);
     v2 = clamp01(v2 + s2 * dark + h2 * lit);
-    if (turned) [v0, v1, v2] = secondary([v0, v1, v2], g.hue, g.chroma) as [number, number, number];
-    if (g.water[0] > 0) [v0, v1, v2] = waterBand([r, gr, b], [v0, v1, v2], g.water) as [number, number, number];
+    const water = g.water;
+    if (turned || water[0] > 0) {
+      rgb[0] = v0;
+      rgb[1] = v1;
+      rgb[2] = v2;
+      if (turned) secondaryInto(rgb, g.hue, g.chroma);
+      if (water[0] > 0) waterBandInto(r, gr, b, rgb, water);
+      v0 = rgb[0]!;
+      v1 = rgb[1]!;
+      v2 = rgb[2]!;
+    }
     return Math.max(mix(r, clamp01(v0 * up), k), mix(gr, clamp01(v1 * up), k), mix(b, clamp01(v2 * up), k));
   }) as GradeTop;
   // the most any colour whose brightest channel is `x` shows: each channel's curve at its matrix row's positive weights, the saturation's push, the tints' positive parts
@@ -357,8 +393,10 @@ uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform float uFlash;
+uniform float uHaze;
 uniform vec4 uFig;
 uniform float uOwn;
+uniform float uPale;
 uniform sampler2D uBody;
 uniform vec4 uBox;
 uniform vec4 uCut;
@@ -437,7 +475,8 @@ void main () {
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = uOwn * body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
-  vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
+  vec3 graded = mix(mix(c, v, uCurve.w), mix(c, vec3(dot(c, LUMA)), uPale), keep);
+  if (uHaze > 0.0) graded = mix(graded, vec3(${HAZE.sky.map((x) => x.toFixed(3)).join(', ')}), uHaze * outTexCoord.y * clamp((1.0 - dot(graded, LUMA)) * ${HAZE.spare.toFixed(3)}, 0.0, 1.0));
   gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }
 `;

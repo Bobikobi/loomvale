@@ -8,7 +8,8 @@
  * leaning apart leave no gap pixel; the pixels are the same colour at rest and alpha is 0 or 255, so no pixel is blended twice.
  */
 import { HOLD_SHARE } from './painted-wind';
-import { leanSignalAt, type Wind, DEFAULT_WIND } from './wind';
+import { leanSignalAt } from './wind';
+import type { WindReader } from './wind-field';
 
 /** the clumps' widest lean in art px, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
 export const CLUMP_LEAN = 1;
@@ -299,12 +300,8 @@ export const clumpLag = (i: number, j: number): number => CLUMP_LAG[0] + (CLUMP_
  * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): wind.ts' gust at the clump's own place, a lag of its own behind it, and a
  * little sway of its own on top, as leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
  */
-export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: Wind = DEFAULT_WIND): number {
-  const own = hashOf(clumpId(i, j));
-  const gust = leanSignalAt(fx, fy, t - clumpLag(i, j), wind);
-  // in a calm every clump stands at rest (the own sway rides on the gust, as a rounded lean hid it before the mesh)
-  if (gust === 0) return 0;
-  const k = gust + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
+export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader): number {
+  const k = leanSignalAt(fx, fy, t, wind, clumpId(i, j));
   return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, CLUMP_LEAN * k));
 }
 

@@ -60,9 +60,9 @@ const spotKey = (kind: string, x: number, y: number): string => `${kind}@${x},${
 
 /**
  * Which cut (its index in `pieces`) each placed thing wears. A kind with several takes them the way the nodes take their drawings (`pickDrawings`): no copy in sight while another drawing is free, and
- * the thing in the painting that a cut was taken from counts as a copy standing there. `x0`, `y0`: the map tile at the painting's corner; `art`: art px to a tile.
+ * the thing in the painting that a cut was taken from counts as a copy standing there. `x0`, `y0`: the map tile at the painting's corner; `art`: art px to a tile; `first`: the row the picks are counted from (map-shift.ts `firstRow`).
  */
-export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number): Map<string, number> {
+export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number, first = 0): Map<string, number> {
   const out = new Map<string, number>();
   for (const kind of Object.keys(data.kinds)) {
     const tile = ([px, py]: [number, number]): { x: number; y: number } => ({ x: Math.floor(px / art) + x0, y: Math.floor((py - 1) / art) + y0 });
@@ -75,7 +75,7 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
       const p = data.pieces[i]!;
       for (const [px, py] of [...(p.from ? [p.from] : []), ...(p.also ?? [])]) places.push({ ...tile([px, py]), drawings: [String(i)] });
     }
-    const picked = pickDrawings(places);
+    const picked = pickDrawings(places, first);
     here.forEach((s, k) => out.set(spotKey(kind, s.x, s.y), Number(picked[k])));
     for (const { x, y } of (data.kinds[kind]!.keep ?? []).map(tile)) out.set(spotKey(kind, x, y), KEPT);
   }

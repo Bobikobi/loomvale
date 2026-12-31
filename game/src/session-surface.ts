@@ -20,8 +20,9 @@ export interface LogEntry {
 export type ActResult = { ok: true; events: GameEvent[] } | { ok: false; error: string };
 
 export interface SessionEvents {
-  /** an action started that keeps the player busy for `ms`; a craft names its recipe */
-  busy: { verb: string; ms: number; recipe?: string };
+  /** an action started that keeps the player busy for `ms` */
+  /** `what` names a build or mend, and `recipe` names a craft. */
+  busy: { verb: string; ms: number; what?: string; recipe?: string };
   /** what an action produced, shown once the player is free again */
   events: GameEvent[];
   /** the state changed: redraw what depends on it */
@@ -36,7 +37,7 @@ export interface GameSession {
   readonly bundle: Bundle;
   /** what a screen reads: the state without the seed */
   readonly state: PublicState;
-  /** What the HUD shows: while work is under way that a step away takes back, the state from before it. A session on the server takes none back and offers none. */
+  /** What the HUD and the windows show (`shownOf`): while work is under way that a step away takes back, the state from before it. A session on the server takes none back and offers none. */
   readonly shown?: PublicState;
   /** game time in ms; it runs while the world is on screen */
   tick: number;
@@ -68,6 +69,8 @@ export interface GameSession {
   appears(id: string): boolean;
   /** The day's weather over the player, as their region's card draws it (issue 581). The server says; the game that holds a seed works it out; an old server says nothing. */
   sky(): WeatherName | undefined;
+  /** another day's weather over a tile, where this game can tell it: a server's game knows today's alone, over the player */
+  skyOn?(day: number, at?: readonly [number, number]): WeatherName;
   /** Ask whether an action would be accepted, when the caller can ask. The phone alone cannot. */
   check(action: Action): string | undefined;
   /** Tell the kernel which tile the player stands on. A time-sensitive report can go straight to the server. */
@@ -92,3 +95,6 @@ export function burnEnded(state: PublicState, since: number, tick: number): bool
   const ends: FireState[] = [...Object.values(state.player.fires ?? {}), ...(own === null ? [] : [own])];
   return ends.some((fire) => fire.until > since && fire.until <= tick);
 }
+
+/** The state a screen shows: the one from before work that a step away still takes back, so neither what it gives nor its luck is read before it lands. */
+export const shownOf = (s: Pick<GameSession, 'state' | 'shown'>): PublicState => s.shown ?? s.state;

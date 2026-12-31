@@ -9,11 +9,12 @@
  * test carries (none today), and `pnpm check` prints a `!` line for each prop that has any, on every land with a standing list.
  *
  * A prop is drawn on a painted land from its native sheet at the kit's factor (tools/src/kit/cast-scale.ts: the one factor, or the height a hand-cut object is cut to),
- * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1).
+ * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1 + PAINTED_TOP_ROWS).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import { CONTENT_DIR, REPO_ROOT, type Issue } from './load';
 import { CAST_SCALE, cutHeightOf, opaqueHeight } from './kit/cast-scale';
 
@@ -65,7 +66,7 @@ export function checkProp(p: Prop, png: PNG, strips: readonly Rect[], standing: 
   const { w: W, h: H } = drawnSize(png.width, png.height, ratio);
   const alpha = (x: number, y: number): number => src[(Math.min(png.height - 1, Math.floor(y / ratio)) * png.width + Math.min(png.width - 1, Math.floor(x / ratio))) * 4 + 3] ?? 0;
   const left = Math.round(((p.x - 1) + p.w / 2) * ART_PX - W / 2);
-  const top = Math.round((p.y - 1 + p.h) * ART_PX - H);
+  const top = Math.round((p.y - 1 - PAINTED_TOP_ROWS + p.h) * ART_PX - H);
   let foot = -1;
   for (let y = H - 1; y >= 0 && foot < 0; y--) for (let x = 0; x < W; x++) if (alpha(x, y) === 255) { foot = top + y; break; }
   let covered = 0;
@@ -101,6 +102,31 @@ export function readLand(scene: string, repo = REPO_ROOT, content = join(repo, '
   const dir = join(repo, 'game', 'painted');
   const map = JSON.parse(readFileSync(join(content, 'core', 'map.json'), 'utf8')) as { map?: { props: Prop[] }; props?: Prop[] };
   return { strips: readRects(join(dir, `${scene}.occluders.json`)), standing: readRects(join(dir, `${scene}.standing.json`)), props: (map.map ?? map).props ?? [] };
+}
+
+/**
+ * The walls picture against its strips: how many wall pixels neither a strip nor the standing list holds (`bare`), and how many lie in a strip whose foot is further south than
+ * the lowest wall pixel of their column (`south`: such a strip is drawn over a figure that stands in front of the wall). `runs` are the walls' opaque pixels as [x, y, length].
+ */
+export function wallCover(walls: { width: number; height: number; runs: readonly (readonly [number, number, number])[] }, strips: readonly Rect[], standing: readonly Rect[]): { bare: number; south: number } {
+  const { width: W, height: H, runs } = walls;
+  const foot = new Int32Array(W * H).fill(-1);
+  const lay = (rects: readonly Rect[], of: (r: Rect) => number): void => {
+    for (const r of rects) for (let y = r[1]; y < r[1] + r[3]; y++) foot.fill(of(r), y * W + r[0], y * W + r[0] + r[2]);
+  };
+  lay(standing, () => 0);
+  lay(strips, (r) => r[4]);
+  // a foot is the row under the lowest pixel
+  const low = new Int32Array(W);
+  for (const [x, y, n] of runs) for (let c = x; c < x + n; c++) low[c] = Math.max(low[c]!, y + 1);
+  let bare = 0;
+  let south = 0;
+  for (const [x, y, n] of runs) for (let c = x; c < x + n; c++) {
+    const f = foot[y * W + c]!;
+    if (f < 0) bare++;
+    else if (f > low[c]!) south++;
+  }
+  return { bare, south };
 }
 
 /** A standing list opts a painted land into the comparison. All inputs are checked-in side files and kit sprites. */

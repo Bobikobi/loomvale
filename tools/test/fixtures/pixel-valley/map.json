@@ -4744,7 +4744,7 @@
             "fall_from": 550
           },
           "storm": {
-            "rain": 1000,
+            "from": 500,
             "share": 333
           },
           "night": {
@@ -5254,7 +5254,7 @@
         "tag": "meadow"
       },
       {
-        "id": "core/bank-basket",
+        "id": "core/bank-staff",
         "kind": "ruin",
         "x": 7,
         "y": 17,

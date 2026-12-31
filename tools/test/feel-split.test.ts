@@ -40,10 +40,10 @@ describe('feel:split plans', () => {
     expect(jobsOf('layers1', 3)).toHaveLength(45);
     expect(jobs.find((j) => j.variant.id === 'hold=nopools')?.variant.query).toBe('&hold=nopools');
   });
-  it('layers part 2 carries fogflat first, then the pool passes, the water and the fog, at the camp and in town', () => {
+  it('layers part 2 carries the pool passes, the water and the mist, at the camp and in town', () => {
     const jobs = jobsOf('layers2', 1);
-    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual(['camp-night', 'town-noon'].flatMap((s) => ['base', 'hold=fogflat', 'hold=nopoolpasses', 'hold=nowater', 'hold=nofog'].map((v) => `${s}/${v}`)));
-    expect(jobsOf('layers2', 3)).toHaveLength(30);
+    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual(['camp-night', 'town-noon'].flatMap((s) => ['base', 'hold=nopoolpasses', 'hold=nowater', 'hold=nofog'].map((v) => `${s}/${v}`)));
+    expect(jobsOf('layers2', 3)).toHaveLength(24);
     expect(jobsOf('checks', 1).map((j) => j.variant.id)).toEqual(['base', 'hold=noframe', 'hold=nohourshade']);
   });
   it('--scenes and --variants narrow a plan; a variant limited to scenes keeps to them', () => {

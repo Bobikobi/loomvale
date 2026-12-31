@@ -4,7 +4,9 @@
  *   pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]
  *
  * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
- * her light, a fire of hers, the map's fires that burn, the camp's built pieces, restored places, who she is, a trial's switches in the address, `hold=` levers, `body` for a point off the tile's middle, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
+ * her light, a fire of hers, the map's fires that burn, the camp's built pieces, restored places, who she is, a trial's switches in the address, `hold=` levers, `body` for a point off the tile's middle, and `moving` to leave the wind, the water, the air and the fog running.
+ * `inside` takes the picture in a character's painted house instead, with a stroke of lightning held in it when asked (tools/stills/scenes/house-strike.json). Example: tools/stills/scenes/proof.json.
+ * A scene with `film` is filmed too, after its still (the field's own note in still-list.ts). What the game moves by the machine's own clock (tweens, some animals' poses) does not keep the film's pace.
  * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
  * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
  *
@@ -13,10 +15,14 @@
  * The fades that run as a scene begins are waited for and endless beats are shown at their first value, so a pair differs by its builds and not by the moment.
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
+ * Known fault of the software renderer (24.12): by day, most of all toward evening, the soft oval of shade under the kit's trees (painted:crown-shade) can be cut along straight
+ * level or upright lines. The same scenes on a real card are clean (26,17 at 18:24 and 28,7 at 17:30). Ruled out as the cause: the blur of the cast shadow, its height bands, the
+ * clouds' share, the camera's place, shade filled in turns. Judge such an edge on a real card before following it.
+ *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
@@ -24,11 +30,15 @@ import { OWN_FIRE } from '@game/kernel';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { T } from '../../game/src/config';
 import { ARMS_STONE_KIND } from '../../game/src/stone-art';
+import { STRIKE_FULL } from '../../game/src/room-strike';
 import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
+import { filmOf } from './film-pictures';
 import { GO, SETTLED, STOP } from './painted-gate';
+import { RECORDER } from './feel-record';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
 import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
+import { reportBuilds } from './build-provenance';
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
@@ -56,6 +66,11 @@ export const FADES_LEFT = `window.__fades.filter((t) => t.isPlaying()).length`;
  * catch it at two moments. Only the drawn value is written, from what the beat itself began at: the beat goes on from where it was. One that has not begun yet is still at that value.
  */
 export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (!d.isPendingRender() && !d.isDelayed() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
+/**
+ * Every open flame drawn anew, for the wood, the wind and the rain it stands in now, and how many there are. The held clock holds a flame's picture and its easing too, so it kept the one it was given before its fire
+ * had grown into the scene: one log and four came out alike.
+ */
+export const FLAMES_AGAIN = `(() => { const w = window.__game.world; let n = 0; for (const f of [...w.fires.values(), ...w.ringFires.values()]) { const o = f.wild?.picture?.outline; if (!o) continue; o.beat = o.lastTime = -Infinity; n++; } return n; })()`;
 /** The page's own zoom did not come back. */
 const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
@@ -93,6 +108,8 @@ interface Facts {
   zoom: number;
   /** the picture's upper left corner on the land, in art px */
   corner: [number, number];
+  /** in a house: what its frames cost over INSIDE_FRAMES of them, the middle frame's draws and texture binds, and the framebuffers and uploads of them all */
+  cost?: { draws: number; binds: number; fbos: number; uploads: number };
 }
 
 /** The page works and does not show what the scene asks for: the other scenes are still taken. */
@@ -107,7 +124,7 @@ export const solidOn = (at: readonly [number, number]): string => `window.__game
 export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
-  if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
+  if (s.sky === 'rain' ? !(f.rain > 0.6) : f.rain > 0.01) return `the rain is at ${f.rain}`;
   if (s.sky === 'fog' && !f.overcast) return 'the sky is not overcast, as fog makes it';
   if (f.cloud !== s.cloud) return `the clouds weigh ${f.cloud}, not ${s.cloud}`;
   if (s.day !== undefined && f.day !== s.day) return `the day is ${f.day}, not ${s.day}`;
@@ -162,37 +179,159 @@ export function holds(seen: readonly number[], mean: number): boolean {
   return last.length > 0 && mean > Math.min(...last) - CALM_MEAN && mean < Math.max(...last) + CALM_MEAN;
 }
 
-/** Waits until the land is lit, nothing is on its way, no fade runs and the picture's light holds. */
-async function settle(page: Page, s: Still, before: number): Promise<void> {
+/**
+ * In the page: how far the night's light on the painted pieces has come: the pieces read so far (painted.ts pieceMaps, two a frame) and the turns waited for so far
+ * (painted-pool.ts STEADY_FILLS, two a frame). While either still moves, a piece in view stands without its own light: a lamp's glass is pale. A game that counts them apart (`steadyDark`)
+ * leaves out the turns waited for under a cover that moved: the player breathes, and the pieces behind her are lit again for ever. '' by day, with no pool made.
+ */
+export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + (c.steadyDark ?? c.steadyWait) : ''; })()`;
+
+/**
+ * In the page: which pieces were lit again since the last call and what of their key moved (painted-pool.ts steadyWas), with the pool's own tally of why. Read twice, some frames
+ * apart, when the wait does not end: it names what keeps the pieces busy.
+ */
+export const LIT_AGAIN = `(() => { const P = window.__game.world.pool; if (!P) return ''; const c = P.counters, was = window.__litWas ?? new Map(), now = new Map([...P.steadyWas].map(([k, v]) => [k, { ...v }])); window.__litWas = now;
+  const cut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const at = Math.max(0, i - 24); return a.slice(at, i + 60) + ' > ' + b.slice(at, i + 60); };
+  const out = []; for (const [k, v] of now) { const w = was.get(k); if (!w) continue; for (const f of ['place', 'light', 'shade']) if (w[f] !== v[f]) out.push(v.place.split(',')[0] + ' ' + f + ': ' + cut(w[f], v[f])); }
+  return 'fills ' + c.steadyFill + ', waits ' + c.steadyWait + ', why new ' + c.whyNew + ' place ' + c.whyPlace + ' light ' + c.whyLight + ' shade ' + c.whyShade + ' other ' + c.whyOther + '; covers ' + JSON.stringify(P.coverWho) + '; pieces known ' + now.size + ' | ' + out.slice(0, 10).join(' | '); })()`;
+
+/** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
+async function settle(page: Page, s: Still, before: number): Promise<number> {
   const what = s.name;
   const lit = burns(s);
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let seen: number[] = [];
   let fades = 0;
+  let litSoFar = '';
+  // looks in a row that found pieces still waiting for their light
+  let litLeft = 0;
   await frames(page, CALM_FRAMES, before);
   await page.eval(NOTE_FADES);
   while (calm < 2) {
+    if (Date.now() > end && litLeft > 0) {
+      await page.eval(LIT_AGAIN);
+      await frames(page, CALM_FRAMES, before);
+      console.log(`${what}: lit again in ${CALM_FRAMES} frames: ${await page.eval<string>(LIT_AGAIN)}`);
+      throw new Error(`${what}: after ${SETTLE_MS / 1000} s painted pieces still wait for their night light (${litLeft} looks in a row found the count moving; pieces read and turns waited: ${litSoFar})`);
+    }
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
     // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
     if (!lit && (await page.eval<boolean>(PUT_OUT))) {
       calm = 0;
+      litLeft = 0;
       continue;
     }
     if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (fades = await page.eval<number>(FADES_LEFT)) > 0) {
       calm = 0;
       seen = [];
+      litLeft = 0;
       continue;
     }
+    // the pieces take the night's light two a frame, too few to move the picture's mean past CALM_MEAN: asked by name, or a still shows lamps that do not burn
+    const now = await page.eval<string>(LIT_SO_FAR);
+    if (now !== litSoFar) {
+      litSoFar = now;
+      litLeft++;
+      calm = 0;
+      seen = [];
+      continue;
+    }
+    litLeft = 0;
+    // a film's land runs on (wind, water, smoke, rain) and its mean need never hold still; its still is only the film's cover, not for comparing by pixels
+    if (s.film) break;
     const mean = meanOf(rgba(await shot(page)).data);
     calm = holds(seen, mean) ? calm + 1 : 0;
     seen.push(mean);
   }
+  return Number(litSoFar.split(' ')[0] || 0);
 }
 
-async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+/** In the page: she is in the painted house and its fade is over. */
+const IN_HOUSE = `(() => { const w = window.__game.world, r = w.room; return !!(r && r.ready && r.house && r.seen && !w.entering && !r.cameras.main.fadeEffect.isRunning); })()`;
+
+const INSIDE_FRAMES = 30;
+/** In the page: the cost of the next frames, off the counters the feel recorder puts on the game's own GL. */
+const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; const T = window.__feelTotals, first = { ...T }, rows = []; let last = { ...T };
+  const f = () => { rows.push([T.calls - last.calls, T.binds - last.binds]); last = { ...T }; if (rows.length < ${INSIDE_FRAMES}) return void requestAnimationFrame(f);
+    const mid = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[${INSIDE_FRAMES / 2}]; ok({ draws: mid(0), binds: mid(1), fbos: T.fbos - first.fbos, uploads: T.ups - first.ups }); };
+  requestAnimationFrame(f); })`;
+
+/** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. Rain is a storm here with or without a stroke, so two such scenes differ by the stroke. The fire, the drops and the dust stand wherever their clock is: a picture to look at, not to compare by pixels. */
+async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number): Promise<{ png: Buffer; facts: Facts }> {
+  const wait = async (what: string, asked: string) => {
+    const end = Date.now() + SETTLE_MS;
+    while (!(await page.eval<boolean>(asked))) {
+      if (Date.now() > end) throw new Error(`${s.name}: ${what} took over ${SETTLE_MS / 1000} s`);
+      await frames(page, 1, before);
+      await closeBoxes(page);
+    }
+  };
+  await frames(page, CALM_FRAMES, before);
+  await closeBoxes(page);
+  await page.eval(`(() => { const w = window.__game.world; window.__gloom = w.gloomForce; ${s.sky === 'rain' ? 'w.gloomForce = 1;' : ''} window.__made = {};
+    const make = w.textures.createCanvas; w.textures.createCanvas = function (key, ...size) { const from = performance.now(), tex = make.call(this, key, ...size);
+      if (tex) { const up = tex.refresh; tex.refresh = function () { window.__made[key] ??= Math.round((performance.now() - from) * 10) / 10; return up.call(this); }; } return tex; };
+    w.enter(${JSON.stringify(inside.house)}); return 1; })()`);
+  await wait('the way in', IN_HOUSE);
+  await page.eval(`(() => { const r = window.__game.world.room; window.__game.world.placePlayer.call(r, ...${JSON.stringify(inside.cell)}); r.facing = r.look = ${JSON.stringify(s.facing)}; r.faceFrame(); r.nextLook = 0;
+    delete window.__game.world.textures.createCanvas;
+    const flash = r.setFlash.bind(r); r.setFlash = r.nearThunder = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
+  await frames(page, CALM_FRAMES, before);
+  await closeBoxes(page);
+  await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
+  const cost = await page.eval<NonNullable<Facts['cost']>>(COST);
+  console.log(`${s.name}: ${cost.draws} draws, ${cost.binds} binds a frame, ${cost.fbos} framebuffers and ${cost.uploads} uploads in ${INSIDE_FRAMES} frames`);
+  const made = Object.entries(await page.eval<Record<string, number>>('window.__made'));
+  if (made.length) console.log(`${s.name}: pictures made on this first visit, in ms: ${made.map(([key, ms]) => `${key} ${ms}`).join(', ')}`);
+  await page.eval(STOP);
+  try {
+    const facts = { ...(await page.eval<Facts>(FACTS)), cost };
+    const off = Math.abs(facts.minute - minuteOf(s.hour));
+    if (Math.min(off, 1440 - off) > 6) throw new NotTaken(`${s.name} did not take: the hour is minute ${Math.round(facts.minute)}, not ${s.hour}`);
+    if (s.sky === 'rain' ? !(facts.rain > 0.6) : facts.rain > 0.01) throw new NotTaken(`${s.name} did not take: the rain is at ${facts.rain}`);
+    return { png: await shot(page), facts };
+  } finally {
+    await page.eval(GO);
+    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
+    await wait('the way out', `!window.__game.world.room`);
+  }
+}
+
+/** The scene's film (`Still.film`), from the held loop: the clock and the game's own time step together, a picture at a time, and the pictures are put together by ffmpeg where there is one. */
+async function film(page: Page, s: Still, ask: NonNullable<Still['film']>, folder: string): Promise<void> {
+  const dir = join(folder, `${s.name}-film`);
+  // the pictures of an earlier run would be put together after this one's
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
+  const fires = [...s.hearths, ...(s.fire ? [OWN_FIRE] : [])];
+  const until = ask.out === undefined ? '' : `for (const id of ${JSON.stringify(s.hearths)}) p.fires[id].until = s.tick + ${(ask.lead + ask.out) * 1000}; ${s.fire ? `p.own.until = s.tick + ${(ask.lead + ask.out) * 1000};` : ''}`;
+  await page.eval(`(() => { const s = window.__game.session, p = s.state.player; window.__filmAt = window.__game.world.time.now; window.__filmTick = s.tick; window.__filmFrozen = window.__painted.frozenTick; ${until} return 1; })()`);
+  const before = Math.round(ask.lead * ask.fps);
+  const n = Math.round(ask.seconds * ask.fps);
+  const from = Date.now();
+  for (let i = -before; i < n; i++) {
+    const ms = Math.round(((i + before) * 1000) / ask.fps);
+    await page.eval(`(() => { const s = window.__game.session, tick = window.__filmTick + ${ms}; s.tick = tick; if (window.__painted.frozenTick !== undefined) window.__painted.frozenTick = tick; window.__game.world.game.step(window.__filmAt += ${1000 / ask.fps}, ${1000 / ask.fps}); return 1; })()`);
+    // the game lights her lantern by itself when a fire of hers ends in the dark
+    if (!burns(s)) await page.eval(PUT_OUT);
+    if (i < 0) continue;
+    if (i % (5 * ask.fps) === 0 && fires.length > 0) console.log(`${s.name}: ${i / ask.fps} s: ${await page.eval<string>(`JSON.stringify(${JSON.stringify(fires)}.map((id) => { const f = window.__game.world.fires.get(id); return [id, f.stage, f.answer && Math.round(f.answer.smokeAmount * 1000) / 1000]; }))`)}`);
+    const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
+    writeFileSync(join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(data, 'base64'));
+  }
+  console.log(`${s.name}: ${n} pictures of film in ${Math.round((Date.now() - from) / 1000)} s`);
+  // the next scene of this page starts from the clock as this one found it
+  await page.eval('(() => { window.__game.session.tick = window.__filmTick; if (window.__filmFrozen !== undefined) window.__painted.frozenTick = window.__filmFrozen; return 1; })()');
+  // no ffmpeg on the machine: its pictures come home instead, and `pnpm remote` puts them together there
+  const why = filmOf({ dir, fps: ask.fps, out: `${dir}.mp4` });
+  if (why !== undefined) console.log(`${s.name}: no film was put together (${why}); its pictures are kept`);
+}
+
+async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer; facts: Facts; unfilmed?: string }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
@@ -202,14 +341,14 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   if (noItem) throw new Error(`${s.name}: no item is called ${noItem}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
-  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
+  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts lightAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk'); s.facing = ${JSON.stringify(s.facing)};
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
     s.state.player.restored = ${JSON.stringify(s.restored)};
-    ${stillSceneWrite({ minute: minuteOf(s.hour), ...(dayFor(s) === undefined ? {} : { day: dayFor(s)! }), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
+    ${stillSceneWrite({ minute: minuteOf(s.hour), ...(dayFor(s) === undefined ? {} : { day: dayFor(s)! }), ...(s.fire ? { fire: { at: s.fire, lit: true, ...(s.logs === undefined ? {} : { logs: s.logs }) } } : {}) })};
     window.__quests ??= { ...s.state.player.quests }; window.__bag ??= { ...s.state.player.bag };
     s.state.player.quests = ${s.done} ? Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done'])) : { ...window.__quests };
     s.state.player.bag = { ...window.__bag };
@@ -226,7 +365,10 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  await settle(page, s, before);
+  if (s.inside) return takeInside(page, s, s.inside, before);
+  const pieces = await settle(page, s, before);
+  if ((await page.eval<number>(FLAMES_AGAIN)) > 0) await frames(page, 2, before);
+  if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
@@ -237,7 +379,16 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
       const stuck = why.startsWith('she stands at') && (await page.eval<boolean>(solidOn(s.at)));
       throw new NotTaken(`${s.name} did not take: ${why}${stuck ? `, a prop stands on ${s.at.join(',')}: stand one tile off` : ''}`);
     }
-    return { png: await shot(page), facts };
+    const png = await shot(page);
+    if (!s.film) return { png, facts };
+    // the still is on disk before the film: a run stopped in the middle of a film still brings it home
+    writeFileSync(join(folder, `${s.name}.png`), png);
+    try {
+      await film(page, s, s.film, folder);
+    } catch (e) {
+      return { png, facts, unfilmed: e instanceof Error ? e.message : String(e) };
+    }
+    return { png, facts };
   } finally {
     await page.eval(GO);
   }
@@ -257,6 +408,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!size || v.phone) throw new Error('--size is WIDTHxHEIGHT, without --phone');
       view = { ...size, mobile: false };
     }
+    if (!reportBuilds(v.dist, v.beside)) return 1;
     stills = readStills(JSON.parse(readFileSync(v.scenes, 'utf8')), knownHolds());
   } catch (e) {
     console.error(`${(e as Error).message}\n${usage}`);
@@ -291,7 +443,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           for (const [i, s] of group.entries()) {
             let got: Awaited<ReturnType<typeof take>>;
             try {
-              got = await take(page, s);
+              got = await take(page, s, join(out, build.id));
             } catch (e) {
               const why = e instanceof Error ? e.message : String(e);
               missed.push(`${build.id ? `${build.id}/` : ''}${why.startsWith(s.name) ? why : `${s.name}: ${why}`}`);
@@ -307,6 +459,10 @@ export async function main(argv: readonly string[]): Promise<number> {
             kept.set(`${build.id}/${s.name}`, png);
             const seconds = Math.round((Date.now() - t0) / 1000);
             rows.push({ build: build.id, name: s.name, seconds, facts });
+            if (got.unfilmed) {
+              missed.push(`${build.id ? `${build.id}/` : ''}${s.name}: the still is taken and its film is not: ${got.unfilmed}`);
+              console.log(`MISSED ${missed.at(-1)}`);
+            }
             console.log(`${join(build.id, s.name)}.png  ${seconds} s`);
             save();
             t0 = Date.now();

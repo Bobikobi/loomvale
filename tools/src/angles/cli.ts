@@ -14,7 +14,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { runCheck } from '../check';
+import { assembleCore } from '../check';
 import { REPO_ROOT } from '../load';
 import { readPng } from '../pngcache';
 import { MD_PATH, JSON_PATH, buildAngles, renderJson, renderMarkdown, summaryLine, RANGE, verdictOf } from './valley-angles';
@@ -103,12 +103,12 @@ if (vi >= 0) {
   if (opaque(png.data, png.width, png.height, frames)) console.log('  warning: every pixel is opaque, so this is the canvas\'s own ellipse and not a feature in the picture (a 640 x 360 frame always reads 34.2). For a video, or any frame with no cutout, use `pnpm valley:angles --video <clip>`.');
   console.log('Valid only when the picture is a flat round thing seen level (a ring, a pit, a disc): for anything with height the reading runs high.');
 } else {
-  const result = runCheck();
-  if (!result.assembled.bundle) {
+  const assembled = assembleCore();
+  if (!assembled.bundle) {
     console.error('The content does not assemble; run "pnpm check" first.');
     process.exit(1);
   }
-  const x = buildAngles(result.assembled);
+  const x = buildAngles(assembled);
   if (args.includes('--print')) {
     console.log(summaryLine(x));
     for (const r of x.rows.filter((p) => p.pitch !== null)) console.log(`  ${r.sprite}: ${r.pitch} +-${r.band} (${r.verdict}, fit ${r.fit}${r.warn.length ? `; ${r.warn.join('; ')}` : ''})`);

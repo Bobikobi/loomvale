@@ -90,7 +90,8 @@ function nightSession(): Session {
   throw new Error('no tile outside the safe places');
 }
 
-it('a second session on the same night warns again and lights the lantern', async () => {
+/** The UI on the small DOM, with a world that counts the torch being lit. */
+async function mountUi(): Promise<{ ui: UI; lit: ReturnType<typeof vi.fn> }> {
   vi.useFakeTimers();
   const root = new MiniElement();
   const body = new MiniElement();
@@ -107,18 +108,39 @@ it('a second session on the same night warns again and lights the lantern', asyn
   const ui = new UI(root as unknown as HTMLElement);
   ui.worldReady();
   await Promise.resolve();
+  return { ui, lit };
+}
 
+it('a second session on the same night lights the torch again, and no box opens', async () => {
+  const { ui, lit } = await mountUi();
   const first = nightSession();
   expect(lanternNight(bundle, first.state, first.pos, first.tick)).toBeDefined();
   ui.begin(first);
-  expect(ui.blocking).toBe(true); // the warning box is open
+  ui.renderHud();
+  expect(ui.blocking).toBe(false);
   expect(lit).toHaveBeenCalledTimes(1);
 
-  // the page stays open: the box is closed and a second session starts on the same night
-  ui.closeAll();
+  // the page stays open: a second session starts on the same night
   const second = nightSession();
-  expect(ui.blocking).toBe(false);
   ui.begin(second);
-  expect(ui.blocking).toBe(true); // the warning box opens again
+  ui.renderHud();
+  expect(ui.blocking).toBe(false);
   expect(lit).toHaveBeenCalledTimes(2);
+});
+
+it('dark coming over a walk never holds the feet: nothing opens from 19:59 past 20:00, and the torch is lit once', async () => {
+  const { ui, lit } = await mountUi();
+  const session = nightSession();
+  // tick 0 of a day is noon (the helper above puts midnight half a day on)
+  const hour = bundle.params.day_length_ms / 24;
+  session.tick = Math.floor(hour * 8 - hour / 60);
+  expect(lanternNight(bundle, session.state, session.pos, session.tick)).toBeUndefined();
+  ui.begin(session);
+  for (let i = 0; i < 120; i++) {
+    session.tick += Math.ceil(hour / 60 / 30);
+    ui.renderHud();
+    expect(ui.blocking).toBe(false); // the walk (world.ts) holds while this is true
+  }
+  expect(lanternNight(bundle, session.state, session.pos, session.tick)).toBeDefined();
+  expect(lit).toHaveBeenCalledTimes(1);
 });

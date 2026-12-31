@@ -34,7 +34,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - The valley is each player's own: nothing one player does changes the shared world for good; other players are met past its edge, silhouettes in the mist until then. DEC 2026-12-05 (the story turns from mending to sight).
 - Players can hurt each other only in a marked zone in the wild. DEC 2026-10-23 (world structure, 6).
 - The layers of play (solo, then friends in the one world, then everyone) come in the order accounts and server, presence, chat last. DEC 2026-10-17 (the order from here); MODES.md is a recommendation beyond that (see Open).
-- Player houses and plots are paused. DEC 2026-10-10. The 3D door at `/play3d/` is paused; a rule decided for the game holds in both doors in each one's own means. DEC 2026-10-30, AGENTS.md.
+- Player houses and plots are paused. DEC 2026-10-10. The 3D game at `/play3d/` is locked (the owner, 2026-12-24): nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). AGENTS.md.
 
 **Danger and combat**
 - Town, ground at danger level 0 and a burning camp are safe; the night and the mist hunt; nobody falls unwarned; health is the one bar; a death costs the outing and leaves a pack any player may take for a game day. GR G30-G33, G81.
@@ -107,7 +107,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - The colour is one grade pass fitted to three looks the owner picked: bright day, golden afternoon, lamplit evening. DEC 2026-11-29.
 - The night is dark and frightening out in the wild, the town lit by lamps and windows; every light is a smooth pool at the camera's slant; houses light their windows from sunset and go dark one by one. STYLE 5; DEC 2026-12-14, 2026-12-12, 2026-12-13.
 - The player carries a torch, never a lantern; the ring on the ground shows only in a fight. DEC 2026-12-05, 2026-12-12 (owner).
-- The air is smooth light (motes, sun dust, fireflies), leaves and butterflies are art-pixel bodies, the grass is fine threads that move. DEC 2026-12-13, 2026-12-15, 2026-12-14.
+- Morning haze and mist give the painted valley its daytime air. Fireflies glow after dark, leaves and butterflies are art-pixel bodies, and the grass is fine threads that move. DEC 2026-12-29, 2026-12-15, 2026-12-14.
 - One sky per region and day, drawn from the world's seed. DEC 2026-10-19.
 
 **Motion and feel**

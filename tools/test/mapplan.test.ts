@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Bundle } from '@game/kernel';
+import { type Bundle, type Tile, flightRule, isGap, makeWalkable, newState, step, stepRuleFor } from '@game/kernel';
 import { validateFile } from '@game/schema';
 import * as check from '../src/check';
 import { HOP_STEPS, ROAD_MARGIN, checkMapPlan, exitRoads, firstDusk, firstNight, straightRuns } from '../src/mapplan';
@@ -248,5 +248,48 @@ describe('G71 counts the jump as a move (DECISIONS 2026-11-22, the jump and the 
   it('the shipped valley holds with the jump counted: the measure above is the one `pnpm check` runs', () => {
     for (const f of firstNight(bundle)) expect(f.exitSteps, f.pocket).toBeNull();
     expect(errors(bundle).filter((i) => i.message.startsWith('G71'))).toEqual([]);
+  });
+
+  it('from all three waking places the jump is open from the first second, and a jump on the run leaves the valley no more than a walk does', () => {
+    const pockets = Object.values(bundle.pockets);
+    expect(pockets).toHaveLength(3);
+    // every mend made: the most ground a player ever has
+    const view = { restored: Object.keys(bundle.restores), camp: [] as string[] };
+    const m = bundle.map;
+    const walkable = makeWalkable(bundle);
+    const feet = makeWalkable(bundle, true);
+    const flight = flightRule(bundle, (x, y) => feet(x, y, view));
+    const walks = stepRuleFor(bundle);
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < m.width && y < m.height;
+    const reach = (from: Tile, jumps: boolean): Set<string> => {
+      const seen = new Set([from.join()]);
+      const queue: Tile[] = [from];
+      for (const [x, y] of queue) {
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const to: Tile = [x + dx, y + dy];
+          if (!inside(to[0], to[1]) || seen.has(to.join())) continue;
+          const step = Math.abs(dx) + Math.abs(dy) === 1 && feet(to[0], to[1], view) && walks(x, y, to[0], to[1]);
+          if (!step && !(jumps && walkable(to[0], to[1], view) && flight([x, y], to).ok)) continue;
+          seen.add(to.join());
+          queue.push(to);
+        }
+      }
+      return seen;
+    };
+    for (const { id, wake } of pockets) {
+      const at: Tile = [wake.x, wake.y];
+      const onFoot = reach(at, false);
+      const jumping = reach(at, true);
+      const edge = [...jumping].filter((k) => { const [x, y] = k.split(',').map(Number) as [number, number]; return x === 0 || y === 0 || x === m.width - 1 || y === m.height - 1; });
+      expect(edge, `${id}: the map's edge`).toEqual([]);
+      // what a jump adds is ground inside the valley a one-tile hop always gave (a ledge, a stone in the stream)
+      expect(jumping.size, id).toBeGreaterThanOrEqual(onFoot.size);
+      // and the kernel takes the first jump at once
+      const started = step(bundle, newState(bundle, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+      if (!started.ok) throw new Error(started.error);
+      const here = { ...started.state, player: { ...started.state.player, at, pocket: id } };
+      const to = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).find(([x, y]) => walkable(x, y, here.player) && !isGap(bundle, x, y));
+      for (const tick of [1_000, 5_000, 20_000, 40_000]) expect(step(bundle, here, { t: 'jump', at: to! }, tick).ok, `${id} at ${tick} ms`).toBe(true);
+    }
   });
 });

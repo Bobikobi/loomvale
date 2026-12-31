@@ -25,11 +25,11 @@ export const luma = (c: readonly number[]): number => 0.3 * c[0]! + 0.59 * c[1]!
 
 /**
  * The water keeps its hue family through the dark (V5c, L7). The night ambient is a deep blue, and a teal water under it turns blue (hue 224 against 176-183 by day). The water's own
- * multiplier takes the excess blue back off: each channel by (the weakest ambient channel / its own) to the power `pull`, so the water lit by the hour's ambient has the ambient's
- * brightness and not its colour. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
+ * multiplier takes a third of the excess blue back off (all of it until 22.12.2026: the night's river was a dark green beside its own navy shallows): each channel by (the weakest ambient channel / its own) to the power `pull`, so the night's water is the painting's navy and
+ * not a violet. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
  * reads it; the ground keeps the night's blue.
  */
-export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 1.1 } as const;
+export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 0.35 } as const;
 export function waterHold(amb: readonly [number, number, number]): [number, number, number] {
   const mean = (amb[0] + amb[1] + amb[2]) / 3;
   const w = 1 - smooth(WATER_HOLD.from, WATER_HOLD.to, mean);
@@ -116,27 +116,10 @@ export function fogColour(l: HourLight): [number, number, number] {
   return [clamp(c[0] * gain), clamp(c[1] * gain), clamp(c[2] * gain)];
 }
 
-/** What a land says about its fog in an hour: how thick it lies at the bottom of the frame and at the top (0..1). Nothing says none: no fog. */
-export interface FogData {
-  bottom: number;
-  top: number;
-}
-
-/**
- * The fog's three layers: a bank (large, slow), a wisp (middle) and a fine drift (small, quick), all carried along the gust's direction, the faster
- * ones a little across it, so they slide over one another. Sizes in scene px (a feature's width), speeds in scene px a second (a bank crosses a
- * quarter of the 1370 px frame in 10 to 20 s), shares of the density they make.
- */
-export const FOG_LAYERS = [
-  { size: 420, speed: 19, across: 0, share: 0.55, channel: 0 },
-  { size: 190, speed: 27, across: 0.18, share: 0.3, channel: 1 },
-  { size: 90, speed: 36, across: -0.22, share: 0.15, channel: 2 },
-] as const;
-
-/** The fog's one noise tile, the same for every land: its side in px and its seed (the exporter bakes it as tiles/fog-noise.png, the mount makes it itself for a land without that file). */
+/** The mist's noise tile size and seed. The mount makes it when the baked tiles/fog-noise.png is unavailable. */
 export const FOG_NOISE = { size: 256, seed: 11 } as const;
 
-/** The fog's own noise: three channels of smooth value noise (octaves), `size` px square, deterministic. */
+/** The mist's noise: three channels of smooth value noise (octaves), `size` px square, deterministic. */
 export function fogNoise(size: number, seed: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(size * size * 4);
   for (const _ of fogNoiseSteps(size, seed, out)) void _;
@@ -178,26 +161,6 @@ export function* fogNoiseSteps(size: number, seed: number, out: Uint8ClampedArra
     }
   }
   for (let i = 3; i < out.length; i += 4) out[i] = 255;
-}
-
-/** The fog's thickness in a frame of height `h` at a row `y` (0 top): the land's own gradient, thick at the top where the far land lies (the placer's rule). */
-export function fogBase(data: FogData, y: number, h: number): number {
-  return data.bottom + (data.top - data.bottom) * (1 - y / h);
-}
-
-/**
- * The share of the fog that is let through where tall things stand: a piece's top third rises out of the fog (fog lies low), the rest stands in it.
- * `up` is the pixel's height above the piece's foot as a share of the piece's height (0 foot, 1 top); `tall` whether the piece is tall enough to rise out.
- */
-export function fogLetThrough(up: number, tall: boolean): number {
-  if (!tall) return 1;
-  return 1 - 0.85 * smooth(0.55, 0.72, up);
-}
-
-/** A circle round the walker the fog leaves clear, then thickens over a ring (the lighting's ring of three tiles, one to one with the mist's clear disc). */
-export const FOG_CLEAR = { clear: 3, ring: 3 } as const;
-export function fogOpen(distTiles: number): number {
-  return smooth(FOG_CLEAR.clear, FOG_CLEAR.clear + FOG_CLEAR.ring, distTiles);
 }
 
 /** The ambient the lights get at an hour (the table's, with the evening's fill moved in from the sun) and the light on a flat patch of ground (that ambient and the sun's flat share). */

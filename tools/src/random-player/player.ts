@@ -338,6 +338,8 @@ function onTheSpot(bundle: Bundle, s: State, random: () => number): Want | undef
       return to === undefined ? undefined : here(() => ({ t: 'jump', at: [to[0], to[1]] }));
     }
     case 13:
+      if (p.pile && int(2) === 0) return here((at) => (int(3) === 0 ? { t: 'unlay', at } : { t: 'light', at }));
+      if ((p.bag['core/log'] ?? 0) > 0 && int(2) === 0) return here((at) => ({ t: 'lay', item: 'core/log', tile: p.pile?.at ?? [at[0] + int(3) - 1, at[1] + int(3) - 1], at }));
       return here((at) => ({ t: 'kindle', fire: [at[0] + int(3) - 1, at[1] + int(3) - 1], at }));
     case 14: {
       const fire: Tile = [p.at[0] + int(3) - 1, p.at[1] + int(3) - 1];
@@ -605,8 +607,11 @@ export function odd(bundle: Bundle, s: State, random: () => number): Action {
     { t: 'take', spot: id, at },
     { t: 'craft', recipe: id, at },
     { t: 'eat', item: id },
+    { t: 'treat', npc: id, at },
+    { t: 'treat', npc, at },
     { t: 'feed', fire: id, item: id, at },
     { t: 'kindle', fire: at, at },
+    { t: 'lay', item: id, tile: at, at },
     { t: 'buy', npc: id, item: id, qty, at },
     { t: 'buy', npc, item: id, qty, at },
     { t: 'sell', npc: id, item: id, qty, at },

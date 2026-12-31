@@ -1,6 +1,0 @@
-## 2026-12-23 ✅ A night shadow is laid in one pass, the lowest height per texel, and is the same to the byte (track #1204)
-- **Chosen:** `herShade` lays the lowest height that reaches each texel and reads the share once a texel. A share only falls with height and the taper hangs on the texel alone, so the lowest height always gives the strongest share. The spread works each band from its own box (taken from the tag below).
-- **Shown:** 0 bytes differ from the old way, kept word for word as the judge in `game/test/her-shade-one-pass.test.ts`: her 35 frames and 120 pieces of the woods and the camp, 16 turns, standing and round.
-- **Numbers:** a cast, timed offline on a busy laptop: hers 0.57 -> 0.18 ms, pieces 0.69 -> 0.16, trees 0.39 -> 0.12. Not timed in the game: `shadeMs` (2.34 ms a frame in the woods on 20.12) is owed.
-- **Answers** the ❌ of 2026-12-20 (a cast for less work): that try was judged by the frame's p50, which cannot show half a millisecond. This one is judged by the bytes, `shadeMs` and `herCast`. Its second half, 12 MB of made shadows kept in more places, stays out.
-- **Retry when:** `shadeMs` stays over 1.5 ms with `herCast` unchanged. Tag `attempt/2026-12-night-cast-cost`. Model: Claude Opus 5.6.

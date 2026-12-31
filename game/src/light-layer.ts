@@ -94,6 +94,7 @@ export interface Light {
   ground?: boolean;
   /** a burning fire dims with its last wood, 0 to 1 */
   strength: number;
+  wood?: number;
   on: boolean;
   /** a lit window's own glass, drawn over the shade so it shines through the night */
   glass?: Phaser.GameObjects.Image;
@@ -155,6 +156,9 @@ export class LightLayer {
     return this.lit.length;
   }
 
+  /** the share a dark storm by day lights the lamps and the windows with (storm-light.ts stormShare) */
+  storm = 0;
+
   /** a measure's lever (`hold=nohourshade`, hold-levers.ts): the hour's shade is not drawn over the view */
   noShade = false;
 
@@ -195,12 +199,13 @@ export class LightLayer {
     for (const l of this.lights) {
       // in fiftieths, so the hour's slow rise redraws the layers a few times an hour, not every minute
       const breath = flicker ? l.breath : undefined;
-      const gate = l.on ? Math.round(50 * poolAt(minute, l.kind) * l.strength * (breath?.gain ?? 1)) / 50 : 0;
+      const wood = flicker ? l.wood ?? 0 : 0;
+      const gate = l.on ? Math.round(50 * poolAt(minute, l.kind, this.storm) * l.strength * (breath?.gain ?? 1) * (1 + 0.55 * wood)) / 50 : 0;
       // a lit window's glass shows with its pool, at the hour's strength
       if (l.glass) l.glass.setVisible(gate > 0).setAlpha(gate);
       if (gate <= 0) continue;
       const [rx, ry] = POOL_RADIUS[l.kind];
-      const reach = Math.max(rx, ry) * TILE + 16;
+      const reach = Math.max(rx, ry) * TILE * (1 + 0.35 * wood) + 16;
       if (l.x + reach < view.x || l.x - reach > view.right || l.y + reach < view.y || l.y - reach > view.bottom + 32) continue;
       // a flame's pool breathes a little (LIGHTING C: the shape a flicker gives the light); a lamp's glass holds it still
       const amp = l.kind === 'fire' ? 0.04 : 0;
@@ -208,7 +213,7 @@ export class LightLayer {
       const e = (lit[n] ??= { l, gate, flick });
       e.l = l;
       e.gate = gate;
-      e.flick = flick;
+      e.flick = flick * (1 + 0.35 * wood);
       n += 1;
     }
     lit.length = n;
@@ -323,9 +328,10 @@ export class LightLayer {
     let gateOf = 0;
     let reach = 0;
     for (const l of this.lights) {
-      const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
+      const wood = l.wood ?? 0;
+      const gate = l.on ? poolAt(minute, l.kind, this.storm) * l.strength * (1 + 0.55 * wood) : 0;
       if (gate <= 0) continue;
-      const r = POOL_RADIUS[l.kind][0] * TILE;
+      const r = POOL_RADIUS[l.kind][0] * TILE * (1 + 0.35 * wood);
       // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): the feet's distance down counts 1 / SQUASH
       const dx = x - l.x;
       const dy = (y - l.y) / SQUASH;

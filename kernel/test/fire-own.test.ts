@@ -226,10 +226,11 @@ describe('where it is refused, and the logs stay', () => {
     // standing in the wolf's reach at night, the world acts on the player first: the hunt starts before the fire is looked at
     const seen = step(b, hunted, { t: 'kindle', fire: [10, 6], at: [11, 6] }, NIGHT);
     expect(seen).toEqual({ ok: false, error: 'Not with the wolf at your heels.' });
-    // and with a hunt already on, on ground out of its reach
-    const chased = structuredClone(begin(b, undefined, P, NIGHT));
+    // and with a hunt already on, far from the wolf: one with a round runs after her, so its hunt holds wherever she is
+    const running = world([roundWolf(14, 6)]);
+    const chased = structuredClone(begin(running, undefined, P, NIGHT));
     chased.player.chase = { hazard: 'test/wolf', since: NIGHT - 1000, bites: 0 };
-    refused(b, chased, { t: 'kindle', fire: F, at: P }, NIGHT, 'Not with the wolf at your heels.');
+    refused(running, chased, { t: 'kindle', fire: F, at: P }, NIGHT, 'Not with the wolf at your heels.');
   });
 
   test('where any tile of its safe area lies in a round\'s watch, by day as at night', () => {
@@ -275,7 +276,8 @@ describe('safe while it burns', () => {
   });
 
   test('a chase that reaches its ring ends there, and out of it does not', () => {
-    const b = world([wolf(13, 6)]);
+    // the ring's far edge (9, 6) lies in the wolf's reach: with no fire the hunt holds there
+    const b = world([wolf(13, 6, 4)]);
     const lit = kindle(b, begin(b, undefined, P, NIGHT), NIGHT).state;
     const seen = ok(b, lit, { t: 'move', at: [11, 6] }, NIGHT + 10_000);
     expect(seen.events.map((e) => e.e)).toContain('seen');

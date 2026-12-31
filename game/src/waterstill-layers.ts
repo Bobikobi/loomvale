@@ -7,8 +7,7 @@ import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
-import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -122,6 +121,19 @@ export interface StillUnit {
   rects?: readonly PxRect[];
 }
 
+/** What a camera will draw this frame in scene px (StillWater.lookOf says when it is read): `at` the picture's corner in the world, `k` the scene px a world px. */
+export function camView(cam: Phaser.Cameras.Scene2D.Camera, at: readonly [number, number], k: number): PxView {
+  const sh = cam.shakeEffect;
+  const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * k : 0;
+  LOOK.scrollX = cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX;
+  LOOK.scrollY = cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY;
+  LOOK.width = cam.width;
+  LOOK.height = cam.height;
+  LOOK.zoom = cam.zoom;
+  return cameraView(LOOK, at, k, 1 + Math.ceil(shake));
+}
+const LOOK: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
+
 export class StillWater {
   /** the field, when the mount baked it (a land laid whole); a streamed land's exporter baked it into textures */
   readonly field?: WaterField;
@@ -154,11 +166,17 @@ export class StillWater {
   screenRoute = false;
   private screenMade = false;
   private readonly zooms: number[] = [];
-  private readonly look: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
-  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
+  private readonly windDrift: [number, number] = [0, 0];
+
+  drift(offset: readonly [number, number]): void {
+    this.windDrift[0] = offset[0];
+    this.windDrift[1] = -offset[1];
+  }
+
+  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], sparkle: 0, warm: 0, noon: 0, lane: 0 };
   private fade = 0;
   private dashView = 0;
   /** how often the units' shadow canvases were drawn (shadeDrawn), and what each unit's picture on the card holds of it */
@@ -243,7 +261,6 @@ export class StillWater {
   /** The shader's config for one pass over a unit: `part` gives the part of the unit's own pictures it covers (read at every draw), in their texture coordinate, y up from the unit's bottom. */
   private configOf(pass: number, u: StillUnit, part: () => readonly number[]): Phaser.Types.GameObjects.Shader.ShaderQuadConfig {
     const { scene, scenePxPerWorld, grid: f } = this;
-    const smooth = smoothBoxOf(scene);
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
     return {
@@ -261,11 +278,11 @@ export class StillWater {
         set('uGrid', [f.w, f.h]);
         set('uFieldCell', scenePxPerWorld);
         set('uArt', STILL_CELL);
-        set('uSmooth', smooth);
         set('uTime', this.clock());
         set('uPass', pass);
-        set('uWind', this.light.wind);
+        set('uWindDrift', this.windDrift);
         set('uLight', this.light.light);
+        set('uNightK', nightOf(this.light.light));
         set('uHold', this.light.hold);
         set('uSun', this.light.sun);
         set('uL', this.light.dir);
@@ -454,15 +471,7 @@ export class StillWater {
    * after the scene's: the scroll is read as that clamp will leave it (Phaser's clampX / clampY; once more for a camera that follows, whose scroll the clamp has left already).
    */
   private lookOf(cam: Phaser.Cameras.Scene2D.Camera): PxView {
-    const sh = cam.shakeEffect;
-    const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * this.scenePxPerWorld : 0;
-    const look = this.look;
-    look.scrollX = cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX;
-    look.scrollY = cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY;
-    look.width = cam.width;
-    look.height = cam.height;
-    look.zoom = cam.zoom;
-    return cameraView(look, this.at, this.scenePxPerWorld, 1 + Math.ceil(shake));
+    return camView(cam, this.at, this.scenePxPerWorld);
   }
 
   private drawFollowed(): void {

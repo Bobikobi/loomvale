@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, mulDiv, newState, payFor, step } from '@game/kernel';
-import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
-import { loadBundle } from '../../tools/test/helpers/world';
+import { type Bundle, type State, digMs, gatherMs, mulDiv, newState, payFor, step } from '@game/kernel';
+import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt } from '../src/text';
+import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
 
@@ -10,23 +10,51 @@ beforeAll(() => {
   bundle = loadBundle();
 });
 
+/** A player of this character level (raised by cooking) with no agility and bare of clothes: a tool's seconds read its grade and the power cap alone. */
+function worker(level: number): State {
+  const r = step(bundle, newState(bundle, 1), { t: 'start', race: 'core/elf', name: 'Tess' }, 0);
+  if (!r.ok) throw new Error(r.error);
+  r.state.player.worn = {};
+  r.state.player.attrs.agility = 0;
+  if (level > 1) r.state.player.xp['core/cooking'] = bundle.professions['core/cooking']!.xp_levels[level - 2]! * 1000;
+  return r.state;
+}
+
 describe('tool benefits', () => {
   test('derives resource and dig-site lists from the bundle', () => {
-    expect(itemBenefit(bundle, 'core/basket')).toBe('Tier 1 basket · gathers bell bushes & forest mushrooms & sun herbs & wild herbs · 60 uses');
-    expect(itemBenefit(bundle, 'core/trowel')).toBe('Tier 1 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · 40 uses');
+    expect(itemBenefit(bundle, worker(1), 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses · Oak trees: 3s each');
+    expect(itemBenefit(bundle, worker(1), 'core/trowel')).toBe('Tier 1 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · 40 uses · Hall rubble: 5s a dig');
 
     const withReeds: Bundle = {
       ...bundle,
       resources: {
         ...bundle.resources,
-        'test/reeds': { ...bundle.resources['core/wild-herbs']!, id: 'test/reeds', title: 'Reeds' },
+        'test/reeds': { ...bundle.resources['core/oak-trees']!, id: 'test/reeds', title: 'Reeds' },
       },
     };
-    expect(itemBenefit(withReeds, 'core/basket')).toContain('gathers bell bushes & forest mushrooms & reeds & sun herbs & wild herbs');
+    expect(itemBenefit(withReeds, worker(1), 'core/axe')).toContain('fells fallen logs & oak trees & reeds');
+  });
+
+  test("a tool says its pace in the player's own seconds, never in percent", () => {
+    const [novice, skilled] = [worker(1), worker(6)];
+    // the easiest thing it works, then the one with the most places in the land
+    expect(toolPace(bundle, novice, 'core/flint-trowel')).toBe('Hall rubble: 5s a dig');
+    expect(toolPace(bundle, skilled, 'core/flint-trowel')).toBe('Hall rubble: 3.8s a dig');
+    expect(toolPace(bundle, skilled, 'core/stone-trowel')).toBe('Hall rubble: 3.3s a dig');
+    expect(digMs(bundle, skilled, bundle.treasures['core/ruins-hall']!, 'core/flint-trowel')).toBe(3847);
+    // a pick or a hammer only helps on the river stones: bare hands take 2.5 s
+    for (const id of ['core/knapped-pick', 'core/hammerstone']) expect(toolPace(bundle, skilled, id)).toBe('River stones: 2.2s each');
+    expect(gatherMs(bundle, skilled, bundle.resources['core/river-stones']!)).toBe(2500);
+    // no work asks for a staff, and an item that is no tool has no pace
+    expect(toolPace(bundle, skilled, 'core/walking-staff')).toBe('');
+    expect(toolPace(bundle, skilled, 'core/berry')).toBe('');
+    for (const it of Object.values(bundle.items).filter((x) => x.tool)) expect(itemBenefit(bundle, skilled, it.id), it.id).not.toContain('%');
   });
 });
 
 describe('the opening recut B', () => {
+  // core alone: the opening is core's, and a creator's quest is a road of its own
+  const bundle = loadCoreBundle();
   /** A fresh state past the town: the bridge, the fire and the walk to town are done. */
   const inTown = () => {
     const s = newState(bundle, 1);
@@ -36,12 +64,11 @@ describe('the opening recut B', () => {
 
   test('the stall names the roads each tool opens, open or ready to take', () => {
     const s = inTown();
-    // whom to help first is the player's: both neighbours' roads are open at once
-    expect(toolOpens(bundle, s, 'basket')).toEqual(['Herbs for Pell', 'Where the bells rang']);
+    // both neighbours' finds are picked by hand: no tool on the stall is their road
+    for (const kind of ['axe', 'staff']) expect(toolOpens(bundle, s, kind)).toEqual([]);
     // a start's own task is not a road for anyone else, and Maru's coin waits for his bells
     expect(toolOpens(bundle, s, 'trowel')).toEqual([]);
     s.player.quests['core/three-fruits'] = 'done';
-    expect(toolOpens(bundle, s, 'basket')).toEqual(['Herbs for Pell']);
     expect(toolOpens(bundle, s, 'trowel')).toEqual(['The coin under the lantern']);
     s.player.quests['core/a-coin-for-maru'] = 'active';
     expect(toolOpens(bundle, s, 'trowel')).toEqual(['The coin under the lantern']);
@@ -59,6 +86,17 @@ describe('the opening recut B', () => {
     expect(questSteps(bundle, s, 'core/glint-by-the-bridge')[0]).toMatchObject({ done: true, text: 'Axe: found' });
   });
 
+  test('a way opened by work says its own step, and the riddle before it is answered once the work is done', () => {
+    const s = inTown();
+    s.player.quests['core/the-night-arch'] = 'active';
+    const steps = () => questSteps(bundle, s, 'core/the-night-arch').map((st) => [st.text, st.done]);
+    const clue = 'Clear the fallen stones from under the broken arch.';
+    expect(steps()[1]).toEqual([clue, false]);
+    expect(steps()[0]![1]).toBe(false);
+    s.player.restored = ['core/arch-way'];
+    expect(steps().map(([, done]) => done)).toEqual([true, true]);
+  });
+
   test('a way no hand opens points at the quest that opens it, and opens as a way', () => {
     const s = inTown();
     expect(restoreHint(bundle, s, 'core/arch-way')).toBe('It does not open by hand.');
@@ -71,9 +109,8 @@ describe('the opening recut B', () => {
   });
 
   test('a tool with no uses lasts', () => {
-    expect(itemBenefit(bundle, 'core/fine-basket')).toBe('Tier 3 basket · gathers bell bushes & forest mushrooms & sun herbs & wild herbs · lasts · +30% gathering speed');
-    expect(itemBenefit(bundle, 'core/stone-trowel')).toBe('Tier 3 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · lasts · +30% gathering speed');
-    expect(itemBenefit(bundle, 'core/flint-trowel')).toContain(' · 80 uses · ');
+    expect(itemBenefit(bundle, worker(6), 'core/stone-trowel')).toBe('Tier 3 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · lasts · Hall rubble: 3.3s a dig');
+    expect(itemBenefit(bundle, worker(1), 'core/flint-trowel')).toContain(' · 80 uses · ');
   });
 });
 
@@ -89,24 +126,24 @@ describe('what a node asks of the player', () => {
   });
 
   test('the axe says it fells, and what', () => {
-    expect(itemBenefit(bundle, 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses');
+    expect(itemBenefit(bundle, worker(1), 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses · Oak trees: 3s each');
   });
 });
 
 describe('food benefits', () => {
   test('speak in health points, never in minutes of work (no hunger clock, G28)', () => {
-    expect(itemBenefit(bundle, 'core/berry')).toBe('+4 health');
-    expect(itemBenefit(bundle, 'core/berry-mash')).toBe('+15 health');
+    expect(itemBenefit(bundle, worker(1), 'core/berry')).toBe('+4 health');
+    expect(itemBenefit(bundle, worker(1), 'core/berry-mash')).toBe('+15 health');
   });
 
   test('with no hunger clock nothing divides by it, and a food that hurts says so on its Eat button', () => {
     const b = structuredClone(bundle);
-    expect(itemBenefit(b, 'core/berry')).toBe('+4 health');
+    expect(itemBenefit(b, worker(1), 'core/berry')).toBe('+4 health');
     const stamina = attributeEffects(b, newState(b, 1)).find((fx) => fx.attr === 'stamina')!;
     expect(stamina.next).toMatch(/^\d+ points$/);
 
     b.items['core/berry'] = { ...b.items['core/berry']!, food: { satiety: 2, hurt: 10 } };
-    expect(itemBenefit(b, 'core/berry')).toBe('+2 health · hurts: -10 health');
+    expect(itemBenefit(b, worker(1), 'core/berry')).toBe('+2 health · hurts: -10 health');
     expect(eatLabel(b, 'core/berry')).toBe('Eat (+2, -10)');
     b.items['core/berry'] = { ...b.items['core/berry']!, food: { satiety: 0, hurt: 10 } };
     expect(eatLabel(b, 'core/berry')).toBe('Eat (-10)');
@@ -148,7 +185,7 @@ describe('the night (G31)', () => {
     expect(nightCountdown(calm(), newState(calm(), 1), out, 0)).toBeUndefined();
   });
 
-  test('the lantern warning belongs to one night, outside a safe place', () => {
+  test('the torch belongs to one night, outside a safe place', () => {
     const b = hunted();
     const s = newState(b, 1);
     const out: [number, number] = [b.map.spawn.x, b.map.spawn.y];
@@ -188,14 +225,14 @@ describe('hud unlocks', () => {
 describe('the sell list', () => {
   test('prices one unit as the kernel does: a worn tool that is the last unit pays for the uses it has left', () => {
     const s = newState(bundle, 1);
-    s.player.bag = { 'core/basket': 1, 'core/flint-trowel': 1, 'core/reed': 2, 'core/stone-flakes': 3, 'core/stone-trowel': 1 };
-    s.player.wear = { 'core/basket': 5, 'core/flint-trowel': 20 };
+    s.player.bag = { 'core/trowel': 1, 'core/flint-trowel': 1, 'core/reed': 2, 'core/stone-flakes': 3, 'core/stone-trowel': 1 };
+    s.player.wear = { 'core/trowel': 5, 'core/flint-trowel': 20 };
     const each = (id: string) => payFor(bundle.params, bundle.values[id]!, bundle.made.includes(id));
     // made goods pay the made share and the gathered reed the raw share (CR-18)
     expect(bundle.made).toEqual(expect.arrayContaining(['core/flint-trowel', 'core/stone-flakes', 'core/stone-trowel']));
     expect(each('core/reed')).toBe(payFor(bundle.params, bundle.values['core/reed']!));
     expect(each('core/stone-flakes')).toBe(payFor(bundle.params, bundle.values['core/stone-flakes']!, true));
-    // the shop basket has no value and is never bought back; the lasting trowel pays in full
+    // the shop trowel has no value and is never bought back; the lasting trowel pays in full
     expect(sellable(bundle, s)).toEqual([
       { item: 'core/flint-trowel', each: mulDiv(each('core/flint-trowel'), 80 - 20, 80) },
       { item: 'core/reed', each: each('core/reed') },
@@ -281,7 +318,7 @@ describe('class and tier (crafting wave 4)', () => {
   test('a base class by its word, a family in brackets, the tier after it', () => {
     expect(classLine(bundle, 'core/berry')).toBe('Plant (berry), tier 1');
     expect(classLine(bundle, 'core/woven-mat')).toBe('Fibre, tier 2');
-    expect(classLine(bundle, 'core/fine-basket')).toBe('Tool, tier 3');
+    expect(classLine(bundle, 'core/stone-trowel')).toBe('Tool, tier 3');
     expect(className(bundle, undefined)).toBe('Other');
   });
 
@@ -304,7 +341,7 @@ describe('class and tier (crafting wave 4)', () => {
     expect(stationText(bundle, bundle.recipes['core/herb-tea']!)).toBe('the fire');
     expect(stationText(bundle, bundle.recipes['core/reed-cord']!)).toBe('the workshop');
     expect(stationText(bundle, bundle.recipes['core/woven-mat']!)).toBe('a workshop of tier 2');
-    expect(stationText(bundle, bundle.recipes['core/fine-basket']!)).toBe('a workshop of tier 3');
+    expect(stationText(bundle, bundle.recipes['core/stone-trowel']!)).toBe('a workshop of tier 3');
   });
 
   test("the station's tier is the gate, and it names the part that fits", () => {
@@ -315,12 +352,12 @@ describe('class and tier (crafting wave 4)', () => {
     expect(gate('core/reed-cord')).toBeUndefined();
     expect(gate('core/herb-tea')).toBeUndefined();
     expect(gate('core/woven-mat')).toBe('Needs a workshop of tier 2: the workbench.');
-    expect(gate('core/fine-basket')).toBe('Needs a workshop of tier 3: the workshop.');
+    expect(gate('core/stone-trowel')).toBe('Needs a workshop of tier 3: the workshop.');
     s.player.camp = ['core/campfire', 'core/workbench'];
     expect(gate('core/woven-mat')).toBeUndefined();
-    expect(gate('core/fine-basket')).toBe('Needs a workshop of tier 3: the workshop.');
+    expect(gate('core/stone-trowel')).toBe('Needs a workshop of tier 3: the workshop.');
     s.player.camp = ['core/campfire', 'core/workshop'];
-    expect(gate('core/fine-basket')).toBeUndefined();
+    expect(gate('core/stone-trowel')).toBeUndefined();
   });
 
   test('the gate says what the kernel refuses', () => {
@@ -345,7 +382,7 @@ describe('bag categories (CR-11)', () => {
       'core/stone',
       'core/berry',
       'core/reed-hat',
-      'core/basket',
+      'core/trowel',
       'core/old-coin',
       'core/stew-scrap',
       'core/lucky-charm',
@@ -356,7 +393,7 @@ describe('bag categories (CR-11)', () => {
     expect(bagGroups(bundle, ids)).toEqual([
       { label: 'Food', ids: ['core/herb-tea', 'core/berry'] },
       { label: 'Materials', ids: ['core/stone', 'core/herb'] },
-      { label: 'Tools', ids: ['core/basket', 'core/stone-trowel'] },
+      { label: 'Tools', ids: ['core/stone-trowel', 'core/trowel'] },
       { label: 'To wear', ids: ['core/lucky-charm', 'core/reed-hat'] },
       { label: 'Treasures', ids: ['core/old-coin'] },
       { label: 'Recipe scraps', ids: ['core/stew-scrap'] },

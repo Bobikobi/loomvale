@@ -71,6 +71,13 @@ export function fireStage(b: Bundle, s: PublicState, id: string, tick: number): 
   return tick < fireEmbersAt(b, s, id, fire) ? 'low' : 'embers';
 }
 
+/** The wood a fire has left, in logs of its own, 0 once it is out: what its flame, its light, its smoke and its sound are all read from. The stages above are for words and quests. */
+export function fireWood(b: Bundle, s: PublicState, id: string, tick: number): number {
+  const fire = fireOf(s, id);
+  if (fire === undefined || fire.until <= tick) return 0;
+  return Math.min(b.params.fire.cap, (fire.until - tick) / logMsOf(b, s, id));
+}
+
 /** The wood a Feed sends: a log when the bag holds one to spare, else the first wood item in the bag; undefined with no wood. */
 export function woodToFeed(b: Bundle, s: PublicState): string | undefined {
   const bag = s.player.bag;

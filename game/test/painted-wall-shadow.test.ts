@@ -42,6 +42,7 @@ function strips(rects: OccRect[], shade?: Box, others: { depth: number; shade: B
     opaqueBox: () => undefined,
     poolOf: () => [],
     newStrip: () => image,
+    ...Object.fromEntries(['queryOwnStrip', 'releaseStrip'].map((k) => [k, (PaintedMount.prototype as unknown as Record<string, unknown>)[k]])),
   };
   (PaintedMount.prototype as unknown as { stepStrips(this: unknown): void }).stepStrips.call(mount);
   return [...mount.stripImgs.keys()];

@@ -5,7 +5,6 @@ import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heig
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { MistField } from './painted-mist-field';
 import { bandRenderer, type BandStorage } from './tex-bands';
-import { DEFAULT_WIND } from './wind';
 
 /**
  * The valley's mist on the painted land (public #1307): its one quad over the whole land, its noise tile and the map of how high the trees stand. The look is mist-form.ts's, the heights are
@@ -15,7 +14,7 @@ import { DEFAULT_WIND } from './wind';
  * budgeted); in a frame where nothing changed it sets the program's uniforms.
  */
 
-/** One byte a scene px: the only texture the mist holds beside its noise. The lit fog's four masks and its wall field (four bytes a px) are not loaded under it. */
+/** One byte a scene px: the only texture the mist holds beside its noise. */
 const HIGH_KEY = 'painted:mist-high';
 const NOISE_KEY = 'painted:mist-noise';
 /** The mist stands from the land's first frame. The trees rise out of it together, over this long, ms. */
@@ -34,7 +33,7 @@ export interface MistLand {
   width: number;
   height: number;
   /** the fog's clock, seconds */
-  time(): number;
+  drift(): readonly [number, number];
   /** her tile's corner, scene px, y down */
   walker(): readonly [number, number];
   /** whether the land where she stands is in and lit, and the units (by their place in `units`) whose pieces the page is still to hand over (piece) */
@@ -114,11 +113,11 @@ export class PaintedMist {
     this.layHeights();
     const { land } = this;
     // the three mists' fields, kept small; none under `hold=fullmist`, where the quad works them out itself
-    const field = fieldKept(land.hold) ? new MistField(this.world, [x, y], art, NOISE_KEY, texels, () => land.time(), () => !!this.quad?.visible, (key) => this.quad?.setTextures([key, HIGH_KEY])) : undefined;
+    const field = fieldKept(land.hold) ? new MistField(this.world, [x, y], art, NOISE_KEY, texels, () => land.drift(), () => !!this.quad?.visible, (key) => this.quad?.setTextures([key, HIGH_KEY])) : undefined;
     this.quad = this.world.add.shader(
       {
         name: field ? 'painted-mist' : 'painted-mist-full',
-        fragmentSource: mistShader(DEFAULT_WIND, texels, !!field),
+        fragmentSource: mistShader(texels, !!field),
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const [wx, wy] = land.walker();
           if (field) {
@@ -126,7 +125,7 @@ export class PaintedMist {
             set('uBox', field.box);
           } else {
             set('uNoise', 0);
-            set('uTime', land.time());
+            set('uDrift', land.drift());
           }
           set('uHigh', 1);
           set('uSize', [land.width, land.height]);
@@ -242,6 +241,11 @@ export class PaintedMist {
   /** A tree drawn over the land by its own picture (painted-woods.ts), its box in scene px. */
   tree(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array): void {
     this.map.set(id, { ...box, foot: box.y + box.h, plant: true, tall: box.h >= TALL, alpha });
+  }
+
+  /** Stones of the woods' sheet, which lie in the plain mist as the land's own do; without their alpha they are gone. */
+  stones(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array | undefined): void {
+    this.map.set(id, alpha && { ...box, foot: box.y + box.h, plant: false, tall: false, alpha });
   }
 
   /**

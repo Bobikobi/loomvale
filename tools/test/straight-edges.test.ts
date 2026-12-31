@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-// No built piece of a painted land keeps ground above a straight cut (tools/art/straight_edges.py): the owner's order of 13.12 for a systematic check, so a
-// re-cut or a new land cannot bring the residue back. The tool's unit tests run here (with house 403 as it was cut before #1357, refused), and the check
+// No built piece of a painted land keeps ground at a straight cut, on any of its four sides (tools/art/straight_edges.py): the owner's order of 13.12 for a systematic check, so a
+// re-cut or a new land cannot bring the residue back. The tool's unit tests run here (with house 403 as it was cut before #1357 and the lake hut before #1804, refused), and the check
 // runs on the valley the build fetched.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const valley = join(root, 'game', 'public', 'painted', 'valley-v1');
@@ -18,7 +18,7 @@ if (!havePython) console.warn('straight-edges: python3 with numpy and Pillow is 
 const haveValley = existsSync(join(valley, 'tiles', 'objects-0-0.webp'));
 if (!haveValley) console.warn('straight-edges: the painted valley is not fetched here (pnpm bundle), so the check of the real valley is SKIPPED');
 
-describe('straight cuts at the feet of built pieces', () => {
+describe('straight cuts at the sides of built pieces', () => {
   test.skipIf(!havePython)('the tool refuses a cut and house 403 as it was before the mend (python unit tests)', { timeout: 300_000 }, () => {
     const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', join(root, 'tools', 'art'), '-p', 'test_straight_*.py'], { encoding: 'utf8', cwd: root });
     expect(r.stderr + r.stdout).toMatch(/OK/);

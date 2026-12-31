@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BURNT, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, duskShade, EMBER, fireAir, FLY, pieceAt, pieceColumn, POP, rise, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -19,28 +19,23 @@ import { RAMPS } from '../src/light';
 
 const FULL = ambientOf({ motion: true, motionFull: true });
 
+describe('opacity across a life', () => {
+  test('keys are spread evenly and clamped at the ends', () => {
+    expect(air.across([1, 0.5, 0], 0)).toBe(1);
+    expect(air.across([1, 0.5, 0], 0.5)).toBe(0.5);
+    expect(air.across([1, 0.5, 0], 0.75)).toBe(0.25);
+    expect(air.across([1, 0.5, 0], 2)).toBe(0);
+    expect(air.across([0.4], 0.3)).toBe(0.4);
+  });
+});
+
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());
-    for (const spec of [MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
+    for (const spec of [FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      const { ink, heart, sheen, rays } = spec.glow;
-      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
-    }
-    expect(steps.has(BURNT)).toBe(true);
-  });
-
-  test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
-    expect(DUST.glow.add).toBe(false);
-    // a firefly is 4.5 art px, dust 8 screen px (2.7): dust keeps a real margin under it, beside the other things that tell them apart
-    expect(DUST.glow.across).toBeLessThanOrEqual(FLY.glow.across * 0.65);
-    expect(DUST.glow.heart).toBeUndefined();
-    expect(DUST.lit).toBe(false);
-    expect(DUST.crowd).toBeGreaterThan(1);
-    const rng = seeded(4);
-    for (let i = 0; i < 200; i++) {
-      const [x, y] = shaftSpot(rng, [0, 0, 100, 100], 16);
-      expect(Math.abs(x - y) / Math.SQRT2).toBeLessThanOrEqual(8);
+      const { ink, heart, sheen } = spec.glow;
+      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
   });
 
@@ -51,9 +46,10 @@ describe('the kinds', () => {
     // a small light still reads as one: a white heart of two screen px in its own middle
     expect(FLY.glow.heart!.across * PAINTED_SCREEN_PX_PER_ART_PX).toBeCloseTo(2, 5);
     expect(FLY.glow.add).toBe(true);
+    expect(FLY.lit).toBe(true);
   });
 
-  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
+  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies and birds are not bodies of the air and are outside it)', () => {
     // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
     const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
     expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);
@@ -65,29 +61,21 @@ describe('the kinds', () => {
     expect([BUTTERFLY.cell[0], LEAF.cell[0]]).toEqual([9, 8]);
   });
 
-  test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, 8 screen px and under (the owner, 19.12: "fireflies by day")', () => {
-    // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
-    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
+  test('only fireflies and sparks from a fire may give light', () => {
+    // the kinds that may give light: the night's firefly and a fire's own sparks
+    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP]);
     const specs = Object.values(air).filter((v): v is AirSpec => typeof v === 'object' && v !== null && 'glow' in v && 'life' in v);
-    expect(specs.length).toBeGreaterThanOrEqual(10);
+    expect(specs.length).toBeGreaterThanOrEqual(7);
     for (const spec of specs) {
       if (LIGHT.has(spec)) continue;
       expect(spec.glow.add, spec.key).toBe(false);
       expect(spec.lit, spec.key).toBe(false);
       expect(spec.glow.heart, spec.key).toBeUndefined();
-      expect(spec.glow.rays, spec.key).toBeUndefined();
     }
-    for (const spec of [MOTE, DUST]) {
-      // a solid speck: the soft edge is under a third of its radius, about a screen px
-      expect(spec.glow.core, spec.key).toBeGreaterThanOrEqual(0.6);
-      expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(8.0001);
-    }
-    // and the night's glows are the only ones the engine takes for light: the firefly alone of the ambient kinds
-    expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);
   });
 
   test('no firefly is born while the hour is light: they begin at the darkness of 0.77, which is 20:33 in the evening, never in daylight', () => {
-    // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game's own darkness
+    // the air gives fireflies from FIREFLY_DARKNESS on; walk the whole day by the game's own darkness
     const out: number[] = [];
     for (let minute = 0; minute < 1440; minute++) if (nightAt(minute) >= FIREFLY_DARKNESS) out.push(minute);
     const evening = out.find((m) => m > 12 * 60)!;
@@ -111,25 +99,21 @@ describe('the kinds', () => {
     // the wired rule: the air's body step reads restDarkness
     expect(readFileSync(join(REPO_ROOT, 'game/src/painted-air.ts'), 'utf8')).toContain('spec.restDarkness !== undefined && darkness >= spec.restDarkness');
   });
-
-  test('only the firefly gives light of its own', () => {
-    expect([MOTE.lit, DUST.lit, FLY.lit]).toEqual([false, false, true]);
-  });
 });
 
 describe('a piece', () => {
   test('keeps its ground row, under where it was born, for its whole life', () => {
     const rng = seeded(1);
-    const p = birth(rng, MOTE, 100, 50, 0);
-    expect(p.ground - p.y).toBeGreaterThanOrEqual(MOTE.lift[0]);
-    expect(p.ground - p.y).toBeLessThanOrEqual(MOTE.lift[1]);
+    const p = birth(rng, FLY, 100, 50, 0);
+    expect(p.ground - p.y).toBeGreaterThanOrEqual(FLY.lift[0]);
+    expect(p.ground - p.y).toBeLessThanOrEqual(FLY.lift[1]);
   });
 
   test('moves by fractions of a pixel and ends with its life', () => {
     const p = { born: 0, life: 4000, x: 10, y: 20, vx: 1, vy: -2, ground: 30 };
-    expect(pieceAt(p, MOTE, 100)).toMatchObject({ x: 10.1, y: 19.8 });
-    expect(pieceAt(p, MOTE, 2000)?.alpha).toBeCloseTo(0.9);
-    expect(pieceAt(p, MOTE, 4000)).toBeUndefined();
+    expect(pieceAt(p, FLY, 100)).toMatchObject({ x: 10.1, y: 19.8 });
+    expect(pieceAt(p, FLY, 2000)?.alpha).toBeCloseTo(0.2);
+    expect(pieceAt(p, FLY, 4000)).toBeUndefined();
   });
 });
 
@@ -151,11 +135,15 @@ describe('a flight', () => {
   });
 
   test('that stops emitting lets its pieces live out and births none', () => {
-    const flight = new AirFlight(MOTE, FULL.motes, seeded(3));
+    const flight = new AirFlight(FLY, FULL.flies, seeded(3));
     flight.step(0, true, () => [0, 0]);
     flight.step(1000, false, () => [0, 0]);
     expect(flight.slots.filter(Boolean)).toHaveLength(1);
-    flight.step(MOTE.life[1] + 1, false, () => [0, 0]);
+    flight.step(FLY.life[1] + 1, false, () => [0, 0]);
+    // a place that gives none (a source outside the view) takes its turn and puts nothing in the air
+    const none = new AirFlight(FLY, FULL.flies, seeded(3));
+    none.step(0, true, () => undefined);
+    expect(none.slots.filter(Boolean)).toHaveLength(0);
     expect(flight.slots.filter(Boolean)).toHaveLength(0);
   });
 });
@@ -205,9 +193,21 @@ describe('what rises from a source', () => {
     expect(embers!.spec).toBe(CAMP_EMBER);
   });
 
-  test('a glint and a chimney stand over their own rows', () => {
-    expect(glintAir(10, 20, 48, 6)).toMatchObject({ spec: GLINT, y: 20, ground: 48 });
-    expect(chimneyAir(10, 20, 90, 10)).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
+  test('a chimney stands over its own row', () => {
+    const chimney = chimneyAir(10, 20, 90, 10);
+    expect(chimney).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
+    // its house asleep: thinner, then no new puff
+    smokeChimney(chimney, 0.5);
+    expect(chimney).toMatchObject({ gain: 0.5, emitting: true });
+    smokeChimney(chimney, 0);
+    expect(chimney).toMatchObject({ gain: 0, emitting: false });
+  });
+
+  test('a thinner chimney keeps the dry cadence and puff cap', () => {
+    const chimney = chimneyAir(10, 20, 90, 10);
+    const dryRate = { ...chimney.rate };
+    smokeChimney(chimney, 0.67);
+    expect(chimney).toMatchObject({ gain: 0.67, emitting: true, rate: dryRate });
   });
 
   test('smoke grows and rises, a popped spark falls back', () => {
@@ -229,18 +229,6 @@ describe('what rises from a source', () => {
     expect(flight.slots.filter(Boolean)).toHaveLength(3);
     expect(flight.alive(11)).toBe(true);
     expect(flight.alive(5000)).toBe(false);
-  });
-
-  test('a burst from a source leans and rises with it and may wear one tint, which no other piece keeps', () => {
-    const flight = new AirFlight(CAMP_SMOKE, { every: 1, cap: 9 }, seeded(5));
-    flight.burst(0, 3, () => [0, 0, 0], 0, 5, 2, BURNT);
-    for (const p of flight.slots) {
-      expect(p!.tint).toBe(BURNT);
-      expect(p!.vx).toBeGreaterThanOrEqual(CAMP_SMOKE.vx[0] + 5);
-      expect(p!.vy).toBeLessThanOrEqual(CAMP_SMOKE.vy[1] * 2);
-    }
-    flight.step(5, true, () => [0, 0, 0]);
-    expect(flight.slots[3]!.tint).toBeUndefined();
   });
 });
 

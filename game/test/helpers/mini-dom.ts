@@ -47,6 +47,10 @@ export class MiniElement extends MiniNode {
     const classes = selector.match(/\.[\w-]+/g) ?? [];
     return this.elements().find((el) => classes.every((name) => el.classList.contains(name.slice(1))));
   }
+  closest(selector: string): MiniElement | null {
+    if (this.classList.contains(selector.slice(1))) return this;
+    return this.parent instanceof MiniElement ? this.parent.closest(selector) : null;
+  }
   focus(): void {}
   click(): void { this.dispatchEvent(new Event('click')); }
 }

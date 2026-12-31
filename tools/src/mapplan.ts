@@ -162,7 +162,7 @@ function exitTiles(b: Bundle): { id: string; tiles: Tile[] }[] {
 
 /**
  * The steps a hop over a gap is counted as: the two tiles it covers (DECISIONS.md, 2026-11-22). Its air time is longer
- * (`jump.air_ms`), and breath and the first minute are left out, so the measure stays an upper bound on any shortcut
+ * (`jump.air_ms`), and breath is left out, so the measure stays an upper bound on any shortcut
  * a jump could make: G71 counts jumps as moves, and a cliff or a stream never becomes a short way out of the valley.
  */
 export const HOP_STEPS = 2;

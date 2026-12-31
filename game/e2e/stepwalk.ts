@@ -1,11 +1,11 @@
 // Stepped-clock walk capture (general tool): the game's frame clock is ours, 1000/FPS ms a step (default 60 fps), so the clip and the per-frame numbers are the
 // same on a loaded laptop. A held key walks her; each step is followed by one screenshot and one row of numbers (her place, the scroll, her shadow's place, the
-// loop delta). env: DIST (a game build with painted/valley-v1), OUT, SECONDS (default 14), FPS (default 60), START (col,row; default 9,25), DIR (right|left|up|down), MINUTE (default 780). Writes OUT/frames/NNNN.jpg, OUT/rec.json and, with ffmpeg, OUT/clip.mp4.
-import { execFileSync } from 'node:child_process';
+// loop delta). env: DIST (a game build with painted/valley-v1), OUT, SECONDS (default 14), FPS (default 60), START (col,row; default 9,25), DIR (right|left|up|down), MINUTE (default 780). Writes OUT/frames/NNNN.jpg (gone once OUT/clip.mp4 holds them all; KEEP_FRAMES=1 leaves them), OUT/rec.json and, with ffmpeg, OUT/clip.mp4.
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
+import { filmOf } from '../../tools/src/film-pictures';
 const env = process.env, dist = env.DIST!, out = env.OUT!, sceneFile = env.SCENE ?? ''; mkdirSync(out, { recursive: true });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
@@ -24,7 +24,7 @@ writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: num
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade`);
+  await page.goto(`${url}?debug&pace=brisk&seed=7&frame=off&painted=valley-v1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -41,7 +41,7 @@ try {
   console.log('renderer', rend, 'scene', sceneFile);
   if (/swiftshader|llvmpipe|software/i.test(String(rend))) throw new Error('software renderer: ' + rend);
   const frames = async (n: number) => { const f0 = await page.eval(`__game.world.game.loop.frame`) as number; for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval(`__game.world.game.loop.frame`) as number) - f0 >= n) break; } };
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   await page.eval(`(() => { const P = __painted; P.setMinuteFirstDay(${Number(env.MINUTE ?? 780)}); P.seekLook(0); return 1; })()`);
     const x0 = await page.eval(`__painted.x0`) as number, y0 = await page.eval(`__painted.y0`) as number;
   const [sc, sr] = (env.START ?? '9,25').split(',').map(Number) as [number, number];
@@ -74,6 +74,7 @@ try {
     }
   } finally { await page.key(KEY[DIR]!, 'keyUp'); }
   writeFileSync(join(out, 'rec.json'), JSON.stringify({ fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', rows.length, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

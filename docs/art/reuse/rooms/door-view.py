@@ -2,7 +2,7 @@
 Args: the sheet's name (game/painted/rooms/<name>.png and .json), the door's cell (room-house.ts `door`), then the rows in the room's picture: the wall's first,
 the floor's first and the floor's last. A person is 96 art px in a room and 50 in the valley, so the opening is 29 art px of the room wide, at the door's own
 column; the wall and the floor are each brought to their share of its height by area average, then to 28 colours. The light is laid on by the game (door-leaf.ts).
-Maru's: door-view.py maru-house 6 106 172 200"""
+Maru's: door-view.py maru-house 6 106 172 200; Pell's shop: door-view.py pell-shop 3 106 178 206"""
 from PIL import Image
 import numpy as np,base64,json,sys
 name,(cell,w0,f0,f1)=sys.argv[1],map(int,sys.argv[2:6])

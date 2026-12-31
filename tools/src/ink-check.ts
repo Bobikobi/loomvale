@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { Assembled } from './assemble';
 import { REPO_ROOT, type Issue } from './load';
 import { INK_HEX, inkShareOf, outlineReader } from './kit/ink';
+import { edgeProblem, measureEdge, ownEdge, wearsOwnEdge } from './kit/own-edge';
 import { derivedOf, readPng } from './pngcache';
 
 /** The least share of a rich sprite's edge pixels that must be ink (decision of 23.10, PR #305). */
@@ -75,6 +76,37 @@ export function checkInk(a: Assembled): Issue[] {
       message: `ink on the edge of the 16 px sprites (outline from the 18.10 rule, not enforced): ${thinUnder} of ${thin} are under ${INK_MIN_SHARE * 100}%`,
       level: 'warning',
     });
+  }
+  return issues;
+}
+
+/**
+ * The edge a thing on the ground wears in the game (the owner's pick of 28.12, record hub:object-lines-1227:edge): made here as `pnpm bundle` makes it, on a copy, and refused when it comes out dark or thick.
+ * The kit's file keeps the ink edge `checkInk` asks for: the bundle turns that line into the thin one, and a line it does not know (another dark colour) is named here.
+ * A sprite whose spec entry asked for no outline has no line to thin and is passed by, as in `checkInk`.
+ */
+export function checkOwnEdge(a: Assembled): Issue[] {
+  const issues: Issue[] = [];
+  const inRepo = outlineReader(REPO_ROOT);
+  for (const [kitId, kit] of Object.entries(a.kits)) {
+    const noOutline = outlineReader(kit.dir.endsWith(kit.rel) ? kit.dir.slice(0, kit.dir.length - kit.rel.length) : undefined);
+    for (const [name, s] of Object.entries(kit.sprites)) {
+      if (!wearsOwnEdge(name, s) || (noOutline(s.source) ?? inRepo(s.source)) === true) continue;
+      let problem: string | undefined;
+      try {
+        const png = readPng(join(kit.dir, s.file));
+        const frameHeight = s.cols === undefined ? png.height : s.h;
+        problem = derivedOf(png, `own-edge:${s.w},${frameHeight}`, () => {
+          const copy = { width: png.width, height: png.height, data: new Uint8Array(png.data) };
+          ownEdge(copy, s.w, frameHeight);
+          const m = measureEdge(copy, s.w, frameHeight);
+          return m && edgeProblem(m);
+        });
+      } catch {
+        continue; // a missing or unreadable PNG is checkKits' error to report
+      }
+      if (problem) issues.push({ file: `${kit.rel}/${s.file}`, where: `art.edge.${kitId}:${name}`, message: `${problem} (the thin edge of things on the ground, tools/src/kit/own-edge.ts)`, level: 'error' });
+    }
   }
   return issues;
 }

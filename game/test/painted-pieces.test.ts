@@ -10,14 +10,15 @@ const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${pa
 describe('the land file that names each object by its picture', () => {
   const file = parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1');
 
-  test("the valley's file is the file: one 12-hex id for every number 0 to 652 (652 the lamp post the mend split from house 403)", () => {
+  test("the valley's file is the file: one 12-hex id for every number 0 to 662 (652 the lamp post the mend split from house 403, 653 to 659 the pieces the whole cuts parted, 660 to 662 the lake hut’s lamp post, table and front fence)", () => {
     expect(file).toBeDefined();
-    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 653 }, (_, i) => i));
+    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 663 }, (_, i) => i));
   });
 
   test("every number the land's woods name has an id, and every id its rests name is one of the file's", () => {
-    const woods = read<{ trees: { src: number }[] }>('game/painted/valley-v1.woods.json');
-    const named = woods.trees.map((t) => t.src);
+    const woods = read<{ trees: { src: number | string }[] }>('game/painted/valley-v1.woods.json');
+    // a tree drawn for the land (the low pines) names its drawing, not a piece of the painting
+    const named = woods.trees.map((t) => t.src).filter((i) => typeof i === 'number');
     expect(named.length).toBeGreaterThan(0);
     for (const i of named) expect(pieceOf(file, i), `number ${i}`).toMatch(/^[0-9a-f]{12}$/);
     const rests = parseRests(read('game/painted/valley-v1.rests.json'), 'valley-v1')!;

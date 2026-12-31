@@ -1,6 +1,0 @@
-## 2026-12-24 ✅ The shine's masks are cut one piece a frame, and Phaser never reads them back from the card
-
-**What:** the sheen on glass, iron and wet stone is cut again when the sun's place moves a tenth across a piece. That is one minute for every piece of the land, 18 times in a day of twenty minutes, and all of them were cut in one frame. Now one piece is cut a frame, the new masks wait unseen, and every piece changes to them in one frame, about 0.7 s after the minute (42 pieces); a picture that leaves the piece takes its masks with it at once, as before.
-**Evidence:** a CPU profile of develop (f3fc261b4's day, valley at noon, this laptop): one frame of 434 ms, 417 of them in `PaintedShine.rebuild`, 277 of those in Phaser's `CanvasTexture`, which reads the whole canvas back as it makes the texture. The canvas had not asked for `willReadFrequently`, so each read waited for the graphics card. It was found as the 343 ms frame of #1845's night row, and is not that change's.
-**Tried first:** each piece changed as soon as it was cut. At 10:02 the lit line of a lamp post goes from one edge to the other (a pixel's light moves by up to 136 of 255 levels), so for half a second posts side by side carried it on opposite edges.
-**Retry when:** the sheen is drawn by a shader and needs no masks. **Model:** Claude Opus 5.6.

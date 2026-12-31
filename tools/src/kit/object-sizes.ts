@@ -77,6 +77,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/pebbles': { m: 0.14, art: 8, source: 'stones of a fist, scattered' },
   // wood on the ground
   'props/stump': { m: 0.5, art: 19, source: 'an oak cut at the knee' },
+  'props/oak_stump': { m: 0.8, art: 26, source: "the grown oak's own foot, cut over its roots: the roots' depth on the ground counts (1 sheet px = 1 art px)" },
   'props/log_fallen': { m: 0.5, art: 28, source: "a felled trunk's thickness" },
   'props/log_mossy': { m: 0.5, art: 28, source: 'an old hollow trunk, its thickness' },
   'props/fallen_branches': { m: 0.4, art: 17, source: 'a knee-high heap of sticks' },
@@ -115,14 +116,17 @@ export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], 
   maru: { height: townPerson(46), rows: 65 },
   wenna: { height: 47, rows: 65 },
   ketil: { height: 50, rows: 65 },
-  pell: { height: townPerson(50), rows: 66 },
+  pell: { height: townPerson(50), rows: 96 },
 };
+
+/** A sheet still cut at other rows than its person's idle, by its path: Pell's walk keeps the first cut (66 rows) until the walks are drawn again. */
+const OWN_ROWS: Readonly<Record<string, number>> = { 'chars/pell_walk_left': 66 };
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
   const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
   const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
-  return row === undefined ? undefined : row.height / row.rows;
+  return row === undefined ? undefined : row.height / (OWN_ROWS[path] ?? row.rows);
 }
 
 /**
@@ -135,6 +139,19 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/flame_licking_a': 31.96,
   'props/flame_licking_b': 29.92,
   'props/flame_licking_c': 23.8,
+  // the oak's further kinds of root and their stumps, at the first one's 1 art px a sheet px: crown and trunk are the same drawing, so a longer root adds rows and makes no smaller tree
+  'props/tree_oak_b': 111,
+  'props/tree_oak_c': 110,
+  'props/tree_oak_d': 111,
+  'props/tree_oak_e': 111,
+  'props/tree_oak_f': 109,
+  'props/tree_oak_g': 107,
+  'props/oak_stump_b': 33,
+  'props/oak_stump_c': 32,
+  'props/oak_stump_d': 33,
+  'props/oak_stump_e': 33,
+  'props/oak_stump_f': 31,
+  'props/oak_stump_g': 29,
   // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
   'chars/elder': townPerson(46),
   'chars/elder_blink': townPerson(46),

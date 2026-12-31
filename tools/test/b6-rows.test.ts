@@ -32,10 +32,9 @@ function runClocks(burn: Record<string, number>, frames: number, gl?: object): {
     stream: { update: call('B6.2') },
     light: { update: call('B6.3 light') },
     cast: { update: call('B6.3 cast') },
-    maskSway: { update: call('B6.4') },
     effects: { update: call('B6.5') },
-    drawMist: call('B6.5'),
-    placeMote: call('B6.5'),
+    worldAir: { drawMist: call('B6.5') },
+    placeHalos: call('B6.5'),
     placeSmoke: call('B6.5'),
     children: { list: [] },
   };

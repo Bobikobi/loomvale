@@ -46,7 +46,7 @@ export const BOWL_RAIN = 0.5;
 /** A bowl's crackle beside the camp fire's at the same distance: a smaller fire. */
 export const BOWL_CRACKLE = 0.5;
 
-/** The hiss of `rain` (the scene's `rainOnFires`, 0 to 1) on a bowl's fire, as a gain on how near it is: the whole of the camp fire's own at full wood. The flame's half of the answer was lost under the rain's own sound (24.12). */
+/** The hiss of `rain` (the scene's `rainOnFires`, 0 to 1) on a fire at full wood, as a gain on how near it is: a stone bowl's and the camp's built fire both take the whole of it, so a change here is heard at both. The flame's half of the answer was lost under the rain's own sound (24.12). */
 export const bowlHiss = (rain: number): number => hissOf(Math.min(1, Math.max(0, rain)));
 
 /** the rows the flame loses in a full rain: it goes down a row at a time, so its pixels stay whole */

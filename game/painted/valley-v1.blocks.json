@@ -11,11 +11,47 @@
       "pts": [[1903, 794], [1902.5, 819], [1917.5, 828], [1942.5, 842.5], [1966, 830], [1999, 816], [2015, 798], [2003, 793], [1984, 778], [1972, 772.5], [1926, 780]]
     },
     {
-      "id": "well-fence",
+      "id": "well-fence-656",
       "kind": "fence",
       "height": 17,
-      "why": "The L of rail fence round the well's north and east sides (scene x1854-1991, y1199-1291), open on the west and south where the well stands. Post bases A to J; the well itself is a piece.",
-      "pts": [[1854, 1230], [1877, 1215], [1901, 1199], [1921, 1204], [1971, 1239], [1991, 1255], [1968, 1262], [1944, 1278], [1922, 1291]]
+      "why": "Western rail of the well yard, piece 656. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1854, 1217], [1877, 1205], [1901, 1190]]
+    },
+    {
+      "id": "well-fence-657",
+      "kind": "fence",
+      "height": 17,
+      "why": "Long northern rail of the well yard, piece 657. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1901, 1190], [1971, 1232]]
+    },
+    {
+      "id": "well-fence-658",
+      "kind": "fence",
+      "height": 17,
+      "why": "Eastern corner rail of the well yard, piece 658. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1971, 1232], [1991, 1244], [1968, 1258]]
+    },
+    {
+      "id": "well-fence-659",
+      "kind": "fence",
+      "height": 17,
+      "why": "Southeastern rail of the well yard, piece 659. The line follows the rail to the adjoining piece. It lies 12 px above the posts' ground, where the soles are drawn when the feet stop.",
+      "pts": [[1968, 1258], [1944, 1270], [1922, 1282]]
+    },
+    {
+      "id": "well-ring",
+      "kind": "well",
+      "height": 24,
+      "closed": true,
+      "why": "The well's stone ring inside its fence, the foot of piece 654 (scene x1881-1918, front edge y1262). The line lies 12 px above the ring's ground, as the fence's. She walked straight through it.",
+      "pts": [[1887, 1240], [1893, 1236], [1906, 1236], [1912, 1240], [1906, 1242], [1893, 1242]]
+    },
+    {
+      "id": "well-barrel",
+      "kind": "barrel",
+      "height": 28,
+      "why": "The barrel at the fence's outer corner, piece 655 (scene x1969-1992, foot y1298). The line lies 12 px above its ground.",
+      "pts": [[1972, 1275], [1989, 1275]]
     },
     {
       "id": "hut-rail",
@@ -95,10 +131,37 @@
       "height": 20,
       "closed": true,
       "r": 3,
-      "until": "core/arch-way",
+      "until": "core/arch-way#old-heap",
       "pieces": ["e7115ae5842c"],
-      "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
-      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+      "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the player breaks it: the first of the arch's stones from the north.",
+      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
+    },
+    {
+      "id": "ruin-arch-fall-east",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way#east",
+      "pieces": ["arch-fall-east","arch-fall-seam","arch-loose-corner"],
+      "why": "The stones that fell from the arch over the end of the red road, those on its east tile (map 24,15: x1452-1545, y615-692; the land's own stones laid again, valley-v1.woods.json), the first of the arch's stones from the south: the tile is shut while they lie there. The line lies just inside them, and at the short standing stone it dips, so no wedge between two feet holds a player. The loose corner stone reaches the tile's head, where a player from the north is stopped. It goes, drawing and line, when the player breaks it.",
+      "pts": [[1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
+    },
+    {
+      "id": "ruin-arch-fall-west",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way#west",
+      "pieces": ["arch-fall-west"],
+      "why": "The same fall's stones on the west tile (map 23,15: x1411-1496, y609-687). At the west the line runs down to the broken ring, so no wedge holds a player there. It goes, drawing and line, when the player breaks it.",
+      "pts": [[1412, 676], [1408, 700], [1424, 688], [1478, 672]]
+    },
+    {
+      "id": "ruin-arch-fall-north",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way#north",
+      "pieces": ["arch-fall-north","arch-loose-head","arch-loose-west","arch-loose-east"],
+      "why": "The north part of the fall (x1414-1535, y552-618), right before the old heap, on the tiles 23,14 and 24,14: a few stones and three loose ones, at the head and at the foot of the two tiles, where a player is stopped while they are shut. The line lies inside the stones. It goes, drawing and line, when the player breaks it.",
+      "pts": [[1456, 606], [1478, 602], [1504, 610]]
     },
     {
       "id": "ruin-heap-slab",
@@ -122,8 +185,16 @@
       "kind": "pillar",
       "height": 60,
       "r": 8,
-      "why": "East pillar of the broken arch (x1500-1527), standing behind the rubble: its foot row is where the drawn stone ends (y 533). The way between the two pillars stays open (x1441-1500).",
-      "pts": [[1510, 527], [1518, 527]]
+      "why": "East pillar of the broken arch, standing behind the rubble. Its line follows the inner foot of the recut plinth from (x1497, y532), guiding the approach to 24,14 past the loose head stone.",
+      "pts": [[1497, 532], [1510, 527], [1518, 527]]
+    },
+    {
+      "id": "ruin-block-loose",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 6,
+      "why": "The loose block in the grass by the hall's east wall (x1755-1771, y630-647).",
+      "pts": [[1760, 643], [1766, 643]]
     },
     {
       "id": "ruin-corner-se",
@@ -188,7 +259,7 @@
       "height": 20,
       "r": 8,
       "why": "The long wall with plinths (x1272-1487, y805-825).",
-      "pts": [[1272, 815], [1487, 815]]
+      "pts": [[1277, 815], [1487, 815]]
     },
     {
       "id": "ruin-col-1305",
@@ -229,8 +300,8 @@
       "height": 18,
       "closed": true,
       "r": 3,
-      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867).",
-      "pts": [[1337, 850], [1355, 835], [1385, 828], [1410, 835], [1423, 855], [1395, 866], [1360, 862]]
+      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867). Its near edge lies above the column's end, so whoever comes from the road stops with the soles right before it.",
+      "pts": [[1337, 846], [1355, 835], [1385, 828], [1410, 835], [1423, 848], [1395, 851], [1360, 851]]
     },
     {
       "id": "hall-s-wall",
@@ -244,9 +315,9 @@
       "id": "hall-e-wall",
       "kind": "ruin wall",
       "height": 22,
-      "r": 7,
+      "r": 11,
       "why": "East wall of the hall (x1730-1750, y723-823).",
-      "pts": [[1743, 725], [1743, 813]]
+      "pts": [[1741, 729], [1741, 809]]
     },
     {
       "id": "hall-niche",
@@ -270,7 +341,7 @@
       "height": 30,
       "r": 7,
       "why": "Column B of the hall.",
-      "pts": [[1651, 800], [1653, 800]]
+      "pts": [[1646, 800], [1658, 800]]
     },
     {
       "id": "hall-col-c",
@@ -319,7 +390,7 @@
       "closed": true,
       "r": 3,
       "why": "The dense heap with the column stub (x1250-1297, y587-642); the scattered stones to its east stay open. Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]]
+      "pts": [[1252, 606], [1263, 592], [1293, 591], [1294, 612], [1277, 620], [1265, 630], [1256, 637]]
     },
     {
       "id": "ruin-hole-heap",
@@ -328,7 +399,7 @@
       "closed": true,
       "r": 3,
       "why": "The stone heap with the dark hollow (x1203-1270, y697-763). Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]]
+      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1217, 750]]
     },
     {
       "id": "ruin-alcove",
@@ -498,6 +569,7 @@
       "id": "post-93",
       "kind": "post",
       "height": 80,
+      "front": 251,
       "r": 4,
       "why": "Lamp post, piece 93 (scene x1341, y246): a drawn pole with no foot of its own in the piece; one disc at its base.",
       "pts": [[1340, 246], [1342, 246]]
@@ -579,24 +651,33 @@
       "kind": "terrace wall",
       "height": 24,
       "r": 7,
-      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), traced along its base.",
-      "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
+      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), 11 px over its base, so that who walks up to it from below stops with the soles at its stones.",
+      "pts": [[2260, 556], [2275, 568], [2295, 581], [2310, 589], [2320, 595], [2336, 597], [2340, 604], [2362, 606], [2377, 613], [2392, 626], [2405, 636], [2432, 636], [2455, 633], [2482, 631]]
     },
     {
-      "id": "ruin-ring-north-w",
+      "id": "ruin-ring",
       "kind": "ruin wall",
       "height": 14,
       "r": 5,
-      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
-      "pts": [[1318, 713], [1327, 692], [1337, 683]]
+      "closed": true,
+      "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
+      "pts": [[1318, 700], [1327, 692], [1337, 683], [1347, 672], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
-      "id": "ruin-ring-north-e",
-      "kind": "ruin wall",
-      "height": 14,
-      "r": 5,
-      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
-      "pts": [[1397, 682], [1405, 693], [1408, 707]]
+      "id": "ruin-post-nook",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The strip of grass behind the west stone post of the ruins' arch, between the road's edge, the post and the ring's stones: it leads nowhere, and whoever held east along the road slid into it and stood. Its edge runs slantwise from the road to the post, so a held key goes on round the ring to the court.",
+      "pts": [[1256, 668], [1300, 684], [1322, 682]]
+    },
+    {
+      "id": "ruin-ring-pocket",
+      "kind": "shut ground",
+      "height": 2,
+      "closed": true,
+      "until": "core/arch-way",
+      "why": "The tile between the ring's north wall and the choked arch (map 22,10) leads nowhere while the arch is shut: a game saved there is set down outside. It opens with the arch way beside it.",
+      "pts": [[1354, 616], [1398, 616], [1398, 664], [1354, 664]]
     },
     {
       "id": "yard-fence",
@@ -633,8 +714,841 @@
       "id": "ruin-north-wall",
       "kind": "ruin wall",
       "height": 28,
-      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
-      "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
+      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and behind the two leaning blocks to its fallen end.",
+      "pts": [[1541, 1380], [1642, 1385], [1690, 1382]]
+    },
+    {
+      "id": "branch-meadow-nw",
+      "kind": "branch",
+      "height": 12,
+      "why": "Dead branch in the north-west heather, painted into the ground (scene x37-83, y1267-1300).",
+      "pts": [[43, 1260], [76, 1286]]
+    },
+    {
+      "id": "branch-ruin-west",
+      "kind": "log",
+      "height": 12,
+      "why": "Fallen timber at the south-west corner of the lakeside ruin, painted into the ground (scene x89-124, y1232-1257).",
+      "pts": [[95, 1240], [119, 1225]]
+    },
+    {
+      "id": "branch-ruin-east",
+      "kind": "log",
+      "height": 12,
+      "why": "Fallen timber at the south-east corner of the lakeside ruin, painted into the ground (scene x139-171, y1229-1251).",
+      "pts": [[143, 1222], [167, 1236]]
+    },
+    {
+      "id": "branch-reeds",
+      "kind": "branch",
+      "height": 12,
+      "why": "Forked dead branch west of the reeds, painted into the ground (scene x92-154, y1558-1592).",
+      "pts": [[98, 1571], [146, 1550], [124, 1560], [150, 1563]]
+    },
+    {
+      "id": "branch-south",
+      "kind": "branch",
+      "height": 12,
+      "why": "Forked dead branch north of the south wood, painted into the ground (scene x91-154, y1640-1687).",
+      "pts": [[102, 1668], [146, 1633], [124, 1650], [150, 1651], [124, 1650], [96, 1661]]
+    },
+    {
+      "id": "branch-lake",
+      "kind": "branch",
+      "height": 14,
+      "why": "Forked dead branch south of the lake's east shore, painted into the ground (scene x596-646, y1629-1674).",
+      "pts": [[611, 1657], [643, 1619], [624, 1642], [600, 1648]]
+    },
+    {
+      "id": "log-west",
+      "kind": "log",
+      "height": 16,
+      "why": "Lying log at the west edge, painted into the ground (scene x22-53, y1427-1468).",
+      "pts": [[29, 1424], [49, 1453]]
+    },
+    {
+      "id": "trunk-west",
+      "kind": "log",
+      "height": 22,
+      "why": "The dead trunk's end at the west edge, painted into the ground (scene x0-44, y1371-1417).",
+      "pts": [[2, 1370], [22, 1380], [33, 1396]]
+    },
+    {
+      "id": "planks-shore",
+      "kind": "planks",
+      "height": 14,
+      "why": "The heap of planks on the lake's east shore, painted into the ground (scene x575-640, y1541-1580).",
+      "pts": [[598, 1551], [634, 1565]]
+    },
+    {
+      "id": "post-hut",
+      "kind": "post",
+      "height": 55,
+      "why": "The lantern post east of the hut, painted into the ground (scene x2060-2077, foot y657).",
+      "pts": [[2064, 641], [2071, 641]]
+    },
+    {
+      "id": "terr-low",
+      "kind": "terrace wall",
+      "height": 28,
+      "why": "The lowest terrace wall's faced corner (scene x2175-2252, y1495-1552), painted into the ground; its one-course run to the north is stepped over.",
+      "pts": [[2179, 1494], [2198, 1513], [2216, 1526], [2250, 1526]]
+    },
+    {
+      "id": "reeds-river",
+      "kind": "water's edge",
+      "height": 2,
+      "why": "The reeds on the river's north bank (scene x303-487, y885-931) stand in water painted into the ground, which the still water's field leaves out: the line follows the drawn bank, and comes back through the reeds so no pocket is left in them.",
+      "pts": [[306, 929], [314, 925], [324, 920], [334, 911], [345, 901], [358, 898], [400, 898], [440, 898], [476, 899], [488, 895], [502, 884], [494, 908], [480, 918], [440, 918], [400, 918], [350, 918], [326, 924]]
+    },
+    {
+      "id": "terr-mid",
+      "kind": "terrace wall",
+      "height": 28,
+      "why": "The middle terrace wall's faced corner (scene x2211-2278, y1447-1500), painted into the ground; its one-course run to the north is stepped over.",
+      "pts": [[2216, 1451], [2236, 1470], [2252, 1476], [2277, 1476]]
+    },
+    {
+      "id": "stall-91",
+      "kind": "stall",
+      "height": 44,
+      "why": "The open stall by the square, piece 91 (scene x890-990, y185-248): its posts and counter; from behind she comes up to the counter.",
+      "closed": true,
+      "pts": [[898, 212], [985, 212], [985, 225], [898, 225]]
+    },
+    {
+      "id": "house-85",
+      "kind": "house",
+      "height": 60,
+      "front": 229,
+      "closed": true,
+      "why": "The small stone house by the square, piece 85 (scene x808-893, y144-229): the walls' own ground; behind the roof she passes.",
+      "pts": [[826, 186], [875, 186], [875, 204], [826, 204]]
+    },
+    {
+      "id": "post-94",
+      "kind": "post",
+      "height": 60,
+      "front": 252,
+      "why": "Street lamp, piece 94 (scene x1523-1541, foot y252).",
+      "pts": [[1528, 229], [1536, 229]]
+    },
+    {
+      "id": "ruin-col-1654",
+      "kind": "pillar",
+      "height": 60,
+      "why": "The standing column, piece 206 (scene x1644-1664, foot y648).",
+      "pts": [[1649, 626], [1659, 626]]
+    },
+    {
+      "id": "boulder-moor-wall",
+      "kind": "rock",
+      "height": 26,
+      "why": "The boulder against the moor wall, painted into the ground (scene x2142-2168, front edge y1198).",
+      "pts": [[2149, 1181], [2163, 1181]]
+    },
+    {
+      "id": "terr-L-top",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The upper side of terr-L's east arm (scene x2396-2482, wall top y815-820): from the grass above, the soles stop at the top of the wall and not halfway down its face.",
+      "pts": [[2400, 788], [2400, 812], [2404, 822], [2414, 826], [2482, 826]]
+    },
+    {
+      "id": "moor-wall-north",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The dry-stone wall that comes down the moor and turns east, painted into the ground (scene x2189-2258, y1040-1140), up to the shut cell 36,22.",
+      "pts": [[2193, 1040], [2194, 1083], [2214, 1091], [2234, 1108], [2244, 1121], [2258, 1122]]
+    },
+    {
+      "id": "rock-157",
+      "kind": "rock",
+      "height": 22,
+      "why": "The boulders on the meadow's bare earth, piece 157 (scene x1081-1116, y575-597).",
+      "pts": [[1089, 581], [1109, 581]]
+    },
+    {
+      "id": "rock-145",
+      "kind": "rock",
+      "height": 24,
+      "why": "The boulders in the meadow, piece 145 (scene x636-676, y513-557).",
+      "pts": [[646, 516], [666, 532], [648, 532], [646, 516]]
+    },
+    {
+      "id": "ruin-stub-east",
+      "kind": "ruin wall",
+      "height": 18,
+      "closed": true,
+      "r": 3,
+      "why": "The broken wall and its fallen blocks east of the hall, painted into the ground (scene x1775-1826, y828-858).",
+      "pts": [[1779, 842], [1788, 832], [1803, 825], [1822, 825], [1822, 834], [1804, 838], [1796, 846], [1782, 846]]
+    },
+    {
+      "id": "ruin-north-break",
+      "kind": "ruin wall",
+      "height": 18,
+      "why": "The fallen end of the south ruin's north wall, round the two leaning blocks and on to the beams of the corner (scene x1642-1728, y1370-1425).",
+      "pts": [[1642, 1385], [1652, 1400], [1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
+    },
+    {
+      "id": "ruin-fall-mid",
+      "kind": "heap",
+      "height": 16,
+      "why": "The fallen stones east of ruin-heap-c, painted into the ground (scene x1296-1356, y612-640).",
+      "pts": [[1294, 612], [1300, 627], [1312, 627], [1322, 618], [1342, 618], [1354, 616]]
+    },
+    {
+      "id": "ruin-stones-west",
+      "kind": "heap",
+      "height": 12,
+      "why": "The two stones west of the broken arch, painted into the ground (scene x1390-1406, y553-562).",
+      "pts": [[1395, 551], [1404, 551]]
+    },
+    {
+      "id": "boulder-fall-south",
+      "kind": "rock",
+      "height": 16,
+      "why": "The boulder south of the rock fall, painted into the ground (scene x1137-1151, y1721-1738).",
+      "pts": [[1141, 1727], [1147, 1727]]
+    },
+    {
+      "id": "moor-wall-one",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
+      "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2376, 1012], [2386, 1020], [2400, 1024], [2482, 1024]]
+    },
+    {
+      "id": "moor-fall",
+      "kind": "heap",
+      "height": 20,
+      "why": "The foot of the moor wall of 37,21, the boulders piled against it and the fallen stones laid from them to the head of the next wall (scene x2300-2390, y1025-1086): they shut the strip behind them.",
+      "pts": [[2306, 994], [2308, 1012], [2322, 1022], [2348, 1021], [2349, 1046], [2343, 1060], [2322, 1064], [2311, 1066], [2300, 1072]]
+    },
+    {
+      "id": "moor-wall-two",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The west face of the second moor wall down to where it meets the next one, painted into the ground (scene x2232-2310, foot y1055-1112).",
+      "pts": [[2234, 1030], [2236, 1044], [2262, 1064], [2279, 1072], [2281, 1086], [2292, 1097], [2300, 1106], [2300, 1122]]
+    },
+    {
+      "id": "moor-wall-two-top",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The upper side of the same wall where it turns (scene x2288-2308, y1050-1085).",
+      "pts": [[2269, 1056], [2290, 1058], [2292, 1070], [2302, 1078]]
+    },
+    {
+      "id": "moor-wall-mid",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall from the stone at its head down to the path and along it, painted into the ground (scene x2168-2250, y1105-1262).",
+      "pts": [[2194, 1083], [2182, 1094], [2173, 1104], [2173, 1126], [2156, 1135], [2160, 1149], [2172, 1160], [2184, 1180], [2198, 1190], [2199, 1236], [2222, 1242], [2241, 1243]]
+    },
+    {
+      "id": "moor-wall-join",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall between the ends of moor-wall-north and moor-wall-two, painted into the ground (scene x2262-2300, y1112-1160).",
+      "pts": [[2262, 1121], [2300, 1121]]
+    },
+    {
+      "id": "moor-wall-south",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The lower moor wall behind the pines, down its bend and along its foot as far as she comes, painted into the ground (scene x2350-2440, y1270-1355).",
+      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2402, 1342], [2434, 1342]]
+    },
+    {
+      "id": "terr-fall",
+      "kind": "heap",
+      "height": 16,
+      "why": "The fallen stones laid across the strip between two terrace walls (scene x2226-2260, y1500-1520): the walls leave 25 px there.",
+      "pts": [[2238, 1476], [2236, 1490], [2230, 1501], [2231, 1512], [2236, 1526]]
+    },
+    {
+      "id": "terr-low-east",
+      "kind": "terrace wall",
+      "height": 28,
+      "ground": true,
+      "r": 6,
+      "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
+      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1583], [2305, 1590], [2370, 1590], [2380, 1612], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
+    },
+    {
+      "id": "terr-mid-east",
+      "kind": "terrace wall",
+      "height": 28,
+      "ground": true,
+      "why": "The middle terrace wall past terr-mid, down to its break, and the fallen stones between it and the wall above, painted into the ground (scene x2278-2325, y1440-1515).",
+      "pts": [[2281, 1476], [2296, 1489], [2304, 1482], [2306, 1470], [2298, 1463], [2289, 1458], [2288, 1450], [2300, 1443]]
+    },
+    {
+      "id": "terr-rim",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 7,
+      "why": "The rim of the terraces toward the heather, from the front wall up to its bend, painted into the ground (scene x2250-2262, y400-560).",
+      "pts": [[2260, 567], [2256, 545], [2255, 480], [2253, 396]]
+    },
+    {
+      "id": "terr-rim-bend",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 5,
+      "why": "The bend of the same rim, up to the west wall (scene x2255-2292, y345-400).",
+      "pts": [[2253, 396], [2257, 385], [2267, 370], [2279, 358], [2288, 342]]
+    },
+    {
+      "id": "terr-rim-top",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 7,
+      "why": "The foot of the terraces' west wall and the rim above it toward the wood, up to the painting edge, painted into the ground (scene x2288-2434, y130-340).",
+      "pts": [[2288, 342], [2288, 222], [2294, 210], [2306, 194], [2318, 180], [2328, 170], [2340, 162], [2350, 153], [2366, 145], [2434, 121]]
+    },
+    {
+      "id": "hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "why": "The upper hut, painted into the ground: its roof from behind, its walls from the front (scene x1957-2060, y545-625).",
+      "pts": [[1946, 556], [1960, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1984, 606], [1960, 590], [1950, 572]]
+    },
+    {
+      "id": "yard-hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "r": 6,
+      "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
+      "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1934, 1060], [1946, 1032], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
+    },
+    {
+      "id": "yard-rock-back",
+      "kind": "rock",
+      "height": 27,
+      "why": "The upper side of rock-430, up to the yard fence (scene x1927-1995, y1147-1180).",
+      "pts": [[1952, 1176], [1934, 1166], [1946, 1146], [1962, 1140], [1978, 1146], [1991, 1160], [1991, 1177]]
+    },
+    {
+      "id": "west-hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "r": 6,
+      "why": "The hut by the lake with its table and fence, painted into the ground: its roof from behind, its walls from the front (scene x68-170, y910-1025).",
+      "pts": [[136, 912], [166, 952], [164, 984], [152, 992], [138, 996], [134, 1008], [116, 1010], [112, 1022], [94, 1010], [70, 992]]
+    },
+    {
+      "id": "west-hut-stones",
+      "kind": "rock",
+      "height": 14,
+      "closed": true,
+      "r": 3,
+      "why": "The stones before the hut by the lake, painted into the ground (scene x78-105, y1030-1050).",
+      "pts": [[82, 1030], [90, 1017], [102, 1030], [98, 1036], [84, 1036]]
+    },
+    {
+      "id": "west-hut-lamp",
+      "kind": "post",
+      "height": 55,
+      "why": "The lamp post of the hut by the lake, painted into the ground (scene x176-189, y985-1030).",
+      "pts": [[180, 1016], [186, 1016]]
+    },
+    {
+      "id": "west-hut-fence",
+      "kind": "fence",
+      "height": 24,
+      "ground": true,
+      "why": "The end of the fence between the hut by the lake and its lamp post, a part of the hut's piece (scene x165-187, y969-995). The line lies about 12 px above its ground.",
+      "pts": [[168, 984], [187, 982]]
+    },
+    {
+      "id": "rock-235",
+      "kind": "rock",
+      "height": 30,
+      "why": "The boulder on the lake's bank, piece 235 (scene x1931-1961, y694-733).",
+      "pts": [[1938, 713], [1955, 713]]
+    },
+    {
+      "id": "rock-90",
+      "kind": "rock",
+      "height": 22,
+      "why": "The stone at the square's edge, piece 90 (scene x1163-1189, y225-247).",
+      "pts": [[1169, 230], [1184, 230]]
+    },
+    {
+      "id": "rock-583",
+      "kind": "rock",
+      "height": 16,
+      "why": "Field stone, piece 583 (scene x2141-2162, y1601-1619).",
+      "pts": [[2147, 1600], [2158, 1600]]
+    },
+    {
+      "id": "rock-578",
+      "kind": "rock",
+      "height": 16,
+      "why": "Field stone, piece 578 (scene x2098-2121, y1585-1601).",
+      "pts": [[2104, 1583], [2117, 1583]]
+    },
+    {
+      "id": "log-335",
+      "kind": "log",
+      "height": 20,
+      "why": "Lying log, piece 335 (scene x818-883, y888-929).",
+      "pts": [[828, 886], [874, 910]]
+    },
+    {
+      "id": "log-140",
+      "kind": "log",
+      "height": 12,
+      "why": "Lying log, piece 140 (scene x1080-1137, y508-523).",
+      "pts": [[1086, 505], [1132, 505]]
+    },
+    {
+      "id": "log-143",
+      "kind": "log",
+      "height": 20,
+      "why": "Lying log, piece 143 (scene x769-837, y523-547).",
+      "pts": [[776, 527], [832, 520]]
+    },
+    {
+      "id": "rock-582-back",
+      "kind": "rock",
+      "height": 20,
+      "why": "The upper stones of the heap, piece 582 (scene x1208-1251, y1580-1618).",
+      "pts": [[1216, 1594], [1238, 1588]]
+    },
+    {
+      "id": "wood-116",
+      "kind": "stump",
+      "height": 12,
+      "why": "Broken wood on the bare earth, piece 116 (scene x2389-2411, y332-349).",
+      "pts": [[2396, 331], [2406, 331]]
+    },
+    {
+      "id": "rock-134",
+      "kind": "rock",
+      "height": 18,
+      "why": "Stones set in the bare earth, piece 134 (scene x2411-2436, y461-488).",
+      "pts": [[2418, 468], [2431, 468]]
+    },
+    {
+      "id": "rock-238",
+      "kind": "rock",
+      "height": 16,
+      "why": "Upright stone by the terraces, piece 238 (scene x2323-2342, y733-752).",
+      "pts": [[2328, 734], [2338, 734]]
+    },
+    {
+      "id": "root-443",
+      "kind": "stump",
+      "height": 12,
+      "why": "Dead wood at an oak's foot, piece 443 (scene x1373-1391, y1231-1248).",
+      "pts": [[1378, 1230], [1388, 1230]]
+    },
+    {
+      "id": "bridge-south",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The river bridge's south parapet along the water, with its arch below (scene x405-590, y382-440), filled in short steps. The wings on the banks are left open: their ends lean and rise slowly, so a walk towards the bridge from a waking place slides up onto the deck.",
+      "pts": [[399, 411], [465, 382], [530, 382], [594, 410], [578, 422], [560, 418], [530, 412], [510, 402], [480, 399], [450, 403], [430, 418], [417, 440], [399, 411], [418, 406], [421, 426], [434, 402], [450, 392], [480, 390], [510, 391], [540, 398], [566, 402], [577, 408], [574, 424], [560, 408]]
+    },
+    {
+      "id": "bridge-north",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The river bridge's north parapet along the water (scene x424-534, y324-336). Its wings on the banks are left open, as the south one's.",
+      "pts": [[424, 324], [534, 324], [534, 329], [424, 329]]
+    },
+    {
+      "id": "knoll-cliff",
+      "kind": "bank",
+      "height": 0,
+      "closed": true,
+      "why": "The west corner of the brown cliff between the knoll by the river and the grass tongue below it, over the flat stone, painted into the ground: from the meadow, the knoll and the tongue she stops at its edge.",
+      "pts": [[437, 736], [470, 706], [483, 676], [490, 688], [484, 737], [475, 733], [450, 733]]
+    },
+    {
+      "id": "knoll-lip",
+      "kind": "bank",
+      "height": 0,
+      "why": "The lip of the same cliff along the knoll's grass: from the knoll she stops at it, and from the tongue she goes no further up the face than its foot. Its height is 0 and the ground below it stays open, since a jump over the stream from 11,16 comes down there.",
+      "pts": [[483, 676], [492, 680], [502, 676], [513, 673.5], [545, 654], [571, 638]]
+    },
+    {
+      "id": "terr-slab-north",
+      "kind": "bank",
+      "height": 0,
+      "why": "The dark outline of the rock slab's north side, painted into the ground (scene x2434-2483, from the end of terr-rim-top to the end of the picture): the slab is a level up in the map and nothing leads onto it.",
+      "pts": [[2434, 121], [2440, 112], [2452, 108], [2483, 108]]
+    },
+    {
+      "id": "tongue-bank",
+      "kind": "bank",
+      "height": 0,
+      "r": 3,
+      "why": "The brown bank round the tip of the grass tongue, painted into the ground: her soles stay on the grass above it, and below it on the grass by the reeds.",
+      "pts": [[517, 765], [524, 768], [540, 773], [550, 766], [557, 750]]
+    },
+    {
+      "id": "tongue-reeds",
+      "kind": "bank",
+      "height": 0,
+      "r": 3,
+      "why": "The grass edge at the reeds below the tongue. The still water leaves the reeds out, so the shore tool has no water there to stop at.",
+      "pts": [[521, 783], [521, 812], [519, 840], [517, 856]]
+    },
+    {
+      "id": "bridge-wing-north-west",
+      "kind": "parapet",
+      "height": 0,
+      "why": "The north parapet's west wing with its end on the sand (scene x385-424, y322-352): from the sand above a held key slides along it to the path, from the deck she stops at its foot.",
+      "pts": [[413, 304], [402, 337], [424, 329]]
+    },
+    {
+      "id": "bridge-wing-north-east",
+      "kind": "parapet",
+      "height": 0,
+      "why": "The north parapet's east wing (scene x534-590, y322-364), as the west one.",
+      "pts": [[560, 304], [594, 347], [578, 343], [534, 329]]
+    },
+    {
+      "id": "bridge-end-south-west",
+      "kind": "parapet",
+      "height": 24,
+      "why": "From the south parapet's west end down its drawn side (scene x399-411, y411-458): from the sand below a held key slides up along it to the path.",
+      "pts": [[417, 440], [411, 458], [399, 411]]
+    },
+    {
+      "id": "bridge-end-south-east",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The foot of the bridge's south wall on the east bank's sand (scene x546-604, foot y437): from the sand she stops under the wall, from the deck behind the parapet. At its end a short piece (x585-594, y412-441) leads a held key towards the bridge up past the wall instead of along its foot.",
+      "pts": [[546, 416], [570, 417], [594, 412], [585, 441]]
+    },
+    {
+      "id": "land-end-south",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 16,
+      "why": "The painting ends at y1792, where the camera stops too: her soles stop 11 px above its last row, not 36 px under the edge of the screen. Large feet, so that a long straight line needs few.",
+      "pts": [[1, 1791], [2482, 1791]]
+    },
+    {
+      "id": "land-end-east-north",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 28], [2483, 108]]
+    },
+    {
+      "id": "land-end-east-middle",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 796], [2483, 1060]]
+    },
+    {
+      "id": "land-end-east-south",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 8,
+      "why": "The painting ends at x2483, where the camera stops too: she stops 14 px before the edge of the screen, as at the west end.",
+      "pts": [[2483, 1692], [2483, 1800]]
+    },
+    {
+      "id": "town-wall-west",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "front": 226,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
+      "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+    },
+    {
+      "id": "town-wall-west-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright west side (drawn x746-757, y0-178): from the meadow her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[746.75, 2], [746.75, 166]]
+    },
+    {
+      "id": "town-notice-board",
+      "kind": "sign",
+      "height": 30,
+      "r": 6,
+      "why": "The notice board by it, piece 30 (scene x857-886, y68-99).",
+      "pts": [[863, 79], [880, 79]]
+    },
+    {
+      "id": "town-maru-house",
+      "kind": "house",
+      "height": 80,
+      "r": 8,
+      "why": "Maru's house, piece 24 (scene x771-852, y1-94): the walls' foot and both sides, up to the picture's top.",
+      "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
+    },
+    {
+      "id": "west-bank-low",
+      "kind": "terrace wall",
+      "height": 24,
+      "r": 5,
+      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): along the lower of the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides: a foot that stuck out under the line would catch a held key. Kept rising to the east, so a held key slides along it.",
+      "pts": [[1, 412], [20, 406], [47, 392], [62, 378], [91, 354], [110, 338], [137, 312], [155, 294], [178, 272], [213, 246], [249, 213]]
+    },
+    {
+      "id": "west-bank-high",
+      "kind": "terrace wall",
+      "height": 24,
+      "r": 5,
+      "why": "The same bank above the stair gap, to where its drawing ends beside the water (scene x313-466, y66-172).",
+      "pts": [[313, 172], [345, 153], [368, 130], [388, 108], [406, 106], [446, 90], [466, 66]]
+    },
+    {
+      "id": "town-wall-mid",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the west stair to the arch's stair (scene x1099-1388, y265-331), its end posts with it.",
+      "pts": [[1107, 262], [1107, 310], [1134, 312], [1161, 301], [1188, 295], [1215, 285], [1247, 286], [1315, 286], [1378, 296], [1378, 258]]
+    },
+    {
+      "id": "town-wall-east",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
+      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+    },
+    {
+      "id": "town-wall-east-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright east side (drawn x1675-1691, y2-205): from outside her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[1689.25, 2], [1689.25, 108], [1687, 114], [1687, 190]]
+    },
+    {
+      "id": "town-fruit-stall",
+      "kind": "house",
+      "height": 44,
+      "r": 8,
+      "why": "The fruit stall and its crate, piece 32 (scene x905-990, y37-100), with the ground behind it: a pocket nobody needs.",
+      "pts": [[915, 22], [915, 78], [980, 78], [980, 22]]
+    },
+    {
+      "id": "town-lamp-11",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 11 (scene x997-1015, foot y73).",
+      "pts": [[1005, 56], [1007, 56]]
+    },
+    {
+      "id": "town-lamp-12",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 12 (scene x1092-1107, foot y73).",
+      "pts": [[1098, 56], [1100, 56]]
+    },
+    {
+      "id": "town-shop",
+      "kind": "house",
+      "height": 80,
+      "r": 8,
+      "why": "Pell's shop and the shed with its stair at the side, pieces 18 and 33 (scene x1113-1251, y1-100): up to the door she walks in by.",
+      "pts": [[1123, 22], [1123, 68], [1206, 68], [1214, 76], [1222, 68], [1237, 54], [1237, 22]]
+    },
+    {
+      "id": "town-lamp-8",
+      "kind": "post",
+      "height": 60,
+      "why": "Lamp with the hanging sign, piece 8 (scene x1293-1329, foot 1321,64).",
+      "pts": [[1320, 47], [1322, 47]]
+    },
+    {
+      "id": "town-board-29",
+      "kind": "sign",
+      "height": 24,
+      "r": 6,
+      "why": "The small board by the cloth stall, piece 29 (scene x1314-1333, y73-98).",
+      "pts": [[1320, 79], [1327, 79]]
+    },
+    {
+      "id": "town-cloth-stall",
+      "kind": "house",
+      "height": 50,
+      "closed": true,
+      "r": 8,
+      "why": "The striped stall, piece 31 (scene x1330-1387, y43-99), up to the long house right behind it.",
+      "pts": [[1342, 52], [1342, 76], [1377, 76], [1377, 52]]
+    },
+    {
+      "id": "town-barrel-25",
+      "kind": "barrel",
+      "height": 22,
+      "r": 6,
+      "why": "The barrel beside it, piece 25 (scene x1386-1401, y71-94).",
+      "pts": [[1393, 75], [1395, 75]]
+    },
+    {
+      "id": "town-planter-4",
+      "kind": "planter",
+      "height": 30,
+      "r": 6,
+      "why": "The flower bed by the long house, piece 4 (scene x1482-1530, y8-57).",
+      "pts": [[1494, 38], [1516, 38]]
+    },
+    {
+      "id": "town-sack-stall",
+      "kind": "stall",
+      "height": 50,
+      "r": 6,
+      "why": "The stall set aslant, piece 52 (scene x1435-1502, y58-129): its two seen sides.",
+      "pts": [[1447, 95], [1484, 109], [1497, 93]]
+    },
+    {
+      "id": "town-lamp-60",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 60 (scene x1494-1513, foot y143).",
+      "pts": [[1501, 126], [1503, 126]]
+    },
+    {
+      "id": "town-logs",
+      "kind": "logs",
+      "height": 22,
+      "r": 6,
+      "why": "The log pile at the wall, piece 55 and the house (scene x1510-1530, y110-133).",
+      "pts": [[1515, 114], [1525, 114]]
+    },
+    {
+      "id": "town-corner-house",
+      "kind": "house",
+      "height": 90,
+      "closed": true,
+      "r": 8,
+      "why": "The house by the east wall and the raised bed at its side, piece 67 (scene x1521-1661, y1-162). The two steps before its door are walked on.",
+      "pts": [[1540, 22], [1540, 126], [1612, 126], [1618, 119], [1649, 119], [1649, 22]]
+    },
+    {
+      "id": "town-corner-bed",
+      "kind": "planter",
+      "height": 20,
+      "r": 6,
+      "why": "The window bed and the barrel before that house, pieces 67 and 72 (scene x1580-1628, y136-170).",
+      "pts": [[1585, 139], [1604, 139], [1618, 151]]
+    },
+    {
+      "id": "town-crate",
+      "kind": "crate",
+      "height": 30,
+      "r": 6,
+      "why": "The long crate, piece 80 (scene x1604-1645, y168-211): its two seen sides.",
+      "pts": [[1613, 178], [1625, 191], [1637, 173]]
+    },
+    {
+      "id": "town-maru",
+      "kind": "person",
+      "height": 44,
+      "r": 6,
+      "front": 127,
+      "why": "Elder Maru at his place, tile 12,7, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[730, 114], [742, 114]]
+    },
+    {
+      "id": "town-rock-64",
+      "kind": "bush",
+      "height": 24,
+      "r": 6,
+      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
+      "pts": [[701, 133], [738, 133], [756, 158]]
+    },
+    {
+      "id": "town-rock-121",
+      "kind": "rock",
+      "height": 12,
+      "why": "The small rock, piece 121 (scene x1146-1172, y344-359).",
+      "pts": [[1152, 342], [1166, 342]]
+    },
+    {
+      "id": "town-rock-125",
+      "kind": "rock",
+      "height": 28,
+      "r": 6,
+      "why": "The rock below the stair, piece 125 (scene x1108-1147, y343-376).",
+      "pts": [[1115, 352], [1126, 356], [1139, 353]]
+    },
+    {
+      "id": "town-log-123",
+      "kind": "log",
+      "height": 14,
+      "why": "The log below the wall, piece 123 (scene x819-858, y350-366).",
+      "pts": [[824, 347], [854, 349]]
+    },
+    {
+      "id": "hall-north-ledge",
+      "kind": "ruin ledge",
+      "height": 14,
+      "ground": true,
+      "why": "The low ledge between the platform and the south hall's paving (scene x761-1140, y1482-1526), from the broken stones at its west end to the pier beside the stair, and up along the pier to the stair's head. At x822 it goes up to the oak's foot: the ground between the oak and the ledge is a dead end. It lies 20 px over the drawn foot: from above her soles stop at the ledge's upper edge, from below they come up to its foot.",
+      "pts": [[764, 1505], [781, 1500], [806, 1490], [822, 1484], [822, 1466], [822, 1484], [1136, 1484], [1136, 1448]]
+    },
+    {
+      "id": "water-1",
+      "kind": "water",
+      "height": 0,
+      "closed": true,
+      "r": 8,
+      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
+      "pts": [[448, 412], [504, 412], [508, 420], [524, 424], [524, 456], [528, 456], [524, 464], [528, 464], [528, 480], [532, 480], [536, 504], [540, 504], [536, 508], [536, 536], [540, 536], [544, 552], [564, 568], [572, 588], [580, 596], [588, 596], [616, 628], [636, 628], [636, 624], [652, 628], [648, 692], [644, 692], [648, 696], [644, 780], [648, 780], [648, 792], [656, 800], [660, 820], [668, 824], [664, 844], [668, 844], [668, 912], [672, 912], [664, 932], [660, 932], [660, 940], [656, 940], [656, 964], [664, 972], [668, 992], [676, 1000], [684, 1000], [692, 1008], [692, 1020], [696, 1020], [696, 1060], [692, 1060], [692, 1072], [688, 1072], [692, 1120], [688, 1120], [684, 1132], [676, 1132], [676, 1136], [668, 1136], [668, 1140], [660, 1140], [652, 1148], [640, 1148], [628, 1160], [628, 1172], [624, 1172], [620, 1188], [596, 1208], [596, 1216], [584, 1228], [588, 1252], [584, 1252], [584, 1272], [576, 1280], [580, 1300], [584, 1300], [584, 1316], [588, 1316], [588, 1352], [576, 1364], [576, 1372], [580, 1372], [576, 1436], [584, 1444], [584, 1464], [580, 1464], [580, 1476], [568, 1488], [568, 1512], [572, 1512], [576, 1540], [568, 1544], [568, 1536], [556, 1524], [540, 1536], [544, 1540], [544, 1556], [568, 1580], [576, 1580], [576, 1584], [564, 1584], [552, 1596], [556, 1600], [556, 1624], [552, 1624], [548, 1636], [540, 1636], [540, 1640], [532, 1636], [520, 1648], [520, 1656], [488, 1656], [484, 1664], [472, 1656], [460, 1672], [448, 1660], [436, 1668], [436, 1660], [428, 1652], [420, 1660], [400, 1656], [400, 1652], [396, 1656], [392, 1652], [388, 1656], [360, 1652], [356, 1644], [348, 1644], [336, 1632], [336, 1612], [340, 1612], [344, 1584], [340, 1584], [340, 1572], [336, 1572], [332, 1540], [320, 1528], [312, 1528], [312, 1520], [292, 1500], [276, 1496], [276, 1488], [272, 1488], [272, 1480], [264, 1472], [252, 1472], [252, 1468], [232, 1472], [232, 1468], [228, 1472], [212, 1468], [200, 1456], [200, 1444], [196, 1444], [200, 1412], [212, 1400], [212, 1372], [220, 1368], [220, 1356], [216, 1356], [212, 1340], [216, 1340], [220, 1316], [248, 1296], [252, 1280], [272, 1260], [288, 1208], [260, 1180], [212, 1176], [204, 1184], [176, 1184], [176, 1180], [160, 1180], [156, 1172], [148, 1172], [132, 1156], [108, 1152], [104, 1136], [100, 1136], [104, 1096], [128, 1072], [140, 1072], [140, 1068], [168, 1072], [168, 1068], [176, 1068], [192, 1052], [192, 1044], [216, 1020], [224, 1020], [232, 1012], [236, 988], [248, 984], [248, 980], [256, 980], [256, 984], [280, 980], [304, 956], [304, 948], [312, 944], [312, 932], [324, 932], [328, 924], [336, 924], [344, 936], [348, 932], [364, 936], [372, 928], [368, 908], [376, 908], [388, 928], [400, 928], [404, 920], [412, 920], [412, 924], [420, 920], [424, 924], [432, 912], [436, 912], [436, 920], [444, 928], [460, 928], [468, 920], [468, 908], [488, 908], [508, 888], [508, 880], [516, 872], [524, 872], [532, 860], [540, 860], [548, 852], [552, 820], [536, 804], [544, 804], [556, 792], [556, 784], [568, 772], [568, 756], [572, 756], [560, 740], [548, 736], [548, 728], [584, 700], [584, 688], [580, 688], [580, 652], [584, 648], [572, 636], [564, 636], [560, 644], [548, 644], [548, 636], [536, 624], [528, 624], [520, 612], [500, 612], [496, 620], [488, 620], [472, 636], [472, 644], [444, 652], [444, 648], [432, 648], [432, 644], [420, 644], [420, 640], [416, 644], [412, 640], [396, 640], [388, 632], [388, 616], [384, 616], [388, 612], [384, 596], [388, 596], [396, 576], [392, 576], [392, 568], [384, 564], [380, 552], [408, 528], [416, 504], [428, 492], [432, 460], [436, 456], [424, 444], [424, 428], [432, 420], [444, 420]]
+    },
+    {
+      "id": "water-2",
+      "kind": "water",
+      "height": 0,
+      "closed": true,
+      "r": 8,
+      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
+      "pts": [[496, 0], [600, 0], [604, 4], [604, 28], [600, 28], [600, 40], [592, 48], [592, 64], [596, 64], [596, 76], [600, 76], [596, 80], [600, 92], [596, 92], [592, 108], [596, 108], [596, 128], [604, 132], [604, 156], [596, 164], [596, 180], [592, 180], [584, 204], [576, 208], [576, 216], [568, 224], [568, 252], [556, 260], [552, 284], [544, 288], [544, 296], [540, 296], [540, 304], [532, 312], [428, 312], [428, 272], [424, 272], [428, 268], [428, 244], [444, 232], [444, 224], [452, 216], [452, 188], [464, 180], [468, 164], [480, 160], [496, 144], [500, 116], [504, 116], [500, 112], [500, 96], [496, 96], [492, 76], [488, 76], [492, 48], [504, 36], [504, 12], [500, 12]]
+    },
+    {
+      "id": "water-3",
+      "kind": "water",
+      "height": 0,
+      "closed": true,
+      "r": 8,
+      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
+      "pts": [[1880, 540], [1892, 544], [1896, 576], [1892, 576], [1888, 592], [1864, 612], [1860, 628], [1888, 656], [1896, 656], [1900, 668], [1904, 668], [1904, 696], [1892, 700], [1876, 716], [1876, 724], [1868, 728], [1868, 748], [1876, 752], [1876, 764], [1884, 768], [1884, 780], [1888, 780], [1884, 824], [1892, 832], [1888, 836], [1880, 828], [1880, 820], [1876, 820], [1876, 784], [1864, 772], [1848, 768], [1848, 760], [1840, 756], [1836, 732], [1832, 732], [1832, 692], [1836, 692], [1840, 668], [1844, 668], [1840, 640], [1836, 640], [1836, 612], [1840, 612], [1840, 604], [1852, 592], [1860, 560]]
+    },
+    {
+      "id": "water-4",
+      "kind": "water",
+      "height": 0,
+      "closed": true,
+      "r": 8,
+      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
+      "pts": [[616, 1304], [644, 1312], [664, 1332], [664, 1344], [668, 1344], [664, 1356], [668, 1356], [668, 1368], [676, 1372], [672, 1384], [664, 1384], [644, 1404], [640, 1440], [636, 1440], [632, 1452], [620, 1452], [624, 1448], [624, 1440], [620, 1440], [620, 1432], [624, 1432], [620, 1404], [624, 1404], [628, 1368], [620, 1364], [620, 1348], [612, 1340], [612, 1332], [624, 1320], [616, 1312]]
     }
   ]
 }

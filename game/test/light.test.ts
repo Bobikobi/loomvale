@@ -5,7 +5,10 @@ import { describe, expect, test } from 'vitest';
 import {
   BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
+  PAINTED_LIGHT_KINDS,
   PAINTED_POOL,
+  WATER_LAMP,
+  waterGain,
   NIGHT_LAYERS,
   paintedFogDepth,
   paintedPoolTexel,
@@ -177,7 +180,7 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 
-  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire from 16:30', () => {
+  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire rises from nothing at 16:30', () => {
     expect(poolAt(12 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 59, 'lamp')).toBe(0);
     expect(poolAt(17 * 60, 'lamp')).toBe(0.5);
@@ -187,7 +190,9 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(poolAt(6 * 60, 'lamp')).toBe(0.75);
     expect(poolAt(7 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 29, 'fire')).toBe(0);
-    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0);
+    expect(poolAt(17 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(7 * 60 + 30 - 1, 'fire')).toBeLessThan(0.01);
     expect(poolAt(18 * 60 + 30, 'fire')).toBe(1);
   });
 
@@ -262,7 +267,8 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
     const from = src.indexOf('private buildCasters(): void {');
     const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
-    expect(calls).toHaveLength(2);
+    // the kit's things, one of them lying on the ground (no person), and the figure
+    expect(calls).toHaveLength(3);
     for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
   });
 
@@ -734,11 +740,9 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
-  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
-    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
-    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
-    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
-    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
+  test('the painted mist quad takes that depth', () => {
+    const src = readFileSync(join(__dirname, '../src/painted-mist.ts'), 'utf8');
+    expect(src).toContain('setDepth(paintedFogDepth())');
   });
 });
 
@@ -858,5 +862,42 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     expect(bodyMean(1.3)).toBeCloseTo(CASTER_LIGHT.mean / 1.3, 9);
     expect(CASTER_LIGHT.mean).toBe(0.5);
     expect(CASTER_LIGHT.high).toBe(1.5);
+  });
+});
+
+describe('a lamp on still water (waterGain)', () => {
+  const night = [0.1732, 0.1955, 0.3963];
+  const lit = (gain: readonly number[], base: readonly number[]): number[] => gain.map((g, c) => base[c]! * ((1 + g) ** PAINTED_POOL.passes - 1));
+  test('the light of every lamp keeps within the bounds of its own green, and its green is not touched', () => {
+    for (const kind of PAINTED_LIGHT_KINDS) for (const base of [night, [0.45, 0.4, 0.42], [0.8, 0.78, 0.75]]) for (const strength of [0.3, 1]) {
+      const gain = poolGain(base, strength, lampOf(kind));
+      const water = waterGain(gain, base);
+      const was = lit(gain, base);
+      const now = lit(water, base);
+      expect(water[1]).toBe(gain[1]);
+      expect(now[0]!).toBeLessThanOrEqual(WATER_LAMP.red * was[1]! + 1e-9);
+      expect(now[2]!).toBeGreaterThanOrEqual(WATER_LAMP.blue * was[1]! - 1e-9);
+      // only ever less red and more blue
+      expect(now[0]!).toBeLessThanOrEqual(was[0]! + 1e-9);
+      expect(now[2]!).toBeGreaterThanOrEqual(was[2]! - 1e-9);
+    }
+  });
+  test('a lamp held to noon: the blue given back stops at noon too, and never takes away what the light gives', () => {
+    for (const base of [[0.6, 0.58, 0.65], [0.45, 0.4, 0.42], night, [0.9, 0.87, 0.9]]) for (const strength of [0.3, 0.75, 1]) {
+      const noon = [0.907, 0.877, 0.838];
+      const gain = poolGain(base, strength, lampOf('lamp'), noon);
+      const water = waterGain(gain, base, noon);
+      expect(base[2]! + lit(water, base)[2]!).toBeLessThanOrEqual(Math.max(base[2]!, noon[2]!) + 1e-9);
+      expect(water[2]).toBeGreaterThanOrEqual(gain[2]! - 1e-12);
+    }
+    // the case that passed noon before the bound: 0.92 of 0.838
+    const evening = [0.6, 0.58, 0.65];
+    const gain = poolGain(evening, 0.75, lampOf('lamp'), [0.907, 0.877, 0.838]);
+    expect(evening[2]! + lit(waterGain(gain, evening), evening)[2]!).toBeGreaterThan(0.838);
+  });
+  test('a light within the bounds is left as it is, and no light stays none', () => {
+    const gain = poolGain(night, 1, [0.5, 0.5, 0.5]);
+    expect(waterGain(gain, night)).toEqual(gain);
+    expect(waterGain([0, 0, 0], night)).toEqual([0, 0, 0]);
   });
 });

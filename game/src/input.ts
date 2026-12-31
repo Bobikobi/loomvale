@@ -6,10 +6,11 @@
  */
 import type { Gait } from '@game/kernel';
 
-import { type Ask, type WalkMode, stickGait, walkMode } from './walkfeel';
+import { type Ask, type WalkMode, type WalkPace, stickGait, walkMode } from './walkfeel';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
-export type Button = 'a' | 'b' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
+/** `esc` is B in a window; with none open it opens the menu and never throws (ui.ts `handle`). */
+export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
 export const WALK_TOGGLE_KEY = 'T';
 
 export const DIRS: Record<Dir, readonly [number, number]> = {
@@ -49,7 +50,7 @@ export const KEY_BUTTON: Record<string, Button> = {
   Enter: 'a',
   KeyE: 'a',
   KeyZ: 'a',
-  Escape: 'b',
+  Escape: 'esc',
   KeyX: 'b',
   Backspace: 'b',
   KeyI: 'bag',
@@ -61,6 +62,9 @@ export const KEY_BUTTON: Record<string, Button> = {
 
 /** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */
 function topWindow(): Element | null {
+  // words that end the page are over every window, one opened after them too (ui.ts `putNotice`)
+  const ending = document.querySelector('#ui > .title-screen.notice');
+  if (ending) return ending;
   const layers = document.querySelectorAll('#ui > .layer');
   return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen') ?? document.querySelector('#ui > .sea-card');
 }
@@ -70,6 +74,11 @@ function clicksItself(el: HTMLElement | null, code: string): el is HTMLElement {
   if (code === 'Enter') return el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY' || el?.tagName === 'A';
   return code === 'Space' && (el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY');
 }
+
+/** What the player's hands are on: the keys, or the screen with its round buttons. */
+export type Hand = 'keys' | 'touch';
+/** The act button's name for each. */
+const ACT_KEY: Record<Hand, string> = { keys: 'Space', touch: 'A' };
 
 /** How long the thumb holds the stick before the walk becomes a run. */
 export const RUN_HOLD_MS = 400;
@@ -83,16 +92,27 @@ export class Controls {
   private stick: readonly [number, number] | null = null;
   /** when the thumb began pushing the stick, in ms of the page clock; null while it rests */
   private pushedAt: number | null = null;
-  /** Shift held: the keyboard's run, since a key held down is also how a walk is made */
+  /** Shift held: the keyboard's faster gait, since a key held down is also how a walk is made */
   private shift = false;
   /** the sneak button, a toggle */
   private sneaking = false;
-  private slowWalking = false;
-  private slowWalkHandlers = new Set<(on: boolean) => void>();
+  /** the walk key's toggle: the other of the two walks, until it is pressed again */
+  private walkSwapped = false;
+  /** the player's pace; undefined on a page that offers none (the 3D door), which keeps the brisk one */
+  private pace: WalkPace | undefined;
+  /** whether the figure as it shows has a calm walk drawn: one that has none goes the brisk way */
+  private calmDrawn: () => boolean = () => true;
+  /** whether a wolf hunts her: then the fast gait of the calm way is the run */
+  private isHunted: () => boolean = () => false;
+  private walkCueHandlers = new Set<(cue: string) => void>();
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
 
-  /** whether the stick's last frame ran: the run's hysteresis (walkfeel.ts `stickGait`) */
+  /** the device of the last input; before any, the kind of screen */
+  private lastHand: Hand = window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private handHandlers = new Set<() => void>();
+
+  /** whether the stick's last frame went at the fast gait: the run's hysteresis (walkfeel.ts `stickGait`) */
   private running = false;
   /** `old` keeps the walk as it was before #641 (the 400 ms hold); the standard follows the push (walkfeel.ts) */
   readonly mode: WalkMode;
@@ -101,6 +121,10 @@ export class Controls {
     this.mode = mode;
     window.addEventListener('keydown', (e) => this.keyDown(e));
     window.addEventListener('keyup', (e) => this.keyUp(e));
+    window.addEventListener('pointerdown', (e) => {
+      // a mouse goes with either: it changes nothing
+      if (e.pointerType === 'touch') this.takeUp('touch');
+    }, true);
     window.addEventListener('blur', () => {
       this.held = [];
       this.stick = null;
@@ -112,6 +136,26 @@ export class Controls {
       this.down.clear();
       for (const button of down) this.release(button);
     });
+  }
+
+  get hand(): Hand {
+    return this.lastHand;
+  }
+
+  /** The key that acts, by the name it has on the device in hand: every line that tells the player to press it asks here. */
+  get actKey(): string {
+    return ACT_KEY[this.lastHand];
+  }
+
+  /** Hears when the player goes from the keys to the screen or back. */
+  onHandChange(fn: () => void): void {
+    this.handHandlers.add(fn);
+  }
+
+  private takeUp(hand: Hand): void {
+    if (hand === this.lastHand) return;
+    this.lastHand = hand;
+    for (const fn of this.handHandlers) fn();
   }
 
   /** The direction being held right now, if any: the stick's leading axis, or the last key pressed. */
@@ -141,7 +185,7 @@ export class Controls {
 
   /**
    * What the hands ask of this frame in the standard walk (walkfeel.ts): the unit direction, the gait, and the share of the
-   * gait's pace. The stick picks by tilt, and the slow walk toggle applies to held direction keys.
+   * gait's pace. The stick picks by tilt. In the calm way (`WalkPace`) a direction alone is the slow walk on both.
    */
   ask(): Ask {
     const none: Ask = { dir: [0, 0], share: 0, gait: 'walk' };
@@ -152,8 +196,10 @@ export class Controls {
         this.running = false;
         return none;
       }
-      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift);
-      this.running = gait === 'run';
+      const calm = this.calm;
+      const fast = this.fast(calm);
+      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift, fast, calm);
+      this.running = gait === fast;
       return { dir: [this.stick[0] / length, this.stick[1] / length], share, gait };
     }
     this.running = false;
@@ -192,15 +238,97 @@ export class Controls {
     return this.sneaking;
   }
 
-  onSlowWalkChange(fn: (on: boolean) => void): void {
-    this.slowWalkHandlers.add(fn);
-    fn(this.slowWalking);
+  /** The words of the HUD's cue while the walk key has swapped the walk, '' while it has not. */
+  onWalkCue(fn: (cue: string) => void): void {
+    this.walkCueHandlers.add(fn);
+    fn(this.walkCue());
+  }
+
+  private walkCue(): string {
+    return this.walkSwapped ? (this.offersCalm ? 'Brisk walk' : 'Slow walk') : '';
+  }
+
+  private tellWalk(): void {
+    for (const fn of this.walkCueHandlers) fn(this.walkCue());
+  }
+
+  get walkPace(): WalkPace | undefined {
+    return this.pace;
+  }
+
+  /** The player's pace (settings.ts). A new choice ends the walk key's swap. */
+  setWalkPace(pace: WalkPace): void {
+    if (pace === this.pace) return;
+    this.pace = pace;
+    this.walkSwapped = false;
+    this.tellWalk();
+  }
+
+  /** Who answers whether the figure as it shows has a calm walk of its own (figure-base.ts `calmWalkDrawn`). */
+  setCalmDrawn(fn: () => boolean): void {
+    this.calmDrawn = fn;
+  }
+
+  /** Who answers whether she is hunted (the running session, main.ts). */
+  setHunted(fn: () => boolean): void {
+    this.isHunted = fn;
+  }
+
+  /** Whether the calm way can be had here: `?walk=old` keeps the walk as it was, and the figure needs its own sheets. */
+  get canCalm(): boolean {
+    return this.mode !== 'old' && this.calmDrawn();
+  }
+
+  /** The calm way is this player's own. */
+  get offersCalm(): boolean {
+    return this.pace === 'calm' && this.canCalm;
+  }
+
+  /** The calm way is on now. */
+  private get calm(): boolean {
+    return !this.walkSwapped && this.offersCalm;
+  }
+
+  /** What Shift and the stick pushed fully give. */
+  private fast(calm = this.calm): Gait {
+    return calm && !this.isHunted() ? 'walk' : 'run';
   }
 
   private keyGait(): Gait {
     if (this.sneaking) return 'sneak';
-    if (this.shift) return 'run';
-    return this.slowWalking ? 'slow_walk' : 'walk';
+    if (this.shift) return this.fast();
+    return this.easyGait();
+  }
+
+  /** The keys' walk with nothing asked but a direction. */
+  private easyGait(): Gait {
+    if (this.calm) return 'slow_walk';
+    return this.walkSwapped && !this.offersCalm ? 'slow_walk' : 'walk';
+  }
+
+  /** What she walks through a door in: the pace she goes at in the room behind it (`roomWalk`), hurried when she came hurrying. */
+  doorGait(): 'walk' | 'slow_walk' {
+    return this.calm && !this.shift && !this.running ? 'slow_walk' : 'walk';
+  }
+
+  /**
+   * The walk indoors, where nobody runs or sneaks: the input (its length the share of the pace) and the gait. In the calm way she walks calmly until Shift or a full push asks
+   * her to hurry, and the stick fills the walk as it does outside; else the normal pace at the push's own length.
+   */
+  roomWalk(): { input: [number, number]; gait: 'walk' | 'slow_walk' } {
+    const input = this.vector();
+    const length = Math.hypot(input[0], input[1]);
+    if (length === 0 || !this.calm) {
+      this.running = false;
+      return { input, gait: 'walk' };
+    }
+    if (!this.stick) {
+      this.running = false;
+      return { input, gait: this.shift ? 'walk' : 'slow_walk' };
+    }
+    const { gait, share } = stickGait(length, this.running, false, this.shift, 'walk', true);
+    this.running = gait === 'walk';
+    return { input: [(input[0] / length) * share, (input[1] / length) * share], gait: this.running ? 'walk' : 'slow_walk' };
   }
 
   /**
@@ -244,13 +372,15 @@ export class Controls {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    // the game's own keys only, and not while a name is typed: a phone's keyboard on the screen sends keys too
+    if ((KEY_DIR[e.code] || KEY_BUTTON[e.code]) && !this.typing(e)) this.takeUp('keys');
     if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = true;
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === `Key${WALK_TOGGLE_KEY}`) {
       if (!e.repeat) {
-        this.slowWalking = !this.slowWalking;
-        for (const fn of this.slowWalkHandlers) fn(this.slowWalking);
+        this.walkSwapped = !this.walkSwapped;
+        this.tellWalk();
       }
       e.preventDefault();
       return;

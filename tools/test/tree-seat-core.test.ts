@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { fadeBase, isPaving, PAVED, pavingShare, rootBand } from '../../game/src/tree-seat-core';
+import { fadeBase, isPaving, PAVED, pavingShare, rootBand, seatsOnEarth, seatsOnStone } from '../../game/src/tree-seat-core';
 
 const root = join(__dirname, '../..');
 function alphaOf(file: string) {
@@ -78,5 +78,13 @@ describe('pavingShare', () => {
   it('gives no answer while the ground there has not come', () => {
     expect(pavingShare(plate(() => [128, 128, 128]), w, h, 30, 20)).toBeUndefined();
     expect(pavingShare(plate((x) => (x < 18 ? [128, 128, 128] : stone)), w, h, 30, 20)).toBeUndefined();
+  });
+});
+
+describe('which trees are seated where', () => {
+  it('the grown oak on every ground, the dead tree on stone only, a young oak nowhere', () => {
+    // a felled oak's stump stands on the oak's own roots, so it is joined to the ground as the oak is
+    expect([seatsOnStone('core/base-kit:props/oak_stump'), seatsOnEarth('core/base-kit:props/oak_stump')]).toEqual([true, true]);
+    expect(['core/base-kit:props/tree_oak', 'core/base-kit:props/dead_tree', 'core/base-kit:props/young_tree'].map((f) => [seatsOnStone(f), seatsOnEarth(f)])).toEqual([[true, true], [true, false], [false, false]]);
   });
 });

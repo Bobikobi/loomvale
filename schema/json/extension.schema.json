@@ -280,10 +280,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -898,6 +894,36 @@
               "description": "Time before the same plant gives again. Waiting is never paid.",
               "type": "integer"
             },
+            "find": {
+              "additionalProperties": false,
+              "description": "The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe's page. No quest, recipe or camp part may ask for an item only such a find gives.",
+              "type": "object",
+              "required": [
+                "item",
+                "chance_bp",
+                "share_pct"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                  "type": "string"
+                },
+                "chance_bp": {
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "description": "Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.",
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "minimum": 1,
+                  "maximum": 50,
+                  "description": "Part of the unit's cost this find carries in the value table; the node's output carries the rest.",
+                  "type": "integer"
+                }
+              }
+            },
             "count": {
               "minimum": 1,
               "maximum": 12,
@@ -939,6 +965,12 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               }
+            },
+            "sprite_hours": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
+              "type": "string"
             },
             "growth": {
               "minItems": 1,
@@ -985,10 +1017,6 @@
             },
             "tool": {
               "anyOf": [
-                {
-                  "const": "basket",
-                  "type": "string"
-                },
                 {
                   "const": "trowel",
                   "type": "string"
@@ -1384,10 +1412,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -2003,10 +2027,6 @@
             "tool": {
               "anyOf": [
                 {
-                  "const": "basket",
-                  "type": "string"
-                },
-                {
                   "const": "trowel",
                   "type": "string"
                 },
@@ -2445,10 +2465,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -3447,10 +3463,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -4529,10 +4541,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -5521,6 +5529,43 @@
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
             },
+            "treat": {
+              "additionalProperties": false,
+              "description": "One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.",
+              "type": "object",
+              "required": [
+                "item",
+                "offer",
+                "given",
+                "full"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The food given, one of it: a dish that heals and never hurts.",
+                  "type": "string"
+                },
+                "offer": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said while it still waits for the player: that it is free, that it is one, and that the next has a price."
+                },
+                "given": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said as the player eats it."
+                },
+                "full": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said in place of the offer while the player's health is full: it waits for them."
+                }
+              }
+            },
             "home": {
               "additionalProperties": false,
               "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",
@@ -5996,10 +6041,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -7556,10 +7597,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -8561,10 +8598,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -9853,10 +9886,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -10475,7 +10504,7 @@
             },
             "inputs": {
               "maxItems": 6,
-              "description": "What the player brings to restore it. Empty: it does not open by hand, only as a quest's reward.opens.",
+              "description": "What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest's reward.opens.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -10499,10 +10528,117 @@
                 }
               }
             },
+            "work": {
+              "additionalProperties": false,
+              "description": "The place is opened by the player's own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest's reward.",
+              "type": "object",
+              "required": [
+                "kind",
+                "clue",
+                "stages"
+              ],
+              "properties": {
+                "kind": {
+                  "description": "Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.",
+                  "const": "mine",
+                  "type": "string"
+                },
+                "when": {
+                  "additionalProperties": false,
+                  "description": "The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.",
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "shut"
+                  ],
+                  "properties": {
+                    "at": {
+                      "anyOf": [
+                        {
+                          "const": "day",
+                          "type": "string"
+                        },
+                        {
+                          "const": "night",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "shut": {
+                      "minLength": 1,
+                      "maxLength": 240,
+                      "type": "string",
+                      "description": "What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1)."
+                    }
+                  }
+                },
+                "start": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "What the narrator says on the first blow at this place, once and never again."
+                },
+                "clue": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "The step in the journal of the quest that asks for it."
+                },
+                "stages": {
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "maxLength": 32,
+                        "description": "Its name inside this place. A drawing that goes with it names \"<restore id>#<this id>\".",
+                        "type": "string"
+                      },
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the left edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the top edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "w": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles wide it lies.",
+                        "type": "integer"
+                      },
+                      "h": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles tall it lies.",
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "active_ms": {
               "minimum": 0,
               "maximum": 3600000,
-              "description": "Time the player is busy restoring it.",
+              "description": "Time the player is busy restoring it: all of it, for a place opened by work.",
               "type": "integer"
             },
             "passable": {
@@ -10851,10 +10987,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -11812,10 +11944,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -12903,10 +13031,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -13763,10 +13887,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -14720,10 +14840,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -15570,10 +15686,6 @@
                         "tool": {
                           "anyOf": [
                             {
-                              "const": "basket",
-                              "type": "string"
-                            },
-                            {
                               "const": "trowel",
                               "type": "string"
                             },
@@ -15982,10 +16094,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -16887,10 +16995,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -17906,10 +18010,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -19203,6 +19303,82 @@
                   "description": "Largest change one decision may make.",
                   "type": "integer"
                 }
+              }
+            },
+            "find_chance_max_bp": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "The highest chance a node's rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000."
+            },
+            "first_find_acts": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "A character's first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150."
+            },
+            "tool_speed_permille": {
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "What a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).",
+              "type": "array",
+              "items": {
+                "minimum": 0,
+                "maximum": 2000,
+                "type": "integer"
+              }
+            },
+            "helper_speed_permille": {
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.",
+              "type": "array",
+              "items": {
+                "minimum": 0,
+                "maximum": 2000,
+                "type": "integer"
               }
             },
             "hp_cap": {
@@ -21007,7 +21183,6 @@
               "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
               "type": "object",
               "required": [
-                "first_minute_ms",
                 "up_levels",
                 "breath_cost",
                 "breath_refill_per_s",
@@ -21017,33 +21192,6 @@
                 "death_levels"
               ],
               "properties": {
-                "first_minute_ms": {
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "value",
-                    "min",
-                    "max",
-                    "step"
-                  ],
-                  "properties": {
-                    "value": {
-                      "type": "integer"
-                    },
-                    "min": {
-                      "type": "integer"
-                    },
-                    "max": {
-                      "type": "integer"
-                    },
-                    "step": {
-                      "minimum": 0,
-                      "description": "Largest change one decision may make.",
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-                },
                 "up_levels": {
                   "additionalProperties": false,
                   "type": "object",
@@ -21879,6 +22027,7 @@
                 "bolt_max_tiles",
                 "throw_ms",
                 "strike_noise",
+                "work_noise",
                 "fire_keep_day",
                 "fire_keep_night",
                 "town_keep_day",
@@ -22289,6 +22438,33 @@
                     }
                   },
                   "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+                },
+                "work_noise": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
                 },
                 "fire_keep_day": {
                   "additionalProperties": false,
@@ -24969,10 +25145,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -25945,6 +26117,12 @@
                           "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
+                        "hold_ms": {
+                          "minimum": 12,
+                          "maximum": 32,
+                          "description": "The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "type": "integer"
+                        },
                         "anchor": {
                           "description": "The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body's feet.",
                           "type": "array",
@@ -26586,10 +26764,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -27543,7 +27717,7 @@
                               ]
                             },
                             "weather": {
-                              "description": "Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).",
+                              "description": "Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).",
                               "anyOf": [
                                 {
                                   "const": "cover",
@@ -28446,6 +28620,64 @@
                 }
               }
             },
+            "moved_people": {
+              "maxItems": 100,
+              "description": "Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "npc",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "npc": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "The id of the character, e.g. \"core/trader\".",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "door": {
+                    "description": "The tile the door of their home stood on then, when it moved too.",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the character on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "moved_stones": {
               "maxItems": 100,
               "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
@@ -29078,7 +29310,7 @@
                     ],
                     "properties": {
                       "kind": {
-                        "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                        "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                         "anyOf": [
                           {
                             "const": "predator",
@@ -29199,12 +29431,12 @@
             "frame": {
               "minimum": 1,
               "maximum": 99,
-              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
+              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in any earlier frame is carried through `earlier`, then shifted by `moved` or carried slot by slot by `remap` into this frame. Left out: 1.",
               "type": "integer"
             },
             "moved": {
               "additionalProperties": false,
-              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a saved tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the whole step from the frame just before it.",
+              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the last step into today's frame.",
               "type": "object",
               "required": [
                 "dx",
@@ -29225,7 +29457,7 @@
             },
             "remap": {
               "additionalProperties": false,
-              "description": "A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
+              "description": "The last step into today's frame when its ground was redrawn rather than moved: tiles are carried slot by slot from the previous frame after any `earlier` steps. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
               "type": "object",
               "required": [
                 "slots"
@@ -29233,7 +29465,7 @@
               "properties": {
                 "slots": {
                   "minItems": 1,
-                  "description": "Where the previous frame's slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                  "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
                   "type": "array",
                   "items": {
                     "additionalProperties": false,
@@ -29271,6 +29503,161 @@
                         "minimum": 1,
                         "maximum": 1024,
                         "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "earlier": {
+              "minItems": 1,
+              "maxItems": 97,
+              "description": "The ordered steps into every older frame from 2 up to the frame before today. The map's own `moved` or `remap` is the last step, into today.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "description": "One older step into the named frame, with that frame's own size and, for a remap, its own target slots. Exactly one of `moved` and `remap` is given.",
+                "type": "object",
+                "required": [
+                  "frame",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "frame": {
+                    "minimum": 2,
+                    "maximum": 98,
+                    "description": "The frame this older step carries saved tiles into.",
+                    "type": "integer"
+                  },
+                  "width": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The width of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "height": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The height of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "moved": {
+                    "additionalProperties": false,
+                    "description": "How far one frame's tiles moved into the next frame, in tiles.",
+                    "type": "object",
+                    "required": [
+                      "dx",
+                      "dy"
+                    ],
+                    "properties": {
+                      "dx": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      "dy": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "remap": {
+                    "additionalProperties": false,
+                    "description": "A frame redrawn rather than moved: saved tiles are carried slot by slot from the frame before it.",
+                    "type": "object",
+                    "required": [
+                      "slots"
+                    ],
+                    "properties": {
+                      "slots": {
+                        "minItems": 1,
+                        "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "x",
+                            "y",
+                            "w",
+                            "h"
+                          ],
+                          "properties": {
+                            "id": {
+                              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                              "maxLength": 80,
+                              "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                              "type": "string"
+                            },
+                            "x": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "y": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "w": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            },
+                            "h": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "slots": {
+                    "minItems": 1,
+                    "description": "With `remap` only: where the slots of this step's own target frame lay, by id.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "id": {
+                          "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                          "maxLength": 80,
+                          "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                          "type": "string"
+                        },
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "w": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        },
+                        "h": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        }
                       }
                     }
                   }
@@ -29672,10 +30059,10 @@
                         "description": "Which rain is a storm.",
                         "type": "object",
                         "properties": {
-                          "rain": {
+                          "from": {
                             "minimum": 0,
-                            "maximum": 2000,
-                            "description": "The rain it takes to thunder.",
+                            "maximum": 1000,
+                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.",
                             "type": "integer"
                           },
                           "share": {
@@ -30389,10 +30776,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -31337,10 +31720,6 @@
                 "properties": {
                   "kind": {
                     "anyOf": [
-                      {
-                        "const": "basket",
-                        "type": "string"
-                      },
                       {
                         "const": "trowel",
                         "type": "string"
@@ -32500,10 +32879,6 @@
                   "kind": {
                     "anyOf": [
                       {
-                        "const": "basket",
-                        "type": "string"
-                      },
-                      {
                         "const": "trowel",
                         "type": "string"
                       },
@@ -33294,6 +33669,910 @@
                     "description": "Within its kind: 1 small, 2 the usual, 3 huge. Left out: 2.",
                     "type": "integer"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": false,
+      "$id": "sounds",
+      "type": "object",
+      "required": [
+        "format",
+        "id",
+        "title",
+        "creator",
+        "type",
+        "sounds"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "format": {
+          "description": "Format version of this file.",
+          "const": 1,
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+          "maxLength": 80,
+          "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "maxLength": 40,
+          "type": "string"
+        },
+        "creator": {
+          "pattern": "^[a-z0-9_-]+$",
+          "maxLength": 39,
+          "description": "GitHub handle, lowercase.",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "maxLength": 240,
+          "type": "string"
+        },
+        "ai_tools": {
+          "maxItems": 8,
+          "description": "AI tools used to make this file or its art. Required when any were used.",
+          "type": "array",
+          "items": {
+            "minLength": 1,
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "items": {
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "rarity",
+              "sprite",
+              "weight"
+            ],
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                "maxLength": 80,
+                "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 40,
+                "type": "string"
+              },
+              "description": {
+                "minLength": 1,
+                "maxLength": 240,
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "const": "material",
+                    "type": "string"
+                  },
+                  {
+                    "const": "food",
+                    "type": "string"
+                  },
+                  {
+                    "const": "tool",
+                    "type": "string"
+                  },
+                  {
+                    "const": "fragment",
+                    "type": "string"
+                  },
+                  {
+                    "const": "treasure",
+                    "type": "string"
+                  }
+                ]
+              },
+              "rarity": {
+                "description": "Declared rarity. The check compares it with the rarity computed from the data.",
+                "anyOf": [
+                  {
+                    "const": "common",
+                    "type": "string"
+                  },
+                  {
+                    "const": "uncommon",
+                    "type": "string"
+                  },
+                  {
+                    "const": "rare",
+                    "type": "string"
+                  },
+                  {
+                    "const": "legendary",
+                    "type": "string"
+                  }
+                ]
+              },
+              "class": {
+                "description": "A base class (plant, wood, fibre, ...) or the id of a class an extension declares under one of them.",
+                "anyOf": [
+                  {
+                    "const": "plant",
+                    "type": "string"
+                  },
+                  {
+                    "const": "wood",
+                    "type": "string"
+                  },
+                  {
+                    "const": "fibre",
+                    "type": "string"
+                  },
+                  {
+                    "const": "stone",
+                    "type": "string"
+                  },
+                  {
+                    "const": "clay",
+                    "type": "string"
+                  },
+                  {
+                    "const": "mineral",
+                    "type": "string"
+                  },
+                  {
+                    "const": "metal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "animal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "meal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "tool",
+                    "type": "string"
+                  },
+                  {
+                    "const": "garment",
+                    "type": "string"
+                  },
+                  {
+                    "const": "jewelry",
+                    "type": "string"
+                  },
+                  {
+                    "const": "relic",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "family": {
+                "pattern": "^[a-z0-9_-]+$",
+                "maxLength": 24,
+                "description": "A group inside the class, for example \"berry\" for every berry. Open: any lowercase word.",
+                "type": "string"
+              },
+              "tags": {
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "Open words that describe it, for example \"sweet\" or \"night\".",
+                "type": "array",
+                "items": {
+                  "pattern": "^[a-z0-9_-]+$",
+                  "maxLength": 24,
+                  "description": "A lowercase word.",
+                  "type": "string"
+                }
+              },
+              "tier": {
+                "minimum": 1,
+                "maximum": 20,
+                "description": "How advanced it is, from 1. The rarity says how often it appears; the tier says how far up the ladder it is. A tool has the tier of its \"tool\".",
+                "type": "integer"
+              },
+              "sprite": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                "maxLength": 120,
+                "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+                "type": "string"
+              },
+              "size": {
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 8,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 6,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "weight": {
+                "minimum": 0,
+                "maximum": 20,
+                "description": "How heavy one unit is (DECISIONS.md, 2026-10-23): 0 for herbs, seeds and coins, 1 for most things, 3 for logs, stone and ore. The load against the weight limit sets the walking pace.",
+                "type": "integer"
+              },
+              "food": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "satiety"
+                ],
+                "properties": {
+                  "satiety": {
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Health points restored when eaten (the meter holds 100 at the start). 0 for a food that only hurts.",
+                    "type": "integer"
+                  },
+                  "hurt": {
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Health points it takes when eaten, at any hour: a bad fruit or a raw herb (G30).",
+                    "type": "integer"
+                  }
+                }
+              },
+              "tool": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "kind",
+                  "tier"
+                ],
+                "properties": {
+                  "kind": {
+                    "anyOf": [
+                      {
+                        "const": "trowel",
+                        "type": "string"
+                      },
+                      {
+                        "const": "axe",
+                        "type": "string"
+                      },
+                      {
+                        "const": "staff",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hammer",
+                        "type": "string"
+                      },
+                      {
+                        "const": "pick",
+                        "type": "string"
+                      },
+                      {
+                        "const": "rod",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "tier": {
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "Better tools work faster. The calculator clamps the total.",
+                    "type": "integer"
+                  },
+                  "uses": {
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "The tool wears out after this many uses. Left out, the tool lasts (DECISIONS.md, 2026-10-09: the crafting economy).",
+                    "type": "integer"
+                  }
+                }
+              },
+              "weapon": {
+                "additionalProperties": false,
+                "description": "A hand that strikes (WEAPONS 3). No class field: the class is the item's own. Every weapon block in content is refused until combat (G35, G44).",
+                "type": "object",
+                "required": [
+                  "tempo",
+                  "windup_ms",
+                  "reach",
+                  "harm"
+                ],
+                "properties": {
+                  "tempo": {
+                    "description": "The swing, the hand's one cooldown: quick, standard or heavy, each a combat duration in milliseconds (WEAPONS 3; COMBAT 4.9). Read by nothing until combat.",
+                    "anyOf": [
+                      {
+                        "const": "quick",
+                        "type": "string"
+                      },
+                      {
+                        "const": "standard",
+                        "type": "string"
+                      },
+                      {
+                        "const": "heavy",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "windup_ms": {
+                    "minimum": 200,
+                    "maximum": 1000,
+                    "description": "Game milliseconds from the press to the landing, inside the swing (WEAPONS 3).",
+                    "type": "integer"
+                  },
+                  "reach": {
+                    "minimum": 1,
+                    "maximum": 2,
+                    "description": "Tiles, no diagonal; 2 is a long hand (WEAPONS 3).",
+                    "type": "integer"
+                  },
+                  "harm": {
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "The hand's bonus in points, counted as harm + hand_offset (WEAPONS 3, 4).",
+                    "type": "integer"
+                  },
+                  "range": {
+                    "minimum": 2,
+                    "maximum": 12,
+                    "description": "Tiles, only on a hand that throws or shoots (WEAPONS 3).",
+                    "type": "integer"
+                  },
+                  "ammo": {
+                    "description": "The ammunition class a launcher spends (WEAPONS 3, 6). Not the item-level ammunition block, which comes with the first shot (WEAPONS 6).",
+                    "anyOf": [
+                      {
+                        "const": "plant",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wood",
+                        "type": "string"
+                      },
+                      {
+                        "const": "fibre",
+                        "type": "string"
+                      },
+                      {
+                        "const": "stone",
+                        "type": "string"
+                      },
+                      {
+                        "const": "clay",
+                        "type": "string"
+                      },
+                      {
+                        "const": "mineral",
+                        "type": "string"
+                      },
+                      {
+                        "const": "metal",
+                        "type": "string"
+                      },
+                      {
+                        "const": "animal",
+                        "type": "string"
+                      },
+                      {
+                        "const": "meal",
+                        "type": "string"
+                      },
+                      {
+                        "const": "tool",
+                        "type": "string"
+                      },
+                      {
+                        "const": "garment",
+                        "type": "string"
+                      },
+                      {
+                        "const": "jewelry",
+                        "type": "string"
+                      },
+                      {
+                        "const": "relic",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "noise": {
+                    "minimum": 0,
+                    "maximum": 12,
+                    "description": "Tiles a landed strike is heard; left out, wild.strike_noise (WEAPONS 3).",
+                    "type": "integer"
+                  }
+                }
+              },
+              "fragment": {
+                "additionalProperties": false,
+                "description": "A found scrap that teaches a recipe.",
+                "type": "object",
+                "required": [
+                  "unlocks"
+                ],
+                "properties": {
+                  "unlocks": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  }
+                }
+              },
+              "wear": {
+                "additionalProperties": false,
+                "description": "Something the character wears (DECISIONS.md, 2026-10-09: the upgrade). A worn item stays in the bag; it takes no place there, but its weight counts (2026-10-23).",
+                "type": "object",
+                "required": [
+                  "slot"
+                ],
+                "properties": {
+                  "slot": {
+                    "description": "Where it is worn: head, top, legs (trousers), outfit (takes the top and the legs), feet, hands (gloves), jewelry (two places), hand (a tool) or back (one bag or one quiver).",
+                    "anyOf": [
+                      {
+                        "const": "head",
+                        "type": "string"
+                      },
+                      {
+                        "const": "top",
+                        "type": "string"
+                      },
+                      {
+                        "const": "legs",
+                        "type": "string"
+                      },
+                      {
+                        "const": "outfit",
+                        "type": "string"
+                      },
+                      {
+                        "const": "feet",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hands",
+                        "type": "string"
+                      },
+                      {
+                        "const": "jewelry",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hand",
+                        "type": "string"
+                      },
+                      {
+                        "const": "back",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "look": {
+                    "description": "A look: worn on the look layer over the work clothes. It shows and counts for nothing, so it has no effects and no set.",
+                    "type": "boolean"
+                  },
+                  "effects": {
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "description": "Small bonuses while it is worn on the work layer. Two at most, each effect once.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "effect",
+                        "value"
+                      ],
+                      "properties": {
+                        "effect": {
+                          "description": "What a worn item helps: gathering, digging or crafting speed, the craft chance, or rare finds.",
+                          "anyOf": [
+                            {
+                              "const": "gather_speed_pct",
+                              "type": "string"
+                            },
+                            {
+                              "const": "dig_speed_pct",
+                              "type": "string"
+                            },
+                            {
+                              "const": "craft_speed_pct",
+                              "type": "string"
+                            },
+                            {
+                              "const": "craft_chance_pct",
+                              "type": "string"
+                            },
+                            {
+                              "const": "rare_find_pct",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "value": {
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "Percent, at most the cap of the item's tier (params.wear_effect_max_pct).",
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "set": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
+                    "type": "string"
+                  },
+                  "grid": {
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "load_bonus": {
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
+                    "type": "integer"
+                  },
+                  "req": {
+                    "additionalProperties": false,
+                    "description": "A soft requirement: below it the piece counts up to what gear one tier above the wearer's own gives (PROGRESSION 5.6; CLOTHING 7.4). Read by nothing yet.",
+                    "type": "object",
+                    "required": [
+                      "school",
+                      "level"
+                    ],
+                    "properties": {
+                      "school": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "The profession whose level the piece asks (CLOTHING 7.4).",
+                        "type": "string"
+                      },
+                      "level": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "The level asked: exactly wear_req_level of the piece's tier.",
+                        "type": "integer"
+                      },
+                      "attr": {
+                        "additionalProperties": false,
+                        "minProperties": 1,
+                        "type": "object",
+                        "properties": {
+                          "might": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          },
+                          "senses": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          },
+                          "agility": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          },
+                          "luck": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          },
+                          "stamina": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          },
+                          "spirit": {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "type": "integer"
+                          }
+                        },
+                        "description": "Base attribute points the piece asks too; worn bonuses never count toward them."
+                      }
+                    }
+                  },
+                  "attrs": {
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "type": "object",
+                    "properties": {
+                      "might": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "senses": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "agility": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "luck": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "stamina": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      },
+                      "spirit": {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "type": "integer"
+                      }
+                    },
+                    "description": "Bonuses on top of the base attributes, each at most attr_bonus_max of the piece's tier (PROGRESSION 5.6; CLOTHING 7.5). Refused in content until a verb and the stats panel read them."
+                  },
+                  "trait": {
+                    "description": "What the piece is worn against: a place's condition (BODY_CLOCKS 6.1). Refused in content until G34's rewrite and the first place condition.",
+                    "anyOf": [
+                      {
+                        "const": "cold_proof",
+                        "type": "string"
+                      },
+                      {
+                        "const": "snow_shod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "storm_proof",
+                        "type": "string"
+                      },
+                      {
+                        "const": "ice_grip",
+                        "type": "string"
+                      },
+                      {
+                        "const": "heat_ward",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              },
+              "grade": {
+                "additionalProperties": false,
+                "description": "A finer grade of another item: the same good off a better animal. A stack splits by grade the way it splits by tier, so each grade is an item of its own; it keeps the plain item's class, kind, tier and value, and a recipe asks for it with \"min_grade\".",
+                "type": "object",
+                "required": [
+                  "of",
+                  "step"
+                ],
+                "properties": {
+                  "of": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  },
+                  "step": {
+                    "minimum": 2,
+                    "maximum": 3,
+                    "description": "2 is fine, 3 is true. A grade is read as a pose on the screen, never as a number (HUNTING section 5).",
+                    "type": "integer"
+                  }
+                }
+              },
+              "premium_later": {
+                "description": "Marks a look that may also be sold for premium currency once stage 6 brings it. Only a look item with no effect may carry it, and it stays obtainable in the game (DECISIONS.md, 2026-10-09).",
+                "type": "boolean"
+              },
+              "bind": {
+                "description": "Who may hold it: none trades, account never trades or sells, character never trades; left out, none (EQUIPMENT 3.6). Only a look binds; power is never bound. Read by nothing yet.",
+                "anyOf": [
+                  {
+                    "const": "none",
+                    "type": "string"
+                  },
+                  {
+                    "const": "account",
+                    "type": "string"
+                  },
+                  {
+                    "const": "character",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "classes": {
+          "maxItems": 10,
+          "description": "Classes of your own, each under one base class.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "description": "A class of your own, declared under one base class. Every rule written for the base class holds for it.",
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "base"
+            ],
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                "maxLength": 80,
+                "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 40,
+                "type": "string"
+              },
+              "base": {
+                "description": "plant (leaves, herbs, berries, fruit, roots, mushrooms), wood, fibre (reeds, grass, thread, cloth), stone, clay (clay, sand, pottery, brick), mineral (crystals, gems, salt, ore), metal (waits for its discovery), animal (feathers, wool, hide, bone), meal (cooked food), tool, garment (worn clothes), jewelry, relic (old things from the ruins).",
+                "anyOf": [
+                  {
+                    "const": "plant",
+                    "type": "string"
+                  },
+                  {
+                    "const": "wood",
+                    "type": "string"
+                  },
+                  {
+                    "const": "fibre",
+                    "type": "string"
+                  },
+                  {
+                    "const": "stone",
+                    "type": "string"
+                  },
+                  {
+                    "const": "clay",
+                    "type": "string"
+                  },
+                  {
+                    "const": "mineral",
+                    "type": "string"
+                  },
+                  {
+                    "const": "metal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "animal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "meal",
+                    "type": "string"
+                  },
+                  {
+                    "const": "tool",
+                    "type": "string"
+                  },
+                  {
+                    "const": "garment",
+                    "type": "string"
+                  },
+                  {
+                    "const": "jewelry",
+                    "type": "string"
+                  },
+                  {
+                    "const": "relic",
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": {
+                "minLength": 1,
+                "maxLength": 240,
+                "type": "string"
+              }
+            }
+          }
+        },
+        "type": {
+          "const": "sounds",
+          "type": "string"
+        },
+        "sounds": {
+          "additionalProperties": false,
+          "type": "object",
+          "patternProperties": {
+            "^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$": {
+              "additionalProperties": false,
+              "type": "object",
+              "properties": {
+                "lives": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "A sound the game plays for this kind (for example \"sfx:pluck\" or \"fire\"), or \"silent: <why>\".",
+                  "type": "string"
+                },
+                "moves": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "A sound the game plays for this kind (for example \"sfx:pluck\" or \"fire\"), or \"silent: <why>\".",
+                  "type": "string"
+                },
+                "acted": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "A sound the game plays for this kind (for example \"sfx:pluck\" or \"fire\"), or \"silent: <why>\".",
+                  "type": "string"
+                },
+                "falls": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "A sound the game plays for this kind (for example \"sfx:pluck\" or \"fire\"), or \"silent: <why>\".",
+                  "type": "string"
+                },
+                "silent": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Why nothing about this kind makes a sound.",
+                  "type": "string"
+                },
+                "same": {
+                  "pattern": "^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$",
+                  "description": "Another kind whose row this one takes.",
+                  "type": "string"
                 }
               }
             }

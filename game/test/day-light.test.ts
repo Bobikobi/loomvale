@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { maskOfAlpha, shadowOf, sunAt, sunTableOf, type Mask, type Sun } from '../src/cast.js';
-import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset, warmEdge, warmPixel } from '../src/day-light.js';
+import { AFTERNOON, DAY_LIGHT, afternoonLit, afternoonMist, afternoonShare, dayLit, daySun, dayWeight, wallOffset, warmEdge, warmPixel } from '../src/day-light.js';
+import { groundLightOf } from '../src/look.js';
+import { stormLit, stormTop } from '../src/storm-light.js';
 import { litAt, shearOf } from '../src/painted-table.js';
 import lightTables from '../src/painted-light.json';
 import type { LightRow } from '../src/painted.js';
@@ -41,6 +43,48 @@ describe('the day light, pick B', () => {
     expect(after.elev).toBeCloseTo(0.7, 9);
     expect(Math.hypot(...after.L3)).toBeCloseTo(1, 9);
     expect(cast(at(13)).length).toBeCloseTo(sunAt(TABLE, at(13)).length * 1.6, 9);
+  });
+});
+
+describe('a clear afternoon does not burn', () => {
+  const red = (minute: number, gloom = 0): number => groundLightOf(afternoonLit(lit(minute), minute, gloom)).flat[0];
+
+  it('lays no more than a sixth over the noon light on flat ground, where the rows alone lay over a third', () => {
+    const noon = red(at(13));
+    const hours = Array.from({ length: at(18, 30) - at(13) + 1 }, (_, i) => at(13) + i);
+    expect(Math.max(...hours.map((m) => groundLightOf(lit(m)).flat[0])) / noon).toBeGreaterThan(1.33);
+    expect(Math.max(...hours.map((m) => red(m))) / noon).toBeLessThan(1.17);
+  });
+
+  it('leaves the morning, noon, the dusk and the night as they are, and a dark storm at any hour', () => {
+    for (const minute of [at(0), at(6, 30), at(8, 30), at(12), at(13), at(18, 30), at(19, 30), at(22)]) expect(afternoonLit(lit(minute), minute)).toEqual(lit(minute));
+    for (const [minute] of AFTERNOON) expect(stormLit(afternoonLit(lit(minute), minute, 1), 1)).toEqual(stormLit(lit(minute), 1));
+  });
+
+  it('comes and goes with no step, by the clock and by the storm, and keeps the colour of its hour', () => {
+    for (let m = 0; m < 1440; m++) expect(Math.abs(afternoonShare(m + 1) - afternoonShare(m))).toBeLessThan(0.0025);
+    for (let k = 0; k < 1; k += 0.05) expect(Math.abs(afternoonShare(at(17), k + 0.05) - afternoonShare(at(17), k))).toBeLessThan(0.01);
+    const [whole, less] = [lit(at(17)), afternoonLit(lit(at(17)), at(17))];
+    expect(less.sun[0] / less.sun[2]).toBeCloseTo(whole.sun[0] / whole.sun[2], 9);
+    expect(less.amb[0] / less.sun[0]).toBeCloseTo(whole.amb[0] / whole.sun[0], 9);
+  });
+});
+
+describe('what stands on the afternoon follows its share', () => {
+  it('gives the lamps of a storm that only gathers no more to light to than its ground has', () => {
+    const flat = (gloom: number): number => groundLightOf(afternoonLit(lit(at(17)), at(17), gloom)).flat[0];
+    const noon = groundLightOf(lit(at(12))).flat;
+    const top = (gloom: number): number => stormTop(noon, groundLightOf(afternoonLit(lit(at(17)), at(17), gloom)).flat)[0];
+    expect(top(0.05) / flat(0)).toBeLessThan(1.02);
+    expect(top(1)).toBeCloseTo(Math.max(noon[0], groundLightOf(lit(at(17))).flat[0]), 9);
+  });
+
+  it('takes the mist down as much as the land under it, and not in a dark storm', () => {
+    const tones = { light: [0.8, 0.7, 0.6], shade: [0.5, 0.4, 0.4] } as { light: [number, number, number]; shade: [number, number, number] };
+    expect(afternoonMist(tones, at(17)).light[0]).toBeCloseTo(0.8 * 0.82, 9);
+    expect(afternoonMist(tones, at(17)).shade[2]).toBeCloseTo(0.4 * 0.82, 9);
+    expect(afternoonMist(tones, at(17), 1)).toEqual(tones);
+    expect(afternoonMist(tones, at(12))).toBe(tones);
   });
 });
 
