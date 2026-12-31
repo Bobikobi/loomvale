@@ -332,10 +332,11 @@ export function worstPlume(fuel: number, weather: { wind: number; gustiness: num
 /**
  * Where the smoke stands over the flame, art px, for a minute of a few fires. Of the smoke that shows (what the flame covers does not count):
  * `aside`, how far its middle in the first flame height over the tip lies from the tip, on the flame's width (a flame under 14 px, half a log in rain, counts as 14); `share`, how much of it all is in that height;
- * `gap`, the longest run of empty rows between the tip and smoke, or in the smoke, within that height (all of it when nothing stands there); `climb`, how much it climbs for one px it slides.
+ * `join`, the worst gap from the tip to visible smoke; `gap`, the longest run of empty rows in the same window; `climb`, how much it climbs for one px it slides.
  */
 export function overTheTip(fuel: number, weather: { wind: number; gustiness: number; rain: number; storm: number; direction: number }, seeds = 4, seconds = 60) {
   const lists = { aside: [] as number[], share: [] as number[], gap: [] as number[], climb: [] as number[] };
+  let join = 0;
   const { wind, rain, storm, direction, gustiness } = weather;
   const { width, centre, split: { row: logs } } = LIVE_FLAME;
   for (let seed = 1; seed <= seeds; seed++) {
@@ -353,11 +354,25 @@ export function overTheTip(fuel: number, weather: { wind: number; gustiness: num
       flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       [smoke.x, smoke.y] = [flame.smokeX / 4, -flame.smokeUp / 4];
+      smoke.tipRise = (flame.seenTall - flame.smokeUp) / 4;
       stepFireSmoke(smoke, time, SMOKE_FULL);
-      if (frame < 90 || frame % 8) continue;
+      if (frame < 90) continue;
       const seen = layPlume(smoke, smoke.rootX, smoke.rootY);
-      const lit = (x: number, up: number) => x >= 0 && x < width && up > 0 && up <= logs && flame.bytes[((logs - up) * width + x) * 4 + 3]! > 0;
       const tall = flame.seenTall;
+      const first = DOWN - 21 - Math.floor(tall / CELL);
+      let empty = Infinity;
+      for (let y = first; y >= 0; y--) {
+        const row = y * ACROSS;
+        let x = 0;
+        while (x < ACROSS && seen[row + x]! < 0.06) x++;
+        if (x < ACROSS) {
+          empty = (first - y) * CELL;
+          break;
+        }
+      }
+      join = Math.max(join, empty);
+      if (frame % 8) continue;
+      const lit = (x: number, up: number) => x >= 0 && x < width && up > 0 && up <= logs && flame.bytes[((logs - up) * width + x) * 4 + 3]! > 0;
       let tip = 0, n = 0;
       for (let up = tall; up > tall - 3; up--) for (let x = 0; x < width; x++) if (lit(x, up)) {
         tip += x - centre;
@@ -397,11 +412,11 @@ export function overTheTip(fuel: number, weather: { wind: number; gustiness: num
     list.sort((a, b) => more ? b - a : a - b);
     return { middle: list[list.length >> 1]!, bad: list[Math.floor(list.length * 0.9)]! };
   };
-  return { aside: read(lists.aside, false), share: read(lists.share, true), gap: read(lists.gap, false), climb: read(lists.climb, true) };
+  return { aside: read(lists.aside, false), share: read(lists.share, true), gap: read(lists.gap, false), climb: read(lists.climb, true), join };
 }
 
 /** Root opacity and its tail, measured on the layered stamps over a whole firing. */
-export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 'storm' | 'rain' | 'mist') {
+export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 'storm' | 'rain' | 'mist', bandHeight = 8) {
   const smoke = newFireSmoke(seeded(5), true);
   const rain = condition === 'rain' ? 0.92 : 0;
   const wind = condition === 'storm' ? 2.5 : condition === 'wind' || rain ? 1.3 : 0;
@@ -412,7 +427,7 @@ export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 's
   smoke.rain = rain;
   smoke.heat = condition === 'dying' ? 0.28 : 1;
   smoke.flame = condition === 'dying' ? 0.3 : 0.75;
-  const rowsPerBand = 4;
+  const rowsPerBand = bandHeight / CELL;
   const across = 3 * ACROSS; // include the far end of a plume laid over by a storm
   const profile = new Float32Array(across * DOWN);
   const strongest = new Float32Array(profile.length);

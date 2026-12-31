@@ -4557,6 +4557,7 @@ export class WorldScene extends Phaser.Scene {
         }
         plume.depth = this.fireDark > 0.15 ? this.fireNightDepth() + 0.39 : smoke.ground + 0.005;
         if (ring?.pv?.visible) this.rootSmoke(ring, ring.pv, plume);
+        else plume.tipRise = undefined;
         if (!painted) drawFireSmoke(this, camp.smokeImages ??= [], plume, this.night, time, smoke.ground);
       }
     }
@@ -4567,6 +4568,7 @@ export class WorldScene extends Phaser.Scene {
     const live = this.liveOf(f)?.outline;
     plume.x = pv.x + (live ? live.smokeX * pv.scaleX : (f.bendShifts?.[2] ?? 0));
     plume.y = pv.y - pv.scaleY * (live ? live.smokeUp : CAMPFIRE_CUT.row * SMOKE_IN_FLAME);
+    plume.tipRise = live && plume.coolAge < 0 && live.seenTall > 0 ? (live.seenTall - live.smokeUp) * pv.scaleY : undefined;
     // a fire that is out keeps the plume its last flame left
     if (live && plume.coolAge < 0) {
       plume.seenTall = live.seenTall * pv.scaleY;
@@ -4599,6 +4601,7 @@ export class WorldScene extends Phaser.Scene {
     plume.air = this.air?.now ?? plume.air;
     plume.x = f.spr.x;
     plume.y = f.spr.y - COLD_FOOT;
+    plume.tipRise = undefined;
     plume.depth = !night ? f.baseDepth + 0.005 : over + (f.spr.depth < over ? 0.39 : 0.85);
     // Keep the sorting row while moving the root from the flame into the ash.
     if (f.pv?.visible) {

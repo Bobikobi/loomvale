@@ -95,7 +95,7 @@ const VALLEY_AIR: SmokeAir = {
 
 function newWisp() {
   return {
-    birthX: 0, birthY: 0, windHeight: 0,
+    birthX: 0, birthY: 0, windHeight: 0, released: false,
     at: -Infinity, life: 1, speed: 0, drag: 0, lift: 0, curl: 0, twist: 0, wander: 0, phase: 0,
     size: 0, tall: 0, scale: 1, strength: 0, shade: 0, warmth: 0, tear: 0, split: 0, dry: 0, flat: 0, hang: 0,
     density: 1, fragment: false, shape: 0, mirror: false, forked: true, freshFeed: 0,
@@ -112,6 +112,8 @@ export function newFireSmoke(rng: () => number, camp = false) {
     seenTall: SMOKE_FLAME.tall as number, seenWide: SMOKE_FLAME.wide as number, girth: 1, reached: 1,
     heat: 0.9, flare: 0, flame: 0.5, sink: 0, sinceFeed: Infinity, rain: 0, coolAge: -1, lean: 0,
     hearthX: 0, hearthY: 0, windAtHeight: undefined as ((x: number, y: number, height: number) => number) | undefined,
+    /** Height from the emitter inside a live flame to the tip, in world px. */
+    tipRise: undefined as number | undefined,
     richRoot: 0,
     pace: rng(), mass: rng(), pigment: rng(), bias: rng() * 2 - 1, reach: rng(),
     walk: 0, walkFrom: rng() * 2 - 1, walkTo: rng() * 2 - 1,
@@ -178,9 +180,11 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   const mass = (mix(s.mass, r(), 0.21) - 0.5) * spread;
   const pace = (mix(s.pace, r(), 0.17) - 0.5) * spread;
   p.at = time;
+  p.alpha = 0;
   p.birthX = s.rootX;
   p.birthY = s.rootY;
-  p.windHeight = s.seenTall * ART;
+  p.windHeight = (s.seenTall - (s.tipRise ?? 0)) * ART;
+  p.released = false;
   p.freshFeed = s.camp ? feed : 0;
   const family = Math.floor(mix(r() * 5.99 * mix(1, 0.52, hang), 4 + 1.99 * r(), Math.max(shred, 0.5 * steam)));
   p.shape = family + WISP_COLUMNS * Math.floor(r() * (WISP_COUNT / WISP_COLUMNS));
@@ -237,14 +241,22 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   const rise = p.speed * (p.lift * s + (1 - p.lift) * s / slowdown);
   p.riseRate = p.speed * (p.lift + (1 - p.lift) / (slowdown * slowdown));
   const height = rise * ART;
-  const attached = 1 - smooth(height / 24);
-  p.y = -Math.max(0, rise - 1.1 * smoke.flutter * smoke.storm * smooth(s / 0.62))
-    + (p.birthY - smoke.rootY) * (1 - attached);
+  let attached = p.released ? 0 : 1 - smooth(height / 24);
+  const up = Math.max(0, rise - 1.1 * smoke.flutter * smoke.storm * smooth(s / 0.62));
+  const rootY = smoke.tipRise === undefined ? smoke.rootY : Math.min(smoke.rootY, p.birthY);
+  p.y = mix(p.birthY, rootY, attached) - smoke.rootY - up;
+  if (!p.released && smoke.tipRise !== undefined && -p.y > smoke.tipRise) {
+    // Freeze the origin the wisp actually left from, including any motion while concealed.
+    p.birthX = mix(p.birthX, smoke.rootX, attached);
+    p.birthY = mix(p.birthY, rootY, attached);
+    p.released = true;
+    attached = 0;
+  }
   const near = smooth(rise / (2.1 * p.scale + 0.54 * p.speed));
   const wave = Math.sin(p.phase + (2.5 + Math.abs(p.twist) * 2.1) * s);
   const carry = smoke.drift + smoke.carry * p.flat;
   const local = smoke.windAtHeight?.(smoke.hearthX, smoke.hearthY, p.windHeight + height);
-  const wind = local === undefined ? mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.25, smooth(s / 0.66))
+  const wind = local === undefined ? mix(smoke.foot, carry + smoke.flutter * smoke.storm * 0.25, p.released ? 1 : smooth(s / 0.66))
     : mix(local + smoke.carry * p.flat, smoke.foot, attached * (1 - smooth(s / 0.66)));
   const flatten = Math.max(p.flat, p.hang * smooth((age - 0.41) / 0.31));
   const flight = mix(rise * (0.3 + 0.3 * smooth(rise / (16 * p.scale))), 14 * s, p.flat) * mix(1, 0.22 + 0.78 * smooth(s / 1.04), p.flat);
@@ -261,7 +273,8 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   // The hot root fills promptly. As a camp puff opens out, the same smoke is spread across more air.
   const carried = Math.max(0.66 * smoke.rainLoad, 0.60 * smoke.shred * smooth((p.scale - 1) / 0.6));
   const dilution = smoke.camp ? mix((youngWidth + 9 * flatten) / (width * (1 + rise / (3.2 * p.scale)) ** 1.65), 1, carried) : 1;
-  const envelope = smooth(s / (smoke.camp ? 0.09 : 0.3)) * dilution * (1 - 0.82 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
+  const fedRoot = 1 + 0.35 * p.freshFeed * (1 - smooth(height / 24));
+  const envelope = smooth(s / (smoke.camp ? 0.09 : 0.3)) * fedRoot * dilution * (1 - 0.82 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
   p.alpha = Math.min(mix(0.57 + 0.18 * p.freshFeed, 0.36, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
@@ -315,7 +328,7 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
     ? Math.min(entered ? 1 : smoke.cooling, coolingSmoke(smoke.coolAge))
     : entered && !smoke.stopped ? 1 : mix(smoke.cooling, 1, Math.min(1, gap / 1200));
   const cold = smoke.coolAge >= 0 ? 1 : 1 - clamp(smoke.heat * 1.8);
-  const rootStep = entered ? 1 : Math.min(1, gap / 100);
+  const rootStep = entered || smoke.tipRise !== undefined ? 1 : Math.min(1, gap / 100);
   smoke.rootX = mix(smoke.rootX, smoke.x, rootStep);
   smoke.rootY = mix(smoke.rootY, smoke.y, rootStep);
   smoke.cold = mix(smoke.cold, cold, Math.min(1, gap / 800));
@@ -325,7 +338,7 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
     + (smoke.mass - 0.5) * 192 * smoke.variation + 50 * smoke.flutter)
     * mix(1.33, 1, cap / SMOKE_FULL) * (smoke.camp ? 0.95 : 1)
     * (1 + mix(0.12, 0.40, 1 - smoke.hang) * (smoke.flame - 0.5) - 0.45 * smoke.sink)
-    / Math.max(0.8, Math.min(1.25, smoke.reached));
+    / Math.max(0.8, Math.min(1.25, smoke.reached)) * (smoke.tipRise === undefined ? 1 : 0.51);
   const wisps = smoke.wisps;
   const cadence = 1 - 0.64 * smooth((smoke.coolAge - 6000) / 15_000);
   if (entered && !smoke.stopped) {
@@ -343,6 +356,7 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
     smoke.next = time;
   }
   let free: SmokeWisp | undefined;
+  let fading: SmokeWisp | undefined;
   let tearing: SmokeWisp | undefined;
   for (let i = 0; i < wisps.length; i++) {
     const p = wisps[i]!;
@@ -353,12 +367,14 @@ export function stepFireSmoke(smoke: FireSmoke, time: number, cap: number): void
       continue;
     }
     const age = readWisp(smoke, p, time, cooling);
+    if (p.released && p.alpha < 0.015 && age > 0.65 && (!fading || p.at < fading.at)) fading = p;
     if (!p.forked && age >= p.tear) {
       p.forked = true;
       tearing ??= p;
     }
   }
   thinStack(smoke);
+  if (smoke.tipRise !== undefined && time >= smoke.next) free ??= fading;
   if (free && time >= smoke.next) {
     smoke.next = time + interval * (1 + (smoke.rng() - 0.5) * (0.12 + 0.66 * smoke.variation)) / cadence;
     birth(smoke, free, time);

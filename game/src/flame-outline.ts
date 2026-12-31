@@ -147,6 +147,7 @@ export class FlameOutline {
   /** by the height over the foot: the middle line, half the width, and how much the noise eats at the middle */
   private readonly middle = new Float32Array(height);
   private readonly half = new Float32Array(height);
+  private readonly bend = new Float32Array(height);
   /** the row of every column's top, `height` where nothing is lit */
   private readonly tops = new Int16Array(width);
   private beat = -Infinity;
@@ -186,7 +187,7 @@ export class FlameOutline {
   }
 
   draw(time: number, air: FlameAir, wood: FlameWood, drawing: number): void {
-    const { seed, pixels, middle, half } = this;
+    const { seed, pixels, middle, half, bend } = this;
     const t = (time / 1000) * FLAME_LIFE_LOOK.pace;
     const gap = Math.max(0, time - this.lastTime);
     this.lastTime = time;
@@ -205,7 +206,8 @@ export class FlameOutline {
     // the last of it draws in from its edges as it sinks
     const alive = clamp(air.strength * 20);
     const size = Math.max(0.12 * alive, flameTall(air.strength));
-    const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * alive);
+    const reach = 29.5 + 6 * beat + 4 * air.heat + 0.3 * clamp((air.strength - 1.28) / 0.17);
+    const tall = Math.max(0.01, reach * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * alive);
     const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
     const lean = Math.sign(this.tipGust) * LEAN * Math.pow(Math.abs(this.tipGust), LEAN_POWER);
@@ -217,16 +219,16 @@ export class FlameOutline {
       const v = up / tall;
       const give = smooth(clamp((up - hinge) * bendRate));
       const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 10 * Math.min(1, v) * (1 - 0.6 * low);
-      middle[up] = centre + (lean * up + sway) * give;
+      const shift = lean * up * give;
+      // Keep small gust reversals within the same fraction of a column.
+      const margin = Math.min(0.35, Math.abs(shift));
+      bend[up] = Math.max(shift - margin, Math.min(shift + margin, bend[up]!));
+      middle[up] = centre + bend[up]! + sway * give * (1 - 0.95 * wind);
       const shoulder = v < 0.12 ? 0.86 + 0.14 * Math.sin((v / 0.12) * Math.PI / 2) : 1;
       // This relief rides the same rising field that cuts the tongues.
       const step = (grain(seed + 17, (up - climb) / 5, 0) - 0.5) * 2.0 * give;
       half[up] = Math.max(0.001, wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001 + step);
     }
-    const smokeAt = Math.min(Math.max(0, top), Math.round(0.42 * tall));
-    this.smokeX = middle[smokeAt]! - centre;
-    this.smokeUp = Math.max(1, smokeAt - (foot - logRow));
-
     pixels.fill(0);
     // a hot fire is paler, a cool one redder: by where the sheet's colours change, never by another colour
     const cool = 0.16 * (0.5 - air.heat) + 0.3 * low;
@@ -436,6 +438,8 @@ export class FlameOutline {
   private readShape(upper: number, start: number, end: number): void {
     const { pixels } = this;
     this.tearX = this.tearY = this.seenTall = this.seenX = 0;
+    this.smokeX = this.smokeUp = 0;
+    let smokeRow = logRow;
     let sum = 0, count = 0, left = width, right = -1;
     for (let y = upper; y < logRow; y++) {
       let across = 0, lit = 0;
@@ -448,6 +452,16 @@ export class FlameOutline {
       if (lit && !this.seenTall) {
         this.seenTall = logRow - y;
         this.seenX = across / lit + 0.5 - centre;
+        smokeRow = Math.min(logRow - 1, y + 4);
+      }
+      if (lit && y <= smokeRow) {
+        const target = this.seenX + centre - 0.5;
+        let root = -width;
+        for (let x = start; x <= end; x++) {
+          if (pixels[y * width + x] && Math.abs(x - target) < Math.abs(root - target)) root = x;
+        }
+        this.smokeX = root + 0.5 - centre;
+        this.smokeUp = logRow - y;
       }
       if (this.tearY) continue;
       if (lit) {
