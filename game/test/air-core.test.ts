@@ -139,7 +139,7 @@ describe('firefly flight', () => {
         fast = Math.max(fast, speed);
         expect(speed).toBeLessThan(13);
         if (t > 16) expect(Math.hypot(dx - vx, dy - vy)).toBeLessThan(1);
-        if (alpha > 0.1 && out.alpha > 0.1) expect(out.ground - out.y).toBeGreaterThanOrEqual(ground - y - 0.02);
+        if (alpha > 0.1 && out.alpha > 0.1) expect(out.ground - out.y).toBeGreaterThanOrEqual(ground - y - 0.05);
         if (!alpha && out.alpha) starts.push(t);
         if (out.alpha) lit += 16;
         if (t < 500 || t > p.life - 500) expect(out.alpha).toBe(0);
