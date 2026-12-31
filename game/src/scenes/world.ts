@@ -4425,6 +4425,9 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windAtWorld(x, y, this.localWind).x ?? 0;
   }
 
+  private readonly fireWindAtHeight = (x: number, y: number, height: number): number =>
+    app.painted?.fireWindAtHeight(x, y, height) ?? 0;
+
   private fireClockOffset = 0;
 
   /** The world waits behind a menu or a box, and a flame in the view goes on burning at the answer it had: it is a thing that moves by itself (`animate`). */
@@ -4543,6 +4546,9 @@ export class WorldScene extends Phaser.Scene {
       if (plume) {
         plume.rain = rain;
         plume.lean = wind;
+        plume.windAtHeight = painted ? this.fireWindAtHeight : undefined;
+        plume.hearthX = smoke.x;
+        plume.hearthY = smoke.ground;
         plume.air = air ?? plume.air;
         plume.heat = 1;
         if (ring?.life) {
@@ -4586,6 +4592,9 @@ export class WorldScene extends Phaser.Scene {
     plume.flare = f.answer.flare;
     plume.rain = rain;
     plume.lean = gust;
+    plume.windAtHeight = app.painted && !f.sheltered ? this.fireWindAtHeight : undefined;
+    plume.hearthX = f.spr.x;
+    plume.hearthY = f.spr.y;
     plume.sinceFeed = sinceFeed;
     plume.air = this.air?.now ?? plume.air;
     plume.x = f.spr.x;
@@ -4619,16 +4628,19 @@ export class WorldScene extends Phaser.Scene {
     const wild = f.wild;
     const life = (f.life ??= new FlameLife(wild?.seed ?? 1 + Math.floor(f.phase * 1e6), CAMPFIRE_CUT.bands));
     life.step(time, wind, rain, a.flare, wild?.air.strength);
+    const base = this.loopBase(f);
     if (wild && this.fireInView(f.spr.x, f.spr.y, FIRE_SPRITE_PAD)) {
       const { air } = wild;
       air.heat = life.heat;
       air.wind = wind;
+      air.tipWind = app.painted && !('sheltered' in f && f.sheltered)
+        ? this.fireWindAtHeight(f.spr.x, f.spr.y, (wild.picture?.outline.seenTall || 33) * base * ART_PX / T)
+        : wind;
       air.rain = rain;
       air.flare = a.flare;
       air.burnt = f.stageRise?.shown.burnt ?? 0;
       this.drawOpenFire(f, wild, time, outlineTime);
     }
-    const base = this.loopBase(f);
     if (this.liveOf(f)) {
       f.pv.setScale(base).setRotation(0);
       return;

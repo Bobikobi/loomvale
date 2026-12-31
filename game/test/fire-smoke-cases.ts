@@ -395,3 +395,40 @@ export function overTheTip(fuel: number, weather: { wind: number; gustiness: num
   };
   return { aside: read(lists.aside, false), share: read(lists.share, true), gap: read(lists.gap, false), climb: read(lists.climb, true) };
 }
+
+/** Root opacity and its tail, measured on the layered stamps over a whole firing. */
+export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 'storm' | 'rain' | 'mist') {
+  const smoke = newFireSmoke(seeded(5), true);
+  const rain = condition === 'rain' ? 0.92 : 0;
+  const wind = condition === 'storm' ? 2.5 : condition === 'wind' || rain ? 1.3 : 0;
+  smoke.air = Object.assign(airOf(0.3, 0.1, wind, 0.35), {
+    rain, wet: condition === 'mist' ? 0.8 : rain, mist: condition === 'mist' ? 0.8 : 0,
+    charge: condition === 'storm' ? 0.9 : 0,
+  });
+  smoke.rain = rain;
+  smoke.heat = condition === 'dying' ? 0.28 : 1;
+  smoke.flame = condition === 'dying' ? 0.3 : 0.75;
+  const band = new Float64Array(40);
+  let densest = 0, end = 0, frames = 0;
+  for (let frame = 0; frame < 360; frame++) {
+    const time = frame * FRAME;
+    smoke.sinceFeed = condition === 'fed' ? time % 5000 : Infinity;
+    smoke.lean = wind;
+    stepFireSmoke(smoke, time, SMOKE_FULL);
+    for (const p of smoke.wisps) {
+      if (p.life - (time - p.at) < 2 * FRAME) end = Math.max(end, p.alpha);
+    }
+    if (frame < 90 || frame % 3) continue;
+    frames++;
+    densest = Math.max(densest, seenPlume(smoke).densest);
+    const cover = layPlume(smoke, 0, 0);
+    for (let i = 0; i < band.length; i++) {
+      const row = DOWN - 20 - i;
+      let peak = 0;
+      for (let x = 0; x < ACROSS; x++) peak = Math.max(peak, cover[row * ACROSS + x]!);
+      band[i]! += peak;
+    }
+  }
+  const mean = (from: number, to: number) => band.slice(from, to).reduce((sum, n) => sum + n, 0) / ((to - from) * frames);
+  return { root: mean(0, 5), middle: mean(5, 12), high: mean(12, 22), tail: mean(30, 40), densest, end };
+}

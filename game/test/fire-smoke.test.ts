@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newFireSmoke, SMOKE_FULL, stepFireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
-import { airRelations, flameBond, FRAME, gustResponse, measureCases, overTheTip, plumeOver, sampleSmoke, smokeCases, weatherJump, worstPlume } from './fire-smoke-cases';
+import { WindDrift, WindField, WindGrid, windAtHeight, windSample } from '../src/wind-field';
+import { airRelations, flameBond, FRAME, gustResponse, measureCases, overTheTip, plumeOver, sampleSmoke, smokeCases, smokeProfile, weatherJump, worstPlume } from './fire-smoke-cases';
 
 /** of all the smoke that shows, the least part that stands in the first flame height over the tip */
 const LEAST_OVER_TIP = 0.3;
@@ -94,4 +95,68 @@ describe('the column fits the flame that is seen', () => {
       expect.soft(climb.middle, `${name}, ${fuel} logs, climb on slide`).toBeGreaterThanOrEqual(1);
     }
   }, 60_000);
+});
+
+it('lets the lower smoke follow a turn while the high smoke holds its own course', () => {
+  const make = () => Object.assign(newFireSmoke(seeded(5)), { windAtHeight: () => 0 });
+  const still = make(), turning = make();
+  for (let frame = 0; frame < 180; frame++) {
+    stepFireSmoke(still, frame * FRAME, SMOKE_FULL);
+    stepFireSmoke(turning, frame * FRAME, SMOKE_FULL);
+  }
+  turning.lean = 2;
+  turning.x = 2;
+  stepFireSmoke(still, 6000, SMOKE_FULL);
+  stepFireSmoke(turning, 6000, SMOKE_FULL);
+  let low = 0, high = 0;
+  for (const [i, puff] of still.wisps.entries()) {
+    if (puff.alpha < 0.01) continue;
+    const shifted = turning.wisps[i]!;
+    const dx = Math.abs(turning.rootX + shifted.x - still.rootX - puff.x);
+    if (-puff.y * 4 > 24) {
+      high++;
+      expect(dx).toBeCloseTo(0, 8);
+    } else if (-puff.y * 4 < 8) {
+      low++;
+      expect(dx).toBeGreaterThan(0.1);
+    }
+  }
+  expect(low).toBeGreaterThan(0);
+  expect(high).toBeGreaterThan(0);
+});
+
+it('makes a fed root thicker than a dying fire in still air, and a steady fire thinnest', () => {
+  const fed = smokeProfile('fed'), dying = smokeProfile('dying'), steady = smokeProfile('steady');
+  console.info({ fed: fed.root, dying: dying.root, steady: steady.root, peaks: [fed.densest, dying.densest, steady.densest] });
+  expect(fed.root).toBeGreaterThan(dying.root);
+  expect(dying.root).toBeGreaterThan(steady.root);
+  expect(fed.densest).toBeLessThanOrEqual(0.78);
+  expect(dying.densest).toBeLessThanOrEqual(0.78);
+  expect(steady.densest).toBeLessThanOrEqual(0.62);
+  expect(smokeProfile('rain').densest).toBeLessThanOrEqual(0.5);
+});
+
+it.each(['fed', 'dying', 'steady', 'wind', 'storm', 'rain', 'mist'] as const)('thins up the column and dissolves before the end, %s', (condition) => {
+  const { root, middle, high, tail, end } = smokeProfile(condition);
+  expect.soft(root).toBeGreaterThan(middle);
+  expect.soft(middle).toBeGreaterThan(high);
+  expect.soft(high).toBeGreaterThan(tail);
+  expect.soft(end).toBeLessThan(0.01);
+});
+
+it('feels a travelling gust at 10, 30 and 50 art px in order', () => {
+  const field = new WindField(), grid = new WindGrid(field), drift = new WindDrift(), out = windSample();
+  const weather = { strength: 1.35, gustiness: 0.8, direction: 0 };
+  const heights = [0, 10, 30, 50];
+  const traces = heights.map(() => [] as number[]);
+  for (let i = 0; i < 200; i++) {
+    const time = 5 + i / 40;
+    drift.at(time, weather);
+    field.set(time, weather, drift.x, drift.y, undefined, 0, drift.breath);
+    grid.build(1390, 860, 1770, 930);
+    for (const [j, height] of heights.entries()) traces[j]!.push(windAtHeight(grid, 1536, 896, height, 0, out));
+  }
+  const peaks = traces.map(trace => trace.indexOf(Math.max(...trace)));
+  console.info({ gustPeaks: peaks.map(i => 5 + i / 40) });
+  for (let i = 1; i < peaks.length; i++) expect(peaks[i]!).toBeGreaterThan(peaks[i - 1]!);
 });

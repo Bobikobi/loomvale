@@ -40,7 +40,7 @@ const LEVEL = 4;
 /** a shoulder: this many columns side by side whose tops stand within `SHOULDER_STEP` of each other, over this height from the logs */
 const SHOULDER = 8, SHOULDER_STEP = 2, SHOULDER_FROM = 5;
 /** how far the wind lays it over in a storm, px aside for a px up; a light wind already takes a good part of it, as it does of the smoke */
-const LEAN = 0.9, LEAN_POWER = 0.65;
+const LEAN = 0.96, LEAN_POWER = 0.78;
 /** its foot on the wood, px: how far over a log a tongue may first show, and how far down a log's face one may lick */
 const RISE = 4, LICK = 4;
 /** how far under the field's own foot the flame reaches down to the wood: past it lies a log's far end on the ground, and nothing burns there */
@@ -131,6 +131,7 @@ export interface FlameAir {
   heat: number;
   /** px of wind at its place, signed: 2.5 is a storm */
   wind: number;
+  tipWind?: number;
   rain: number;
   flare: number;
   strength: number;
@@ -152,6 +153,7 @@ export class FlameOutline {
   private lastTime = -Infinity;
   /** the gust and the rain it burns in, eased, and how far the wind has carried its noise past still air's climb */
   private gust = 0;
+  private tipGust = 0;
   private wet = 0;
   private carried = 0;
   revision = 0;
@@ -190,6 +192,7 @@ export class FlameOutline {
     this.lastTime = time;
     const ease = 1 - Math.exp(-gap / 260);
     this.gust = mix(this.gust, Math.max(-1, Math.min(1, air.wind / 2.5)) * air.wild, ease);
+    this.tipGust = air.tipWind === undefined ? this.gust : mix(this.tipGust, Math.max(-1, Math.min(1, air.tipWind / 2.5)) * air.wild, ease);
     this.wet = mix(this.wet, clamp(air.rain) * air.wild, ease);
     const { gust, wet } = this;
     const wind = Math.abs(gust);
@@ -205,13 +208,17 @@ export class FlameOutline {
     const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * alive);
     const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
-    const lean = Math.sign(gust) * LEAN * Math.pow(wind, LEAN_POWER);
+    const lean = Math.sign(this.tipGust) * LEAN * Math.pow(Math.abs(this.tipGust), LEAN_POWER);
     for (let up = 0; up <= top; up++) {
       const v = up / tall;
-      const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 10 * Math.min(1, v) * (1 - 0.6 * low);
-      middle[up] = centre + lean * up + sway;
+      const bend = clamp((up - (foot - logRow) - 0.24 * (tall - (foot - logRow))) / (0.51 * tall));
+      const give = smooth(bend);
+      const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 5 * give * (1 - 0.6 * low);
+      middle[up] = centre + lean * (0.79 * tall) * give + sway;
       const shoulder = v < 0.12 ? 0.86 + 0.14 * Math.sin((v / 0.12) * Math.PI / 2) : 1;
-      half[up] = wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001;
+      // Small seeded steps along the contour stay in place as the heat climbs.
+      const step = (fireNoise(seed + 17, up >> 1) - 0.5) * 2.4 * clamp((v - 0.23) / 0.40);
+      half[up] = Math.max(0.001, wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001 + step);
     }
     const smokeAt = Math.min(Math.max(0, top), Math.round(0.42 * tall));
     this.smokeX = middle[smokeAt]! - centre;

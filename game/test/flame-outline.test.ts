@@ -387,3 +387,60 @@ it('stands as high as its light is strong: over a burn, in the rain and with a f
     expect(fed[k]).toBeGreaterThan(dry[k]);
   }
 });
+
+it('holds the foot while a gust moves the tip', () => {
+  const left = new FlameOutline(seed), right = new FlameOutline(seed);
+  for (const [outline, wind] of [[left, -1.25], [right, 1.25]] as const) {
+    const air = { ...still, wind, heat: 0.5, wild: 1 };
+    outline.draw(1000, air, wood, 0);
+    outline.draw(1800, air, wood, 0);
+  }
+  const rowMiddle = (outline: FlameOutline, y: number) => {
+    const xs = Array.from({ length: width }, (_, x) => x).filter(x => lit(outline.bytes, x, y));
+    return (xs[0]! + xs.at(-1)!) / 2;
+  };
+  for (let up = 1; up <= Math.floor(Math.min(left.seenTall, right.seenTall) / 4); up++) {
+    expect.soft(Math.abs(rowMiddle(left, logs - up) - rowMiddle(right, logs - up))).toBeLessThan(1);
+  }
+  expect(Math.abs(right.seenX - left.seenX)).toBeGreaterThanOrEqual(5);
+});
+
+it('breaks long outline runs without adding single-step pixels', () => {
+  let long = 0, runs = 0, blink = 0, ink = 0;
+  for (const weather of Object.values(WEATHERS)) {
+    const steps = take(12, weather);
+    for (let i = 1; i < steps.length - 1; i++) {
+      const { pixels } = steps[i]!;
+      for (const [dx, dy] of [[1, 0], [0, 1]] as const) for (const side of [-1, 1]) {
+        const edge = (x: number, y: number) => y >= 0 && y < woodRow - 7 && lit(pixels, x, y)
+          && !lit(pixels, x + side * dy, y + side * dx);
+        for (let y = 0; y < woodRow - 7; y++) for (let x = 0; x < width; x++) {
+          if (!edge(x, y) || edge(x - dx, y - dy)) continue;
+          runs++;
+          if (edge(x + dx, y + dy) && edge(x + 2 * dx, y + 2 * dy) && edge(x + 3 * dx, y + 3 * dy)) long++;
+        }
+      }
+      for (let y = 0; y < woodRow - 7; y++) for (let x = 0; x < width; x++) {
+        if (!lit(pixels, x, y)) continue;
+        ink++;
+        if (!lit(steps[i - 1]!.pixels, x, y) && !lit(steps[i + 1]!.pixels, x, y)) blink++;
+      }
+    }
+  }
+  console.info({ longRuns: long / runs, blink: blink / ink });
+  // The same seeds, weather and outline sampler on the previous renderer.
+  expect(long / runs).toBeLessThan(0.04048890671507885);
+  expect(blink / ink).toBeLessThanOrEqual(0.00431740929932975);
+});
+
+it('times two thousand draws of the open flame', () => {
+  const outline = new FlameOutline(seed);
+  const air = { ...still, heat: 0.5, wild: 1 };
+  for (let i = 0; i < 200; i++) outline.draw(i * 74, air, wood, i);
+  const start = performance.now();
+  for (let i = 200; i < 2200; i++) {
+    air.wind = 2 * Math.sin(i / 23);
+    outline.draw(i * 74, air, wood, i);
+  }
+  console.info({ draws: 2000, totalMs: performance.now() - start });
+});

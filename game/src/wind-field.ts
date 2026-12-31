@@ -22,6 +22,14 @@ export interface WindReader {
 
 export const FIGURE_ART = 64 * 0.594;
 export const WIND_DEPTH = 0.5;
+
+/** A higher layer reads farther along the same travelling ground gust. Coordinates and height are art px. */
+export function windAtHeight(field: WindReader, x: number, y: number, height: number, direction: number, out: WindSample): number {
+  const reach = 2.4 * height;
+  const sample = field.at(x + reach * Math.cos(direction), y + reach * WIND_DEPTH * Math.sin(direction), out);
+  return sample.x * (1 + 0.32 * height / (height + 30));
+}
+
 const UP = 0.87;
 const TAU = 2 * Math.PI;
 const CELL = 4;

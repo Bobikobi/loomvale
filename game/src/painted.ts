@@ -76,7 +76,7 @@ import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { TILE_PX, leanNow, leanSignal, leanStep, type Wind } from './wind';
-import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
+import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windAtHeight, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
 import { WindTexture } from './wind-texture';
 import { groundLightOf, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
@@ -1020,6 +1020,10 @@ export class PaintedMount {
 
   windAtWorld(x: number, y: number, out: WindSample): WindSample {
     return this.at((x - this.x0 * T) * ART, (y - this.y0 * T) * ART, out);
+  }
+
+  fireWindAtHeight(x: number, y: number, height: number): number {
+    return windAtHeight(this.wind, (x - this.x0 * T) * ART, (y - this.y0 * T) * ART, height, this.windWeather.direction, this.windSample);
   }
 
   /** How hard it blows on the player. With the drawn wind held (reduced motion) the weather's own strength: the sound of a gale stays. */
