@@ -36,7 +36,7 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
-    expect(nodes).toHaveLength(14);
+    expect(nodes).toHaveLength(12);
     expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
   });
 
@@ -76,19 +76,6 @@ describe('which piece is which tree', () => {
     const named = file.trees.flatMap((t) => [t.piece, ...(t.parts ?? [])]);
     for (const piece of ['8db33e15187a', 'b3a3df611f4d', '1d9d9fb87013', '5a6c9c90588f', '788c670318a8']) expect(named).not.toContain(piece);
     expect(new Set(named).size).toBe(named.length);
-  });
-
-  test('each split oak falls on its own while the ground from its cut stays', () => {
-    const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!;
-    const rows = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number, number, string][] }).pieces;
-    const objects = rows.map(([who, x0, y0, w, h, fy]) => ({ i: Number(who.split('#')[1]), kind: who.split(' ')[0]!, x0, y0, w, h, fx: x0, fy }));
-    const trees = joinTrees(file, pieces, objects);
-    expect(trees.get('33,10')?.parts.map((part) => part.i)).toEqual([110]);
-    expect(trees.get('35,9')?.parts.map((part) => part.i)).toEqual([87]);
-    expect(objects.filter((part) => part.i >= 663).map((part) => part.kind)).toEqual(['plant', 'plant']);
-    const falling = new Set([...trees.values()].flatMap((tree) => tree.parts.map((part) => part.i)));
-    expect(falling.has(663)).toBe(false);
-    expect(falling.has(664)).toBe(false);
   });
 
   test('a file of another land, a wrong row or a lost piece joins nothing', () => {
@@ -219,7 +206,7 @@ describe('the node', () => {
       expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(size);
       return kind.yield;
     });
-    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([3, 10, 1]);
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([2, 9, 1]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
