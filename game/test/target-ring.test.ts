@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0 } } }));
-const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, plantOf, ringDepth, strengths } = await import('../src/target-ring.js');
+const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, movingLots, plantOf, ringDepth, strengths } = await import('../src/target-ring.js');
 const { crossesMark } = await import('../src/painted-blades-core.js');
 const { SQUASH } = await import('../src/ring.js');
 
@@ -86,6 +86,17 @@ describe('the ring among plants (the owner, 08.12)', () => {
     expect(lots([at(90), at(110), at(101), at(110)], 100)).toEqual([[at(110), at(110)], [at(101)]]);
   });
 
+  it('while the ring moves takes two boxes at the most: the nearest plants, and all the rest at the next depth', () => {
+    const at = { x: 0, y: 0 };
+    const size = { width: 100, height: 100 };
+    const box = (x: number, depth: number) => ({ x, y: 0, width: 5, height: 5, depth });
+    expect(movingLots(at, size, 1, [box(-20, 110), box(0, 120), box(10, 105), box(-40, 90)], 100)).toEqual([
+      { depth: 120, box: { x: 50, y: 50, width: 5, height: 5 } },
+      { depth: 110, box: { x: 30, y: 50, width: 35, height: 5 } },
+    ]);
+    expect(movingLots(at, size, 1, [box(0, 90)], 100)).toEqual([]);
+  });
+
   it('lets grass lie under it: a blade that meets the ring, not one beside it or wholly above it', () => {
     const ring = { ax: 100, ay: 100, hw: 30, hh: 16.5 };
     const blade = (ax: number, ay: number) => ({ ax, ay, bw: 8, gh: 16 });
@@ -97,9 +108,10 @@ describe('the ring among plants (the owner, 08.12)', () => {
   });
 });
 
-/** A scene that takes every call and draws nothing: enough to run the rings' own bookkeeping. */
-function bareScene(plants: object[]) {
+/** A scene that takes every call and draws nothing: enough to run the rings' own bookkeeping. `calls` counts what the textures are asked for. */
+function bareScene(plants: object[], calls: Record<string, number> = {}) {
   const nothing: unknown = new Proxy(() => nothing, { get: () => nothing });
+  const kept = new Map<string, object>();
   const image = () => {
     const self: object = new Proxy({ width: 200, height: 100 } as Record<string | symbol, unknown>, { get: (t, k) => t[k] ?? (() => self) });
     return self;
@@ -107,7 +119,17 @@ function bareScene(plants: object[]) {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) });
   return {
     add: { image },
-    textures: { exists: () => false, createCanvas: () => ({ getContext: () => nothing, setFilter: () => {}, refresh: () => {} }) },
+    textures: {
+      exists: (key: string) => kept.has(key),
+      get: (key: string) => kept.get(key),
+      remove: (key: string) => (kept.delete(key), void (calls.removed = (calls.removed ?? 0) + 1)),
+      createCanvas: (key: string) => {
+        calls.made = (calls.made ?? 0) + 1;
+        const texture = { getContext: () => nothing, setFilter: () => {}, refresh: () => void (calls.uploads = (calls.uploads ?? 0) + 1) };
+        kept.set(key, texture);
+        return texture;
+      },
+    },
     children: { list: plants },
     cameras: { main: { zoom: 12 } },
     scene: { key: 'world' },
@@ -138,9 +160,103 @@ describe('the rings on a scene', () => {
     vi.unstubAllGlobals();
   });
 
+  const frame = { name: '0', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 8, cutHeight: 8 };
+  const reedAt = (x: number) => ({ texture: { key: 'props/reeds' }, frame, flipX: false, visible: true, alpha: 1, x, y: 106, originX: 0.5, originY: 1, displayWidth: 8, displayHeight: 16, depth: 120, getBounds: vi.fn(() => ({ x: x - 4, y: 90, width: 8, height: 16 })) });
+
+  it('draws nothing anew while it moves past a tall plant: the whole line cropped, and the exact cut once it has stood', () => {
+    const calls: Record<string, number> = {};
+    const reed = reedAt(0);
+    const rings = new TargetRings(bareScene([reed], calls) as never);
+    rings.fight = true;
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
+    const made = { made: calls.made, uploads: calls.uploads };
+    for (let now = 16; now < 16 * 20; now += 16) rings.show([{ x: now / 200, y: 100, wide: RING.wide }], now, false);
+    expect({ made: calls.made, uploads: calls.uploads }).toEqual(made);
+    expect(reed.getBounds).toHaveBeenCalledTimes(1);
+    rings.show([{ x: 1.52, y: 100, wide: RING.wide }], 1000, false);
+    expect(calls.uploads).toBe(made.uploads! + 1);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the plants anew only when the ring has gone far, and leaves out the far ones before their bounds', () => {
+    const near = reedAt(0);
+    const far = reedAt(1000);
+    const rings = new TargetRings(bareScene([near, far]) as never);
+    rings.fight = true;
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
+    rings.show([{ x: RING.scanAway - 1, y: 100, wide: RING.wide }], 5000, false);
+    expect(near.getBounds).toHaveBeenCalledTimes(1);
+    rings.show([{ x: RING.scanAway, y: 100, wide: RING.wide }], 5016, false);
+    expect(near.getBounds).toHaveBeenCalledTimes(2);
+    expect(far.getBounds).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps no picture of a size or a lift it no longer draws, and makes its first pictures ahead', () => {
+    const calls: Record<string, number> = {};
+    const rings = new TargetRings(bareScene([], calls) as never);
+    // the first frame at a zoom makes nothing: the zoom may be gliding
+    rings.prepare(RING.creature, 0);
+    expect(calls.made).toBeUndefined();
+    rings.prepare(RING.creature, 0);
+    const made = calls.made;
+    rings.fight = true;
+    rings.show([{ x: 0, y: 100, wide: RING.creature }], 0, false, 0);
+    expect(calls.made).toBe(made);
+    rings.show([{ x: 0, y: 100, wide: RING.creature }], 16, false, 1);
+    expect(calls.removed).toBe(3);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads again a plant that changed its picture: a felled tree covers no more', () => {
+    const tree = reedAt(0);
+    const rings = new TargetRings(bareScene([tree]) as never);
+    rings.fight = true;
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
+    tree.texture = { key: 'props/stump' };
+    rings.show([{ x: 1, y: 100, wide: RING.wide }], 16, false);
+    rings.show([{ x: 2, y: 100, wide: RING.wide }], 32, false);
+    expect(tree.getBounds).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('asks no size of a hidden picture, which may hold a texture that was taken away', () => {
+    const gone = {
+      visible: false,
+      alpha: 1,
+      frame: { source: null },
+      get displayWidth(): number {
+        throw new TypeError("Cannot read properties of null (reading 'sourceSize')");
+      },
+    };
+    const unseen = Object.create(gone) as { visible: boolean };
+    unseen.visible = true;
+    const rings = new TargetRings(bareScene([gone, unseen]) as never);
+    rings.fight = true;
+    expect(() => rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false)).not.toThrow();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps its pictures while the zoom glides, and makes them once it rests', () => {
+    const calls: Record<string, number> = {};
+    const scene = bareScene([], calls);
+    const rings = new TargetRings(scene as never);
+    rings.fight = true;
+    const at = [{ x: 0, y: 100, wide: RING.creature }];
+    rings.show(at, 0, false);
+    const made = calls.made!;
+    for (const [frame, zoom] of [13, 14, 15].entries()) {
+      scene.cameras.main.zoom = zoom;
+      rings.show(at, 16 * (frame + 1), false);
+    }
+    expect(calls.made).toBe(made);
+    rings.show(at, 64, false);
+    expect(calls.made).toBeGreaterThan(made);
+    vi.unstubAllGlobals();
+  });
+
   it('takes away a ring with a faint line over a tall plant', () => {
-    const frame = { name: '0', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 8, cutHeight: 8 };
-    const reed = { texture: { key: 'props/reeds' }, frame, flipX: false, visible: true, alpha: 1, displayHeight: 16, depth: 120, getBounds: () => ({ x: -4, y: 90, width: 8, height: 16 }) };
+    const reed = reedAt(0);
     const rings = new TargetRings(bareScene([reed]) as never);
     rings.fight = true;
     rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
