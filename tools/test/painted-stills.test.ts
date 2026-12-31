@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BEATS_AT_START, FADES_LEFT, LIT_SO_FAR, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
+import { EFFECTS } from '../../game/src/effects';
+import { FlameOutline, flameWood } from '../../game/src/flame-outline';
+import { BEATS_AT_START, FADES_LEFT, FLAMES_AGAIN, LIT_SO_FAR, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -166,6 +168,25 @@ describe('a still is not a matter of the moment', () => {
     expect(p.run(FADES_LEFT)).toBe(1);
     on = false;
     expect(p.run(FADES_LEFT)).toBe(0);
+  });
+});
+
+describe('a flame under a held clock', () => {
+  it('is drawn anew once its fire has grown into the scene, by the hour the clock is held at', () => {
+    const air = { heat: 0.5, wind: 0, rain: 0, flare: 0, strength: 0.45, wild: 1, cold: 0 };
+    const outline = new FlameOutline(329);
+    const [width, height] = EFFECTS.campfire.frame;
+    const wood = flameWood([new Uint8ClampedArray(width * height * 4)]);
+    const step = (): boolean => outline.step(500_000, air, wood, 0, () => {});
+    expect(step()).toBe(true);
+    const low = outline.bytes.slice();
+    air.strength = 1.4;
+    expect(step()).toBe(false);
+    const window = { __game: { world: { fires: new Map<string, object>([['own', { wild: { picture: { outline } } }], ['hearth', {}]]), ringFires: new Map() } } };
+    expect(new Function('window', `return ${FLAMES_AGAIN}`)(window)).toBe(1);
+    expect(step()).toBe(true);
+    const lit = (bytes: Uint8ClampedArray): number => bytes.reduce((n, v, i) => n + Number(i % 4 === 3 && v > 0), 0);
+    expect(lit(outline.bytes)).toBeGreaterThan(1.5 * lit(low));
   });
 });
 

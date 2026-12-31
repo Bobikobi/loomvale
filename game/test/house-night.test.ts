@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ Textures: { FilterMode: { NEAREST: 1, LINEAR: 0 } } }));
 import valleyOpenings from '../painted/valley-v1.openings.json';
 import valleyPieces from '../painted/valley-v1.pieces.json';
+import maru from '../painted/rooms/maru-house.json';
+import pell from '../painted/rooms/pell-shop.json';
 import { dawnOf, lightRowsOf } from '../src/painted-table';
 import { PaintedWindows } from '../src/painted-windows';
 import { paintedWindows } from '../src/window-glow';
-import { HEARTH_FADE, HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseSmoke, houseWindowLights, poolAt } from '../src/light';
+import { type Pane, paneInk, panePoints } from '../src/room-window';
+import { HEARTH_FADE, HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseSmoke, houseWindowLights, nightAt, poolAt } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
 const ids = Array.from({ length: 600 }, (_, i) => ((i * 2654435761) >>> 0).toString(16).padStart(12, '0').slice(-12));
@@ -336,4 +339,62 @@ describe('a house whose windows follow the one who lives there (public #2009)', 
     expect(back.map((v) => Math.round(v * 3))).toEqual([1, 2, 3]);
     expect(w.own.has(house)).toBe(false);
   });
+});
+
+describe('street lights seen through a room window', () => {
+  const ids = ['own', 'west', 'east', 'behind'];
+  const scene = [
+    { i: 0, x0: 0, y0: 0, fy: 0 },
+    { i: 1, x0: -24, y0: 60, fy: 80 },
+    { i: 2, x0: 48, y0: 120, fy: 140 },
+    { i: 3, x0: 0, y0: -80, fy: -60 },
+  ];
+  const list = paintedWindows(Object.fromEntries(ids.map((id) => [id, [{ kind: 'window', box: [0, 0, 4, 4] }]])), (i) => ids[i], scene, [0, 0]);
+  const street = new PaintedWindows({} as never, list, scene.map(() => ({}) as never), 7, HOUSE_NIGHT.dawn);
+
+  it.each([maru, pell])('keeps the nearest lights in the lower glass of $id, clear of every bar', ({ window }) => {
+    const panes = window.panes as unknown as Pane[];
+    const lights = street.lamps();
+    const points = panePoints(lights[0]!, 's', 'own', lights, [{ x: 4, y: 18 }, { x: 8, y: 20 }], panes);
+    expect(points.map((p) => p.house)).toEqual([undefined, 'west', 'east']);
+    expect(points[1]!.x).toBeLessThan(points[0]!.x);
+    expect(points[0]!.x).toBeLessThan(points[2]!.x);
+    expect(points[2]!.y).toBeLessThan(points[1]!.y);
+    expect(points[2]!.w).toBeLessThan(points[0]!.w);
+    const pixels = points.flatMap(({ x, y, w }) => Array.from({ length: w }, (_, i) => [x + i, y] as const));
+    expect(new Set(pixels.map(([x, y]) => `${x},${y}`)).size).toBe(pixels.length);
+    for (const [x, y] of pixels) {
+      expect(panes.some(([px, py, w, h]) => py > 0 && x > px && x < px + w - 1 && y > py && y < py + h - 1)).toBe(true);
+    }
+    expect(panePoints(lights[0]!, 's', 'own', [lights[0]!, lights[3]!], [], panes)).toEqual([]);
+  });
+
+  it('shows each street share in the evening through its own last minute, including an owner and a storm', () => {
+    const o = { minute: 12 * 60, night: 0, light: 1, rain: 0, fog: 0, mist: 0 };
+    const ink = (house: string, minute: number, storm = 0, fog = 0) =>
+      paneInk({ ...o, minute, night: nightAt(minute), fog, gloom: storm }, undefined, street.shareOf(house, minute, true, storm), false).alpha;
+    expect(ink('west', o.minute)).toBe(0);
+    expect(ink('west', o.minute, 1)).toBe(1);
+    expect(ink('west', 21 * 60)).toBe(1);
+    expect(ink('west', 21 * 60, 0, 1)).toBe(0);
+    const ranks = houseRanks(ids, 7);
+    const ends = ['west', 'east'].map((house) => houseMinutes(house, 7, ranks.get(house)).out);
+    expect(ends[0]).not.toBe(ends[1]);
+    for (const [i, house] of ['west', 'east'].entries()) {
+      const out = ends[i]!;
+      expect(ink(house, out - 1)).toBe(street.shareOf(house, out - 1));
+      expect(ink(house, out - 1)).toBeGreaterThan(0);
+      expect(ink(house, out)).toBe(0);
+    }
+    street.follow('west', 0.5, 21 * 60, true);
+    expect(ink('west', 21 * 60)).toBe(0.5);
+  });
+});
+
+it('keeps a street light warm when the room gives back more than a channel can hold', () => {
+  const night = { minute: 21 * 60, night: 1, light: 1, rain: 0, fog: 0, mist: 0 };
+  const plain = paneInk(night, undefined, 1, false).tint;
+  const back = paneInk(night, [0.5, 0.5, 0.5], 1, false).tint;
+  const share = (c: number): number => ((c >> 8) & 255) / (c >> 16);
+  expect(share(back)).toBeCloseTo(share(plain), 2);
 });

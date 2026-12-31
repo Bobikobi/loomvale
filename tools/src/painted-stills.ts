@@ -38,6 +38,7 @@ import { GO, SETTLED, STOP } from './painted-gate';
 import { RECORDER } from './feel-record';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
 import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
+import { reportBuilds } from './build-provenance';
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
@@ -65,6 +66,11 @@ export const FADES_LEFT = `window.__fades.filter((t) => t.isPlaying()).length`;
  * catch it at two moments. Only the drawn value is written, from what the beat itself began at: the beat goes on from where it was. One that has not begun yet is still at that value.
  */
 export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (!d.isPendingRender() && !d.isDelayed() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
+/**
+ * Every open flame drawn anew, for the wood, the wind and the rain it stands in now, and how many there are. The held clock holds a flame's picture and its easing too, so it kept the one it was given before its fire
+ * had grown into the scene: one log and four came out alike.
+ */
+export const FLAMES_AGAIN = `(() => { const w = window.__game.world; let n = 0; for (const f of [...w.fires.values(), ...w.ringFires.values()]) { const o = f.wild?.picture?.outline; if (!o) continue; o.beat = o.lastTime = -Infinity; n++; } return n; })()`;
 /** The page's own zoom did not come back. */
 const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
@@ -361,6 +367,7 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   if (s.inside) return takeInside(page, s, s.inside, before);
   const pieces = await settle(page, s, before);
+  if ((await page.eval<number>(FLAMES_AGAIN)) > 0) await frames(page, 2, before);
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
@@ -401,6 +408,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!size || v.phone) throw new Error('--size is WIDTHxHEIGHT, without --phone');
       view = { ...size, mobile: false };
     }
+    if (!reportBuilds(v.dist, v.beside)) return 1;
     stills = readStills(JSON.parse(readFileSync(v.scenes, 'utf8')), knownHolds());
   } catch (e) {
     console.error(`${(e as Error).message}\n${usage}`);

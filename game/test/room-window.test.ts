@@ -69,6 +69,13 @@ describe("a room's window is live", () => {
     expect(windowLook(valley(12, 'clear', 1)).veil).toBeGreaterThan(0.8);
   });
 
+  test('painted haze veils the panes and shares the fog ceiling', () => {
+    const clear = { ...valley(7), fog: 0 };
+    expect(windowLook({ ...clear, haze: 0 }).veil).toBe(0);
+    expect(windowLook({ ...clear, haze: 0.4 }).veil).toBeGreaterThan(0);
+    expect(windowLook({ ...clear, fog: 0.9, haze: 0.4 }).veil).toBe(0.86);
+  });
+
   test('the floor light goes with the window: a patch in the sun, none in rain, fog, thick mist or at night', () => {
     expect(windowLook(valley(12)).sun).toBeGreaterThan(0.7);
     for (const o of [valley(12, 'rain'), valley(12, 'fog'), valley(12, 'clear', 1), valley(22), valley(3)]) expect(windowLook(o).sun).toBe(0);

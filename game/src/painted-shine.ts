@@ -89,6 +89,7 @@ export class PaintedShine {
     sprites: readonly (Phaser.GameObjects.Sprite | undefined)[],
     origin: readonly [number, number],
     data: ShineData | undefined,
+    private readonly trackDraw?: (image: Phaser.GameObjects.Image) => void,
   ) {
     for (const piece of piecesOf(objects, data)) {
       const spr = sprites[piece.obj];
@@ -262,6 +263,7 @@ export class PaintedShine {
     masks.forEach((_, k) => t.add(k, 0, k * rect.w, 0, rect.w, rect.h));
     const img = this.world.add.image(x, y, tex, 0).setOrigin(0, 0).setScale(1 / ART).setBlendMode(blend).setDepth(depth);
     this.world.noCast.add(img);
+    this.trackDraw?.(img);
     return img;
   }
 

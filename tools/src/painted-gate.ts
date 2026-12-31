@@ -167,7 +167,7 @@ async function golden(target: string, out: string): Promise<number> {
   try {
     for (const sz of GOLDEN_SIZES) {
       const page = await browser.newPage({ width: sz.w, height: sz.h, mobile: sz.mobile });
-      await wake(page, url, 'core/slid-bank', '&sky=clear');
+      await wake(page, url, 'core/slid-bank', '&sky=clear&cloud=0');
       if (!(await page.eval<boolean>(`!!(window.__game.painted && window.__game.painted.stream)`))) throw new Error('this page has no streamed painted land to check');
       await page.waitFor(SETTLED, 'the land after waking', SETTLE_MS, false);
       renderer = await page.eval<string>(`(() => { const c = document.createElement('canvas').getContext('webgl'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; })()`);
@@ -262,7 +262,7 @@ async function main(): Promise<number> {
   try {
     const page = await browser.newPage({ width: w, height: h, mobile: !!parsed.values.mobile });
     page.errors.length = 0;
-    await wake(page, url, 'core/slid-bank');
+    await wake(page, url, 'core/slid-bank', '&cloud=0');
     const renderer = await page.eval<string>(`(() => { const c = document.createElement('canvas').getContext('webgl'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; })()`);
     if (!(await page.eval<boolean>(`!!(window.__game.painted && window.__game.painted.stream)`))) throw new Error('this page has no streamed painted land to check');
     await page.waitFor(SETTLED, 'the land after waking', SETTLE_MS, false);
