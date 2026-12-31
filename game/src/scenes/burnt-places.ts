@@ -4,7 +4,7 @@ import { type AirSource } from '../air-core';
 import { RICH, T } from '../config';
 import { type EffectLayer } from '../effect-layer';
 import { CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS } from '../effects';
-import { fireSpot } from '../fires';
+import { OWN_FIRE_FIT, fireSpot } from '../fires';
 import { litInPainted } from '../idle-air';
 import { kitImage, retex } from '../kitart';
 import { ASH_WISP } from '../painted-air';
@@ -21,8 +21,6 @@ const LOOK = {
 const WET = 0xb4aea6;
 /** How far over the site's foot row the middle of every drawn stage lies, world units: the heap's own middle, so the place does not wander as it wears away. */
 const MIDDLE = 2;
-/** The black logs keep the size of the fire that burned there. */
-const LOGS = 0.88;
 
 type Site = { img: Phaser.GameObjects.Image; stage: Stage; wet: boolean; air: AirSource };
 
@@ -101,7 +99,7 @@ export class BurntPlaces {
     site.stage = stage;
     site.wet = wet;
     if (stage === 'logs') {
-      img.setScale(this.effects.scale * LOGS);
+      img.setScale(this.effects.scale * OWN_FIRE_FIT);
       return;
     }
     const look = LOOK[stage];

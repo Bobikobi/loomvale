@@ -28,6 +28,7 @@ import type { Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
+import type { FireAction } from '../fire-laying';
 import { toolsLying } from '../mist';
 import { shownOf, type GameSession } from '../session-surface';
 import {
@@ -396,6 +397,7 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    if ((b === 'b' || b === 'esc') && app.world?.cancelLayingFire?.()) return true;
     // pressed a moment before the hands are free: the world keeps it and plays it then
     if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
@@ -1223,15 +1225,12 @@ export class UI {
     this.toast(at === undefined ? r.error : `${r.error} A log fits at ${at}.`, 'bad');
   }
 
-  /**
-   * Build the player's own fire on `at`, the free tile the Build a fire button points at (NEXT 21b). The kernel
-   * decides every refusal and keeps the logs itself: this sends the action and shows the kernel's words as a toast.
-   */
-  async kindle(at: readonly [number, number]): Promise<void> {
+  async fireAction(action: FireAction): Promise<boolean> {
     const s = app.session;
-    if (!s) return;
-    const r = await s.act({ t: 'kindle', fire: [at[0], at[1]], at: s.pos });
+    if (!s) return false;
+    const r = await s.act(action);
     if (!r.ok) this.toast(r.error, 'bad');
+    return r.ok;
   }
 
   /**

@@ -4,6 +4,7 @@
  * kernel would refuse.
  */
 import {
+  logsWanted,
   KERNEL_VERSION,
   SNARE_ITEM,
   DEFAULT_ITEM_SIZE,
@@ -50,6 +51,8 @@ import {
 import type { SignInfo } from '../scenes/world';
 import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
+import { fireLogsAvailable, firePlacementTile, PILE_ELSEWHERE, pileLogToTake } from '../fire-laying';
+import { facedTile } from '../walking';
 import { shownOf, type ActResult, type GameSession } from '../session-surface';
 import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
@@ -341,7 +344,7 @@ function bagFor(s: GameSession, render: () => void, options: {
 }
 
 /** A floating panel anchored to the current item. A tap keeps its actions reachable. */
-function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
+function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void, gear = false) {
   const el = h('section', { class: 'item-plaque panel', hidden: true, 'aria-label': 'Item details' });
   p.layer.el.append(el);
   let anchor: HTMLElement | undefined;
@@ -392,7 +395,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     pinned = pin;
     if (pinned) at.setAttribute('aria-expanded', 'true');
     el.dataset.rarity = app.bundle.items[id]?.rarity ?? 'common';
-    el.replaceChildren(itemDetail(ui, p, s, id, render, worn));
+    el.replaceChildren(itemDetail(ui, p, s, id, render, worn, gear));
     el.hidden = false;
     cardArrived(el);
     position(at);
@@ -416,7 +419,7 @@ export function openBag(ui: UI): void {
   sound.near('cloth', 'bag');
   let selected: string | undefined;
   let look = false;
-  const detail = itemPlaque(ui, p, s, () => render());
+  const detail = itemPlaque(ui, p, s, () => render(), true);
   const change = async (action: Parameters<GameSession['act']>[0]) => {
     const r = await s.act(action);
     if (r.ok) clothSounds(b, action);
@@ -477,8 +480,11 @@ export function openBag(ui: UI): void {
       onclick: () => { look = value; render(); },
     }, value ? 'Look' : 'Work')));
     const effects = kitEffects(s).filter((e) => e.value !== 0);
+    const state = shownOf(s);
+    const laid = app.world?.startLayingFire ? state.player.pile?.logs.at(-1) : undefined;
     const bag = bagwinBag({
-      state: shownOf(s),
+      state,
+      laidLog: laid && !state.player.bag[laid] ? laid : undefined,
       pick: (e, id) => { selected = id; detail.show(e.currentTarget as HTMLElement, id, true); },
       preview: detail.show,
       leave: detail.leave,
@@ -675,7 +681,7 @@ function openStall(ui: UI): void {
   render();
 }
 
-function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => void, worn?: { slot: WearSlot; look: boolean }): HTMLElement {
+function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => void, worn: { slot: WearSlot; look: boolean } | undefined, gear: boolean): HTMLElement {
   const b = app.bundle;
   const item = b.items[id]!;
   const price = salePrice(b, shownOf(s), id, 1);
@@ -736,8 +742,22 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     // the tier is in the head with the class; the check keeps a tool's tier the tier of its "tool"
     facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}. ${pace ? `${pace}. ` : ''}${left}`);
   }
+  const state = shownOf(s);
+  const held = state.player.bag[id];
+  if (gear && app.world?.startLayingFire && logsWanted(b, undefined, id) > 0) {
+    const canTake = pileLogToTake(state, s.pos);
+    if (canTake === id) actions.push(button('Take back a log', async () => {
+      await ui.fireAction({ t: 'unlay', at: s.pos });
+      after();
+    }));
+    if (state.player.pile && !canTake) facts.push(PILE_ELSEWHERE);
+    else if (held && logsWanted(b, state.player.pile, id) > 0) actions.push(button('Lay a fire', () => {
+      app.world?.startLayingFire?.(id);
+      p.close();
+    }, '', Boolean(app.world.room) || fireLogsAvailable(b, state, firePlacementTile(state, facedTile(s)), id) === 0));
+  }
   // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
-  if (s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
+  if ((!gear || held) && s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
     const put = button('Put down', async () => {
       const r = await s.act({ t: 'drop', item: id, qty: 1, at: s.pos });
       if (!r.ok) ui.toast(r.error, 'bad');
