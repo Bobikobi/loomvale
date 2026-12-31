@@ -42,7 +42,7 @@ const cue = (event: string, id: SfxId): Site => line(FEEDBACK, `\\b${event}: \\{
 const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kind}'\\) \\{(?:(?!\\} else)[\\s\\S])*?${sfx(id)}`);
 
 export const SITES = {
-  torchLands: { file: WORLD, has: /if \(isTorch\(this\.b, thrown\.kind\)\) \{\s*sound\.sfx\('step'\)/ },
+  torchLands: { file: WORLD, has: /if \(torch\) \{\s*sound\.sfx\('step'\)/ },
   pickup: cue('gain', 'pickup'),
   journal: cue('discover', 'journal'),
   drop: cue('drop', 'drop'),
