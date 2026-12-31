@@ -47,6 +47,10 @@ const isMade = (voice: VoiceId): voice is VoiceId & NatureVoice => MADE.includes
 const BIRDS = (Object.keys(BIRD_ROW) as Bird[]).filter((bird) => VOICES[bird]);
 /** Those of them that live in an area. */
 const birdsOf = (area: Area | undefined): Bird[] => BIRDS.filter((bird) => livesIn(BIRD_ROW[bird], area));
+const birdOf = (tree: Spot, kind: number): Bird => {
+  const own = birdsOf(tree.area);
+  return own[Math.floor(kind * own.length)]!;
+};
 /** How a call under way is heard now, from where she stands. */
 type Hears = (frame: NatureFrame) => { level: number; pan: number; highs?: number };
 const FADE = 0.05;
@@ -202,8 +206,7 @@ export class NaturePlayer {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
       for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
-        const own = birdsOf(tree.area);
-        const voice = own[Math.floor(kind * own.length)]!;
+        const voice = birdOf(tree, kind);
         this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.birdVoice);
         if ((frame.recovery ?? 0) >= 0.1) break;
       }
@@ -279,6 +282,23 @@ export class NaturePlayer {
       this.glide(this.thunderWalls.frequency, cutoff);
     }
     if (heard) this.thunderTakes.strike(heard);
+  }
+
+  sleepRoll(strike: ThunderStrike, destination: AudioNode, signal: AbortSignal): void {
+    void this.thunderTakes.farRoll(strike, destination, signal);
+  }
+
+  morningBird(frame: NatureFrame, rain: number) {
+    const bird = birdSchedule(frame.minute, frame.sunrise, rain);
+    if (!bird.share || new NightHush().look(frame, rain).birds) return;
+    const singers = new Singers(SONGBIRDS, seeded(frame.seed ^ frame.tick), ({ area }) => birdsOf(area).length > 0);
+    const first = singers.look({ ...frame, ...bird, row: rowInto('songbird', true), seconds: bird.gap[0], first: true })[0];
+    if (!first) return;
+    const voice = birdOf(first.tree, first.kind);
+    const dx = first.tree.x + 0.5 - frame.at[0];
+    const how = heardBy(BIRD_ROW[voice], { owner: 'world', dx, tiles: Math.hypot(dx, first.tree.y + 0.5 - frame.at[1]) }, true);
+    const player = this.recordings?.voice(voice);
+    if (how && player) return { player, options: { gain: how.gain * bird.level, pan: how.pan, lowpass: how.lowpass } };
   }
 
   /** The clock jumped: a thunder still on its way does not come. */

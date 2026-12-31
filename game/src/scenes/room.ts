@@ -47,6 +47,7 @@ import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
 export const ROOM = 'room';
+const NIGHT_HEARD_MS = 2600;
 
 const FACINGS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up_right', 'down_left', 'down_right'];
@@ -957,6 +958,9 @@ export class RoomScene extends Phaser.Scene {
   private async sleep(place: string): Promise<void> {
     if (this.sleeping) return;
     this.sleeping = true;
+    const s = app.session;
+    const paused = s?.state.player.huntPausedMs ?? 0;
+    const before = s?.sky();
     const slept = await app.ui.sleep(place).catch(() => false);
     // the room may have been left while the answer was on its way
     if (!this.scene.isActive() || !this.ready || this.leaving) return;
@@ -966,13 +970,28 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     const cam = this.cameras.main;
+    const until = s?.state.player.asleepUntil;
+    const from = until === undefined ? 0 : until - ((s?.state.player.huntPausedMs ?? 0) - paused);
     cam.fadeOut(500, 27, 26, 46);
-    cam.once('camerafadeoutcomplete', () =>
-      this.time.delayedCall(500, () => {
+    cam.once('camerafadeoutcomplete', () => {
+      if (this.leaving) return;
+      const night = s && until !== undefined && from < until && !sound.muted && sound.volume > 0 ? this.world.sleptOutside(s, from, until, before) : undefined;
+      const audio = night && sound.sleepAudio(night);
+      const input = new AbortController();
+      const hold = audio && (night?.rain || night?.thunder) ? NIGHT_HEARD_MS : 500;
+      const close = () => { input.abort(); timer.remove(); audio?.close(); };
+      const wake = () => {
+        if (input.signal.aborted || this.leaving) return;
+        input.abort();
+        timer.remove();
+        audio?.morning();
         cam.fadeIn(900, 27, 26, 46);
-        cam.once('camerafadeincomplete', () => (this.sleeping = false));
-      }),
-    );
+        cam.once('camerafadeincomplete', () => { this.events.off('shutdown', close); close(); this.sleeping = false; });
+      };
+      const timer = this.time.delayedCall(hold, wake);
+      this.events.once('shutdown', close);
+      if (hold > 500) for (const event of ['keydown', 'pointerdown']) window.addEventListener(event, wake, { signal: input.signal, capture: true });
+    });
   }
 
   /** Down to the cellar or back up: the same scene again, the other room, through a short fade (the descent's own clip is drawn later). */
