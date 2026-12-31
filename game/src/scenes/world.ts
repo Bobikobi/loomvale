@@ -16,6 +16,7 @@ import {
   type Bundle,
   type FightOutcome,
   FULL_POWER,
+  TOO_YOUNG,
   type GameEvent,
   type Hazard,
   type Slot,
@@ -38,6 +39,7 @@ import {
   makeWalkable,
   minuteOfDay,
   npcTile,
+  nodeYield,
   clearedKeys,
   nextStage,
   placedAt,
@@ -172,7 +174,7 @@ import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK } from '../cues';
-import { nodeLook } from '../growth';
+import { growthPose, nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
@@ -4298,10 +4300,16 @@ export class WorldScene extends Phaser.Scene {
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
       // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
       const standing = drawingAt(this.b, id) ?? r.sprite;
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
+      const node = s.state.nodes[id];
+      const timed = node?.regrowFrom !== undefined;
+      const pose = timed ? growthPose(r, node, s.tick, standing, own !== undefined) : undefined;
+      const wasGrowing = timed && img.getData('growing') === true;
+      const finishedGrowing = wasGrowing && !pose;
+      if (wasGrowing !== !!pose) img.setData('growing', !!pose);
+      const look = pose ? { sprite: pose.sprite, alpha: 1, flat: false } : nodeLook(r, (node?.readyAt ?? 0) - s.tick, standing);
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      let ref = app.painted?.nodeSkin(id, look.sprite, img.x, img.y) ?? look.sprite;
+      let ref = app.painted?.nodeSkin(id, look.sprite, img.x, img.y, pose !== undefined) ?? look.sprite;
       // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
       const sheet = r.hours ? r.sprite_hours : undefined;
       let frame: number | undefined;
@@ -4317,19 +4325,39 @@ export class WorldScene extends Phaser.Scene {
         // open and still, it is the drawing itself
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
-      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) {
+      const changed = img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
+      if (changed) {
         retex(img, ref, frame);
-        app.painted?.trackNodeDraw(img);
       }
       if (own) {
         // its lowest drawn row stands on the painted trunk's foot: the stump's sheet has empty rows under its roots, and the stump stood up behind the fallen tree
         const { bottom, h } = standingRows(img.texture);
         img.setOrigin(0.5, (bottom + 1) / h);
       }
-      const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
+      let size = 1;
+      let shadeSize = 1;
+      if (pose && pose.previous !== pose.sprite) {
+        const previous = standingRows(this.textures.get(pose.previous));
+        const current = standingRows(img.texture);
+        const previousHeight = (previous.bottom - previous.top + 1) / densityOf(pose.previous);
+        const height = (current.bottom - current.top + 1) / densityOf(pose.sprite);
+        if (height > 0) {
+          size = Phaser.Math.Linear(previousHeight / height, 1, pose.progress);
+          shadeSize = Phaser.Math.Linear(previousHeight / height, 1, Math.floor(pose.progress * 4) / 4);
+        }
+      }
+      // Register the full size once per texture so a growing crown cannot move beyond its cull bounds.
+      if ((pose && changed) || finishedGrowing) setRel(img, 1);
+      if (changed) app.painted?.trackNodeDraw(img);
+      if (pose) setRel(img, size);
+      if (!own && (pose || finishedGrowing)) this.kitFeet?.setGrowth(id, pose?.sprite, size);
+      const rise = rowRise(id, (this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0) * size);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
-      if (caster) caster.enabled = ready;
+      if (caster) {
+        caster.enabled = ready || (pose !== undefined && pose.sprite !== r.sprite_empty);
+        if (pose || finishedGrowing) caster.share = shadeSize === 1 ? undefined : shadeSize;
+      }
     }
     const reach = hintDistance(this.b, s.state);
     for (const [id, img] of this.digs) {
@@ -7888,13 +7916,15 @@ export class WorldScene extends Phaser.Scene {
       if (this.auto.node === nodeId) return;
       this.dropWork();
     }
-    const kind = inst.kind === 'resource' ? resourceKind(resourceOf(this.b, nodeId)!) : treasureKind(this.b.treasures[inst.source]!);
+    const resource = inst.kind === 'resource' ? resourceOf(this.b, nodeId) : undefined;
+    const kind = resource ? resourceKind(resource) : treasureKind(this.b.treasures[inst.source]!);
     const action: Action = inst.kind === 'resource' ? { t: 'gather', node: nodeId, at: s.pos } : { t: 'dig', spot: nodeId, at: s.pos };
-    const units = inst.kind === 'resource' ? resourceOf(this.b, nodeId)!.yield : 1;
     const unit = s.state.nodes[nodeId]?.taken ?? 0;
     // an action on the server waits for its reply, so the work starts when the answer comes
     const res = await s.act(action);
     if (!res.ok) return app.ui.toast(res.error, 'bad');
+    const node = s.state.nodes[nodeId];
+    const units = resource?.growth_days !== undefined && node?.taken === undefined ? unit + 1 : node?.harvestYield ?? resource?.yield ?? 1;
     const busy = res.events.find((e) => e.e === 'busy');
     if (!busy || busy.e !== 'busy') return;
     this.faceNode(s, nodeId);
@@ -7983,7 +8013,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether the work under way has more of its thing left to take. */
   private workLeft(s: GameSession, w: Auto): boolean {
-    return w.place ? this.stonesLeft(s, w.place.id) > 0 : this.ready(s, w.node);
+    if (w.place) return this.stonesLeft(s, w.place.id) > 0;
+    const resource = resourceOf(this.b, w.node);
+    return resource?.growth_days !== undefined ? nodeYield(resource, s.state.nodes[w.node], s.tick) > 0 : this.ready(s, w.node);
   }
 
   /** Where the work lands: the thing being broken in a place, else the node or spot itself. */
@@ -8133,8 +8165,9 @@ export class WorldScene extends Phaser.Scene {
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
     const ghosts = out && w.kind === 'fell'
-      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx)
-        : standing && [kitSprite(this, standing.x, standing.y, standing.texture.key, standing.frame.name).setOrigin(0.5, 1).setDepth(standing.depth).setAngle(standing.angle)]
+      ? standing ? [kitSprite(this, standing.x, standing.y, standing.texture.key, standing.frame.name)
+        .setOrigin(standing.originX, standing.originY).setDepth(standing.depth).setAngle(standing.angle).setScale(standing.scaleX, standing.scaleY)]
+        : own && app.painted?.fallingTree(...own.tile, this.treePose.dx)
       : undefined;
     this.endWork(w);
     if (own) this.ensurePaintedStump(s, w.node);
@@ -8168,7 +8201,7 @@ export class WorldScene extends Phaser.Scene {
     if (w.kind === 'fell') {
       sound.sfx('axe', { heard });
       this.burst('fx-chip', x, y, 6);
-      const height = own ? app.painted?.treeHeight(...own.tile) : img?.displayHeight;
+      const height = img?.displayHeight ?? (own ? app.painted?.treeHeight(...own.tile) : undefined);
       if (progress > 0.4 && height !== undefined) this.burst('fx-leaf', x, y - height * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       sound.sfx('pick', { heard });
@@ -8185,7 +8218,7 @@ export class WorldScene extends Phaser.Scene {
     // the shake grows with the work: one pixel at first, two near the end
     const shake = w.kind === 'dig' ? 0 : progress > 0.6 ? 2 : 1;
     const lean = w.kind === 'fell' && (w.facing === 'left' || w.facing === 'right') ? (w.facing === 'left' ? -1 : 1) * progress * 3 : 0;
-    if (own) {
+    if (own && !img) {
       const painted = app.painted;
       const pose = this.treePose;
       if (!painted?.poseTree(...own.tile, 0, pose.angle)) return;
@@ -8203,7 +8236,7 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.killTweensOf(img);
     const x0 = x;
     img.x = x0;
-    this.tweens.add({ targets: img, x: x0 + shake, scaleY: rel(img, 1, w.kind === 'dig' ? 0.92 : 1).y, angle: lean, duration: 50, yoyo: true, repeat: 1, onComplete: () => setRel(img.setX(x0), 1).setAngle(lean) });
+    this.tweens.add({ targets: img, x: x0 + shake, scaleY: img.scaleY * (w.kind === 'dig' ? 0.92 : 1), angle: lean, duration: 50, yoyo: true, repeat: 1, onComplete: () => img.setX(x0).setAngle(lean) });
   }
 
   /** The last blow splits the stone: a sharp crack, chips and dust thrown wide, and a small jolt as a tree's fall has. */
@@ -9136,9 +9169,10 @@ export class WorldScene extends Phaser.Scene {
       const inst = placedAt(b, nodeId)!;
       if (inst.kind === 'resource') {
         const r = resourceOf(b, nodeId)!;
-        // a gathered node is only ground until it grows back
-        if (this.ready(s, nodeId)) {
-          const lock = nodeLock(b, s.state, r);
+        const node = s.state.nodes[nodeId];
+        const growing = r.growth_days !== undefined && node?.regrowFrom !== undefined;
+        if (growing || this.ready(s, nodeId)) {
+          const lock = growing && !nodeYield(r, node, s.tick) ? TOO_YOUNG : nodeLock(b, s.state, r);
           return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, locked: lock !== undefined };
         }
       } else {

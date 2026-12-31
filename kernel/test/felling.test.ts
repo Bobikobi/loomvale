@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, LEGACY_STARTERS, type State, type StepResult, layoutInstances, makeWalkable, newState, nodeVerb, step } from '@game/kernel';
+import { type Bundle, LEGACY_STARTERS, type State, type StepResult, adaptState, layoutInstances, makeWalkable, newState, nodeVerb, recordAction, regrowthShare, replay, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -78,8 +78,8 @@ describe('felling', () => {
     const first = fellAll(b, begin(b), tree, 1000);
     if (!first.ok) throw new Error(first.error);
     const again = fell(b, first.state, tree, first.state.player.busyUntil);
-    expect(again).toEqual({ ok: false, error: 'It has not grown back yet.' });
-    const regrown = b.resources['core/oak-trees']!.respawn_ms;
+    expect(again).toEqual({ ok: false, error: 'This tree is too young to fell.' });
+    const regrown = 5 * b.params.day_length_ms;
     const later = fell(b, first.state, tree, first.state.player.busyUntil + regrown);
     expect(later.ok).toBe(true);
   });
@@ -130,7 +130,7 @@ describe("the painting's own oaks (trees step 1)", () => {
     expect(now).toEqual(before);
   });
 
-  test('two of them fall one after the other: three logs each, each back a game day after its last log', () => {
+  test('two of them fall one after the other: three logs each, each full grown five days after its last log', () => {
     let s = begin(b);
     const [one, two] = mine(PAINTED) as [string, string];
     const first = fellAll(b, s, one, 1000);
@@ -143,8 +143,8 @@ describe("the painting's own oaks (trees step 1)", () => {
     const second = fellAll(b, s, two, s.player.busyUntil);
     if (!second.ok) throw new Error(second.error);
     expect(second.state.player.bag['core/log']).toBe(3);
-    expect(second.state.nodes[one]!.readyAt - s.player.busyUntil).toBe(b.params.day_length_ms);
-    expect(second.state.nodes[two]!.readyAt - second.state.player.busyUntil).toBe(b.params.day_length_ms);
+    expect(second.state.nodes[one]!.readyAt - s.player.busyUntil).toBe(5 * b.params.day_length_ms);
+    expect(second.state.nodes[two]!.readyAt - second.state.player.busyUntil).toBe(5 * b.params.day_length_ms);
   });
 
   test('a small painted oak gives one log', () => {
@@ -158,5 +158,104 @@ describe("the painting's own oaks (trees step 1)", () => {
     const s = begin(b);
     const open = makeWalkable(b, true);
     for (const id of mine()) expect(open(b.instances[id]!.x, b.instances[id]!.y, s.player), id).toBe(true);
+  });
+});
+
+describe('wood by age', () => {
+  test.each([
+    ['core/painted-oaks-small', 3, 0, 0, 1],
+    ['core/oak-trees', 5, 1, 2, 3],
+    ['core/painted-oaks', 5, 1, 2, 3],
+    ['core/painted-valley-oaks-small', 3, 0, 0, 1],
+    ['core/painted-valley-oaks-middle', 5, 1, 2, 3],
+    ['core/painted-oaks-great', 7, 2, 3, 5],
+  ] as const)('%s yields by its regrowth age', (source, days, first, late, full) => {
+    const id = Object.keys(b.instances).find((key) => b.instances[key]!.source === source)!;
+    const from = 1000;
+    const span = days * b.params.day_length_ms;
+    for (const [share, qty] of [[599, 0], [600, first], [799, first], [800, late], [999, late], [1000, full]] as const) {
+      const s = begin(b);
+      s.nodes[id] = { readyAt: from + span, draws: 0, regrowFrom: from };
+      s.player.bag = { 'core/axe': 1 };
+      s.player.layout = [];
+      let result = fell(b, s, id, from + span * share / 1000);
+      let logs = 0;
+      while (result.ok) {
+        logs += result.state.player.bag['core/log'] ?? 0;
+        if (result.state.nodes[id]?.taken === undefined) break;
+        // A great tree can give more logs than fit in the starting bag at once.
+        delete result.state.player.bag['core/log'];
+        result.state.player.layout = [];
+        result = fell(b, result.state, id, result.state.player.busyUntil);
+      }
+      if (!qty) expect(result).toEqual({ ok: false, error: 'This tree is too young to fell.' });
+      else {
+        if (!result.ok) throw new Error(result.error);
+        expect(logs).toBe(qty);
+        expect(result.state.nodes[id]!.readyAt).toBe(result.state.player.busyUntil + span);
+      }
+    }
+  });
+
+  test('an unmarked historical gather keeps its original cooldown in replay', () => {
+    const s = begin(b);
+    const at = beside(b, s, tree);
+    const action = { t: 'gather', node: tree, at } as const;
+    const old = structuredClone(b);
+    delete old.resources['core/oak-trees']!.growth_days;
+    delete old.resources['core/oak-trees']!.young_adult;
+    let legacy = s;
+    const log = [];
+    for (let unit = 0; unit < 3; unit++) {
+      const tick = Math.max(1000, legacy.player.busyUntil);
+      const expected = step(old, legacy, action, tick);
+      if (!expected.ok) throw new Error(expected.error);
+      log.push({ a: action, tick });
+      legacy = expected.state;
+    }
+    const played = replay(b, s, log);
+    expect(played.error).toBeUndefined();
+    expect(played.state).toEqual(legacy);
+    expect(played.state.nodes[tree]!.readyAt - played.state.player.busyUntil).toBe(120_000);
+  });
+
+  test('a marked cut replays identically and keeps its yield when resumed at full age', () => {
+    const s = begin(b);
+    const span = 5 * b.params.day_length_ms;
+    s.nodes[tree] = { readyAt: span, draws: 0, regrowFrom: 0 };
+    const tick = span - 1;
+    const action = recordAction(b, { t: 'gather', node: tree, at: beside(b, s, tree) });
+    const cut = step(b, s, action, tick);
+    expect(cut).toEqual(step(b, s, action, tick, { replay: true }));
+    if (!cut.ok) throw new Error(cut.error);
+    expect(cut.state.nodes[tree]!.harvestYield).toBe(2);
+    const next = step(b, cut.state, action, cut.state.player.busyUntil);
+    if (!next.ok) throw new Error(next.error);
+    expect(next.state.player.bag['core/log']).toBe(2);
+    expect(next.state.nodes[tree]!.taken).toBeUndefined();
+  });
+
+  test('the same tree ages across a saved night in bed and an absence', () => {
+    const elder = b.npcs['core/elder']!;
+    const world = { ...b, npcs: { ...b.npcs, [elder.id]: { ...elder, home: { ...elder.home!, bed: true } } } };
+    const s = begin(world);
+    const cut = fellAll(world, s, tree, 1000);
+    if (!cut.ok) throw new Error(cut.error);
+    const day = b.params.day_length_ms;
+    const door = elder.home!.door;
+    const at: [number, number] = [door[0], door[1] + 1];
+    cut.state.player.at = at;
+    cut.state.player.bag['core/maru-house-key'] = 1;
+    const saved = adaptState(world, JSON.parse(JSON.stringify(cut.state)))!;
+    const dusk = 7 * day / 24;
+    const sleep = step(world, saved, { t: 'sleep', place: elder.id, at }, dusk);
+    if (!sleep.ok) throw new Error(sleep.error);
+    const dawn = sleep.state.player.busyUntil;
+    expect(regrowthShare(sleep.state.nodes[tree], dawn)).toBeGreaterThan(regrowthShare(saved.nodes[tree], dusk));
+    const later = dusk + 3 * day;
+    const back = step(world, sleep.state, { t: 'move', at }, later, { inactiveMs: later - dawn });
+    if (!back.ok) throw new Error(back.error);
+    expect(back.state.nodes[tree]).toEqual(saved.nodes[tree]);
+    expect(regrowthShare(back.state.nodes[tree], later)).toBeGreaterThanOrEqual(600);
   });
 });

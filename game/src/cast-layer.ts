@@ -69,7 +69,7 @@ export interface Caster {
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
   rest: Rest;
   /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
-  readonly share?: number;
+  share?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */

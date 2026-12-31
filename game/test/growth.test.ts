@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { growthSprite, nodeLook } from '../src/growth';
+import { growthPose, growthSprite, nodeLook } from '../src/growth';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const bundle = loadBundle();
@@ -46,5 +46,18 @@ describe('a tree grows back in stages', () => {
     expect(nodeLook(bush, 1000)).toEqual({ sprite: bush.sprite_empty, alpha: 0.8, flat: true });
     expect(stones.sprite_empty).toBeUndefined();
     expect(nodeLook(stones, 1000)).toEqual({ sprite: stones.sprite, alpha: 0.3, flat: true });
+  });
+
+  test('each new kit drawing starts at the height the previous one left off', () => {
+    const node = { draws: 1, regrowFrom: 1000, readyAt: 2000 };
+    const lookAt = (age: number) => growthPose(oak, node, 1000 + age, oak.sprite, false);
+    expect(lookAt(0)?.sprite).toBe(stump);
+    expect(lookAt(80)).toEqual({ sprite: sapling, previous: stump, progress: 0 });
+    expect(lookAt(120)!.progress).toBeLessThan(lookAt(170)!.progress);
+    expect(lookAt(250)).toEqual({ sprite: young, previous: sapling, progress: 0 });
+    expect(lookAt(500)).toEqual({ sprite: oak.sprite, previous: young, progress: 0 });
+    expect(lookAt(999)!.progress).toBeCloseTo(1, 2);
+    expect(lookAt(1000)).toBeUndefined();
+    expect(growthPose(oak, { draws: 1, readyAt: 2000 }, 1700, oak.sprite, false)).toBeUndefined();
   });
 });

@@ -6,7 +6,7 @@
 import {
   type Action, type Bundle, type PublicState, type Rect, type Tile,
   awakeHuntTick, campTile, carcassGone, findSlot, hourOf, isNight, npcTile, packsAt,
-  FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
+  FULL_POWER, nodeYield, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
 import { homeNow } from './home-hours';
@@ -150,7 +150,7 @@ function litAnswer(b: Bundle, s: PublicState, tick: number, st: RiddleStep): Tar
   return slot && lit(slot) ? slotTarget(b, a.slot) : [];
 }
 
-type Supply = { id: string; x: number; y: number; sprite: string };
+type Supply = { id: string; x: number; y: number; resource: Bundle['resources'][string] };
 const supplies = new WeakMap<Bundle, Map<string, [Supply[], Supply[], Supply[]]>>();
 
 /** Prefer the map's original sources for a quest. The added valley trees are the last available source. */
@@ -165,7 +165,7 @@ function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Tar
       if (!groups) byItem.set(r.output, (groups = [[], [], []]));
       const [ordinary, original, extra] = groups;
       const list = !r.painted ? ordinary : inst.source.startsWith('core/painted-valley-') ? extra : original;
-      list.push({ id, x: inst.x, y: inst.y, sprite: r.sprite });
+      list.push({ id, x: inst.x, y: inst.y, resource: r });
     }
     supplies.set(b, byItem);
   }
@@ -173,7 +173,9 @@ function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Tar
   const groups = byItem.get(item);
   if (!groups) return out;
   for (const group of groups) {
-    for (const { id, x, y, sprite } of group) if ((s.nodes[id]?.readyAt ?? 0) <= tick) out.push({ x, y, h: heightOf(b, sprite, 16) });
+    for (const { id, x, y, resource } of group) {
+      if (nodeYield(resource, s.nodes[id], tick)) out.push({ x, y, h: heightOf(b, resource.sprite, 16) });
+    }
     if (out.length) break;
   }
   return out;

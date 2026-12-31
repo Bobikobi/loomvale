@@ -185,8 +185,8 @@ describe('the forest floor under a tree that fell', () => {
 describe('the node', () => {
   const r = bundle.resources['core/painted-oaks']!;
 
-  test('it is an oak that is back after one game day, and its stump keeps its full colour and stands up', () => {
-    expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', respawn_ms: bundle.params.day_length_ms });
+  test('the middle oak grows for five days, and a legacy stump still stands at full colour', () => {
+    expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', growth_days: 5, respawn_ms: bundle.params.day_length_ms });
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
   });
 
@@ -204,6 +204,7 @@ describe('the node', () => {
         ? (h < 75 ? 1 : h < 115 ? 3 : 5)
         : (w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
       expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(size);
+      expect(kind.growth_days, i.source).toBe(size + 2);
       return kind.yield;
     });
     expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([2, 9, 1]);
@@ -249,5 +250,9 @@ describe('the node', () => {
     for (const t of then) expect(added.has(tileKey(t.x, t.y))).toBe(false);
     for (const [id, i] of nodes) if (!added.has(tileKey(i.x, i.y))) s.nodes[id] = { readyAt: 1e9, draws: 0 };
     expect(questTargets(b, s, 0).map((t) => tileKey(t.x, t.y)).sort()).toEqual([...added].sort());
+    const [youngId, young] = nodes.find(([, i]) => i.source === 'core/painted-oaks')!;
+    s.nodes[youngId] = { readyAt: 1000, regrowFrom: 0, draws: 0 };
+    expect(questTargets(b, s, 599).map((t) => tileKey(t.x, t.y)).sort()).toEqual([...added].sort());
+    expect(questTargets(b, s, 600).map((t) => tileKey(t.x, t.y))).toEqual([tileKey(young.x, young.y)]);
   });
 });

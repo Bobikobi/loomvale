@@ -5071,11 +5071,11 @@ export class PaintedMount {
 
   /**
    * The key a node is drawn from (world.ts refreshNodes): `skinOf`, but for a tree to fell nothing is made here. One without its copy keeps the kit's own picture until its turn, off the screen,
-   * and the frame in which it falls makes no picture. A sapling or a young tree that comes up on the screen is made at once, as every other piece is.
+   * and the frame in which it falls makes no picture. Timed growth uses existing textures and still retires queued copies from earlier stages.
    */
-  nodeSkin(id: string, ref: string, x: number, y: number): string {
+  nodeSkin(id: string, ref: string, x: number, y: number, cachedOnly = false): string {
     const t = this.trees.get(id);
-    if (!t || !this.bark) return this.skinOf(ref, x, y);
+    if (!t || !this.bark) return cachedOnly ? ref : this.skinOf(ref, x, y);
     const turned = t.ref !== ref;
     if (turned) {
       const dropped = this.treeCopy?.t === t && !(ref === t.stump && this.treeCopy.stump);
@@ -5089,9 +5089,10 @@ export class PaintedMount {
       if (dropped) this.releaseTreeSources();
       this.treeTurned = true;
     }
-    if (ref === t.stump && turned) this.readyStump(id);
+    if (ref === t.stump && turned && !cachedOnly) this.readyStump(id);
     const key = this.bark.had(ref, x, y);
     if (key !== undefined) return (this.onStone(x, y) === true && this.seated.get(`stone:${key}`)?.key) || key;
+    if (cachedOnly) return ref;
     const v = this.world.cameras.main.worldView;
     if (ref !== t.grown && ref !== t.stump && meets(t.box, { l: v.x, t: v.y, r: v.right, b: v.bottom })) return this.skinOf(ref, x, y);
     this.uncoloured.add(t);

@@ -784,6 +784,16 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   }
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
+    if (res.growth_days !== undefined && (res.tool !== 'axe' || !res.sprite_empty || res.growth?.length !== 2)) {
+      err(id, 'node.growth_days', 'a growing tree needs an axe, a stump and two young drawings');
+    }
+    if (res.young_adult) {
+      if (res.growth_days === undefined) err(id, 'node.young_adult', 'young adults need a growth period');
+      const { yields, from_permille } = res.young_adult;
+      if (yields.length > 1000 - from_permille || yields.some((qty, i) => qty >= res.yield || (i > 0 && qty <= yields[i - 1]!))) {
+        err(id, 'node.young_adult.yields', 'each age must have its own increasing yield below the full-grown yield');
+      }
+    }
     if (res.find) item(id, 'node.find.item', res.find.item);
     sprite(id, 'node.sprite', res.sprite);
     res.sprite_more?.forEach((d, i) => {

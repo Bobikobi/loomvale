@@ -4,10 +4,33 @@
  * from the stump through the young stages to the grown one. Pure, so the stages can be tested
  * without a scene.
  */
-import type { Bundle } from '@game/kernel';
+import type { Bundle, NodeState } from '@game/kernel';
 import { emptyOf } from './nodedrawing';
 
 type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'painted' | 'respawn_ms'>;
+
+interface GrowthPose {
+  sprite: string;
+  previous: string;
+  progress: number;
+}
+
+/** Each drawing starts at the last drawing's height and grows to its own. */
+export function growthPose(r: NodeArt, node: NodeState | undefined, tick: number, standing: string, painted: boolean): GrowthPose | undefined {
+  if (!node || node.regrowFrom === undefined || tick >= node.readyAt) return undefined;
+  const from = node.regrowFrom;
+  const stump = emptyOf(r, standing);
+  const [sapling, young] = r.growth ?? [];
+  if (!stump || !sapling || !young) return undefined;
+  const age = Math.max(0, tick - from) / (node.readyAt - from);
+  const sprout = 0.08;
+  const saplingEnd = 0.25;
+  const youngEnd = painted ? 1 : 0.5;
+  if (age < sprout) return { sprite: stump, previous: stump, progress: 1 };
+  if (age < saplingEnd) return { sprite: sapling, previous: stump, progress: (age - sprout) / (saplingEnd - sprout) };
+  if (age < youngEnd) return { sprite: young, previous: sapling, progress: (age - saplingEnd) / (youngEnd - saplingEnd) };
+  return { sprite: standing, previous: young, progress: (age - youngEnd) / (1 - youngEnd) };
+}
 
 export interface NodeLook {
   sprite: string;

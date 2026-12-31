@@ -62,6 +62,24 @@ function rig(kind: string, picked = false) {
   return { b, s, body, discs, open, nodeAt };
 }
 
+test('a growing kit tree gets a larger foot without changing a neighbouring painted trunk', () => {
+  const { b } = rig(OAK);
+  const id = `${OAK}#1`;
+  const state = { ...player, nodes: { [id]: { readyAt: 1000, regrowFrom: 0, draws: 1 } } };
+  const feet = kitFeetOf(b, readKitFoot);
+  const trunks: Disc[] = [{ x: 190, y: 160, r: 8 }];
+  const young = b.resources[OAK]!.growth![1]!;
+  feet.setGrowth(id, young, 0.5);
+  const small = feet({ state, tick: 400 }, trunks);
+  expect(feet({ state, tick: 401 }, trunks)).toBe(small);
+  feet.setGrowth(id, young, 0.75);
+  const larger = feet({ state, tick: 480 }, trunks);
+  const width = (discs: readonly Disc[]) => discs.at(-1)!.x + discs.at(-1)!.r - (discs[1]!.x - discs[1]!.r);
+  expect(width(larger)).toBeGreaterThan(width(small));
+  expect(larger[0]).toBe(small[0]);
+  expect(larger[0]).toEqual({ x: 190, y: 160, r: 8 });
+});
+
 test('a foot that stays is the same disc when the list is joined again: the walker tells its feet apart so', () => {
   const { b, s } = rig(FIG);
   const feet = kitFeetOf(b, readKitFoot);

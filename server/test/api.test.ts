@@ -31,7 +31,7 @@ type Whole<K extends Action['t']> = Extract<Action, { t: K }> extends infer A ? 
 const at: [number, number] = [2, 3];
 const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'check_snare'>]: Whole<K> } = {
   carve: { t: 'carve', name: 'Tess' },
-  gather: { t: 'gather', node: 'a', grade: 0, at },
+  gather: { t: 'gather', node: 'a', grade: 0, at, grow: true },
   dig: { t: 'dig', spot: 'a', grade: 0, at },
   search: { t: 'search', spot: 'a', at },
   sleep: { t: 'sleep', place: 'a', at },

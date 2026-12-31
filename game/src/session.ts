@@ -18,6 +18,7 @@ import {
   type Seed,
   type State,
   adaptState,
+  recordAction,
   appears,
   carryLog,
   dayOf,
@@ -593,6 +594,7 @@ export class Session implements GameSession {
   }
 
   act(action: Action): ActResult {
+    action = recordAction(this.bundle, action);
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
     const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: STEP_ENDS.has(action.t) };

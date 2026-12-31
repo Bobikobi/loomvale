@@ -418,6 +418,18 @@ export const ResourceBody = Type.Object(
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    growth_days: Type.Optional(Int(1, 365, 'Game days to full growth after a cut. respawn_ms still applies to historical gathers.')),
+    young_adult: Type.Optional(Type.Object(
+      {
+        from_permille: Int(1, 999, 'Earliest fellable share of the time to full growth, in thousandths.'),
+        yields: Type.Array(Int(1, 20, 'Logs the tree gives in this age band.'), {
+          minItems: 1,
+          maxItems: 4,
+          description: 'Logs for successive equal bands from first adulthood up to full growth. At full growth the normal yield applies.',
+        }),
+      },
+      { additionalProperties: false, description: 'Needs growth_days. Left out: the tree can only be felled at full growth.' },
+    )),
     find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,

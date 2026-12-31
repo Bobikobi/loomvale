@@ -14,6 +14,7 @@ export * from './hunt';
 export * from './refill';
 export * from './jump';
 export * from './stones';
+export * from './resource-growth';
 export * from './load';
 export * from './num';
 export * from './own-fire';

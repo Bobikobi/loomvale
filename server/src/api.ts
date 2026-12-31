@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, recordAction, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
@@ -176,7 +176,8 @@ export function isAction(value: unknown): value is Action {
     case 'carve':
       return hasOnlyKeys(value, ['t', 'name']) && typeof value.name === 'string';
     case 'gather':
-      return hasOnlyKeys(value, ['t', 'node', 'grade', 'at'])
+      return hasOnlyKeys(value, ['t', 'node', 'grade', 'at', 'grow'])
+        && (value.grow === undefined || value.grow === true)
         && typeof value.node === 'string'
         // a work action carries no grade any more (QUARRYING 10); an old log's grade is still read, and set aside by the kernel
         && (value.grade === undefined || (Number.isSafeInteger(value.grade) && (value.grade as number) >= 0 && (value.grade as number) <= 4))
@@ -580,14 +581,15 @@ async function route(request: IncomingMessage, response: ServerResponse, options
         body.action.t === 'jump',
       );
     }
-    const result = step(options.bundle, state, body.action, body.tick, { validateTravel: true });
+    const action = recordAction(options.bundle, body.action);
+    const result = step(options.bundle, state, action, body.tick, { validateTravel: true });
     if (!result.ok) refused(result.error);
     state = result.state;
     events = result.events;
     movementAt = nextCredit.at;
     movementCreditMs = nextCredit.creditMs;
-    played.push({ action: body.action, tick: state.tick, events: result.events });
-    booked = body.action;
+    played.push({ action, tick: state.tick, events: result.events });
+    booked = action;
   } else {
     if (!Array.isArray(body.moves) || body.moves.length === 0 || body.moves.length > MOVE_LIMIT) {
       throw new RequestError(`Send between 1 and ${MOVE_LIMIT} movement reports.`, 400);

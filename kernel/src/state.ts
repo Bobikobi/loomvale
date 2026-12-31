@@ -104,8 +104,12 @@ export function slotsFor(slot: string): readonly WearSlot[] {
 }
 
 export interface NodeState {
-  /** tick from which the node can be used again */
+  /** Tick at which the node has fully grown back. */
   readyAt: number;
+  /** When this tree started its current regrowth. An old cooldown has only readyAt. */
+  regrowFrom?: number;
+  /** Stock at the first cut, kept until that cut is finished even if the tree crosses an age boundary. */
+  harvestYield?: number;
   /** draws taken from this entity so far (rule R4) */
   draws: number;
   /** units already taken from this node's stock in the working under way; left out when none (a node is worked a unit at a time, DECISIONS.md, 2026-11-20) */
