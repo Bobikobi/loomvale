@@ -2361,7 +2361,7 @@ export class WorldScene extends Phaser.Scene {
   /** Flames only while the fire burns, and one still being laid does not (`shownOf`); in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
-    (this.burntPlaces ??= new BurntPlaces(this, this.effects, this.b)).refresh(shownOf(s), s.tick, this.air.now.rain, this.room ? undefined : app.painted);
+    (this.burntPlaces ??= new BurntPlaces(this, this.effects, this.b)).refresh(shownOf(s), s.tick, this.air?.now.rain ?? 0, this.room ? undefined : app.painted);
     const over = this.fireNightDepth();
     // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
     // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls

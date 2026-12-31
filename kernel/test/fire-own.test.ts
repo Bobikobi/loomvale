@@ -173,7 +173,7 @@ describe('the burnt place', () => {
 
   test('a laid log clears its burnt tile, and taking the log back does not bring the ash back', () => {
     const b = world();
-    const s = kindle(b, begin(b), NOON).state;
+    const s = kindle(b, begin(b, { [WOOD]: 6 }), NOON).state;
     const until = s.player.own!.until;
     const laid = ok(b, s, { t: 'lay', item: WOOD, tile: F, at: P }, until).state;
     expect(laid.player.pile?.at).toEqual(F);
