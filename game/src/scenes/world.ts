@@ -84,7 +84,7 @@ import { GroundHalos, HaloPlants, type HaloThing, coverPoints, letsHaloThrough }
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
-import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
+import { HeldLightWeather, TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { firstRow } from '../map-shift';
@@ -3711,6 +3711,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly torchHeld = new URLSearchParams(window.location.search).get('held') === 'torch';
   /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
   readonly torchWork = torchWork;
+  private heldWeather: HeldLightWeather | undefined;
   private torchFlame: Phaser.GameObjects.Sprite | undefined;
 
   /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
@@ -3744,7 +3745,7 @@ export class WorldScene extends Phaser.Scene {
     const down = at.y - p.originY * p.frame.cutHeight;
     this.torchFlame.setTexture(at.flame, Math.floor(time / TORCH_FLAME_MS) % TORCH_FLAME_FRAMES);
     this.torchFlame.setPosition(p.x + across * p.scaleX, p.y + down * p.scaleY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX);
-    this.torchFlame.setRotation(this.windAtFire(this.torchFlame.x, this.torchFlame.y) * FIRE_ANSWER_LOOK.flameLean - walk);
+    this.torchFlame.setRotation((this.heldWeather?.lean ?? this.windAtFire(this.torchFlame.x, this.torchFlame.y) * FIRE_ANSWER_LOOK.flameLean) - walk);
     this.torchFlame.setDepth(p.depth + 0.001).setAlpha(p.alpha).setVisible(true);
   }
 
@@ -7618,11 +7619,16 @@ export class WorldScene extends Phaser.Scene {
       const gr = 4;
       const lights: PoolLight[] = [];
       const q = new URLSearchParams(window.location.search);
+      const clock = (window as unknown as { __clock?: number }).__clock ?? this.time.now;
+      let hand: PoolLight | undefined;
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
         // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
-        if (held !== 'none') lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
+        if (held !== 'none') {
+          hand = { ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 };
+          lights.push(hand);
+        }
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {
@@ -7669,10 +7675,18 @@ export class WorldScene extends Phaser.Scene {
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+      if (hand && RICH.motion && !painted.hold.has('wind')) {
+        const wind = this.windAtFire(hand.x, hand.y);
+        const rain = this.rainOnFires();
+        const sheltered = this.room !== undefined || (!!(wind || rain) && painted.standsOver(hand.x, hand.y - hand.hand!.high / gr, this.player.depth, true));
+        (this.heldWeather ??= new HeldLightWeather()).step(clock, hand, wind, rain, this.body.moving, sheltered, true);
+        this.heldWeather.apply(hand, gr);
+      } else this.heldWeather?.reset();
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
+    this.heldWeather?.reset();
     if (lit && this.lantern) {
       const flicker = 0.5 + 0.5 * Math.sin(this.time.now / 173) * Math.sin(this.time.now / 419);
       this.lantern.setPosition(this.player.x, this.player.y - 10).setAlpha(0.85 + 0.15 * flicker);

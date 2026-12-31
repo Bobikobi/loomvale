@@ -28,7 +28,7 @@ import { type BoxCard, BoxGl, cardOf, holdLand, sameLand } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -67,6 +67,9 @@ export interface PoolLight {
   held?: boolean;
   /** a held light's flame and her sole (light.ts heldLight) */
   hand?: Hand;
+  /** The held pool's weather gain and the number of existing radius steps it may lose. */
+  weatherGain?: number;
+  weatherReach?: number;
   /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
   share?: number;
   /** how high over its pool's centre the light stands, world px, as the bodies read it (a lamp's head on its post); a flame's height (CASTER_LIGHT.groundHigh) when left out */
@@ -831,7 +834,7 @@ export class PaintedPool {
         b.shareBox = layShare(sh, size, artX - size / 2, artY - size / 2, own.map((e) => e.sh));
       }
     }
-    const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
+    const shown = lightBoxKey(l.kind, R, gain, artX, artY, standing !== undefined, shareKey);
     if (shown !== b.shown) {
       b.shown = shown;
       // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
@@ -964,15 +967,15 @@ export class PaintedPool {
       const l = lights[k]!;
       const row = PAINTED_LIGHTS[l.kind];
       const level = l.level ?? flameLevel(row, world.clock, l.seed ?? k);
-      const now = lightNow(row, level, l.wood);
+      const now = lightNow(row, level, l.wood, l.weatherReach);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(Math.round(now.radius));
       const lamp = lampOf(l.kind, l.held);
-      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength, lamp, noonBound(l.kind) ? world.noon : undefined));
+      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength * (l.weatherGain ?? 1), lamp, noonBound(l.kind) ? world.noon : undefined));
       if (l.brief) continue;
       const most = Math.max(...lamp);
       this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
-      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
+      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1) * (l.weatherGain ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
     const landOx = world.standing?.ox ?? 0;
