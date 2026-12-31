@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { Bundle } from '@game/kernel';
 import { STALL_SLOT, canPlaceStall, chunkKey, directionOf, mapPlaces, mapRegions, stallNote } from '../src/places';
 import { mapSvg } from '../src/ui/map';
-import { loadPixelBundle } from '../../tools/test/helpers/world';
+import { firstRow, paintedTopRows } from '../src/map-shift';
+import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
 
@@ -131,5 +132,35 @@ describe('the chart on the first map (M3)', () => {
     const svg = mapSvg(bundle, { seen: new Set(['core/town-square']), chunks: new Set(), at: [0, 0] });
     expect(svg).toContain('Town square');
     expect(svg).toContain('opacity=".42"');
+  });
+});
+
+describe('the chart of the valley with shut rows on top', () => {
+  test('leaves the rows out, and a square walked before they came is the same ground', () => {
+    const b = loadBundle();
+    const rows = paintedTopRows(b.map);
+    const first = firstRow(b.map);
+    expect([rows, first]).toEqual([5, 5]);
+    // the square of the first eight rows of the old ground, as a save of frame 2 holds it
+    expect(chunkKey(18, first, first)).toBe('2,0');
+    expect(chunkKey(18, first + 7, first)).toBe('2,0');
+    expect(chunkKey(18, first + 8, first)).toBe('2,1');
+    const old = { ...b, map: { ...b.map, height: 30, frame: 2, moved: undefined, ground: b.map.ground.slice(rows), slots: b.map.slots.map((s) => ({ ...s, y: s.y - rows })), props: b.map.props.map((p) => ({ ...p, y: p.y - rows })) } } as Bundle;
+    const chunks = new Set(['2,0', '3,1', '0,3']);
+    const seen = new Set(['core/town-square']);
+    for (const compact of [false, true]) {
+      expect(mapSvg(b, { seen, chunks, at: [18, 3 + rows], compact })).toBe(mapSvg(old, { seen, chunks, at: [18, 3], compact }));
+    }
+  });
+
+  test('once the rows are open, a square walked on them is drawn on the small chart, cut at its edge', () => {
+    const b = { ...bundle, map: { ...bundle.map, moved: { dx: 0, dy: 5 }, remap: undefined, earlier: undefined } } as Bundle;
+    expect([paintedTopRows(b.map), firstRow(b.map)]).toEqual([0, 5]);
+    expect(chunkKey(10, 2, 5)).toBe('1,-1');
+    const mini = (key: string) => mapSvg(b, { seen: new Set(), chunks: new Set([key]), at: [28, 9], compact: true });
+    // 64 tiles across 640 units: rows 0 to 4 of the square are on the chart
+    expect(mini('1,-1')).toContain('<rect x="80" y="0" width="80" height="50"');
+    expect(mini('1,0')).toContain('<rect x="80" y="50" width="80" height="80"');
+    expect(mini('1,-2')).not.toContain('opacity=".5"');
   });
 });

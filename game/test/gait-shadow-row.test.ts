@@ -223,5 +223,16 @@ describe('by night, in the pool\'s own light', () => {
     expect(new Set(rowsOf).size).toBe(1);
   });
 
+  test('the torch in her hand and a light like it keep each their own shape', () => {
+    const p = pool();
+    const ends = (heel: boolean): number => {
+      const sh = p.herShadesOf(tex(0), [heel ? { ...sun, heel } : sun], 0, true, undefined, false, 0)[0]!.sh;
+      return sh.y + sh.h - 1;
+    };
+    const block = ends(false);
+    expect(ends(true)).toBeLessThan(block);
+    expect(ends(false)).toBe(block);
+  });
+
   test('on another sheet nothing comes down', () => expect(pool().dropOf(tex(9), {})).toBe(0));
 });

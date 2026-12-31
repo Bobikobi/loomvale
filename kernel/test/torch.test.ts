@@ -18,9 +18,11 @@ import {
   bagCapacity,
   bagUsed,
   campTile,
+  carryLog,
   fightHurt,
   fireEmbersAt,
   flameAt,
+  gridOrigin,
   hpCap,
   isSafe,
   isSafeGround,
@@ -39,6 +41,7 @@ import {
   weatherOf,
 } from '@game/kernel';
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { shiftedMap } from './helpers/shifted-map';
 
 const base: Bundle = loadPixelBundle();
 const TORCH = 'core/torch';
@@ -178,6 +181,18 @@ describe('the torch in the hand', () => {
     expect(refusal(open, held, light(id, held.player.at), tick + BURN)).toBe('The fire is out.');
   });
 
+  test('a laid pile lights the torch only once it becomes a burning fire', () => {
+    const b = world();
+    const lay: Action = { t: 'lay', item: LOG, tile: [3, 2], at: START };
+    const first = apply(b, holding(b), lay).state;
+    const pile = apply(b, first, lay).state;
+    expect(refusal(b, pile, light(OWN_FIRE))).toBe('There is no fire there.');
+    const burning = apply(b, pile, { t: 'light', at: START }).state;
+    const lit = apply(b, burning, light(OWN_FIRE)).state;
+    expect(lit.player.torchLit).toBe(TORCH);
+    expect(lit.player.own).toEqual(burning.player.own);
+  });
+
   test('a torch in the bag is not lit, and one put away goes out', () => {
     const b = world();
     const s = lit(b);
@@ -229,7 +244,8 @@ describe('the thrown torch', () => {
     expect(state.player.worn.hand).toBeUndefined();
     expect(state.player.bag[TORCH] ?? 0).toBe(0);
     expect(state.player.torchLit).toBeUndefined();
-    expect(state.player.torches).toEqual([{ id: torchFireId(at, tick), item: TORCH, at, lit: tick, until: tick + BURN }]);
+    const [dx, dy] = gridOrigin(b.map);
+    expect(state.player.torches).toEqual([{ id: torchFireId([at[0] - dx, at[1] - dy], tick), item: TORCH, at, lit: tick, until: tick + BURN }]);
     expect(fireEmbersAt(b, state, id, state.player.torches![0]!)).toBe(tick + BURN);
     const last = apply(b, state, { t: 'move', at: START }, tick + BURN - 1).state;
     expect(lyingTorches(last, last.tick)).toHaveLength(1);
@@ -452,6 +468,19 @@ describe('the thrown torch', () => {
     const without = adaptState({ ...b, items, recipes: Object.fromEntries(Object.entries(b.recipes).filter(([id]) => id !== TORCH)) }, old)!;
     expect(without.player.torches).toBeUndefined();
     expect(at).toEqual([7, 2]);
+  });
+
+  test('a replayed throw keeps its fire id when the whole map moves', () => {
+    const b = world();
+    const ready = lit(b);
+    const action = throwTo([10, 2]);
+    const { state } = apply(b, ready, action);
+    const moved = shiftedMap(b, { dx: 1, dy: 2 });
+    const saved = adaptState(moved, state)!;
+    const log = carryLog(moved, ready.frame, [{ a: action, tick: state.tick }])!;
+    const replayed = replay(moved, adaptState(moved, ready)!, log);
+    expect(replayed.error).toBeUndefined();
+    expect(replayed.state.player.torches).toEqual(saved.player.torches);
   });
 
   test('the same log gives the same state, whole or across a save', () => {

@@ -9,6 +9,7 @@ import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
 import { feedTooLate } from '../fires';
 import { chargedOnce, describe, gold, goldCharge } from '../text';
+import { eatCue, tookFire } from '../work-sounds';
 import { h } from './dom';
 
 /** Cues of one batch play one after another, never on top of each other. */
@@ -30,6 +31,7 @@ export const EVENT_SOUNDS = {
   node: { sfx: 'perfect', detune: 200 },
   restore: { jingle: 'quest' },
   build: { jingle: 'quest' },
+  // solid food by its texture, a fire that takes apart from one that is fed: below
   eat: { sfx: 'pluck', detune: -400 },
   fire: { sfx: 'sizzle', detune: -200 },
   fire_out: { sfx: 'douse' },
@@ -37,14 +39,14 @@ export const EVENT_SOUNDS = {
   torch_out: { sfx: 'douse', gain: 0.65 },
   nothing: { sfx: 'miss' },
   miss: { sfx: 'miss' },
-  tool_broke: { sfx: 'crack' },
+  tool_broke: { sfx: 'tool-break' },
   hurt: { sfx: 'thud', detune: -300 },
   fall: { sfx: 'bell', detune: -1200 },
   seen: { sfx: 'growl' },
   safe: { sfx: 'safe' },
-  bag_full: { sfx: 'back' },
+  bag_full: { sfx: 'bag' },
   unpack: { sfx: 'pickup' },
-  drop: { sfx: 'thud', gain: 0.4 },
+  drop: { sfx: 'drop' },
   spoil: { sfx: 'miss', detune: -300, gain: 0.65 },
   take_prey: { sfx: 'pluck', detune: -200 },
   wear: { sfx: 'good', gain: 0.65 },
@@ -89,10 +91,14 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
         // lit after its night was lost: no cheer, the line says it plainly
         const s = app.session;
         if (s && feedTooLate(app.bundle, s.state, e.id, s.state.tick)) cue = undefined;
+        else if (s && tookFire(app.bundle, s.state, e.id, e.until)) cue = { sfx: 'fire-lit' };
         break;
       }
+      case 'eat':
+        cue = eatCue(app.bundle, e.item);
+        break;
       case 'seen':
-        // heard from where the predator stands: whole beside the player, fainter and dulled when it is far or off-screen
+        // heard from where the predator stands: whole beside the player, fainter and duller the farther it is
         cue = { ...EVENT_SOUNDS.seen, heard: app.world?.hazardHeard?.(e.id) };
         break;
       case 'visit': {

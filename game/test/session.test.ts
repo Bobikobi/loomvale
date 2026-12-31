@@ -205,8 +205,8 @@ describe('session persistence', () => {
     expect('carry' in p.attrs).toBe(false);
     expect((p as { starter?: string }).starter).toBeUndefined();
     expect(restored.state.format).toBe(STATE_FORMAT);
-    // the old start carried the basket and the axe: the spots that lay them by the wake are spent
-    for (const id of ['core/bank-basket#0', 'core/bank-axe#0']) expect(restored.state.nodes[id]).toBeDefined();
+    // the old start carried the axe: the spot that lays it by the wake is spent
+    expect(restored.state.nodes['core/bank-axe#0']).toBeDefined();
   });
 
   test('a new world holds a 128-bit key of its own, and a debug seed widens as an old save does', () => {
@@ -844,12 +844,13 @@ describe('a night in a bed (public #1521, PR 3b)', () => {
   });
 
   test('a save from before the world had one sky keeps the weather of the day it is opened on, though its last step was days before', () => {
-    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other
-    const session = Session.fresh(bundle);
+    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other; the key is fixed, for some keys have no such day here
+    const session = Session.fresh(bundle, 1);
     expect(session.act({ t: 'start', race: 'core/human', name: 'Tester' }).ok).toBe(true);
     session.save();
     const { seed } = session.state;
     const day = [4, 5, 6, 7, 8, 9, 10, 11, 12].find((d) => weatherOn(bundle, { seed, sky: -(d + 1) }, ...session.pos, d) !== weatherOn(bundle, { seed }, ...session.pos, d))!;
+    expect(day, 'no such day: the two skies agree on days 4 to 12 under this key').toBeDefined();
     const file = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string; tick: number };
     file.state = JSON.stringify({ ...(JSON.parse(file.state) as object), kernel: '0.59.0' });
     file.tick = day * bundle.params.day_length_ms + 5000;

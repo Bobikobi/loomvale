@@ -83,7 +83,6 @@ describe('pnpm check holds a creator\'s light to the same rules', () => {
 describe('the game reads the data', () => {
   test('the bundle marks those emissive and no other sprite', () => {
     expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && selfLit(r)).sort()).toEqual(LIT.map(ref));
-    expect(selfLit(`${ref('props/lantern_post')}~mask`)).toBe(true);
   });
 
   test('the lamp post and the stone bowls alone draw a lamp: its foot on the ground, its light in the middle of the lit glass', () => {

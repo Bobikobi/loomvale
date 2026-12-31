@@ -30,9 +30,9 @@ A verb is one thing a body does that the player or the world can read. A new ver
 | hurt | later | rendered + code | 2 | with fights |
 | death / fall | later | rendered | 5 | with fights |
 | swim | later | rendered, above a code-drawn waterline | 4 | with the sea crossing |
-| jump | **built as a code stand-in (#826); the drawn clip is not** | rendered (library `Jump_*`) | 3 | up one level, down any height with fall damage (DECISIONS 2026-11-22, the jump and the fall), across a one-tile gap, costing breath; never in the first minute. The stand-in: the figure holds its standing frame and rises on an arc (`world.ts`, `hop`), its feet and shadow keep the ground; the kernel's `jump` action carries the rule (`kernel/src/jump.ts`). The drawn clip replaces the arc when it lands |
+| jump | **built as a code stand-in (#826); the drawn clip is not** | rendered (library `Jump_*`) | 3 | up one level, down any height with fall damage (DECISIONS 2026-11-22, the jump and the fall), across a one-tile gap, costing breath; from a walk or a run it keeps her speed and her way (`game/src/flight.ts`). The stand-in: the figure holds its standing frame and rises on an arc (`world.ts`, `hop`), its feet and shadow keep the ground; the kernel's `jump` action carries the rule (`kernel/src/jump.ts`). The drawn clip replaces the arc when it lands |
 
-**The gaits** share the load's pace. A move with no gait uses `walk`, the normal pace drawn as a light run on the B body (364 ms a tile under light load). A `slow_walk` takes 520 ms under light load and keeps that step-time ratio at other loads. A `run` divides the load's normal step time by `gait.run_div` (2) and a `sneak` multiplies it by `gait.sneak_mul` (2). The shared noise radii in tiles are 2 still, 3 sneak, 4 slow walk, 5 normal and 8 run. The phone stick selects slow walk, normal pace or run by tilt. T toggles the slow walk on keyboard, Shift runs, and the phone's Sneak button toggles sneak. The run's breath cost waits for the breath bar of COMBAT.
+**The gaits** share the load's pace. A move with no gait uses `walk`, the normal pace drawn as a light run on the B body (364 ms a tile under light load). A `slow_walk` takes 520 ms under light load, shows the same light run by the ground it covers until a figure brings a slow walk of its own (`GAIT_VERB` in `clips.ts`), and keeps that step-time ratio at other loads. A `run` divides the load's normal step time by `gait.run_div` (2) and a `sneak` multiplies it by `gait.sneak_mul` (2). The shared noise radii in tiles are 2 still, 3 sneak, 4 slow walk, 5 normal and 8 run. By default she goes the calm way: a direction alone is the slow walk, Shift and a full push of the stick are the normal pace, or the run while a wolf hunts her. The brisk way (the setting Walk, `?pace=brisk`, a race with no slow walk drawn) is the normal pace with the run on Shift, and the stick's tilt then selects slow walk, normal pace or run. T swaps the two ways on keyboard, and the phone's Sneak button toggles sneak. The run's breath cost waits for the breath bar of COMBAT.
 
 Animals and monsters have their own sets in BESTIARY (the animals session); this page gives them the same layers.
 
@@ -152,7 +152,7 @@ A client-only layer, display only: it reads the kernel's events and changes noth
 | effect | starts on | size in tiles (frame) | beside the figure (about 1 wide, 1.5 tall) |
 |---|---|---|---|
 | hit-spark | `hit` struck by the player, on the foe's tile | 1.0 x 1.0 | inside it |
-| crit-hit | a critical `hit` of the player; a `hit` by a foe; the chase's `hurt` by a predator (on the player) | 1.5 x 1.25 | the figure's height |
+| crit-hit | a critical `hit` of the player, on the foe's tile; a bite plays none | 1.5 x 1.25 | the figure's height |
 | landing-dust | where a `jump` lands and where a thrown stone lands, on dry ground (path, riverbank, town, ruin); a meadow keeps its leaves | 1.375 x 0.72 | under its knees |
 | campfire | a fire standing `full`; the kit's burning look is hidden while it shows | 0.63 x 0.88, shown at 1.2x | a fire may stand taller than a figure's waist |
 

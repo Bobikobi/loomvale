@@ -134,7 +134,9 @@ describe('the results kept here', () => {
 describe('the steps on the machine', () => {
   const names = (job: Parameters<typeof commandsFor>[0]) => commandsFor(job).map((c) => c.name);
   it('builds the site before tests that may read it', () => {
-    expect(names({ kind: 'test' as const, steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' })).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
+    const commands = commandsFor({ kind: 'test', steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' });
+    expect(commands.map((command) => command.name)).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
+    expect(commands.at(-1)).toMatchObject({ bundleReady: true });
     expect(names({ kind: 'test' as const, steps: ['test'], files: ['web/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'build', 'site', 'test-web']);
     expect(names({ kind: 'test' as const, steps: ['test'], files: ['kernel/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'test']);
   });

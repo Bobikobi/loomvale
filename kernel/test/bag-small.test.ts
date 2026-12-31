@@ -31,9 +31,6 @@ const TABLE: readonly (readonly [string, string, string])[] = [
   ['core/work-hammer', '1x2', '2x4'],
   ['ceosisrael/wayfarers-scarf', '1x1', '2x2'],
   ['core/bandage', '1x1', '2x1'],
-  ['core/basket', '1x2', '2x4'],
-  ['core/fine-basket', '1x2', '2x4'],
-  ['core/reed-basket', '1x2', '2x4'],
   ['core/woven-mat', '1x1', '2x2'],
   ['core/bellberry', '1x1', '2x2'],
   ['core/berry', '1x1', '2x2'],
@@ -108,6 +105,10 @@ const TABLE: readonly (readonly [string, string, string])[] = [
 ];
 const EXTRA_OLD_DEFAULT = ['ceosisrael/sunleaf-mushrooms', 'ceosisrael/travellers-cap', 'ceosisrael/fig', 'ceosisrael/dried-herbs'];
 
+/** The list pins core's items and the creator items it already names: a new creator's item adds nothing to it. */
+const listed = new Set([...TABLE.map((r) => r[0]), ...EXTRA_OLD_DEFAULT]);
+const pinned = (id: string): boolean => id.startsWith('core/') || listed.has(id);
+
 const dims = (t: string): Size => t.split('x').map(Number) as unknown as Size;
 
 let b: Bundle;
@@ -120,7 +121,7 @@ describe('the footprint table', () => {
     for (const [id, , now] of TABLE) expect(`${id} ${itemSize(b, id).join('x')}`).toBe(`${id} ${now}`);
     for (const id of EXTRA_OLD_DEFAULT) expect(b.items[id]!.size).toBeUndefined();
     for (const id of EXTRA_OLD_DEFAULT) expect(itemSize(b, id)).toEqual([2, 2]);
-    expect(Object.keys(b.items).sort()).toEqual([...TABLE.map((r) => r[0]), ...EXTRA_OLD_DEFAULT].sort());
+    expect(Object.keys(b.items).filter(pinned).sort()).toEqual([...listed].sort());
   });
 
   test('a thing\'s new footprint fits inside its old one doubled, so an old layout converts with no re-placing', () => {
@@ -133,7 +134,7 @@ describe('the footprint table', () => {
 
   test('what stacks is what stacked: the items that were 1 x 1 and no others', () => {
     const before = new Set([...TABLE.filter((r) => r[1] === '1x1').map((r) => r[0]), ...EXTRA_OLD_DEFAULT]);
-    const after = new Set(Object.keys(b.items).filter((id) => stacks(itemSize(b, id))));
+    const after = new Set(Object.keys(b.items).filter((id) => pinned(id) && stacks(itemSize(b, id))));
     expect([...after].sort()).toEqual([...before].sort());
     expect(before.size).toBe(53);
   });

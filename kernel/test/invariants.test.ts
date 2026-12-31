@@ -160,7 +160,7 @@ function badAction(state: State, random: () => number): Action {
   const choices: Action[] = [
     { t: 'gather', node: 'core/missing#0', grade: 3, at: [...state.player.at] },
     { t: 'gather', node: knownNode, grade: 3, at: [0, 0] },
-    { t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 0, at: [...state.player.at] },
+    { t: 'buy', npc: 'core/trader', item: 'core/trowel', qty: 0, at: [...state.player.at] },
   ];
   return pick(choices, random);
 }

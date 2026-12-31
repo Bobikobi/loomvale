@@ -1,0 +1,164 @@
+[
+ {
+  "name": "maru-noon-dry",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "12:00",
+  "sky": "clear",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "maru-night-dry",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "clear",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "maru-night-storm",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "maru-night-stroke",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 1
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "maru-night-far",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0.12
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "maru-day-stroke",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "15:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 1
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
+ },
+ {
+  "name": "pell-night-stroke",
+  "at": [
+   18,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/trader",
+   "cell": [
+    2,
+    8
+   ],
+   "strike": 1
+  }
+ },
+ {
+  "name": "pell-day-stroke",
+  "at": [
+   18,
+   7
+  ],
+  "hour": "15:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/trader",
+   "cell": [
+    2,
+    8
+   ],
+   "strike": 1
+  }
+ }
+]

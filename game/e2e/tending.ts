@@ -28,25 +28,25 @@ const TYPES: Record<string, string> = {
 
 const QUEST = 'core/the-long-night';
 const LOG = 'core/log';
-/** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 9 climbs to level 1 at x 36. */
-const BUILD = [33, 11];
-const STAND = [34, 11];
+/** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 14 climbs to level 1 at x 36. */
+const BUILD = [33, 16];
+const STAND = [34, 16];
 /**
  * Tiles to stand on, each facing a tile inside the bank wolf's watch that holds a fire (open, wild, in no slot, no node on it: the
- * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,18). Build a fire comes after every other thing within
+ * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,23). Build a fire comes after every other thing within
  * a step (world.ts target), and a slot's nodes grow where they like inside it, so the first stand whose button reads Build a fire is
- * taken (GPU run of 28.11: from 15,18 a wild herb took A, from 16,17 a fallen log did).
+ * taken (GPU run of 28.11: from 15,23 a wild herb took A, from 16,22 a fallen log did).
  */
 const WOLF_STANDS: { at: [number, number]; facing: string }[] = [
-  { at: [16, 17], facing: 'down' },
-  { at: [14, 26], facing: 'up' },
-  { at: [15, 27], facing: 'up' },
-  { at: [16, 27], facing: 'up' },
-  { at: [7, 27], facing: 'right' },
-  { at: [13, 23], facing: 'right' },
+  { at: [16, 22], facing: 'down' },
+  { at: [14, 31], facing: 'up' },
+  { at: [15, 32], facing: 'up' },
+  { at: [16, 32], facing: 'up' },
+  { at: [7, 32], facing: 'right' },
+  { at: [13, 28], facing: 'right' },
 ];
 /** Out of the fire's light, east along the same row. */
-const OUTSIDE = [35, 11];
+const OUTSIDE = [35, 16];
 const WARNING = 'is burning low';
 
 function serve(): Promise<{ server: Server; url: string }> {
@@ -434,7 +434,7 @@ async function start(page: Page, name: string): Promise<void> {
   await page.waitFor('!!window.__game.session && window.__game.session.started', 'the character to wake', 10_000);
   // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
   await page.eval(carveIn(name));
-  // the west bank's basket and axe lie on the ground by the wake: this script tests what comes later, so they are handed over
+  // the west bank's axe lies on the ground by the wake: this script tests what comes later, so it is handed over
   await page.eval(TAKE_GROUND);
 }
 
@@ -508,7 +508,7 @@ async function run(page: Page, url: string): Promise<void> {
     const own = (await me.own())!;
     await page.eval(`__tend.setTick(${own.until - Math.round(own.log * left)})`);
     await page.waitFor(`__tend.stage() === ${JSON.stringify(stage)}`, `the ${stage} flame`, 5000);
-    // the embers open the night's one warning (G31): it is read, then closed, so the stage itself is captured
+    // the embers open the fire's own warning (G31): it is read, then closed, so the stage itself is captured
     if (stage === 'embers') {
       await page.waitFor(`__tend.warnings() === 1`, 'the running-low warning once', 10_000);
       await me.clearPlainDialog();
@@ -540,10 +540,10 @@ async function run(page: Page, url: string): Promise<void> {
   await page.eval('__game.sound.setMuted(false)');
 
   // a build during a chase is refused and keeps the logs; a chase that reaches the ring ends there.
-  // Stepping out of the fire's light after dark opens the night's one warning (G31): the player closes it.
+  // Stepping out of the fire's light after dark lights the torch and opens no box (G31).
   await me.place(OUTSIDE);
-  await sleep(600);
-  await me.clearPlainDialog();
+  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit outside the fire', 5000);
+  if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();
   const chased = await me.build();
@@ -598,7 +598,7 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor('__tend.look() && __tend.look().burning', 'the reloaded fire to burn', 5000);
 
   await me.setHour(22);
-  // dark with the fire out opens the night's one warning (G31): the player closes it
+  // the fire's own box (running low) may stand here and is closed; dark itself opens none (G31, proved in stealth.ts and above)
   await sleep(600);
   await me.clearPlainDialog();
   await page.waitFor(`__tend.stage() === 'out'`, 'the unfed fire to go out', 5000);

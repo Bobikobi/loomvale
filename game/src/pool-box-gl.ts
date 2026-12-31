@@ -3,7 +3,7 @@
  * value. Every step of the rule is a look-up in a small table made here by the processor with the rule's own words, so the card rounds nothing and works out no fraction:
  *  - the pool's level per texel is the light's stamp, sent once per radius;
  *  - the way to the light per texel is one picture for all boxes;
- *  - a level's colour at each facing step (and on a window's glass) is a table of 256 x 4, sent when the light's gain changes;
+ *  - a level's colour at each facing step (and on a window's glass, and on still water) is a table of 256 x 5, sent when the light's gain changes;
  *  - what a shadow's share leaves of a colour is SHADE, sent once;
  *  - what stands in the land and where it faces is sent in tiles of 128 texels, only where a box lies, and again only when the land's field is another one. The tiles are always the newest
  *    field's: a box filled from an older one is compared with it once, and where the land under it changed it reads a picture of its own;
@@ -17,7 +17,7 @@ import type Phaser from 'phaser';
 import type { BoxInputs } from './pool-box';
 import type { HerShade } from './pool-casters';
 import type { PoolRenderer } from './pool-gl';
-import { FACE_SHARE, type Standing } from './standing';
+import { FACE_SHARE, type Standing, WATER } from './standing';
 
 /**
  * The land's tiles, texels a side, and the side of the picture that holds the ones in use: a tile's place in it is its own number, wrapped, so a box never lies on itself. The picture is 32 map
@@ -41,7 +41,7 @@ export interface BoxUniforms {
   uRect: readonly number[];
   /** the box's top left on the target; 1 when there is a box (0: only black under her shadow); the box's side */
   uBox: readonly number[];
-  /** the box's top left on the land; 1 when the pieces take the light by their facing */
+  /** the box's top left on the land; 1 when the pieces take the light by their facing; how far aside the pool's stamp is laid (BoxInputs.off) */
   uLandAt: readonly number[];
   /** 1 when her shadow is laid; its rectangle's width and height; which layer is this light's share (0: none) */
   uHerAt: readonly number[];
@@ -91,13 +91,15 @@ void main() {
   if (uBox.z == 0) { oColour = none; return; }
   ivec2 b = p - uBox.xy;
   int i = b.y * uBox.w + b.x;
-  int code = byteAt(uStamp, i);
+  int sx = b.x - uLandAt.w;
+  int code = sx < 0 || sx >= uBox.w ? 0 : byteAt(uStamp, b.y * uBox.w + sx);
   if (code == 0) { oColour = none; return; }
   int row = 1;
   if (uLandAt.z == 1) {
     ivec2 g = uLandAt.xy + b;
     ivec4 l = bytes(texelFetch(uLand, g & ${LAND_SIDE - 1}, 0));
     if (l.x == 2) row = 3;
+    else if (l.x == ${WATER}) row = 4;
     else if (l.x != 0) {
       ivec4 u = bytes(texelFetch(uToward, b, 0));
       int n = 32 * (16129 + (l.y - 128) * (u.x - 128) + (l.z - 128) * (u.y - 128)) + (2 * BAYER[(g.y & 3) * 4 + (g.x & 3)] + 1) * 16129;
@@ -139,7 +141,8 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
   const bx = x - u.uBox[0]!;
   const by = y - u.uBox[1]!;
   const i = by * u.uBox[3]! + bx;
-  const code = byteAt(stamp, i);
+  const sx = bx - u.uLandAt[3]!;
+  const code = sx < 0 || sx >= u.uBox[3]! ? 0 : byteAt(stamp, by * u.uBox[3]! + sx);
   if (!code) return none;
   let row = 1;
   if (u.uLandAt[2]) {
@@ -149,6 +152,7 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
     const ly = gy & (LAND_SIDE - 1);
     const mask = at(land, lx, ly, 0);
     if (mask === 2) row = 3;
+    else if (mask === WATER) row = 4;
     else if (mask) {
       const turned = (at(land, lx, ly, 1) - 128) * (at(toward, bx, by, 0) - 128) + (at(land, lx, ly, 2) - 128) * (at(toward, bx, by, 1) - 128);
       const n = 32 * (16129 + turned) + (2 * BAYER[(gy & 3) * 4 + (gx & 3)]! + 1) * 16129;
@@ -161,14 +165,18 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-/** A light's colours by level and facing step (rows 0 to 2) and on a window's glass (row 3), each worked out as `boxTexel` does. */
-export function colourTable(lut: Uint8Array): Uint8Array {
-  const out = new Uint8Array(256 * 4 * 4);
-  for (let row = 0; row < 4; row++) {
+/** The rows of a light's colours: three facing steps, a window's glass, still water. */
+export const COLOUR_ROWS = 5;
+
+/** A light's colours by level and facing step (rows 0 to 2), on a window's glass (row 3) and on still water (row 4, from the water's own table), each worked out as `boxTexel` does. */
+export function colourTable(ground: Uint8Array, water: Uint8Array = ground): Uint8Array {
+  const out = new Uint8Array(256 * COLOUR_ROWS * 4);
+  for (let row = 0; row < COLOUR_ROWS; row++) {
+    const lut = row === 4 ? water : ground;
     for (let code = 0; code < 256; code++) {
       let f = code / 255;
       if (row === 3) f = 0;
-      else f *= FACE_SHARE[row]!;
+      else if (row < 3) f *= FACE_SHARE[row]!;
       const k = Math.round(f * 255) * 3;
       const o = (row * 256 + code) * 4;
       out[o] = lut[k]!;
@@ -216,6 +224,29 @@ export function sameLand(held: Standing, st: Standing, x0: number, y0: number): 
   }
   return true;
 }
+
+/** The land under a box of side `size` at (x0, y0), copied row by row into planes of the box's own (`into`, made when there are none). */
+export function holdLand(into: Standing | undefined, st: Standing, x0: number, y0: number, size: number): Standing {
+  const n = size * size;
+  const h: Standing = into ?? { w: size, h: size, mask: new Uint8Array(n), nx: new Int8Array(n), ny: new Int8Array(n) };
+  const xa = Math.max(0, -x0);
+  const xb = Math.min(size, st.w - x0);
+  const ya = Math.max(0, -y0);
+  const yb = Math.min(size, st.h - y0);
+  if (xa > 0 || ya > 0 || xb < size || yb < size) h.mask.fill(0);
+  if (xb > xa) {
+    for (let y = ya; y < yb; y++) {
+      const from = (y0 + y) * st.w + x0;
+      const to = y * size + xa;
+      h.mask.set(st.mask.subarray(from + xa, from + xb), to);
+      h.nx.set(st.nx.subarray(from + xa, from + xb), to);
+      h.ny.set(st.ny.subarray(from + xa, from + xb), to);
+    }
+  }
+  return h;
+}
+
+const sameTable = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 type Shade = HerShade & { k: number };
 
@@ -268,12 +299,15 @@ type Rows = { y0: number; y1: number };
 /** What the card holds for one box, and what the box was last filled from (her patch reads it again). */
 export interface BoxCard<T> {
   colour?: T;
+  /** the tables the colours were sent from: the ground's and still water's */
   lut?: Uint8Array;
+  water?: Uint8Array;
   share?: T;
   /** the rows of the share picture that may not be 0 */
   shareRows?: Rows;
   hasShare: boolean;
   stamp?: Uint8Array;
+  off?: number;
   st?: Standing;
   /** the land under the box as it was filled, its own copy from (x0, y0): the game writes a field's planes again two fields later, and a steady lamp's box is not filled again then */
   held?: Standing;
@@ -439,28 +473,6 @@ export class BoxGl<T, Target> {
     c.ownSent = true;
   }
 
-  /** The land under a box, copied row by row into the box's own planes. */
-  private hold(c: BoxCard<T>, st: Standing, x0: number, y0: number): void {
-    const size = this.size;
-    const n = size * size;
-    const h: Standing = c.held ?? { w: size, h: size, mask: new Uint8Array(n), nx: new Int8Array(n), ny: new Int8Array(n) };
-    const xa = Math.max(0, -x0);
-    const xb = Math.min(size, st.w - x0);
-    const ya = Math.max(0, -y0);
-    const yb = Math.min(size, st.h - y0);
-    if (xa > 0 || ya > 0 || xb < size || yb < size) h.mask.fill(0);
-    if (xb > xa) {
-      for (let y = ya; y < yb; y++) {
-        const from = (y0 + y) * st.w + x0;
-        const to = y * size + xa;
-        h.mask.set(st.mask.subarray(from + xa, from + xb), to);
-        h.nx.set(st.nx.subarray(from + xa, from + xb), to);
-        h.ny.set(st.ny.subarray(from + xa, from + xb), to);
-      }
-    }
-    c.held = h;
-  }
-
   private lay(target: Target, c: BoxCard<T> | undefined, u: BoxUniforms, most: boolean, clear: boolean): void {
     const none = this.shade!;
     this.d.draw(target, [c ? this.stampOf(c.stamp!) : none, this.toward!, c?.colour ?? none, none, c?.differs ? c.own! : this.land!, (c?.hasShare ? c.share : undefined) ?? none, this.her?.t ?? none], u, most, clear);
@@ -473,20 +485,22 @@ export class BoxGl<T, Target> {
       uRect: rect,
       uBox: [box[0], box[1], c ? 1 : 0, this.size],
       // a picture of the box's own starts at its corner; the pattern's place on the land (the corner's last two bits) is kept
-      uLandAt: c?.differs ? [c.x0 & 3, c.y0 & 3, 1, 0] : [c?.x0 ?? 0, c?.y0 ?? 0, c?.st ? 1 : 0, 0],
+      uLandAt: c?.differs ? [c.x0 & 3, c.y0 & 3, 1, c.off ?? 0] : [c?.x0 ?? 0, c?.y0 ?? 0, c?.st ? 1 : 0, c?.off ?? 0],
       uHerAt: her,
     };
   }
 
   /** Fills a box's own target (its side the box's) from what `boxTexel` reads. `share` the pieces' shadows' shares and the rows they may lie in. False when nothing was drawn (the context is lost). */
-  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'lut' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
+  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'off' | 'lut' | 'water' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
     if (!this.d.ready()) return false;
     this.common();
     const size = this.size;
-    if (c.colour === undefined) c.colour = this.picture(256, 4);
-    if (!c.lut || c.lut.length !== p.lut.length || c.lut.some((v, i) => v !== p.lut[i])) {
-      this.send(c.colour, 0, 0, 256, 4, colourTable(p.lut));
+    if (c.colour === undefined) c.colour = this.picture(256, COLOUR_ROWS);
+    const water = p.water ?? p.lut;
+    if (!c.lut || !c.water || !sameTable(c.lut, p.lut) || !sameTable(c.water, water)) {
+      this.send(c.colour, 0, 0, 256, COLOUR_ROWS, colourTable(p.lut, water));
       c.lut = p.lut.slice();
+      c.water = water.slice();
     }
     c.hasShare = share !== undefined;
     if (share) {
@@ -500,6 +514,7 @@ export class BoxGl<T, Target> {
       c.shareRows = now;
     }
     c.stamp = p.stamp;
+    c.off = p.off ?? 0;
     c.st = p.st;
     c.x0 = p.x0;
     c.y0 = p.y0;
@@ -508,7 +523,7 @@ export class BoxGl<T, Target> {
     if (p.st) {
       this.over(p.st);
       this.landUnder(p.st, p.x0, p.y0);
-      this.hold(c, p.st, p.x0, p.y0);
+      c.held = holdLand(c.held, p.st, p.x0, p.y0, size);
     }
     this.lay(target, c, this.uniforms(c, [size, size], [0, 0, size, size], [0, 0], [0, 0, 0, 0]), false, true);
     return true;

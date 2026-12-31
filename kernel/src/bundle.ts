@@ -150,6 +150,14 @@ export interface Params {
   /** past the attr_bonus_max table, what each further tier adds */
   attr_bonus_step: number;
   drift_budget_permille: number;
+  /** the highest chance of a node's side find after every tilt, in basis points; defaults to 1000 for older content */
+  find_chance_max_bp: number;
+  /** a character's first side find comes by this many units taken from nodes that hold one; defaults to 150 for older content */
+  first_find_acts: number;
+  /** what a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1 (the last entry holds above); defaults to [0, 300, 500] for older content */
+  tool_speed_permille: number[];
+  /** the same for a pick or a hammer on a mined node, which bare hands also break; defaults to [150, 300, 500] for older content */
+  helper_speed_permille: number[];
   /** the health bar's base top, in whole points (stamina adds to it) */
   hp_cap: number;
   day_length_ms: number;
@@ -208,7 +216,7 @@ export interface Params {
    */
   gait: { run_div: number; sneak_mul: number; noise_still: number; noise_sneak: number; noise_slow_walk: number; noise_walk: number; noise_run: number };
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
-  jump: { first_minute_ms: number; up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
+  jump: { up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;
   /** The torch (DECISIONS.md, 2026-11-12): how long a thrown one burns where it fell, and the hand liftable whose flight it takes. Absent in older content: no item is a torch. */
   torch?: { burn_ms: number; flies_as: string };
@@ -239,6 +247,7 @@ export interface Params {
     bolt_max_tiles: number;
     throw_ms: number;
     strike_noise: number;
+    work_noise: number;
     fire_keep_day: number;
     fire_keep_night: number;
     town_keep_day: number;

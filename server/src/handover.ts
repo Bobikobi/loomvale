@@ -21,9 +21,9 @@
  * account's name: the one step that named the character is written into the row with that name, so the row
  * still replays to the stored state and the proof needs no rule of its own for it. Only `takeOpening` does it.
  */
-import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, kernelBefore, newState, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
-import { createPlayerRecord, isAction, spendWalk, type PlayerRecord } from './api';
+import { createPlayerRecord, isAction, paceOf, spendWalk, type PlayerRecord } from './api';
 import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
 
 /**
@@ -128,12 +128,29 @@ function skyOfCopy(bundle: Bundle, upload: OpeningUpload): number | undefined {
   return Number.isSafeInteger(copy.sky) && (copy.sky as number) < 0 ? (copy.sky as number) : undefined;
 }
 
+/** The kernel that charges a jump its own way: before it a hop over water or up a face cost no walk at all. */
+const JUMP_PAYS_KERNEL = '0.66.0';
+
+/**
+ * Whether the phone's copy names a kernel from before a jump paid its way: its hops are charged as they were when it played them. An unreadable version is no
+ * claim of age. Only a hop that kernel had (`jumpRule`) goes at its price: a phone of today that names an old kernel pays for its flights.
+ */
+function jumpedFree(upload: OpeningUpload): boolean {
+  try {
+    const copy: unknown = JSON.parse(upload.state);
+    return isRecord(copy) && readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, JUMP_PAYS_KERNEL);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Play an opening log again under the server's rules, from the phone's seed: the first refusal is the
  * answer, and the whole log stands or falls with it.
  */
 export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; sky?: number } | string {
   const sky = skyOfCopy(bundle, upload);
+  const oldHop = jumpedFree(upload) ? jumpRule(bundle) : undefined;
   let state: State = { ...newState(bundle, upload.seed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   let movementAt = 0;
@@ -147,7 +164,8 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
     if (tick > timeMaxMs) return `step ${index} claims more than ${timeMaxMs} ms of game time`;
     if (a.t !== 'start') {
       // the walk a step claims costs what it costs on the wire: a phone that walked faster than the credit allows did not walk
-      const walk = spendWalk(bundle, state, state.player.at, a.t === 'move' ? a.at : 'at' in a ? a.at : state.player.at, tick, movementAt, creditMs, leg, a.t === 'move' ? a.gait : undefined);
+      const flies = a.t === 'jump' && !oldHop?.(state.player.at, a.at).ok;
+      const walk = spendWalk(bundle, state, state.player.at, a.t === 'move' ? a.at : 'at' in a ? a.at : state.player.at, tick, movementAt, creditMs, leg, a.t === 'jump' && !flies ? undefined : paceOf(a), flies);
       if (!walk) return `step ${index} walks further than the time allows`;
       ({ at: movementAt, creditMs, leg } = walk);
     }

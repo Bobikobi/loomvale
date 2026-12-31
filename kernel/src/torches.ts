@@ -4,8 +4,9 @@
  * the client. Nothing spreads from it, and it makes no ground safe: `isSafe` never reads it (G30, G34).
  */
 import type { Bundle } from './bundle';
-import { isSafeGround, isTownTile } from './danger';
-import { mapFire, mapFires } from './fires';
+import { isSafeGround } from './danger';
+import { mapFire, standingFires } from './fires';
+import { whyNoFireOn } from './own-fire';
 import { type LyingTorch, OWN_FIRE, type PublicState, fireBurns } from './state';
 import type { Tile } from './step';
 import { type Rect, campTile, inRect } from './world';
@@ -48,18 +49,11 @@ export function lightingFire(bundle: Bundle, state: PublicState, id: string, tic
 /** The id of a fire burning on a tile that a torch can be lit at, for the client's offer: `lightingFire` over every fire there is. */
 export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, tick: number): string | undefined {
   const p = state.player;
-  const ids = [OWN_FIRE, ...p.camp, ...mapFires(bundle).flatMap((prop) => prop.id ?? []), ...(p.torches ?? []).map((torch) => torch.id)];
+  const ids = [OWN_FIRE, ...p.camp, ...standingFires(bundle).flatMap((prop) => prop.id ?? []), ...(p.torches ?? []).map((torch) => torch.id)];
   return ids.find((id) => {
     const fire = lightingFire(bundle, state, id, tick);
     return fire?.burns === true && inRect(tile[0], tile[1], fire.rect);
   });
-}
-
-/** Why the ground takes no fire a player lights: the town has its own, and a slot is another thing's place. The one rule `kindle` and a thrown torch read. */
-export function whyNoFireOn(bundle: Bundle, tile: Tile): string | undefined {
-  if (isTownTile(bundle, tile)) return 'The town has its own fires.';
-  if (bundle.map.slots.some((slot) => inRect(tile[0], tile[1], slot))) return 'A fire has no place here.';
-  return undefined;
 }
 
 /** Why a burning torch may not come to rest on a tile: in the town and on safe ground (G30) the rule that keeps a player's fire off it answers. */

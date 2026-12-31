@@ -1,8 +1,8 @@
 /**
- * The town's people alive where they stand (public #1523, step 1): Maru (the elder) and Pell (the trader) play their own sheets - a quiet idle loop, a turn toward the player
+ * The town's people alive where they stand (public #1523): Maru (the elder) in the valley and Pell (the trader) behind the counter of the shop (scenes/room.ts) play their own sheets - a quiet idle loop, a turn toward the player
  * who comes near, and a small action of their own when spoken to and now and then when alone - instead of one still with a breath and a blink laid over it.
  *
- * Pure: no Phaser, no clock of its own, no randomness beyond `feel.ts seed`. The scene (`scenes/world.ts`) hands `step` the time, where the player stands and what sheets the kit holds; `step`
+ * Pure: no Phaser, no clock of its own, no randomness beyond `feel.ts seed`. The scene (`scenes/world.ts`, `scenes/room.ts`) hands `step` the time, where the player stands and what sheets the kit holds; `step`
  * answers by writing what to show into the person's `Mind`. A person whose idle sheet is not in the kit is not alive at all (`aliveWith`): the scene keeps the still, the breath and the blink
  * it has today, so this code can land before the pictures. Where a sheet has its own breath and blink the scene lays neither over it, never both.
  *
@@ -13,7 +13,7 @@
  */
 import { seed } from './feel';
 
-export type Person = 'maru';
+export type Person = 'maru' | 'pell';
 export type View = 'front' | 'left' | 'back';
 
 /** What a person is: who they are by the sprite their NPC file names, and the small actions of their own (each one front sheet, `<person>_<action>_front`). */
@@ -25,7 +25,8 @@ export interface PersonSpec {
 /** By the kit path of the NPC's still (`core/base-kit:chars/elder` is `chars/elder`): the elder is Maru. */
 export const PEOPLE: Readonly<Record<string, PersonSpec>> = {
   'chars/elder': { person: 'maru', actions: ['shift', 'beard', 'sky'] },
-  // Pell (the trader) stands inside his shop, which is not an alive person of the scene (world.ts buildNpcs): his sheets wait in the drafts store for the day he stands outside
+  // the actions wait for their sheets: one the kit does not hold is skipped, so today Pell stands, breathes and turns
+  'chars/trader': { person: 'pell', actions: ['show', 'count', 'sash'] },
 };
 
 /** The kit path of a person's sheet. */
@@ -68,6 +69,19 @@ export const THUNDER = {
   delay: 250,
   /** ms after which a thunder is past: a person who was busy with an action or away until then does not look up any more */
   late: 2000,
+  /** ms a person in a room looks to the window after a near one */
+  glance: 2200,
+} as const;
+
+export const FALL = {
+  /** tiles: the full-volume reach of DISTANCES.fall */
+  earshot: 5,
+  delay: THUNDER.delay,
+  late: THUNDER.late,
+  /** ms to hold the facing, enough to read it over one idle loop */
+  hold: 1200,
+  /** ms after a turn to let a run of nearby falls pass without swivelling again */
+  cooldown: 4000,
 } as const;
 
 export const ALONE = {
@@ -78,6 +92,13 @@ export const ALONE = {
   /** ms a person whose player is near waits at least before an action alone (so one is not owed the moment the player walks off) */
   after: 4000,
 } as const;
+
+type Facing = { view: View; flip: boolean };
+interface FallAttention {
+  noise: { at: number; dx: number; dy: number } | undefined;
+  glance?: { facing: Facing; resume: Facing; until: number } | undefined;
+  quietUntil: number;
+}
 
 /** What one person is doing now. Written by `step`, read by the scene; one per person, nothing is allocated a frame. */
 export interface Mind {
@@ -102,6 +123,10 @@ export interface Mind {
   spoken: number;
   /** the time of the last thunder that has been answered or let pass */
   heard: number;
+  /** until when the person looks to the window (ms) */
+  glancing: number;
+  /** Pending noise and the pose it briefly holds. Present only around a fall. */
+  fall?: FallAttention | undefined;
   /** the player's place relative to the person at the last tick (tiles), and since when it has not moved (ms): the turn waits for the player to stop */
   px: number;
   py: number;
@@ -111,7 +136,7 @@ export interface Mind {
 }
 
 export function newMind(id: string, now: number): Mind {
-  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1, heard: -1, px: 0, py: 0, stillSince: now, turned: false };
+  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1, heard: -1, glancing: -1, px: 0, py: 0, stillSince: now, turned: false };
 }
 
 /**
@@ -136,8 +161,10 @@ export interface Look {
   dy: number;
   /** the time the player last spoke to this person, if ever (ms, the same clock) */
   spokenAt: number | undefined;
-  /** the time of the last thunder (ms, the same clock), for a person who stands outside */
+  /** the time of the last thunder (ms, the same clock), for a person who stands outside, or of the last near one for a person in a room */
   thunderAt?: number | undefined;
+  /** in a room: where the window is from their head (tiles). A thunder turns them there, and not to the sky */
+  window?: { dx: number; dy: number } | undefined;
   /** the player is in a talk with this person */
   talking?: boolean;
   /** the motion setting (config RICH.motion): off, a person turns but stands on the first frame and plays no action of their own */
@@ -167,15 +194,60 @@ function begin(m: Mind, look: Look, a: string | undefined): void {
   m.nextAlone = look.now + ALONE.min + (seed(m.id, m.acted) % ALONE.spread);
 }
 
-/** A thunder: once it has reached them they look up at the sky, once. A talk lets it pass; an action that runs ends first, and one that ends too late lets it pass too. */
+/** A thunder: once it has reached them they look up at the sky, once, or in a room turn to the window. A talk lets it pass; an action that runs ends first, and one that ends too late lets it pass too. */
 function hear(spec: PersonSpec, m: Mind, look: Look, at: number): void {
   const since = look.now - at;
   // a look up that already runs is the answer
   if (look.talking || !look.motion || m.action === 'sky' || since > THUNDER.late) m.heard = at;
   else if (since >= THUNDER.delay && m.action === null) {
     m.heard = at;
-    if (spec.actions.includes('sky') && look.sheets.has('sky', 'front')) begin(m, look, 'sky');
+    if (look.window && spec.actions.includes('sky')) m.glancing = look.now + THUNDER.glance;
+    else if (spec.actions.includes('sky') && look.sheets.has('sky', 'front')) begin(m, look, 'sky');
   }
+}
+
+/** A tree or rock comes down. The scene calls this only for people standing there. */
+export function noticeFall(m: Mind, at: number, dx: number, dy: number): void {
+  if ((dx === 0 && dy === 0) || dx * dx + dy * dy > FALL.earshot ** 2) return;
+  const fall = (m.fall ??= { noise: undefined, quietUntil: -Infinity });
+  if (at >= fall.quietUntil) fall.noise = { at, dx, dy };
+}
+
+/** A log going into the fire uses the fall turn, if the listener is free at the feed. */
+export function noticeFireFeed(m: Mind, at: number, dx: number, dy: number, unavailable = false): void {
+  if (unavailable || m.action !== null || at < m.glancing) return;
+  noticeFall(m, at, dx, dy);
+}
+
+function turnToFall(m: Mind, look: Look, fall: FallAttention): Facing | undefined {
+  const { now, sheets } = look;
+  const unavailable = look.talking || !look.motion;
+  const busy = m.action !== null || now < m.glancing;
+  if (fall.glance) {
+    if (now < fall.glance.until && !unavailable && !busy) return fall.glance.facing;
+    // Resume the facing the ordinary player turn was using before the fall.
+    m.view = fall.glance.resume.view;
+    m.flip = fall.glance.resume.flip;
+    fall.glance = undefined;
+  }
+  const noise = fall.noise;
+  if (noise) {
+    const age = now - noise.at;
+    if (unavailable || age > FALL.late) fall.noise = undefined;
+    else if (!busy && age >= FALL.delay) {
+      fall.noise = undefined;
+      const side = Math.abs(noise.dx) > Math.abs(noise.dy);
+      const view = side ? 'left' : noise.dy < 0 ? 'back' : 'front';
+      if (sheets.has('idle', view)) {
+        const facing: Facing = { view, flip: side && noise.dx > 0 };
+        fall.glance = { facing, resume: { view: m.view, flip: m.flip }, until: now + FALL.hold };
+        fall.quietUntil = now + FALL.cooldown;
+        return facing;
+      }
+    }
+  }
+  if (!fall.noise && now >= fall.quietUntil) m.fall = undefined;
+  return undefined;
 }
 
 const frameOf = (elapsed: number, frames: number, ms: number): number => Math.floor(Math.max(0, elapsed) / Math.max(1, ms)) % Math.max(1, frames);
@@ -184,6 +256,8 @@ const frameOf = (elapsed: number, frames: number, ms: number): number => Math.fl
  * One tick of one person: decide what they do and write what to show into the mind.
  * - Spoken to (a word newer than the last answered): an action, if none is running.
  * - A thunder, outside and not in a talk: the look up at the sky, once.
+ * - In a room it is a turn to the window for a moment, by whoever looks up outside.
+ * - A nearby fall holds an idle facing for a moment after any action already running.
  * - Alone (the player further than the turning distance): an action every 14 to 30 s, the first after 5 to 21 s.
  * - Near: turned to the player; an action turns the person to the front for its length and back again after.
  * - Otherwise: the idle loop, from the front.
@@ -206,8 +280,10 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
     if (m.action === null && look.motion) begin(m, look, pick(spec, m, sheets));
   }
   if (look.thunderAt !== undefined && look.thunderAt > m.heard) hear(spec, m, look, look.thunderAt);
+  const fall = m.fall;
+  const fallView = fall && turnToFall(m, look, fall);
   if (m.near) m.nextAlone = Math.max(m.nextAlone, now + ALONE.after);
-  else if (look.motion && m.action === null && now >= m.nextAlone) begin(m, look, pick(spec, m, sheets));
+  else if (look.motion && m.action === null && now >= m.nextAlone && now >= m.glancing && !fallView) begin(m, look, pick(spec, m, sheets));
   if (m.action !== null) {
     m.view = 'front';
     m.flip = false;
@@ -215,7 +291,8 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
     m.frame = Math.min(sheets.frames(m.action, 'front') - 1, Math.floor(Math.max(0, now - m.since) / FRAME_MS));
     return;
   }
-  const want = m.near && m.turned ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false };
+  const glance = now < m.glancing && look.motion && !look.talking ? look.window : undefined;
+  const want = fallView ?? (glance ? viewToward(glance.dx, glance.dy, m.view, m.flip) : m.near && m.turned ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false });
   // a view whose idle sheet the kit does not hold is the front's
   const has = sheets.has('idle', want.view);
   m.view = has ? want.view : 'front';

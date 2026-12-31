@@ -242,20 +242,6 @@
         "frames": 2,
         "scale": 1.37
       },
-      "items/basket": {
-        "file": "items/basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:3"
-        }
-      },
       "items/berry": {
         "file": "items/berry.png",
         "w": 64,
@@ -1003,6 +989,19 @@
         },
         "scale": 0.33
       },
+      "props/herb_plant_hours": {
+        "file": "props/herb_plant_hours.png",
+        "w": 32,
+        "h": 32,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "grey"
+        ],
+        "scale": 0.33
+      },
       "props/house_small": {
         "file": "props/house_small.png",
         "w": 192,
@@ -1482,6 +1481,111 @@
         },
         "scale": 1.91
       },
+      "props/oak_stump": {
+        "file": "props/oak_stump.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:7"
+        },
+        "scale": 0.39
+      },
+      "props/oak_stump_b": {
+        "file": "props/oak_stump_b.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:8"
+        },
+        "scale": 0.49
+      },
+      "props/oak_stump_c": {
+        "file": "props/oak_stump_c.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:9"
+        },
+        "scale": 0.48
+      },
+      "props/oak_stump_d": {
+        "file": "props/oak_stump_d.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:10"
+        },
+        "scale": 0.49
+      },
+      "props/oak_stump_e": {
+        "file": "props/oak_stump_e.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:11"
+        },
+        "scale": 0.49
+      },
+      "props/oak_stump_f": {
+        "file": "props/oak_stump_f.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:12"
+        },
+        "scale": 0.46
+      },
+      "props/oak_stump_g": {
+        "file": "props/oak_stump_g.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:13"
+        },
+        "scale": 0.43
+      },
       "props/stump": {
         "file": "props/stump.png",
         "w": 32,
@@ -1513,6 +1617,102 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:183"
         },
         "scale": 1.73
+      },
+      "props/tree_oak_b": {
+        "file": "props/tree_oak_b.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:1"
+        },
+        "scale": 1.66
+      },
+      "props/tree_oak_c": {
+        "file": "props/tree_oak_c.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:2"
+        },
+        "scale": 1.64
+      },
+      "props/tree_oak_d": {
+        "file": "props/tree_oak_d.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:3"
+        },
+        "scale": 1.66
+      },
+      "props/tree_oak_e": {
+        "file": "props/tree_oak_e.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:4"
+        },
+        "scale": 1.66
+      },
+      "props/tree_oak_f": {
+        "file": "props/tree_oak_f.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:5"
+        },
+        "scale": 1.63
+      },
+      "props/tree_oak_g": {
+        "file": "props/tree_oak_g.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "moss",
+          "green",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/oak-root-kinds.json",
+          "manifest": "tools/kit-gen/oak-root-kinds.manifest.jsonl:6"
+        },
+        "scale": 1.6
       },
       "props/tree_oak": {
         "file": "props/tree_oak.png",
@@ -11114,7 +11314,7 @@
           "frame_ms": 90,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -11122,7 +11322,7 @@
             97
           ]
         },
-        "scale": 0.18
+        "scale": 0.16
       },
       "creatures/crow_idle_left": {
         "file": "creatures/crow_idle_left.png",
@@ -11143,7 +11343,7 @@
           "frame_ms": 150,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -11347,7 +11547,7 @@
           "frame_ms": 150,
           "lead": 2,
           "anchor": [
-            66,
+            65,
             110
           ],
           "fit_permille": 470,
@@ -12898,7 +13098,7 @@
           "lead": 2,
           "anchor": [
             66,
-            110
+            109
           ],
           "fit_permille": 470,
           "head": [
@@ -13106,20 +13306,6 @@
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:34"
-        }
-      },
-      "items/fine-basket": {
-        "file": "items/fine-basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "linen",
-          "wood"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:35"
         }
       },
       "items/bellberry-broth": {
@@ -13398,7 +13584,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.99
+        "scale": 1.43
       },
       "chars/pell_idle_left": {
         "file": "chars/pell_idle_left.png",
@@ -13415,7 +13601,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 1
+        "scale": 1.45
       },
       "chars/pell_idle_back": {
         "file": "chars/pell_idle_back.png",
@@ -13432,7 +13618,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.97
+        "scale": 1.43
       },
       "chars/pell_walk_left": {
         "file": "chars/pell_walk_left.png",

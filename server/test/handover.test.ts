@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import type { IncomingMessage, Server } from 'node:http';
 
-import { LEGACY_STARTERS, OPENING_LOG_MAX, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, widenSeed } from '@game/kernel';
+import { LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
 
 import {
   OPENING_PAY_MAX_MG,
@@ -253,6 +253,40 @@ describe('the opening handover (NEXT 18 d)', () => {
     }
     const state = phonePlays(log);
     expectFresh(takeOpening(bundle, { ...upload, log, state }, SECRET_SEED, NOW), /walks further than the time allows/);
+  });
+
+  test('a hop over water with no walk credit left is kept from the kernel that charged none, and refused from one that does', async () => {
+    const { upload } = await captured();
+    const start = upload.log[0]!;
+    const woke = step(bundle, newState(bundle, PHONE_SEED), start.a, start.tick);
+    if (!woke.ok) throw new Error(woke.error);
+    const [x, y] = woke.state.player.at;
+    // the wake's own row, laid out for the test: open ground, one tile of water, the far bank
+    const { ground, legend } = bundle.map;
+    const water = Object.keys(legend).find((k) => legend[k]!.tag === 'water')!;
+    const row = ground[y]!;
+    const grass = row[x]!;
+    const dir = [1, -1].find((d) => [1, 2].every((n) => makeWalkable(bundle)(x + d * n, y, { restored: [], camp: [] })) && makeWalkable(bundle)(x - d, y, { restored: [], camp: [] }))!;
+    expect(dir, 'the wake has open ground on both sides').toBeDefined();
+    const cells = [...row];
+    cells[x + dir] = water;
+    cells[x + 2 * dir] = grass;
+    const world: Bundle = { ...bundle, map: { ...bundle.map, ground: ground.map((r, i) => (i === y ? cells.join('') : r)) } };
+    // two steps spend what a character starts with, and the hop follows at once
+    const log: OpeningUpload['log'] = [start, { a: { t: 'move', at: [x - dir, y] }, tick: start.tick + 5 }, { a: { t: 'move', at: [x, y] }, tick: start.tick + 10 }, { a: { t: 'jump', at: [x + 2 * dir, y] }, tick: start.tick + 15 }];
+    let state = newState(world, PHONE_SEED);
+    for (const { a, tick } of log) {
+      const r = step(world, state, a, tick);
+      if (!r.ok) throw new Error(r.error);
+      state = r.state;
+    }
+    const from = (kernel: string): OpeningUpload => ({ ...upload, log, state: serialize({ ...state, kernel }) });
+    expect(kept(takeOpening(world, from('0.53.0'), SECRET_SEED, NOW)).record.state.player.at).toEqual([x + 2 * dir, y]);
+    expectFresh(takeOpening(world, from(state.kernel), SECRET_SEED, NOW), /walks further than the time allows/);
+    // a flight over open ground on the slant is of today's kernel alone: an old kernel's name does not make it free
+    const slant = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([dx, dy]): Tile => [x + dx, y + dy]).find((to) => flightRule(bundle, () => true)([x, y], to).ok)!;
+    const flown = { ...from('0.53.0'), log: [...log.slice(0, 3), { a: { t: 'jump' as const, at: slant }, tick: start.tick + 15 }] };
+    expectFresh(takeOpening(bundle, flown, SECRET_SEED, NOW), /walks further than the time allows/);
   });
 
   test('a second start, time run backwards, or a log that does not open with a start is refused', async () => {

@@ -37,6 +37,7 @@ import { emissiveFileOf } from './kit/emissive';
 import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
+import { largeStoneProblems } from './stone-place';
 
 export interface Assembled {
   bundle: Bundle | undefined;
@@ -160,6 +161,10 @@ export function flattenParams(p: ParamsBody): Params {
     attr_bonus_max: [...p.attr_bonus_max],
     attr_bonus_step: p.attr_bonus_step.value,
     drift_budget_permille: p.drift_budget_permille.value,
+    find_chance_max_bp: p.find_chance_max_bp?.value ?? 1000,
+    first_find_acts: p.first_find_acts?.value ?? 150,
+    tool_speed_permille: [...(p.tool_speed_permille ?? [0, 300, 500])],
+    helper_speed_permille: [...(p.helper_speed_permille ?? [150, 300, 500])],
     hp_cap: p.hp_cap.value,
     day_length_ms: p.day_length_ms.value,
     walk_step_ms: p.walk_step_ms.value,
@@ -214,7 +219,6 @@ export function flattenParams(p: ParamsBody): Params {
       noise_run: p.gait.noise_run.value,
     },
     jump: {
-      first_minute_ms: p.jump.first_minute_ms.value,
       up_levels: p.jump.up_levels.value,
       breath_cost: p.jump.breath_cost.value,
       breath_refill_per_s: p.jump.breath_refill_per_s.value,
@@ -305,6 +309,7 @@ export function flattenParams(p: ParamsBody): Params {
       bolt_max_tiles: p.wild.bolt_max_tiles.value,
       throw_ms: p.wild.throw_ms.value,
       strike_noise: p.wild.strike_noise.value,
+      work_noise: p.wild.work_noise.value,
       fire_keep_day: p.wild.fire_keep_day.value,
       fire_keep_night: p.wild.fire_keep_night.value,
       town_keep_day: p.wild.town_keep_day.value,
@@ -398,11 +403,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (d.creator !== handle) err(f, 'creator', `files under content/extensions/${handle}/ must have creator "${handle}"`);
       if ((CORE_ONLY_TYPES as readonly string[]).includes(d.type)) err(f, 'type', `"${d.type}" files are part of the core and cannot be extensions`);
     } else if (top === 'kit') {
-      if (d.type !== 'kit') err(f, 'type', 'content/kit holds kit files only');
+      if (d.type !== 'kit' && d.type !== 'sounds') err(f, 'type', 'content/kit holds kit and sounds files only');
+      if (d.type === 'sounds' && d.creator !== f.rel.split('/')[1]) err(f, 'creator', `the sounds file under content/kit/${f.rel.split('/')[1]}/ must have creator "${f.rel.split('/')[1]}"`);
     } else {
       err(f, '', 'content files go under content/core, content/extensions/<your handle>/ or content/kit');
     }
     if (d.type === 'kit' && top !== 'kit') err(f, 'type', 'kit files go under content/kit/<creator>/');
+    if (d.type === 'sounds' && top !== 'kit') err(f, 'type', 'sounds files go under content/kit/<creator>/');
     if (!d.id.startsWith(`${d.creator}/`)) err(f, 'id', `ids start with your creator handle: "${d.creator}/..."`);
     if (origin[d.id]) err(f, 'id', `"${d.id}" is already used by ${origin[d.id]}`);
     origin[d.id] = file;
@@ -417,7 +424,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (classes[c.id]) err(f, `classes.${i}.id`, `class "${c.id}" is already defined in ${classes[c.id]!.file}`);
       classes[c.id] = { ...c, creator: d.creator, file };
     }
-    if (d.type !== 'creator') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
+    if (d.type !== 'creator' && d.type !== 'sounds') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
 
     // a treasure file is a dig spot or a searchable, never both and never neither
     if (d.type === 'treasure' && (d.dig === undefined) === (d.search === undefined)) {
@@ -447,6 +454,8 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       for (const p of chunkProblems((d as unknown as ChunkFile).chunk)) err(f, p.where, p.message);
     } else if (d.type === 'story') {
       // a story is the generator's input (tools/src/gen); the chunks it writes are the content, the story itself is not in the bundle
+    } else if (d.type === 'sounds') {
+      // what each drawn kind sounds like is read by `pnpm check` alone (tools/src/sound); the game does not load it
     } else if (d.type === 'kit') {
       kitFiles[d.id] = toRepoPath(f.abs);
       kits[d.id] = {
@@ -781,6 +790,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   }
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
+    if (res.find) item(id, 'node.find.item', res.find.item);
     sprite(id, 'node.sprite', res.sprite);
     res.sprite_more?.forEach((d, i) => {
       const where = `node.sprite_more.${i}`;
@@ -797,6 +807,12 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
+    if (res.sprite_hours) {
+      sprite(id, 'node.sprite_hours', res.sprite_hours);
+      if (!res.hours) err(id, 'node.sprite_hours', 'a sheet that opens with the hour needs "hours": without them the node is always open');
+      const sheet = b.sprites[res.sprite_hours];
+      if (sheet && (sheet.frames ?? 1) < 2) err(id, 'node.sprite_hours', `"${res.sprite_hours}" has one frame: the sheet holds the closed one first and the open one last`);
+    }
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
     if (res.sprite_empty_more) {
       const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
@@ -1021,7 +1037,17 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     ...Object.values(b.expeditions).flatMap((x) => x.reward.opens ?? []),
   ]);
   for (const [id, r] of Object.entries(b.restores)) {
-    if (r.inputs.length === 0 && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.inputs.length === 0 && !r.work && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.work) {
+      if (r.inputs.length > 0) err(id, 'restore.work', 'a place opened by work asks for nothing: take out its inputs, or the work');
+      const slot = b.map.slots.find((s) => s.id === r.place.slot);
+      const seen = new Set<string>();
+      r.work.stages.forEach((st, i) => {
+        if (seen.has(st.id)) err(id, `restore.work.stages.${i}.id`, `"${st.id}" is named twice`);
+        seen.add(st.id);
+        if (slot && (st.x + st.w > slot.w || st.y + st.h > slot.h)) err(id, `restore.work.stages.${i}`, `"${st.id}" lies outside the slot "${slot.id}" (${slot.w} by ${slot.h} tiles)`);
+      });
+    }
     r.inputs.forEach((s, i) => item(id, `restore.inputs.${i}.item`, s.item));
     sprite(id, 'restore.before', r.before);
     sprite(id, 'restore.after', r.after);
@@ -1110,8 +1136,20 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
     if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
   });
+  const movedPeople = new Set<string>();
+  (m.moved_people ?? []).forEach((r, i) => {
+    const where = `map.moved_people.${i}`;
+    const npc = b.npcs[r.npc];
+    const now = npcTile(b, r.npc);
+    movedThing(where, movedPeople, `character "${r.npc}"`, now && { x: now[0], y: now[1] }, r);
+    if (!r.door) return;
+    if (!npc?.home) err(`${where}.door`, `"${r.npc}" has no home, so no door of it moved`);
+    else if (npc.home.door[0] === r.door[0] && npc.home.door[1] === r.door[1]) err(`${where}.door`, `the door still stands on ${r.door[0]},${r.door[1]}: a row names a tile it has left`);
+    if (r.door[0] >= m.width || r.door[1] >= m.height) err(`${where}.door`, 'lies past the edge of the map');
+  });
   const movedStones = new Set<string>();
   (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
+  for (const p of largeStoneProblems(b)) issues.push({ file, where: p.where, message: p.message, level: 'warning' });
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {

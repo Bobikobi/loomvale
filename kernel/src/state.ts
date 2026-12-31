@@ -10,7 +10,8 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.63.0';
+/** Handheld torches can be lit and thrown, and burn where they land (DECISIONS.md, 2026-12-22). */
+export const KERNEL_VERSION = '0.74.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -30,6 +31,21 @@ export const FLAME_TOUCH_KERNEL = '0.54.0';
 
 /** The first kernel whose weather is the world's, one sky for every player (sky.ts): before it each player's own key drew it, so a reed picked in the rain replays differently (a replay break). */
 export const ONE_SKY_KERNEL = '0.61.0';
+
+/** The first kernel where a find put down and picked up again is still at stake on the walk (G33): a fall after it takes what an older log kept (a replay break). */
+export const FIND_DOWN_KERNEL = '0.63.0';
+
+/** The first kernel where a den predator's hunt ends a step out of its reach: an older log was bitten from wherever the walk went (a replay break). */
+export const DEN_HUNT_KERNEL = '0.64.0';
+
+/** The first kernel whose world has no basket: an older log picks one up off the west bank or buys one, and neither step plays today (a replay break). */
+export const NO_BASKET_KERNEL = '0.67.0';
+
+/** The first kernel where a place can be opened by the player's own work (`restore.work`): an older log walks through the broken arch that opened by itself, and that step does not play today (a replay break). */
+export const WORKED_WAY_KERNEL = '0.70.0';
+
+/** The first kernel where a tool of grade 2 or 3 works faster than 150 permille a grade: a dig or a gather with one ends earlier than an older log says, and its spot is back earlier (a replay break). */
+export const TOOL_SPEED_KERNEL = '0.72.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -119,6 +135,12 @@ export interface Outing {
   /** places first found on this outing and not yet counted (G63): they join `Player.explored` when it ends safe, and a fall drops them */
   found?: string[];
   /** finds that come once, taken on this outing and still in the bag: a fall lays them in the pack, and from there they go back to their spot */
+  once?: OnceFind[];
+}
+
+/** What of one pile the world gave and nobody has brought home yet: how many of each item, and the ones that come once. No more than the pile holds. */
+export interface GroundFinds {
+  items: Record<string, number>;
   once?: OnceFind[];
 }
 
@@ -213,10 +235,18 @@ export interface OwnFire extends FireState {
   log: number;
 }
 
+/** Logs laid by hand on a tile, the last one laid at the end (DECISIONS.md, 2026-12-30). It is no fire: it keeps nothing safe and nothing burns. */
+export interface LogPile {
+  at: [number, number];
+  logs: string[];
+  /** how many of them were found on a walk that has not come home (G33) */
+  finds?: number;
+}
+
 /** What the id of a lying torch's fire starts with. No prop id has this shape: an id has a slash before any other mark. */
 const TORCH_FIRE = 'torch@';
 
-/** The id of the fire of a torch thrown at `lit` that lies on `at`: two torches leave the hand at two ticks, so it names one. */
+/** The id of a thrown torch uses its rest tile relative to the ground origin, so a whole-map move keeps the id during replay. */
 export function torchFireId(at: readonly [number, number], lit: number): string {
   return `${TORCH_FIRE}${at[0]},${at[1]}@${lit}`;
 }
@@ -292,6 +322,8 @@ export interface Player {
   /** places found and brought home, sorted (G63): the exploration board counts these. Absent until the first */
   explored?: string[];
   restored: string[];
+  /** what is gone of a place opened by work and still shut, by restore id: how many things went from the first end of its list and how many from the last (kernel 0.70). Absent until the first */
+  quarried?: Record<string, [number, number]>;
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;
@@ -305,6 +337,11 @@ export interface Player {
   looks: Partial<Record<WearSlot, string>>;
   /** crafts tried per recipe: the draw counter of the craft chance (rule R4) */
   tries: Record<string, number>;
+  /**
+   * Units taken without a side find while the character waits for the first one, or `FIRST_FIND_DONE` once it came
+   * (kernel 0.69, finds.ts). Absent until a node that holds a find is worked, so an older save starts at none.
+   */
+  dry?: number;
   /** the town square the player was last in: where a fall wakes them. '' before the first town. */
   town: string;
   /** null while the player stands somewhere safe; else the account of this walk out (G33) */
@@ -327,6 +364,8 @@ export interface Player {
   ground?: Record<string, Record<string, number>>;
   /** uses already taken from a tool that lies on the ground, by tile and item: a tool put down worn is picked up worn. Absent until the first */
   groundWear?: Record<string, Record<string, number>>;
+  /** what of a pile is a find not brought home, by tile (`groundKey`): picked up on a walk it is at stake again (G33). Absent until the first */
+  groundFinds?: Record<string, GroundFinds>;
   /** animals taken and not yet dressed, oldest first; absent in a save from before the hunt */
   carcasses?: Carcass[];
   /** how many animals have fallen in this game: the next carcass takes the number after */
@@ -347,9 +386,11 @@ export interface Player {
   huntStock?: { bag: HuntStock; ground: Record<string, HuntStock> };
   /** the fire the player kindled outside the town, if any; one stands at a time (null in saves from before kernel 0.12) */
   own: OwnFire | null;
-  /** the torch burning in the hand, by item id (kernel 0.63): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
+  /** the logs laid for a fire and not lit yet (kernel 0.73); one pile at a time, absent with none */
+  pile?: LogPile;
+  /** the torch burning in the hand, by item id (kernel 0.74): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
   torchLit?: string;
-  /** the thrown torches still burning, oldest first (kernel 0.63); absent with none */
+  /** the thrown torches still burning, oldest first (kernel 0.74); absent with none */
   torches?: LyingTorch[];
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
   expeditions: Record<string, ExpeditionState>;
@@ -433,7 +474,7 @@ export interface State {
   content: string;
   /** the world's secret key (rule R4): every draw is keyed by it. Never on a screen or in a reply (`PublicState`) */
   seed: Seed;
-  /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` shifts a state of an earlier frame */
+  /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` carries a state through every later frame */
   frame?: number;
   tick: number;
   /** the number the world's sky has on this player's day 0 (sky.ts); absent reads 0, and below 0 on a day from before the world had one sky */

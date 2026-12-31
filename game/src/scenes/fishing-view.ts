@@ -5,7 +5,7 @@
  */
 import Phaser from 'phaser';
 import { type CreatureSprites, creatureClipFor, creatureFrame } from '../clips';
-import { FISH_REEL_MS, type FishPhase, type Pt, type Silhouette, fishPose, floatAt, linePoints, sagAt, silhouettes } from '../fishing';
+import { FISH_REEL_MS, type FishPhase, type FishScare, type Pt, type Silhouette, fishPose, floatAt, linePoints, sagAt, silhouettes } from '../fishing';
 import { kitSprite, retex } from '../kitart';
 
 /** The creature that swims under a spot (its sheets are the kit's, seen from above). */
@@ -33,6 +33,7 @@ export class FishingView {
   private readonly fish: Phaser.GameObjects.Sprite[] = [];
   private readonly over: Phaser.GameObjects.Graphics;
   private cast: Cast | null = null;
+  private scared?: Map<string, FishScare>;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -45,16 +46,30 @@ export class FishingView {
     this.over = scene.add.graphics().setDepth(depths.over);
   }
 
-  /** The cast moved on: a new stage starts its own clock; the same stage asked again changes nothing. */
-  phase(node: string, phase: FishPhase, now: number): void {
-    if (this.cast?.node === node && this.cast.phase === phase) return;
+  /** The cast moved on: a new stage starts its own clock; the same stage asked again changes nothing. True when the float comes down on the water with it. */
+  phase(node: string, phase: FishPhase, now: number): boolean {
+    if (this.cast?.node === node && this.cast.phase === phase) return false;
     const ring = this.cast?.phase === 'cast' && phase === 'wait';
     this.cast = { node, phase, since: now, ringAt: ring ? now : (this.cast?.ringAt ?? -1e9) };
+    return ring;
   }
 
   /** Whether a cast is on now. */
   get casting(): boolean {
     return this.cast !== null;
+  }
+
+  /** A school that's already moving away finishes its swim without a break in the path. */
+  startle(id: string, scare: FishScare): void {
+    const scared = this.scared ??= new Map();
+    const active = scared.get(id);
+    if (active && scare.at < active.until) return;
+    scared.set(id, scare);
+    this.scene.time.delayedCall(scare.until - scare.at, () => {
+      if (scared.get(id) !== scare) return;
+      scared.delete(id);
+      if (scared.size === 0) this.scared = undefined;
+    });
   }
 
   /**
@@ -80,7 +95,7 @@ export class FishingView {
     let used = 0;
     spots.forEach((spot, n) => {
       const hooked = live && spot.id === live.node && live.phase === 'reel' ? float : undefined;
-      for (const f of silhouettes(now, spot.at, 2, n + spot.id.length, hooked)) this.swim(used++, f, now);
+      for (const f of silhouettes(now, spot.at, 2, n + spot.id.length, hooked, this.scared?.get(spot.id))) this.swim(used++, f, now);
     });
     for (let i = used; i < this.fish.length; i += 1) this.fish[i]!.setVisible(false);
 

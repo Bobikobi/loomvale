@@ -1,6 +1,6 @@
 /**
  * The town's campfire leaves the map (owner's ruling, 20.12.2026: a campfire stands outside the town). The unlit ring of stones
- * `core/elder-hearth` (tile 13,3, placed in #120) is gone from content/core/map.json. This file answers what a game that already
+ * `core/elder-hearth` (tile 13,8, placed in #120 as 13,3) is gone from content/core/map.json. This file answers what a game that already
  * lit or fed it meets on the content without it, as a guest's opening log, a stored state and a quest in progress:
  *
  *  - a stored state is adapted: the bag, the quests and the character stay, and the fire's old row in `player.fires` is a ledger
@@ -15,7 +15,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { adaptState, newState, serialize, step, widenSeed, type Bundle, type OpeningUpload } from '@game/kernel';
+import { NO_FIRE, adaptState, newState, noPileAt, serialize, step, widenSeed, type Bundle, type OpeningUpload } from '@game/kernel';
 
 import { proveAccount, replayAccount, replayOpening, takeOpening, type AccountBooks, type LoggedAction } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -31,7 +31,7 @@ let old: Bundle;
 beforeAll(() => {
   now = loadBundle();
   old = structuredClone(now);
-  const ring: Bundle['map']['props'][number] = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 };
+  const ring: Bundle['map']['props'][number] = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 8 };
   old.map.props.push(ring);
   delete old.map.retired_fires;
   old.tag = `${now.tag}+ring`;
@@ -54,7 +54,7 @@ describe('the ring is out of the new content', () => {
     expect(now.map.props.some((p) => p.id === RING)).toBe(false);
     // the one fire on the map now is the town's basket (#1602), under its own id; no ring came back
     expect(now.map.props.filter((p) => p.fire === true).map((p) => p.id)).toEqual(['core/town-fire']);
-    expect(now.map.retired_fires).toEqual([{ id: RING, x: 13, y: 3, last_content: '0.1.22' }]);
+    expect(now.map.retired_fires).toEqual([{ id: RING, x: 13, y: 8, last_content: '0.1.22' }]);
     // a retired id is never given to a prop again (the town fire planned in #1602 gets a new id)
     for (const r of now.map.retired_fires ?? []) expect(now.map.props.some((p) => p.id === r.id)).toBe(false);
   });
@@ -241,7 +241,64 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     expect(played.state.player.bag).toEqual(phone.state.player.bag);
   });
 
-  test('fire props are read by kindle and by the readers of fires.ts only (`mapFire`, which feeding and lighting a torch share, and `flameAt`): a new reader of `fire === true` must come through the retired list too', () => {
+  test('a log laid beside the ring is refused as before: its yard is the town, with the ring and without it', async () => {
+    const phone = await fedTheRing();
+    const adapted = adaptState(now, phone.state)!;
+    const at = adapted.player.at;
+    const yard = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [13 + dx, 8 + dy] as [number, number])).filter((t) => t[0] !== at[0] || t[1] !== at[1]);
+    for (const tile of yard) {
+      const why = noPileAt(now, adapted, tile, at);
+      expect(why, `${tile}`).toBeDefined();
+      if (tile[0] !== 13 || tile[1] !== 8) expect(why).toBe(noPileAt(old, phone.state, tile, at));
+    }
+    const beside = yard.find((t) => Math.max(Math.abs(t[0] - at[0]), Math.abs(t[1] - at[1])) === 1 && noPileAt(now, adapted, t, at) === 'town')!;
+    const laid = step(now, adapted, { t: 'lay', item: 'core/log', tile: beside, at }, Math.max(adapted.tick, adapted.player.busyUntil));
+    expect(laid).toEqual({ ok: false, error: NO_FIRE.town });
+  });
+
+  test('the same ring on wild ground: logs laid beside it are kept by the save, light on the new content, and the log replays', async () => {
+    const start = async (content: Bundle): Promise<LocalPhone> => {
+      const phone = new LocalPhone(content, SEED);
+      await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
+      const [oak] = Object.entries(content.instances).filter(([, i]) => i.source === 'core/oak-trees').sort(([a], [b]) => a.localeCompare(b))[0]!;
+      while ((phone.state.player.bag['core/log'] ?? 0) < 3) await phone.gather(oak);
+      return phone;
+    };
+    // where the oak is worked from, and two free tiles there that touch each other: one for the ring, one for the logs
+    const scout = await start(now);
+    const at = scout.state.player.at;
+    const free = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [at[0] + dx, at[1] + dy] as [number, number])).filter((t) => noPileAt(now, scout.state, t, at) === undefined);
+    const [ring, beside] = free.flatMap((a) => free.map((b) => [a, b] as const)).find(([a, b]) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1)!;
+    const wildOld = structuredClone(old);
+    Object.assign(wildOld.map.props.find((p) => p.id === RING)!, { x: ring[0], y: ring[1] });
+    const wildNow = structuredClone(now);
+    wildNow.map.retired_fires = [{ id: RING, x: ring[0], y: ring[1], last_content: '0.1.22' }];
+
+    const phone = await start(wildOld);
+    expect(phone.state.player.at).toEqual(at);
+    await phone.act({ t: 'feed', fire: RING, item: 'core/log', at });
+    // the ring's own tile is refused while it stands (its stones are solid), so no log ever holds a lay on it; without the ring it is plain ground
+    expect(noPileAt(wildOld, phone.state, ring, at)).toBe('solid');
+    expect(noPileAt(wildNow, phone.state, ring, at)).toBeUndefined();
+    await phone.act({ t: 'lay', item: 'core/log', tile: beside, at });
+    await phone.act({ t: 'lay', item: 'core/log', tile: beside, at });
+    const pile = phone.state.player.pile;
+    expect(pile).toMatchObject({ at: beside, logs: ['core/log', 'core/log'] });
+
+    const adapted = adaptState(wildNow, phone.state)!;
+    // both logs, where they lay; new content ends the walk, so none of them is a find at stake any more (G33)
+    expect(adapted.player.outing).toBeNull();
+    expect(adapted.player.pile).toEqual({ at: beside, logs: ['core/log', 'core/log'] });
+    const lit = step(wildNow, adapted, { t: 'light', at }, Math.max(adapted.tick, adapted.player.busyUntil));
+    expect(lit.ok ? lit.state.player.own?.at : lit.error).toEqual(beside);
+
+    const played = replayOpening(wildNow, phone.upload());
+    expect(typeof played === 'string' ? played : played.state.player.pile).toEqual(pile);
+    expect(typeof played !== 'string' && played.state.player.bag).toEqual(phone.state.player.bag);
+    expect(typeof played !== 'string' && played.state.player.fires[RING]).toEqual(phone.state.player.fires[RING]);
+  });
+
+  test('feeding and lighting a torch share the replay lookup, and the ground rule reads only standing fires', () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -252,9 +309,12 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     };
     walk(new URL('../../kernel/src', import.meta.url).pathname);
     const readers = files.filter((f) => /\.fire\s*===\s*true|\bp\.fire\b|prop\.fire\b/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
-    // fires.ts: `mapFire` reads the retired list for a logged action; flame contact (G32) reads the map's live fire props, and a retired fire is no longer a prop, so it hurts nothing
-    expect([...readers].sort()).toEqual(['fires.ts', 'step.ts']);
-    const hits = readFileSync(files.find((f) => f.endsWith('/step.ts'))!, 'utf8').split('\n').filter((l) => /\bfire === true/.test(l));
-    expect(hits).toHaveLength(1);
+    expect([...readers].sort()).toEqual(['fires.ts']);
+    const fires = readFileSync(files.find((f) => f.endsWith('/fires.ts'))!, 'utf8');
+    expect(fires).toMatch(/bundle\.map\.retired_fires\?\.find/);
+    const lookupCallers = files.filter((f) => /\bmapFire\((?:b|bundle), /.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
+    expect(lookupCallers.sort()).toEqual(['step.ts', 'torches.ts']);
+    const callers = files.filter((f) => /\bfireStandsOn\(bundle, \w+\)/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
+    expect(callers).toEqual(['own-fire.ts']);
   });
 });

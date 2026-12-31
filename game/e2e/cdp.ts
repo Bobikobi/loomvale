@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dateScript } from './fixed-date';
+import { LIVE_PAGE } from './live-page';
 
 const CHROME_NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 
@@ -160,7 +161,8 @@ export class Browser {
     readonly port: number,
   ) {}
 
-  static async launch(): Promise<Browser> {
+  /** `extra`: flags of one script's own, like a browser with WebGL off. */
+  static async launch(extra: readonly string[] = []): Promise<Browser> {
     const draw = drawFlags(process.env);
     const profile = mkdtempSync(join(tmpdir(), 'loomvale-e2e-'));
     const args = [
@@ -173,6 +175,7 @@ export class Browser {
       // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
       '--enable-precise-memory-info',
       ...draw,
+      ...extra,
       // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
       ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',
@@ -207,6 +210,7 @@ export class Browser {
     const id = target.id ?? target.webSocketDebuggerUrl.split('/').pop();
     const page = await Page.connect(target.webSocketDebuggerUrl, id ? `http://127.0.0.1:${this.port}/json/close/${id}` : undefined);
     await page.init(viewport);
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: LIVE_PAGE });
     return page;
   }
 

@@ -1,14 +1,17 @@
 /**
- * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What sounds outside comes
- * through the walls (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
+ * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What happens outside comes
+ * through the walls, what lies there steadily does not (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
  */
-import type { SpriteInfo } from '@game/kernel';
+import type { Gait, SpriteInfo } from '@game/kernel';
 import { sound } from './audio';
-import { falloff, panFor } from './audio/spatial';
+import { sideOf } from './audio/distance';
+import { falloff } from './audio/spatial';
 import { footfallsBetween } from './audio/steps';
+import type { Playing } from './audio/takes';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
-import { type RoomSheet, houseLights } from './house-room';
+import { FireCracks, HEARTH_AIR } from './fire-cracks';
+import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
 
@@ -38,10 +41,11 @@ const CLOTHS: ReadonlySet<string> = new Set(['woven_floor_mat', 'runner']);
 /** The room's fire as heard from (x, y); undefined where the room has none with a voice. */
 export function hearthHeard(d: RoomSheet, x: number, y: number): { level: number; pan: number; cutoff?: number } | undefined {
   const voice = FIRE_VOICE[d.fire.on];
-  const fire = houseLights(d)[0];
+  const fire = flameLights(d)[0];
   if (!voice || !fire) return undefined;
-  const near = falloff(Math.hypot(fire.x - x, fire.y - y), ...HEARTH_RANGE);
-  return { level: voice.far + (voice.near - voice.far) * near, pan: panFor(fire.x - x, HEARTH_RANGE[1]), cutoff: voice.cutoff };
+  const far = Math.hypot(fire.x - x, fire.y - y);
+  const near = falloff(far, ...HEARTH_RANGE);
+  return { level: voice.far + (voice.near - voice.far) * near, pan: sideOf(fire.x - x, far, HEARTH_RANGE[0]), cutoff: voice.cutoff };
 }
 
 /** Where the cloths of a painted room lie on its floor. */
@@ -64,27 +68,96 @@ export function stepLevel(cloths: readonly Rect[], x: number, y: number): number
  * The art px the body walks in one cycle of the walk it shows, two contacts: the shown clip's own (`step`: what a distance counts for on it, room-native.ts), else the stride sheet's
  * (`stride`), else a tile a leg, as an older sheet is drawn.
  */
-export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: string, facing: Dir, shown: string, step: number, stride?: number): number {
-  const clip = gaitPose(sprites as ClipSprites, 'walk', race, facing, 0);
+export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: string, facing: Dir, shown: string, step: number, stride?: number, gait: Gait = 'walk'): number {
+  const clip = gaitPose(sprites as ClipSprites, gait, race, facing, 0);
   if (clip?.key === shown && clip.poseTravel && step > 0) return (clip.poseTravel * clip.frames) / step;
   return stride ?? 2 * ART_PX;
 }
 
-/** How often the fire's level follows the player, ms. */
+/** Who sleeps in a room, and is heard only close by: the cat on the counter (its id in the room's sheet). */
+const CAT = 'sleeping_cat';
+/**
+ * One stretch of its purr, ms; it purrs so many of them, then lies still so long, ms. The recording is a loop of two stretches, a take each: two takes always go in turn, and each fades in
+ * over the end of the one before it, so the purr runs on without a seam.
+ */
+export const PURR = { stretch: 2_050, stretches: [10, 30], still: [30_000, 120_000] } as const;
+
+/** Where the cat of a room lies, in room units; undefined in a room with none. */
+export function catAt(d: RoomSheet): { x: number; y: number } | undefined {
+  const cat = d.objects.find((o) => o.id === CAT);
+  return cat && { x: (cat.at[0] + cat.frame[2] / 2 - d.inside[0]) / d.px, y: (cat.at[1] + cat.frame[3] / 2 - d.inside[1]) / d.px };
+}
+
+/** When the cat purrs: a while, stretch by stretch, then still for a longer one, each at random. Every stretch is heard from where the player stands then. */
+export class Purr {
+  private left = 0;
+  private next: number | undefined;
+
+  constructor(private readonly draw: () => number = Math.random) {}
+
+  /** Whether a stretch begins at `time`. */
+  due(time: number): boolean {
+    const within = ([least, most]: readonly [number, number]) => least + this.draw() * (most - least);
+    // the look behind the fade is at 0 and is not counted; she may come in while it purrs or while it is still
+    if (this.next === undefined) this.next = time + this.draw() * PURR.still[0];
+    if (time < this.next) return false;
+    if (this.left <= 0) this.left = Math.round(within(PURR.stretches));
+    this.left -= 1;
+    // from when it was due, not from the look that saw it: the looks' own beat would open the seams
+    this.next = this.left > 0 && time - this.next < PURR.stretch ? this.next + PURR.stretch : time + (this.left > 0 ? PURR.stretch : within(PURR.still));
+    return true;
+  }
+}
+
+/** How often the room listens for the cat, ms. */
 const BEAT_MS = 100;
+const FIRE_LOOK_MS = 50;
 
 /** The ear of one visit to a room. */
 export class RoomSound {
   private next = 0;
+  private nextFire = 0;
+  private readonly purr = new Purr();
+  /** the stretches of the purr under way: one may still fade out as the next begins */
+  private purring: Playing[] = [];
+  private readonly cat: { x: number; y: number } | undefined;
+  private readonly fire?: { x: number; y: number; cracks: FireCracks };
 
-  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {}
+  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[],
+    private readonly sparks?: (x: number, y: number, count: number) => boolean) {
+    if (sheet && FIRE_VOICE[sheet.fire.on] && sparks) {
+      const [x, y] = sheet.fire.at;
+      const [, , w, h] = sheet.fire.frames[0]!;
+      this.fire = {
+        x: (x + w / 2 - sheet.inside[0]) / sheet.px,
+        y: (y + h * 0.8 - sheet.inside[1]) / sheet.px,
+        cracks: new FireCracks(x + y),
+      };
+    }
+    this.cat = sheet && catAt(sheet);
+    if (this.cat) sound.voicesNear('purr');
+  }
 
-  /** The fire, from where the player stands. */
+  /** The fire and the cat, from where the player stands. */
   listen(time: number, x: number, y: number): void {
-    if (!this.sheet || time < this.next) return;
+    if (!this.sheet) return;
+    if (time >= this.nextFire) {
+      this.nextFire = time + FIRE_LOOK_MS;
+      const heard = hearthHeard(this.sheet, x, y);
+      if (heard) sound.hearth(heard.level, heard.pan, heard.cutoff);
+    }
+    if (this.fire && !globalThis.document?.hidden) {
+      const { x, y, cracks } = this.fire;
+      const event = cracks.step(time, HEARTH_AIR);
+      if (event && (!event.sparks || this.sparks?.(x, y, event.sparks))) sound.fireCrack('hearth', event);
+    }
+    if (time < this.next) return;
     this.next = time + BEAT_MS;
-    const fire = hearthHeard(this.sheet, x, y);
-    if (fire) sound.hearth(fire.level, fire.pan, fire.cutoff);
+    if (this.cat && time > 0 && this.purr.due(time)) {
+      const dx = (this.cat.x - x) / T;
+      const stretch = sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });
+      if (stretch) this.purring = [...this.purring.slice(-1), stretch];
+    }
   }
 
   /** The steps of one frame: a contact each time the walk's own cycle sets a foot down between the two distances walked. */
@@ -95,8 +168,10 @@ export class RoomSound {
     sound.boards(feet.map((at) => ({ contact: Math.round(at / (cycle / 2)), level })), { id: 'player', race });
   }
 
-  /** The visit is over: its fire goes quiet. */
+  /** The visit is over: nothing of the room is heard on the street, neither its fire nor its cat. */
   end(): void {
     sound.hearth(0);
+    for (const stretch of this.purring) stretch.move({ level: 0, pan: 0 });
+    this.purring = [];
   }
 }

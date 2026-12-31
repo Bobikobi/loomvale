@@ -4,12 +4,17 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Bundle, isKitFootProp, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, fireBurns, isKitFootProp, makeWalkable, newState, step } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { bodyGroundOf } from '../src/body-ground';
+import { T } from '../src/config';
+import { FIRE_LOOKS } from '../src/fires';
+import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
+import { PAINTED_TOP_ROWS, firstRow } from '../src/map-shift';
+import { rowRise } from '../src/prop-depth';
 import { drawingAt } from '../src/nodedrawing';
 import { beforePiece, behindTrunk, footRow } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
@@ -21,16 +26,17 @@ const whole: Bundle = loadBundle();
 const BAR = 3.5;
 const feet = new Map<string, Foot | undefined>();
 
-function read(ref: string): Foot | undefined {
-  if (!feet.has(ref)) {
+function read(ref: string, lying = false, rise = 0): Foot | undefined {
+  const key = JSON.stringify([ref, lying, rise]);
+  if (!feet.has(key)) {
     const info = whole.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
     const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
     const frame = new Uint8Array(info.w * info.h * 4);
     for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
-    feet.set(ref, footOf(frame, info.w, info.h, 4 / info.density));
+    feet.set(key, footOf(frame, info.w, info.h, 4 / info.density, lying, rise));
   }
-  return feet.get(ref);
+  return feet.get(key);
 }
 
 const started = step(whole, newState(whole, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -38,20 +44,27 @@ if (!started.ok) throw new Error(started.error);
 const s = { state: started.state, tick: 0, pos: [0, 0] as [number, number] };
 const FIELD: Open = () => true;
 
+/** the props the painted land gives a foot although the map keeps their tile open */
+const FOOTED: readonly string[] = JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted/valley-v1.rests.json'), 'utf8')).feet;
 const pieces = [
-  ...whole.map.props.filter(isKitFootProp).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
+  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, trunk: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, look: FIRE_LOOKS[p.sprite], b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
   ...Object.entries(whole.instances).flatMap(([id, i]) => {
     const r = i.kind === 'resource' ? whole.resources[i.source] : undefined;
     if (!r) return [];
     const b = { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } };
     // a flat thing (a flower, a tuft) has no foot and stops nobody
-    return kitFeetOf(b, read)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, b }] : [];
+    const ref = drawingAt(b, id)!;
+    return kitFeetOf(b, read, {}, FOOTED)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref, trunk: trunkRef(r, ref, ref), facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, look: undefined, b }] : [];
   }),
 ].map((p) => {
-  const foot = read(p.ref)!;
-  const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
-  const cx = (p.x + p.w / 2) * ART_PX;
-  return { ...p, bottom: (p.y + p.h) * ART_PX - foot.below, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
+  const foot = read(p.trunk)!;
+  const own = read(p.ref)!;
+  const flip = !p.look && mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
+  const cx = (p.x + p.w / 2) * ART_PX + (p.look?.dx ?? 0) * (ART_PX / T);
+  const edge = (p.y + p.h) * ART_PX + (p.look?.dy ?? 0) * (ART_PX / T);
+  const tree = Object.values<(typeof whole)['instances'][string]>(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
+  // the row it sorts by: the drawing's lower edge, a tree to fell by its drawn foot
+  return { ...p, cx, flip, bottom: edge - foot.below, lowest: edge - own.below, rise: Math.max(0, foot.below - own.below), row: tree ? edge - rowRise(Object.keys(p.b.instances)[0]!, foot.below) : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
 /** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
@@ -69,24 +82,27 @@ function meet(feet: ReturnType<ReturnType<typeof kitFeetOf>>, x: number, y: numb
 
 const painted = (f: string) => JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted', f), 'utf8'));
 /** The painted land's own trunks and blocks, as far as the repository holds them. */
-const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: number; y: number; r: number }[]).map((t) => [t.x, t.y - 1, t.r] as [number, number, number]), ...blockFeet(painted('valley-v1.blocks.json'))], 1, 1);
+const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: number; y: number; r: number }[]).map((t) => [t.x, t.y - 1, t.r] as [number, number, number]), ...blockFeet(painted('valley-v1.blocks.json'))], 1, 1 + PAINTED_TOP_ROWS);
 /** Shut by a wall, the water, a drop or the next piece; all of them were so when a piece still stopped her 26 art px too far down. */
 const SHUT_BEHIND = [
-  'core/founder at 19,6',
-  'core/base-kit:props/dead_tree at 1,21',
-  'core/base-kit:props/rubble at 3,22',
-  'ceosisrael/glade-figs#0 at 1,11',
-  'core/bell-bushes#0 at 27,9',
-  'core/berry-bushes#0 at 10,8',
-  'core/berry-bushes#3 at 11,11',
-  'core/moon-reeds#0 at 10,24',
-  'core/oak-trees#3 at 1,13',
-  'core/oak-trees#5 at 14,10',
-  'core/oak-trees#11 at 11,19',
-  'core/river-fish#0 at 8,2',
-  'core/river-fish#1 at 10,1',
-  'core/river-fish#2 at 9,4',
-  'core/river-stones#0 at 7,3',
+  'core/founder at 19,11',
+  // the ruin's round of stones stands against both posts
+  'core/arch-bowl-west at 21,16',
+  'core/arch-bowl-east at 22,16',
+  'core/base-kit:props/dead_tree at 1,26',
+  'core/base-kit:props/rubble at 3,27',
+  'ceosisrael/glade-figs#0 at 1,16',
+  'core/berry-bushes#0 at 10,13',
+  'core/berry-bushes#3 at 11,16',
+  // the lake's drawn edge is under its feet since 24.12
+  'core/forest-mushrooms#5 at 10,27',
+  'core/moon-reeds#0 at 10,29',
+  'core/oak-trees#3 at 1,18',
+  'core/oak-trees#11 at 11,24',
+  'core/river-fish#0 at 8,7',
+  'core/river-fish#1 at 10,6',
+  'core/river-fish#2 at 9,9',
+  'core/river-stones#0 at 7,8',
 ];
 
 /** Whether her body gets from the left of the drawn foot to its right with her soles never further south than a little before it. */
@@ -127,7 +143,7 @@ function passes(p: (typeof pieces)[number], all: readonly { x: number; y: number
 
 describe('a kit piece stops her at its drawn foot', () => {
   test.each(pieces)('$at', ({ b, bottom, left, right }) => {
-    const discs = kitFeetOf(b, read)(s);
+    const discs = kitFeetOf(b, read, {}, FOOTED)(s);
     const mid = (left + right) / 2;
     for (const off of [-3, 0, 3]) {
       const south = meet(discs, mid + off, bottom + 90, [0, -1]).y + SOLE_DRAWN - FOOT_TALL - bottom;
@@ -146,11 +162,11 @@ describe('a kit piece stops her at its drawn foot', () => {
 
   /** The order she is drawn in, as world.ts `sortPlayer` counts it (art px): at her stop from the south she is before the piece, whatever stands beside her. */
   test('at her stop from the south she is drawn before the piece', () => {
-    const all = kitFeetOf(whole, read)(s, trunks);
+    const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
-      const { x, y } = meet(kitFeetOf(p.b, read)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
-      const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN));
-      return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
+      const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
+      const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
+      return Math.min(y + SOLE_DRAWN, cap) + 1 > p.row ? [] : [p.at];
     }));
     expect(under).toEqual([]);
   });
@@ -168,11 +184,11 @@ describe('a kit piece stops her at its drawn foot', () => {
 
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
     for (const p of pieces) {
-      const discs = kitFeetOf(p.b, read)(s);
-      const front = (p.y + p.h) * ART_PX;
-      const { hem } = read(p.ref)!;
-      const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
-      const cx = (p.x + p.w / 2) * ART_PX;
+      const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
+      // the row the piece sorts by: its drawing's lower edge, for a tree to fell its drawn foot
+      const front = p.row;
+      const { hem } = read(p.ref, false, p.rise)!;
+      const { cx, flip } = p;
       const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
       const gaps = flip ? [...hem.gaps].reverse() : hem.gaps;
       const mid = (p.left + p.right) / 2;
@@ -181,7 +197,7 @@ describe('a kit piece stops her at its drawn foot', () => {
       // wherever both feet are behind the drawn edge, the cut is over every column of ground they would show through
       for (let x = left + 12; x <= right - 12; x++) {
         const highest = Math.max(...gaps.slice(Math.max(0, Math.floor(x - 12 - left)), Math.ceil(x + 12 - left)));
-        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.bottom - highest : undefined]);
+        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.lowest - highest : undefined]);
       }
       // once one foot is seen beside it on either side, no toe is cut off
       expect([p.at, at(right - 5, y, front - 4), at(left + 5, y, front - 4)]).toEqual([p.at, undefined, undefined]);
@@ -198,8 +214,65 @@ describe('a kit piece stops her at its drawn foot', () => {
   test('she still passes behind every piece but the ones that stand against something', () => {
     const walkable = makeWalkable(whole, true);
     const nodeAt = new Map(Object.entries(whole.instances).filter(([, i]) => i.kind === 'resource').map(([id, i]) => [`${i.x},${i.y}`, id] as [string, string]));
-    const all = kitFeetOf(whole, read)(s, trunks);
+    const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
     const shut = pieces.filter((p) => !passes(p, all, (x, y) => canEnter(whole, walkable, nodeAt, s, x, y, [p.x, p.y + p.h - 1], true))).map((p) => p.at);
     expect(shut).toEqual(SHUT_BEHIND);
   });
+});
+
+const BOWL = 'core/town-fire';
+const APPROACHES = [
+  { side: 'south', from: [17, 10], way: [0, -1], beside: [17, 9] },
+  { side: 'north', from: [17, 6], way: [0, 1], beside: [17, 7] },
+  { side: 'west', from: [15, 8], way: [1, 0], beside: [16, 8] },
+  { side: 'east', from: [20, 8], way: [-1, 0], beside: [18, 8] },
+] as const;
+
+test.each(APPROACHES)('the town bowl stops her at its foot from the $side and she can feed it there', ({ side, from, way, beside }) => {
+  const bowl = pieces.find((p) => p.b.map.props[0]?.id === BOWL)!;
+  const bowlFeet = kitFeetOf(bowl.b, read, {}, FOOTED)(s);
+  const discs = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
+  const walkable = makeWalkable(whole, true);
+  const ground = bodyGroundOf(whole, walkable);
+  const nodeAt = new Map<string, string>();
+  const land: Open = (x, y, at) => canEnter(whole, walkable, nodeAt, s, x, y, at, true);
+  const open: Open = (x, y, at) => ground.open(land, x, y, at);
+  const body = new Walker();
+  body.place(from);
+  if (way[0] === 0) body.x = (bowl.left + bowl.right) / 2;
+  // Enter the square along the north edge of row 8, level with the low foot.
+  else body.y = from[1] * ART_PX + 0.125;
+  let told: [number, number] = [...from];
+  let metBowl = false;
+  for (let i = 0; i < 900; i++) {
+    const at = body.tile();
+    const entered = body.frame(way, 2, 280, open, discs);
+    const tiles = [at, ...entered].some(([x, y]) => ground.beside(x, y)) ? ground.told(body.x, body.y, told) : entered;
+    const [tx, ty] = tiles.at(-1) ?? told;
+    told = [tx, ty];
+    metBowl = bowlFeet.some((d) => Math.hypot(d.x - body.x, d.y - body.y) < d.r + FOOT_RADIUS + 0.5);
+    if (!body.moving || metBowl) break;
+  }
+  const stop = `body at ${body.x.toFixed(2)},${body.y.toFixed(2)}, told on ${told}`;
+  const sole = body.y + SOLE_DRAWN;
+  if (side === 'south') {
+    const gap = sole - FOOT_TALL - bowl.bottom;
+    expect(gap, stop).toBeGreaterThanOrEqual(0);
+    expect(gap, stop).toBeLessThanOrEqual(BAR);
+  } else if (side === 'north') {
+    expect(sole - bowl.bottom, stop).toBeLessThan(0);
+  } else {
+    const gap = side === 'west' ? bowl.left - body.x : body.x - bowl.right;
+    expect(Math.abs(gap - FOOT_RADIUS), stop).toBeLessThan(1);
+  }
+  expect(metBowl, stop).toBe(true);
+  expect(new Set(bowlFeet.map((d) => d.front))).toEqual(new Set([bowl.row]));
+  expect(new Set(bowlFeet.map((d) => d.sill?.bottom))).toEqual(new Set([bowl.bottom]));
+  expect(told, stop).toEqual(beside);
+  const state = structuredClone(s.state);
+  state.player.bag['core/log'] = 1;
+  delete state.player.fires[BOWL];
+  const lit = step(whole, state, { t: 'feed', fire: BOWL, item: 'core/log', at: told }, s.tick);
+  if (!lit.ok) throw new Error(lit.error);
+  expect(fireBurns(lit.state, BOWL, s.tick)).toBe(true);
 });

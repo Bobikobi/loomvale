@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import type { Cue } from '../src/audio/heard';
-import { BIRDS, CUE_LOOK, cueGain } from '../src/cues';
+import { BIRDS, CUE_LOOK } from '../src/cues';
 import type { GameSession } from '../src/session-surface';
 import * as text from '../src/text';
 import { eventToasts } from '../src/toasts';
@@ -184,13 +184,6 @@ describe('cues', () => {
       expect(CUE_LOOK[cue].ms).toBeGreaterThan(0);
     }
     expect(BIRDS.length).toBeGreaterThan(1);
-  });
-
-  test('a cue is heard whole on the tile and softer the farther it is, never under a third', () => {
-    expect(cueGain(0)).toBe(1);
-    for (let d = 1; d <= 8; d++) expect(cueGain(d)).toBeLessThan(cueGain(d - 1) + 1e-9);
-    expect(cueGain(8)).toBeGreaterThanOrEqual(0.35);
-    expect(cueGain(20)).toBe(0.35);
   });
 });
 

@@ -278,10 +278,6 @@
               "kind": {
                 "anyOf": [
                   {
-                    "const": "basket",
-                    "type": "string"
-                  },
-                  {
                     "const": "trowel",
                     "type": "string"
                   },
@@ -1578,6 +1574,82 @@
               "description": "Largest change one decision may make.",
               "type": "integer"
             }
+          }
+        },
+        "find_chance_max_bp": {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "value",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "step": {
+              "minimum": 0,
+              "description": "Largest change one decision may make.",
+              "type": "integer"
+            }
+          },
+          "description": "The highest chance a node's rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000."
+        },
+        "first_find_acts": {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "value",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "step": {
+              "minimum": 0,
+              "description": "Largest change one decision may make.",
+              "type": "integer"
+            }
+          },
+          "description": "A character's first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150."
+        },
+        "tool_speed_permille": {
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "What a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).",
+          "type": "array",
+          "items": {
+            "minimum": 0,
+            "maximum": 2000,
+            "type": "integer"
+          }
+        },
+        "helper_speed_permille": {
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.",
+          "type": "array",
+          "items": {
+            "minimum": 0,
+            "maximum": 2000,
+            "type": "integer"
           }
         },
         "hp_cap": {
@@ -3382,7 +3454,6 @@
           "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
           "type": "object",
           "required": [
-            "first_minute_ms",
             "up_levels",
             "breath_cost",
             "breath_refill_per_s",
@@ -3392,33 +3463,6 @@
             "death_levels"
           ],
           "properties": {
-            "first_minute_ms": {
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "value",
-                "min",
-                "max",
-                "step"
-              ],
-              "properties": {
-                "value": {
-                  "type": "integer"
-                },
-                "min": {
-                  "type": "integer"
-                },
-                "max": {
-                  "type": "integer"
-                },
-                "step": {
-                  "minimum": 0,
-                  "description": "Largest change one decision may make.",
-                  "type": "integer"
-                }
-              },
-              "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-            },
             "up_levels": {
               "additionalProperties": false,
               "type": "object",
@@ -4299,6 +4343,7 @@
             "bolt_max_tiles",
             "throw_ms",
             "strike_noise",
+            "work_noise",
             "fire_keep_day",
             "fire_keep_night",
             "town_keep_day",
@@ -4709,6 +4754,33 @@
                 }
               },
               "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+            },
+            "work_noise": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
             },
             "fire_keep_day": {
               "additionalProperties": false,

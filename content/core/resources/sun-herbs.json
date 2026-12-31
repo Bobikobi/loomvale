@@ -26,7 +26,7 @@
     "respawn_ms": 60000,
     "count": 2,
     "sprite": "core/base-kit:props/herb_plant",
-    "tool": "basket",
+    "sprite_hours": "core/base-kit:props/herb_plant_hours",
     "level": 1,
     "game": "pick",
     "hours": [

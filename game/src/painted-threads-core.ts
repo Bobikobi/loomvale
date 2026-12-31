@@ -4,14 +4,15 @@
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
 import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
+import { COPIED } from './nodedrawing';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
-/** the pictures of what stands in the grass and may have threads in front of it: the kit's things (barked copies too), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
-export const STANDING = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
+/** the pictures of what stands in the grass and may have threads in front of it: the kit's things (and every copy a painted land makes of them, COPIED), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
+export const STANDING = new RegExp(`^${COPIED}[^:]+:(props/(?!fog|grass)|items/|buildings/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)`);
 /** what lies on the ground, under the grass's own layer: dropped things, dig spots, loose props and the painting's flat pieces. No thread stands over one above its foot band */
-export const LIES = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
+export const LIES = new RegExp(`^${COPIED}[^:]+:(props/(?!fog|grass)|items/)|^painted:(objects|wind)@`);
 /** How far north of a thing's foot (world px) a thread may be rooted and still stand in front of it. None for a piece cut from the painting: where a nearer one hides its trunk its bottom edge is leaves, and that row of slack put blades across them */
 export const rowSlack = (key: string): number => (/^painted:(?:objects|wind|wind-low)@/.test(key) ? 0 : 1);
 /** one candidate thread to a cell of this size */
@@ -578,6 +579,43 @@ export function stabLayers<T extends Window>(items: readonly T[], eps = 1e-4): {
   }
   close();
   return out;
+}
+
+/** how far from her feet a tool in the hand reaches, art px either way: one tile */
+export const HELD_REACH = 64;
+
+/**
+ * The threads that may not be laid over the tool in her hand: they stand in front of a thing behind her (their window opens below `depth` and closes over it) and reach her or the tool. Any place in a
+ * window is right for the thread, but the layer they share takes the depth of the foremost thing one of them needs, which is over the tool.
+ */
+export function overHeld<T extends Window & { t: Pick<Seed, 'x' | 'y' | 'h'> }>(items: readonly T[], held: { ax: number; ay: number; depth: number }): T[] {
+  return items.filter(({ lb, ub, t }) => lb < held.depth && ub > held.depth && Math.abs(t.x - held.ax) <= HELD_REACH + HALF && t.y >= held.ay - HELD_REACH && t.y - t.h <= held.ay + HELD_REACH);
+}
+
+/** how far past a mover's half width the shader looks for a thread's root, art px (VERT_CUT in painted-threads.ts) */
+export const CUT_SIDE = 3;
+
+/** The box of the tool in her hand, art px. */
+export interface ToolBox { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * Writes into `movers` the boxes whose threads the layer over her feet leaves out while a tool is in her hand, and returns how many: every thread that can reach the tool, in the columns beside her body
+ * alone. In her own columns the grass goes on covering her feet, and a tool is drawn behind her there. Each is the shader's mover, in world px from the land's corner `x`, `y` (`art` art px a world px).
+ */
+export function toolCuts(movers: Float32Array, tool: ToolBox, body: { ax: number; hw: number }, x: number, y: number, art: number): number {
+  const foot = tool.y1 + topH();
+  let n = 0;
+  for (let side = 0; side < 2; side++) {
+    const a = side ? Math.max(tool.x0, body.ax + body.hw + CUT_SIDE) : tool.x0;
+    const b = side ? tool.x1 : Math.min(tool.x1, body.ax - body.hw - CUT_SIDE);
+    if (b <= a) continue;
+    movers[4 * n] = x + (a + b) / 2 / art;
+    movers[4 * n + 1] = y + foot / art;
+    movers[4 * n + 2] = (b - a) / 2 / art;
+    movers[4 * n + 3] = (foot - tool.y0) / art;
+    n++;
+  }
+  return n;
 }
 
 /** The thread's lit column at its tip, from its foot's. */

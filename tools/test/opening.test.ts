@@ -105,7 +105,7 @@ describe('opening sequence', () => {
       // the purse under the sign: the price of one tool, and gold only
       const shop = bundle.shops['core/trader-shop']!;
       const price = (item: string) => required(shop.sells.find((offer) => offer.item === item), `The stall does not sell ${item}.`).price_mg;
-      expect(planner.state.player.gold).toBe(price('core/basket'));
+      expect(planner.state.player.gold).toBe(price('core/axe'));
       expect(planner.state.player.gold).toBe(price('core/trowel'));
       expect(planner.state.player.recipes).toEqual(known);
 
@@ -122,16 +122,11 @@ describe('opening sequence', () => {
       planner.visit(square);
       expect(planner.state.player.quests['core/into-town']).toBe('done');
 
-      // the real choice: whom to help first. Both helps pick with a basket, so a start without one spends the purse on it
+      // the real choice: whom to help first. Both helps are picked by hand, so the purse stays whole
       const elder = required(npcTile(bundle, 'core/elder'), 'The elder is missing.');
       const trader = required(npcTile(bundle, 'core/trader'), 'The trader is missing.');
       const atElder = { x: elder[0], y: elder[1], w: 1, h: 1 };
       const atTrader = { x: trader[0], y: trader[1], w: 1, h: 1 };
-      if (!planner.state.player.bag['core/basket']) {
-        expect(planner.state.player.gold).toBeGreaterThanOrEqual(price('core/basket'));
-        planner.actNear(atTrader, (at) => ({ t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 1, at }));
-      }
-      expect(planner.state.player.bag['core/basket']).toBe(1);
       /** Gathers one plant for a help; neither help waits on a window, with two hours to spare for the walk. */
       const pick = (source: string) => {
         const [node] = instancesOf(bundle, source);
@@ -179,7 +174,7 @@ describe('opening sequence', () => {
       expect(planner.state.player.rep['core/elder']).toBeGreaterThan(0);
       expect(planner.state.player.rep['core/trader']).toBeGreaterThan(0);
 
-      // the night discovery: rubble fills the broken arch by day, and a way runs under it after dark
+      // the night discovery: rubble fills the broken arch by day, and after dark the player clears it
       expect(planner.state.player.quests['core/the-night-arch']).toBe('active');
       const mouth = required(findSlot(bundle.map, 'core/arch-mouth'), 'The arch mouth is missing.');
       const threshold = required(findSlot(bundle.map, 'core/night-threshold'), 'The night threshold is missing.');
@@ -193,7 +188,11 @@ describe('opening sequence', () => {
       expect(night).toBeLessThan(bundle.params.day_length_ms / 2);
       const events = planner.visit(mouth, night);
       expect(events).toContainEqual({ e: 'riddle', quest: 'core/the-night-arch' });
-      expect(events).toContainEqual({ e: 'restore', restore: 'core/arch-way' });
+      // standing there answers the riddle and opens nothing: the way is the player's own work
+      expect(planner.state.player.restored).not.toContain('core/arch-way');
+      expect(planner.state.player.quests['core/the-night-arch']).toBe('active');
+      const way = required(findSlot(bundle.map, 'core/arch-way'), 'The arch way is missing.');
+      for (const _ of bundle.restores['core/arch-way']!.work!.stages) planner.actNear(way, (at) => ({ t: 'restore', restore: 'core/arch-way', at }));
       expect(planner.state.player.quests['core/the-night-arch']).toBe('done');
       expect(planner.state.player.restored).toContain('core/arch-way');
       planner.visit(threshold);

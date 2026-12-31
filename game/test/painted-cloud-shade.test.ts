@@ -1,13 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLOUD_ALPHA, CLOUD_DRIFT } from '../src/sky.js';
+import { CLOUD_ALPHA } from '../src/sky.js';
 import { litAt, lightRowsOf } from '../src/painted-table.js';
 import { SHADE_TEX, SHADE_TEXEL, SHADE_TILE, driftStep, shadeCells, shadePixels, shadeStrength } from '../src/painted-cloud-shade.js';
-import { WIND_NONE } from '../src/wind.js';
 
 const rows = lightRowsOf({ id: 'valley', hourset: 'river' });
 const elevAt = (hhmm: string): number => litAt(rows, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)), false).elev;
-const def = { x: WIND_NONE[0], y: WIND_NONE[1], speed: WIND_NONE[2] };
 
 describe('the strength of the cloud shade follows the sun', () => {
   test('it is nothing at night and something at noon, on the valley\'s own light table', () => {
@@ -36,50 +34,28 @@ describe('the strength of the cloud shade follows the sun', () => {
   });
 });
 
-describe('the shade drifts the way the wind goes', () => {
-  // a second of the clock, in the longest steps the drift takes (100 ms)
-  const step = (wind: { x: number; y: number; speed: number }): [number, number] => {
-    let at: [number, number] = [0, 0];
-    for (let i = 0; i < 10; i++) at = driftStep(at, wind, 100);
-    return at;
-  };
-
-  test('a wind to the right moves the shade right (and down for a wind that goes down), a wind to the left the other way', () => {
-    const SIDE = SHADE_TILE;
-    const r = step({ x: 1, y: 0, speed: 2.8 });
+describe('the shade reads the world wind integral', () => {
+  test('each axis can travel in either direction and wraps symmetrically', () => {
+    const r = driftStep([0, 0], 100, 0);
+    const l = driftStep([0, 0], -100, 0);
+    const d = driftStep([0, 0], 0, 100);
+    const u = driftStep([0, 0], 0, -100);
     expect(r[0]).toBeGreaterThan(0);
-    expect(r[0]).toBeLessThan(SIDE / 2);
     expect(r[1]).toBe(0);
-    const l = step({ x: -1, y: 0, speed: 2.8 });
-    expect(l[0]).toBeGreaterThan(SIDE / 2); // wrapped: a step to the left is a small step back from the patch's far edge
-    expect(SIDE - l[0]).toBeCloseTo(r[0], 9);
-    const d = step({ x: 0, y: 1, speed: 2.8 });
     expect(d[0]).toBe(0);
     expect(d[1]).toBeGreaterThan(0);
-    const u = step({ x: 0, y: -1, speed: 2.8 });
-    expect(SIDE - u[1]).toBeCloseTo(d[1], 9);
+    expect(SHADE_TILE - l[0]).toBeCloseTo(r[0], 9);
+    expect(SHADE_TILE - u[1]).toBeCloseTo(d[1], 9);
   });
 
-  test('the engine\'s default wind gives the classic door\'s own drift, a second of it', () => {
-    const [x, y] = step(def);
-    const len = Math.hypot(def.x, def.y);
-    const drift = Math.hypot(CLOUD_DRIFT.x, CLOUD_DRIFT.y);
-    expect(x).toBeCloseTo((def.x / len) * drift, 6);
-    expect(y).toBeCloseTo((def.y / len) * drift, 6);
-  });
-
-  test('a faster front drifts it faster, a world with no wind holds it still', () => {
-    expect(step({ ...def, speed: def.speed * 2 })[0]).toBeCloseTo(step(def)[0] * 2, 9);
-    expect(step({ x: 1, y: 0.2, speed: 0 })).toEqual([0, 0]);
-    expect(step({ x: 0, y: 0, speed: 3 })).toEqual([0, 0]);
-  });
-
-  test('the offset stays inside one patch and a stalled clock does not throw the sky across the land', () => {
-    let at: [number, number] = [0, 0];
-    for (let i = 0; i < 5000; i++) at = driftStep(at, def, 16);
-    expect(at[0]).toBeGreaterThanOrEqual(0);
-    expect(at[0]).toBeLessThan(SHADE_TILE);
-    expect(driftStep([0, 0], def, 60_000)).toEqual(driftStep([0, 0], def, 100));
+  test('the same held drift gives the same offset and each axis stays inside its patch', () => {
+    const home = [31, 79] as const;
+    expect(driftStep(home, 0, 0)).toEqual([...home]);
+    expect(driftStep(home, 60, 140)).toEqual(driftStep(home, 60, 140));
+    for (const axis of driftStep(home, -60_000, 42_000)) {
+      expect(axis).toBeGreaterThanOrEqual(0);
+      expect(axis).toBeLessThan(SHADE_TILE);
+    }
   });
 });
 

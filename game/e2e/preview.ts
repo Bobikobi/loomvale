@@ -77,7 +77,7 @@ const MAGENTA = (a: string, box: [number, number, number, number]): string => `n
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** Where the figure stands on the screen (CSS px) and the camera's zoom: a still where the figure is not in the frame shows nothing of the walk. */
-const FIGURE = `(() => { const c = window.__game.world.cameras.main, [x, y, w, h] = window.__painted.walkerBox('player');
+const FIGURE = `(() => { const c = window.__game.world.cameras.main, [x, y, w, h] = window.__painted.walkerBox();
   const p = window.__game.world.player; return { x: x + w / 2, y: y + h / 2, w: w, h: h, view: [c.width, c.height], vis: p.visible, alpha: p.alpha, depth: p.depth, py: p.y, key: p.texture.key, scale: [p.scaleX, p.scaleY] }; })()`;
 
 /** The route from the feet's tile to the first tile at scene column `col` or beyond, by the engine's own `canWalk`, four ways; corners only plus the length. */

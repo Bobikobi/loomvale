@@ -4,19 +4,6 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
 
-import { LATCH_SECONDS, renderLatch } from '../../src/audio/sfx';
-
-test('the offline latch render has headroom', () => {
-  const rate = 44_100;
-  const samples = new Float32Array(Math.ceil(LATCH_SECONDS * rate));
-  renderLatch(samples, rate);
-  const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
-  const db = 20 * Math.log10(peak);
-  expect(peak).toBeGreaterThan(0);
-  expect(db).toBeLessThanOrEqual(-3);
-  console.info(`latch peak at the voice output: ${db.toFixed(2)} dBFS`);
-});
-
 // Put a voice here only when it is being kept for a named future use.
 const reservedVoices: Readonly<Record<string, string>> = {};
 

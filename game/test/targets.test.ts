@@ -141,8 +141,11 @@ describe('quest targets', () => {
     const s = withQuest(bundle, id);
     s.player.bag[st.item] = 1;
     const door = bundle.npcs['core/elder']!.home!.door;
-    expect(questTargets(bundle, s, s.tick, () => door)).toEqual([{ x: door[0], y: door[1], h: expect.any(Number) }]);
-    expect(questTargets(bundle, s, s.tick, () => undefined)).toEqual(questTargets(bundle, s, s.tick));
+    s.player.bag['core/maru-house-key'] = 1;
+    const night = Math.ceil(bundle.params.day_length_ms * 10 / 24);
+    expect(questTargets(bundle, s, night, true)).toEqual([{ x: door[0], y: door[1], h: expect.any(Number) }]);
+    delete s.player.bag['core/maru-house-key'];
+    expect(questTargets(bundle, s, night, true)).toEqual(questTargets(bundle, s, night));
   });
 
   test('no open task, no targets', () => {
