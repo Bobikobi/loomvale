@@ -248,6 +248,8 @@ export class EffectLayer {
     const [ox, oy] = originOf(def);
     const img = this.scene.add.image(x, y, key).setOrigin(ox, oy).setScale(this.scale * fit).setDepth(depth);
     keptInPainted.add(img);
+    // wood that does not burn is as dark as the ground it lies on
+    if (this.scene.lights?.active) img.setLighting(true);
     return img;
   }
 
