@@ -41,7 +41,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -1394,6 +1394,8 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
     const [dx, dy] = gridOrigin(b.map);
     const id = torchFireId([rest[0] - dx, rest[1] - dy], tick);
     (p.torches ??= []).push({ id, item: kind, at: [rest[0], rest[1]], lit: tick, until: tick + b.params.torch!.burn_ms });
+    // time ends some first; of what still burns only the newest stay
+    p.torches = lyingTorches(s, tick).slice(-LYING_TORCHES);
   }
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: rest ?? null, ms: b.params.stones.throw_ms });
   if (!rest) ctx.events.push({ e: 'torch_out', item: kind });

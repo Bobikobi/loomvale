@@ -7682,7 +7682,8 @@ export class WorldScene extends Phaser.Scene {
       else this.player.clearTint();
     }
     const her = { x: this.body.x / ART_PX, y: this.body.y / ART_PX };
-    for (const img of this.digs.values()) if (img.getData('edges')) catchTorch(img, lit && this.torchLit ? this.player : undefined, this.halos.open(img, her));
+    const flame = lit && this.torchLit ? this.player : undefined;
+    for (const img of this.digs.values()) if (img.getData('edges')) catchTorch(img, flame, this.halos.open(img, her));
     if (!(painted && this.pool)) this.twinLifts?.clear();
     if (painted && this.pool) {
       // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now

@@ -23,6 +23,9 @@ export function heldTorch(bundle: Bundle, state: PublicState): { item: string; l
   return { item, lit: state.player.torchLit === item };
 }
 
+/** Lying torches one player keeps burning at once: the oldest goes out when one more lands. Each is a light and three drawn things every frame. */
+export const LYING_TORCHES = 4;
+
 /** The torches that still burn on the ground at this tick, oldest first. What a client draws and lights. */
 export function lyingTorches(state: PublicState, tick: number): LyingTorch[] {
   return (state.player.torches ?? []).filter((torch) => torch.until > tick);

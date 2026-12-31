@@ -258,6 +258,19 @@ describe('the thrown torch', () => {
     expect(gone.player.bag[TORCH] ?? 0).toBe(0);
   });
 
+  test('four lie burning at once: one more puts the oldest out, and a burnt-out one is not counted', () => {
+    const b = world();
+    const s = lit(b);
+    const lying = (n: number, until: number) => ({ id: `test-${n}`, item: TORCH, at: [n, 0] as [number, number], lit: s.tick - n, until });
+    const far = s.tick + BURN;
+    s.player.torches = [lying(1, far), lying(2, far), lying(3, far), lying(4, far)];
+    const full = apply(b, s, throwTo([11, 2])).state.player.torches!;
+    expect(full.map((t) => t.id).slice(0, 3)).toEqual(['test-2', 'test-3', 'test-4']);
+    expect(full).toHaveLength(4);
+    s.player.torches = [lying(1, far), lying(2, s.tick), lying(3, far), lying(4, far)];
+    expect(apply(b, s, throwTo([11, 2])).state.player.torches!.map((t) => t.id).slice(0, 3)).toEqual(['test-1', 'test-3', 'test-4']);
+  });
+
   test('the throw is not told as taking the torch off, and a fall in a fight puts out the one in the hand', () => {
     const b = world();
     expect(apply(b, lit(b), throwTo([11, 2])).events.map((e) => e.e)).not.toContain('unwear');

@@ -44,6 +44,9 @@ interface Flying {
 /** The picture a loose stone is drawn from at a place (world units): on a painted land its copy in the painting's stone colours (painted-bark.ts), else its own. */
 const skinAt = (ref: string, x: number, y: number): string => app.painted?.skinOf(ref, x, y) ?? ref;
 
+const NO_TORCH: readonly AirTorch[] = [];
+const isTorchFlight = (f: { torch: boolean }): boolean => f.torch;
+
 export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
   private readonly held: Held[] = [];
@@ -196,9 +199,11 @@ export class StoneLayer {
   }
 
   /** The burning torches in the throwing hand and in the air now: their flame and light go with them (lying-torches.ts). */
-  inAir(): AirTorch[] {
-    const out: AirTorch[] = [];
+  inAir(): readonly AirTorch[] {
     const h = this.inHand;
+    // asked every frame: with none thrown nothing is made
+    if (!(h?.torch && h.laid) && !this.flying.some(isTorchFlight)) return NO_TORCH;
+    const out: AirTorch[] = [];
     if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
     for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
     return out;
