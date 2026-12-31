@@ -311,12 +311,12 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number,
   const root = (1 + rootInk * (1 - smooth(rise / (5 * p.scale)))) * (1 - 0.60 * smallWetFlame * (1 - acrossTip));
   const envelope = smooth(s / (smoke.camp ? 0.09 : 0.3)) * root * dilution * (1 - 0.82 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
   const density = p.fragment ? 0.58 * strand : 1 - 0.34 * strand;
-  p.alpha = Math.min(mix(0.57 + 0.18 * p.freshFeed, 0.34, smoke.rainLoad), p.strength * density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
+  p.alpha = Math.min(mix(0.57 + 0.18 * p.freshFeed, 0.345, smoke.rainLoad), p.strength * density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
 
 /** What the puffs laid over each other may hide at most, as an optical depth: hardly more than half of the ground. */
-const STACK_DRY = 0.925, STACK_RAIN = 0.475;
+const STACK_DRY = 0.925, STACK_RAIN = 0.48;
 
 /** Puffs that lie over each other share one depth, so a crowd of them stays smoke and never closes to a wall. */
 function thinStack(smoke: FireSmoke): void {
