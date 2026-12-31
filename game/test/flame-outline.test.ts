@@ -1,32 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
-import { CAMPFIRE_SPLIT, EFFECTS, cellOf } from '../src/effects';
+import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
 import { FlameLife } from '../src/flame-life';
 import { FLAME_COLOURS, FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { easeStrength, fireStrength } from '../src/fire-strength';
 import { FIRE_SPARK_KEY, FIRE_SPARK_TINTS, FireSparks, newSparkPlace, sparkLanding, sparkPlace, type SparkFire } from '../src/fire-sparks';
 import { AIR_PREFIX } from '../src/idle-air';
+import { flameStills, sheetWood } from './helpers/flame-sheet';
 
-const requireTools = createRequire(new URL('../../tools/package.json', import.meta.url));
-const { PNG } = requireTools('pngjs') as typeof import('../../tools/node_modules/@types/pngjs');
-const sheet = PNG.sync.read(readFileSync(new URL('../public/fx/pvfx/campfire.png', import.meta.url)));
 const def = EFFECTS.campfire;
 const [sheetWidth, sheetHeight] = def.frame;
 const { width, height, centre, left, top, woodRow, split: { row: logs } } = LIVE_FLAME;
-const stills = Array.from({ length: def.frames }, (_, i) => {
-  const [col, row] = cellOf(def, i);
-  const pixels = new Uint8ClampedArray(sheetWidth * sheetHeight * 4);
-  for (let y = 0; y < sheetHeight; y++) {
-    const at = ((row * sheetHeight + y) * sheet.width + col * sheetWidth) * 4;
-    pixels.set(sheet.data.subarray(at, at + sheetWidth * 4), y * sheetWidth * 4);
-  }
-  return pixels;
-});
-const wood = flameWood(stills);
+const stills = flameStills, wood = sheetWood;
 const seed = 329;
-const still = { wind: 0, rain: 0, flare: 0, strength: 1, cold: 0 };
+const still = { wind: 0, rain: 0, flare: 0, strength: 1, burnt: 0 };
 type Weather = Partial<typeof still>;
 interface Step { pixels: Uint8ClampedArray; drawing: number; time: number }
 
@@ -209,10 +197,53 @@ describe('the open flame as one field of heat', () => {
         const at = (y * width + x) * 4;
         const own = x >= left && x < left + sheetWidth && y >= top ? ((y - top) * sheetWidth + x - left) * 4 : -1;
         const same = own >= 0 && [0, 1, 2, 3].every((c) => pixels[at + c] === source[own + c]);
-        if (y >= woodRow) expect(own < 0 ? pixels[at + 3] === 0 : same).toBe(true);
+        if (y >= woodRow && own < 0) expect(pixels[at + 3]).toBe(0);
         else if (pixels[at + 3] && !same) expect(colours.has((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!)).toBe(true);
       }
     }
+  });
+
+  // any drawing of burning logs, not the sheet's alone: one log on the slant, the sheet's two crossed, and a stack
+  const pile = (rows: (x: number) => number) => {
+    const data = new Uint8ClampedArray(sheetWidth * sheetHeight * 4);
+    for (let x = 4; x < 36; x++) for (let y = rows(x); y < rows(x) + 6; y++) data.set([0x5a, 0x32, 0x21, 255], (y * sheetWidth + x) * 4);
+    return flameWood([data]);
+  };
+  const piles = { slant: pile((x) => 42 + Math.floor(x / 6)), sheet: wood, stack: pile((x) => 40 + Math.floor(Math.abs(x - 20) / 3)) };
+
+  it.each(Object.entries(piles))('stands on the wood that is drawn, with no level foot: %s', (name, logsOf) => {
+    let flat = 0, burning = 0, over = 0, before = 0, steps = 0;
+    const outline = new FlameOutline(seed);
+    const colours = new Set<number>(FLAME_COLOURS);
+    for (let time = 1000; time < 21_000; time += 1000 / 60) outline.step(time, { ...still, heat: 0.5, wild: 1 }, logsOf, 0, (pixels) => {
+      steps++;
+      const hot = (x: number, y: number): boolean => {
+        const at = ((y + top) * width + x + left) * 4;
+        return pixels[at + 3]! > 0 && colours.has((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!);
+      };
+      let run = 0, last = -1;
+      for (let x = 12; x < 28; x++) {
+        const line = logsOf.crest[x]!;
+        // the flame reaches the wood in every column of its middle
+        if (!hot(x, line - 1)) continue;
+        burning++;
+        let y = line;
+        while (hot(x, y)) y++;
+        if (y > line) before++;
+        const at = ((line - 2 + top) * width + x + left) * 4;
+        if (hot(x, line - 1) && ((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!) !== FLAME_COLOURS[4]) over++;
+        run = y === last ? run + 1 : 1;
+        last = y;
+        flat = Math.max(flat, run);
+      }
+    });
+    console.info({ name, reached: burning / (16 * steps), before: before / burning, dimRoot: over / burning, flat });
+    expect(burning / (16 * steps)).toBeGreaterThan(0.97);
+    // some tongues lick down before a log, and most do not
+    expect(before / burning).toBeGreaterThan(0.1);
+    expect(before / burning).toBeLessThan(0.6);
+    // the level run of its lower edge: it was 26 px on every fire
+    expect(flat).toBeLessThan(12);
   });
 
   it('has more sparks with fuel and wind, fewer in rain, and bounded cooling bursts', () => {
@@ -231,7 +262,7 @@ describe('the open flame as one field of heat', () => {
         bursts.push(alive.filter((p) => p?.born === t).length);
       }
       if (strength > 0) {
-        const p = sparks.grains.find((p) => Number.isFinite(p.born))!;
+        const p = sparks.grains.find((p) => Number.isFinite(p.born) && !p.up)!;
         const out = newSparkPlace();
         const palette = Array.from({ length: 20 }, (_, i) => {
           sparkPlace(out, p, p.born + p.life * i / 20);
@@ -256,6 +287,44 @@ describe('the open flame as one field of heat', () => {
     expect(high.cracks.length).toBeGreaterThan(one.cracks.length);
     expect(rain.cracks.length).toBeLessThan(high.cracks.length);
     expect(counts(0, 0, 0).cracks).toHaveLength(0);
+  });
+
+  it('sends embers from its tip up on the heat and along the wind: over the flame in calm and wind, out in the air, none from a dead fire', () => {
+    const fly = (strength: number, wind: number, rain: number, fed = false) => {
+      const sparks = new FireSparks(seed), out = newSparkPlace();
+      const fire: SparkFire = { x: 0, y: -2, ground: 0, strength, wind, rain, heat: 0.6, fedAt: -Infinity, tear: 0, tipX: 1, tipY: -18, cap: 24 };
+      const born = new Set<string>(), over = new Set<string>();
+      let lowest = -Infinity, aside = 0, n = 0;
+      for (let t = 0; t < 60_000; t += 33) {
+        if (fed) fire.sinceFeed = t % 2600;
+        sparks.step(t, fire);
+        for (const [i, p] of sparks.grains.entries()) {
+          if (!p.up || t - p.born >= p.life) continue;
+          sparkPlace(out, p, t, (_x, _y, at) => Object.assign(at, { x: wind, y: 0, strength: Math.abs(wind) }));
+          born.add(`${i},${p.born}`);
+          if (out.y < fire.tipY - 4) over.add(`${i},${p.born}`);
+          lowest = Math.max(lowest, out.y);
+          if (t - p.born > p.life / 2) { aside += out.x - p.x; n++; }
+          sparkPlace(out, p, p.born + p.life);
+          expect(out.alpha).toBe(0);
+        }
+      }
+      return { born: born.size, over: over.size / Math.max(1, born.size), lowest, aside: aside / Math.max(1, n) };
+    };
+    const calm = fly(1, 0, 0), storm = fly(1, 2.5, 0), back = fly(1, -2.5, 0), rain = fly(1, 2.5, 0.9), fed = fly(1, 0, 0, true);
+    console.info({ calm, storm, rain, fed });
+    for (const f of [calm, storm]) {
+      expect(f.over).toBeGreaterThan(0.9);
+      // from the tip up, never under it
+      expect(f.lowest).toBeLessThanOrEqual(-18);
+    }
+    expect(storm.born).toBeGreaterThan(2 * calm.born);
+    expect(fed.born).toBeGreaterThan(1.4 * calm.born);
+    expect(rain.born).toBeLessThan(0.4 * storm.born);
+    expect(Math.abs(calm.aside)).toBeLessThan(2);
+    expect(storm.aside).toBeGreaterThan(8);
+    expect(back.aside).toBeLessThan(-8);
+    expect(fly(0, 2.5, 0).born).toBe(0);
   });
 
   it('is drawn once a step, in well under a millisecond', () => {
@@ -288,4 +357,33 @@ it('a spark covers nothing from a light: it wears a key of the air', () => {
   expect(FIRE_SPARK_KEY.startsWith(AIR_PREFIX)).toBe(true);
   expect(world).toContain('wild.images[i] = this.add.image(0, 0, FIRE_SPARK_KEY)');
   expect(world).toContain('make(FIRE_SPARK_KEY, 1, 1');
+});
+
+it('stands as high as its light is strong: over a burn, in the rain and with a fed log the two go the same way', () => {
+  // the flame's mean height over its logs and its mean light over twelve seconds of each state
+  const at = (weather: Weather): [number, number] => {
+    const life = new FlameLife(seed, CAMPFIRE_SPLIT.bands);
+    const outline = new FlameOutline(seed);
+    const air = { ...still, ...weather, heat: 0, wild: 1 };
+    const tall: number[] = [], light: number[] = [];
+    for (let time = 1000; time < 13_000; time += 1000 / 60) {
+      life.step(time, air.wind, air.rain, air.flare, air.strength);
+      air.heat = life.heat;
+      outline.step(time, air, wood, life.frame, () => {});
+      if (time < 3000) continue;
+      tall.push(outline.seenTall);
+      light.push(life.burn);
+    }
+    return [mean(tall), mean(light)];
+  };
+  const burn = [4, 3, 2, 1, 0.6, 0.3, 0.1].map((fuel) => at({ strength: fireStrength(fuel) }));
+  for (let i = 1; i < burn.length; i++) {
+    expect(burn[i]![0]).toBeLessThan(burn[i - 1]![0]);
+    expect(burn[i]![1]).toBeLessThan(burn[i - 1]![1]);
+  }
+  const dry = burn[3]!, rain = at({ rain: 1 }), fed = at({ flare: 1 });
+  for (const k of [0, 1] as const) {
+    expect(rain[k]).toBeLessThan(dry[k]);
+    expect(fed[k]).toBeGreaterThan(dry[k]);
+  }
 });

@@ -3,7 +3,8 @@ import { newFireSmoke, SMOKE_FULL, smokeShapes, smokeTexel, stepFireSmoke, WISP_
 import { seeded } from '../src/flicker';
 import { FlameLife } from '../src/flame-life';
 import { CAMPFIRE_SPLIT } from '../src/effects';
-import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
+import { FlameOutline, LIVE_FLAME } from '../src/flame-outline';
+import { sheetWood } from './helpers/flame-sheet';
 import { fireStrength } from '../src/fire-strength';
 import { WindDrift, WindField, windSample, type WindWeather } from '../src/wind-field';
 
@@ -193,7 +194,6 @@ export function weatherJump(seeds = 60) {
   return worst;
 }
 
-const bareWood = flameWood([new Uint8ClampedArray(40 * 56 * 4)]);
 
 /** The plume over a live flame of `fuel` logs, both in art px: medians over eight fires, the smoke where a stamp is at least 0.06 thick. */
 export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
@@ -208,7 +208,7 @@ export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
     for (let frame = 0; frame < 360; frame++) {
       const time = 1000 + frame * FRAME;
       life.step(time, wind, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       stepFireSmoke(smoke, time, SMOKE_FULL);
       if (frame < 120 || frame % 15) continue;
@@ -307,7 +307,7 @@ export function worstPlume(fuel: number, weather: { wind: number; gustiness: num
       const time = 1000 + frame * FRAME;
       smoke.lean = blow(time / 1000, smoke.air.wind) * 0.57;
       life.step(time, smoke.lean, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       wide = wide ? wide + (flame.seenWide - wide) / 60 : flame.seenWide;
       stepFireSmoke(smoke, time, SMOKE_FULL);
@@ -346,7 +346,7 @@ export function overTheTip(fuel: number, weather: { wind: number; gustiness: num
       const time = 1000 + frame * FRAME;
       smoke.lean = blow(time / 1000, smoke.air.wind) * Math.cos(direction);
       life.step(time, smoke.lean, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, bareWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       [smoke.x, smoke.y] = [flame.smokeX / 4, -flame.smokeUp / 4];
       stepFireSmoke(smoke, time, SMOKE_FULL);

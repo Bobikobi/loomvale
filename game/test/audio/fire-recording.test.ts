@@ -74,7 +74,7 @@ function render(seconds: number, scene: Scene, { cracks = true, seed = 124, down
         fire.wind = wind.at(0, 0, gust).strength;
       }
       fire.rain = scene === 'rain' ? 1 : 0;
-      fire.stage = scene === 'dying' ? now < 12_000 ? 'low' : 'embers' : 'full';
+      fire.level = scene === 'dying' ? 0.75 - 0.39 * now / (seconds * 1000) : 1;
       fire.strength = fireStrength(scene === 'wind' ? 3 : scene === 'dying' ? 0.72 - now / (seconds * 1000) * 0.54 : 1);
       if (frame++ % 3 === 0) {
         const level = flicker.at(now).gain;
@@ -142,11 +142,11 @@ test('bar 2: the recorded event rate follows the fire and its surroundings', () 
     for (let frame = 0; frame * frameMs < ms; frame++) if (cracks.step(frame * frameMs, air)) events++;
     return events;
   };
-  const calm: FireAir = { strength: 1, wind: 0, rain: 0, stage: 'full' };
+  const calm: FireAir = { strength: 1, wind: 0, rain: 0, level: 1 };
   const still = count(calm);
   const wind = count({ ...calm, wind: 2.5 });
-  const low = count({ ...calm, stage: 'low', strength: fireStrength(0.62) });
-  const embers = count({ ...calm, stage: 'embers', strength: fireStrength(0.25) });
+  const low = count({ ...calm, level: 0.62, strength: fireStrength(0.62) });
+  const embers = count({ ...calm, level: 0.36, strength: fireStrength(0.25) });
   const rain = count({ ...calm, rain: 1 });
   const three = count({ ...calm, strength: fireStrength(3) });
   const perMinute = { wind: wind / 10, still: still / 10, low: low / 10, embers: embers / 10, rain: rain / 10, three: three / 10 };
@@ -158,7 +158,7 @@ test('bar 2: the recorded event rate follows the fire and its surroundings', () 
   expect(wind / embers).toBeGreaterThanOrEqual(5);
   expect(rain / still).toBeLessThanOrEqual(0.6);
   expect(three).toBeGreaterThan(still);
-  expect(count({ ...calm, stage: 'out' })).toBe(0);
+  expect(count({ ...calm, level: 0 })).toBe(0);
   const fresh = fireVoice({ ...calm, sinceLit: 0 });
   expect(fresh.rate).toBeGreaterThan(fireVoice(calm).rate);
   expect(fresh.snap + fresh.pop).toBeLessThan(0.1);

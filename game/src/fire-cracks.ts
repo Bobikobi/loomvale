@@ -1,4 +1,3 @@
-import type { FireStage } from './fires';
 import { fireNoise } from './flame-outline';
 
 export interface FireAir {
@@ -7,7 +6,8 @@ export interface FireAir {
   rain: number;
   /** The flame's own heat now, 0..1, half at rest: only the roar goes by it. */
   heat?: number;
-  stage?: FireStage;
+  /** how high it burns (`FireLevels.loop` in fire-rise.ts): 0 is out, 1 when left out */
+  level?: number;
   sheltered?: boolean;
   sinceLit?: number;
   sinceFeed?: number;
@@ -19,20 +19,20 @@ export const HEARTH_AIR: FireAir = { strength: 0.8, wind: 0, rain: 0, sheltered:
 export type CrackKind = 'tick' | 'snap' | 'pop';
 export interface FireCrack { kind: CrackKind; gain: number; sparks: number }
 
-const STAGES = {
-  out: [0, 0, 0],
-  embers: [0.13, 0, 0.11],
-  low: [0.65, 0.45, 0.66],
-  steady: [0.9, 0.85, 0.92],
-  full: [1, 1, 1],
-} as const;
+/** by the level it burns at: how often it cracks, how large its cracks are and how loud it breathes */
+const VOICE = [[0, 0, 0, 0], [0.36, 0.13, 0, 0.11], [0.62, 0.65, 0.45, 0.66], [0.9, 0.9, 0.85, 0.92], [1, 1, 1, 1]] as const;
+function voiceAt(level: number, k: 1 | 2 | 3): number {
+  let i = 1;
+  while (i < VOICE.length - 1 && level > VOICE[i]![0]) i++;
+  const low = VOICE[i - 1]!, high = VOICE[i]!;
+  return low[k] + (high[k] - low[k]) * Math.max(0, Math.min(1, (level - low[0]) / (high[0] - low[0])));
+}
 
 const newVoice = () => ({ rate: 0, pop: 0, snap: 0, gain: 0, breath: 0 });
 
 /** The fire's event rate (per second), size mix, crack level and the roar's. A fire read every frame hands in its own `out`. */
-export function fireVoice({ strength, wind, rain, heat = 0.5, stage = 'full', sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir, out = newVoice()) {
-  const stages = STAGES[stage];
-  const pace = stages[0], size = stages[1], breath = stages[2];
+export function fireVoice({ strength, wind, rain, heat = 0.5, level = 1, sheltered, sinceLit = Infinity, sinceFeed = Infinity }: FireAir, out = newVoice()) {
+  const pace = voiceAt(level, 1), size = voiceAt(level, 2), breath = voiceAt(level, 3);
   const gust = sheltered ? 0 : Math.min(1, Math.abs(wind) / 2.5);
   const wet = sheltered ? 0 : Math.max(0, Math.min(1, rain));
   const shelter = sheltered ? 0.72 : 1;
@@ -43,7 +43,8 @@ export function fireVoice({ strength, wind, rain, heat = 0.5, stage = 'full', sh
   out.pop = size * (0.055 + 0.12 * gust + 0.09 * fed) * (1 - 0.8 * wet) * (1 - 0.9 * fresh);
   out.snap = size * (0.23 + 0.10 * gust + 0.12 * fed) * (1 - 0.65 * wet) * (1 - 0.72 * fresh);
   out.gain = Math.min(1.15, wood ** 0.5) * (0.65 + 0.25 * gust + 0.10 * fed) * (1 - 0.42 * wet) * shelter;
-  out.breath = breath * Math.min(1.18, wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat);
+  // an open fire roars as full as it looks from its first log; its cracks keep the list that was chosen
+  out.breath = breath * Math.min(1.18, (sheltered ? 1 : 1.08) * wood ** 0.65) * (1 + 0.33 * gust) * (1 - 0.47 * wet) * shelter * (1 - 0.22 * fresh) * (0.6 + 0.8 * heat);
   return out;
 }
 

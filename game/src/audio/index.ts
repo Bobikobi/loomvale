@@ -12,7 +12,7 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_CHARGE, type NatureFrame, type Spot, type ThunderStrike } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame, type SleptNight, type Spot, type ThunderStrike } from './nature-schedule';
 import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
@@ -134,6 +134,7 @@ export interface SoundApi {
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1; `highs` (Hz) is what the way has left of a fire's. */
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
+  sleepAudio(night: SleptNight): { morning(): void; close(): void } | undefined;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
   readonly songbirdsRest: boolean;
@@ -312,8 +313,9 @@ function installVisibility(): void {
   const page = typeof document === 'undefined' ? undefined : document;
   if (!page) return;
   visibilityInstalled = true;
+  page.defaultView?.addEventListener('pagehide', () => closeSleep?.());
   page.addEventListener('visibilitychange', () => {
-    if (page.hidden) lightning.reset();
+    if (page.hidden) { closeSleep?.(); lightning.reset(); }
     if (!context) return;
     if (page.hidden) {
       graph?.nature.reset();
@@ -573,7 +575,40 @@ function setFire(audio: AudioGraph): void {
 }
 
 /** A muted game plays no rain, so it fetches none; nor does a cellar, which has no roof for it to fall on. */
-const rainPlayed = (): number => (isMuted || cellarRequest ? 0 : rainRequest);
+const rainPlayed = (): number => (isMuted || cellarRequest || closeSleep ? 0 : rainRequest);
+
+let closeSleep: (() => void) | undefined;
+function sleepAudio(night: SleptNight) {
+  if (!graph || !context || context.state !== 'running' || firesSilent()) return;
+  closeSleep?.();
+  const audio = graph, ctx = context, life = new AbortController();
+  const roof = ctx.createGain(), calls = ctx.createGain();
+  roof.connect(audio.walls.way('rain'));
+  calls.connect(audio.ambience);
+  audio.beds.setWind(0, true);
+  audio.rain.feed(0);
+  audio.nature.reset();
+  const bird = audio.nature.morningBird(night.dawn, rainAnswer(night.dawnRain));
+  void bird?.player.fetched();
+  audio.rain.cue(night.rain, roof, life.signal);
+  if (night.thunder) audio.nature.sleepRoll(night.thunder, calls, life.signal);
+  const close = closeSleep = () => {
+    if (life.signal.aborted) return;
+    life.abort(); roof.disconnect(); calls.disconnect();
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
+  };
+  return { close, morning() {
+    if (life.signal.aborted) return;
+    // the rain of the new hour comes up under the night's as that one goes, with no gap between them
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
+    for (const { gain } of [roof, calls]) {
+      gain.setValueAtTime(1, ctx.currentTime);
+      gain.linearRampToValueAtTime(0, ctx.currentTime + 0.9);
+    }
+    // the bird sings its call to the end, past the night's own fade
+    bird?.player.soon(audio.ambience, bird.options);
+  } };
+}
 
 /** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -583,6 +618,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   shelterRequest = sheltered;
   windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
+    if (closeSleep) return;
     graph.beds.setWind(windRequest, sheltered, windStrength);
     graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
@@ -616,7 +652,7 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
     lightning.reset();
     return 0;
   }
-  const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
+  const audible = !closeSleep && !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
   const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, strikes);
   if (cut) graph?.nature.dropThunder();
@@ -692,7 +728,7 @@ function setMuted(muted: boolean): void {
   isMuted = muted;
   writeSoundPreference(storage(), { muted, volume });
   syncMusic();
-  if (muted) graph?.nature.reset();
+  if (muted) { closeSleep?.(); graph?.nature.reset(); }
   refreshFires();
   updateMasterGain();
 }
@@ -700,6 +736,7 @@ function setMuted(muted: boolean): void {
 function setVolume(value: number): void {
   loadPreference();
   volume = soundVolume(value);
+  if (volume === 0) closeSleep?.();
   writeSoundPreference(storage(), { muted: isMuted, volume });
   refreshFires();
   updateMasterGain();
@@ -804,6 +841,7 @@ export const sound: SoundApi = {
   boards,
   ambience,
   bed,
+  sleepAudio,
   weather,
   get songbirdsRest() { return graph?.nature.songbirdsRest ?? false; },
   stoneSplash(spot, tick) {
