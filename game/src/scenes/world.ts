@@ -40,6 +40,7 @@ import {
   minuteOfDay,
   npcTile,
   nodeYield,
+  resourceGrowthMs,
   clearedKeys,
   nextStage,
   placedAt,
@@ -139,7 +140,7 @@ import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } f
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { windSample, type WindAt, type WindWeatherAt } from '../wind-field';
 import { gpuName } from '../device';
-import {LONGEST_FRAME_MS} from '../session';
+import { LONGEST_FRAME_MS, Session } from '../session';
 import { noteName } from '../note-name';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
@@ -174,7 +175,7 @@ import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK } from '../cues';
-import { growthPose, nodeLook } from '../growth';
+import { growthPose, growthSize, nodeLook, paintedGrowth } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
@@ -211,7 +212,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
+import { baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
@@ -837,7 +838,9 @@ export class WorldScene extends Phaser.Scene {
   /** the nodes that are trees of the painting, by id: their tile, and where the drawn trunk stands. Their sprite here is the stump and the young tree, hidden while the painted one stands. */
   private readonly paintedNodes = new Map<string, { tile: readonly [number, number]; foot: readonly [number, number] }>();
   private paintedNodeState?: GameSession['state']['nodes'];
-  private paintedStumpsHeld?: Set<string>;
+  private readonly paintedRegrowing = new Set<string>();
+  private paintedSeatsDirty = false;
+  private refreshPaintedPerches?: () => void;
   private readonly treePose = { dx: 0, angle: 0 };
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -1189,7 +1192,16 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterCasters(props);
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
-    const shelter = app.painted?.baseMode ? app.painted.treeShelter(this.b.map.width, () => this.wild?.refreshTreeShelter()) : undefined;
+    const refreshPerches = (): void => {
+      if (!shelter) return;
+      this.trees = perches(shelter.birds, kitTrees,
+        (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
+    };
+    const shelter = app.painted?.baseMode ? app.painted.treeShelter(this.b.map.width, () => {
+      this.paintedSeatsDirty = true;
+    }) : undefined;
+    const kitTrees = new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id) && !this.paintedNodes.has(id)).map(([, { x, y }]) => y * this.b.map.width + x));
+    for (const tile of shelter?.cuttable ?? []) kitTrees.delete(tile);
     const crowns = shelter?.crowns;
     const roofs = app.painted?.baseMode ? roofTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
@@ -1198,13 +1210,26 @@ export class WorldScene extends Phaser.Scene {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      crowns, roofs);
+      crowns, roofs, shelter?.birds);
     this.trees = undefined;
-    if (shelter) {
-      const treesThatFall = new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x));
-      for (const tile of shelter.cuttable) treesThatFall.add(tile);
-      this.trees = perches(shelter.crowns, treesThatFall,
-        (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
+    this.refreshPaintedPerches = refreshPerches;
+    refreshPerches();
+    if (import.meta.env.DEV || import.meta.env.MODE === 'tree-clip') {
+      Object.assign(this, {
+        setTreeAge: (id: string, share: number): boolean => {
+          const s = this.session;
+          if (!(s instanceof Session) || !this.paintedNodes.has(id) || this.held.has(id) || !Number.isFinite(share)) return false;
+          const resource = this.b.resources[this.b.instances[id]!.source]!;
+          const span = resourceGrowthMs(this.b.params, resource);
+          const elapsed = Math.round(span * Phaser.Math.Clamp(share, 0, 1));
+          const regrowFrom = s.tick - elapsed;
+          const draws = s.state.nodes[id]?.draws ?? 0;
+          s.state = { ...s.state, nodes: { ...s.state.nodes, [id]: { draws, regrowFrom, readyAt: regrowFrom + span } } };
+          this.paintedRegrowing.add(id);
+          this.refreshNodes();
+          return true;
+        },
+      });
     }
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
@@ -4246,37 +4271,79 @@ export class WorldScene extends Phaser.Scene {
       this.fires, this.campLit, this.campFireAir, this.ringFires);
   }
 
-  /** A standing tree is drawn by the plate. Only a tree on its way back has a kit sprite to refresh. */
-  private ensurePaintedStump(s: GameSession, id: string): void {
-    const own = this.paintedNodes.get(id);
-    if (!own || this.nodes.has(id) || this.held.has(id) || this.ready(s, id)) return;
-    const r = this.b.resources[this.b.instances[id]!.source]!;
-    const [x, y] = own.foot;
-    const img = kitSprite(this, x, y, r.sprite_empty ?? drawingAt(this.b, id) ?? r.sprite).setOrigin(0.5, 1).setDepth(y);
-    this.noCast.add(img);
-    this.nodes.set(id, img);
-    app.painted?.trackNodeDraw(img);
-    app.painted?.fell(...own.tile, true);
+  /** Switch the plate and the kit stages on the same refresh, about the plate's trunk foot. */
+  private refreshPaintedTrees(s: GameSession): void {
+    const painted = app.painted;
+    if (!painted || !this.paintedNodes.size) return;
+    const nodes = s.state.nodes;
+    if (this.paintedNodeState !== nodes) {
+      this.paintedNodeState = nodes;
+      for (const id of this.paintedNodes.keys()) {
+        if ((nodes[id]?.readyAt ?? 0) > s.tick) this.paintedRegrowing.add(id);
+      }
+    }
+    for (const id of this.paintedRegrowing) {
+      if (this.held.has(id)) continue;
+      const own = this.paintedNodes.get(id)!;
+      const node = nodes[id];
+      const r = this.b.resources[this.b.instances[id]!.source]!;
+      const standing = drawingAt(this.b, id) ?? r.sprite;
+      const [x, y] = own.foot;
+      const height = painted.treeHeight(...own.tile)!;
+      const [sapling, young] = r.growth ?? [];
+      const youngHeight = young ? this.growthHeight(young) : height;
+      const saplingHeight = sapling ? Math.min(this.growthHeight(sapling), height) : height;
+      const look = paintedGrowth(r, node, s.tick, standing, height, saplingHeight, youngHeight);
+      painted.growTree(...own.tile, look.size, look.cover, look.birds);
+      let img = this.nodes.get(id);
+      const pose = look.pose;
+      if (!pose) {
+        if (img) {
+          this.nodes.delete(id);
+          painted.untrackNodeDraw(img);
+          this.cast?.remove(img);
+          img.destroy();
+        }
+        if (look.size === 1 && (node?.readyAt ?? 0) <= s.tick) this.paintedRegrowing.delete(id);
+        continue;
+      }
+      const ref = painted.nodeSkin(id, pose.sprite, x, y, true);
+      const changed = !img || img.texture.key !== ref;
+      if (!img) {
+        img = kitSprite(this, x, y, ref).setDepth(y);
+        this.nodes.set(id, img);
+        this.cast?.add(img, 'standing', 'drawn');
+      } else if (changed) retex(img, ref);
+      if (changed) {
+        const { bottom, h } = standingRows(img.texture);
+        img.setOrigin(0.5, (bottom + 1) / h);
+        setRel(img, 1);
+        painted.trackNodeDraw(img);
+      }
+      const current = this.growthHeight(img.texture.key, img.texture);
+      const previous = pose.previous === pose.sprite ? current : Math.min(this.growthHeight(pose.previous), height);
+      const target = Math.min(current, height);
+      const size = growthSize(previous, target, pose.progress) * target / current;
+      setRel(img, size);
+      const caster = this.cast?.of(img);
+      if (caster) caster.growthScale = size === 1 ? undefined : size;
+    }
+    if (this.paintedSeatsDirty) {
+      this.paintedSeatsDirty = false;
+      this.wild?.refreshTreeShelter();
+      this.refreshPaintedPerches?.();
+    }
+  }
+
+  private growthHeight(ref: string, texture = this.textures.get(ref)): number {
+    const { top, bottom } = standingRows(texture);
+    return Math.max(1, bottom - top + 1) * baseScale(ref);
   }
 
   private refreshNodes(): void {
     const s = this.session;
     if (!s) return;
-    if (this.paintedStumpsHeld) {
-      for (const id of this.paintedStumpsHeld) {
-        if (this.held.has(id)) continue;
-        this.paintedStumpsHeld.delete(id);
-        this.ensurePaintedStump(s, id);
-      }
-      if (this.paintedStumpsHeld.size === 0) this.paintedStumpsHeld = undefined;
-    }
-    if (this.paintedNodes?.size && this.paintedNodeState !== s.state.nodes) {
-      this.paintedNodeState = s.state.nodes;
-      for (const id in s.state.nodes) {
-        if (this.held.has(id) && this.paintedNodes.has(id)) (this.paintedStumpsHeld ??= new Set()).add(id);
-        else this.ensurePaintedStump(s, id);
-      }
-    }
+    this.refreshPaintedTrees(s);
     const hour = hourOf(this.b, s.tick);
     for (const [id, img] of this.nodes) {
       if (this.held.has(id)) continue;
@@ -4286,24 +4353,15 @@ export class WorldScene extends Phaser.Scene {
         img.setAlpha(Math.abs(want - img.alpha) < 0.02 ? want : img.alpha + (want - img.alpha) * 0.5);
         continue;
       }
-      const own = this.paintedNodes?.get(id);
+      if (this.paintedNodes.has(id)) continue;
       const ready = this.ready(s, id);
-      if (own && ready) {
-        app.painted?.fell(...own.tile, false);
-        this.nodes.delete(id);
-        this.noCast.delete(img);
-        app.painted?.untrackNodeDraw(img);
-        img.destroy();
-        continue;
-      }
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
       // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
       const standing = drawingAt(this.b, id) ?? r.sprite;
       const node = s.state.nodes[id];
-      const timed = node?.regrowFrom !== undefined;
-      const pose = timed ? growthPose(r, node, s.tick, standing, own !== undefined) : undefined;
-      const wasGrowing = timed && img.getData('growing') === true;
+      const pose = r.growth_days !== undefined ? growthPose(r, node, s.tick, standing, false) : undefined;
+      const wasGrowing = img.getData('growing') === true;
       const finishedGrowing = wasGrowing && !pose;
       if (wasGrowing !== !!pose) img.setData('growing', !!pose);
       const look = pose ? { sprite: pose.sprite, alpha: 1, flat: false } : nodeLook(r, (node?.readyAt ?? 0) - s.tick, standing);
@@ -4329,11 +4387,6 @@ export class WorldScene extends Phaser.Scene {
       if (changed) {
         retex(img, ref, frame);
       }
-      if (own) {
-        // its lowest drawn row stands on the painted trunk's foot: the stump's sheet has empty rows under its roots, and the stump stood up behind the fallen tree
-        const { bottom, h } = standingRows(img.texture);
-        img.setOrigin(0.5, (bottom + 1) / h);
-      }
       let size = 1;
       let shadeSize = 1;
       if (pose && pose.previous !== pose.sprite) {
@@ -4350,7 +4403,7 @@ export class WorldScene extends Phaser.Scene {
       if ((pose && changed) || finishedGrowing) setRel(img, 1);
       if (changed) app.painted?.trackNodeDraw(img);
       if (pose) setRel(img, size);
-      if (!own && (pose || finishedGrowing)) this.kitFeet?.setGrowth(id, pose?.sprite, size);
+      if (pose || finishedGrowing) this.kitFeet?.setGrowth(id, pose?.sprite, size);
       const rise = rowRise(id, (this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0) * size);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
@@ -8133,7 +8186,10 @@ export class WorldScene extends Phaser.Scene {
     this.endWork(w);
     // with an account the server has made the step already: what went is gone from the picture too
     if (!s.cancelWork() && w.place) this.refresh();
-    if (this.paintedNodes?.has(w.node)) this.ensurePaintedStump(s, w.node);
+    if (this.paintedNodes.has(w.node)) {
+      this.paintedRegrowing.add(w.node);
+      this.refreshPaintedTrees(s);
+    }
     this.faceFrame();
   }
 
@@ -8164,13 +8220,14 @@ export class WorldScene extends Phaser.Scene {
     const standing = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
+    const size = own ? app.painted?.treeSize(...own.tile) ?? 1 : standing ? standing.scaleX / rel(standing, 1).x : 1;
     const ghosts = out && w.kind === 'fell'
       ? standing ? [kitSprite(this, standing.x, standing.y, standing.texture.key, standing.frame.name)
         .setOrigin(standing.originX, standing.originY).setDepth(standing.depth).setAngle(standing.angle).setScale(standing.scaleX, standing.scaleY)]
         : own && app.painted?.fallingTree(...own.tile, this.treePose.dx)
       : undefined;
     this.endWork(w);
-    if (own) this.ensurePaintedStump(s, w.node);
+    if (own) this.paintedRegrowing.add(w.node);
     this.refreshNodes();
     // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
     const img = own ? this.nodes.get(w.node) : standing;
@@ -8179,7 +8236,7 @@ export class WorldScene extends Phaser.Scene {
     // a place's last thing broke as its unit ended (`nextUnit`)
     if (!out || w.place) return;
     const inst = placedAt(this.b, w.node)!;
-    if (ghosts) this.fall(ghosts, w.facing, w.node);
+    if (ghosts) this.fall(ghosts, w.facing, w.node, size);
     else if (w.kind === 'mine') this.breakStone(inst);
     else if (w.kind === 'dig') this.burst('fx-dirt', (inst.x + 0.5) * T, (inst.y + 0.6) * T, 8);
     else if (w.kind === 'pick') this.burst('fx-leaf', (inst.x + 0.5) * T, (inst.y + 0.5) * T, 5);
@@ -8201,7 +8258,7 @@ export class WorldScene extends Phaser.Scene {
     if (w.kind === 'fell') {
       sound.sfx('axe', { heard });
       this.burst('fx-chip', x, y, 6);
-      const height = img?.displayHeight ?? (own ? app.painted?.treeHeight(...own.tile) : undefined);
+      const height = img?.displayHeight ?? (own && app.painted ? (app.painted.treeHeight(...own.tile) ?? 0) * app.painted.treeSize(...own.tile) : undefined);
       if (progress > 0.4 && height !== undefined) this.burst('fx-leaf', x, y - height * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       sound.sfx('pick', { heard });
@@ -8267,7 +8324,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
-  private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string): void {
+  private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string, size: number): void {
     const ghost = ghosts[0]!;
     const inst = placedAt(this.b, id)!;
     const foot = this.paintedNodes?.get(id)?.foot;
@@ -8276,16 +8333,16 @@ export class WorldScene extends Phaser.Scene {
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
     const tree = this.isTree(id);
     const heard = this.heardAt(x, y, 'self', 'fall');
-    if (tree) sound.sfx('treebreak', { heard });
+    if (tree) sound.sfx('treebreak', { heard, gain: size });
     else sound.sfx('branch', { heard });
     const land = (): void => {
       const landed = this.heardAt(x, y, 'self', 'fall');
-      if (tree) sound.sfx('treehit', { heard: landed });
+      if (tree) sound.sfx('treehit', { heard: landed, gain: size });
       else sound.sfx('log-drop', { heard: landed });
       this.crash([inst.x, inst.y], tree);
-      this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
-      this.burst('fx-dust', x, y, 6);
-      this.shakeCamera(140, 0.003);
+      this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0) * size, y - 4 * size, Math.max(1, Math.round(10 * size)));
+      this.burst('fx-dust', x, y, Math.max(1, Math.round(6 * size)));
+      this.shakeCamera(140, 0.003 * size);
       this.tweens.add({ targets: ghosts, alpha: 0, delay: 400, duration: 350, onComplete: () => ghosts.forEach((part) => part.destroy()) });
     };
     if (dir === 'left' || dir === 'right') {
@@ -8304,7 +8361,7 @@ export class WorldScene extends Phaser.Scene {
       // away from the player or toward them, a tree cannot lie on the screen: it shortens into the ground
       this.tweens.add({
         targets: ghosts,
-        scaleY: rel(ghost, 1, 0.18).y,
+        scaleY: (_part: unknown, _key: string, value: number) => value * 0.18,
         y: dir === 'down' ? ghost.y + 5 : ghost.y,
         duration: 520,
         ease: 'Quad.easeIn',

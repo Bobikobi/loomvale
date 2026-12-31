@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinShapes, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, growthShape, joinShapes, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -138,6 +138,16 @@ describe('the lamps mask over a tree', () => {
     expect(restampBox(mask, W, H, edge, [edge])).toEqual({ x0: 0, y0: 0, x1: 30, y1: 32 });
   });
 
+  test('the mask follows the named size about the foot and keeps the adjoining crown', () => {
+    const trunk = { ...tree, i: 0, kind: 'oak', fx: 85, fy: 99 };
+    const oak = { trunk, parts: [trunk], box: tree };
+    const mask = picture(W, H, [tree, beside]);
+    const small = growthShape(tree, oak, 0.6);
+    expect([small.w, small.h, small.y0 + small.h]).toEqual([30, 36, 100]);
+    restampBox(mask, W, H, tree, [small, beside]);
+    expect(mask).toEqual(picture(W, H, [small, beside]));
+  });
+
 });
 
 describe('the forest floor under a tree that fell', () => {
@@ -147,6 +157,16 @@ describe('the forest floor under a tree that fell', () => {
   const whole = coverMasks(picture(W, H, wood), W, H, COVER);
   const without = (gone: readonly number[]): CoverMasks => coverMasks(picture(W, H, wood.filter((_, k) => !gone.includes(k))), W, H, COVER);
   const patched = (gone: readonly number[]): CoverMasks => run(fallenCover(whole, W, H, gone.map((k) => wood[k]!), wood.filter((_, k) => !gone.includes(k))));
+
+  test('a growing crown replaces its old shade and leaves the shade of overlapping crowns intact', () => {
+    const [first, ...neighbours] = wood as [Shape, ...Shape[]];
+    const trunk = { ...first, i: 0, kind: 'oak', fx: 245, fy: 269 };
+    const small = growthShape(first, { trunk, parts: [trunk], box: first }, 0.65);
+    const got = run(fallenCover(whole, W, H, [first], neighbours, [small]));
+    const wanted = coverMasks(picture(W, H, [small, ...neighbours]), W, H, COVER);
+    expect(Buffer.compare(got.wood, wanted.wood)).toBe(0);
+    expect(Buffer.compare(got.ray, wanted.ray)).toBe(0);
+  });
 
   test.each([[[1]], [[0, 1]], [[3]], [[0, 3, 5]]])('the box alone gives what the whole land would: trees %j', (gone) => {
     const got = patched(gone);

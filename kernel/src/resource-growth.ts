@@ -11,12 +11,18 @@ export function resourceGrowthMs(params: Pick<Params, 'day_length_ms'>, resource
   return resource.growth_days === undefined ? resource.respawn_ms : resource.growth_days * params.day_length_ms;
 }
 
+/** Elapsed growth ticks and the full span, in integers. Old cooldowns have no age between stump and full. */
+export function regrowthTime(node: NodeState | undefined, tick: number): readonly [elapsed: number, span: number] {
+  if (!node || tick >= node.readyAt) return [1, 1];
+  const from = node.regrowFrom;
+  if (from === undefined || tick <= from) return [0, 1];
+  return [tick - from, node.readyAt - from];
+}
+
 /** The share grown in thousandths, when the row records a multi-day cut. */
 export function regrowthShare(node: NodeState | undefined, tick: number): number {
-  if (!node || tick >= node.readyAt) return 1000;
-  const from = node.regrowFrom;
-  if (from === undefined || tick <= from) return 0;
-  return mulDiv(tick - from, 1000, node.readyAt - from);
+  const [elapsed, span] = regrowthTime(node, tick);
+  return mulDiv(elapsed, 1000, span);
 }
 
 /** How much the whole cut can give, or zero if the tree cannot yet be felled. */

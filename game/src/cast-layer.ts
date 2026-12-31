@@ -26,7 +26,7 @@ import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
 import { inViews, spriteInViews } from './in-view';
-import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, growthShadow, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -70,6 +70,8 @@ export interface Caster {
   rest: Rest;
   /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
   share?: number;
+  /** Continuous growth keeps the full shadow cached and rescales its runs in the existing plane. */
+  growthScale?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
@@ -533,8 +535,10 @@ export class CastLayer {
     const flip = caster.image.flipX;
     const clip = caster.castless;
     const maskKey = `${tex}#${frame.name}${shareKey(caster)}${clip ? '^c' : ''}`;
-    const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
-    if (!shadow) return undefined;
+    const size = caster.growthScale ?? 1;
+    const whole = this.shadowUnder(maskKey, frame, size === 1 ? density : this.densityOf(tex), flip, sun, mine, own, rest, clip);
+    if (!whole) return undefined;
+    const shadow = growthShadow(whole, size);
     const painted = !!this.multiply;
     const x = Math.round((left - ox) * this.density);
     // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
@@ -542,7 +546,7 @@ export class CastLayer {
     // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
     // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
     const drop = painted && (rest === 'standing' || rest === 'rooted') ? Math.trunc(height * this.density * 0.03) : 0;
-    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
+    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}${size === 1 ? '' : `*${size}`}@${x},${y}${drop ? `+${drop}` : ''}`;
     return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
 
@@ -992,7 +996,7 @@ export class CastLayer {
     let want = false;
     let same = true;
     if (frame) {
-      const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
+      const density = this.densityOf(img.texture.key) / (caster.growthScale ?? caster.share ?? 1);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
       const left = (caster.restAt?.[0] ?? img.x) - width / 2;
@@ -1025,7 +1029,7 @@ export class CastLayer {
   private reaches(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle): boolean {
     const frame = this.frameOf(caster, img);
     if (!frame) return false;
-    const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
+    const density = this.densityOf(img.texture.key) / (caster.growthScale ?? caster.share ?? 1);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
     const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);

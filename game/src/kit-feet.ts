@@ -2,7 +2,7 @@
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
 import { T } from './config';
 import { FIRE_LOOKS, type FireLook } from './fires';
-import { nodeLook } from './growth';
+import { growthPose, nodeLook } from './growth';
 import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
@@ -207,9 +207,11 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     let i = 0;
     for (const { id, resource, standing, stages } of nodes) {
       const node = s.state.nodes[id];
-      const growth = node?.regrowFrom !== undefined ? growing.get(id) : undefined;
-      const look = growth ? undefined : nodeLook(resource, (node?.readyAt ?? 0) - s.tick, standing);
-      const foot = growth?.feet ?? (look && !look.flat ? stages.get(look.sprite) : undefined);
+      const left = (node?.readyAt ?? 0) - s.tick;
+      const growth = left > 0 ? growing.get(id) : undefined;
+      const pose = !growth && resource.growth_days !== undefined ? growthPose(resource, node, s.tick, standing, false) : undefined;
+      const look = growth || pose ? undefined : nodeLook(resource, left, standing);
+      const foot = growth?.feet ?? (pose ? stages.get(pose.previous) : look && !look.flat ? stages.get(look.sprite) : undefined);
       if (stood[i] !== foot) {
         stood[i] = foot;
         same = false;
@@ -242,13 +244,13 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
       }
       const tree = growthNodes.get(id);
       if (!tree) return;
-      const size = Math.max(1, Math.round(scale * 32)) / 32;
+      const size = Math.floor(scale * 32) / 32;
       const old = growing.get(id);
       if (old?.sprite === sprite && old.size === size) return;
       const inst = b.instances[id]!;
       const trunk = trunkRef(tree.resource, tree.standing, sprite);
       const rise = rowRise(id, (measure(trunk)?.below ?? 0) * size);
-      const feet = place(sprite, inst.x, inst.y, 1, 1, tree.resource.sprite, undefined, trunk, size)
+      const feet = size === 0 ? [] : place(sprite, inst.x, inst.y, 1, 1, tree.resource.sprite, undefined, trunk, size)
         .map((d) => ({ ...d, front: resourceRow(tree.resource.solid === true, d.front!, rise) }));
       growing.set(id, { sprite, size, feet });
     },

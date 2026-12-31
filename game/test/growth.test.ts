@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { growthPose, growthSprite, nodeLook } from '../src/growth';
+import { growthPose, growthSize, growthSprite, nodeLook, paintedGrowth } from '../src/growth';
+import { growthShadow, type Shadow } from '../src/cast';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { nodeYield } from '@game/kernel';
 
 const bundle = loadBundle();
 const oak = bundle.resources['core/oak-trees']!;
@@ -58,6 +60,38 @@ describe('a tree grows back in stages', () => {
     expect(lookAt(500)).toEqual({ sprite: oak.sprite, previous: young, progress: 0 });
     expect(lookAt(999)!.progress).toBeCloseTo(1, 2);
     expect(lookAt(1000)).toBeUndefined();
-    expect(growthPose(oak, { draws: 1, readyAt: 2000 }, 1700, oak.sprite, false)).toBeUndefined();
+    expect(growthPose(oak, { draws: 1, readyAt: 2000 }, 1700, oak.sprite, false)?.sprite).toBe(stump);
   });
+});
+
+test('a painted oak switches drawings at equal height, with each contact band bounded by the picture', () => {
+  const node = { draws: 1, regrowFrom: 1000, readyAt: 2000 };
+  const at = (age: number) => paintedGrowth(oak, node, 1000 + age, oak.sprite, 100, 60, 73);
+  const rows = [0, 80, 349, 350, 600, 800, 1000].map((age) => [at(age).pose?.sprite, at(age).birds, nodeYield(oak, node, 1000 + age)]);
+  expect(rows).toEqual([
+    [stump, false, 0], [sapling, false, 0], [young, false, 0], [undefined, false, 0],
+    [undefined, false, 1], [undefined, true, 2], [undefined, true, 3],
+  ]);
+  expect(growthSize(60, 73, at(349.999).pose!.progress) * 73).toBeCloseTo(at(350).size * 100);
+  expect(at(350).size).toBeCloseTo(0.652);
+  for (const age of [0, 80, 349, 350, 600, 800, 1000]) expect(at(age).cover).toBe(at(age).size);
+  expect(at(733).size).toBeGreaterThan(at(732).size);
+  expect(at(733).cover).toBe(at(600).size);
+});
+
+test('an old cooldown with no recorded start stays a stump until the kernel says full', () => {
+  const old = { draws: 3, readyAt: 2000 };
+  expect(paintedGrowth(oak, old, 1999, oak.sprite, 100, 60, 73)).toMatchObject({
+    pose: { sprite: stump }, size: 0, cover: 0, birds: false,
+  });
+  expect(paintedGrowth(oak, old, 2000, oak.sprite, 100, 60, 73)).toMatchObject({ size: 1, cover: 1, birds: true });
+});
+
+test('the cached shadow follows the width and length between named cover ages', () => {
+  const whole: Shadow = { spans: [{ x: -20, y: 40, w: 50 }], minX: -20, maxX: 29, height: 50, base: -2, contact: [[0, 9]] };
+  const small = growthShadow(whole, 0.6);
+  expect(small.spans).toEqual([{ x: -12, y: 24, w: 30 }]);
+  expect(small.contact).toEqual([[0, 5]]);
+  expect(growthShadow(whole, 0.7).height).toBe(35);
+  expect(growthShadow(whole, 1)).toBe(whole);
 });

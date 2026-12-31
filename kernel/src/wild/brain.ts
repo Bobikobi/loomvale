@@ -764,7 +764,7 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
     c.left -= 1;
     return;
   }
-  if (!c.roof && (view.rain || !isAwake)) {
+  if (c.cover && !c.roof && (view.rain || !isAwake)) {
     c.under = true;
     return;
   }

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { OWN_FIRE, canonical, lastDusk, publicState, type Action, type Bundle, type Gait, type GameEvent, type Tile } from '@game/kernel';
+import { OWN_FIRE, canonical, lastDusk, publicState, regrowthShare, type Action, type Bundle, type Gait, type GameEvent, type Tile } from '@game/kernel';
 
 import { Session } from '../src/session';
 import { RemoteSession, fetchWire, type ActResult, type ChangeReply, type StateReply, type Wire, WireGap, WireRefusal } from '../src/remote';
@@ -291,6 +291,25 @@ async function started(clock = { now: 0 }) {
 }
 
 describe('the remote session: the clock on resume (Stage 2a follow-up)', () => {
+  test('a patch and a relog read the same age when another device has advanced the clock', async () => {
+    const { server, remote } = await started();
+    const node = Object.keys(bundle.instances).find((id) => bundle.instances[id]!.source === 'core/oak-trees')!;
+    const row = { draws: 1, regrowFrom: 1000, readyAt: 11_000 };
+    const patched: Wire = {
+      get: async () => server.get('/state'),
+      post: (async (path: string) => path === '/session' ? server.get('/state') : {
+        events: [], patch: { tick: 9000, nodes: { [node]: row } }, version: server.version + 1, appears: [],
+      }) as Wire['post'],
+    };
+    const waiting = await RemoteSession.join(bundle, patched);
+    await waiting.act({ t: 'carve', name: 'Tess' });
+    server.state.tick = 9000;
+    server.state.nodes[node] = row;
+    const returning = await RemoteSession.join(bundle, server);
+    expect(regrowthShare(waiting.state.nodes[node], waiting.tick)).toBe(800);
+    expect(regrowthShare(returning.state.nodes[node], returning.tick)).toBe(800);
+    expect(remote.tick).toBeLessThan(returning.tick);
+  });
   test('a player who returns at a late server tick can walk at once, with no catching up', async () => {
     const clock = { now: 0 };
     const { local, server, remote } = await started(clock);

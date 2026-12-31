@@ -4,7 +4,7 @@
  * from the stump through the young stages to the grown one. Pure, so the stages can be tested
  * without a scene.
  */
-import type { Bundle, NodeState } from '@game/kernel';
+import { regrowthTime, type Bundle, type NodeState } from '@game/kernel';
 import { emptyOf } from './nodedrawing';
 
 type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'painted' | 'respawn_ms'>;
@@ -17,19 +17,54 @@ interface GrowthPose {
 
 /** Each drawing starts at the last drawing's height and grows to its own. */
 export function growthPose(r: NodeArt, node: NodeState | undefined, tick: number, standing: string, painted: boolean): GrowthPose | undefined {
-  if (!node || node.regrowFrom === undefined || tick >= node.readyAt) return undefined;
-  const from = node.regrowFrom;
+  if (!node || tick >= node.readyAt) return undefined;
   const stump = emptyOf(r, standing);
   const [sapling, young] = r.growth ?? [];
   if (!stump || !sapling || !young) return undefined;
-  const age = Math.max(0, tick - from) / (node.readyAt - from);
+  const [elapsed, span] = regrowthTime(node, tick);
+  const age = elapsed / span;
   const sprout = 0.08;
-  const saplingEnd = 0.25;
-  const youngEnd = painted ? 1 : 0.5;
+  const saplingEnd = SAPLING_END;
+  const youngEnd = KIT_YOUNG_END;
   if (age < sprout) return { sprite: stump, previous: stump, progress: 1 };
   if (age < saplingEnd) return { sprite: sapling, previous: stump, progress: (age - sprout) / (saplingEnd - sprout) };
-  if (age < youngEnd) return { sprite: young, previous: sapling, progress: (age - saplingEnd) / (youngEnd - saplingEnd) };
+  if (age < (painted ? PAINTED_HANDOFF : youngEnd)) return { sprite: young, previous: sapling, progress: (age - saplingEnd) / (youngEnd - saplingEnd) };
+  if (painted) return undefined;
   return { sprite: standing, previous: young, progress: (age - youngEnd) / (1 - youngEnd) };
+}
+
+const SAPLING_END = 0.25;
+const KIT_YOUNG_END = 0.5;
+const PAINTED_HANDOFF = 0.35;
+const YOUNG_ADULT = 0.6;
+const LATE_ADULT = 0.8;
+
+/** A drawn stage grows from the previous stage's visible height, with the same sole on the ground. */
+export function growthSize(previousHeight: number, height: number, progress: number): number {
+  return height > 0 ? (previousHeight + (height - previousHeight) * progress) / height : 1;
+}
+
+export function paintedGrowth(r: NodeArt, node: NodeState | undefined, tick: number, standing: string, height: number, saplingHeight: number, youngHeight: number): {
+  pose?: GrowthPose;
+  size: number;
+  cover: number;
+  birds: boolean;
+} {
+  const [elapsed, span] = regrowthTime(node, tick);
+  const age = elapsed / span;
+  if (age >= 1) return { size: 1, cover: 1, birds: true };
+  if (age < PAINTED_HANDOFF) {
+    const stump = emptyOf(r, standing) ?? standing;
+    return {
+      pose: growthPose(r, node, tick, standing, true) ?? { sprite: stump, previous: stump, progress: 1 },
+      size: 0, cover: 0, birds: false,
+    };
+  }
+  const lastYoung = (PAINTED_HANDOFF - SAPLING_END) / (KIT_YOUNG_END - SAPLING_END);
+  const start = saplingHeight + (Math.min(youngHeight, height) - saplingHeight) * lastYoung;
+  const sizeAt = (at: number): number => growthSize(start, height, (at - PAINTED_HANDOFF) / (1 - PAINTED_HANDOFF));
+  const band = age >= LATE_ADULT ? LATE_ADULT : age >= YOUNG_ADULT ? YOUNG_ADULT : PAINTED_HANDOFF;
+  return { size: sizeAt(age), cover: sizeAt(band), birds: age >= LATE_ADULT };
 }
 
 export interface NodeLook {

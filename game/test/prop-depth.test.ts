@@ -13,6 +13,7 @@ import { WorldScene } from '../src/scenes/world';
 import { SignBoards } from '../src/sign-boards';
 import { PaintedMount } from '../src/painted';
 import { PaintedOffview } from '../src/painted-offview';
+import { FOOT_DRAWN } from '../src/walking';
 
 vi.mock('../src/kitart', async (original) => ({
   ...await original<typeof import('../src/kitart')>(),
@@ -112,7 +113,7 @@ test('a picked node and every stage of its way back stand, so they sort by their
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { ...bundle, instances: Object.fromEntries(cases.map((c) => [c.id, { kind: 'resource', source: c.source, x: 0, y: 9 }])) },
     session: { pos: [0, 0], tick: 0, state: { ...newState(bundle, 1), nodes: Object.fromEntries(cases.map((c) => [c.id, { readyAt: c.left }])) } },
-    nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), ready: () => false,
+    nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), paintedNodes: new Map(), ready: () => false,
     kitBelow: new Map(Object.keys(bundle.sprites).map((ref) => [ref, BELOW])),
   });
   (scene as unknown as { refreshNodes(): void }).refreshNodes();
@@ -123,35 +124,45 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(depths.size).toBe(cases.length);
 });
 
-test('standing painted trees stay out of the sprite list and the periodic refresh', () => {
+test('the periodic refresh visits the twelve regrowing painted trees and no full-grown trees', () => {
   const source = 'core/painted-oaks';
-  const instances = Object.fromEntries(Array.from({ length: 210 }, (_, x) => [
+  const instances = Object.fromEntries(Array.from({ length: 12 }, (_, x) => [
     source + '#' + x, { kind: 'resource', source, x, y: 0 },
   ]));
   const add = vi.fn();
   const ready = vi.fn(() => true);
   const treeFoot = vi.fn((x: number) => [x * T, T]);
+  const growTree = vi.fn();
   const b = { ...bundle, instances };
   const state = newState(bundle, 1);
+  const session = { state, tick: 600 };
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, session: { state, tick: 0 }, held: new Set(),
-    add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), nodeAt: new Map(), digs: new Map(),
+    b, session, held: new Set(), growthHeight: () => 8,
+    add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), paintedRegrowing: new Set(), nodeAt: new Map(), digs: new Map(),
   }) as unknown as { buildNodes(): void; refreshNodes(): void; paintedNodes: Map<string, unknown>; nodes: Map<string, unknown> };
   const saved = app.painted;
-  app.painted = { treeFoot } as unknown as typeof app.painted;
+  app.painted = { treeFoot, treeHeight: () => 24, growTree } as unknown as typeof app.painted;
   try {
     scene.buildNodes();
-    expect(treeFoot).toHaveBeenCalledTimes(210);
-    expect(scene.paintedNodes.size).toBe(210);
+    expect(treeFoot).toHaveBeenCalledTimes(12);
+    expect(scene.paintedNodes.size).toBe(12);
     expect(scene.nodes.size).toBe(0);
     for (let i = 0; i < 4; i++) scene.refreshNodes();
     expect(add).toHaveBeenCalledTimes(0);
     expect(ready).toHaveBeenCalledTimes(0);
-    state.nodes = Object.fromEntries(Object.keys(instances).map((id) => [id, { readyAt: 0, draws: 1 }]));
+    expect(growTree).not.toHaveBeenCalled();
+    state.nodes = Object.fromEntries(Object.keys(instances).map((id) => [id, { readyAt: 1000, regrowFrom: 0, draws: 1 }]));
     scene.refreshNodes();
-    expect(ready).toHaveBeenCalledTimes(210);
-    ready.mockClear();
+    expect(growTree).toHaveBeenCalledTimes(12);
+    session.tick = 601;
+    growTree.mockClear();
+    scene.refreshNodes();
+    expect(growTree).toHaveBeenCalledTimes(12);
+    session.tick = 1000;
+    scene.refreshNodes();
+    growTree.mockClear();
     for (let i = 0; i < 4; i++) scene.refreshNodes();
+    expect(growTree).not.toHaveBeenCalled();
     expect(add).toHaveBeenCalledTimes(0);
     expect(ready).toHaveBeenCalledTimes(0);
   } finally {
@@ -168,6 +179,7 @@ test('a spent painted tree waits for release and tracks only its living stump th
   const add = vi.fn(() => ({
     texture: { key: 'core/base-kit:props/oak_stump' },
     x: 248, y: 235, displayWidth: 16, displayHeight: 8, cameraFilter: 0,
+    getData() { return undefined; },
     getBounds: () => ({ left: 240, top: 227, right: 256, bottom: 235 }),
     setData() { return this; },
     setScale() { return this; },
@@ -176,17 +188,18 @@ test('a spent painted tree waits for release and tracks only its living stump th
     setAlpha() { return this; },
     destroy: vi.fn(),
   }));
-  const fell = vi.fn();
+  const growTree = vi.fn();
   const nodes = new Map();
   const noCast = new Set();
   const held = new Set([id]);
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: bundle, session, nodes, noCast, held, appearing: new Set(), digs: new Map(), kitBelow: new Map(), add: { sprite: add },
+    paintedRegrowing: new Set(), growthHeight: () => 8,
     paintedNodes: new Map([[id, { tile, foot: [248, 235] }]]),
   }) as unknown as { refreshNodes(): void };
   const offview = new PaintedOffview<ReturnType<typeof add>>();
   const saved = app.painted;
-  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { fell, offview, nodeSkin: () => undefined });
+  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { growTree, treeHeight: () => 24, offview, nodeSkin: (_: string, ref: string) => ref });
   try {
     scene.refreshNodes();
     state.nodes = { ...state.nodes, [id]: { readyAt: respawn, draws: 1 } };
@@ -198,10 +211,10 @@ test('a spent painted tree waits for release and tracks only its living stump th
     expect(add).toHaveBeenCalledTimes(1);
     const stump = add.mock.results[0]!.value;
     expect(nodes.get(id)).toBe(stump);
-    expect(fell).toHaveBeenCalledWith(...tile, true);
+    expect(growTree).toHaveBeenCalledWith(...tile, 0, 0, false);
     session.tick = respawn;
     scene.refreshNodes();
-    expect(fell).toHaveBeenLastCalledWith(...tile, false);
+    expect(growTree).toHaveBeenLastCalledWith(...tile, 1, 1, true);
     expect(nodes.has(id) || noCast.has(stump)).toBe(false);
     expect(stump.destroy).toHaveBeenCalledOnce();
     state.nodes = { ...state.nodes, [id]: { readyAt: respawn * 2, draws: 2 } };
@@ -216,32 +229,47 @@ test('a spent painted tree waits for release and tracks only its living stump th
 });
 
 test('felling removes just that tree’s shelter, including a seat on the next tile', () => {
-  const trunk = { i: 110, kind: 'oak', x0: 2092, y0: 243, w: 69, h: 78 };
+  const trunk = { i: 110, kind: 'oak', x0: 2092, y0: 243, w: 69, h: 78, fx: 2123, fy: 320 };
   const shelter = { format: 1, scene: 'valley-v1', trees: [
     { cell: [33, 4], stand: [2123, 328], crown: [2125, 272], foot: 321, piece: 'oak #110' },
     { cell: [34, 3], stand: [2228, 254], crown: [2236, 210], foot: 243, piece: 'oak #87' },
   ] };
+  const tree = { trunk, parts: [trunk], box: trunk };
+  const foot = { x: 2123 + 64, y: 320 + 6 * 64 - FOOT_DRAWN, r: 12 };
   const mount = Object.assign(Object.create(PaintedMount.prototype), {
     scene: { id: 'valley-v1', cell: 64 }, shelter, x0: 1, y0: 6,
-    paintedTrees: new Map([['33,10', { trunk, parts: [trunk], box: trunk }]]),
-    felled: new Set(), felledTrees: new Set(), fallBoxes: [], sprites: [], spriteObj: [],
+    paintedTrees: new Map([['33,10', tree]]), treeByPiece: new Map([[110, tree]]), treeByFoot: new Map([['2123,320', tree]]), discs: [foot],
+    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], sprites: [], spriteObj: [],
   }) as PaintedMount;
   const changed = vi.fn();
-  const { crowns, cuttable } = mount.treeShelter(41, changed);
+  const { crowns, birds, cuttable } = mount.treeShelter(41, changed);
   const seat = 10 * 41 + 34;
   const neighbour = 9 * 41 + 35;
   expect(cuttable).toEqual(new Set([seat]));
   const standing = crowns.get(seat);
-  mount.fell(33, 10, true);
+  const other = crowns.get(neighbour);
+  mount.growTree(33, 10, 0, 0, false);
   expect([...crowns.keys()]).toEqual([neighbour]);
-  mount.fell(33, 10, false);
+  expect(mount.trunkDiscs).toEqual([]);
+  mount.growTree(33, 10, 0.7, 0.65, false);
+  expect(crowns.get(seat)).toBeDefined();
+  expect(birds.has(seat)).toBe(false);
+  expect(mount.trunkDiscs[0]).toMatchObject({ r: 12 * 0.65 });
+  const discs = mount.trunkDiscs;
+  mount.growTree(33, 10, 0.74, 0.65, false);
+  expect(mount.trunkDiscs).toBe(discs);
+  mount.growTree(33, 10, 0.9, 0.89, true);
+  expect(birds.get(seat)).toBe(crowns.get(seat));
+  expect(crowns.get(neighbour)).toBe(other);
+  mount.growTree(33, 10, 1, 1, true);
   expect(crowns.get(seat)).toBe(standing);
-  expect(changed).toHaveBeenCalledTimes(2);
+  expect(mount.trunkDiscs[0]).toBe(foot);
+  expect(changed).toHaveBeenCalledTimes(4);
 });
 
 test('the copy of a felled tree falls in the tree\'s own row, over its stump, and not before whoever stood in front of the tree', () => {
   for (const [tree, stump] of [[157.25, 157], [157.25, 159]] as const) {
-    const img = { x: 8, y: 160, depth: tree as number, angle: 0, texture: { key: 'core/base-kit:props/tree_oak' }, frame: { name: '__BASE' } };
+    const img = { x: 8, y: 160, depth: tree as number, angle: 0, scaleX: 0.8, scaleY: 0.8, getData: () => 1, texture: { key: 'core/base-kit:props/tree_oak' }, frame: { name: '__BASE' } };
     const copy = {
       texture: img.texture, depth: NaN,
       setDepth(d: number) { this.depth = d; return this; },
@@ -257,6 +285,7 @@ test('the copy of a felled tree falls in the tree\'s own row, over its stump, an
     });
     (scene as unknown as { finishWork(s: unknown, w: unknown, out: boolean): void }).finishWork({}, { node: 'core/oak-trees#11', kind: 'fell', facing: 'left' }, true);
     expect(fell).toHaveBeenCalledOnce();
+    expect(fell).toHaveBeenCalledWith([copy], 'left', 'core/oak-trees#11', 0.8);
     expect(copy.depth).toBeCloseTo(Math.max(tree, stump) + 0.01, 5);
   }
 });
