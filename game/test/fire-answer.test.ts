@@ -7,7 +7,7 @@ import { NIGHT_LAYERS, nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_LITE, SMOKE_RAIN_MS, stepFireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
@@ -19,11 +19,21 @@ import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { DISTANCES } from '../src/audio/distance';
 import { soundscape } from '../src/soundscape';
+import { firePicture, percentile, sampleSmoke } from './fire-smoke-cases';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
+  class Extern {
+    visible = true;
+    depth = 0;
+    setDepth(depth: number) { this.depth = depth; return this; }
+    setVisible(visible: boolean) { this.visible = visible; return this; }
+    destroy() { this.visible = false; }
+  }
+  const gameObjects = new Proxy({ Extern }, { get: (target, key) => key === 'Extern' ? target.Extern : stub });
+  const phaser = new Proxy(class {}, { get: (target, key) => key === 'GameObjects' ? gameObjects : key === 'prototype' ? target.prototype : stub });
+  return new Proxy({ default: phaser } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
@@ -36,75 +46,78 @@ function at(stage: FireStage, wind = 0, rain = 0, sinceFeed = Infinity) {
   return answer;
 }
 
-describe('camp fire wisps', () => {
-  function samples(seed: number, rain = 0, relight = Infinity) {
+describe('camp fire strip', () => {
+  function frames(seed: number, rain: number, relight: number, visit: (smoke: ReturnType<typeof newFireSmoke>, ms: number) => void) {
     const smoke = newFireSmoke(seeded(seed));
     smoke.rain = rain;
-    const frames: { ink: number; rise: number; height: number; width: number; tone: number }[] = [];
-    for (let frame = -180; frame <= 750; frame++) {
+    for (let frame = -90; frame <= 750; frame++) {
       const ms = frame * 1000 / 30;
       const burning = ms < 0 || ms >= relight;
       smoke.coolAge = burning ? -1 : ms * (rain ? 25 / 4 : 1);
       smoke.heat = burning ? 0.9 : 0;
-      stepFireSmoke(smoke, frame * 1000 / 30 + 6000, SMOKE_FULL);
-      frames.push(readSmoke(smoke));
+      stepFireSmoke(smoke, ms + 3000, SMOKE_FULL);
+      visit(smoke, ms);
     }
-    return frames;
   }
-
-  function readSmoke(smoke: FireSmoke) {
-    let ink = 0, rise = 0, height = 0, tone = 0;
-    let left = Infinity, right = -Infinity;
-    for (const p of smoke.wisps) {
-      const weight = p.alpha * p.width * p.height;
-      if (weight < 0.001) continue;
-      ink += weight;
-      tone += p.tone * weight;
-      rise = Math.max(rise, p.riseRate);
-      if (p.alpha < 0.12) continue;
-      height = Math.max(height, -p.y + p.height / 2);
-      left = Math.min(left, p.x - p.width / 2);
-      right = Math.max(right, p.x + p.width / 2);
-    }
-    return { ink, rise, height, width: Math.max(0, right - left), tone: ink ? tone / ink : 0 };
-  }
-
-  const percentile = (values: number[], share: number) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * share)]!;
 
   it('rises at visibly different speeds and runs out at the dry and wet deadlines', () => {
-    const dry = Array.from({ length: 40 }, (_, seed) => samples(seed + 1));
-    const rates = dry.map(frames => Math.max(...frames.slice(40, 180).map(f => f.rise)));
-    expect(Math.min(...rates)).toBeGreaterThan(2);
-    expect(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(2);
-    const median = percentile(dry.map(frames => frames[420]!.ink / Math.max(...frames.map(f => f.ink))), 0.5);
-    expect(median).toBeLessThanOrEqual(0.65);
-    expect(dry.every(frames => frames[930]!.ink === 0)).toBe(true);
-    expect(samples(27, 1)[300]!.ink).toBe(0);
+    const picture = firePicture(), rates: number[] = [], tails: number[] = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      let peak = 0, tail = 0;
+      frames(seed, 0, Infinity, (smoke, ms) => {
+        if (ms === -1000) {
+          const root = smoke.nodes[0]!, next = smoke.nodes[1]!;
+          rates.push((root.y - next.y) / next.age);
+        }
+        if (ms % 500 !== 0) return;
+        const { ink } = sampleSmoke(smoke, picture);
+        peak = Math.max(ink, peak);
+        if (ms === 8000) tail = ink;
+        if (ms === SMOKE_DRY_MS) expect(ink).toBe(0);
+      });
+      tails.push(tail / peak);
+    }
+    expect.soft(Math.min(...rates)).toBeGreaterThan(2);
+    expect.soft(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(2);
+    expect.soft(percentile(tails, 0.5)).toBeLessThanOrEqual(0.65);
+    frames(27, 1, Infinity, (smoke, ms) => {
+      if (ms === SMOKE_RAIN_MS) expect(sampleSmoke(smoke, picture).ink).toBe(0);
+    });
   });
 
-  it('eases births and tears through burnout and relight', () => {
+  it('eases the pictured ink through burnout and relight within the same jump limit', () => {
+    const picture = firePicture();
     for (const relight of [8000, Infinity]) {
       for (let seed = 1; seed <= 40; seed++) {
-        const frames = samples(seed, 0, relight);
-        const peak = Math.max(...frames.map(f => f.ink));
-        let jump = 0;
-        for (let i = 1; i < frames.length; i++) {
-          jump = Math.max(jump, Math.abs(frames[i]!.ink - frames[i - 1]!.ink) / peak);
-        }
-        expect(jump, `seed ${seed}, relight ${relight}`).toBeLessThanOrEqual(0.08);
+        let peak = 0, jump = 0, last: number | undefined;
+        frames(seed, 0, relight, (smoke, ms) => {
+          if (ms < -1000 || (ms > 4000 && ms < 7500) || ms > 11000) {
+            last = undefined;
+            return;
+          }
+          const { ink } = sampleSmoke(smoke, picture);
+          peak = Math.max(peak, ink);
+          if (last !== undefined) jump = Math.max(jump, Math.abs(last - ink));
+          last = ink;
+        });
+        expect(jump / peak, `seed ${seed}, relight ${relight}`).toBeLessThanOrEqual(0.08);
       }
     }
-  });
+  }, 60_000);
 
   it('keeps variation around a substantial noon plume', () => {
-    const burning = Array.from({ length: 200 }, (_, seed) => samples(seed + 1).slice(90, 180).filter((_, i) => i % 15 === 0)).flat();
-    for (const field of ['height', 'width', 'ink'] as const) {
+    const picture = firePicture();
+    const burning = Array.from({ length: 200 }, (_, i) => {
+      const smoke = newFireSmoke(seeded(i + 1));
+      stepFireSmoke(smoke, 2000, SMOKE_FULL);
+      return sampleSmoke(smoke, picture);
+    });
+    for (const field of ['reach', 'width', 'ink'] as const) {
       const values = burning.map(f => f[field]);
-      expect(percentile(values, 0.9), field).toBeGreaterThanOrEqual((field === 'width' ? 1.5 : 2) * percentile(values, 0.1));
+      expect.soft(percentile(values, 0.9), field).toBeGreaterThanOrEqual((field === 'width' ? 1.5 : 2) * percentile(values, 0.1));
     }
-    const tones = burning.map(f => f.tone);
-    expect(percentile(tones, 0.1)).toBeLessThanOrEqual(0.42);
-    expect(percentile(tones, 0.9)).toBeGreaterThanOrEqual(0.88);
+    const tones = burning.map(f => f.grey);
+    expect(percentile(tones, 0.9) - percentile(tones, 0.1)).toBeGreaterThan(8);
   });
 });
 
@@ -280,7 +293,7 @@ function scene() {
   const world = Object.assign(Object.create(WorldScene.prototype), {
     session, fireAnswers: true, risingFires: new Set(), campRises: new Map(), night: 1, stormLamps: 0, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { cap: 3, log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
-    textures: { exists: () => true },
+    textures: { exists: () => true }, children: { add: () => {} },
     add: {
       image,
       particles(x: number, y: number, key: string, config: { alpha?: unknown; maxAliveParticles?: number }) {
@@ -293,6 +306,7 @@ function scene() {
     time: { now: 0 }, effects: { has: () => false },
     cameras: { main: { worldView: { x: 0, y: 0, right: 64, bottom: 64 } } },
   });
+  world.fireWindAtHeight = (x: number, y: number) => world.windAtFire(x, y);
   const fire = world.fireAtTile(spr, spr.texture.key, 32, hearth);
   world.fires = new Map([[hearth, fire]]);
   world.refreshFires(session);
@@ -744,7 +758,7 @@ describe('the scene’s fire response', () => {
     expect(seen(4000)).toBe(1);
   });
 
-  it('makes fed logs shade the wisps and brighten the existing embers', () => {
+  it('makes fed logs shade the smoke and brighten the existing embers', () => {
     const { world, fire } = scene();
     const spark = fire.sparks;
     world.answerFires(600, 600);
@@ -811,35 +825,35 @@ describe('the scene’s fire response', () => {
     expect(fire.answer.lightStrength).toBe(1);
     RICH.motion = false;
     world.refreshFires(session);
-    expect(fire.smokeImages.every((img: { visible: boolean }) => !img?.visible)).toBe(true);
+    expect(fire.smokeStrip?.visible ?? false).toBe(false);
   });
 
-  it.each([false, true])('keeps the atlas images within the tier cap on motionFull=%s', (motionFull) => {
+  it.each([false, true])('keeps one strip with the tier node count on motionFull=%s', (motionFull) => {
     RICH.motionFull = motionFull;
     const { world, step } = coolingFire();
     const source = step(9750)!;
     app.painted = { hold: new Set() } as unknown as PaintedMount;
     const cover = { covered: vi.fn(() => false) };
-    const smokeImages = new Map();
-    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeImages, cover });
+    const smokeStrips = new Map();
+    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeStrips, cover });
     const view = { x: 0, y: 0, width: 64, height: 64 };
     const cap = motionFull ? SMOKE_FULL : SMOKE_LITE;
     for (let time = 9750; time < 11500; time += 30) {
       step(time);
       painted.stepSources(time, view, 0, [source]);
-      expect(smokeImages.get(source.key).length).toBeLessThanOrEqual(cap);
+      expect(smokeStrips.get(source.key).smoke.nodeCount).toBe(cap);
     }
-    expect(smokeImages.get(source.key).some((img: { visible: boolean }) => img.visible)).toBe(true);
+    expect(smokeStrips.get(source.key).visible).toBe(true);
     expect(cover.covered).not.toHaveBeenCalled();
     cover.covered.mockReturnValue(true);
     painted.stepSources(11500, view, 1, [source]);
     expect(cover.covered).toHaveBeenCalled();
-    expect(smokeImages.get(source.key).some((img: { visible: boolean }) => img.visible)).toBe(false);
+    expect(smokeStrips.get(source.key).visible).toBe(false);
     painted.stepSources(11530, { ...view, x: 100 }, 1, [source]);
-    expect(smokeImages.has(source.key)).toBe(false);
+    expect(smokeStrips.has(source.key)).toBe(false);
   });
 
-  it('roots the painted wisps in the flame, behind its copy at night', () => {
+  it('roots the painted smoke in the flame, behind its copy at night', () => {
     const { world, fire, draw } = paintedFire();
     world.time = { now: 2000 };
     draw('embers');

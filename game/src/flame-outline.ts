@@ -164,6 +164,7 @@ export class FlameOutline {
   /** where the smoke leaves the flame, from the middle of the line the logs begin on */
   smokeX = 0;
   smokeUp = 0;
+  smokeTall = 0;
   /** how high over the logs and how wide the picture's flame stands, art px: what the smoke's own size is read from */
   seenTall = 0;
   seenWide = 0;
@@ -438,8 +439,8 @@ export class FlameOutline {
   private readShape(upper: number, start: number, end: number): void {
     const { pixels } = this;
     this.tearX = this.tearY = this.seenTall = this.seenX = 0;
-    this.smokeX = this.smokeUp = 0;
-    let smokeRow = logRow;
+    this.smokeX = this.smokeUp = this.smokeTall = 0;
+    let bodyTop = logRow, bodyMiddle = centre, lastLit = -2;
     let sum = 0, count = 0, left = width, right = -1;
     for (let y = upper; y < logRow; y++) {
       let across = 0, lit = 0;
@@ -452,16 +453,13 @@ export class FlameOutline {
       if (lit && !this.seenTall) {
         this.seenTall = logRow - y;
         this.seenX = across / lit + 0.5 - centre;
-        smokeRow = Math.min(logRow - 1, y + 4);
       }
-      if (lit && y <= smokeRow) {
-        const target = this.seenX + centre - 0.5;
-        let root = -width;
-        for (let x = start; x <= end; x++) {
-          if (pixels[y * width + x] && Math.abs(x - target) < Math.abs(root - target)) root = x;
+      if (lit) {
+        if (y > lastLit + 1) {
+          bodyTop = y;
+          bodyMiddle = across / lit;
         }
-        this.smokeX = root + 0.5 - centre;
-        this.smokeUp = logRow - y;
+        lastLit = y;
       }
       if (this.tearY) continue;
       if (lit) {
@@ -471,6 +469,18 @@ export class FlameOutline {
         this.tearX = sum / count;
         this.tearY = y - 1;
       }
+    }
+    // The last lit run is the body above the logs. A detached tongue
+    // contributes to the visible height and tear, but cannot move this tip.
+    if (lastLit >= 0) {
+      this.smokeTall = logRow - bodyTop;
+      const row = bodyTop + Math.min(lastLit - bodyTop, Math.floor(this.smokeTall * 0.24));
+      let root = -width;
+      for (let x = start; x <= end; x++) {
+        if (pixels[row * width + x] && Math.abs(x - bodyMiddle) < Math.abs(root - bodyMiddle)) root = x;
+      }
+      this.smokeX = root + 0.5 - centre;
+      this.smokeUp = logRow - row;
     }
     this.seenWide = Math.max(0, right - left + 1);
   }

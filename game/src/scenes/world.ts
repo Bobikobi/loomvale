@@ -149,7 +149,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded } from '../flicker';
 import { campAir, fireAir, type AirSource } from '../air-core';
-import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke } from '../painted-air';
+import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke, type FireSmokeStrip } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
@@ -402,7 +402,7 @@ interface Fire extends LoopFlame {
   /** saved expiry of the last burn, and the extra cooling time rain has added since */
   smokeOutAt: number;
   smokeWetAge: number;
-  smokeImages?: Phaser.GameObjects.Image[];
+  smokeStrip?: FireSmokeStrip;
   /** the stage's size, before the flicker of animate() */
   baseX: number;
   baseY: number;
@@ -698,7 +698,7 @@ export class WorldScene extends Phaser.Scene {
   /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
   private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
-  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; smokeImages?: Phaser.GameObjects.Image[] }>();
+  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; smokeStrip?: FireSmokeStrip }>();
   private fireAnswers = false;
   private fireAnswersPaused = false;
   /** the fires mid-rise, the only ones stepped every frame: a tended fire, or the camp's built one by its id */
@@ -2450,7 +2450,7 @@ export class WorldScene extends Phaser.Scene {
         f.smoke.emitting = RICH.motion && throws;
         f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
       }
-      if (!RICH.motion && f.smokeImages) for (const img of f.smokeImages) img?.setVisible(false);
+      if (!RICH.motion) f.smokeStrip?.setVisible(false);
       if (stage === 'out') {
         if (f.wild) {
           f.wild.sparks.clear();
@@ -4140,8 +4140,7 @@ export class WorldScene extends Phaser.Scene {
         wild.sparks.clear();
         for (const spark of wild.images) spark?.setVisible(false);
       }
-      const smokeImages = this.campFireAir.get(id)?.smokeImages;
-      if ((!built || !RICH.motion) && smokeImages) for (const img of smokeImages) img?.setVisible(false);
+      if (!built || !RICH.motion) this.campFireAir.get(id)?.smokeStrip?.setVisible(false);
       if (built) this.campLit.add(id);
       else this.campLit.delete(id);
       const glow = this.campGlows.get(id);
@@ -4485,7 +4484,7 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (!near) {
-        if (f.smokeImages) for (const img of f.smokeImages) img?.setVisible(false);
+        f.smokeStrip?.setVisible(false);
         continue;
       }
       const a = f.answer;
@@ -4522,7 +4521,7 @@ export class WorldScene extends Phaser.Scene {
       if (!camp) continue;
       const [smoke, ember] = camp.sources;
       if (!this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) {
-        if (camp.smokeImages) for (const img of camp.smokeImages) img?.setVisible(false);
+        camp.smokeStrip?.setVisible(false);
         continue;
       }
       const a = camp.answer;
@@ -4556,9 +4555,11 @@ export class WorldScene extends Phaser.Scene {
           plume.sink = ring.life.sink;
         }
         plume.depth = this.fireDark > 0.15 ? this.fireNightDepth() + 0.39 : smoke.ground + 0.005;
-        if (ring?.pv?.visible) this.rootSmoke(ring, ring.pv, plume);
-        else plume.tipRise = undefined;
-        if (!painted) drawFireSmoke(this, camp.smokeImages ??= [], plume, this.night, time, smoke.ground);
+        if (ring?.pv?.visible) {
+          this.rootSmoke(ring, ring.pv, plume);
+          plume.depth = Math.min(plume.depth, ring.pv.depth - 0.005);
+        } else plume.tipRise = undefined;
+        if (!painted) camp.smokeStrip = drawFireSmoke(this, camp.smokeStrip, plume, this.night, time, smoke.ground);
       }
     }
   }
@@ -4568,10 +4569,10 @@ export class WorldScene extends Phaser.Scene {
     const live = this.liveOf(f)?.outline;
     plume.x = pv.x + (live ? live.smokeX * pv.scaleX : (f.bendShifts?.[2] ?? 0));
     plume.y = pv.y - pv.scaleY * (live ? live.smokeUp : CAMPFIRE_CUT.row * SMOKE_IN_FLAME);
-    plume.tipRise = live && plume.coolAge < 0 && live.seenTall > 0 ? (live.seenTall - live.smokeUp) * pv.scaleY : undefined;
+    plume.tipRise = live && plume.coolAge < 0 && live.smokeTall > 0 ? (live.smokeTall - live.smokeUp) * pv.scaleY : undefined;
     // a fire that is out keeps the plume its last flame left
     if (live && plume.coolAge < 0) {
-      plume.seenTall = live.seenTall * pv.scaleY;
+      plume.seenTall = live.smokeTall * pv.scaleY;
       plume.seenWide = live.seenWide * pv.scaleX;
     }
   }
@@ -4583,7 +4584,7 @@ export class WorldScene extends Phaser.Scene {
     plume.coolAge = age;
     if (age >= FIRE_ANSWER_LOOK.smokeOutMs) {
       if (wasCooling) stopFireSmoke(plume, time);
-      if (f.smokeImages) for (const img of f.smokeImages) img?.setVisible(false);
+      f.smokeStrip?.setVisible(false);
       return;
     }
     const over = this.fireNightDepth();
@@ -4616,10 +4617,8 @@ export class WorldScene extends Phaser.Scene {
     }
     if (app.painted) return;
     if (this.fireInView(f.spr.x, f.spr.y, 0)) {
-      drawFireSmoke(this, f.smokeImages ??= [], plume, this.night, time, f.spr.y);
-    } else if (f.smokeImages) {
-      for (const img of f.smokeImages) img?.setVisible(false);
-    }
+      f.smokeStrip = drawFireSmoke(this, f.smokeStrip, plume, this.night, time, f.spr.y);
+    } else f.smokeStrip?.setVisible(false);
   }
 
   /**
