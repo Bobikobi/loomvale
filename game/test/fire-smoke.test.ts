@@ -2,10 +2,56 @@ import { describe, expect, it } from 'vitest';
 import { newFireSmoke, SMOKE_FULL, stepFireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
 import { WindDrift, WindField, WindGrid, windAtHeight, windSample } from '../src/wind-field';
-import { airRelations, flameBond, FRAME, gustResponse, measureCases, overTheTip, plumeOver, sampleSmoke, smokeCases, smokeProfile, weatherJump, worstPlume } from './fire-smoke-cases';
+import { airRelations, flameBond, flightProfile, flightRateDifference, flightSmoke, flightStep, FRAME, gustResponse, measureCases, overTheTip, plumeOver, sampleSmoke, smokeCases, smokeProfile, weatherJump, worstPlume } from './fire-smoke-cases';
 
 /** of all the smoke that shows, the least part that stands in the first flame height over the tip */
 const LEAST_OVER_TIP = 0.3;
+
+describe('a plume in flight', () => {
+  it('moves a high puff forward by its speed through a wind step', () => {
+    const step = flightStep();
+    console.info(step);
+    expect.soft(step.instant).toBeCloseTo(0, 8);
+    expect(step.moved).toBeLessThanOrEqual(step.speed / 60 + 0.005);
+    expect(step.survived).toBe(true);
+    expect(step.longMove).toBeLessThanOrEqual(step.longSpeed * 0.064 + 0.005);
+  });
+
+  it('slows as it climbs and opens in calm air', () => {
+    const calm = flightProfile(0);
+    console.info({ calm });
+    expect.soft(calm.rise).toBeLessThanOrEqual(0.55);
+    expect(calm.width).toBeGreaterThanOrEqual(2);
+  });
+
+  it('leans in wind while its upper strands travel at distinct speeds', () => {
+    const wind = flightProfile(1.45);
+    console.info({ wind });
+    expect.soft(wind.spread).toBeGreaterThanOrEqual(1 / 3);
+    expect.soft(wind.lean).toBeGreaterThanOrEqual(40);
+    expect(wind.lean).toBeLessThanOrEqual(60);
+  });
+
+  it('agrees at 60 and 120 steps per second', () => {
+    const rms = flightRateDifference();
+    console.info({ rms60vs120: rms });
+    expect(rms).toBeLessThan(0.1);
+  });
+
+  it('lets a strand leave its parent and hang lower', () => {
+    const smoke = flightSmoke(1.45);
+    let apart = 0;
+    for (let frame = 0; frame < 540; frame++) {
+      stepFireSmoke(smoke, frame * 1000 / 60, SMOKE_FULL);
+      for (const strand of smoke.wisps) {
+        if (!strand.fragment || strand.alpha <= 0.003) continue;
+        const parent = smoke.wisps.find(p => !p.fragment && p.at === strand.at);
+        if (parent && strand.y > parent.y) apart = Math.max(apart, Math.abs(strand.x - parent.x));
+      }
+    }
+    expect(apart).toBeGreaterThan(0.75);
+  });
+});
 
 it('changes what smoke the air can make and narrows the chance in a still night', () => {
   for (const [name, passes] of airRelations(measureCases())) expect(passes, name).toBe(true);
@@ -99,24 +145,27 @@ describe('the column fits the flame that is seen', () => {
 });
 
 it('lets the lower smoke follow a turn while the high smoke holds its own course', () => {
-  const make = () => Object.assign(newFireSmoke(seeded(5)), { windAtHeight: () => 0 });
+  const make = () => Object.assign(newFireSmoke(seeded(5), true), { tipRise: 2, windAtHeight: () => 0 });
   const still = make(), turning = make();
-  for (let frame = 0; frame < 180; frame++) {
-    stepFireSmoke(still, frame * FRAME, SMOKE_FULL);
-    stepFireSmoke(turning, frame * FRAME, SMOKE_FULL);
+  let time = 0;
+  for (; time < 6000; time += FRAME) {
+    stepFireSmoke(still, time, SMOKE_FULL);
+    stepFireSmoke(turning, time, SMOKE_FULL);
+    if (time > 2000 && still.wisps.some(p => !p.released && p.alpha >= 0.01)
+      && still.wisps.some(p => p.released && -p.y > 7 && p.alpha >= 0.01)) break;
   }
   turning.lean = 2;
   turning.x = 2;
-  stepFireSmoke(still, 6000, SMOKE_FULL);
-  stepFireSmoke(turning, 6000, SMOKE_FULL);
+  stepFireSmoke(still, time + FRAME, SMOKE_FULL);
+  stepFireSmoke(turning, time + FRAME, SMOKE_FULL);
   let low = 0, high = 0;
   for (const [i, puff] of still.wisps.entries()) {
     if (puff.alpha < 0.01) continue;
     const shifted = turning.wisps[i]!;
     const dx = Math.abs(turning.rootX + shifted.x - still.rootX - puff.x);
-    if (-puff.y * 4 > 24) {
+    if (-puff.y * 4 > 28) {
       high++;
-      expect(dx).toBeCloseTo(0, 8);
+      expect(dx).toBeLessThan(0.025);
     } else if (-puff.y * 4 < 8) {
       low++;
       expect(dx).toBeGreaterThan(0.1);

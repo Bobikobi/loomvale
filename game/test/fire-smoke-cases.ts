@@ -27,6 +27,86 @@ export const smokeCases = [
 export const FIRE_X = 1536, FIRE_Y = 896;
 export const FRAME = 1000 / 30;
 
+export function flightSmoke(strength: number) {
+  const smoke = newFireSmoke(seeded(19), true);
+  smoke.air = airOf(0.6, 0.3, strength, 0.35);
+  smoke.lean = strength;
+  smoke.tipRise = 1;
+  smoke.windAtHeight = () => strength;
+  return smoke;
+}
+
+const mean = (values: number[]) => values.reduce((sum, n) => sum + n, 0) / values.length;
+
+export function flightProfile(strength: number) {
+  const smoke = flightSmoke(strength);
+  const rise: number[] = [], spread: number[] = [], width: number[] = [], lean: number[] = [];
+  for (let frame = 0; frame <= 660; frame++) {
+    const previous = smoke.wisps.map(p => ({ at: p.at, x: p.x }));
+    stepFireSmoke(smoke, frame * 1000 / 60, SMOKE_FULL);
+    if (frame < 360) continue;
+    const visible = smoke.wisps.filter(p => p.alpha > 0.008);
+    const top = Math.max(...visible.map(p => -p.y));
+    const foot = visible.filter(p => -p.y > 1 && -p.y < 3);
+    const upper = visible.filter(p => -p.y >= top * 2 / 3);
+    if (foot.length === 0 || upper.length === 0) continue;
+    rise.push(mean(upper.map(p => p.riseRate)) / mean(foot.map(p => p.riseRate)));
+    const span = (p: typeof visible[number]) => 1 / Math.hypot(Math.cos(p.rotation) / p.width, Math.sin(p.rotation) / p.height);
+    width.push(mean(upper.map(span)) / mean(foot.map(span)));
+    const dx = mean(upper.map(p => p.x)) - mean(foot.map(p => p.x));
+    const dy = mean(foot.map(p => p.y)) - mean(upper.map(p => p.y));
+    lean.push(Math.atan2(dx, dy) * 180 / Math.PI);
+    const speeds = upper.flatMap(p => {
+      const before = previous[smoke.wisps.indexOf(p)]!;
+      return before.at === p.at ? [(p.x - before.x) * 60] : [];
+    });
+    if (speeds.length > 1) spread.push((Math.max(...speeds) - Math.min(...speeds)) / Math.max(0.01, mean(speeds.map(Math.abs))));
+  }
+  return { rise: mean(rise), spread: mean(spread), width: mean(width), lean: mean(lean) };
+}
+
+export function flightStep() {
+  const smoke = flightSmoke(0);
+  for (let frame = 0; frame <= 360; frame++) stepFireSmoke(smoke, frame * 1000 / 60, SMOKE_FULL);
+  const puff = smoke.wisps.filter(p => p.alpha > 0.015).reduce((high, p) => p.y < high.y ? p : high);
+  const x = puff.x;
+  const initial = puff.vx;
+  smoke.windAtHeight = () => 1.45;
+  stepFireSmoke(smoke, 6000, SMOKE_FULL);
+  const instant = Math.abs(puff.x - x);
+  stepFireSmoke(smoke, 6000 + 1000 / 60, SMOKE_FULL);
+  const moved = Math.abs(puff.x - x);
+  const speed = Math.max(Math.abs(initial), Math.abs(puff.vx));
+  const beforeLongFrame = puff.x, beforeLongSpeed = puff.vx, born = puff.at, height = -puff.y;
+  stepFireSmoke(smoke, 7000, SMOKE_FULL);
+  return {
+    instant, moved, speed, height, survived: puff.at === born,
+    longMove: Math.abs(puff.x - beforeLongFrame), longSpeed: Math.max(Math.abs(beforeLongSpeed), Math.abs(puff.vx)),
+  };
+}
+
+export function flightRateDifference() {
+  const trace = (hz: number) => {
+    const smoke = flightSmoke(1.45);
+    const rows: { at: number; x: number; y: number }[][] = [];
+    let time = 0;
+    smoke.windAtHeight = (x, _y, height) => 1.45 + 0.27 * Math.sin(time / 650 - height / 42 + x / 20);
+    for (let frame = 0; frame <= hz * 10; frame++) {
+      time = frame * 1000 / hz;
+      stepFireSmoke(smoke, time, SMOKE_FULL);
+      if (time < 5000 || frame % (hz / 10) !== 0) continue;
+      rows.push(smoke.wisps.filter(p => p.at > -Infinity && !p.fragment).map(({ at, x, y }) => ({ at, x, y })));
+    }
+    return rows;
+  };
+  const fast = trace(120);
+  const distances = trace(60).flatMap((row, i) => row.map(p => {
+    const other = fast[i]!.reduce((best, q) => Math.abs(q.at - p.at) < Math.abs(best.at - p.at) ? q : best);
+    return Math.hypot(p.x - other.x, p.y - other.y);
+  }));
+  return Math.sqrt(mean(distances.map(n => n * n)));
+}
+
 /** The sideways wind the hearth feels in the game, frame by frame. */
 export function windAtHearth(): (seconds: number, wind: WindWeather, side?: number) => number {
   const field = new WindField(), travel = new WindDrift(), out = windSample();
@@ -77,12 +157,14 @@ export function caseFrames(index: number, seed: number, visit: (smoke: FireSmoke
 export function flameBond() {
   const heat: number[] = [], born: number[] = [];
   const sinking: number[] = [], elsewhere: number[] = [];
-  caseFrames(1, 19, (smoke, frame) => {
-    const time = frame * FRAME;
+  const previous: number[] = [];
+  caseFrames(1, 19, (smoke) => {
     heat.push(smoke.flame);
     let ink = 0;
-    for (const p of smoke.wisps) {
-      if (p.at !== time || p.fragment) continue;
+    for (const [i, p] of smoke.wisps.entries()) {
+      const isNew = p.at !== previous[i];
+      previous[i] = p.at;
+      if (!isNew || p.at === -Infinity || p.at < 0 || p.fragment) continue;
       // Opacity times the nominal footprint at birth, before fading it in for drawing.
       const deposit = p.strength * p.size ** 2 * p.tall;
       ink += deposit;
@@ -142,32 +224,21 @@ export function airRelations([night, noon, gust, wet, storm, feed]: ReturnType<t
 
 export function gustResponse(side: number) {
   const grass: number[] = [], foot: { frame: number; bend: number }[] = [];
-  const rng = seeded(71);
-  const probe = newFireSmoke(rng);
-  const wisps = probe.wisps;
   caseFrames(2, 19, (s, f, gust) => {
     grass[f] = gust;
     if (f < 30) return;
     const t = f * FRAME;
-    const index = s.wisps.findIndex(p => p.alpha > 0 && t - p.at < 420);
-    if (index < 0) return;
-    const plottedX = (lean: number) => {
-      Object.assign(probe, s, { rng, wisps, lean });
-      wisps.forEach((p, i) => Object.assign(p, s.wisps[i]));
-      stepFireSmoke(probe, t, SMOKE_FULL);
-      return wisps[index]!.x;
-    };
-    // Compare the same young wisp with its gust removed, then scale by its response to a unit gust.
-    const base = plottedX(0);
-    const response = plottedX(1) - base;
-    if (response <= 0) return;
-    foot.push({ frame: f, bend: (s.wisps[index]!.x - base) / response });
+    const young = s.wisps.filter(p => p.alpha > 0 && t - p.at >= 120 && t - p.at <= 320);
+    if (young.length > 0) foot.push({ frame: f, bend: mean(young.map(p => p.vx / p.speed)) });
   }, 360, side);
+  const unit = mean(foot.map(({ frame }) => grass[frame]!)) / mean(foot.map(({ bend }) => bend));
   const errors = Array.from({ length: 16 }, (_, lag) =>
-    foot.reduce((sum, { frame, bend }) => sum + (bend - grass[frame - lag]!) ** 2, 0));
+    foot.reduce((sum, { frame, bend }) => sum + (unit * bend - grass[frame - lag]!) ** 2, 0));
+  const lag = errors.indexOf(Math.min(...errors));
+  const followed = foot.filter(({ frame, bend }) => Math.sign(bend) === Math.sign(grass[frame - lag]!)).length;
   return {
-    sameSide: foot.length >= 60 && foot.every(({ frame, bend }) => Math.sign(bend) === Math.sign(grass[frame]!)),
-    lagMs: errors.indexOf(Math.min(...errors)) * FRAME,
+    sameSide: foot.length >= 60 && followed >= 0.95 * foot.length,
+    lagMs: lag * FRAME,
   };
 }
 

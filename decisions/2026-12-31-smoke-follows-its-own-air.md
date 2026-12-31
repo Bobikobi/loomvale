@@ -1,4 +1,5 @@
 ## 2026-12-31 ✅ Smoke follows its own air
 
-- The tip of the flame bends with the grass wind at its height. Puffs follow the flame near their birth, then follow the same travelling wind farther downwind as they rise.
-- A fed log and a dying fire in still air leave denser smoke near the root. The plume thins as it rises and keeps its weather and light.
+- The tip bends with the grass wind. A puff leaves that tip with its own position and eases into the travelling wind it samples along its flight.
+- The climb slows above the flame. The plume widens, and its upper wisps stretch along their paths, thin through the baked folds and can shed strands that drift and hang separately.
+- Fed and dying fires still leave denser roots in still air. Rain and the day's light still shape the smoke. The full and lite sprite caps stay at 16 and 8.
