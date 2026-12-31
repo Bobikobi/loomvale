@@ -438,6 +438,8 @@ const AT_THE_GROUND: ReadonlySet<string> = new Set(['kindle', 'light', 'feed', '
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
+/** A fire laid by hand on open ground: the pack's own size, a log about two thirds of a body long. */
+const OWN_FIRE_FIT = 1;
 /** The campfire loop's size before the fire's answer: a little smaller as it settles (fire-rise.ts). */
 const campfireFit = (fit = CAMPFIRE_FIT, rise?: FireRise): number => (rise ? rise.shown.fit : FIRE_FULL.fit) * fit;
 /** The flame's height by the weather, as a share of its wood's own, with the fed log's flare on it. */
@@ -2304,6 +2306,7 @@ export class WorldScene extends Phaser.Scene {
     if (!f) {
       const spr = kitSprite(this, at.x, at.bottom, FIRE_UNLIT_SPRITE, 0).setOrigin(0.5, 1);
       f = this.fireAtTile(spr, FIRE_UNLIT_SPRITE, at.bottom, OWN_FIRE);
+      f.fit = OWN_FIRE_FIT;
       this.fires.set(OWN_FIRE, f);
     }
     // a re-kindled fire moves every part with its tile: the depth it falls back to by day and the smoke's column too
@@ -9023,7 +9026,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private laidFireLogs(): FireLogs {
-    return this.fireLogs ??= new FireLogs((n, x, y, depth, onRing) => this.effects.laidLogs(n, x, y, depth, campfireFit(onRing && app.painted?.ringFire() ? 1 : undefined)), DEPTH.dig);
+    return this.fireLogs ??= new FireLogs((n, x, y, depth, onRing) => this.effects.laidLogs(n, x, y, depth, campfireFit(onRing ? (app.painted?.ringFire() ? 1 : undefined) : OWN_FIRE_FIT)), DEPTH.dig);
   }
 
   private fireRingFoot(tile: readonly [number, number]): readonly [number, number] | undefined {
