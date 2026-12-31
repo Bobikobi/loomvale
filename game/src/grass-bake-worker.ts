@@ -5,6 +5,7 @@
  *
  * One queue for every unit asked: the chunks nearest her go first, whichever unit they are of, and are sent a few at a time; a unit's shade comes last, from the marks of all its chunks.
  */
+import { discardGrassGround, prepareGrassGround, type GrassGroundRequest, type GrassGroundReply } from './grass-ground';
 import { setDeep, type Deep } from './grass-trial';
 import { CHUNK, setRealGrass, shapes } from './painted-threads-core';
 import { FIELD_MARGIN, chunkAway, chunkGrass, realChunk, flowerTest, groundShade, packChunk, plantsOf, shadeReads, type Flowers, type Mark, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
@@ -224,7 +225,19 @@ async function run(): Promise<void> {
   running = false;
 }
 
-self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer>): void => {
+self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest>): void => {
+  if ('groundPicture' in e.data) {
+    void prepareGrassGround(e.data.groundPicture, true).then((picture) => {
+      try {
+        const transfer = [...picture, ...(picture.cuts ?? []), ...(picture.mask ? [picture.mask.data.buffer] : [])];
+        self.postMessage({ picture } satisfies GrassGroundReply, { transfer });
+      } catch (error) {
+        discardGrassGround(picture);
+        throw error;
+      }
+    }).catch(() => self.postMessage({ picture: null } satisfies GrassGroundReply));
+    return;
+  }
   her = e.data.her;
   if (!('unit' in e.data)) return;
   const ask = e.data;

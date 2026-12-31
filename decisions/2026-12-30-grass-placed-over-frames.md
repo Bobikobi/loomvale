@@ -5,3 +5,6 @@
 - **Why:** by reading, not timed apart: what is left is the change itself. All chunks in view take their new windows in one frame, because the front layers are made from all of them at once.
 - **Retry when:** the front layers can be made again for one chunk at a time, so the windows need not change together.
 - Model: Claude Opus 5.6.
+- The grass worker prepares each streamed unit’s ground and relief. It transfers the trimmed pictures, upload bands and the grass mask’s pixels.
+- The stream installs one unit’s work per frame and closes pictures that arrive after eviction.
+- If the worker cannot prepare a picture, the main thread composites, starts each bitmap and reads the mask in separate frames.
