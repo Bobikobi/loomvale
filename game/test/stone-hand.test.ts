@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { handAt, handHiddenAt, handWorld } from '../src/clips';
-import { THROW_RELEASE_MS, flightMs, stoneMotion, type Throw } from '../src/stone-art';
+import { THROW_RELEASE_MS, flightMs, stoneMotion, type Throw, LAUNCH_TURN } from '../src/stone-art';
 
 type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; hand_hidden?: number[] };
 type Sprite = { file: string; w: number; h: number; frames: number; clip?: Clip };
@@ -58,11 +58,12 @@ function torchSample(race: string, side: (typeof sides)[number], range = 3, roll
 }
 
 describe('the torch release at 60 pictures a second', () => {
-  test('it stays on the drawn hand through release and carries the hand’s direction for the first 100 ms', () => {
+  test('it stays on the drawn hand through release and goes on with the hand, never further aside than the launch may turn', () => {
     let maxGap = 0;
     let worstCosine = 1;
+    let widest = 0;
     for (const race of RACES) for (const side of sides) {
-      const { drawn, drawnFrame, frameMs, release, hand, torchLaunch: [dx, dy], onScreen } = torchSample(race, side);
+      const { drawn, drawnFrame, frameMs, release, hand, torchLaunch: [dx, dy], flight, onScreen } = torchSample(race, side);
       const firstAir = Math.ceil(release / PICTURE_MS);
       // The stretched pose contains the last hand step. Measure any added jump against that pose.
       for (let picture = 0; picture <= firstAir; picture++) {
@@ -70,17 +71,24 @@ describe('the torch release at 60 pictures a second', () => {
         const torch = picture < firstAir ? drawn(picture * PICTURE_MS) : onScreen(0);
         maxGap = Math.max(maxGap, Math.hypot(torch.x - grip.x, torch.y - grip.y) * ART_PX);
       }
+      const touch = onScreen(flight.touchMs);
+      const chord = [touch.x - hand.x, touch.y - hand.y] as const;
       let previous = hand;
       for (let picture = 1; picture <= 6; picture++) {
         const next = onScreen(picture * PICTURE_MS);
         const x = next.x - previous.x;
         const y = next.y - previous.y;
-        worstCosine = Math.min(worstCosine, (x * dx + y * dy) / (Math.hypot(x, y) * Math.hypot(dx, dy)));
+        const cosine = (ax: number, ay: number): number => Math.max(-1, Math.min(1, (x * ax + y * ay) / (Math.hypot(x, y) * Math.hypot(ax, ay))));
+        const aside = Math.acos(cosine(chord[0], chord[1]));
+        widest = Math.max(widest, aside);
+        // a hand already going the thing's way is followed exactly
+        if (aside < LAUNCH_TURN - 0.01) worstCosine = Math.min(worstCosine, cosine(dx, dy));
         previous = next;
       }
     }
     expect(maxGap).toBeLessThanOrEqual(0.5);
     expect(worstCosine).toBeGreaterThan(0.999);
+    expect(widest).toBeLessThan(LAUNCH_TURN + 0.01);
   });
 
   test('the launch takes no step larger than its flight speed permits and keeps the first touch and rest', () => {

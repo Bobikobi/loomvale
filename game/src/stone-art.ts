@@ -169,18 +169,31 @@ function touchOn(hand: readonly [number, number], touch: readonly [number, numbe
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const arch = (v: number): number => 4 * v * (1 - v);
 
-/** Follow the hand's screen direction for 100 ms, then bend into the first touch with the original meeting speed. */
+/** How far the way out of the hand may turn from the straight way to the touch, radians: a hand that sweeps across the body (a throw to or from the viewer) lends its thing a little of the sweep, not a hook. */
+export const LAUNCH_TURN = Math.PI / 6;
+
+/** The hand's last move, turned toward the straight way until it is within `LAUNCH_TURN` of it; its length is kept. */
+function launchWay(move: readonly [number, number], chord: readonly [number, number]): readonly [number, number] {
+  const off = Math.atan2(chord[0] * move[1] - chord[1] * move[0], chord[0] * move[0] + chord[1] * move[1]);
+  if (Math.abs(off) <= LAUNCH_TURN) return move;
+  const to = Math.atan2(chord[1], chord[0]) + Math.sign(off) * LAUNCH_TURN;
+  const length = Math.hypot(...move);
+  return [Math.cos(to) * length, Math.sin(to) * length];
+}
+
+/** Follow the hand's screen direction (`launchWay`) for 100 ms, then bend into the first touch with the original meeting speed. */
 function torchArc(hand: Grip, move: readonly [number, number], tx: number, ty: number, airMs: number, peak: number) {
   const length = Math.hypot(...move);
   if (length === 0 || hand.lift <= 0) return undefined;
+  const way = launchWay(move, [tx - hand.x, ty - hand.y + hand.lift]);
   const leadMs = Math.min(100, airMs * 0.75);
   const tailMs = airMs - leadMs;
   const controlMs = tailMs / 3;
-  const down = move[1] / length;
+  const down = way[1] / length;
   const chordSpeed = Math.hypot(tx - hand.x, ty - hand.y + hand.lift) / airMs;
   // A downward release must have enough height for its tangent to clear the ground at the bend.
   const speed = down > 0 ? Math.min(chordSpeed, hand.lift / ((leadMs + controlMs) * down)) : chordSpeed;
-  const vx = move[0] / length * speed;
+  const vx = way[0] / length * speed;
   const vy = down * speed;
   const leadX = hand.x + vx * leadMs;
   const leadLift = hand.lift - vy * leadMs;
