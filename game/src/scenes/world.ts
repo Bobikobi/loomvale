@@ -8690,7 +8690,11 @@ export class WorldScene extends Phaser.Scene {
       const tremble = i === line.length - 1 ? trembleAt(this.time.now, held.full) : 0;
       const alpha = held.full && i === line.length - 1 ? 0.55 : 0.32;
       g.fillStyle(0xf5f4ef, alpha);
-      g.fillRect(x * T + 3, y * T + 3 + tremble, T - 6, T - 6);
+      // on the painted land the line is small flat marks lying on the ground, growing toward the landing; a square a tile wide stood on the night like a lit window
+      if (app.painted) {
+        const wide = i === line.length - 1 ? 5 : 2.4;
+        g.fillEllipse(x * T + T / 2, y * T + T / 2 + tremble, wide, wide * 0.42);
+      } else g.fillRect(x * T + 3, y * T + 3 + tremble, T - 6, T - 6);
     }
   }
 
