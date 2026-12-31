@@ -30,7 +30,7 @@ import {
   makeWalkable,
   migrateState,
   newState,
-  inRect,
+  slotsAt,
   placedAt,
   regionAt,
   serialize,
@@ -193,7 +193,7 @@ export class Session implements GameSession {
     const [x, y] = this.pos;
     // a save keeps these squares, so they are counted from the row the ground began at when the first ones were written
     this.seenChunks.add(chunkKey(x, y, firstRow(this.bundle.map)));
-    for (const slot of this.bundle.map.slots) if (inRect(x, y, slot)) this.seen.add(slot.id);
+    for (const slot of slotsAt(this.bundle.map, x, y)) this.seen.add(slot.id);
   }
 
   /** Put the stall on the town's free corner. Only from there, and only while it is free (G10). */

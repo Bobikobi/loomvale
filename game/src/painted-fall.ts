@@ -73,7 +73,7 @@ export function joinTrees<O extends TreePiece>(file: TreesFile | undefined, piec
   }
   for (const t of file.trees) {
     const trunk = byId.get(t.piece);
-    if (trunk?.kind !== 'oak') continue;
+    if (trunk?.kind !== 'oak' && trunk?.kind !== 'pine') continue;
     const parts = [trunk, ...(t.parts ?? []).map((id) => byId.get(id))];
     if (parts.every((o) => o !== undefined)) out.set(tileKey(t.x, t.y), { trunk, parts, box: boxOf(parts) });
   }

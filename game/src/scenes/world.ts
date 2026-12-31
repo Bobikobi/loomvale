@@ -46,6 +46,7 @@ import {
   resourceKind,
   resourceOf,
   riddleSlots,
+  slotsAt,
   sees,
   spotOpen,
   frameRect,
@@ -833,6 +834,7 @@ export class WorldScene extends Phaser.Scene {
   private nodeAt = new Map<string, string>();
   /** the nodes that are trees of the painting, by id: their tile, and where the drawn trunk stands. Their sprite here is the stump and the young tree, hidden while the painted one stands. */
   private readonly paintedNodes = new Map<string, { tile: readonly [number, number]; foot: readonly [number, number] }>();
+  private paintedNodeState?: GameSession['state']['nodes'];
   private readonly treePose = { dx: 0, angle: 0 };
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -2745,10 +2747,6 @@ export class WorldScene extends Phaser.Scene {
         const standing = drawingAt(this.b, id)!;
         const foot = r.painted ? app.painted?.treeFoot(inst.x, inst.y) : undefined;
         if (foot) {
-          // it casts nothing at any stage, as a kit oak's stump casts nothing
-          const spr = kitSprite(this, foot[0], foot[1], r.sprite_empty ?? standing).setOrigin(0.5, 1).setDepth(foot[1]).setVisible(false);
-          this.noCast.add(spr);
-          this.nodes.set(id, spr);
           this.paintedNodes.set(id, { tile: [inst.x, inst.y], foot });
           this.nodeAt.set(key(inst.x, inst.y), id);
           continue;
@@ -4239,9 +4237,26 @@ export class WorldScene extends Phaser.Scene {
       this.fires, this.campLit, this.campFireAir, this.ringFires);
   }
 
+  /** A standing tree is drawn by the plate. Only a tree on its way back has a kit sprite to refresh. */
+  private ensurePaintedStump(s: GameSession, id: string): void {
+    const own = this.paintedNodes.get(id);
+    if (!own || this.nodes.has(id) || this.held.has(id) || this.ready(s, id)) return;
+    const r = this.b.resources[this.b.instances[id]!.source]!;
+    const [x, y] = own.foot;
+    const img = kitSprite(this, x, y, r.sprite_empty ?? drawingAt(this.b, id) ?? r.sprite).setOrigin(0.5, 1).setDepth(y);
+    this.noCast.add(img);
+    this.nodes.set(id, img);
+    app.painted?.trackNodeDraw(img);
+    app.painted?.fell(...own.tile, true);
+  }
+
   private refreshNodes(): void {
     const s = this.session;
     if (!s) return;
+    if (this.paintedNodes?.size && this.paintedNodeState !== s.state.nodes) {
+      this.paintedNodeState = s.state.nodes;
+      for (const id in s.state.nodes) this.ensurePaintedStump(s, id);
+    }
     const hour = hourOf(this.b, s.tick);
     for (const [id, img] of this.nodes) {
       if (this.held.has(id)) continue;
@@ -4253,12 +4268,12 @@ export class WorldScene extends Phaser.Scene {
       }
       const own = this.paintedNodes?.get(id);
       const ready = this.ready(s, id);
-      if (own) {
-        if (ready === img.visible) {
-          app.painted?.fell(...own.tile, !ready);
-          img.setVisible(!ready);
-        }
-        if (ready) continue;
+      if (own && ready) {
+        app.painted?.fell(...own.tile, false);
+        this.nodes.delete(id);
+        this.noCast.delete(img);
+        img.destroy();
+        continue;
       }
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
@@ -5550,11 +5565,9 @@ export class WorldScene extends Phaser.Scene {
     const [x, y] = s.pos;
     (s as { seeAt?: () => void }).seeAt?.();
     const riddles = riddleSlots(this.b, s.state);
-    for (const slot of this.b.map.slots) {
-      if (!inRect(x, y, slot)) {
-        this.inside.delete(slot.id);
-        continue;
-      }
+    const here = slotsAt(this.b.map, x, y);
+    for (const id of this.inside) if (!here.some((slot) => slot.id === id)) this.inside.delete(id);
+    for (const slot of here) {
       const entered = !this.inside.has(slot.id);
       this.inside.add(slot.id);
       // an area counts once, and one on a way the player still clears only when that way is open; a slot an open riddle names is tried on every entry, by day or by night (P-2)
@@ -8069,6 +8082,7 @@ export class WorldScene extends Phaser.Scene {
     this.endWork(w);
     // with an account the server has made the step already: what went is gone from the picture too
     if (!s.cancelWork() && w.place) this.refresh();
+    if (this.paintedNodes?.has(w.node)) this.ensurePaintedStump(s, w.node);
     this.faceFrame();
   }
 
@@ -8096,15 +8110,18 @@ export class WorldScene extends Phaser.Scene {
 
   /** The work is over; `out` when the thing ran out (the tree falls, the stone splits, the spot is dug), else the player or the kernel ended it. */
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
-    const img = this.nodes.get(w.node);
+    const standing = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
-    const ghosts = out && w.kind === 'fell' && img
-      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx) : [kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth).setAngle(img.angle)]
+    const ghosts = out && w.kind === 'fell'
+      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx)
+        : standing && [kitSprite(this, standing.x, standing.y, standing.texture.key, standing.frame.name).setOrigin(0.5, 1).setDepth(standing.depth).setAngle(standing.angle)]
       : undefined;
     this.endWork(w);
+    if (own) this.ensurePaintedStump(s, w.node);
     this.refreshNodes();
     // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
+    const img = own ? this.nodes.get(w.node) : standing;
     if (img) ghosts?.forEach((ghost) => ghost.setDepth(Math.max(ghost.depth, img.depth) + 0.01));
     this.faceFrame();
     // a place's last thing broke as its unit ended (`nextUnit`)

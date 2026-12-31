@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { newState } from '@game/kernel';
+import { layoutInstances, newState } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
@@ -36,8 +36,20 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
-    expect(nodes).toHaveLength(10);
+    expect(nodes).toHaveLength(12);
     expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
+  });
+
+  test('adding the valley trees preserves the placement of every earlier node', () => {
+    const added = (id: string) => id.startsWith('core/painted-valley-');
+    const resources = Object.fromEntries(Object.entries(bundle.resources).filter(([id]) => !added(id)));
+    const slots = new Set(Object.values(bundle.resources).filter((r) => added(r.id)).map((r) => r.place.slot));
+    expect(bundle.map.slots.slice(-slots.size).map((slot) => slot.id).sort()).toEqual([...slots].sort());
+    const map = { ...bundle.map, slots: bundle.map.slots.filter((slot) => !slots.has(slot.id)) };
+    const before = layoutInstances(map, resources, bundle.treasures);
+    const after = Object.fromEntries(Object.entries(bundle.instances).filter(([, inst]) => !added(inst.source)));
+    expect(after).toEqual(before);
+    expect(Object.keys(newState(bundle, 1).nodes)).toEqual([]);
   });
 
   test("each piece holds the trunk: its foot stands on the node tile or beside it", () => {
@@ -83,6 +95,15 @@ describe('which piece is which tree', () => {
     expect(joinTrees(one, pieces, [p]).size).toBe(0);
     expect(joinTrees({ ...one, trees: [{ x: 16, y: 17, piece: rock }] }, pieces, [p, o]).size).toBe(0);
     expect(joinTrees(undefined, pieces, [o]).size).toBe(0);
+  });
+
+  test('a pine uses the same join and needs all its pieces', () => {
+    const pine = { i: 1, kind: 'pine', x0: 12, y0: 16, w: 8, h: 36, fx: 18, fy: 50 };
+    const tip = { ...pine, i: 2, kind: 'brush', y0: 10, h: 6, fy: 15 };
+    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '1': '123456789abc', '2': 'abcdef123456' } };
+    const trees = { ...file, trees: [{ x: 4, y: 9, piece: pieces.pieces['1'], parts: [pieces.pieces['2']] }] };
+    expect(joinTrees(trees, pieces, [pine, tip]).get('4,9')?.parts).toEqual([pine, tip]);
+    expect(joinTrees(trees, pieces, [pine]).has('4,9')).toBe(false);
   });
 });
 
@@ -179,10 +200,13 @@ describe('the node', () => {
       const kind = bundle.resources[i.source]!;
       expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
       expect(kind.respawn_ms, i.source).toBe(bundle.params.day_length_ms);
-      expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
+      const size = i.source.startsWith('core/painted-valley-')
+        ? (h < 75 ? 1 : h < 115 ? 3 : 5)
+        : (w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
+      expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(size);
       return kind.yield;
     });
-    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 8, 1]);
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([2, 9, 1]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
@@ -215,5 +239,9 @@ describe('the node', () => {
     const then = questTargets(b, s, 0);
     expect(then.length).toBeGreaterThan(0);
     for (const t of then) expect(own.has(tileKey(t.x, t.y))).toBe(true);
+    const added = new Set(nodes.filter(([, i]) => i.source.startsWith('core/painted-valley-')).map(([, i]) => tileKey(i.x, i.y)));
+    for (const t of then) expect(added.has(tileKey(t.x, t.y))).toBe(false);
+    for (const [id, i] of nodes) if (!added.has(tileKey(i.x, i.y))) s.nodes[id] = { readyAt: 1e9, draws: 0 };
+    expect(questTargets(b, s, 0).map((t) => tileKey(t.x, t.y)).sort()).toEqual([...added].sort());
   });
 });

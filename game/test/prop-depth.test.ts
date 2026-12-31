@@ -116,6 +116,86 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(depths.size).toBe(cases.length);
 });
 
+test('standing painted trees stay out of the sprite list and the periodic refresh', () => {
+  const source = 'core/painted-oaks';
+  const instances = Object.fromEntries(Array.from({ length: 210 }, (_, x) => [
+    source + '#' + x, { kind: 'resource', source, x, y: 0 },
+  ]));
+  const add = vi.fn();
+  const ready = vi.fn(() => true);
+  const treeFoot = vi.fn((x: number) => [x * T, T]);
+  const b = { ...bundle, instances };
+  const state = newState(bundle, 1);
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b, session: { state, tick: 0 }, held: new Set(),
+    add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), nodeAt: new Map(), digs: new Map(),
+  }) as unknown as { buildNodes(): void; refreshNodes(): void; paintedNodes: Map<string, unknown>; nodes: Map<string, unknown> };
+  const saved = app.painted;
+  app.painted = { treeFoot } as unknown as typeof app.painted;
+  try {
+    scene.buildNodes();
+    expect(treeFoot).toHaveBeenCalledTimes(210);
+    expect(scene.paintedNodes.size).toBe(210);
+    expect(scene.nodes.size).toBe(0);
+    for (let i = 0; i < 4; i++) scene.refreshNodes();
+    expect(add).toHaveBeenCalledTimes(0);
+    expect(ready).toHaveBeenCalledTimes(0);
+    state.nodes = Object.fromEntries(Object.keys(instances).map((id) => [id, { readyAt: 0, draws: 1 }]));
+    scene.refreshNodes();
+    expect(ready).toHaveBeenCalledTimes(210);
+    ready.mockClear();
+    for (let i = 0; i < 4; i++) scene.refreshNodes();
+    expect(add).toHaveBeenCalledTimes(0);
+    expect(ready).toHaveBeenCalledTimes(0);
+  } finally {
+    app.painted = saved;
+  }
+});
+
+test('the painted trunk is hidden and restored with its temporary stump', () => {
+  const id = 'core/painted-oaks#0';
+  const tile = [15, 14];
+  const state = newState(bundle, 1);
+  const session = { state, tick: 0 };
+  const stump = {
+    texture: { key: 'core/base-kit:props/oak_stump' },
+    setData() { return this; },
+    setScale() { return this; },
+    setOrigin() { return this; },
+    setDepth() { return this; },
+    destroy: vi.fn(),
+  };
+  const add = vi.fn(() => stump);
+  const fell = vi.fn();
+  const nodes = new Map();
+  const noCast = new Set();
+  const held = new Set([id]);
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b: bundle, session, nodes, noCast, held, appearing: new Set(), digs: new Map(), add: { sprite: add },
+    paintedNodes: new Map([[id, { tile, foot: [248, 235] }]]),
+  }) as unknown as { ensurePaintedStump(s: typeof session, id: string): void; refreshNodes(): void };
+  const saved = app.painted;
+  app.painted = { fell, trackNodeDraw: vi.fn() } as unknown as typeof app.painted;
+  try {
+    state.nodes[id] = { readyAt: 1000, draws: 1 };
+    scene.ensurePaintedStump(session, id);
+    expect(add).toHaveBeenCalledTimes(0);
+    held.delete(id);
+    scene.ensurePaintedStump(session, id);
+    scene.ensurePaintedStump(session, id);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(nodes.get(id)).toBe(stump);
+    expect(fell).toHaveBeenCalledWith(...tile, true);
+    session.tick = 1000;
+    scene.refreshNodes();
+    expect(fell).toHaveBeenLastCalledWith(...tile, false);
+    expect(nodes.has(id) || noCast.has(stump)).toBe(false);
+    expect(stump.destroy).toHaveBeenCalledOnce();
+  } finally {
+    app.painted = saved;
+  }
+});
+
 test('the copy of a felled tree falls in the tree\'s own row, over its stump, and not before whoever stood in front of the tree', () => {
   for (const [tree, stump] of [[157.25, 157], [157.25, 159]] as const) {
     const img = { x: 8, y: 160, depth: tree as number, angle: 0, texture: { key: 'core/base-kit:props/tree_oak' }, frame: { name: '__BASE' } };

@@ -3834,6 +3834,36 @@
         "w": 2,
         "h": 1,
         "description": "A stall on the town's north row."
+      },
+      {
+        "id": "core/painted-oak-81bfd716e447",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 34,
+        "y": 13,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 34,
+            "y": 13
+          }
+        ]
+      },
+      {
+        "id": "core/painted-oak-351912a3aad8",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 22,
+        "y": 23,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 22,
+            "y": 23
+          }
+        ]
       }
     ],
     "moved": {

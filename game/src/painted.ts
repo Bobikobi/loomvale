@@ -2642,6 +2642,7 @@ export class PaintedMount {
   private paintedTrees: ReadonlyMap<string, PaintedTree<PaintedObject>> = new Map();
   /** the pieces of the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
   private readonly felled = new Set<number>();
+  private readonly felledTrees = new Set<PaintedTree<PaintedObject>>();
   private fallBoxes: PaintedFallBox[] = [];
   /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
   private coverWhole?: CoverMasks;
@@ -2669,7 +2670,7 @@ export class PaintedMount {
   /** The pieces under axe blows move together about the drawn foot. */
   poseTree(tx: number, ty: number, dx: number, angle: number): boolean {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
-    if (!tree || tree.parts.length === 1) return false;
+    if (!tree) return false;
     const [x, y] = this.treeFoot(tx, ty)!;
     const rad = (angle * Math.PI) / 180;
     const c = Math.cos(rad);
@@ -2688,6 +2689,8 @@ export class PaintedMount {
   fell(tx: number, ty: number, down: boolean): void {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
     if (!tree || this.felled.has(tree.trunk.i) === down) return;
+    if (down) this.felledTrees.add(tree);
+    else this.felledTrees.delete(tree);
     for (const o of tree.parts) {
       if (down) this.felled.add(o.i);
       else this.felled.delete(o.i);
@@ -2717,12 +2720,11 @@ export class PaintedMount {
     if (parts.some(({ spr }) => !spr?.visible || spr.alpha === 0)) return undefined;
     parts.sort((a, b) => a.spr!.depth - b.spr!.depth);
     const [x, y] = this.treeFoot(tx, ty)!;
-    const slide = parts.length > 1 ? dx : 0;
     const w = this.world;
     return parts.map(({ o, spr }) => {
       const source = spr!;
       const f = source.frame;
-      const ghost = w.add.sprite(x + slide, y, source.texture.key, f.name)
+      const ghost = w.add.sprite(x + dx, y, source.texture.key, f.name)
         .setScale(source.scaleX, source.scaleY).setData('base', source.scaleY).setAngle(source.angle).setDepth(source.depth).setLighting(true).setTint(source.tintTopLeft);
       ghost.setOrigin((tree.trunk.fx - o.x0 + (f.width - o.w) / 2) / f.width, (tree.trunk.fy + 1 - o.y0) / o.h);
       w.noCast.add(ghost);
@@ -2761,8 +2763,7 @@ export class PaintedMount {
     const fallen: Shape[] = [];
     const near = new Map<number, Shape>();
     this.fallWaits = false;
-    for (const tree of this.paintedTrees.values()) {
-      if (!this.felled.has(tree.trunk.i)) continue;
+    for (const tree of this.felledTrees) {
       const own = tree.parts.filter((o) => CANOPY.has(o.kind));
       const crowns = this.scene.objects.filter((p) => !tree.parts.includes(p) && this.crownNear(tree.box, p));
       for (const o of [...own, ...crowns]) {
