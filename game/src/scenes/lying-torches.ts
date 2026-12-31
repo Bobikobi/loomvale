@@ -134,6 +134,11 @@ export class LyingTorches {
     }
   }
 
+  /** Whether any torch is drawn now. */
+  get any(): boolean {
+    return this.shown.size > 0;
+  }
+
   /** Their lights for a painted land's pool: the torch's own row, which follows the night by itself. Copies: the pool compares this frame's with the last's. */
   poolLights(): PoolLight[] {
     return [...this.shown.values()].map((v) => ({ ...v.pool }));

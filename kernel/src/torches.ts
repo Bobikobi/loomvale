@@ -49,14 +49,18 @@ export function lightingFire(bundle: Bundle, state: PublicState, id: string, tic
   return rect && { rect, burns: fireBurns(state, id, tick) };
 }
 
-/** The id of a fire burning on a tile that a torch can be lit at, for the client's offer: `lightingFire` over every fire there is. */
+/** The id of a fire burning on a tile that a torch can be lit at, for the client's offer: `lightingFire` over every fire there is, asked of the tile first (the offer asks every frame). */
 export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, tick: number): string | undefined {
   const p = state.player;
-  const ids = [OWN_FIRE, ...p.camp, ...standingFires(bundle).flatMap((prop) => prop.id ?? []), ...(p.torches ?? []).map((torch) => torch.id)];
-  return ids.find((id) => {
+  const [x, y] = tile;
+  if (p.own && p.own.at[0] === x && p.own.at[1] === y && fireBurns(state, OWN_FIRE, tick)) return OWN_FIRE;
+  for (const id of p.camp) {
     const fire = lightingFire(bundle, state, id, tick);
-    return fire?.burns === true && inRect(tile[0], tile[1], fire.rect);
-  });
+    if (fire?.burns && inRect(x, y, fire.rect)) return id;
+  }
+  for (const prop of standingFires(bundle)) if (prop.id !== undefined && inRect(x, y, prop) && fireBurns(state, prop.id, tick)) return prop.id;
+  for (const torch of p.torches ?? []) if (torch.at[0] === x && torch.at[1] === y && fireBurns(state, torch.id, tick)) return torch.id;
+  return undefined;
 }
 
 /** Why a burning torch may not come to rest on a tile: in the town and on safe ground (G30) the rule that keeps a player's fire off it answers. */

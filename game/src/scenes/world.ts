@@ -66,12 +66,13 @@ import {
   settled,
   heldTorch,
   isTorch,
+  type LyingTorch,
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
-import { LyingTorches, TORCH_SHEET } from './lying-torches';
+import { type AirTorch, LyingTorches, TORCH_SHEET } from './lying-torches';
 import { torchTargetAt } from '../torch-target';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
@@ -586,6 +587,9 @@ const GAZE_ASK_MS = 250;
 
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
+
+/** No torch in the hand or in the air. */
+const NO_AIR: readonly AirTorch[] = [];
 
 /** What a walked frame hands to the sound of her steps, kept and written over: it makes no object of its own. */
 const STEPS = { from: { x: 0, y: 0, walked: 0 }, to: { x: 0, y: 0, walked: 0 }, body: { id: 'player', race: '', level: 1 } };
@@ -3739,6 +3743,8 @@ export class WorldScene extends Phaser.Scene {
   private torchShown = false;
   /** the thrown torches that burn on the ground (scenes/lying-torches.ts) */
   private lyingTorches?: LyingTorches;
+  /** Whether a thrown torch has come down: its flight is over (stones.ts holds it until then). */
+  private readonly torchLanded = (torch: LyingTorch): boolean => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item);
   /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
   readonly torchWork = torchWork;
   private heldWeather: HeldLightWeather | undefined;
@@ -4445,8 +4451,11 @@ export class WorldScene extends Phaser.Scene {
     this.placeFlame(time);
     // what was queued is finished though the torch has left the bag: its pictures would wait in memory otherwise
     if (this.torchWas || this.torchLeft) this.torchLeft = torchPump(TORCH_PUMP_MS);
-    (this.lyingTorches ??= new LyingTorches(this, DEPTH.dig, this.light, app.painted !== undefined))
-      .frame(s.state, s.tick, time, this.night > 0.15 ? this.fireNightDepth() + 1 : undefined, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item), this.stones?.inAir());
+    const air = this.stones?.inAir() ?? NO_AIR;
+    if (s.state.player.torches || air.length || this.lyingTorches?.any) {
+      (this.lyingTorches ??= new LyingTorches(this, DEPTH.dig, this.light, app.painted !== undefined))
+        .frame(s.state, s.tick, time, this.night > 0.15 ? this.fireNightDepth() + 1 : undefined, this.torchLanded, air);
+    }
     this.updatePrompt(s);
     this.haunt(s, time);
   }
@@ -7725,7 +7734,7 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
       // the torches on the ground and in the air come last: the pool keeps its boxes by place in this list, so one that is thrown or burns out moves no other light's box.
       // None before the night: by day they would only keep the lamps' first step from being prepared (preparePools)
-      if (this.night > 0 && this.lyingTorches) lights.push(...this.lyingTorches.poolLights());
+      if (this.night > 0 && this.lyingTorches?.any) lights.push(...this.lyingTorches.poolLights());
       const given = poolLightsUnder(painted.hold, lights);
       // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
       const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;

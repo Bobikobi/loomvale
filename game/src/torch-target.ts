@@ -10,7 +10,7 @@ export function torchTargetAt(b: Bundle, state: PublicState, tick: number, pos: 
     const fire = burningFireOn(b, state, tile, tick);
     if (fire !== undefined) return { label: 'Light the torch', action: { t: 'feed', fire, item: held.item, at: pos } };
   }
-  if (held?.lit) return undefined;
+  if (held?.lit || !state.player.torches) return undefined;
   const torch = torchesInReach(state, pos, tick).find((t) => t.at[0] === tile[0] && t.at[1] === tile[1]);
   return torch && { label: 'Pick up the torch', action: { t: 'pickup', item: torch.id, at: pos } };
 }
