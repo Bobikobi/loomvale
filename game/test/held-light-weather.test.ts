@@ -7,7 +7,7 @@ const base = (kind: Kind, x = 16) => ({ ...heldLight(kind === 'torch', 'right', 
 
 function reading(light: ReturnType<typeof base>, ms: number) {
   const row = PAINTED_LIGHTS[light.kind];
-  const now = lightNow(row, flameLevel(row, ms), 0, light.weatherReach);
+  const now = lightNow(row, flameLevel(row, ms), light.weatherReach);
   const gain = poolGain(PAINTED_POOL.nominalBase, now.strength * light.weatherGain, lampOf(light.kind, true));
   return { ...now, key: lightBoxKey(light.kind, now.radius, gain, light.x * 4, light.y * 4, true, '') };
 }
