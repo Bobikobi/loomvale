@@ -18,6 +18,8 @@ export interface HerLight {
   y: number;
   radius: number;
   strength: number;
+  /** the share of `strength` a fire's wood gives it, 0 to 1 (PoolLight.wood): its shadow is cast as if whole and laid thinner by it (HerSun.wood), so a fire that burns down casts none again */
+  wood?: number;
   held?: boolean;
   /** a light she holds: its flame's height and her sole as it was laid (light.ts heldLight) */
   hand?: Hand;
@@ -49,6 +51,8 @@ export interface HerSun extends Sun {
   add: readonly [number, number, number];
   /** the index of the light that casts it in the list herSuns was given: the pool lays the shadow in that light's own box (painted-pool.ts, ruling A of 12.12) */
   light: number;
+  /** how thin the shadow is laid, 0 to 1: the wood its fire has left; whole when left out */
+  wood?: number;
 }
 
 /** The steps her night shadow's share is laid in: a sixteenth of its strength each, too fine to read as rings (the lit pool steps 5 to 9% of its light, DECISIONS 2026-12-12). */
@@ -104,7 +108,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const level = paintedPoolTexel(Math.round(c + (dx * 4) - 0.5), Math.round(c + (dy * 4) - 0.5), c, l.radius);
     const lamp = lampOf(l.kind ?? 'lantern', l.held);
     const add: [number, number, number] = [lamp[0]! * l.strength * level, lamp[1]! * l.strength * level, lamp[2]! * l.strength * level];
-    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength), add, k, own });
+    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength / (l.wood || 1)), add, k, own });
   }
   reach.sort((a, b) => b.f - a.f);
   const use = reach.slice(0, HER_SHADOW.lights);
@@ -125,7 +129,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);
     // soft, as a night pool's sun is (cast.ts Sun.soft, #1277): the ground at her feet is the pool's own contact, so the shadow lays no slab of its own there and its rows lie a band
     // softer; a light level with her no longer lays her silhouette as a sharp checker block in the contact band (closes DECISIONS 2026-12-08's retry when, track #1204)
-    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick, soft: true, ...(l.own ? { heel: true } : {}), add: l.add, light: l.k });
+    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick, soft: true, ...(l.own ? { heel: true } : {}), add: l.add, light: l.k, ...(from.wood !== undefined && from.wood < 1 ? { wood: from.wood } : {}) });
   }
   return out;
 }
