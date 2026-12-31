@@ -98,7 +98,7 @@ function newWisp() {
     birthX: 0, birthY: 0, windHeight: 0,
     at: -Infinity, life: 1, speed: 0, drag: 0, lift: 0, curl: 0, twist: 0, wander: 0, phase: 0,
     size: 0, tall: 0, scale: 1, strength: 0, shade: 0, warmth: 0, tear: 0, split: 0, dry: 0, flat: 0, hang: 0,
-    density: 1, fragment: false, shape: 0, mirror: false, forked: true,
+    density: 1, fragment: false, shape: 0, mirror: false, forked: true, freshFeed: 0,
     x: 0, y: 0, width: 0, height: 0, rotation: 0, alpha: 0, tone: 0, riseRate: 0, load: 0,
   };
 }
@@ -181,6 +181,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.birthX = s.rootX;
   p.birthY = s.rootY;
   p.windHeight = s.seenTall * ART;
+  p.freshFeed = s.camp ? feed : 0;
   const family = Math.floor(mix(r() * 5.99 * mix(1, 0.52, hang), 4 + 1.99 * r(), Math.max(shred, 0.5 * steam)));
   p.shape = family + WISP_COLUMNS * Math.floor(r() * (WISP_COUNT / WISP_COLUMNS));
   // In daylight the valley is lit from the left. Keep the rim on that side of every fold.
@@ -216,7 +217,7 @@ function birth(s: FireSmoke, p: SmokeWisp, time: number): void {
   p.size = Math.min(1.75, p.size) * s.girth * (s.camp ? 1.3 - 0.25 * rain : 1);
   p.speed *= Math.pow(s.reached, 0.7);
   p.life *= Math.pow(s.reached, 0.3);
-  p.strength *= (1 + 1.7 * s.richRoot) * Math.min(1, 0.8 + 0.2 * s.girth) * (1 + Math.max(0.35 * rain, 0.3 * shred * (1 - rain)));
+  p.strength *= (1 + 1.7 * s.richRoot + (s.camp ? 1.2 * feed : 0)) * Math.min(1, 0.8 + 0.2 * s.girth) * (1 + Math.max(0.35 * rain, 0.3 * shred * (1 - rain)));
   // steam is grey over any ground, and never white
   p.shade = mix(p.shade, 0.72, 0.8 * rain);
   p.warmth = mix(-0.24, 0.30, r()) * spread - 0.47 * embers - 0.5 * rain;
@@ -251,11 +252,17 @@ function readWisp(smoke: FireSmoke, p: SmokeWisp, time: number, cooling: number)
   // an upright stamp leans with the wind, a flat one lies along the way it climbs
   p.rotation = (p.twist + p.curl * wave * 0.07) * near + Math.atan(wind * mix(0.74, -0.16, smooth(flatten / 0.55))) * smooth(s / 0.34);
   const bloom = smooth(s / mix(1.9, 3.9, p.hang));
-  p.width = p.size * (mix(2.7, mix(8.4, 3.6, p.hang), bloom) + 9 * flatten + 1.3 * loose);
+  const youngWidth = smoke.camp ? mix(3.8, 3.35, smoke.rainLoad) : 2.7;
+  const width = mix(youngWidth, mix(8.4, 3.6, p.hang), bloom) + 9 * flatten + 1.3 * loose;
+  p.width = p.size * width;
   p.height = p.size * p.tall * mix(8.2, 8.6, bloom) * mix(1, 0.44, flatten);
+  if (smoke.camp) p.height *= mix(0.72, 1, smooth(s / 0.85));
   p.tone = mix(p.shade, mix(0.89, 0.76, smoke.rainLoad), (0.08 + 0.38 * loose) * age);
-  const envelope = smooth(s / 0.3) * (1 - 0.82 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
-  p.alpha = Math.min(mix(0.57, 0.36, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
+  // The hot root fills promptly. As a camp puff opens out, the same smoke is spread across more air.
+  const carried = Math.max(0.66 * smoke.rainLoad, 0.60 * smoke.shred * smooth((p.scale - 1) / 0.6));
+  const dilution = smoke.camp ? mix((youngWidth + 9 * flatten) / (width * (1 + rise / (3.2 * p.scale)) ** 1.65), 1, carried) : 1;
+  const envelope = smooth(s / (smoke.camp ? 0.09 : 0.3)) * dilution * (1 - 0.82 * smooth(rise / (15 * p.scale))) * (1 - smooth((age - p.tear * 0.53) / (1 - p.tear * 0.53)));
+  p.alpha = Math.min(mix(0.57 + 0.18 * p.freshFeed, 0.36, smoke.rainLoad), p.strength * p.density * envelope * cooling ** p.dry * (1 - 0.25 * loose));
   return age;
 }
 

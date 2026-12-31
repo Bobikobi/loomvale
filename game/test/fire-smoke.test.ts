@@ -130,6 +130,10 @@ it('makes a fed root thicker than a dying fire in still air, and a steady fire t
   console.info({ fed: fed.root, dying: dying.root, steady: steady.root, peaks: [fed.densest, dying.densest, steady.densest] });
   expect(fed.root).toBeGreaterThan(dying.root);
   expect(dying.root).toBeGreaterThan(steady.root);
+  expect(fed.bands[fed.peak]!.opacity).toBeGreaterThan(dying.bands[dying.peak]!.opacity);
+  expect(dying.bands[dying.peak]!.opacity).toBeGreaterThan(steady.bands[steady.peak]!.opacity);
+  expect(fed.densest).toBeGreaterThan(dying.densest);
+  expect(dying.densest).toBeGreaterThan(steady.densest);
   expect(fed.densest).toBeLessThanOrEqual(0.78);
   expect(dying.densest).toBeLessThanOrEqual(0.78);
   expect(steady.densest).toBeLessThanOrEqual(0.62);
@@ -137,10 +141,14 @@ it('makes a fed root thicker than a dying fire in still air, and a steady fire t
 });
 
 it.each(['fed', 'dying', 'steady', 'wind', 'storm', 'rain', 'mist'] as const)('thins up the column and dissolves before the end, %s', (condition) => {
-  const { root, middle, high, tail, end } = smokeProfile(condition);
-  expect.soft(root).toBeGreaterThan(middle);
-  expect.soft(middle).toBeGreaterThan(high);
-  expect.soft(high).toBeGreaterThan(tail);
+  const { bands, peak, bandHeight, height, end } = smokeProfile(condition);
+  console.info(condition, { height, peak: (peak + 0.5) * bandHeight, 'bands (sum/strongest/overlap)': bands.map(({ opacity, single, overlap }) =>
+    [opacity, single, overlap].map(n => n.toFixed(3)).join('/')).join(' ') });
+  expect.soft((peak + 0.5) * bandHeight).toBeLessThanOrEqual(height / 4);
+  for (let i = peak + 1; i < bands.length; i++) {
+    expect.soft(bands[i]!.opacity, `band at ${i * bandHeight} art px`).toBeLessThan(bands[i - 1]!.opacity);
+  }
+  expect.soft(bands.at(-1)!.opacity).toBe(0);
   expect.soft(end).toBeLessThan(0.01);
 });
 

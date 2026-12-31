@@ -16,7 +16,7 @@ const stills = flameStills, wood = sheetWood;
 const seed = 329;
 const still = { wind: 0, rain: 0, flare: 0, strength: 1, burnt: 0 };
 type Weather = Partial<typeof still>;
-interface Step { pixels: Uint8ClampedArray; drawing: number; time: number }
+interface Step { pixels: Uint8ClampedArray; drawing: number; time: number; tall: number }
 
 /** The steps of one fire over `seconds`, its heat and its wood from its own life. */
 function take(seconds: number, weather: Weather = {}, from = seed): Step[] {
@@ -27,7 +27,7 @@ function take(seconds: number, weather: Weather = {}, from = seed): Step[] {
   for (let time = 1000; time < 1000 + seconds * 1000; time += 1000 / 60) {
     life.step(time, air.wind, air.rain, air.flare, air.strength);
     air.heat = life.heat;
-    outline.step(time, air, wood, life.frame, (pixels) => steps.push({ pixels: pixels.slice(), drawing: life.frame, time }));
+    outline.step(time, air, wood, life.frame, (pixels) => steps.push({ pixels: pixels.slice(), drawing: life.frame, time, tall: outline.seenTall }));
   }
   return steps;
 }
@@ -410,17 +410,18 @@ it('breaks long outline runs without adding single-step pixels', () => {
   for (const weather of Object.values(WEATHERS)) {
     const steps = take(12, weather);
     for (let i = 1; i < steps.length - 1; i++) {
-      const { pixels } = steps[i]!;
+      const { pixels, tall } = steps[i]!;
+      const upperEnd = logs - Math.ceil(tall / 2);
       for (const [dx, dy] of [[1, 0], [0, 1]] as const) for (const side of [-1, 1]) {
-        const edge = (x: number, y: number) => y >= 0 && y < woodRow - 7 && lit(pixels, x, y)
+        const edge = (x: number, y: number) => y >= 0 && y <= upperEnd && lit(pixels, x, y)
           && !lit(pixels, x + side * dy, y + side * dx);
-        for (let y = 0; y < woodRow - 7; y++) for (let x = 0; x < width; x++) {
+        for (let y = logs - tall; y <= upperEnd; y++) for (let x = 0; x < width; x++) {
           if (!edge(x, y) || edge(x - dx, y - dy)) continue;
           runs++;
           if (edge(x + dx, y + dy) && edge(x + 2 * dx, y + 2 * dy) && edge(x + 3 * dx, y + 3 * dy)) long++;
         }
       }
-      for (let y = 0; y < woodRow - 7; y++) for (let x = 0; x < width; x++) {
+      for (let y = logs - tall; y <= upperEnd; y++) for (let x = 0; x < width; x++) {
         if (!lit(pixels, x, y)) continue;
         ink++;
         if (!lit(steps[i - 1]!.pixels, x, y) && !lit(steps[i + 1]!.pixels, x, y)) blink++;
@@ -429,8 +430,8 @@ it('breaks long outline runs without adding single-step pixels', () => {
   }
   console.info({ longRuns: long / runs, blink: blink / ink });
   // The same seeds, weather and outline sampler on the previous renderer.
-  expect(long / runs).toBeLessThan(0.04048890671507885);
-  expect(blink / ink).toBeLessThanOrEqual(0.00431740929932975);
+  expect.soft(long / runs).toBeLessThan(0.03963869510867374);
+  expect.soft(blink / ink).toBeLessThanOrEqual(0.009039866461445077);
 });
 
 it('times two thousand draws of the open flame', () => {

@@ -246,24 +246,28 @@ const CELL = 2, ACROSS = 200, DOWN = 120;
 const cover = new Float32Array(ACROSS * DOWN);
 
 /** How much every cell is hidden by the stamps laid over each other, with the plume's root at `x0`, `y0`, world px from the fire's foot. */
-function layPlume(smoke: FireSmoke, x0: number, y0: number): Float32Array {
-  cover.fill(0);
+function layPlume(smoke: FireSmoke, x0: number, y0: number, target = cover, strongest?: Float32Array): Float32Array {
+  const across = target.length / DOWN;
+  target.fill(0);
+  strongest?.fill(0);
   for (const p of smoke.wisps) {
     if (!(p.alpha > 0)) continue;
-    const cx = ACROSS / 2 + (x0 + p.x) * 4 / CELL, cy = DOWN - 20 + (y0 + p.y) * 4 / CELL;
+    const cx = across / 2 + (x0 + p.x) * 4 / CELL, cy = DOWN - 20 + (y0 + p.y) * 4 / CELL;
     const wide = p.width * 4 / CELL, tall = p.height * 4 / CELL, cos = Math.cos(p.rotation), sin = Math.sin(p.rotation);
     const reach = Math.hypot(wide, tall) / 2;
     for (let y = Math.max(0, Math.floor(cy - reach)); y < Math.min(DOWN, cy + reach); y++) {
-      for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(ACROSS, cx + reach); x++) {
+      for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(across, cx + reach); x++) {
         const u = Math.floor((((x - cx) * cos + (y - cy) * sin) / wide * (p.mirror ? -1 : 1) + 0.5) * WISP_WIDTH);
         const v = Math.floor(((-(x - cx) * sin + (y - cy) * cos) / tall + 0.5) * WISP_HEIGHT);
         if (u < 0 || v < 0 || u >= WISP_WIDTH || v >= WISP_HEIGHT) continue;
-        const at = y * ACROSS + x;
-        cover[at] = 1 - (1 - cover[at]!) * (1 - p.alpha * stamps[p.shape]![(v * WISP_WIDTH + u) * 4 + 3]! / 255);
+        const at = y * across + x;
+        const alpha = p.alpha * stamps[p.shape]![(v * WISP_WIDTH + u) * 4 + 3]! / 255;
+        target[at] = 1 - (1 - target[at]!) * (1 - alpha);
+        if (strongest) strongest[at] = Math.max(strongest[at]!, alpha);
       }
     }
   }
-  return cover;
+  return target;
 }
 
 /** The plume as it is seen, its stamps laid over each other: how much its densest 5 x 5 art px hide, and how thick the column is across its own length, art px. */
@@ -408,8 +412,13 @@ export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 's
   smoke.rain = rain;
   smoke.heat = condition === 'dying' ? 0.28 : 1;
   smoke.flame = condition === 'dying' ? 0.3 : 0.75;
-  const band = new Float64Array(40);
-  let densest = 0, end = 0, frames = 0;
+  const rowsPerBand = 4;
+  const across = 3 * ACROSS; // include the far end of a plume laid over by a storm
+  const profile = new Float32Array(across * DOWN);
+  const strongest = new Float32Array(profile.length);
+  const sums = new Float64Array(Math.ceil((DOWN - 19) / rowsPerBand));
+  const single = new Float64Array(sums.length);
+  let densest = 0, end = 0, frames = 0, root = 0, highest = 0;
   for (let frame = 0; frame < 360; frame++) {
     const time = frame * FRAME;
     smoke.sinceFeed = condition === 'fed' ? time % 5000 : Infinity;
@@ -421,14 +430,26 @@ export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 's
     if (frame < 90 || frame % 3) continue;
     frames++;
     densest = Math.max(densest, seenPlume(smoke).densest);
-    const cover = layPlume(smoke, 0, 0);
-    for (let i = 0; i < band.length; i++) {
+    layPlume(smoke, 0, 0, profile, strongest);
+    for (let i = 0; i <= DOWN - 20; i++) {
       const row = DOWN - 20 - i;
+      const band = Math.floor(i / rowsPerBand);
       let peak = 0;
-      for (let x = 0; x < ACROSS; x++) peak = Math.max(peak, cover[row * ACROSS + x]!);
-      band[i]! += peak;
+      for (let x = 0; x < across; x++) {
+        const at = row * across + x;
+        peak = Math.max(peak, profile[at]!);
+        sums[band]! += profile[at]!;
+        single[band]! += strongest[at]!;
+      }
+      if (i < 5) root += peak;
+      if (peak > 0) highest = Math.max(highest, i);
     }
   }
-  const mean = (from: number, to: number) => band.slice(from, to).reduce((sum, n) => sum + n, 0) / ((to - from) * frames);
-  return { root: mean(0, 5), middle: mean(5, 12), high: mean(12, 22), tail: mean(30, 40), densest, end };
+  const bands = Array.from(sums.slice(0, Math.floor(highest / rowsPerBand) + 2), (sum, i) => ({
+    opacity: sum / frames,
+    single: single[i]! / frames,
+    overlap: (sum - single[i]!) / frames,
+  }));
+  const peak = bands.reduce((best, band, i) => band.opacity > bands[best]!.opacity ? i : best, 0);
+  return { root: root / (5 * frames), bands, peak, bandHeight: rowsPerBand * CELL, height: (highest + 1) * CELL, densest, end };
 }

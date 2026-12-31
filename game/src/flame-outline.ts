@@ -40,7 +40,7 @@ const LEVEL = 4;
 /** a shoulder: this many columns side by side whose tops stand within `SHOULDER_STEP` of each other, over this height from the logs */
 const SHOULDER = 8, SHOULDER_STEP = 2, SHOULDER_FROM = 5;
 /** how far the wind lays it over in a storm, px aside for a px up; a light wind already takes a good part of it, as it does of the smoke */
-const LEAN = 0.96, LEAN_POWER = 0.78;
+const LEAN = 0.9, LEAN_POWER = 0.65;
 /** its foot on the wood, px: how far over a log a tongue may first show, and how far down a log's face one may lick */
 const RISE = 4, LICK = 4;
 /** how far under the field's own foot the flame reaches down to the wood: past it lies a log's far end on the ground, and nothing burns there */
@@ -209,15 +209,18 @@ export class FlameOutline {
     const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
     const lean = Math.sign(this.tipGust) * LEAN * Math.pow(Math.abs(this.tipGust), LEAN_POWER);
+    // The bend follows the standing flame, without sliding sideways as individual tongues stretch.
+    const rest = 34 * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) + 4 * low * alive;
+    const hinge = (foot - logRow) * 0.76 + 0.24 * rest;
+    const bendRate = 1 / Math.max(1, 0.14 * rest);
     for (let up = 0; up <= top; up++) {
       const v = up / tall;
-      const bend = clamp((up - (foot - logRow) - 0.24 * (tall - (foot - logRow))) / (0.51 * tall));
-      const give = smooth(bend);
-      const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 5 * give * (1 - 0.6 * low);
-      middle[up] = centre + lean * (0.79 * tall) * give + sway;
+      const give = smooth(clamp((up - hinge) * bendRate));
+      const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 10 * Math.min(1, v) * (1 - 0.6 * low);
+      middle[up] = centre + (lean * up + sway) * give;
       const shoulder = v < 0.12 ? 0.86 + 0.14 * Math.sin((v / 0.12) * Math.PI / 2) : 1;
-      // Small seeded steps along the contour stay in place as the heat climbs.
-      const step = (fireNoise(seed + 17, up >> 1) - 0.5) * 2.4 * clamp((v - 0.23) / 0.40);
+      // This relief rides the same rising field that cuts the tongues.
+      const step = (grain(seed + 17, (up - climb) / 5, 0) - 0.5) * 2.0 * give;
       half[up] = Math.max(0.001, wide * shoulder * Math.pow(clamp(1 - (Math.max(v, 0.12) - 0.12) / 1.05), 0.85) + 0.001 + step);
     }
     const smokeAt = Math.min(Math.max(0, top), Math.round(0.42 * tall));
@@ -231,10 +234,12 @@ export class FlameOutline {
     const thick = 2.9 * (1 + 0.45 * wind);
     const tongue = 3.7 * (1 + 0.45 * wind);
     const eaten = 1 + 0.3 * wind + 0.12 * wet;
+    let first = width, last = -1;
     for (let x = 0; x < width; x++) {
       const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
       // past the ends of the wood it hangs in the air: its underside slopes up from there
       const aside = Math.max(0, LEFT + wood.from - x, x - LEFT - wood.to);
+      let lit = false;
       for (let up = Math.ceil(aside * 1.7); up <= top; up++) {
         const off = x - middle[up]!;
         const r = Math.abs(off) / half[up]!;
@@ -249,20 +254,27 @@ export class FlameOutline {
         if (body + rough * 0.171 <= 0) continue;
         const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
         const broad = grain(seed, off / thick + 11 + warp, (up - climb) / 15);
-        const fine = grain(seed + 1, off / 1.9 + 3, (up - climb * 1.15) / 6.5);
-        const heat = body - rough * (0.74 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.26 * fine - 0.12) * 1.42;
+        const fine = grain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
+        const heat = body - rough * (0.82 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42;
         if (heat <= 0) continue;
+        lit = true;
         const high = up / 27;
         pixels[(foot - up) * width + x] = heat > 0.97 + 0.45 * high + cool ? PALE : heat > 0.62 + 0.22 * high + cool ? GOLD : heat > 0.21 + 0.5 * cool ? ORANGE : heat > 0.06 ? RED : RIM;
       }
+      if (lit) {
+        first = Math.min(first, x);
+        last = x;
+      }
     }
+    // The shaping passes only remove pixels, so they share the bounds of the original field.
+    const upper = foot - top;
     // each mends what the other left: they only ever take pixels away, and two rounds nearly always settle it
     for (let round = 0; round < 8; round++) {
-      const trimmed = this.trim();
-      const sloped = this.breakShoulders();
-      if (!this.breakLevels() && !sloped && (round > 0 || !trimmed)) break;
+      const trimmed = this.trim(upper, first, last);
+      const sloped = this.breakShoulders(upper, first, last);
+      if (!this.breakLevels(upper, first, last) && !sloped && (round > 0 || !trimmed)) break;
     }
-    this.readShape();
+    this.readShape(upper, first, last);
     this.layWood(wood, wood.drawings[drawing % wood.drawings.length]!, t, air.strength, low, air.burnt);
   }
 
@@ -333,16 +345,16 @@ export class FlameOutline {
   }
 
   /** A flame opens by a slope and never by a step: from the logs up, a row reaches at most a third (or 2 px) wider than the row under it, on the sides nearest that row's middle. */
-  private trim(): boolean {
+  private trim(upper: number, start: number, end: number): boolean {
     const { pixels } = this;
     let cut = false;
     let left = 0, right = width - 1;
-    for (let y = logRow; y >= 0; y--) {
+    for (let y = logRow; y >= upper; y--) {
       const row = y * width;
-      let first = 0, last = width - 1;
-      while (first < width && !pixels[row + first]) first++;
+      let first = start, last = end;
+      while (first <= end && !pixels[row + first]) first++;
       // a loose tip opens from what stood under it
-      if (first === width) continue;
+      if (first > end) continue;
       while (!pixels[row + last]) last--;
       const under = right - left + 1;
       const most = under + Math.max(2, Math.floor(under * 0.34));
@@ -363,19 +375,19 @@ export class FlameOutline {
   }
 
   /** No level edge: a run of `LEVEL` pixels or more at one height gives up its end away from the middle line, so that edge falls away by steps. Tops from the top down, undersides from the foot up. */
-  private breakLevels(): boolean {
+  private breakLevels(upper: number, start: number, end: number): boolean {
     let cut = false;
-    for (let y = 0; y < logRow; y++) cut = this.breakRow(y, -1) || cut;
-    for (let y = logRow - 2; y >= 0; y--) cut = this.breakRow(y, 1) || cut;
+    for (let y = upper; y < logRow; y++) cut = this.breakRow(y, -1, start, end) || cut;
+    for (let y = logRow - 2; y >= upper; y--) cut = this.breakRow(y, 1, start, end) || cut;
     return cut;
   }
 
-  private breakRow(y: number, side: -1 | 1): boolean {
+  private breakRow(y: number, side: -1 | 1, start: number, end: number): boolean {
     const { pixels } = this;
     const row = y * width, next = row + side * width;
     let run = 0, cut = false;
-    for (let x = 0; x <= width; x++) {
-      if (x < width && pixels[row + x] && (y + side < 0 || !pixels[next + x])) {
+    for (let x = start; x <= end + 1; x++) {
+      if (x <= end && pixels[row + x] && (y + side < 0 || !pixels[next + x])) {
         run++;
         continue;
       }
@@ -392,17 +404,17 @@ export class FlameOutline {
   }
 
   /** No square shoulder: tops that stand nearly level over `SHOULDER` columns fall away to both sides of their middle, as a tongue of its own does. */
-  private breakShoulders(): boolean {
+  private breakShoulders(upper: number, start: number, end: number): boolean {
     const { pixels, tops } = this;
-    for (let x = 0; x < width; x++) {
-      let y = 0;
+    for (let x = start; x <= end; x++) {
+      let y = upper;
       while (y < logRow && !pixels[y * width + x]) y++;
       tops[x] = y < logRow - SHOULDER_FROM ? y : height;
     }
     let cut = false;
-    for (let from = 0; from + SHOULDER <= width; from++) {
+    for (let from = start; from + SHOULDER - 1 <= end; from++) {
       let high = height, low = 0, to = from;
-      for (; to < width && tops[to]! < height; to++) {
+      for (; to <= end && tops[to]! < height; to++) {
         const next = Math.min(high, tops[to]!), under = Math.max(low, tops[to]!);
         if (under - next > SHOULDER_STEP) break;
         high = next;
@@ -421,13 +433,13 @@ export class FlameOutline {
   }
 
   /** How big the flame stands, and its loose tip: the highest lit rows, with a dark row under them and flame again below it. */
-  private readShape(): void {
+  private readShape(upper: number, start: number, end: number): void {
     const { pixels } = this;
     this.tearX = this.tearY = this.seenTall = this.seenX = 0;
     let sum = 0, count = 0, left = width, right = -1;
-    for (let y = 0; y < logRow; y++) {
+    for (let y = upper; y < logRow; y++) {
       let across = 0, lit = 0;
-      for (let x = 0; x < width; x++) if (pixels[y * width + x]) {
+      for (let x = start; x <= end; x++) if (pixels[y * width + x]) {
         across += x;
         lit++;
         if (x < left) left = x;
