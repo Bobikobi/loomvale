@@ -327,7 +327,7 @@ describe('painted player rest', () => {
     const { world, s, tick } = harness();
     const pool = vi.fn((_view, _lights: { kind: string }[]) => {});
     let torches: object[] = [];
-    Object.assign(world, { pool: { update: pool }, preparePools: () => {}, lyingTorches: { poolLights: () => torches, frame: () => {} } });
+    Object.assign(world, { pool: { update: pool }, preparePools: () => {}, lyingTorches: { any: true, poolLights: () => torches, frame: () => {} } });
     const kinds = (time: number, night: boolean) => {
       s.tick = night ? params.day_length_ms / 2 : 0;
       // the harness never runs the 250 ms refresh that reads the night off the clock
