@@ -318,7 +318,7 @@ export class Townspeople {
   lightHomes(atOnce = true): void {
     const s = this.world.session;
     if (!s?.started) return;
-    const minute = minuteOfDay(this.world.b, s.tick);
+    const minute = Math.floor(s.tick * 1440 / this.world.b.params.day_length_ms);
     if (!atOnce && this.lampsMinute === minute) return;
     this.lampsMinute = minute;
     for (const h of this.homes) app.painted?.lightHome(h.door, homeLamp(this.world.b, s.state, h.id, s.tick, h.inside, h.cameIn), atOnce);
