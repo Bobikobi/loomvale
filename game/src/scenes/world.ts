@@ -141,7 +141,7 @@ import { noteName } from '../note-name';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { StrikeWatch } from '../room-strike';
-import { type Outside, hazeOutside } from '../room-window';
+import { type Outside, type Pane, type PanePoint, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
@@ -6198,6 +6198,14 @@ export class WorldScene extends Phaser.Scene {
     // in twentieths and hundredths: a pane is worked out again when something on it can be seen to change
     const windX = Math.round(this.windAtFire((x + 0.5) * T, (y + 0.5) * T) * 20) / 20;
     return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), haze: app.painted ? cent(air.haze) : 0, rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+  }
+
+  roomPoints(house: string, panes: readonly Pane[]): PanePoint[] {
+    return app.painted?.roomPoints(house, panes, this.lamps) ?? [];
+  }
+
+  roomPointShare(house: string | undefined, minute: number): number {
+    return house === undefined ? poolAt(minute, 'lamp', this.stormLamps) : app.painted?.roomHouseShare(house, minute) ?? 0;
   }
 
   private worldToPage(x: number, y: number): { x: number; y: number } {
