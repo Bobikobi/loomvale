@@ -152,9 +152,11 @@ describe('the storm by day', () => {
     }
   });
 
-  test('a house whose people are out lights its windows in the storm too, and follows them without one', () => {
+  test('storm light follows the resident lamp where the house has one', () => {
     expect(houseShare('mill', at(20), 7, undefined, undefined, 0, 0)).toBe(0);
     expect(houseShare('mill', at(20), 7, undefined, undefined, 0, 1)).toBe(poolAt(at(20), 'window'));
-    expect(houseShare('mill', NOON, 7, undefined, undefined, 0.8, 0)).toBe(0.8);
+    expect(houseShare('mill', NOON, 7, undefined, undefined, 0.8)).toBe(0.8);
+    expect(houseShare('mill', NOON, 7, undefined, undefined, 0.8, 0)).toBe(0);
+    expect(houseShare('mill', NOON, 7, undefined, undefined, 0.8, 0.5)).toBe(0.4);
   });
 });

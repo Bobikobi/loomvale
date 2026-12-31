@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { minuteOfDay, npcTile, type Bundle } from '@game/kernel';
+import { npcTile, type Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound, type Heard, type Owner } from '../audio';
 import type { CastLayer } from '../cast-layer';
@@ -251,7 +251,7 @@ export class Townspeople {
   }
 
   /**
-   * The characters with a house, home by night (home-hours.ts). Looked at once a game minute: any other frame compares the minute and returns, unless one of them is walking. A character
+   * The characters with a house, home by their hours or for shelter (home-hours.ts). Looked at once a game minute: any other frame compares the minute and returns, unless one of them is walking. A character
    * at home is not in the valley: no sprite, no edge, circle or night light (`people`), no word to say (`npcAt`), and the pot stands on their tile.
    */
   tendHomes(delta: number): void {
@@ -260,7 +260,7 @@ export class Townspeople {
     const walkJumped = this.homeDoor !== undefined && homeClockJumped(this.homesTick, s.tick);
     if (this.homeDoor && !walkJumped) this.walkHomes(delta, s.state.player.restored);
     this.shutHomes(delta);
-    const minute = minuteOfDay(this.world.b, s.tick);
+    const minute = Math.floor(s.tick * 1440 / this.world.b.params.day_length_ms);
     // while she is in a room or on her way into one nobody moves, and the look after it finds a clock that jumped
     if ((minute === this.homesMinute && !walkJumped) || this.world.room || this.world.entering) return;
     const first = this.homesTick === undefined;

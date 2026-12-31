@@ -781,10 +781,10 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }
 
-/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
+/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) the storm lights the house in proportion to its own share, or in full if it has no owner override. */
 export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0, own?: number): number {
   const gate = poolAt(minute, 'window');
-  return Math.max(storm, gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
+  return Math.max(storm * (own ?? 1), gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
 }
 
 /** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */
