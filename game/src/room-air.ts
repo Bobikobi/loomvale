@@ -46,7 +46,7 @@ const FACED = 0.35;
 /** The steam's colour, under a night that is already lit warm by the fire. */
 const STEAM = { ink: 0xabaac2, puffs: 3, ms: 5200, rise: 9.5, most: 0.46 } as const;
 /** The least share of the puff's alpha while the hearth burns: the room's own light, until the flames are the stronger. */
-const DAY_STEAM = 0.25;
+const DAY_STEAM = 0.7;
 /** One speck's colour: a mote in the firelight. */
 const SPECK_INK = 0xffcc73;
 
