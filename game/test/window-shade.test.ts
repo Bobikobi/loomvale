@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import { houseRanks } from '../src/light';
 import { PaintedWindows } from '../src/painted-windows';
@@ -5,6 +6,10 @@ import { paneGlow } from '../src/window-glow';
 import { shadePass, shadePixels, SHADE_MS } from '../src/window-shade';
 
 vi.mock('phaser', () => ({}));
+
+// the engine's own way to a picture's draw: a stand-in that called renderWebGL passed while the game drew no shade
+const RenderSteps = createRequire(import.meta.url)('../node_modules/phaser/src/gameobjects/components/RenderSteps.js') as
+  { renderWebGLStep(renderer: unknown, image: unknown): void };
 
 const day = 1_200_000;
 const minuteMs = day / 1440;
@@ -81,11 +86,13 @@ describe('someone passes behind the glass', () => {
       setSize: vi.fn(), add: vi.fn(() => ({})), refresh: vi.fn(),
     };
     const render = vi.fn((_renderer: unknown, image: { frame: unknown }) => image.frame);
-    const img = Object.assign(Object.create({ renderWebGL: render }), {
+    const img = Object.assign(Object.create(RenderSteps) as typeof RenderSteps, {
+      _renderSteps: [render],
       frame, texture, visible: true, alpha: 0, setDepth: vi.fn(),
       setVisible(visible: boolean) { this.visible = visible; },
       setAlpha(alpha: number) { this.alpha = alpha; return this; },
     });
+    const drawn = () => { img.renderWebGLStep(undefined, img); return render.mock.results.at(-1)!.value as unknown; };
     const spr = { depth: 10, visible: true, texture: { key: 'house' } };
     const win = { house: 'a', obj: 0, piece: 0, box: [0, 0, 10, 14] as const, lamp: { x: 0, y: 0, head: 0 } };
     const windows = new PaintedWindows({} as never, [win], [spr as never], 42, 330, undefined, minuteMs, 'a');
@@ -96,17 +103,17 @@ describe('someone passes behind the glass', () => {
     expect(img.alpha).toBe(1);
     windows.step(1260, true, 0, 0, 7350);
     expect(texture.getContext).toHaveBeenCalledTimes(1);
-    expect(img.renderWebGL(undefined, img)).not.toBe(frame);
+    expect(drawn()).not.toBe(frame);
     expect(img.frame).toBe(frame);
     expect(img.alpha).toBe(1);
     windows.step(1260, true, 0, 0, 8700);
-    expect(img.renderWebGL(undefined, img)).toBe(frame);
+    expect(drawn()).toBe(frame);
     expect(img.alpha).toBe(1);
     expect(windows.lamps()[0]?.own).toBe(1);
     windows.step(1260, true, 0, 0, 13500);
-    expect(img.renderWebGL(undefined, img)).not.toBe(frame);
+    expect(drawn()).not.toBe(frame);
     expect(texture.getContext).toHaveBeenCalledTimes(1);
     windows.step(1260);
-    expect(img.renderWebGL(undefined, img)).toBe(frame);
+    expect(drawn()).toBe(frame);
   });
 });

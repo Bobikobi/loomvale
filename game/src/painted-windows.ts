@@ -14,8 +14,9 @@ import { PANES_WIDE, glassMask, lampGlow, paneCells, paneGlow, type PaintedWindo
 const ART = 4;
 /** The one texture of the land's storm panes. */
 const STORM_TEX = 'painted:window:storm';
-type PaneRender = (renderer: unknown, image: Phaser.GameObjects.Image, context: unknown, parent: unknown) => void;
-type PaneImage = Phaser.GameObjects.Image & { renderCanvas?: PaneRender; renderWebGL?: PaneRender };
+type PaneRender = (renderer: unknown, image: Phaser.GameObjects.Image, ...rest: unknown[]) => void;
+/** Phaser's WebGL draws a picture by the steps it kept when the picture was made (RenderSteps), never by its `renderWebGL`. */
+type PaneImage = Phaser.GameObjects.Image & { renderCanvas?: PaneRender; _renderSteps?: PaneRender[] };
 
 interface Entry {
   win: PaintedWindow;
@@ -66,7 +67,7 @@ export class PaintedWindows {
   private readonly ranks: Map<string, HouseRank>;
   readonly awake = new Map<string, boolean>();
   private shadeSlot = -1;
-  private shade?: { entry: Entry; img: PaneImage; start: number; direction: number; frame: Phaser.Textures.Frame };
+  private shade?: { entry: Entry; img: PaneImage; start: number; direction: number; frame: Phaser.Textures.Frame; steps?: PaneRender[] };
   private stormTex?: { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] };
 
   constructor(
@@ -212,22 +213,22 @@ export class PaintedWindows {
   }
   private beginShade(e: Entry, img: PaneImage, start: number, direction: number): void {
     const frames = e.shadeFrames ??= this.makeShadeFrames(e, img);
-    const shade = this.shade = { entry: e, img, start, direction, frame: frames[0]! };
+    const shade = this.shade = { entry: e, img, start, direction, frame: frames[0]!, steps: img._renderSteps };
     // Only the pane's own draw sees the alternate frame. Covers and reflections keep the base pane.
-    const withShade = (draw: PaneRender): PaneRender => (renderer, image, context, parent) => {
+    const withShade = (draw: PaneRender): PaneRender => (renderer, image, ...rest) => {
       const base = image.frame;
       image.frame = shade.frame;
-      try { draw.call(image, renderer, image, context, parent); }
+      try { draw.call(image, renderer, image, ...rest); }
       finally { image.frame = base; }
     };
-    for (const render of ['renderWebGL', 'renderCanvas'] as const) {
-      const draw = img[render];
-      if (draw) img[render] = withShade(draw);
-    }
+    if (shade.steps) img._renderSteps = shade.steps.map(withShade);
+    if (img.renderCanvas) img.renderCanvas = withShade(img.renderCanvas);
   }
   private endShade(): void {
     if (!this.shade) return;
-    for (const render of ['renderWebGL', 'renderCanvas'] as const) delete this.shade.img[render];
+    const { img, steps } = this.shade;
+    if (steps) img._renderSteps = steps;
+    delete img.renderCanvas;
     this.shade = undefined;
   }
   private makeShadeFrames(e: Entry, img: PaneImage): Phaser.Textures.Frame[] {
