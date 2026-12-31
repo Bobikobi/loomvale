@@ -6186,7 +6186,7 @@ export class WorldScene extends Phaser.Scene {
     const cent = (n: number): number => Math.round(n * 100) / 100;
     // in twentieths and hundredths: a pane is worked out again when something on it can be seen to change
     const windX = Math.round(this.windAtFire((x + 0.5) * T, (y + 0.5) * T) * 20) / 20;
-    return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), haze: app.painted ? cent(air.haze) : 0, rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   private worldToPage(x: number, y: number): { x: number; y: number } {
