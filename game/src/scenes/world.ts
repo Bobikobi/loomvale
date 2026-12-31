@@ -1143,7 +1143,7 @@ export class WorldScene extends Phaser.Scene {
     yield;
     this.buildGround();
     yield;
-    this.buildProps();
+    const props = this.buildProps();
     if (!this.signBoards.empty) {
       this.signBoards.prepareSound();
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.signBoards.clear());
@@ -1186,7 +1186,7 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) for (const l of app.painted.lamps()) this.addLamp(l);
     performance.mark('boot:painted-built');
     if (RICH.detail) this.buildCasters();
-    app.painted?.afterCasters();
+    app.painted?.afterCasters(props);
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
     const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
@@ -1865,7 +1865,8 @@ export class WorldScene extends Phaser.Scene {
     else this.ground?.setTexture(`ground-${this.waterFrame}`);
   }
 
-  private buildProps(): void {
+  private buildProps(): Standing[] {
+    const still: Standing[] = [];
     this.signBoards.clear();
     this.impactProps.clear();
     for (const p of this.b.map.props) {
@@ -1907,7 +1908,10 @@ export class WorldScene extends Phaser.Scene {
           }
         }
         // a pit and a trap lie in the ground; only the wolf stands and casts
-        if (p.hazard.kind !== 'predator') this.noCast.add(spr);
+        if (p.hazard.kind !== 'predator') {
+          this.noCast.add(spr);
+          still.push(spr);
+        }
         this.hazards.push({
           spr, kind: p.hazard.kind, rule, eyes, gaze, halo, flare, marks,
           ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: denFacing(p.hazard), rest: denFacing(p.hazard), verb: 'idle' as const, start: 0 } } : {}),
@@ -1933,6 +1937,7 @@ export class WorldScene extends Phaser.Scene {
         if (lamps.length > 0) this.lampPosts.push(img);
         const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
         if (bowl) this.bowls.push(bowl);
+        if (!pivot && !bowl) still.push(img);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -1950,6 +1955,7 @@ export class WorldScene extends Phaser.Scene {
         }
       }
     }
+    return still;
   }
 
   /** Whether a prop is a building the player uses: a shop's sign stands on its footprint or against its wall. */
@@ -4246,12 +4252,18 @@ export class WorldScene extends Phaser.Scene {
         const frames = this.b.sprites[sheet]?.frames ?? 1;
         const inst = this.b.instances[id]!;
         const at = this.blooms.frame(id, inHours, frames, inst.x, inst.y - firstRow(this.b.map), (next) => {
-          if (this.ready(s, id) && !this.held.has(id)) retex(img, sheet, next);
+          if (this.ready(s, id) && !this.held.has(id)) {
+            retex(img, sheet, next);
+            app.painted?.trackNodeDraw(img);
+          }
         });
         // open and still, it is the drawing itself
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
-      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
+      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) {
+        retex(img, ref, frame);
+        app.painted?.trackNodeDraw(img);
+      }
       const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
@@ -6186,7 +6198,7 @@ export class WorldScene extends Phaser.Scene {
     const cent = (n: number): number => Math.round(n * 100) / 100;
     // in twentieths and hundredths: a pane is worked out again when something on it can be seen to change
     const windX = Math.round(this.windAtFire((x + 0.5) * T, (y + 0.5) * T) * 20) / 20;
-    return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), misted, light: cent(air.light), dim: this.air.moving ? cent(air.dim) : undefined, moonLift: cent(air.moonLift), haze: app.painted ? cent(air.haze) : 0, rain: Math.round(air.rain * 20) / 20, gloom: cent(dayGloom(air.gloom, nightAt(minute))), cloud, windX, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   private worldToPage(x: number, y: number): { x: number; y: number } {

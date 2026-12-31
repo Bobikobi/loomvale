@@ -29,6 +29,8 @@ export interface Outside {
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
   mist: number;
+  /** the painted grade's morning haze; left out, none */
+  haze?: number;
   /** how deep a passing cloud's shade lies over the house, 0 to 1 (painted-cloud-shade.ts depthAt); left out, none */
   cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
@@ -90,8 +92,8 @@ export function hazeOutside(minute: number, air: Pick<SteadyAir, 'mist'>, fogLoo
 }
 
 /** How much of the sky before the window is hidden: a pane looks along the banks and not down through them, so the same fog lies twice in its way. */
-export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
-  const thick = Math.max(1 - (1 - o.fog) ** 2, o.mist);
+export function veilOf(o: Pick<Outside, 'fog' | 'mist' | 'haze'>): number {
+  const thick = Math.max(1 - (1 - o.fog) ** 2, o.mist) + (o.haze ?? 0);
   return VEIL_MOST * Math.min(1, Math.max(0, thick));
 }
 

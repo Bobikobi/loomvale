@@ -680,7 +680,7 @@ export class RoomScene extends Phaser.Scene {
       }
       this.house.room.step(time, lit, RICH.motion);
     }
-    this.air?.step(time, lit ? lampStrength : 0, RICH.motion);
+    this.air?.step(time, lit ? lampStrength : 0, RICH.motion, this.house?.room.hearthBurning ?? false);
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
     this.glow?.setVisible(lit).setAlpha(this.glowMost * lampStrength * (0.92 + 0.08 * flicker));
     if (this.motes) {
