@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, hourOf, isNight, newState, npcTile, pickRemark, step } from '@game/kernel';
 import * as homes from '../src/home-hours';
 import { LAMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
+import { houseShare } from '../src/light';
+import { questTargets } from '../src/targets';
 import { doorOpensFor } from '../src/room-doors';
 import type { Sheets } from '../src/townsfolk';
 import * as steps from '../src/audio/steps';
@@ -86,15 +88,29 @@ describe('where Maru is now', () => {
     expect(homeNow(b, player(true), 'nobody/here', at(23))).toBe(false);
   });
 
-  test('his work is taken from inside: the doorstep, where the session keeps her, is beside his place for the kernel', () => {
+  test('the downpour sends him in only if she holds his key', () => {
+    const downpour = at(13, 2);
+    expect(homeNow(b, player(true), MARU, downpour)).toBe(true);
+    expect(homeNow(b, player(false), MARU, downpour)).toBe(false);
+    expect(homeNow(b, player(true), MARU, at(14, 14))).toBe(false);
+  });
+
+  test('at his doorstep during a downpour he offers work and takes the hand-in', () => {
     const s = player(true);
     const quest = 'core/something-warm';
+    const tick = at(13, 2);
     for (const id of Object.keys(b.quests)) if (id !== quest) s.player.quests[id] = 'done';
     delete s.player.quests[quest];
     expect(b.quests[quest]!.giver).toBe(MARU);
+    expect(homeNow(b, s, MARU, tick)).toBe(true);
     const [dx, dy] = b.npcs[MARU]!.home!.door;
-    const r = step(b, s, { t: 'accept', quest, at: [dx, dy + 1] }, at(22));
-    expect(r.ok ? r.state.player.quests[quest] : r.error).toBe('active');
+    const accepted = step(b, s, { t: 'accept', quest, at: [dx, dy + 1] }, tick);
+    if (!accepted.ok) throw new Error(accepted.error);
+    expect(accepted.state.player.quests[quest]).toBe('active');
+    accepted.state.player.made['core/herb-stew'] = 1;
+    expect(questTargets(b, accepted.state, tick, true)).toEqual([{ x: dx, y: dy, h: expect.any(Number) }]);
+    const turnedIn = step(b, accepted.state, { t: 'turnin', quest, at: [dx, dy + 1] }, tick);
+    expect(turnedIn.ok ? turnedIn.state.player.quests[quest] : turnedIn.error).toBe('done');
   });
 
   test('he says the door is on the latch once she holds the key, and not before', () => {
@@ -160,6 +176,17 @@ describe("the lamp in his window", () => {
 
   test('are lit at once where the clock jumped over his coming in', () => {
     expect(lamp(at(22), true)).toBe(1);
+  });
+
+  test('a daytime downpour uses the same lamp steps, visible only in storm gloom', () => {
+    const cameIn = at(13, 2);
+    const share = (storm: number, tick: number, inside = true) =>
+      houseShare('maru-house', 13 * 60, 0, undefined, undefined, storm, lamp(tick, inside, cameIn));
+    expect(share(0.9, cameIn)).toBe(0);
+    expect(share(0.9, cameIn + LAMP_MS)).toBeCloseTo(0.3);
+    expect(share(0.9, cameIn + LAMP_MS + 2 * minute())).toBeCloseTo(0.9);
+    expect(share(0, cameIn + LAMP_MS + 2 * minute())).toBe(0);
+    expect(share(0.9, cameIn + LAMP_MS + 2 * minute(), false)).toBe(0);
   });
 
   test('go dark in the last minutes before 05:00, and stay dark if he is held at his door', () => {

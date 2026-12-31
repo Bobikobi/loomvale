@@ -384,6 +384,27 @@ describe('a tree or rock comes down nearby', () => {
     expect(pose(m, due, player)).toEqual(['idle', 'back', false]);
   });
 
+  it('turns once to a nearby feed after the usual reaction delay', () => {
+    const m = ready();
+    townsfolk.noticeFireFeed(m, at, 2, 0);
+    expect(pose(m, due - 1)).toEqual(front);
+    expect(pose(m, due)).toEqual(east);
+    expect(pose(m, due + 1200)).toEqual(front);
+    expect(pose(m, due + 5000)).toEqual(front);
+  });
+
+  it('ignores a feed while busy, in a talk or needed for a quest, or beyond earshot', () => {
+    const busy = ready();
+    busy.action = 'beard';
+    townsfolk.noticeFireFeed(busy, at, 2, 0);
+    expect(busy.fall).toBeUndefined();
+    const m = ready();
+    townsfolk.noticeFireFeed(m, at, 2, 0, true);
+    townsfolk.noticeFireFeed(m, at, 6, 0);
+    expect(pose(m, due)).toEqual(front);
+    expect(m.fall).toBeUndefined();
+  });
+
   it('keeps the usual poses and the idle clock through a day without a fall', () => {
     const m = newMind('maru', 0);
     const actions = ['shift', 'beard', 'sky'];

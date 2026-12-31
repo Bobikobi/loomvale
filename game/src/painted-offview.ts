@@ -24,6 +24,7 @@ interface Chunk<Child> {
 export class PaintedOffview<Child extends Filtered> {
   private readonly chunks = new Map<string, Chunk<Child>>();
   private readonly members = new Map<Child, Chunk<Child>>();
+  private readonly drawOnly = new Set<Child>();
   private readonly taken = new Set<Child>();
   private readonly candidates: Child[] = [];
   private cameraId = 0;
@@ -41,6 +42,20 @@ export class PaintedOffview<Child extends Filtered> {
       chunk.bounds = [Math.min(l, bounds[0]), Math.min(t, bounds[1]), Math.max(r, bounds[2]), Math.max(b, bounds[3])];
     }
     this.join(child, chunk);
+  }
+
+  /** Cull the scene submission while keeping the object available to other renderers. */
+  addDraw(child: Child & { getBounds(): { left: number; top: number; right: number; bottom: number } }, padding = 0): void {
+    const { left, top, right, bottom } = child.getBounds();
+    const bounds: LeanBox = [left - padding, top - padding, right + padding, bottom + padding];
+    const chunk = this.members.get(child);
+    if (chunk) {
+      const [l, t, r, b] = chunk.bounds;
+      if (this.drawOnly.has(child) && l <= bounds[0] && t <= bounds[1] && r >= bounds[2] && b >= bounds[3]) return;
+      this.remove(child);
+    }
+    this.drawOnly.add(child);
+    this.add(child, bounds);
   }
 
   /** A row cut from a piece is contained by the same bounds as the whole sprite. */
@@ -73,6 +88,7 @@ export class PaintedOffview<Child extends Filtered> {
     if (chunk) {
       if (this.taken.delete(child)) child.cameraFilter &= ~this.cameraId;
       this.members.delete(child);
+      this.drawOnly.delete(child);
       chunk.children.delete(child);
       // A surviving chunk can keep its old bounds. This only leaves extra pieces in the draw list.
       if (chunk.children.size === 0) this.chunks.delete(chunk.key);
@@ -129,7 +145,7 @@ export class PaintedOffview<Child extends Filtered> {
   }
 
   private hide(child: Child): void {
-    if (child.cameraFilter & this.cameraId) return;
+    if (this.drawOnly.has(child) || (child.cameraFilter & this.cameraId)) return;
     child.cameraFilter |= this.cameraId;
     this.taken.add(child);
   }

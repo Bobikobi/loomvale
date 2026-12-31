@@ -54,6 +54,7 @@ export interface Command {
   minutes?: number;
   /** later steps read what this one makes, so nothing runs after it fails */
   needed?: boolean;
+  bundleReady?: boolean;
 }
 
 export interface StepResult {
@@ -127,7 +128,7 @@ function testCommands(job: Pick<Job, 'steps' | 'files' | 'stage'>): Command[] {
       if (!has('build')) out.push({ name: 'build', args: ['--filter', 'game', 'build'] });
       out.push({ name: 'site', args: ['site'] });
     }
-    if (job.files.length === 0) out.push({ name: 'test', args: ['test:changed', '--stage', job.stage], minutes: TEST_MINUTES });
+    if (job.files.length === 0) out.push({ name: 'test', args: ['test:changed', '--stage', job.stage], bundleReady: true, minutes: TEST_MINUTES });
     if (root.length > 0) out.push({ name: 'test', args: ['exec', 'vitest', 'run', ...root], minutes: TEST_MINUTES });
     if (web.length > 0) out.push({ name: 'test-web', args: ['--filter', '@game/web', 'exec', 'vitest', 'run', ...web], minutes: TEST_MINUTES });
   }
@@ -159,7 +160,7 @@ function main(argv: readonly string[]): void {
   const steps: StepResult[] = [];
   let painted: number | undefined;
   const began = Date.now();
-  for (const { name, args, needed, bin = 'pnpm', beside, minutes: most = STEP_MINUTES } of commandsFor(job, outDir)) {
+  for (const { name, args, needed, bundleReady, bin = 'pnpm', beside, minutes: most = STEP_MINUTES } of commandsFor(job, outDir)) {
     const minutes = minutesLeft(most, (Date.now() - began) / 60_000);
     const command = `${bin} ${args.join(' ')}`;
     const cwd = beside ? join(checkout, BESIDE) : checkout;
@@ -168,7 +169,8 @@ function main(argv: readonly string[]): void {
     const fd = openSync(log, 'w');
     const t0 = Date.now();
     // no shell: a file's name is an argument, never a command
-    const r = spawnSync(bin, args, { cwd, stdio: ['ignore', fd, fd], timeout: minutes * 60_000 });
+    const env = bundleReady ? { ...process.env, TEST_BUNDLE_READY: '1' } : process.env;
+    const r = spawnSync(bin, args, { cwd, env, stdio: ['ignore', fd, fd], timeout: minutes * 60_000 });
     closeSync(fd);
     process.stdout.write(readFileSync(log, 'utf8'));
     console.log('::endgroup::');

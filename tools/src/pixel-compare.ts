@@ -51,9 +51,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
+import { reportBuilds } from './build-provenance';
 import { stillSceneWrite } from './still-scene';
 
 export interface SceneDef {
@@ -89,7 +90,7 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 22], lantern: false },
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 22], lantern: false },
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 12], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
-  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 13], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'my', what: 'a walk down from below the town, noon', minute: 780, tile: [33, 16], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
   { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 26], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
   { id: 'mn', what: 'a walk to the left past the town\'s lamps and back, night, lantern lit', minute: 1350, tile: [25, 8], lantern: true, walk: { key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } }, lightsTurn: true, holds: ['nothreads'] },
 ];
@@ -637,13 +638,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.error(args);
     return 2;
   }
-  for (const dir of [args.a, args.b]) {
-    const fault = dir ? buildFault(resolve(dir)) : undefined;
-    if (fault) {
-      console.error(`bad use: ${fault}`);
-      return 2;
-    }
-  }
+  if (!reportBuilds(args.a, args.bisect ? undefined : args.b)) return 2;
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;
   if (out) mkdirSync(out, { recursive: true });

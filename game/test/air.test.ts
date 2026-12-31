@@ -8,7 +8,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
 import { RegionCard, type RegionCardDef } from '@game/schema';
-import { airAt, airCard, moonFace, newAir, frontsOf, frontStrikes, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
+import { airAt, airCard, heldCloud, moonFace, newAir, frontsOf, frontStrikes, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { OVERCAST } from '../src/painted-sun';
 import { FOG_DAY_FLOOR } from '../src/rain';
@@ -270,4 +270,13 @@ describe('one air', () => {
     expect(moonFace(Date.UTC(2000, 0, 6, 18, 14))).toBeCloseTo(0, 6);
     expect(moonFace(Date.UTC(2000, 0, 21, 4, 40))).toBeGreaterThan(0.99);
   });
+});
+
+test('a page that names no cloud holds none, so the valley runs its own moving air there', () => {
+  expect(heldCloud(null)).toBeNull();
+  expect(heldCloud('')).toBeNull();
+  expect(heldCloud('no')).toBeNull();
+  expect(heldCloud('4')).toBeNull();
+  expect(heldCloud('0')).toBe(0);
+  expect(heldCloud('2')).toBe(2);
 });

@@ -78,6 +78,27 @@ export interface Silhouette extends Pt {
   heading: number;
 }
 
+const SCATTER_MS = 800;
+const RETURN_AT_MS = 2_700;
+const CALM_MS = 5_000;
+
+export interface FishScare {
+  at: number;
+  until: number;
+  offset: Pt;
+}
+
+/** A splash displaces the school away from the impact, for a spot within two tiles. */
+export function fishScare(spot: Pt, splash: Pt, tilePx: number, at: number): FishScare | undefined {
+  const dx = spot.x - splash.x;
+  const dy = spot.y - splash.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= 2 * tilePx) return;
+  const reach = tilePx * 0.65;
+  const offset = distance ? { x: dx / distance * reach, y: dy / distance * reach } : { x: reach, y: 0 };
+  return { at, until: at + CALM_MS, offset };
+}
+
 /** The sheet a fish seen from above shows for its heading, whether it stands flipped, and the turn left over, in radians (at most an eighth of a round). */
 export function fishPose(heading: number): { dir: 'left' | 'right' | 'up' | 'down'; turn: number } {
   const x = Math.cos(heading);
@@ -90,16 +111,38 @@ export function fishPose(heading: number): { dir: 'left' | 'right' | 'up' | 'dow
  * The fish under a fishing spot: `count` fish circling slowly, each on its own loop. Once a fish has the
  * hook it leaves the loop and holds under the float.
  */
-export function silhouettes(time: number, spot: Pt, count: number, seed: number, hooked?: Pt): Silhouette[] {
+export function silhouettes(time: number, spot: Pt, count: number, seed: number, hooked?: Pt, scare?: FishScare): Silhouette[] {
+  let shift = 0;
+  let speed = 0;
+  if (scare && time > scare.at && time < scare.until) {
+    const ms = time - scare.at;
+    const returning = ms >= RETURN_AT_MS;
+    const duration = returning ? CALM_MS - RETURN_AT_MS : SCATTER_MS;
+    const t = Math.min(1, (returning ? CALM_MS - ms : ms) / duration);
+    shift = t * t * (3 - 2 * t);
+    speed = 6 * t * (1 - t) / duration * (returning ? -1 : 1);
+  }
   const out: Silhouette[] = [];
   for (let i = 0; i < count; i += 1) {
+    if (i === 0 && hooked) {
+      out.push({ x: hooked.x, y: hooked.y + 2, heading: Math.PI / 2 });
+      continue;
+    }
     const dir = (seed + i) % 2 === 0 ? 1 : -1;
-    const a = dir * (time / (1700 + 300 * i)) + seed * 1.3 + i * 2.1;
+    const period = 1700 + 300 * i;
+    const a = dir * (time / period) + seed * 1.3 + i * 2.1;
     const r = 4 + 2 * i;
     const p = { x: spot.x + Math.cos(a) * r, y: spot.y + Math.sin(a) * r * 0.45 };
-    const heading = Math.atan2(Math.cos(a) * 0.45 * dir, -Math.sin(a) * dir);
-    if (i === 0 && hooked) out.push({ x: hooked.x, y: hooked.y + 2, heading: Math.PI / 2 });
-    else out.push({ ...p, heading });
+    let vx = -Math.sin(a) * dir;
+    let vy = Math.cos(a) * 0.45 * dir;
+    if (scare && shift > 0) {
+      p.x += scare.offset.x * shift;
+      p.y += scare.offset.y * shift;
+      // The orbit's tangent and the retreat's velocity together give the way the fish faces.
+      vx += scare.offset.x * speed * period / r;
+      vy += scare.offset.y * speed * period / r;
+    }
+    out.push({ ...p, heading: Math.atan2(vy, vx) });
   }
   return out;
 }

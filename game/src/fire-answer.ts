@@ -91,6 +91,13 @@ export function fireSmokeShare(level: number, sinceOut: number, rain: number): n
   return heat * (1 - look.rainSmoke * rain);
 }
 
+/** The signed lean a fire aims for in this gust. */
+export function fireWindLean(wind: number): number {
+  const { flameLean, stormLean, stormWind } = FIRE_ANSWER_LOOK;
+  const storm = Math.max(0, Math.min(1, (Math.abs(wind) - 1) / (stormWind - 1)));
+  return Math.max(-1, Math.min(1, wind)) * (flameLean + stormLean * storm);
+}
+
 /** Ease the previous reading into the next one in caller-owned storage. `level` is how high the fire burns (`FireLevels.loop`), 0 for one that is out. Wind is signed and rain is 0 to 1. The caller supplies cooling time for a fire that still smokes after going out. */
 export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: number, sinceFeed: number, elapsed: number, sinceOut = Infinity): void {
   const look = FIRE_ANSWER_LOOK;
@@ -110,8 +117,7 @@ export function fireAnswer(out: FireAnswer, level: number, wind: number, rain: n
   const flare = (out.flare = toward(out.flare, flareTo, (1.5 * Math.max(0, elapsed)) / look.feedRiseMs));
   out.flameHeight = toward(out.flameHeight, 1 - look.rainHeight * wet, step);
   out.flameWidth = toward(out.flameWidth, 1 - look.rainWidth * wet, step);
-  const storm = Math.max(0, Math.min(1, (Math.abs(wind) - 1) / (look.stormWind - 1)));
-  out.flameLean = toward(out.flameLean, gust * (look.flameLean + look.stormLean * storm), 2 * look.flameLean * step);
+  out.flameLean = toward(out.flameLean, fireWindLean(wind), 2 * look.flameLean * step);
   out.smokeAmount = toward(out.smokeAmount, fireSmokeShare(level, sinceOut, wet) * (1 + look.feedSmoke * flare * sparks), (1 + look.feedSmoke) * step);
   out.smokeLean = toward(out.smokeLean, gust * look.smokeLean, 2 * look.smokeLean * step);
   out.embers = toward(out.embers, sparks * (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet), (1 + look.feedEmbers) * step);

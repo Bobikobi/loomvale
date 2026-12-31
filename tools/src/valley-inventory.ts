@@ -261,7 +261,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   // --- the ground: one row per sprite the legend lays, and the edges and crowns the world lays over it; none under a painted base
   if (!reads.paintedBase) groundRows(b, rows, art, mapFile);
 
-  // --- the mist over the slots nothing fills (world.ts buildFog): one baked sprite, drawn over each
+  // --- the mist over the slots nothing fills (world-air.ts buildFog): one baked sprite, drawn over each
   const fogSlots = emptySlots(b);
   if (fogSlots.length > 0) rows.push(rowOf(FOG_SPRITE, 'fog', `${fogSlots.length} slots`, art(FOG_SPRITE), mapFile, 'baked into a soft patch over each slot nothing fills'));
 

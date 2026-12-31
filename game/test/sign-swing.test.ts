@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sound } from '../src/audio';
 import { seedOf } from '../src/flicker';
@@ -26,7 +27,7 @@ function fixture(id = ID, mirrored = false) {
   };
   const rotate = vi.spyOn(image, 'setRotation');
   const boards = new SignBoards();
-  boards.add(image as unknown as Parameters<SignBoards['add']>[0], [37, 68], id);
+  boards.add(image as unknown as Parameters<SignBoards['add']>[0], [37, 68], id, { x: 2, y: 3, w: 1, h: 1 });
   return { boards, image, rotate };
 }
 
@@ -109,6 +110,51 @@ describe('the hanging board', () => {
         expect.soft(direction * (point(37, 98)[0] - restX), `wind ${direction}, mirrored ${mirrored}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('takes one bounded push away from the thrower and settles by itself', () => {
+    for (const fromX of [1, 3]) {
+      const f = fixture();
+      f.boards.hit([2, 3], [fromX, 3]);
+      expect(f.rotate).not.toHaveBeenCalled();
+      const angles = trace(f, CALM, 4);
+      expect(angles[1]! * (fromX - 2)).toBeGreaterThan(0);
+      expect(Math.max(...angles.map(Math.abs))).toBeLessThanOrEqual(SIGN_SWING.maxAngle);
+      expect(angles.slice(-60).every((angle) => angle === 0)).toBe(true);
+    }
+  });
+
+  it('hangs in the town over a solid post, so a stone that is stopped there reaches it', () => {
+    const map = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: { props: { id?: string; x: number; y: number; solid?: boolean }[] } };
+    const board = map.map.props.find((p) => p.id === 'core/town-sign-board')!;
+    expect(board.solid).toBeFalsy();
+    expect(map.map.props.some((p) => p.solid && p.x === board.x && p.y === board.y)).toBe(true);
+    const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    expect(world.match(/signBoards\.add\(.*/)![0]).toMatch(/, p\);/);
+  });
+
+  it('limits stacked impacts, including head-on hits', () => {
+    const f = fixture();
+    for (let i = 0; i < 30; i++) f.boards.hit([2, 3], [2, 4]);
+    expect(f.rotate).not.toHaveBeenCalled();
+    const angles = trace(f, CALM, 4);
+    expect(angles[1]).toBeGreaterThan(0);
+    expect(Math.max(...angles.map(Math.abs))).toBeLessThanOrEqual(SIGN_SWING.maxAngle);
+    expect(angles.slice(-60).every((angle) => angle === 0)).toBe(true);
+  });
+
+  it('adds to the wind only when a stone hits the sign tile', () => {
+    const plain = fixture();
+    const missed = fixture();
+    const hit = fixture();
+    for (const f of [plain, missed, hit]) trace(f, TEST_WIND, 2);
+    const before = hit.image.rotation;
+    missed.boards.hit([3, 3], [1, 3]);
+    hit.boards.hit([2, 3], [1, 3]);
+    expect(hit.image.rotation).toBe(before);
+    const breeze = trace(plain, TEST_WIND, 1, 2000);
+    expect(trace(missed, TEST_WIND, 1, 2000)).toEqual(breeze);
+    expect(trace(hit, TEST_WIND, 1, 2000)[0]).toBeLessThan(breeze[0]!);
   });
 
   it('creaks only on a seeded crest, with distance falloff and independently of reduced motion', () => {
