@@ -306,7 +306,7 @@ export class WildLife {
    * first frame as it enters that pose. A bird just come `out` of the crown over a tile is on the wing already. Its feet on (x, y). Says whether the code lowers the head: a head that should be down
    * and has no sheet for it.
    */
-  private dress(d: Drawn, kind: string, c: Pick<Creature, 'id' | 'state' | 'cover' | 'roof' | 'at' | 'way' | 'drink'>, out: readonly [number, number] | undefined, pose: ReturnType<typeof wildPose>, path: ReturnType<typeof wildDrawnAt>,
+  private dress(d: Drawn, kind: string, c: Pick<Creature, 'id' | 'state' | 'cover' | 'roof' | 'at' | 'way' | 'drink' | 'thunderUp'>, out: readonly [number, number] | undefined, pose: ReturnType<typeof wildPose>, path: ReturnType<typeof wildDrawnAt>,
     last: number, tick: number, now: number, flightLeadMs: number, view?: Dir): boolean {
     const sprites = this.b.sprites as CreatureSprites;
     if (isWildBird(kind)) {
