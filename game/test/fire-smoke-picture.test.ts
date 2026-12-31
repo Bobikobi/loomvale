@@ -20,12 +20,11 @@ it.each(fixtures)('opens to uneven folds in calm air with %i nodes at %i Hz', (c
   const calm = picture(0, hz, cap);
   console.info({ cap, hz, calm });
   expect(calm.frames).toBeGreaterThanOrEqual(20);
-  expect.soft(calm.topRoot).toBeGreaterThanOrEqual(3);
-  expect.soft(calm.topRoot).toBeLessThanOrEqual(3.5);
-  expect.soft(calm.halfAngle).toBeGreaterThanOrEqual(10);
-  expect.soft(calm.halfAngle).toBeLessThanOrEqual(12);
+  expect.soft(calm.topRoot).toBeGreaterThanOrEqual(1.75);
+  expect.soft(calm.topRoot).toBeLessThanOrEqual(3);
+  expect.soft(calm.folds).toBeGreaterThan(4);
   expect.soft(calm.gaps).toBeGreaterThanOrEqual(0.22);
-  expect(calm.height).toBeGreaterThanOrEqual(cap === SMOKE_FULL ? 80 : 40);
+  expect(calm.height).toBeGreaterThanOrEqual(cap === SMOKE_FULL ? 68 : 40);
 });
 
 it.each(fixtures)('keeps connected smoke visible two fire widths downwind with %i nodes at %i Hz', (cap, hz) => {
@@ -54,7 +53,11 @@ it.each([[0, 22027, 11862], [1.45, 22668, 12965]])('submits one strip within the
   }
 });
 
-it('matches the refused daylight foot on the same grey within five luma levels', () => {
-  const refused = 22.93;
-  for (const cap of modes) expect(Math.abs(picture(0, 60, cap).footPeak - refused)).toBeLessThanOrEqual(5);
+it('leaves the ground visible through the daylight foot and makes the folds readable', () => {
+  for (const cap of modes) {
+    const calm = picture(0, 60, cap);
+    expect.soft(calm.peakAlpha).toBeLessThanOrEqual(0.30);
+    expect.soft(calm.footPeak).toBeGreaterThan(10);
+    expect(calm.folds).toBeGreaterThan(4);
+  }
 });

@@ -167,15 +167,15 @@ export function worstPlume(fuel: number, weather: Weather) {
 
 export function overTheTip(fuel: number, weather: Weather) {
   const picture = firePicture();
-  const rows: { aside: number; share: number; gap: number; climb: number }[] = [];
+  const rows: { aside: number; share: number; gap: number; reach: number }[] = [];
   burningFrames(fuel, weather, 4, 60, (smoke, flame, frame) => {
     if (frame % 8 !== 0) return;
     const seen = sampleSmoke(smoke, picture, flame.smokeTall);
     rows.push({ aside: Math.abs(seen.nearSide) / Math.max(14, flame.seenWide),
-      share: seen.near / (seen.ink || 1), gap: seen.gap, climb: seen.climb });
+      share: seen.near / (seen.ink || 1), gap: seen.gap, reach: seen.reach });
   });
   const read = (key: keyof typeof rows[number], q: number) => percentile(rows.map(r => r[key]), q);
-  return { aside: read('aside', 0.9), share: read('share', 0.5), gap: read('gap', 0.9), climb: read('climb', 0.5) };
+  return { aside: read('aside', 0.9), share: read('share', 0.5), gap: read('gap', 0.9), reach: read('reach', 0.5) };
 }
 
 export function smokeProfile(condition: 'fed' | 'dying' | 'steady' | 'wind' | 'storm' | 'rain' | 'mist', bandHeight = 8) {

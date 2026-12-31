@@ -11,7 +11,7 @@ type Suite = {
   vao: Phaser.Renderer.WebGL.Wrappers.WebGLVAOWrapper;
 };
 
-const FLOATS = 8;
+const FLOATS = 9;
 const VERTICES = SMOKE_FULL * 2;
 const devices = new WeakMap<Renderer, SmokeDevice>();
 
@@ -33,11 +33,14 @@ class SmokeDevice {
       layout: [
         { name: 'inPosition', size: 2, type: gl.FLOAT, normalized: false },
         { name: 'inPlume', size: 4, type: gl.FLOAT, normalized: false },
-        { name: 'inAir', size: 2, type: gl.FLOAT, normalized: false },
+        { name: 'inAir', size: 3, type: gl.FLOAT, normalized: false },
         // The declarations name one attribute here; the wrapper reads a list and fills in the offsets.
       ] as unknown as Layout['layout']['layout'],
     });
     const indices = Uint16Array.from({ length: VERTICES }, (_, i) => i);
+    // Index buffer creation unbinds ELEMENT_ARRAY_BUFFER on the active VAO.
+    // A flushed Phaser batch still has its VAO bound for reuse by later draws.
+    renderer.glWrapper.updateVAO({});
     const index = renderer.createIndexBuffer(indices.buffer, gl.STATIC_DRAW);
     // Phaser 4.2 types name the layout descriptor here, but the VAO takes its wrapper, as in ShaderQuad.
     this.program = new WebGL.ProgramManager(renderer, [this.layout as unknown as typeof this.layout.layout], index);
@@ -69,16 +72,18 @@ class SmokeDevice {
     const vertices = buffer.viewF32!;
     let at = 0;
     for (let i = 0; i < smoke.nodeCount; i++) {
-      const { x, y, width, age, ink, feed, shear, cover } = smoke.nodes[i]!;
+      const { x, y, width, age, ink, feed, distance, nx, ny, cover } = smoke.nodes[i]!;
       for (let side = -1; side <= 1; side += 2) {
-        const edge = x + side * width;
-        vertices[at++] = cameraMatrix.getX(edge, y);
-        vertices[at++] = cameraMatrix.getY(edge, y);
+        const edgeX = x + side * width * nx;
+        const edgeY = y + side * width * ny;
+        vertices[at++] = cameraMatrix.getX(edgeX, edgeY);
+        vertices[at++] = cameraMatrix.getY(edgeX, edgeY);
         vertices[at++] = side;
         vertices[at++] = age;
         vertices[at++] = ink;
         vertices[at++] = feed;
-        vertices[at++] = shear;
+        vertices[at++] = ny;
+        vertices[at++] = distance;
         vertices[at++] = cover;
       }
     }

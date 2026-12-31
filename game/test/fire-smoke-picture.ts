@@ -32,59 +32,78 @@ export function smokePicture(view = PICTURE, cell = 1) {
   return { width, height, x, y, cell, alpha: new Float32Array(width * height), luma: new Float32Array(width * height) };
 }
 
-/** CPU rasterization of the indexed strip on heath grey, with the shader's two bilinear folds. */
+type SmokeNode = FireSmoke['nodes'][number];
+
+/** CPU rasterization of the same indexed triangles and bilinear folds as WebGL. */
 export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke, dark = smoke.air.dark) {
   const { width, height, x, y, cell, alpha, luma } = picture;
   alpha.fill(0);
   luma.fill(GROUND);
   const time = (smoke.last / 1000 + smoke.phase) % SMOKE_LOOP;
-  const rain = smoke.wet;
+  const rain = smoke.wet, scale = 4 / cell;
   let area = 0;
-  for (let n = 1; n < smoke.nodeCount; n++) {
-    const a = smoke.nodes[n - 1]!, b = smoke.nodes[n]!;
-    const ay = y + a.y * 4 / cell, by = y + b.y * 4 / cell;
-    const ax = x + a.x * 4 / cell, bx = x + b.x * 4 / cell;
-    const aw = a.width * 4 / cell, bw = b.width * 4 / cell;
-    area += (aw + bw) * (ay - by) * cell * cell;
-    for (let py = Math.max(0, Math.ceil(by - 0.5)); py < Math.min(height, Math.ceil(ay - 0.5)); py++) {
-      const t = (ay - py - 0.5) / (ay - by);
-      const left = mix(ax - aw, bx - bw, t), right = mix(ax + aw, bx + bw, t);
-      const diagonal = mix(ax + aw, bx - bw, t);
-      const age = mix(a.age, b.age, t), q = age / SMOKE_AGE;
-      const shear = mix(a.shear, b.shear, t), cover = mix(a.cover, b.cover, t);
-      const ink = mix(a.ink, b.ink, t), feed = mix(a.feed, b.feed, t);
-      const v = (age - 0.78 * time) / 3.15, open = smooth(0, 0.68, q);
-      const cut = 0.14 + 0.325 * smooth(0.46, 0.95, q) + 0.67 * smooth(0.91, 1, q);
-      const volume = 1 + 0.34 * smooth(0, 0.16, q) - 0.47 * smooth(0.20, 0.83, q)
-        + 0.18 * smooth(0, 0.08, q) * (1 - smooth(0.11, 0.23, q));
-      const gain = 0.49 * ink * volume * mix(0.07, 1, smooth(0, 0.14, age));
-      const foot = 1 - smooth(0, 0.19, age);
-      for (let px = Math.max(0, Math.ceil(left - 0.5)); px < Math.min(width, right - 0.5); px++) {
-        const pos = px + 0.5;
-        const u = pos < diagonal ? -1 + (pos - left) / aw : 1 - (right - pos) / bw;
-        const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.12 * u * shear, 2) - 0.5;
-        const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.12 * u * shear, 2, 1) - 0.5;
-        const w = u + open * 1.31 * shiftX, skew = u * shear * open;
-        const big = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.50 + 0.45 * w, v + 0.135 * open * shiftY + 0.084 * skew);
-        const small = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.52 - 0.66 * w, v * 1.63 + 0.39 - 0.19 * open * shiftX - 0.104 * skew);
-        const broad = smooth(cut, cut + 0.20, big) * smooth(0, 0.77, 1 - Math.abs(w));
-        const fine = smooth(cut + 0.06, cut + 0.22, small) * smooth(0, 0.49, 1 - Math.abs(w + 0.30 * shiftY));
-        const body = (0.58 + 0.42 * big) * smooth(0, 0.72, 1 - Math.abs(u));
-        const folds = Math.max(0.76 * broad + 0.34 * fine,
-          0.67 * smooth(0, 1, Math.abs(shear)) * (1 - smooth(0.71, 0.92, q)) * smooth(0, 0.70, 1 - Math.abs(w)));
-        const ribs = mix(body, folds, smooth(0, 0.19, q));
-        const a = Math.min(mix(0.59 + 0.18 * feed, 0.345, rain), gain * smooth(0, 0.31, 1 - Math.abs(u)) * ribs) * cover;
-        const tone = Math.max(0.26, Math.min(0.96, 0.67 + 0.39 * (big - 0.5) + 0.18 * (small - 0.5) - 0.23 * feed - 0.081 * u + smoke.pigment));
-        const grey = 67 + (130 - 23 * dark) * mix(tone, 0.62, 0.8 * rain)
-          - (1 - dark) * 54 * (1 - smooth(0.10, 0.52, age));
-        const r = clamp(grey + 4 - 12 * foot + dark * (-8 + cover * foot * 64), 255);
-        const g = clamp(grey + 1 + dark * (-1 + cover * foot * 21), 255);
-        const b = clamp(grey - 5 + 13 * foot + dark * (10 - cover * foot * 24), 255);
+
+  function triangle(a: SmokeNode, b: SmokeNode, second: boolean): void {
+    const ax = x + (a.x + (second ? 1 : -1) * a.width * a.nx) * scale;
+    const ay = y + (a.y + (second ? 1 : -1) * a.width * a.ny) * scale;
+    const bx = x + (a.x + a.width * a.nx) * scale;
+    const by = y + (a.y + a.width * a.ny) * scale;
+    const cx = x + (b.x - b.width * b.nx) * scale;
+    const cy = y + (b.y - b.width * b.ny) * scale;
+    const dx = second ? x + (b.x + b.width * b.nx) * scale : cx;
+    const dy = second ? y + (b.y + b.width * b.ny) * scale : cy;
+    const ex = (second ? cx : bx) - ax, ey = (second ? cy : by) - ay;
+    const fx = dx - ax, fy = dy - ay;
+    const determinant = ex * fy - fx * ey;
+    if (!determinant) return;
+    area += Math.abs(determinant) * cell * cell * 0.5;
+    const left = Math.max(0, Math.ceil(Math.min(ax, ax + ex, dx) - 0.5));
+    const right = Math.min(width, Math.ceil(Math.max(ax, ax + ex, dx) - 0.5));
+    const top = Math.max(0, Math.ceil(Math.min(ay, ay + ey, dy) - 0.5));
+    const bottom = Math.min(height, Math.ceil(Math.max(ay, ay + ey, dy) - 0.5));
+    for (let py = top; py < bottom; py++) {
+      const ty = py + 0.5 - ay;
+      for (let px = left; px < right; px++) {
+        const tx = px + 0.5 - ax;
+        const e = (tx * fy - ty * fx) / determinant, f = (ex * ty - ey * tx) / determinant;
+        if (e < 0 || f < 0 || e + f > 1 || (second && f === 0)) continue;
+        const t = second ? e + f : f, u = second ? 1 - 2 * e : -1 + 2 * e;
+        const edge = smooth(0, 0.36, 1 - Math.abs(u));
+        const age = mix(a.age, b.age, t), q = age / SMOKE_AGE;
+        const shear = mix(a.ny, b.ny, t), ink = mix(a.ink, b.ink, t), feed = mix(a.feed, b.feed, t);
+        const v = mix(a.distance, b.distance, t) / 26 - 0.52 * time / 3.15;
+        const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.10 * u * shear, 2) - 0.5;
+        const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.10 * u * shear, 2, 1) - 0.5;
+        const open = mix(0.44, 1, smooth(0, 0.64, q));
+        const w = u + open * 1.72 * shiftX, skew = u * shear * open;
+        const big = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.50 + 0.45 * w, v + 0.11 * open * shiftY + 0.082 * skew);
+        const small = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.52 - 0.66 * w, v * 1.63 + 0.39 - 0.13 * open * shiftX - 0.10 * skew);
+        const cut = 0.30 + 0.20 * smooth(0.27, 0.90, q);
+        const broad = smooth(cut, cut + 0.23, big) * smooth(0, 0.60, 1 - Math.abs(w + 0.11));
+        const fine = smooth(cut + 0.015, cut + 0.21, small) * smooth(0, 0.64, 1 - Math.abs(u - 0.23 + 0.92 * shiftY));
+        const taper = 1 - smooth(0.37, 0.99, q + 0.13 * (1 - big) * smooth(0.3, 0.8, q));
+        const entry = mix(0.63, 1, smooth(0, 0.12, age));
+        const ribs = 0.15 * (1 - smooth(0.15, 0.50, q)) + 0.69 * broad + 0.54 * fine;
+        const root = 1 - smooth(0.08, 0.48, age);
+        const density = 1.98 * ink * (1 + 0.70 * rain * root);
+        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain)
+          * -Math.expm1(-density * edge * ribs * taper * entry) * mix(a.cover, b.cover, t);
+        const grey = 168 - 17 * dark + 53 * (big - 0.5) + 22 * (small - 0.5) - 12 * feed + 78 * smoke.pigment;
+        const foot = 1 - smooth(0.04, 0.31, age);
+        const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
+        const green = clamp(grey + 5 * foot * smoke.glow - 2 * (1 - foot), 255);
+        const blue = clamp(grey - 5 * foot * smoke.glow + (14 + 22 * dark) * (1 - foot), 255);
         const at = py * width + px;
-        alpha[at] = a;
-        luma[at] = mix(GROUND, 0.2126 * r + 0.7152 * g + 0.0722 * b, a);
+        alpha[at] = mix(alpha[at]!, 1, opacity);
+        luma[at] = mix(luma[at]!, 0.2126 * red + 0.7152 * green + 0.0722 * blue, opacity);
       }
     }
+  }
+
+  for (let n = 1; n < smoke.nodeCount; n++) {
+    const a = smoke.nodes[n - 1]!, b = smoke.nodes[n]!;
+    triangle(a, b, false);
+    triangle(a, b, true);
   }
   return { count: smoke.nodeCount ? 1 : 0, vertices: smoke.nodeCount * 2, area };
 }
@@ -101,7 +120,7 @@ export const median = (values: number[]) => values.sort((a, b) => a - b)[values.
 export function readPicture(picture: ReturnType<typeof smokePicture>, tipX: number, tipY: number, bandHeight = 8, firstHeight = FIRE_WIDTH) {
   const { width, height, x, y, alpha, luma, cell } = picture;
   let ink = 0, densest = 0, reach = 0, thick = 0, side = 0, left = Infinity, right = -Infinity, grey = 0;
-  let near = 0, nearSide = 0, gap = Infinity, footPeak = 0, lean = 0, span = 0;
+  let near = 0, foot = 0, footSide = 0, gap = Infinity, footPeak = 0, span = 0;
   const bands = Array.from({ length: Math.ceil((y * cell - tipY) / bandHeight) }, () => 0);
   for (let row = 0; row < height; row++) {
     const up = (y - row - 0.5) * cell - tipY;
@@ -116,28 +135,31 @@ export function readPicture(picture: ReturnType<typeof smokePicture>, tipX: numb
       if (up >= 0 && up <= 12 && Math.abs(across) <= 14) footPeak = Math.max(footPeak, Math.abs(luma[at]! - GROUND));
       if (up < 0) continue;
       bands[Math.floor(up / bandHeight)]! += a * cell * cell;
+      if (luma[at]! - GROUND >= VISIBLE) {
+        if (Math.abs(across) <= Math.max(4, firstHeight * 0.35)) gap = Math.min(gap, up - cell / 2);
+        if (up <= Math.max(4, firstHeight / 3)) {
+          foot += a;
+          footSide += a * across;
+        }
+      }
       if (a < 0.06) continue;
       mass += a;
       occupied++;
       side += a * across;
-      lean += a * up;
       span += a;
       left = Math.min(left, across);
       right = Math.max(right, across);
-      if (up <= firstHeight) {
-        near += a;
-        nearSide += a * across;
-      }
+      if (up <= firstHeight) near += a;
     }
     if (mass) {
       reach = Math.max(reach, up + cell / 2);
       thick = Math.max(thick, occupied * cell);
-      gap = Math.min(gap, up - cell / 2);
+
     }
   }
   return { ink: ink * cell * cell, densest, reach, thick, width: Math.max(0, right - left),
-    right: Math.max(0, right), side: side / (span || 1), climb: lean / Math.max(1, Math.abs(side)),
-    near: near * cell * cell, nearSide: nearSide / (near || 1), gap: Math.max(0, gap), bands, footPeak,
+    right: Math.max(0, right), side: side / (span || 1),
+    near: near * cell * cell, nearSide: foot ? footSide / foot : Infinity, gap: Math.max(0, gap), bands, footPeak,
     grey: grey / (ink || 1) + GROUND };
 }
 
@@ -165,7 +187,7 @@ function connectedReach(picture: ReturnType<typeof smokePicture>, direction: num
 }
 
 export function plumePicture(strength: number, hz: number, cap: number) {
-  const rows: ReturnType<typeof readPicture>[] = [], reaches: number[] = [], gaps: number[] = [], angles: number[] = [], widths: number[] = [];
+  const rows: ReturnType<typeof readPicture>[] = [], reaches: number[] = [], gaps: number[] = [], widths: number[] = [], folds: number[] = [];
   let count = 0, vertices = 0, area = 0, jump = 0;
   for (const seed of [5, 19, 38]) {
     const smoke = newFireSmoke(seeded(seed), true);
@@ -191,19 +213,24 @@ export function plumePicture(strength: number, hz: number, cap: number) {
         let open = 0, inside = 0;
         for (let i = 1; i < smoke.nodeCount; i++) {
           const node = smoke.nodes[i]!;
+          const sampleBand = (t: number) => {
+            const col = Math.floor(x + 4 * (node.x + t * node.width * node.nx));
+            const row = Math.floor(y + 4 * (node.y + t * node.width * node.ny));
+            return (row >= 0 && row < pixels.height && col >= 0 && col < width) ? luma[row * width + col]! - GROUND : 0;
+          };
+          if (node.age >= 0.12 && node.age <= 0.42) {
+            const core = [-0.5, -0.25, 0, 0.25, 0.5].map(sampleBand);
+            folds.push(Math.max(...core) - Math.min(...core));
+          }
           if (node.age < 1.6 || node.age > 2.2) continue;
-          const row = Math.floor(y + 4 * node.y);
-          if (row < 0) continue;
-          for (let col = Math.ceil(x + 4 * (node.x - node.width)); col < Math.min(width, x + 4 * (node.x + node.width)); col++) {
-            if (col < 0) continue;
+          for (const t of [-0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66]) {
             inside++;
-            if (luma[row * width + col]! - GROUND < VISIBLE) open++;
+            if (sampleBand(t) < VISIBLE) open++;
           }
         }
         gaps.push(open / (inside || 1));
         const root = smoke.nodes[0]!, top = smoke.nodes[smoke.nodeCount - 1]!;
         widths.push(top.width / root.width);
-        angles.push(Math.atan((top.width - root.width) / (root.y - top.y)) * 180 / Math.PI);
       }
       if (frame > begin) {
         let square = 0, n = 0;
@@ -219,6 +246,7 @@ export function plumePicture(strength: number, hz: number, cap: number) {
     }
   }
   return { height: median(rows.map(r => r.reach)), footPeak: median(rows.map(r => r.footPeak)),
-    downwind: median(reaches), gaps: median(gaps), topRoot: median(widths), halfAngle: median(angles),
+    downwind: median(reaches), gaps: median(gaps), topRoot: median(widths), folds: median(folds),
+    peakAlpha: Math.max(...rows.map(r => r.densest)),
     count, vertices, area, jump, frames: rows.length };
 }

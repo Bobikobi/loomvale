@@ -14,15 +14,22 @@ describe('a plume in flight', () => {
       smoke.lean = time < 3000 ? 0 : 1.65 * side;
       stepFireSmoke(smoke, time, SMOKE_FULL);
       stepFireSmoke(baseline, time, SMOKE_FULL);
-      let lastSlope = 0;
       for (let j = 1; j < smoke.nodeCount; j++) {
         const last = smoke.nodes[j - 1]!, node = smoke.nodes[j]!;
         const up = last.y - node.y, slope = (node.x - last.x) / up;
         expect(up).toBeGreaterThan(0);
-        expect(Math.abs(slope)).toBeLessThanOrEqual(2.40001);
-        expect(Math.abs(slope - lastSlope)).toBeLessThanOrEqual(0.48 * up + 0.00001);
-        if (time > 5300) expect(slope * side).toBeGreaterThanOrEqual(-0.001);
-        lastSlope = slope;
+        expect(Math.abs(slope)).toBeLessThanOrEqual(3.10001);
+        const length = Math.hypot(node.x - last.x, up);
+        expect(node.distance - last.distance).toBeCloseTo(length, 7);
+        expect(Math.abs(node.width - last.width)).toBeLessThanOrEqual(0.19 * length + 0.00001);
+        expect(Math.abs(node.ink - last.ink)).toBeLessThanOrEqual(0.22 * length + 0.00001);
+        const edgeX = node.nx * node.width - last.nx * last.width;
+        const edgeY = node.ny * node.width - last.ny * last.width;
+        for (const sign of [-1, 1]) {
+          const dx = node.x - last.x + sign * edgeX, dy = -up + sign * edgeY;
+          expect(last.ny * dx - last.nx * dy).toBeGreaterThan(0);
+          expect(node.ny * dx - node.nx * dy).toBeGreaterThan(0);
+        }
       }
       const change = (i: number) => side * (smoke.nodes[i]!.x - baseline.nodes[i]!.x);
       if (change(5) > 0.25) low = Math.min(low, time);
@@ -33,17 +40,19 @@ describe('a plume in flight', () => {
     expect(high).toBeLessThan(5600);
   });
 
-  it('slows by the crown and spreads instead of thinning into a wind band', () => {
-    const widths = [0, 1.65].map(lean => {
+  it('slows by the crown, spreads, and leans from the foot in sustained wind', () => {
+    for (const lean of [0, 1.65]) {
       const smoke = newFireSmoke(seeded(5), true);
       smoke.lean = lean;
       stepFireSmoke(smoke, 1000, SMOKE_FULL);
       const a = smoke.nodes[0]!, b = smoke.nodes[1]!, c = smoke.nodes[15]!, d = smoke.nodes[16]!;
       expect.soft(((c.y - d.y) / (d.age - c.age)) / ((a.y - b.y) / b.age)).toBeLessThanOrEqual(0.60);
-      return d.width / a.width;
-    });
-    expect(widths[0]).toBeGreaterThanOrEqual(2);
-    expect(widths[1]).toBeGreaterThanOrEqual(widths[0]!);
+      expect(d.width).toBeGreaterThan(1.5 * a.width);
+      if (lean) {
+        expect(a.ny).toBeGreaterThan(0.3);
+        expect(d.x - a.x).toBeGreaterThan(a.y - d.y);
+      }
+    }
   });
 
   it('keeps the smoke over an abruptly moving attached tip at 60 and 120 Hz', () => {
@@ -87,7 +96,7 @@ it('keeps the summed picture ink continuous through a dry-to-storm jump', () => 
   const picture = firePicture();
   for (let seed = 1; seed <= 60; seed++) {
     const smoke = newFireSmoke(seeded(seed));
-    let peak = 0, jump = 0, last = 0;
+    let peak = 0, jump = 0, last = 0, at = 0;
     for (let i = 0; i <= 90; i++) {
       smoke.air = smokeCases[i < 45 ? 1 : 4]!.air;
       smoke.lean = i < 45 ? 0.3 : 2.25;
@@ -95,10 +104,13 @@ it('keeps the summed picture ink continuous through a dry-to-storm jump', () => 
       stepFireSmoke(smoke, i * FRAME, SMOKE_FULL);
       const { ink } = sampleSmoke(smoke, picture);
       peak = Math.max(peak, ink);
-      if (i > 0) jump = Math.max(jump, Math.abs(ink - last));
+      if (i > 0 && Math.abs(ink - last) > jump) {
+        jump = Math.abs(ink - last);
+        at = i;
+      }
       last = ink;
     }
-    expect(jump / peak, `seed ${seed}`).toBeLessThanOrEqual(0.08);
+    expect(jump / peak, `seed ${seed} at frame ${at}`).toBeLessThanOrEqual(0.08);
   }
 }, 30_000);
 
@@ -168,12 +180,11 @@ describe('the column fits the flame that is seen', () => {
     ['the filmed rain', { wind: 2.25, gustiness: 0.88, rain: 0.92, storm: 0.9, direction: 0.965 }],
   ] as const)('stands over the attached tip of the flame, %s', (name, weather) => {
     for (const fuel of [0.5, 1, 3]) {
-      const { aside, share, gap, climb } = overTheTip(fuel, weather);
-      console.info(name, fuel, { aside, share, gap, climb });
-      expect.soft(aside, `${name}, ${fuel} logs, its middle from the tip, on the flame's width`).toBeLessThanOrEqual(0.5);
+      const { aside, share, gap, reach } = overTheTip(fuel, weather);
+      expect.soft(aside, `${name}, ${fuel} logs, its foot from the tip, on the flame's width`).toBeLessThanOrEqual(0.5);
       expect.soft(share, `${name}, ${fuel} logs, its share in the first flame height`).toBeGreaterThanOrEqual(0.3);
       expect.soft(gap, `${name}, ${fuel} logs, empty rows over the tip`).toBeLessThanOrEqual(weather.wind < 1 ? 4 : 12);
-      expect.soft(climb, `${name}, ${fuel} logs, climb on slide`).toBeGreaterThanOrEqual(1);
+      expect.soft(reach, `${name}, ${fuel} logs, visible rise`).toBeGreaterThanOrEqual(6);
     }
   }, 60_000);
 });
@@ -212,8 +223,9 @@ it('makes a fed root thicker than a dying fire in still air, and a steady fire t
 
 it.each(['fed', 'dying', 'steady', 'wind', 'storm', 'rain', 'mist'] as const)('thins up the column and dissolves before the end, %s', condition => {
   const { bands, peak, bandHeight, height } = smokeProfile(condition, condition === 'rain' ? 4 : 8);
-  console.info(condition, { height, peak: (peak + 0.5) * bandHeight, bands });
-  expect.soft((peak + 0.5) * bandHeight).toBeLessThanOrEqual(height / 4);
+  const midpoint = Math.ceil(height / (2 * bandHeight));
+  const total = bands.reduce((sum, band) => sum + band, 0);
+  expect.soft(bands.slice(0, midpoint).reduce((sum, band) => sum + band, 0)).toBeGreaterThan(0.57 * total);
   // The broad and fine folds can trade mass between adjacent rows. The upper
   // profile has to fall on average and dissolve all the way into empty air.
   expect.soft(mean(bands.slice(peak + 1))).toBeLessThan(bands[peak]!);

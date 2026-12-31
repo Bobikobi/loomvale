@@ -43,7 +43,7 @@ const bound = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 const riseAt = (speed: number, age: number) => 3.5 * ((1 + speed * age / 2.625) ** 0.75 - 1);
 
 function smokeNode() {
-  return { x: 0, y: 0, age: 0, width: 0, ink: 0, feed: 0, shear: 0, cover: 1 };
+  return { x: 0, y: 0, age: 0, width: 0, ink: 0, feed: 0, distance: 0, nx: 1, ny: 0, cover: 1 };
 }
 
 /** Display-only history of what left one fire, read by fixed-age sections of its plume. */
@@ -71,7 +71,7 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
   const a = s.air, src = s.source;
   s.previous.set(src);
   const follow = entered ? 1 : -Math.expm1(-gap / 200);
-  const windFollow = entered ? 1 : -Math.expm1(-gap / 600);
+  const windFollow = entered ? 1 : -Math.expm1(-gap / 680);
   const live = s.coolAge < 0;
   const tall = Math.max(LEAST, s.seenTall / SMOKE_FLAME.tall);
   const girth = Math.max(LEAST, (tall * s.seenWide / SMOKE_FLAME.wide) ** 0.62);
@@ -98,7 +98,7 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
   const aloft = s.windAtHeight?.(s.hearthX, s.hearthY, s.seenTall * ART + 38) ?? s.lean;
   src[WIND] = mix(src[WIND]!, foot, windFollow);
   src[ALOFT] = mix(src[ALOFT]!, bound(aloft / 1.65, -1.5, 1.5), windFollow);
-  const strength = 1 + (0.5 - s.flame) * 0.86 + 0.85 * s.sink + 0.20 * (1 - s.glow);
+  const strength = 1 + (0.5 - s.flame) * 1.78 + 1.66 * s.sink + 0.20 * (1 - s.glow);
   const ink = strength * (1 + 0.12 * mist) * (1 - 0.49 * rain)
     * Math.min(1.12, 0.26 + 0.80 * src[GIRTH]!) * (s.camp ? 1 : 0.9)
     * (live ? s.cooling : 0.60 * s.cooling);
@@ -127,8 +127,8 @@ function aged(s: FireSmoke, frame: number, fraction: number, field: number): num
 function windAt(s: FireSmoke, time: number, height: number): number {
   const frame = Math.min(s.frame, Math.floor(time / HISTORY_STEP));
   const f = clamp((time - frame * HISTORY_STEP) / (frame === s.frame ? s.span || HISTORY_STEP : HISTORY_STEP));
-  const couple = smooth(height / 52);
-  return (0.06 + 0.94 * couple) * mix(aged(s, frame, f, WIND), aged(s, frame, f, ALOFT), couple);
+  const couple = smooth(height / 42);
+  return (0.33 + 0.67 * couple) * mix(aged(s, frame, f, WIND), aged(s, frame, f, ALOFT), couple);
 }
 
 /** Retire the strip at the cooling deadline, even when the camera is elsewhere. */
@@ -155,10 +155,9 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
 
   const ages = cap <= SMOKE_LITE ? LITE_AGES : FULL_AGES;
   s.nodeCount = ages.length;
-  const direction = s.source[ALOFT]!;
-  const sign = Math.sign(direction);
+  const spread = 0.10 + 0.06 * clamp((s.pace - 0.39) / 1.08);
   const ember = 0.36 + 0.64 * s.cooling;
-  let lastRise = 0, slope = 0;
+  let lastRise = 0, heading = 0;
   for (let i = 0; i < ages.length; i++) {
     const elapsed = ages[i]!;
     const node = s.nodes[i]!;
@@ -169,15 +168,21 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     const wet = aged(s, frame, fraction, WET);
     const feed = aged(s, frame, fraction, FEED);
     const wind = aged(s, frame, fraction, ALOFT);
-    const speed = 80 * tall ** 0.72 * s.pace
-      * (1 - 0.43 * smooth(Math.abs(wind))) * (1 + 0.12 * feed) * (1 - 0.58 * wet) * ember;
+    const speed = 80 * tall ** 1.06 * s.pace
+      * (1 - 0.38 * smooth(Math.abs(wind))) * (1 + 0.12 * feed) * (1 - 0.58 * wet) * ember;
     const rise = riseAt(speed, elapsed);
-    const delayed = 720 * (elapsed / SMOKE_AGE) ** 2;
+    const delayed = 470 * (elapsed / SMOKE_AGE) ** 2;
     const rootX = aged(s, frame, fraction, X);
     const rootY = aged(s, frame, fraction, Y);
+    const foot = 8 * aged(s, frame, fraction, GIRTH) * (1 + 0.36 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
+    const width = (foot + spread * rise) / ART;
+    const ink = (foot / (width * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
     if (i === 0) {
       node.x = s.rootX;
       node.y = s.rootY;
+      node.distance = 0;
+      node.width = width;
+      node.ink = ink;
     } else {
       let travel = 0;
       for (const [q, weight] of FLIGHT_SAMPLES) {
@@ -185,32 +190,38 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
       }
       const wave = smooth(elapsed / 0.62) * (1 - 0.86 * smooth(Math.abs(wind)));
       const beat = born / 1000 + s.phase;
-      const eddy = wave * (4.2 * Math.sin(3.7 * beat + 1.6 * elapsed) + 2.0 * Math.sin(6.8 * beat - 1.1 * elapsed));
-      const wantX = rootX + (83 * elapsed * travel + eddy) / ART;
+      const eddy = wave * (3.0 * Math.sin(2.4 * beat + 1.6 * elapsed) + 1.35 * Math.sin(4.4 * beat - 1.1 * elapsed));
+      const wantX = rootX + (126 * elapsed * travel * (1 - 0.82 * wet) + eddy) / ART;
       const last = s.nodes[i - 1]!;
       const attachment = 1 - smooth(elapsed / 0.20);
       const dx = (s.rootX - s.source[X]!) * attachment;
       const dy = (s.rootY - s.source[Y]!) * attachment;
       node.y = Math.min(rootY + dy - rise / ART, last.y - 0.65 * Math.max(0.1, rise - lastRise) / ART);
       const up = last.y - node.y;
-      const target = bound((wantX + dx - last.x) / up, -2.4, 2.4);
-      // A gust spreads across successive sections. Bound both the slope and
-      // its change, and keep a sustained one-way wind from folding back.
-      const steady = smooth((Math.abs(direction) - 0.22) / 0.58);
-      const aim = mix(target, sign * Math.max(0, sign * target), steady);
-      const front = Math.abs(direction) > 0.22 ? sign * Math.max(-0.55, sign * aim) : aim;
-      slope += bound(front - slope, -0.48 * up, 0.48 * up);
-      node.x = last.x + up * slope;
+      const target = bound((wantX + dx - last.x) / up, -3.1, 3.1);
+      const sign = Math.sign(wind);
+      const aim = mix(target, sign * Math.max(0, sign * target), smooth((Math.abs(wind) - 0.28) / 0.65));
+      const wanted = Math.atan(aim);
+      // Keep the radius of a bend larger than the strip's half-width.
+      // Use the wind at birth so a change at the hearth cannot steer the crown.
+      const turn = Math.min(0.40, 0.55 * up / (Math.cos(heading) * Math.max(last.width, width)));
+      const previousHeading = heading;
+      heading = i === 1 ? wanted : heading + bound(wanted - heading, -turn, turn);
+      node.x = last.x + up * Math.tan(heading);
+      const length = up / Math.cos(heading);
+      node.distance = last.distance + length;
+      node.width = last.width + bound(width - last.width, -0.19 * length, 0.19 * length);
+      node.ink = last.ink + bound(ink - last.ink, -0.22 * length, 0.22 * length);
+      const normal = i === 1 ? heading : (previousHeading + heading) * 0.5;
+      last.nx = Math.cos(normal);
+      last.ny = Math.sin(normal);
     }
-    const foot = 8 * aged(s, frame, fraction, GIRTH) * (1 + 0.24 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
-    const stretch = Math.hypot(1, slope) * (1 + 0.16 * Math.abs(slope)) - 1;
-    const width = (foot + 0.1944 * rise * (1 - 0.19 * smooth((rise / foot - 11) / 10))) * (1 + stretch * smooth(elapsed / 0.28) * smooth(Math.abs(wind) / 0.45));
     node.age = elapsed;
-    node.width = width / ART;
-    node.ink = foot / width * aged(s, frame, fraction, INK) * (1 + 0.96 * feed);
     node.feed = feed;
-    node.shear = slope;
     node.cover = 1;
     lastRise = rise;
   }
+  const crown = s.nodes[ages.length - 1]!;
+  crown.nx = Math.cos(heading);
+  crown.ny = Math.sin(heading);
 }
