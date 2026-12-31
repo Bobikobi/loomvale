@@ -26,12 +26,12 @@ describe("the painting's trees that fall", () => {
 
   it('refuses a line with no node, a piece the land does not hold, and one piece named twice', () => {
     const [first, second] = file.trees as [(typeof file.trees)[0], (typeof file.trees)[0]];
-    const spare = [...pieces].find((p) => !file.trees.some((t) => t.piece === p))!;
+    const spare = [...pieces].find((p) => !file.trees.some((t) => t.piece === p || t.parts?.includes(p)))!;
     const at = file.trees.length;
     expect(said([...file.trees, { x: 1, y: 1, piece: spare }])).toEqual([expect.stringContaining(`trees.${at}: no painted node stands on 1,1`)]);
     expect(said([{ ...first, piece: '000000000000' }, ...file.trees.slice(1)])).toEqual([expect.stringContaining('trees.0: the land has no piece 000000000000')]);
-    expect(said([first, { ...second, piece: first.piece }, ...file.trees.slice(2)])).toEqual([expect.stringContaining(`trees.1: piece ${first.piece} is named already`)]);
-
+    expect(said([first, { ...second, parts: [first.piece] }, ...file.trees.slice(2)])).toEqual([expect.stringContaining(`trees.1: piece ${first.piece} is named already`)]);
+    expect(said([{ ...first, parts: ['000000000000'] }, ...file.trees.slice(1)])).toEqual([expect.stringContaining('trees.0: the land has no piece 000000000000')]);
   });
 
   it('asks nothing of a world without such trees', () => {

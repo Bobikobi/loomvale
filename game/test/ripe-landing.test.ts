@@ -19,6 +19,7 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } fro
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { WorldScene } from '../src/scenes/world';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
+import { paintedOakAt } from './helpers/painted-oaks';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -53,7 +54,8 @@ const readKitFoot = (ref: string) => {
   return footOf(frame, info.w, info.h, 4 / info.density);
 };
 /** every foot the scene hands the walker: the painted land's, the map's props' and the nodes', all of them ready */
-const feet = kitFeetOf(base, readKitFoot, {}, footed)({ state, tick: 0 }, landDiscs(O, OY)(blocks, [scene, () => scene.feet]));
+const paintedOak = paintedOakAt(base);
+const feet = kitFeetOf(base, readKitFoot, {}, footed, paintedOak)({ state, tick: 0 }, landDiscs(O, OY)(blocks, [scene, () => scene.feet]));
 const mid = (t: number): number => (t + 0.5) * ART_PX;
 const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
 const about = new Map<string, Disc[]>();
@@ -83,7 +85,8 @@ const aim = (x: number, y: number, facing: Way[0]): Tile | undefined => jumpTarg
 /** Where a jump from standing sets her down (world.ts `jump`). */
 const lands = (x: number, y: number, [facing, dx, dy]: Way): readonly [number, number] | undefined => {
   const to = aim(x, y, facing);
-  return to && hopLanding({ air: (tx, ty) => under(tx, ty, state.player) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+  const node = to && nodeAt.get(to.join());
+  return to && hopLanding({ air: (tx, ty) => under(tx, ty, state.player) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to, node !== undefined && paintedOak(node));
 };
 const kernelJump = (from: Tile, at: Tile) => {
   const there: State = { ...state, player: { ...state.player, at: from } };
@@ -103,19 +106,22 @@ test('her very first press on the west bank: from the waking tile, facing the he
   expect(kernelJump([wake.x, wake.y], [herb.x, herb.y])).toMatchObject({ ok: true });
 });
 
+const { wake } = base.pockets['core/west-bank']!;
+const waking = [mid(wake.x), mid(wake.y)] as const;
 test.each([
-  { land: 'painted', feetOf: () => feet, asked: [6, 13] },
+  { land: 'painted', feetOf: () => feet, at: waking, facing: 'down', asked: [6, 13] },
   // with no painted ground a ready node is a wall to the walk, and so to the jump
-  { land: 'pixel', feetOf: undefined, asked: undefined },
-])('the jump key itself, on $land ground', ({ feetOf, asked }) => {
-  const { wake } = base.pockets['core/west-bank']!;
+  { land: 'pixel', feetOf: undefined, at: waking, facing: 'down', asked: undefined },
+  { land: 'painted beside a joined oak', feetOf: () => feet, at: [1096, 1096], facing: 'left', asked: undefined },
+] as const)('the jump key itself, on $land ground', ({ feetOf, at, facing, asked }) => {
+  const [x, y] = at;
   const acts: Action[] = [];
   const toast = vi.fn();
   app.ui = { toast } as unknown as typeof app.ui;
   app.painted = (feetOf && { inBlock, trunkDiscs: [] }) as unknown as typeof app.painted;
-  const session = { bundle: base, state, tick: 0, pos: [wake.x, wake.y], facing: 'down', act: (a: Action) => { acts.push(a); return new Promise(() => undefined); } };
+  const session = { bundle: base, state, tick: 0, pos: tileOf(x, y), facing, act: (a: Action) => { acts.push(a); return new Promise(() => undefined); } };
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b: base, session, nodeAt, walkable: tiles, walkGround: feetOf ? under : tiles, kitFeet: feetOf, body: { x: mid(wake.x), y: mid(wake.y), moving: false },
+    b: base, session, nodeAt, paintedNodes: { has: paintedOak }, walkable: tiles, walkGround: feetOf ? under : tiles, kitFeet: feetOf, body: { x, y, moving: false },
     room: undefined, falling: false, hop: null, hopAsked: false, paceX: 0, paceY: 0, canControl: () => true,
   }) as unknown as { jump(): void };
   world.jump();

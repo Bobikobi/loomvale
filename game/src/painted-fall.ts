@@ -4,7 +4,8 @@
  * things, its part of the forest floor's shade, and, for a few, a soft ellipse under the crown. Only the tree's own box of each is worked out again, never the land.
  *
  * The join is `painted/<scene>.trees.json`, written by hand: a node's tile to the id of the piece (painted-pieces.ts: an object's number moves at every cut of the land, its picture's id
- * does not). Each row names one whole tree. A new row leaves existing node IDs and piece IDs alone.
+ * does not). By tile and not by node id, so a new tree in the list renumbers nothing. The land is not cut a tree to a piece: a crown's tip often lies in a piece of its own, whatever that
+ * piece is called, so a line names the piece with the trunk and beside it the others that go with it. Pure: no scene, no canvas, so tests hold every rule.
  */
 import { coverMaskSteps, type CoverMasks } from './painted-cover';
 import { pieceOf, type Pieces } from './painted-pieces';
@@ -13,16 +14,16 @@ import type { Rect } from './standing';
 export interface TreesFile {
   format: 'loomvale-painted-trees/1';
   scene: string;
-  /** a node's tile on the map, the 12-hex id of the whole tree in the painting */
-  trees: { x: number; y: number; piece: string }[];
+  /** a node's tile on the map, the 12-hex id of the painted piece that is its tree (the one with the trunk), and the pieces that hold the rest of it */
+  trees: { x: number; y: number; piece: string; parts?: string[] }[];
 }
 
-/** The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's, a row that is no tile and piece). */
+/** The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's, a row that is no tile and pieces). */
 export function parseTrees(raw: unknown, scene: string): TreesFile | undefined {
   const f = raw as Partial<TreesFile> | null | undefined;
   if (!f || f.format !== 'loomvale-painted-trees/1' || f.scene !== scene || !Array.isArray(f.trees)) return undefined;
   const id = (v: unknown): boolean => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v);
-  const good = f.trees.every((t) => Number.isInteger(t?.x) && Number.isInteger(t?.y) && id(t.piece) && !('parts' in t));
+  const good = f.trees.every((t) => Number.isInteger(t?.x) && Number.isInteger(t?.y) && id(t.piece) && (t.parts === undefined || (Array.isArray(t.parts) && t.parts.every(id))));
   return good ? (f as TreesFile) : undefined;
 }
 
@@ -40,6 +41,13 @@ export interface TreePiece {
 
 export const tileKey = (x: number, y: number): string => `${x},${y}`;
 
+/** A tree of the painting: the piece with its trunk, every piece of it (that one first), and the box round them all. */
+export interface PaintedTree<O extends TreePiece = TreePiece> {
+  trunk: O;
+  parts: O[];
+  box: Box;
+}
+
 export interface Box {
   x0: number;
   y0: number;
@@ -47,19 +55,27 @@ export interface Box {
   h: number;
 }
 
+/** The box round all of them. */
+export function boxOf(all: readonly Box[]): Box {
+  const x0 = Math.min(...all.map((s) => s.x0));
+  const y0 = Math.min(...all.map((s) => s.y0));
+  return { x0, y0, w: Math.max(...all.map((s) => s.x0 + s.w)) - x0, h: Math.max(...all.map((s) => s.y0 + s.h)) - y0 };
+}
+
 /** Each listed tile's own tree. A tree with a piece the land no longer has leaves its tile out: the kit's oak stands there then, as where there is no painting, and no half of a tree falls. */
-export function joinTrees<O extends TreePiece>(file: TreesFile | undefined, pieces: Pieces | undefined, objects: readonly O[]): Map<string, O> {
-  const out = new Map<string, O>();
+export function joinTrees<O extends TreePiece>(file: TreesFile | undefined, pieces: Pieces | undefined, objects: readonly O[]): Map<string, PaintedTree<O>> {
+  const out = new Map<string, PaintedTree<O>>();
   if (!file?.trees.length || !pieces) return out;
   const byId = new Map<string, O>();
   for (const o of objects) {
-    if (o.kind !== 'oak') continue;
     const id = pieceOf(pieces, o.i);
     if (id !== undefined) byId.set(id, o);
   }
   for (const t of file.trees) {
-    const tree = byId.get(t.piece);
-    if (tree) out.set(tileKey(t.x, t.y), tree);
+    const trunk = byId.get(t.piece);
+    if (trunk?.kind !== 'oak') continue;
+    const parts = [trunk, ...(t.parts ?? []).map((id) => byId.get(id))];
+    if (parts.every((o) => o !== undefined)) out.set(tileKey(t.x, t.y), { trunk, parts, box: boxOf(parts) });
   }
   return out;
 }
@@ -70,6 +86,16 @@ export interface Shape extends Box {
 }
 
 const SOLID = 128;
+
+/** Several shapes as one: opaque wherever one of them is. */
+export function joinShapes(shapes: readonly Shape[]): Shape {
+  if (shapes.length === 1) return shapes[0]!;
+  const box = boxOf(shapes);
+  const alpha = new Uint8Array(box.w * box.h);
+  stampInto(alpha, box, shapes);
+  for (let i = 0; i < alpha.length; i++) if (alpha[i]) alpha[i] = 255;
+  return { ...box, alpha };
+}
 
 export const meets = (a: Box, b: Box): boolean =>
   a.x0 < b.x0 + b.w && b.x0 < a.x0 + a.w && a.y0 < b.y0 + b.h && b.y0 < a.y0 + a.h;

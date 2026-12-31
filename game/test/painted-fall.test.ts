@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, joinShapes, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -36,9 +36,8 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
-    expect(nodes).toHaveLength(7);
+    expect(nodes).toHaveLength(10);
     expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
-    expect(new Set(file.trees.map((t) => t.piece)).size).toBe(7);
   });
 
   test("each piece holds the trunk: its foot stands on the node tile or beside it", () => {
@@ -55,9 +54,15 @@ describe('which piece is which tree', () => {
     }
   });
 
-  test('the pieces that are no single tree stay out: each took something else with it, or left a crown in the air', () => {
-    const named = file.trees.map((t) => t.piece);
-    for (const piece of ['567fb58e3447', '8db33e15187a', 'b3a3df611f4d', '1d9d9fb87013', '5a6c9c90588f', '81d17fd201af', '37395a1d9281', '788c670318a8']) expect(named).not.toContain(piece);
+  test('the inspected trunks, crowns and roots join once and shared pieces stay out', () => {
+    const groups = file.trees.filter((t) => t.parts).map((t) => [tileKey(t.x, t.y), t.piece, ...t.parts!]);
+    expect(groups).toEqual([
+      ['15,14', '567fb58e3447', '304c68072d4b'],
+      ['13,18', '81d17fd201af', '4485316644fb', 'ec75c5f22f4a'],
+      ['12,19', '37395a1d9281', 'fb2f02aae101'],
+    ]);
+    const named = file.trees.flatMap((t) => [t.piece, ...(t.parts ?? [])]);
+    for (const piece of ['8db33e15187a', 'b3a3df611f4d', '1d9d9fb87013', '5a6c9c90588f', '788c670318a8']) expect(named).not.toContain(piece);
     expect(new Set(named).size).toBe(named.length);
   });
 
@@ -70,8 +75,11 @@ describe('which piece is which tree', () => {
     const [trunk, rock] = ['36e38ba732ae', '304c68072d4b'];
     const one = { ...file, trees: [{ x: 16, y: 17, piece: trunk }] };
     const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '3': trunk, '4': rock } };
-    const p = { ...o, i: 4, kind: 'rock' };
-    expect([...joinTrees(one, pieces, [p, o])]).toEqual([['16,17', o]]);
+    const p = { ...o, i: 4, kind: 'rock', x0: 3, y0: -2 };
+    const both = parseTrees({ ...one, trees: [{ ...one.trees[0], parts: [rock] }] }, 'valley-v1')!;
+    expect(joinTrees(one, pieces, [p, o]).get('16,17')).toMatchObject({ trunk: o, parts: [o], box: { x0: 0, y0: 0, w: 1, h: 1 } });
+    expect(joinTrees(both, pieces, [p, o]).get('16,17')).toEqual({ trunk: o, parts: [o, p], box: { x0: 0, y0: -2, w: 4, h: 3 } });
+    expect(joinTrees(both, pieces, [o]).size).toBe(0);
     expect(joinTrees(one, pieces, [p]).size).toBe(0);
     expect(joinTrees({ ...one, trees: [{ x: 16, y: 17, piece: rock }] }, pieces, [p, o]).size).toBe(0);
     expect(joinTrees(undefined, pieces, [o]).size).toBe(0);
@@ -82,6 +90,16 @@ describe('the lamps mask over a tree', () => {
   const [W, H] = [200, 160];
   const tree = crown(60, 40, 50, 60);
   const beside = crown(100, 60, 40, 50);
+
+  test('a joined tree leaves the standing mask together, including its detached crown', () => {
+    const tip = crown(44, 36, 12, 8);
+    const joined = joinShapes([tree, tip]);
+    const mask = picture(W, H, [tree, tip, beside]);
+    restampBox(mask, W, H, joined, [beside]);
+    expect(mask).toEqual(picture(W, H, [beside]));
+    restampBox(mask, W, H, joined, [joined, beside]);
+    expect(mask).toEqual(picture(W, H, [tree, tip, beside]));
+  });
 
   test('a fall takes only what no other piece covers, says the rectangle of what went, and the regrow gives it back', () => {
     const mask = picture(W, H, [tree, beside]);
@@ -151,27 +169,29 @@ describe('the node', () => {
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
   });
 
-  test('the retained oaks give one or three logs by size, a second each', () => {
+  test('the oaks give one, three or five logs by joined size, a second each', () => {
     const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!.pieces;
     const rows = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number][] }).pieces;
     const objects = rows.map(([who, x0, y0, w, h]) => ({ i: Number(who.split('#')[1]), kind: who.split(' ')[0]!, x0, y0, w, h, fx: 0, fy: 0 }));
     const drawn = joinTrees(file, { format: 1, scene: 'valley-v1', pieces }, objects);
     const logs = nodes.map(([, i]) => {
-      const { w, h } = drawn.get(tileKey(i.x, i.y))!;
+      const { w, h } = drawn.get(tileKey(i.x, i.y))!.box;
       const kind = bundle.resources[i.source]!;
       expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
+      expect(kind.respawn_ms, i.source).toBe(bundle.params.day_length_ms);
       expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
       return kind.yield;
     });
-    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 6, 0]);
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 8, 1]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
     const own = { ...bundle, map: { ...bundle.map, props: [] }, instances: Object.fromEntries(nodes) };
-    const foot = { left: -2, right: 6, below: 0 };
+    const foot = { left: -2, right: 6, below: 0, hem: { left: -2, right: 6, gaps: Array<number>(8).fill(0) } };
     const [first] = nodes[0]!;
+    const state = newState(own, 1);
     const at = (onPainting: (id: string) => boolean, down: boolean): number =>
-      kitFeetOf(own, () => foot, {}, [], onPainting)({ tick: 0, state: { nodes: down ? { [first]: { readyAt: r.respawn_ms, draws: 1 } } : {} } as never }).length;
+      kitFeetOf(own, () => foot, {}, [], onPainting)({ tick: 0, state: down ? { ...state, nodes: { [first]: { readyAt: r.respawn_ms, draws: 1 } } } : state }).length;
     expect(at(() => true, false)).toBe(0);
     const one = at((id) => id !== first, false);
     expect(one).toBeGreaterThan(0);
