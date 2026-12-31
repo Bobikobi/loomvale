@@ -8389,7 +8389,7 @@ export class WorldScene extends Phaser.Scene {
     const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s, this.kitFeet !== undefined);
     // from standing she comes down straight ahead of her body, where that is free ground
     const node = to && this.nodeAt.get(key(to[0], to[1]));
-    const place = flight?.to ?? (to && hopLanding(this.landingGround(s), start, DIRS[s.facing], to, node !== undefined && this.paintedNodes.has(node)));
+    const place = flight?.to ?? (to && hopLanding(this.landingGround(s), start, DIRS[s.facing], to, node !== undefined && this.paintedNodes?.has(node)));
     if (!to || !place) {
       app.ui.toast('There is nothing to land on there.', 'info');
       return;

@@ -71,7 +71,7 @@ test('a trowel in the ground is not heard', () => {
 test.each(['left', 'up'])('a trunk felled facing %s is heard when it lands, not when it starts to go', (dir) => {
   const { id, tile } = worked('fell');
   const { w, heard, tweens } = scene();
-  w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+  w.fall([{ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }], dir, id);
   expect(heard).toEqual([]);
   tweens[0]!.onComplete!();
   expect(heard).toEqual([['crash', tile, 4_000]]);
@@ -86,7 +86,7 @@ test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at th
   for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'log-drop']] as const) {
     sfx.mockClear();
     const { w, tweens } = scene();
-    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+    w.fall([{ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }], dir, id);
     expect(sfx.mock.calls.map(([made]) => made)).toEqual([start]);
     // the landing is the end of the fall's own tween, and the hit is in the same call as its dust and its shake
     expect(tweens).toHaveLength(1);
@@ -110,7 +110,7 @@ test('a tree and a rock that come down are told to whoever stands near, with the
   };
   const fell = (id: string, person: Person, talkingTo?: string): unknown => {
     const { w, tweens } = scene([person], talkingTo);
-    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, 'left', id);
+    w.fall([{ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }], 'left', id);
     expect(person.mind.fall, 'not before it lands').toBeUndefined();
     tweens[0]!.onComplete!();
     return person.mind.fall?.noise;
