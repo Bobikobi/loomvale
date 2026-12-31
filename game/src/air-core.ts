@@ -91,6 +91,8 @@ export const BODY_MAX_SHARE = 0.2;
 export const FIREFLY_DARKNESS = 0.77;
 /** A butterfly rests before dusk: none is born once the darkness is at this (about 19:37 in the evening), and the ones in the air leave the normal way. Well under FIREFLY_DARKNESS, so no hour has both. */
 export const BUTTERFLY_REST_DARKNESS = 0.3;
+/** The wind strength at which no firefly lights. The valley's nights blow 0.4 to 0.83 half of the time (0.63 in the middle, 1.2 on one in ten): an ordinary night keeps nearly all of them, a windy one some, a storm none. */
+export const FLY_STILL = 1.5;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
   glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
@@ -364,7 +366,7 @@ export function flyInto(out: FlyNow, p: AirPiece, now: number, wind?: Point & { 
   const flash = age - f.first - cycle * f.beat;
   const strength = wind?.strength ?? 0;
   const chance = (f.phase / (2 * Math.PI) + cycle * 0.61803398875) % 1;
-  const gain = smooth((0.85 - strength - chance * 0.6) / 0.25);
+  const gain = smooth((FLY_STILL - strength - chance * 0.6) / 0.25);
   const natural = cycle >= 0 && flash < 1900 && gain > 0;
   const answer = now - f.reply;
   const since = natural ? flash : answer;

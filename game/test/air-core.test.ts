@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, duskShade, EMBER, fireAir, FLY, pieceAt, pieceColumn, POP, rise, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, duskShade, EMBER, fireAir, FLY, pieceAt, pieceColumn, POP, rise, SMOKE, type FireNow, flyInto } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -396,5 +396,29 @@ describe('the bodies: a leaf and a butterfly', () => {
     const a = born(BUTTERFLY, 1, 1000);
     const b = born(BUTTERFLY, 1, 1333);
     expect(bodyAt(a, BUTTERFLY, a.born + 100)!.wide).not.toBeCloseTo(bodyAt(b, BUTTERFLY, b.born + 100)!.wide, 3);
+  });
+});
+
+describe('fireflies and the wind', () => {
+  // the share of a night's moments in which one firefly is alight, over 300 of them
+  const alight = (strength: number): number => {
+    let seed = 7, lit = 0, asked = 0;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const out = { x: 0, y: 0, ground: 0, alpha: 0 };
+    for (let i = 0; i < 300; i++) {
+      const p = birth(rng, FLY, 0, 0, 0);
+      for (let t = 0; t < p.life; t += 100, asked++) {
+        flyInto(out, p, t, { x: 0, y: 0, strength });
+        if (out.alpha > 0.3) lit++;
+      }
+    }
+    return lit / asked;
+  };
+  test('an ordinary valley night keeps nearly all, a windy one some, a storm none', () => {
+    const calm = alight(0);
+    expect(alight(0.63) / calm).toBeGreaterThan(0.9);
+    expect(alight(1.2) / calm).toBeGreaterThan(0.1);
+    expect(alight(1.2) / calm).toBeLessThan(0.7);
+    expect(alight(1.5)).toBe(0);
   });
 });
