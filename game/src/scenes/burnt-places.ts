@@ -6,25 +6,33 @@ import { type EffectLayer } from '../effect-layer';
 import { CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS } from '../effects';
 import { fireSpot } from '../fires';
 import { litInPainted } from '../idle-air';
-import { kitImage } from '../kitart';
+import { kitImage, retex } from '../kitart';
 import { ASH_WISP } from '../painted-air';
 import { windSample, type WindAt } from '../wind-field';
 
 type Stage = Exclude<BurntStage, 'gone'>;
+/** The drawn stages after the black logs. `see`: how much of the ground shows through is what seats the thin ash and the stain in it; whole, the stain reads as a hole. */
 const LOOK = {
-  logs: { width: 0.88, height: 0.88, dry: 0xffffff, wet: 0xffffff },
-  heap: { width: 0.76, height: 0.51, dry: 0xb8b4ab, wet: 0xd3d1cb },
-  thin: { width: 0.64, height: 0.29, dry: 0xa39e94, wet: 0xc5c2bb },
-  patch: { width: 0.72, height: 0.16, dry: 0x483931, wet: 0x483931 },
+  heap: { ref: 'core/base-kit:props/burnt_heap', see: 1 },
+  thin: { ref: 'core/base-kit:props/burnt_thin', see: 0.75 },
+  patch: { ref: 'core/base-kit:props/burnt_patch', see: 0.45 },
 } as const;
+/** Wet ash is darker. */
+const WET = 0xb4aea6;
+/** How far over the site's foot row the middle of every drawn stage lies, world units: the heap's own middle, so the place does not wander as it wears away. */
+const MIDDLE = 3;
+/** The black logs keep the size of the fire that burned there. */
+const LOGS = 0.88;
+
+type Site = { img: Phaser.GameObjects.Image; stage: Stage; wet: boolean; air: AirSource };
 
 /** One still per site. The latest fire already draws its own black logs and smoke. */
 export class BurntPlaces {
-  private readonly shown = new Map<string, { img: Phaser.GameObjects.Image; stage: Stage; wet: boolean; air: AirSource }>();
+  private readonly shown = new Map<string, Site>();
   private readonly wind = windSample();
   readonly wisps: AirSource[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, private readonly effects: EffectLayer, private readonly bundle: Bundle) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly effects: EffectLayer, private readonly bundle: Bundle, private readonly flat: number) {}
 
   refresh(state: PublicState, tick: number, rain: number, wind?: { windAtWorld: WindAt }): void {
     const places = burntPlacesAt(this.bundle, state, tick);
@@ -42,15 +50,17 @@ export class BurntPlaces {
       let site = this.shown.get(key);
       if (!site) {
         const { x, bottom } = fireSpot(at, T);
-        const img = this.image(x, bottom - 1);
+        const img = stage === 'logs' ? this.logs(x, bottom - 1) : kitImage(this.scene, x, bottom - 1 - MIDDLE, LOOK[stage].ref);
         const air: AirSource = { key: `ash:${key}`, x, y: bottom - 2, ground: bottom, spec: ASH_WISP, rate: { every: 1700, cap: 1 }, emitting: true };
-        site = { img, stage, wet, air };
+        site = { img, stage, wet: false, air };
         this.shown.set(key, site);
-        this.dress(img, stage, wet);
+        this.dress(site, stage, wet);
       } else if (site.stage !== stage || site.wet !== wet) {
-        site.stage = stage;
-        site.wet = wet;
-        this.dress(site.img, stage, wet);
+        if (site.stage === 'logs' && stage !== 'logs') {
+          site.img.destroy();
+          site.img = kitImage(this.scene, site.air.x, site.air.ground - 1 - MIDDLE, LOOK[stage].ref);
+        }
+        this.dress(site, stage, wet);
       }
       if (RICH.motion && wind && (stage === 'heap' || stage === 'thin') && rain < 0.5) {
         const gust = wind.windAtWorld(site.air.x, site.air.y, this.wind);
@@ -73,7 +83,7 @@ export class BurntPlaces {
     this.wisps.length = 0;
   }
 
-  private image(x: number, y: number): Phaser.GameObjects.Image {
+  private logs(x: number, y: number): Phaser.GameObjects.Image {
     const cold = this.effects.has('campfire') ? this.effects.campfireSheet(true) : undefined;
     if (cold && this.scene.textures.get(cold).has(COLD_LOGS_FRAME)) {
       const { frame: [w, h], pivot: [px, py] } = EFFECTS.campfire;
@@ -86,10 +96,18 @@ export class BurntPlaces {
     return kitImage(this.scene, x, y, 'core/base-kit:props/campfire_unlit').setOrigin(0.5, 1).setDepth(y);
   }
 
-  private dress(img: Phaser.GameObjects.Image, stage: Stage, wet: boolean): void {
+  private dress(site: Site, stage: Stage, wet: boolean): void {
+    const { img } = site;
+    site.stage = stage;
+    site.wet = wet;
+    if (stage === 'logs') {
+      img.setScale(this.effects.scale * LOGS);
+      return;
+    }
     const look = LOOK[stage];
-    img.setScale(this.effects.scale * look.width, this.effects.scale * look.height);
-    if (stage === 'logs') img.clearTint();
-    else img.setTint(wet ? look.wet : look.dry).setTintMode(Phaser.TintModes.FILL);
+    // it lies on the ground: a walker's feet are over it from every side
+    retex(img, look.ref).setOrigin(0.5, 0.5).setAlpha(look.see).setDepth(this.flat);
+    if (wet) img.setTint(WET);
+    else img.clearTint();
   }
 }

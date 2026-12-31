@@ -13893,6 +13893,51 @@
           "manifest": "tools/kit-gen/pine-set.manifest.jsonl:8"
         },
         "scale": 0.21
+      },
+      "props/burnt_heap": {
+        "file": "props/burnt_heap.png",
+        "w": 48,
+        "h": 24,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:1"
+        }
+      },
+      "props/burnt_thin": {
+        "file": "props/burnt_thin.png",
+        "w": 40,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:2"
+        }
+      },
+      "props/burnt_patch": {
+        "file": "props/burnt_patch.png",
+        "w": 48,
+        "h": 12,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:3"
+        }
       }
     },
     "ramps": [
