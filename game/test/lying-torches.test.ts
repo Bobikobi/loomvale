@@ -7,6 +7,8 @@ import { type Action, type Bundle, type State, type Tile, newState, step } from 
 import { loadPixelBundle } from '../../tools/test/helpers/world';
 import type { Light, LightLayer } from '../src/light-layer';
 import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } from '../src/scenes/lying-torches';
+import { StoneLayer } from '../src/scenes/stones';
+import { handAt, handHiddenAt, kitClipFor } from '../src/clips';
 import { stoneMotion } from '../src/stone-art';
 import { torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
@@ -16,8 +18,8 @@ const made: Piece[] = [];
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
-    const o: Record<string, unknown> = { alive: true, visible: true, x, y, width: 128, height: 128 };
-    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame']) o[m] = () => o;
+    const o: Record<string, unknown> = { alive: true, visible: true, rotation: 0, x, y, width: 128, height: 128 };
+    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame', 'setScale']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
     o.setDepth = (depth: number) => Object.assign(o, { depth });
     o.setVisible = (visible: boolean) => Object.assign(o, { visible });
@@ -203,16 +205,39 @@ describe('the torch on the ground', () => {
     expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-1.5);
   });
 
-  test('while the body hides the hand its flame is not drawn and its light stays; it shows again with the hand', () => {
+  test('the stick and flame are drawn behind an occluded hand, by day and at night', () => {
     const { torches } = layer();
     const s = thrown();
-    const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 };
-    const seen = [false, true, false].map((hidden) => {
-      torches.frame(s, s.tick, 0, 5, () => false, [{ ...air, hidden }]);
-      expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', share: 1 })]);
-      return made.map((o) => o.visible);
-    });
-    expect(seen).toEqual([[true], [false], [true]]);
+    const stones = new StoneLayer({} as never, b, 1);
+    const bodyDepth = 46;
+    let missing = 0;
+    let wrongDepth = 0;
+    let occluded = 0;
+    for (const race of ['human', 'elf', 'skeleton']) for (const dir of ['down', 'up', 'left', 'right'] as const) {
+      const clip = kitClipFor(b.sprites, 'throw', `core/${race}`, dir)!;
+      const release = (clip.hand!.length - 1) * clip.frame_ms;
+      stones.takeInHand(TORCH);
+      for (let i = 0; i * 1000 / 60 < release; i++) {
+        const elapsed = i * 1000 / 60;
+        const [x, y] = handAt(clip, elapsed)!;
+        const behind = handHiddenAt(clip, elapsed);
+        stones.moveInHand(x, y, 36, behind, bodyDepth);
+        for (const over of [undefined, 9501]) {
+          torches.frame(s, s.tick, elapsed, over, () => false, stones.inAir());
+          const drawn = made.filter((o) => o.alive);
+          missing += Number(drawn.length !== 2 || drawn.some((o) => !o.visible));
+          if (behind) {
+            occluded++;
+            wrongDepth += Number(drawn.some((o) => o.depth! >= bodyDepth));
+          }
+          expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', share: 1 })]);
+        }
+      }
+      stones.letGo();
+    }
+    expect(occluded).toBeGreaterThan(0);
+    expect(missing, 'pictures missing the stick or flame').toBe(0);
+    expect(wrongDepth).toBe(0);
   });
 
   test('its picture and its flame are in the kit', () => {

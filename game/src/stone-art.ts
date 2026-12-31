@@ -114,6 +114,8 @@ export interface Throw {
   ms: number;
   /** the turn it must lie in at rest, radians: it turns once in the air and on to this along the ground (a torch); left out, it tumbles as a stone does */
   restTurn?: number;
+  /** The torch hand's last move on screen, in tiles (+y down). */
+  torchLaunch?: readonly [number, number];
 }
 
 /** The stone at one moment of its flight. Positions are tile coordinates (the tile's middle is +0.5); `lift` is the height above the ground in tiles. */
@@ -167,15 +169,56 @@ function touchOn(hand: readonly [number, number], touch: readonly [number, numbe
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const arch = (v: number): number => 4 * v * (1 - v);
 
+/** Follow the hand's screen direction for 100 ms, then bend into the first touch with the original meeting speed. */
+function torchArc(hand: Grip, move: readonly [number, number], tx: number, ty: number, airMs: number, peak: number) {
+  const length = Math.hypot(...move);
+  if (length === 0 || hand.lift <= 0) return undefined;
+  const leadMs = Math.min(100, airMs * 0.75);
+  const tailMs = airMs - leadMs;
+  const controlMs = tailMs / 3;
+  const down = move[1] / length;
+  const chordSpeed = Math.hypot(tx - hand.x, ty - hand.y + hand.lift) / airMs;
+  // A downward release must have enough height for its tangent to clear the ground at the bend.
+  const speed = down > 0 ? Math.min(chordSpeed, hand.lift / ((leadMs + controlMs) * down)) : chordSpeed;
+  const vx = move[0] / length * speed;
+  const vy = down * speed;
+  const leadX = hand.x + vx * leadMs;
+  const leadLift = hand.lift - vy * leadMs;
+  const bendX = leadX + vx * controlMs;
+  const bendLift = leadLift - vy * controlMs;
+  const landX = tx - (tx - hand.x) * controlMs / airMs;
+  const landY = ty - (ty - hand.y) * controlMs / airMs;
+  const landLift = (hand.lift + 4 * peak) * controlMs / airMs;
+  return (elapsed: number, pose: Pose): void => {
+    if (elapsed <= leadMs) {
+      const t = Math.max(0, elapsed);
+      pose.x = hand.x + vx * t;
+      pose.y = hand.y;
+      pose.lift = hand.lift - vy * t;
+      return;
+    }
+    const u = (elapsed - leadMs) / tailMs;
+    const v = 1 - u;
+    const a = v * v * v;
+    const b = 3 * v * v * u;
+    const c = 3 * v * u * u;
+    const d = u * u * u;
+    pose.x = a * leadX + b * bendX + c * landX + d * tx;
+    pose.y = (a + b) * hand.y + c * landY + d * ty;
+    pose.lift = a * leadLift + b * bendLift + c * landLift;
+  };
+}
+
 /**
  * The motion of a thrown stone: an arc from the hand to the first touch (a long throw rises higher), then two bounces that fade
  * and a slide or roll on to where it rests, turning as it goes. A stone that sinks drops into the water at the touch and goes under.
  * Never flat: even a stone that rests where it touched bounces in place. Pure and fixed by the throw, so every client draws the same.
  */
 export function stoneMotion(throwEv: Throw): Motion {
-  const { size, from, at, ms, hand, restTurn } = throwEv;
+  const { size, from, at, ms, hand, restTurn, torchLaunch } = throwEv;
   const sx = hand?.x ?? from[0] + 0.5;
   const sy = hand?.y ?? from[1] + 0.5;
+  const startLift = hand?.lift ?? HAND;
   const share = hand?.share ?? 1;
   const airMs = ms * AIR;
   const landMs = ms - airMs;
@@ -185,6 +228,9 @@ export function stoneMotion(throwEv: Throw): Motion {
   const touch = [throwEv.touch[0] + (rest[0] - throwEv.touch[0]) * on, throwEv.touch[1] + (rest[1] - throwEv.touch[1]) * on] as const;
   const dist = Math.hypot(throwEv.touch[0] - from[0], throwEv.touch[1] - from[1]);
   const peak = 0.5 + 0.13 * dist;
+  const arc = hand && torchLaunch && restTurn !== undefined && airMs > 0
+    ? torchArc(hand, torchLaunch, touch[0] + 0.5, touch[1] + 0.5, airMs, peak)
+    : undefined;
   const turns = restTurn === undefined ? TURNS[size] : { air: 1, roll: 0 };
   const [h1, h2] = BOUNCE[size];
   const rolled = Math.hypot(rest[0] - touch[0], rest[1] - touch[1]);
@@ -194,10 +240,10 @@ export function stoneMotion(throwEv: Throw): Motion {
     at(t: number): Pose {
       if (t < airMs) {
         const u = clamp01(t / airMs);
-        return {
-          x: sx + (touch[0] + 0.5 - sx) * u,
-          y: sy + (touch[1] + 0.5 - sy) * u,
-          lift: (hand?.lift ?? HAND) * (1 - u) + peak * arch(u),
+        const pose: Pose = {
+          x: sx,
+          y: sy,
+          lift: startLift,
           spin: 2 * Math.PI * turns.air * u,
           alpha: 1,
           shrink: share + (1 - share) * clamp01(u * 2),
@@ -205,6 +251,13 @@ export function stoneMotion(throwEv: Throw): Motion {
           done: false,
           phase: 0,
         };
+        if (arc) arc(t, pose);
+        else {
+          pose.x += (touch[0] + 0.5 - sx) * u;
+          pose.y += (touch[1] + 0.5 - sy) * u;
+          pose.lift = startLift * (1 - u) + peak * arch(u);
+        }
+        return pose;
       }
       const w = clamp01((t - airMs) / landMs);
       // the slide runs on the whole landing and slows: the first touch is the fastest

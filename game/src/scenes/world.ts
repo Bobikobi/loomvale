@@ -8486,7 +8486,7 @@ export class WorldScene extends Phaser.Scene {
     const g = this.grip;
     if (!g || !this.stones?.gripped) return;
     const at = this.handNow(g.found, now - g.start);
-    if (at) this.stones.moveInHand(at.x, at.y, this.player.y, handHiddenAt(g.found, now - g.start));
+    if (at) this.stones.moveInHand(at.x, at.y, this.player.y, handHiddenAt(g.found, now - g.start), this.player.depth);
   }
 
   /** Stones waiting for the release frame of the throw clip, to leave the hand at `at` (the scene clock, ms). */
@@ -8711,6 +8711,7 @@ export class WorldScene extends Phaser.Scene {
       }
       const thrown = r.events.find((e) => e.e === 'stone_thrown');
       if (thrown?.e !== 'stone_thrown') return;
+      const torch = isTorch(this.b, thrown.kind);
       const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
       sound.plopsNear();
@@ -8742,13 +8743,18 @@ export class WorldScene extends Phaser.Scene {
         // it leaves the drawn hand where the clip has it at the release, at the height of the hand above the feet
         const g = this.grip;
         const at = g ? this.handNow(g.found, release) : undefined;
+        const previous = torch && g && at ? this.handNow(g.found, release - g.found.frame_ms) : undefined;
         this.grip = undefined;
         layer.letGo();
         const picture = { ...thrown, ms, size } as const;
-        const leaving = at ? { ...picture, hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T } } : picture;
+        const leaving = at ? {
+          ...picture,
+          hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T },
+          ...(previous && { torchLaunch: [(at.x - previous.x) / T, (at.y - previous.y) / T] as const }),
+        } : picture;
         layer.fly(leaving, this.time.now, (tile, sank) => {
           // A stone that struck an animal has no resting tile and came down on dry land.
-          if (isTorch(this.b, thrown.kind)) {
+          if (torch) {
             sound.sfx('step');
             if (sank) this.splashAt(tile);
           } else if (sank && !struck) {

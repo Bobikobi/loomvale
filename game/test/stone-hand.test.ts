@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { handAt, handHiddenAt, handWorld } from '../src/clips';
-import { THROW_RELEASE_MS, flightMs, stoneMotion } from '../src/stone-art';
+import { THROW_RELEASE_MS, flightMs, stoneMotion, type Throw } from '../src/stone-art';
 
 type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; hand_hidden?: number[] };
 type Sprite = { file: string; w: number; h: number; frames: number; clip?: Clip };
@@ -21,6 +21,88 @@ const VIEWS = ['front', 'left', 'back'];
 const LATE: Readonly<Record<string, number>> = { 'human left': 6, 'elf back': 6, 'elf left': 7, 'skeleton left': 6, 'skeleton back': 6 };
 
 const cell = (race: string, verb: string, view: string): Sprite => sprites[`chars/${race}_${verb}_${view}`]!;
+
+const PICTURE_MS = 1000 / 60;
+const ART_PX = 64;
+const sides = [
+  { view: 'front', flip: false, aim: [0, 1] },
+  { view: 'back', flip: false, aim: [0, -1] },
+  { view: 'left', flip: false, aim: [-1, 0] },
+  { view: 'left', flip: true, aim: [1, 0] },
+] as const;
+
+function torchSample(race: string, side: (typeof sides)[number], range = 3, roll = 2) {
+  const { w, h, clip } = cell(race, 'throw', side.view);
+  const found = clip!;
+  const release = (found.hand!.length - 1) * found.frame_ms;
+  const scale = (found.fit_permille ?? 1000) / (1000 * ART_PX);
+  const fig = { x: 5.5, y: 5.5, originX: found.anchor[0] / w, originY: found.anchor[1] / h, scaleX: scale, scaleY: scale, w, h, flip: side.flip };
+  const drawn = (t: number) => handWorld(fig, handAt(found, t)!);
+  const drawnFrame = (frame: number) => handWorld(fig, found.hand![frame]!);
+  const hand = drawn(release);
+  const previous = drawn(release - found.frame_ms);
+  const torchLaunch = [hand.x - previous.x, hand.y - previous.y] as const;
+  const [dx, dy] = side.aim;
+  const shot: Throw = {
+    from: [5, 5], touch: [5 + dx * range, 5 + dy * range], at: [5 + dx * (range + roll), 5 + dy * (range + roll)],
+    size: 'small', ms: flightMs(1000, 'throw', release), restTurn: Math.PI / 2,
+    hand: { x: hand.x, y: fig.y, lift: fig.y - hand.y },
+  };
+  const flight = stoneMotion({ ...shot, torchLaunch });
+  const original = stoneMotion(shot);
+  const onScreen = (t: number) => {
+    const pose = flight.at(t);
+    return { x: pose.x, y: pose.y - pose.lift };
+  };
+  return { drawn, drawnFrame, frameMs: found.frame_ms, release, hand, torchLaunch, flight, original, onScreen };
+}
+
+describe('the torch release at 60 pictures a second', () => {
+  test('it stays on the drawn hand through release and carries the hand’s direction for the first 100 ms', () => {
+    let maxGap = 0;
+    let worstCosine = 1;
+    for (const race of RACES) for (const side of sides) {
+      const { drawn, drawnFrame, frameMs, release, hand, torchLaunch: [dx, dy], onScreen } = torchSample(race, side);
+      const firstAir = Math.ceil(release / PICTURE_MS);
+      // The stretched pose contains the last hand step. Measure any added jump against that pose.
+      for (let picture = 0; picture <= firstAir; picture++) {
+        const grip = drawnFrame(Math.floor(picture * PICTURE_MS / frameMs));
+        const torch = picture < firstAir ? drawn(picture * PICTURE_MS) : onScreen(0);
+        maxGap = Math.max(maxGap, Math.hypot(torch.x - grip.x, torch.y - grip.y) * ART_PX);
+      }
+      let previous = hand;
+      for (let picture = 1; picture <= 6; picture++) {
+        const next = onScreen(picture * PICTURE_MS);
+        const x = next.x - previous.x;
+        const y = next.y - previous.y;
+        worstCosine = Math.min(worstCosine, (x * dx + y * dy) / (Math.hypot(x, y) * Math.hypot(dx, dy)));
+        previous = next;
+      }
+    }
+    expect(maxGap).toBeLessThanOrEqual(0.5);
+    expect(worstCosine).toBeGreaterThan(0.999);
+  });
+
+  test('the launch takes no step larger than its flight speed permits and keeps the first touch and rest', () => {
+    let largestOverrun = -Infinity;
+    for (const race of RACES) for (const side of sides) for (const [range, roll] of [[3, 2], [1, 0], [0, 0]] as const) {
+      const { hand, flight, original, onScreen } = torchSample(race, side, range, roll);
+      const touch = original.at(original.touchMs);
+      const stride = Math.hypot(touch.x - hand.x, touch.y - hand.y) * PICTURE_MS / flight.touchMs;
+      for (let picture = 1; picture <= 6; picture++) {
+        const a = onScreen((picture - 1) * PICTURE_MS);
+        const b = onScreen(picture * PICTURE_MS);
+        largestOverrun = Math.max(largestOverrun, (Math.hypot(b.x - a.x, b.y - a.y) - stride) * ART_PX);
+      }
+      expect(flight.touchMs).toBe(original.touchMs);
+      expect(flight.at(flight.touchMs)).toEqual(touch);
+      const almost = onScreen(flight.touchMs - 0.001);
+      expect(Math.hypot(almost.x - touch.x, almost.y - touch.y) * ART_PX).toBeLessThan(0.01);
+      expect(flight.at(flight.ms)).toEqual(original.at(original.ms));
+    }
+    expect(largestOverrun).toBeLessThanOrEqual(0.5);
+  });
+});
 
 describe('the hand points are data beside the clips', () => {
   test('every throw and push clip names its hand up to its release frame, and every carry clip names the stone in its hands', () => {

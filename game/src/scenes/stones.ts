@@ -17,6 +17,7 @@ import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STON
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
+const FLIGHT_SHADOW_DOWN = 1;
 
 interface Shown {
   sig: string;
@@ -149,7 +150,7 @@ export class StoneLayer {
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
-  private inHand?: { image: Phaser.GameObjects.Image; scale: number; torch: boolean; footY: number; laid: boolean };
+  private inHand?: { image: Phaser.GameObjects.Image; torch: boolean; footY: number; laid: boolean; behindBody: boolean };
 
   /**
    * Puts a stone in the figure's hand: drawn at `share` of its flying size, moved with `moveInHand` every frame until `letGo`
@@ -161,7 +162,7 @@ export class StoneLayer {
     const scale = baseOf(image) * (kind === ARMS_STONE_KIND ? STONE_SCALE.large : SMALL_STONE_SCALE) * share;
     image.setScale(scale);
     image.setVisible(false);
-    this.inHand = { image, scale, torch: isTorch(this.b, kind), footY: 0, laid: false };
+    this.inHand = { image, torch: isTorch(this.b, kind), footY: 0, laid: false, behindBody: false };
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
@@ -172,13 +173,15 @@ export class StoneLayer {
     return image.setOrigin(0.5);
   }
 
-  /** Lays the stone in the hand at a world point (pixels), in front of the figure whose feet are on `footY`; `hidden` while the body hides the hand. */
-  moveInHand(x: number, y: number, footY: number, hidden = false): void {
+  /** Lays the object at the drawn hand. A torch behind the body can still show past its outline. */
+  moveInHand(x: number, y: number, footY: number, hidden: boolean, bodyDepth: number): void {
     const h = this.inHand;
     if (!h) return;
     h.footY = footY;
     h.laid = true;
-    h.image.setPosition(x, y).setVisible(!hidden).setDepth(Math.round(footY + T / 2) + 2);
+    h.behindBody = h.torch && hidden;
+    const depth = h.torch ? bodyDepth + (hidden ? -0.01 : 0.01) : Math.round(footY + T / 2) + 2;
+    h.image.setPosition(x, y).setVisible(h.torch || !hidden).setDepth(depth);
   }
 
   /** Whether a stone is in the hand. */
@@ -196,8 +199,8 @@ export class StoneLayer {
   inAir(): AirTorch[] {
     const out: AirTorch[] = [];
     const h = this.inHand;
-    if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, hidden: !h.image.visible });
-    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y, share: f.image.alpha, depth: f.image.depth });
+    if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
+    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
     return out;
   }
 
@@ -228,7 +231,7 @@ export class StoneLayer {
       f.image.setDepth(Math.round(ground + T / 2) + 2);
       // the shadow stays on the ground and thins as the stone rises
       const rise = Math.min(1, pose.lift / 1.2);
-      f.shadow.setPosition(px, ground + 1);
+      f.shadow.setPosition(px, ground + FLIGHT_SHADOW_DOWN);
       f.shadow.setSize((f.throwEv.size === 'large' ? 11 : 6) * (1 - 0.35 * rise), f.throwEv.size === 'large' ? 5 : 3);
       f.shadow.setAlpha(0.35 * (1 - 0.6 * rise) * pose.alpha);
       f.shadow.setDepth(Math.round(ground) + 1);
