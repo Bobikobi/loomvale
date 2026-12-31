@@ -51,6 +51,8 @@ export interface Spot {
   area?: Area;
 }
 
+export interface SleptNight { rain: number; thunder?: ThunderStrike; dawn: NatureFrame; dawnRain: number }
+
 export interface NatureFrame {
   seed: number;
   tick: number;

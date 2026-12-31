@@ -30,6 +30,7 @@ export interface TakeOptions {
   share?: number;
   /** When it starts, on the context's clock: now, when left out. */
   at?: number;
+  signal?: AbortSignal;
 }
 
 /** After a file that would not come, the wait to the next try, s. */
@@ -133,9 +134,9 @@ export class TakePlayer {
   }
 
   /** The same, and hands back the take so that it can follow the player; undefined while the file is still on its way. */
-  start(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime }: TakeOptions = {}, follows = false): Playing | undefined {
+  start(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime, signal }: TakeOptions = {}, follows = false): Playing | undefined {
     this.near();
-    if (!this.buffer) return undefined;
+    if (!this.buffer || signal?.aborted) return undefined;
     const count = this.set.takes.length;
     const take = this.first?.last ?? (this.set.seldom ? nextSeldom(this.last, count, this.set.seldom, this.draw) : (this.set.lastOften ? nextOften : nextTake)(this.last, count, this.draw));
     this.last = take;
@@ -162,7 +163,10 @@ export class TakePlayer {
       source.connect(air).connect(level);
     } else source.connect(level);
     level.connect(side).connect(destination);
+    const stop = () => source.stop();
+    signal?.addEventListener('abort', stop, { once: true });
     source.onended = () => {
+      signal?.removeEventListener('abort', stop);
       for (const node of [source, air, level, side]) node?.disconnect();
     };
     // a little past its end, for a decoder that lays the file's start late

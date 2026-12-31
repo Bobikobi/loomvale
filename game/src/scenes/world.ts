@@ -187,7 +187,7 @@ import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, heldCloud, heldWeather, rainAnswer } from '../air';
 import { flashOnTint } from '../lightning';
 import type { Fall } from '../wet-core';
-import { DayAir, type UnderSky } from '../day-air';
+import { DayAir, sleptWeather, type UnderSky } from '../day-air';
 import { eveningShows } from '../evening';
 import { isOvercast } from '../painted-sun';
 import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
@@ -6181,6 +6181,16 @@ export class WorldScene extends Phaser.Scene {
     out.sun = moving ? now.light : 1;
     out.lamp = moving ? this.stormLamps : 0;
     return out;
+  }
+
+  sleptOutside(s: GameSession, from: number, until: number, before = s.sky()) {
+    const air = new DayAir(this.b);
+    const length = this.b.params.day_length_ms;
+    const read = (tick: number) => air.read({ tick, pos: s.pos, state: s.state, sky: () => Math.floor(tick / length) === Math.floor(from / length) ? before : s.sky() }, this.skyForce, this.cloudForce, this.gloomForce);
+    const weather = sleptWeather(air, from, until, seedOf(this.b.map.id), read);
+    const { rain: dawnRain, cloud, hush } = read(until);
+    const dawn = natureAt(this.b, until, this.body.x / ART_PX, this.body.y / ART_PX, cloud, app.painted?.houseDawn(), Infinity, this.trees);
+    return { ...weather, dawn: { ...dawn, hush }, dawnRain };
   }
 
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
