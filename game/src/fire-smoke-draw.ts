@@ -110,17 +110,18 @@ export class FireSmokeStrip extends Phaser.GameObjects.Extern {
   override addedToScene(): void {}
   override removedFromScene(): void {}
 
-  renderWebGL(renderer: Renderer, _src: FireSmokeStrip, context: Context, parentMatrix?: Matrix): void {
+  /** Phaser calls its render steps unbound: the strip is the argument, never `this`. */
+  renderWebGL(renderer: Renderer, strip: FireSmokeStrip, context: Context, parentMatrix?: Matrix): void {
     const { camera } = context;
-    if (renderer.contextLost || !camera || !this.smoke.nodeCount) return;
+    if (renderer.contextLost || !camera || !strip.smoke.nodeCount) return;
     renderer.renderNodes.startStandAloneRender();
     let device = devices.get(renderer);
     if (!device) {
       device = new SmokeDevice(renderer);
       devices.set(renderer, device);
     }
-    camera.addToRenderList(this);
-    const { calc } = Phaser.GameObjects.GetCalcMatrix(this, camera, parentMatrix, !context.useCanvas);
-    device.draw(renderer, context, calc, this.smoke, this.darkness, camera.alpha);
+    camera.addToRenderList(strip);
+    const { calc } = Phaser.GameObjects.GetCalcMatrix(strip, camera, parentMatrix, !context.useCanvas);
+    device.draw(renderer, context, calc, strip.smoke, strip.darkness, camera.alpha);
   }
 }
