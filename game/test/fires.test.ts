@@ -6,7 +6,6 @@ import {
   TOO_DARK,
   feedTooLate,
   fireStage,
-  holdsKindling,
   fireLow,
   fireName,
   fireSpot,
@@ -91,9 +90,7 @@ describe('the logs of an open campfire task', () => {
     return s;
   };
 
-  test('neither Build a fire nor Feed is offered for them, only for logs above them', () => {
-    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(false);
-    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 4 }))).toBe(true);
+  test('Feed only offers logs above what the task needs', () => {
     expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2 }))).toBeUndefined();
     expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2, 'core/branch': 1 }))).toBe('core/branch');
     expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(LOG_ITEM);
@@ -102,7 +99,6 @@ describe('the logs of an open campfire task', () => {
   test('the campfire once built, they are the player\'s again', () => {
     const s = asked({ [LOG_ITEM]: 2 });
     s.player.camp.push('core/campfire');
-    expect(holdsKindling(bundle, s)).toBe(true);
     expect(woodToFeed(bundle, s)).toBe(LOG_ITEM);
   });
 });
@@ -449,13 +445,7 @@ describe("a fire of one's own (NEXT 21b)", () => {
     });
   });
 
-  test('kindling is offered while the bag holds its two logs, and the fire counts by its own shorter log', () => {
-    const s = withOwn();
-    s.player.bag[LOG_ITEM] = 2;
-    expect(holdsKindling(bundle, s)).toBe(true);
-    s.player.bag[LOG_ITEM] = 1;
-    expect(holdsKindling(bundle, s)).toBe(false);
-    // a log shortened by the ground is the one the count of the night uses
+  test('the night counts by the fire’s own shorter log', () => {
     const short = withOwn({ lit: H19, until: H19 + 50_000, log: 50_000 });
     expect(logsToDawn(bundle, short, OWN_FIRE, H19)).toBe(9);
   });

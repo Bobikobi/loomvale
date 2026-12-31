@@ -4,6 +4,7 @@
  * the game tick the caller passes, never from a clock of the client's own.
  */
 import {
+  KINDLE_FROM,
   OWN_FIRE,
   type Bundle,
   burnsAsWood,
@@ -30,14 +31,11 @@ export function fireName(id: string): string {
   return id.slice(id.indexOf('/') + 1).replaceAll('-', ' ');
 }
 
-/** The camp part whose logs and time build the player's own fire: the kernel's `kindle` reads its inputs (NEXT 21 a). */
-const KINDLE_FROM = 'core/campfire';
-
 /**
  * How many of an item the bag holds that a fire may take: while an open task asks for the campfire, the logs it is built from are the task's,
  * so neither button offers to burn them (a player who took what was offered fell back to 0/2). The kernel burns them when it is asked to.
  */
-function spare(b: Bundle, s: PublicState, item: string): number {
+export function spare(b: Bundle, s: PublicState, item: string): number {
   const held = s.player.bag[item] ?? 0;
   const need = b.camps[KINDLE_FROM]?.inputs.find((input) => input.item === item)?.qty ?? 0;
   if (held === 0 || need === 0) return held;
@@ -46,12 +44,6 @@ function spare(b: Bundle, s: PublicState, item: string): number {
     return campBuilt(b, s, KINDLE_FROM) ? held : held - need;
   }
   return held;
-}
-
-/** Whether the bag holds what kindling takes, so the Build a fire button has a place (the kernel keeps the logs on a refusal). */
-export function holdsKindling(b: Bundle, s: PublicState): boolean {
-  const camp = b.camps[KINDLE_FROM];
-  return camp !== undefined && camp.inputs.every((input) => spare(b, s, input.item) >= input.qty);
 }
 
 /**

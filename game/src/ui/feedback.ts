@@ -86,10 +86,16 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
         if (e.state === 'done') cue = { jingle: 'quest' };
         break;
       case 'fire': {
-        // lit after its night was lost: no cheer, the line says it plainly
+        // A late feed keeps its plain answer. A pile being lit always has its own sound.
         const s = app.session;
-        if (s && feedTooLate(app.bundle, s.state, e.id, s.state.tick)) cue = undefined;
-        else if (s && tookFire(app.bundle, s.state, e.id, e.until)) cue = { sfx: 'fire-lit' };
+        if (s?.tail?.at(-1)?.a.t === 'light') cue = { sfx: 'fire-lit' };
+        else if (s && !feedTooLate(app.bundle, s.state, e.id, s.state.tick) && tookFire(app.bundle, s.state, e.id, e.until)) cue = { sfx: 'fire-lit' };
+        else cue = undefined;
+        break;
+      }
+      case 'drop': {
+        const pile = app.session?.state.player.pile;
+        if (pile?.at[0] === e.at[0] && pile.at[1] === e.at[1] && pile.logs.at(-1) === e.item) cue = { sfx: 'log-drop' };
         break;
       }
       case 'eat':

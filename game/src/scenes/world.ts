@@ -34,7 +34,9 @@ import {
   hourOf,
   inRect,
   isNight,
-  isTownTile,
+  isFireRing,
+  KINDLE_FROM,
+  noPileAt,
   makeWalkable,
   minuteOfDay,
   npcTile,
@@ -67,7 +69,8 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
-import { Piles, pileAt } from './piles';
+import { FireLogs, Piles, pileAt } from './piles';
+import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, PILE_ELSEWHERE } from '../fire-laying';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
@@ -122,7 +125,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { stopFireSmoke, type FireSmoke } from '../fire-smoke';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
-import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, fireWood, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
+import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, fireWood, readable, woodToFeed, type FireLook } from '../fires';
 import { FIRE_FULL, type FireRise, fireTint, lastGlow, newFireRise, loopGrown, setFireWood, stepFireRise, stepPieces } from '../fire-rise';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
 import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
@@ -283,6 +286,7 @@ export interface Target {
   ground?: { x: number; y: number };
   /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
+  mark?: false;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -888,6 +892,12 @@ export class WorldScene extends Phaser.Scene {
   private refreshIn = 0;
   /** what the player put down, drawn on its tiles */
   private piles?: Piles;
+  private fireLogs?: FireLogs;
+  private layingFire?: {
+    item: string;
+    preview?: { state: GameSession['state']; x: number; y: number; facing: GameSession['facing']; target: Target };
+  };
+  private fireOffer?: { state: GameSession['state']; x: number; y: number; facing: GameSession['facing']; target?: Target };
   /** the loose stones, by count, and the flight of a thrown one (DECISIONS 2026-11-22, #831) */
   private stones?: StoneLayer;
   private zoneIn = 0;
@@ -3262,6 +3272,8 @@ export class WorldScene extends Phaser.Scene {
       this.scene.stop(ROOM);
       this.outside();
     }
+    this.cancelLayingFire();
+    this.fireOffer = undefined;
     this.session = session;
     this.kept.drop();
     // another valley's clock: whoever has a house is put where this one has them
@@ -4152,6 +4164,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNodes();
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
+    if (p.pile || this.fireLogs) this.laidFireLogs().refresh(p.pile, p.pile && this.fireRingFoot(p.pile.at));
     this.stoneLayer().refresh(s.state, s.tick);
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(shownOf(s), s.tick);
     (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
@@ -6337,7 +6350,7 @@ export class WorldScene extends Phaser.Scene {
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
     this.hammer = hammerOf(what);
     if (this.busyBlows === 0) sound.near(this.hammer);
-    else if (verb === 'kindle') sound.near('fire-lit');
+    else if (verb === 'kindle' || (verb === 'light' && what === KINDLE_FROM)) sound.near('fire-lit');
   }
 
   /** A direction pressed ends a craft, a build, a fire's laying, a mend or a dressing in this same frame, and all that was put in comes back; gathering ends in `workTick`. */
@@ -8276,7 +8289,7 @@ export class WorldScene extends Phaser.Scene {
     const wolf = hunter === undefined ? undefined : this.hazards.find((h) => h.rule?.id === hunter && h.spr.visible);
     if (wolf) at.push({ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0), wide: RING.creature });
     // what lies on the figure's own tile is inside the figure's ring already
-    if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
+    if (t && t.mark !== false && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
       at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
     }
     this.rings.show(at, this.time.now, RICH.motion, liftAt(this.night));
@@ -8807,7 +8820,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.room) return this.room.interact();
     if (!s || !this.canControl(s)) return;
     // a wolf in the fight: the button strikes toward the way she faces, and the kernel decides whether it reaches
-    if (this.fightOn?.strike(facingStep(s.facing))) return;
+    if (!this.layingFire && this.fightOn?.strike(facingStep(s.facing))) return;
     this.target(s)?.run();
   }
 
@@ -8815,6 +8828,7 @@ export class WorldScene extends Phaser.Scene {
   private enter(npcId: string): void {
     const s = this.session;
     if (!s || this.room || this.entering) return;
+    this.cancelLayingFire();
     this.prompt = '';
     app.ui.setPrompt('');
     this.rings.hide();
@@ -8944,7 +8958,14 @@ export class WorldScene extends Phaser.Scene {
     // both hands hold a large stone: A sets it down (the kernel allows nothing else but walking and throwing, B)
     if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y] };
     const [fx, fy] = DIRS[s.facing];
-    const order: [number, number][] = [facedTile(s), [x, y]];
+    const tile = facedTile(s);
+    if (this.layingFire) return this.layingTarget(s, tile, this.layingFire);
+    const pile = s.state.player.pile;
+    if (pile?.at[0] === tile[0] && pile.at[1] === tile[1]) {
+      const offer = this.fireTarget(s, tile);
+      if (offer) return offer;
+    }
+    const order: [number, number][] = [tile, [x, y]];
     for (const [dx, dy] of NEIGHBOURS) {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
@@ -8965,21 +8986,63 @@ export class WorldScene extends Phaser.Scene {
       if (t) return t;
     }
     // no button takes a hare here (#923): a held B throws a stone at it, and where the stone comes down decides
-    // nothing else to do here: with two logs and outside the town, the ground ahead takes a fire (NEXT 21b).
-    // It comes after every other target, so a fire never hides a thing the player already faces.
-    return this.kindleTarget(s);
+    // Free ground waits behind the things already in reach.
+    return this.fireTarget(s, tile);
   }
 
-  /**
-   * The Build a fire button, where Build sits: on the tile the player faces, while the bag holds what kindling
-   * takes and that tile lies outside the town. The kernel decides the rest and keeps the logs on a refusal.
-   */
-  private kindleTarget(s: GameSession): Target | undefined {
-    if (!holdsKindling(this.b, s.state)) return undefined;
-    const tile = facedTile(s);
-    // the kernel tests the fire's tile, not the player's: one tile inside the edge facing out is allowed
-    if (isTownTile(this.b, tile)) return undefined;
-    return { label: 'Build a fire', run: () => app.ui.kindle(tile), tile };
+  startLayingFire(item: string): void {
+    this.cancelLayingFire();
+    this.layingFire = { item };
+  }
+
+  cancelLayingFire(): boolean {
+    if (!this.layingFire) return false;
+    this.layingFire = undefined;
+    this.fireLogs?.clearPrint();
+    return true;
+  }
+
+  private laidFireLogs(): FireLogs {
+    return this.fireLogs ??= new FireLogs(this, this.b, DEPTH.dig);
+  }
+
+  private fireRingFoot(tile: readonly [number, number]): readonly [number, number] | undefined {
+    return isFireRing(this.b, tile) ? app.painted?.hearthFoot() : undefined;
+  }
+
+  private layingTarget(s: GameSession, tile: KernelTile, laying: NonNullable<WorldScene['layingFire']>): Target {
+    const { item, preview } = laying;
+    const [x, y] = s.pos;
+    if (preview?.state === s.state && preview.x === x && preview.y === y && preview.facing === s.facing) return preview.target;
+    const action = layLog(s, item, tile);
+    const error = firePlacementError(this.b, s, item, tile);
+    const word = error && firePlacementWord(error);
+    const label = word === PILE_ELSEWHERE ? word : word ? `Put here · ${word}` : 'Put here';
+    this.laidFireLogs().showPrint(item, tile, error !== undefined, this.fireRingFoot(tile));
+    const target: Target = {
+      label, tile, mark: false,
+      run: async () => {
+        const ok = await app.ui.fireAction(action);
+        if (ok && this.layingFire === laying) this.cancelLayingFire();
+      },
+    };
+    laying.preview = { state: s.state, x, y, facing: s.facing, target };
+    return target;
+  }
+
+  private fireTarget(s: GameSession, tile: KernelTile): Target | undefined {
+    const [x, y] = s.pos;
+    const cached = this.fireOffer;
+    if (cached?.state === s.state && cached.x === x && cached.y === y && cached.facing === s.facing) return cached.target;
+    let offer = facedPileOffer(this.b, s, tile);
+    if (!offer) {
+      const item = firstFireLog(this.b, s.state, tile);
+      if (item && noPileAt(this.b, s.state, tile, s.pos) === undefined) offer = { label: 'Put here', action: layLog(s, item, tile) };
+    }
+    const action = offer?.action;
+    const target: Target | undefined = offer && action && { label: offer.label, run: () => app.ui.fireAction(action), tile, mark: false };
+    this.fireOffer = { state: s.state, x, y, facing: s.facing, target };
+    return target;
   }
 
   /** Offer a lift underfoot or a push from a neighboring tile. */
@@ -9064,6 +9127,14 @@ export class WorldScene extends Phaser.Scene {
       if (p.camp.includes(id)) {
         if (c.provides) return { label: `Cook at the ${c.title}`, run: () => app.ui.craft(c.provides!), tile };
         return { label: c.title, run: () => app.ui.campInfo(id), tile };
+      }
+      if (id === KINDLE_FROM) {
+        const [fx, fy] = DIRS[s.facing];
+        if (x === s.pos[0] + fx && y === s.pos[1] + fy) {
+          const target = this.fireTarget(s, tile);
+          if (target) return target;
+        }
+        continue;
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];

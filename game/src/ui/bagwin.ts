@@ -82,6 +82,7 @@ function contentBox(ref: string): Promise<Box | undefined> {
 
 interface Options {
   state: PublicState;
+  laidLog?: string;
   pick: (e: MouseEvent, id: string) => void;
   preview: (anchor: HTMLElement, id: string) => void;
   leave: () => void;
@@ -379,6 +380,17 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
       onpointerenter: (ev: PointerEvent) => { if (ev.pointerType === 'mouse' && ev.buttons === 0) o.preview(ev.currentTarget as HTMLElement, id); },
       onpointerleave: o.leave,
     }, spr, n > 1 ? h('span', { class: 'count' }, String(n)) : null), h('span', { class: 'bw-hlab' }, 'Over')));
+  }
+  // A laid log can have left the last cell while the pile is still out in the world.
+  if (o.laidLog) {
+    const id = o.laidLog;
+    const item = b.items[id]!;
+    const spr = sprite(b, item.sprite, 2);
+    sprites.push({ el: spr, ref: item.sprite, w: 0, h: 0, hung: true });
+    hungBox.append(h('div', { class: 'bw-hwrap' }, h('button', {
+      class: `bw-item bw-hunged r-${item.rarity}`, type: 'button', 'data-item': id, 'aria-label': `${item.name}, laid`,
+      onclick: (ev: MouseEvent) => o.pick(ev, id),
+    }, spr), h('span', { class: 'bw-hlab' }, 'Laid')));
   }
   const strip = h('div', { class: 'bw-strip', role: 'group', 'aria-label': 'Filter the bag' });
   const paintFilter = () => {

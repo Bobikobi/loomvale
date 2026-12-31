@@ -130,6 +130,20 @@ const begin = (r: ReturnType<typeof rig>, verb: Works): number => {
 };
 
 describe('a direction pressed half way', () => {
+  test('a step away from lighting keeps the two laid logs', () => {
+    const r = rig();
+    const pile = { at: [13, 12] as [number, number], logs: ['core/log', 'core/log'] };
+    r.session.state.player.pile = pile;
+    const lit = r.session.act({ t: 'light', at: [...HER] });
+    if (!lit.ok) throw new Error(lit.error);
+    expect(r.session.state.player.pile).toBeUndefined();
+    expect(r.session.shown?.player.pile).toEqual(pile);
+    way = [-1, 0];
+    expect(framesToMove(r) * FRAME).toBeLessThanOrEqual(100);
+    expect(r.session.state.player.pile).toEqual(pile);
+    expect(r.session.state.player.own).toBeNull();
+  });
+
   test.each(Object.keys(WORKS) as Works[])('ends a %s: she moves within 100 ms and all that was put in is back', (verb) => {
     const r = rig();
     const before = whole(r.session.state);
