@@ -14,7 +14,7 @@ export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
   mask?: Pick<ImageData, 'width' | 'data'>;
   cuts?: ImageBitmap[];
 };
-export type GrassStage = <T>(work: () => T) => Promise<Awaited<T>>;
+export type GrassStage = <T>(work: () => T | Promise<T>) => Promise<T>;
 export type GrassGroundRequest = { groundPicture: GrassGroundInput };
 export type GrassGroundReply = { picture: GrassGroundPair | null };
 
