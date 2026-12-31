@@ -8688,7 +8688,7 @@ export class WorldScene extends Phaser.Scene {
     for (let i = 0; i < line.length; i++) {
       const [x, y] = line[i]!;
       const tremble = i === line.length - 1 ? trembleAt(this.time.now, held.full) : 0;
-      const alpha = held.full && i === line.length - 1 ? 0.55 : 0.32;
+      const alpha = (held.full && i === line.length - 1 ? 0.55 : 0.32) * (app.painted ? 0.6 : 1);
       g.fillStyle(0xf5f4ef, alpha);
       // on the painted land the line is small flat marks lying on the ground, growing toward the landing; a square a tile wide stood on the night like a lit window
       if (app.painted) {
