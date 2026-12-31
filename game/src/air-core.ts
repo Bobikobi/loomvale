@@ -3,7 +3,7 @@ import type { FireSmoke } from './fire-smoke';
  * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): fireflies at night and
  * what rises from a source. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
- * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere`, counts in ambient.ts).
+ * moves and how many there are follow the classic door's emitters for smoke and embers (world.ts `buildAtmosphere`, counts in ambient.ts).
  *
  * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
  *
@@ -78,13 +78,10 @@ const GREY_PALE = RAMPS[0]![4]!;
 const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
-/**
- * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px (`FLY_HEART` art px: three screen px to an art px, `PAINTED_SCREEN_PX_PER_ART_PX`; a test holds the product).
- * The widest glow of a firefly is held to `FLY_MAX_SHARE` of the figure's height by a test (air-core.test.ts), so it cannot grow back.
- */
-export const FLY_ACROSS = 4.5;
-export const FLY_MAX_SHARE = 0.1;
-export const FLY_HEART = 2 / 3;
+// The whole glow in art px, with a one-screen-pixel white heart at the painted camera.
+export const FLY_ACROSS = 2;
+export const FLY_MAX_SHARE = 0.04;
+export const FLY_HEART = 1 / 3;
 /**
  * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
  * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies) are not bodies and are outside this.
@@ -97,11 +94,11 @@ export const BUTTERFLY_REST_DARKNESS = 0.3;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
   glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
-  life: [3000, 5000],
-  vx: [-5, 5],
-  vy: [-5, 5],
-  lift: [6, 22],
-  alpha: [0, 1, 0.2, 1, 0],
+  life: [10_000, 30_000],
+  vx: [0, 0],
+  vy: [0, 0],
+  lift: [2.5, 5],
+  alpha: [0],
   lit: true,
 };
 
@@ -316,13 +313,81 @@ export interface AirPiece {
   windX?: number;
   windY?: number;
   windAt?: number;
+  fly?: {
+    first: number; beat: number; phase: number; startSin: number; startCos: number; cos: number; sin: number;
+    lastX: number; lastY: number; reply: number; sent: number; veer: number; dx: number; dy: number;
+  };
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
 
 /** A piece that shows first at (x, y), born at `now`. */
 export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number, drift = 0): AirPiece {
+  if (spec === FLY) {
+    const beat = 4000 + rng() * 2000, first = 700 + rng() * 2500;
+    const life = first + Math.floor(rng() * 3 + 2) * beat + 2200;
+    const phase = rng() * 2 * Math.PI, angle = (rng() - 0.5) * 0.9;
+    const fly = { first, beat, phase, startSin: Math.sin(phase), startCos: Math.cos(phase), cos: Math.cos(angle), sin: Math.sin(angle),
+      lastX: x, lastY: y, reply: -Infinity, sent: -1, veer: -Infinity, dx: 0, dy: 0 };
+    return { born: now, life, x, y: y - between(rng, FLY.lift), ground: y, vx: 0, vy: 0, fly };
+  }
   return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx) + drift, vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
+}
+
+type FlyNow = { x: number; y: number; ground?: number; alpha: number };
+type Point = Pick<FlyNow, 'x' | 'y'>;
+const smooth = (t: number): number => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+
+/** A low looping flight, with a brief lift and a slower return to its dark height. Times here are in ms. */
+export function flyInto(out: FlyNow, p: AirPiece, now: number, wind?: Point & { strength: number }, body?: Point, neighbours?: readonly (AirPiece | undefined)[]): void {
+  const f = p.fly!;
+  const age = now - p.born;
+  const turn = f.phase + age * 0.00058;
+  const along = 11 * (Math.sin(turn) - f.startSin), across = 3 * (Math.cos(turn) - f.startCos);
+  const { cos, sin } = f;
+  const x = p.x + along * cos - across * sin + (wind?.x ?? 0);
+  const ground = p.ground + 0.37 * (along * sin + across * cos) + (wind?.y ?? 0);
+  if (body && now - f.veer >= 1900) {
+    const dx = x - body.x, dy = ground - body.y, distance = Math.hypot(dx, dy);
+    if (distance < 3) {
+      f.veer = now;
+      f.dx = distance ? 2.5 * dx / distance : cos * 2.5;
+      f.dy = distance ? 2.5 * dy / distance : sin * 2.5;
+    }
+  }
+  const sinceVeer = now - f.veer;
+  const dodge = smooth(sinceVeer / 900) * smooth((1900 - sinceVeer) / 1000);
+  const cycle = Math.floor((age - f.first) / f.beat);
+  const flash = age - f.first - cycle * f.beat;
+  const strength = wind?.strength ?? 0;
+  const chance = (f.phase / (2 * Math.PI) + cycle * 0.61803398875) % 1;
+  const gain = smooth((0.85 - strength - chance * 0.6) / 0.25);
+  const natural = cycle >= 0 && flash < 1900 && gain > 0;
+  const answer = now - f.reply;
+  const since = natural ? flash : answer;
+  const hook = smooth(since / 800) * smooth((1900 - since) / 1100);
+  out.x = x + f.dx * dodge;
+  out.ground = ground + f.dy * dodge;
+  f.lastX = out.x;
+  f.lastY = out.ground;
+  out.y = out.ground - (p.ground - p.y) * (1 - 0.5 * Math.min(1, strength)) - 1.2 * hook;
+  out.alpha = sinceVeer < 1000 ? 0 : smooth(since / 200) * smooth((800 - since) / 600) * (natural ? gain : 0.3 * gain);
+  if (!neighbours || !natural || out.alpha < 0.7 || f.sent === cycle) return;
+  f.sent = cycle;
+  if (chance >= 0.18) return;
+  const reply = now + 1000 + chance / 0.18 * 1000;
+  for (const other of neighbours) {
+    const g = other?.fly;
+    if (!other || !g || other === p || g.reply !== -Infinity || other.ground - other.y > 3.6 || Math.hypot(g.lastX - out.x, g.lastY - out.ground) > 9) continue;
+    const t = reply - other.born - g.first;
+    const gap = t < 0 ? t + g.beat : t % g.beat;
+    if (gap < 1900 || gap > g.beat - 1900 || reply + 1900 >= other.born + other.life) continue;
+    g.reply = reply;
+    break;
+  }
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
@@ -374,6 +439,11 @@ export const newBodyNow = (): BodyNow => ({ x: 0, y: 0, alpha: 0, scale: 1, fram
  */
 export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number): boolean {
   if (!pieceInto(out, p, spec, now)) return false;
+  if (p.fly) {
+    flyInto(out, p, now);
+    out.scale = 1;
+    return true;
+  }
   const t = (now - p.born) / 1000;
   const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
   if (spec.bob) out.y += spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2);

@@ -4,6 +4,8 @@
  * the answers kept, art px by art px only where they disagree; a body over the point is asked about again whenever it moves.
  */
 import { describe, expect, test, vi } from 'vitest';
+import type { Landing } from '../src/rain';
+import type { AirNow } from '../src/painted-air';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -11,7 +13,8 @@ vi.mock('phaser', () => {
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { BUTTERFLY, FLY, LEAF, SMOKE } = await import('../src/air-core');
+const { AirFlight, BUTTERFLY, FLY, LEAF, pieceAt, SMOKE } = await import('../src/air-core');
+const { seeded } = await import('../src/flicker');
 
 function fakeImage(key: string) {
   const img = {
@@ -41,7 +44,7 @@ function fakeImage(key: string) {
 const body = (x: number, y: number) => ({ x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: 70, alpha: 1, active: true, visible: true, flipX: false, texture: { key: 'body' }, frame: { name: 0, data: {} } });
 
 /** the air over a scene with `list` standing in it; every cover ask by day comes from a source */
-function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
+function air(covered: (x: number, y: number, ground: number, known?: boolean) => boolean, list: unknown[] = [], ground?: (x: number, y: number) => Landing | undefined) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
     time: { now: 0 },
@@ -56,7 +59,7 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
       },
     },
   };
-  return { air: new PaintedAir(scene as never, covered), images, scene };
+  return { air: new PaintedAir(scene as never, covered, ground), images, scene };
 }
 
 /** a firefly's own look (lit, so it asks), with the flight set by the test */
@@ -242,28 +245,80 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   });
 });
 
-describe('fireflies in the rain', () => {
-  function drift(wet: number, ms: number) {
-    const a = air(() => false);
-    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet });
-    return a.images;
+describe('fireflies at night', () => {
+  const empty = { count: 0, pick: () => [80, 45] as const };
+  const meadow = {
+    count: 50,
+    pick: (rng: () => number) => [25 + 110 * rng(), 20 + 52 * rng()] as const,
+  };
+  const zones = { meadow, grove: empty };
+
+  function frame(a: ReturnType<typeof air>, time: number, patch?: Partial<AirNow>) {
+    a.air.step({ time, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], zones, ...patch });
+    return a.images.filter((i) => i.key === FLY.key && i.visible);
   }
 
-  test('are born on a dry night and stop being born once it rains past half', () => {
-    expect(drift(0, 20_000).length).toBeGreaterThan(0);
-    expect(drift(0.6, 20_000)).toHaveLength(0);
+  test.each(['paving', 'roof', 'bare rock', 'open water', 'strong wind', 'indoors'] as const)('no births over %s', (kind) => {
+    const landing = kind === 'paving' || kind === 'bare rock' ? 'ring' : kind === 'open water' ? 'ripple' : 'drop';
+    const a = air((_x, _y, _g, known) => kind === 'roof' && !!known, [], () => landing);
+    const wind: AirNow['wind'] = (_x, _y, out) => {
+      out.strength = kind === 'strong wind' ? 1.2 : 0;
+      return out;
+    };
+    for (let t = 0; t < 20_000; t += 50) frame(a, t, { wind, indoors: kind === 'indoors' });
+    expect(a.images).toHaveLength(0);
   });
 
-  test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
-    // the same night twice, to the same moment: a firefly glows and dims by itself, so two moments cannot be compared
-    const glow = (last: number) => {
-      const a = air(() => false);
-      for (let t = 0; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], wet: t < 20_000 ? 0 : last });
-      return Math.max(0, ...a.images.filter((i) => i.visible).map((i) => i.alpha));
-    };
-    const dry = glow(0);
-    expect(dry).toBeGreaterThan(0);
-    expect(glow(0.5)).toBeCloseTo(dry * 0.5, 5);
+  test('a bank can give birth without meadow, and an empty habitat cannot', () => {
+    const bank = air(() => false, [], () => 'dimple'), barren = air(() => false);
+    for (let t = 0; t < 12_000; t += 50) {
+      frame(bank, t, { zones: { meadow: empty, grove: empty, bank: meadow } });
+      frame(barren, t, { zones: { meadow: empty, grove: empty } });
+    }
+    expect(bank.images.length).toBeGreaterThan(0);
+    expect(barren.images).toHaveLength(0);
+  });
+
+  test('rain stops births past half and fades lights already in the air', () => {
+    const dry = air(() => false), wet = air(() => false), soaked = air(() => false);
+    let compared = 0;
+    for (let t = 0; t < 15_000; t += 50) {
+      const clear = frame(dry, t);
+      if (t < 10_000) frame(wet, t);
+      else if (!compared && clear.length > 0) {
+        expect(frame(wet, t, { wet: 0.5 }).map((i) => i.alpha)).toEqual(clear.map((i) => i.alpha * 0.5));
+        compared++;
+      }
+      frame(soaked, t, { wet: 0.6 });
+    }
+    expect(compared).toBe(1);
+    expect(soaked.images).toHaveLength(0);
+  });
+
+  test('a full meadow usually has two to six lights after the population fills', () => {
+    const a = air(() => false);
+    const previous = { ...FLY, life: [3000, 5000] as const, vx: [-5, 5] as const, vy: [-5, 5] as const, lift: [6, 22] as const, alpha: [0, 1, 0.2, 1, 0] };
+    const rng = seeded(1307);
+    const baseline = new AirFlight(previous, { every: 600, cap: 8 }, rng);
+    const pick = () => [rng() * 160, rng() * 90] as const;
+    const before: number[] = [], after: number[] = [];
+    for (let i = 0; i < 7200; i++) {
+      const time = i * 1000 / 60;
+      baseline.step(time, true, pick);
+      const n = frame(a, time).filter((img) => img.alpha >= 0.05).length;
+      if (time < 30_000) continue;
+      before.push(baseline.slots.filter((p) => {
+        const at = p && pieceAt(p, previous, time);
+        return at && at.alpha >= 0.05 && at.x >= 0 && at.x < 160 && at.y >= 0 && at.y < 90;
+      }).length);
+      after.push(n);
+    }
+    const mean = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0) / counts.length;
+    const inRange = after.filter((n) => n >= 2 && n <= 6).length / after.length;
+    expect(mean(before)).toBeGreaterThan(5);
+    expect(mean(after)).toBeGreaterThan(3);
+    expect(mean(after)).toBeLessThan(6);
+    expect(inRange).toBeGreaterThan(0.65);
   });
 });
 

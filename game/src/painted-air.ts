@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, flyInto, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -19,6 +19,7 @@ import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeShapes, smokeTexel, smokeTint, stepFireSmoke, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispFrames, type FireSmoke } from './fire-smoke';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS } from './light';
+import type { Landing } from './rain';
 
 /** art px to a world px */
 const ART = 4;
@@ -77,7 +78,9 @@ export interface AirNow {
   wet?: number;
   wind?: WindAt;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
-  zones?: { meadow: AirZone; grove: AirZone };
+  zones?: { meadow: AirZone; grove: AirZone; bank?: AirZone };
+  walker?: { x: number; y: number };
+  indoors?: boolean;
 }
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
@@ -453,12 +456,13 @@ export class PaintedAir {
   constructor(
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
-    covered: (x: number, y: number, ground: number) => boolean,
+    private readonly covered: (x: number, y: number, ground: number, known?: boolean) => boolean,
+    private readonly flyGround?: (x: number, y: number) => Landing | undefined,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
     bake(scene, FLY);
-    this.fly = { spec: FLY, flight: new AirFlight(FLY, amb.flies, this.rng), imgs: [] };
+    this.fly = { spec: FLY, flight: new AirFlight(FLY, { every: amb.flies.every * 7 / 6, cap: 35 }, this.flyRng), imgs: [] };
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({
       spec,
       flight: new AirFlight(spec, rate, this.rng),
@@ -548,13 +552,53 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind }: AirNow): void {
+  private readonly flyRng = seeded(1307);
+  private readonly flyNow = { x: 0, y: 0, ground: 0, alpha: 0 };
+  private readonly flyWind = windSample();
+  private flyAt = 0;
+  private flyZones: AirNow['zones'];
+  private readonly pickFly = () => {
+    const { meadow, bank } = this.flyZones!;
+    const zone = this.flyRng() * (meadow.count + (bank?.count ?? 0)) < meadow.count ? meadow : bank!;
+    const at = zone.pick(this.flyRng);
+    const ground = this.flyGround?.(at[0], at[1]);
+    const habitat = ground === undefined || ground === 'drop' || (zone === bank && ground === 'dimple');
+    return habitat && (this.wind?.(at[0], at[1], this.windSample).strength ?? 0) < 1 && !this.covered(at[0], at[1], 0, true) ? at : undefined;
+  };
+
+  private drawFly(time: number, view: AirNow['view'], night: boolean, wet: number, walker?: AirNow['walker']): void {
+    const { flight, imgs } = this.fly;
+    const zones = this.flyZones;
+    flight.step(time, !!zones && night && wet < 0.5 && (zones.meadow.count > 0 || !!zones.bank?.count), this.pickFly);
+    if (!flight.slots.length) return;
+    const wind = this.wind?.(view.x + view.width / 2, view.y + view.height / 2, this.windSample);
+    const drift = this.flyWind;
+    const ease = 1 - Math.exp(-Math.max(0, time - this.flyAt) / 850);
+    this.flyAt = time;
+    drift.x += (2 * Math.max(-1, Math.min(1, wind?.x ?? 0)) - drift.x) * ease;
+    drift.y += (2 * Math.max(-1, Math.min(1, wind?.y ?? 0)) - drift.y) * ease;
+    drift.strength += ((wind?.strength ?? 0) - drift.strength) * ease;
+    for (let i = 0; i < flight.slots.length; i++) {
+      const p = flight.slots[i], out = this.flyNow;
+      let img = imgs[i];
+      if (p && night && zones) flyInto(out, p, time, drift, walker, flight.slots);
+      if (!p || !night || !zones || !out.alpha || wet >= 1 || out.x < view.x || out.y < view.y || out.x >= view.x + view.width || out.y >= view.y + view.height || this.cover.covered(out.x, out.y, out.ground)) {
+        img?.setVisible(false);
+        continue;
+      }
+      if (!img) {
+        img = imgs[i] = this.scene.add.image(0, 0, FLY.key).setBlendMode(Phaser.BlendModes.ADD).setDepth(LIT_DEPTH).setScale(1 / TEXELS);
+        img.vertexRoundMode = 'off';
+      }
+      img.setPosition(out.x, out.y).setAlpha(out.alpha * (1 - wet)).setVisible(true);
+    }
+  }
+
+  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind, walker, indoors }: AirNow): void {
     this.wind = wind;
     this.cover.step();
-    const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
-    // fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
-    const dry = wet < 0.5;
-    this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
+    this.flyZones = zones;
+    this.drawFly(time, view, night && !indoors, wet, walker);
     this.stepSources(time, view, fireDark, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
@@ -661,7 +705,7 @@ export class PaintedAir {
         img?.setVisible(false);
         continue;
       }
-      if (spec === EMBER || spec === CAMP_EMBER || spec === POP || spec === FLY) {
+      if (spec === EMBER || spec === CAMP_EMBER || spec === POP) {
         this.carry(piece, now, time, spec === POP ? 14 : 6);
       }
       if (!img) {

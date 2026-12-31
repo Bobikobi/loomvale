@@ -6054,7 +6054,7 @@ export class PaintedMount {
 
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
-    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground, known) => this.standsOver(x, y, ground, known), (x, y) => this.landingAt(x, y)));
   }
 
   private stepAir(time: number): void {
@@ -6091,6 +6091,8 @@ export class PaintedMount {
       fireDark: w.fireDark,
       sources,
       zones: RICH.motion ? w.airZones() : undefined,
+      indoors: !!w.room,
+      walker: w.body.moving && w.player.visible ? w.player : undefined,
       wet,
       wind: this.windInWorld,
     });

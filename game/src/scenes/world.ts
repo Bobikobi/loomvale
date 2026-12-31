@@ -792,6 +792,8 @@ export class WorldScene extends Phaser.Scene {
   private viewRect = new Phaser.Geom.Rectangle(0, 0, T, T);
   private meadowZone: TileZone | undefined;
   private groveZone: TileZone | undefined;
+  private bankZone?: TileZone;
+  private zones: AirNow['zones'];
   private signs = new Map<string, string>();
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
@@ -1597,12 +1599,14 @@ export class WorldScene extends Phaser.Scene {
     }
     const meadow: number[] = [];
     const grove: number[] = [];
+    const bank: number[] = [];
     if (RICH.motion) {
       for (let y = 0; y < m.height; y++) {
         for (let x = 0; x < m.width; x++) {
           const tag = at(x, y)?.tag;
           if (tag === 'meadow') meadow.push(x, y);
           else if (tag === 'grove') grove.push(x, y);
+          else if (tag === 'riverbank') bank.push(x, y);
           const landing = tag === undefined ? undefined : LANDING[tag];
           if (landing) {
             if (!this.rainTiles.has(landing)) this.rainTiles.set(landing, []);
@@ -1706,6 +1710,8 @@ export class WorldScene extends Phaser.Scene {
     if (RICH.motion) {
       this.meadowZone = new TileZone(meadow);
       this.groveZone = new TileZone(grove);
+      this.bankZone = new TileZone(bank);
+      this.zones = airZones(this.meadowZone, this.groveZone, this.bankZone);
     }
     // eyes watch from the edge of the forest and from the rubble, never from open ground
     for (let y = 1; y < m.height - 1; y++) {
@@ -4164,7 +4170,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   airZones(): AirNow['zones'] {
-    return airZones(this.meadowZone, this.groveZone);
+    return this.zones;
   }
 
   /**
@@ -4984,6 +4990,7 @@ export class WorldScene extends Phaser.Scene {
       this.groveZone.refresh(view);
       if (this.leaves) this.setEmitting(this.leaves, this.groveZone.count > 0);
     }
+    this.bankZone?.refresh(view);
     for (const l of this.locals) this.setEmitting(l.emitter, Phaser.Geom.Rectangle.Overlaps(l.rect, this.viewRect));
   }
 
