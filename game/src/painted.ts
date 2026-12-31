@@ -5356,11 +5356,13 @@ export class PaintedMount {
   private stepWindows(): void {
     if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
-      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn(), (img) => this.offview?.addDraw(img));
+      const town = this.bundle.map.plan?.regions?.find((r) => r.id === 'core/town-shelf');
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn(), (img) => this.offview?.addDraw(img),
+        this.bundle.params.day_length_ms / 1440, new URLSearchParams(window.location.search).get('shade') ?? undefined,
+        ({ lamp }) => town?.cells.some(([x, y, w, h]) => lamp.x >= x * T && lamp.x < (x + w) * T && lamp.y >= y * T && lamp.y < (y + h) * T) ?? false);
       this.windows.addHeads(this.scene.objects.flatMap((o, i) => (this.litGlass(i) ?? []).map((e) => ({ obj: i, w: o.w, h: o.h, box: e.box, at: e.at }))), this.sprites);
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
-    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps, this.stormNext);
     if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const rooms = this.world.roomDoorTiles?.() ?? [];
       const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
@@ -5377,8 +5379,11 @@ export class PaintedMount {
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
       this.doors.lit = (house) => this.roomHouseShare(house, this.minuteNow());
+      for (const door of list) if (door.room) this.windows?.awake.set(door.house, false);
       this.world.lightHomes?.();
     }
+    const shadeTick = RICH.light && RICH.motion && document.documentElement.dataset.motion !== 'reduced' ? this.session?.tick : undefined;
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps, this.stormNext, shadeTick);
   }
 
   /** The windows of the house whose room door stands on `door` follow the one who lives there (home-hours.ts homeLamp); undefined gives them back their house's own minutes. A change is a fade, one step a call, unless it is `atOnce`. */
