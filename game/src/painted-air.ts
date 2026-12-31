@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, flyInto, hourTint, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, FLY_STILL, flyInto, hourTint, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -88,9 +88,9 @@ export interface AirNow {
 }
 
 /** a firefly is dark for most of its life, so this many live for each one the eye is meant to see */
-const FLY_LIVES = 26 / 8;
+const FLY_LIVES = 46 / 8;
 /** tries at a birth in the time of one of ambient.ts's: a life is about 17 s and about half the places tried are covered or are no habitat, so fewer tries never fill the night */
-const FLY_BIRTHS = 3;
+const FLY_BIRTHS = 5;
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
 const smokeSeed = Math.floor(Math.random() * 2 ** 32);
@@ -459,6 +459,7 @@ export class PaintedAir {
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
   private bodyZones: AirNow['zones'];
   private readonly bodyNow = newBodyNow();
+  private night = false;
   /** the hour's light as a tint: a leaf or a butterfly gives no light of its own, so by night it is as dark as the ground under it */
   private hour = 0xffffff;
   private readonly bitNow = { x: 0, y: 0, alpha: 0, scale: 1 };
@@ -480,7 +481,11 @@ export class PaintedAir {
       imgs: [],
       pick: () => {
         const at = this.bodyZones![spec.zone]!.pick(this.rng);
-        return spec === BUTTERFLY && (this.wind?.(at[0], at[1], this.windSample).strength ?? 0) >= 1 ? undefined : at;
+        const blows = this.wind?.(at[0], at[1], this.windSample).strength ?? 0;
+        if (spec === BUTTERFLY && blows >= 1) return undefined;
+        // a leaf on a quiet night is one more small thing drifting among the fireflies, and was taken for one: by night only a wind that grounds the flies brings a leaf down
+        if (spec === LEAF && this.night && blows < FLY_STILL) return undefined;
+        return at;
       },
     });
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
@@ -608,6 +613,7 @@ export class PaintedAir {
 
   step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors, ground }: AirNow): void {
     this.hour = ground ? hourTint(ground) : 0xffffff;
+    this.night = night;
     this.wind = wind;
     this.cover.step();
     this.flyZones = flyZones;

@@ -198,13 +198,21 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(off.length).toBeGreaterThan(0);
   });
 
-  test('a butterfly flies by day only, a leaf at night too', () => {
+  test('a butterfly flies by day only, a leaf by night only when the wind blows hard', () => {
     const day = fly({ meadow: zone(5), grove: zone(0) }, false, 4000);
     const night = fly({ meadow: zone(5), grove: zone(0) }, true, 4000);
     expect(shown(day).length).toBeGreaterThan(0);
     expect(shown(night).length).toBe(0);
-    const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
-    expect(shown(leaves).length).toBeGreaterThan(0);
+    const leaves = (night: boolean, strength: number) => {
+      const a = air(() => false);
+      const wind: AirNow['wind'] = (_x, _y, out) => ((out.strength = strength), out);
+      const zones = { meadow: zone(0), grove: zone(5) };
+      for (let t = 0; t < 8000; t += 50) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones, wind });
+      return a.images.filter((i) => i.key === LEAF.key).length;
+    };
+    expect(leaves(false, 0.4)).toBeGreaterThan(0);
+    expect(leaves(true, 0.4)).toBe(0);
+    expect(leaves(true, 1.8)).toBeGreaterThan(0);
   });
 
   test('a butterfly rests in the rain (none is born past half the rain, as fireflies), a leaf falls on', () => {
@@ -295,7 +303,7 @@ describe('fireflies at night', () => {
     expect(soaked.images).toHaveLength(0);
   });
 
-  test('a full meadow usually has two to six lights after the population fills', () => {
+  test('a full meadow usually has three to nine lights after the population fills', () => {
     const a = air(() => false);
     const previous = { ...FLY, life: [3000, 5000] as const, vx: [-5, 5] as const, vy: [-5, 5] as const, lift: [6, 22] as const, alpha: [0, 1, 0.2, 1, 0] };
     const rng = seeded(1307);
@@ -314,10 +322,10 @@ describe('fireflies at night', () => {
       after.push(n);
     }
     const mean = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0) / counts.length;
-    const inRange = after.filter((n) => n >= 2 && n <= 6).length / after.length;
+    const inRange = after.filter((n) => n >= 3 && n <= 9).length / after.length;
     expect(mean(before)).toBeGreaterThan(5);
-    expect(mean(after)).toBeGreaterThan(3);
-    expect(mean(after)).toBeLessThan(6);
+    expect(mean(after)).toBeGreaterThan(4);
+    expect(mean(after)).toBeLessThan(8);
     expect(inRange).toBeGreaterThan(0.65);
   });
 });
