@@ -94,7 +94,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
       const settings = { quality: preset, frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('openfold.settings.1', ${JSON.stringify(JSON.stringify(settings))}); } catch (e) {}` });
     }
-    await wake(page, local.url, 'core/west-bank', counting ? '&counters=1' : '');
+    await wake(page, local.url, 'core/west-bank', `&cloud=0${counting ? '&counters=1' : ''}`);
     await sleep(1500);
     const walk = new FreeWalk(page, false);
     await (walk as unknown as { install(): Promise<void> }).install();

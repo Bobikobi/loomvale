@@ -329,7 +329,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const load1 = loadavg()[0]!;
   const started = new Date().toISOString();
 
-  await wake(page, url, 'core/west-bank', (o.sky ? `&sky=${o.sky}` : '') + (o.counters ? '&counters=1' : '') + o.query);
+  await wake(page, url, 'core/west-bank', (o.sky ? `&sky=${o.sky}` : '') + (o.counters ? '&counters=1' : '') + `${o.query}&cloud=0`);
   const renderer = await page.eval<string>(RENDERER);
   const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
   if (process.env.E2E_GPU === '1' && software) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);

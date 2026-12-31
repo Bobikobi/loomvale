@@ -562,6 +562,12 @@ export function heldWeather(value: string | null): WeatherName | undefined {
   return value === 'clear' || value === 'rain' || value === 'fog' ? value : undefined;
 }
 
+/** Reads the cloud control: an index into `CLOUD_BUCKETS`, or null where the page names none. An absent one is no 0: a page that asks for nothing holds nothing. */
+export function heldCloud(value: string | null): number | null {
+  const asked = value ? Number(value) : NaN;
+  return Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length ? asked : null;
+}
+
 /** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */
 export const FULL_RAIN = 0.65;
 
