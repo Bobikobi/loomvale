@@ -11,7 +11,9 @@ import { OVERCAST, isOvercast, sunStrength } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { afternoonLit } from './day-light';
-import { stormGrade, stormLit } from './storm-light';
+import { STORM_LAMP, STORM_PANE, stormGrade, stormLit } from './storm-light';
+import { WINDOW } from './light';
+import type { Opening } from './painted-openings';
 import { leanOf } from './rain-core';
 import { MIST_INK } from './room-mist';
 
@@ -82,6 +84,7 @@ export function landTone(rows: readonly LightRow[], minute: number, light: numbe
 
 const hex = (c: readonly number[]): number => c.reduce((n, v) => n * 256 + Math.round(255 * Math.min(1, Math.max(0, v))), 0);
 const channels = (c: number): Rgb => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+const shadeBack = (o: Outside, shade: Rgb | undefined, c: number): number => shade ? 1 / Math.max(0.05, 1 + (shade[c]! - 1) * o.night) : 1;
 
 /**
  * The banks and the mist a window looks on. `drawn` is how thick the valley's mist lies before it, undefined where the land draws neither mist nor banks (a painted land): then only a day of fog
@@ -112,7 +115,7 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
   const noon = landTone(rows, PAINTED_AT, 1);
   const now = landTone(rows, o.minute, o.light, o.gloom);
   // a room that lays no night of its own leaves the view as it is outside
-  const back = now.map((_, c) => shade ? 1 / Math.max(0.05, 1 + (shade[c]! - 1) * o.night) : 1);
+  const back = now.map((_, c) => shadeBack(o, shade, c));
   const light = now.map((v, c) => (v * (1 + (o.moonLift ?? 0)) / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
   return {
@@ -131,6 +134,38 @@ export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = 
 
 /** One pane of a window, in the window's art pixels. */
 export type Pane = readonly [x: number, y: number, w: number, h: number];
+
+type Ground = { x: number; y: number };
+export type PanePoint = { house?: string; x: number; y: number; w: number };
+export type PaneInk = { tint: number; alpha: number };
+
+/** The lower panes hold the painted land. Leave their edges clear and place nearer lights lower and wider. */
+export function panePoints(at: Ground, face: Opening['face'], own: string, windows: readonly (Ground & { house: string })[], lamps: readonly Ground[], panes: readonly Pane[]): PanePoint[] {
+  if (face === 'up' || panes.length === 0) return [];
+  const side = face === 's' || face === 'n';
+  const candidates = [...windows.filter((p) => p.house !== own), ...lamps.map((p) => ({ ...p, house: undefined }))]
+    .map((p) => ({ house: p.house, across: side ? p.x - at.x : p.y - at.y, ahead: (side ? p.y - at.y : p.x - at.x) * (face === 's' || face === 'e' ? 1 : -1) }))
+    .filter((p) => p.ahead > 0)
+    .sort((a, b) => Math.hypot(a.across, a.ahead) - Math.hypot(b.across, b.ahead));
+  const chosen = candidates.filter((p, i) => candidates.findIndex((q) => q.house === p.house) === i).slice(0, 3);
+  const row = Math.max(...panes.map((p) => p[1]));
+  const columns = panes.filter(([, y, w, h]) => y === row && w >= 5 && h >= 9)
+    .flatMap((pane) => Array.from({ length: pane[2] - 4 }, (_, i) => ({ pane, x: pane[0] + 1 + i }))).sort((a, b) => a.x - b.x);
+  if (columns.length < chosen.length) return [];
+  const span = Math.max(1, ...chosen.map((p) => Math.abs(p.across)));
+  let previous = -1;
+  return chosen.map((p, depth) => ({ ...p, depth })).sort((a, b) => a.across - b.across).map((p, i) => {
+    const target = Math.round((0.5 + p.across / (2 * span)) * (columns.length - 1));
+    previous = Math.max(previous + 1, Math.min(target, columns.length - chosen.length + i));
+    const { x, pane: [, y, , h] } = columns[previous]!;
+    return { house: p.house, x, y: y + h - 4 - p.depth * 2, w: p.depth === 0 ? 2 : 1, depth: p.depth };
+  }).sort((a, b) => a.depth - b.depth);
+}
+
+export function paneInk(o: Outside, shade: Rgb | undefined, share: number, lamp: boolean): PaneInk {
+  const rgb = lamp ? STORM_LAMP.heart.map((v) => v / 255) : (o.gloom ?? 0) >= 0.4 ? STORM_PANE.glass[2].map((v) => v / 255) : channels(WINDOW.lit[1]);
+  return { tint: hex(rgb.map((v, c) => v * shadeBack(o, shade, c))), alpha: share * (1 - veilOf(o) / VEIL_MOST) };
+}
 
 /** Where streak `i` is at a time, written into `out`: it falls down its own pane from the top edge to the bottom one and is as long as the pane has room for, so nothing of it is outside the glass. */
 export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number; dx?: number }, lean = 0): void {

@@ -22,7 +22,7 @@ import { RoomAir } from '../room-air';
 import { HouseRoom, type RoomSheet, houseGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
-import { type Outside, windowLook } from '../room-window';
+import { type Outside, paneInk, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
 import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
@@ -208,6 +208,7 @@ export class RoomScene extends Phaser.Scene {
   private lastLight = '';
   /** what the valley had outside when the window was last set */
   private seen: Outside | undefined;
+  private seenPointShares: number[] = [];
   /** scene ms of the window's next look outside */
   private nextLook = 0;
 
@@ -521,7 +522,7 @@ export class RoomScene extends Phaser.Scene {
     if (!map || data?.format !== 1) return false;
     this.grid = { cols: map.cols, rows: map.rows, cell: CELL, door: map.door };
     this.body = new Walker(CELL * (ART_PX / T));
-    const room = new HouseRoom(this, data, Phaser.BlendModes.ADD);
+    const room = new HouseRoom(this, data, Phaser.BlendModes.ADD, this.world.roomPoints(map.outside.piece, data.window.panes));
     for (const k of houseBlocked(map)) this.solid.add(k);
     // what the character's content gives (room-home.ts) is offered by the house's own pieces
     const given = [...homeFaces(this.b, this.npcId).values()];
@@ -673,9 +674,14 @@ export class RoomScene extends Phaser.Scene {
       if (!this.seen || time >= this.nextLook) {
         this.nextLook = time + LOOK_MS;
         const now = this.world.outsideNow(s, this.npcId);
-        if (!same(now, this.seen)) {
+        if (this.seen?.minute !== now.minute) this.world.lightHomes(false);
+        const room = this.house.room;
+        const shares = room.points.map((p) => this.world.roomPointShare(p.house, now.minute));
+        if (!same(now, this.seen) || shares.some((share, i) => share !== this.seenPointShares[i])) {
           this.seen = now;
-          this.house.room.window(windowLook(now, RICH.light ? this.house.shade : undefined));
+          this.seenPointShares = shares;
+          const shade = RICH.light ? this.house.shade : undefined;
+          room.window(windowLook(now, shade), room.points.map((p, i) => paneInk(now, shade, shares[i]!, p.house === undefined)));
         }
       }
       this.house.room.step(time, lit, RICH.motion);

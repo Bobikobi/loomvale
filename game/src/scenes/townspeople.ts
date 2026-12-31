@@ -86,6 +86,7 @@ export class Townspeople {
   /** the characters with a house, the game minute and the tick they were last looked at, and the door one of them walks through now */
   homes: Homebody[] = [];
   homesMinute = -1;
+  private lampsMinute = -1;
   homesTick: number | undefined;
   homeDoor: readonly [number, number] | undefined;
   spokenAt = new Map<string, number>();
@@ -317,6 +318,9 @@ export class Townspeople {
   lightHomes(atOnce = true): void {
     const s = this.world.session;
     if (!s?.started) return;
+    const minute = minuteOfDay(this.world.b, s.tick);
+    if (!atOnce && this.lampsMinute === minute) return;
+    this.lampsMinute = minute;
     for (const h of this.homes) app.painted?.lightHome(h.door, homeLamp(this.world.b, s.state, h.id, s.tick, h.inside, h.cameIn), atOnce);
   }
 
