@@ -433,6 +433,8 @@ interface Fire extends LoopFlame {
   stageRise: FireRise;
 }
 
+/** works done on the ground at the player's feet: the body bends to them (`busyPose`) */
+const AT_THE_GROUND: ReadonlySet<string> = new Set(['kindle', 'light', 'feed', 'build', 'restore']);
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
@@ -6345,6 +6347,7 @@ export class WorldScene extends Phaser.Scene {
 
   private startBusy(verb: string, ms: number, tick: number, what?: string): void {
     this.busyFrom = tick;
+    this.busyVerb = verb;
     this.stepAway.begin(verb, app.controls.vector());
     // Lifting, setting down and throwing have their own motions.
     this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
@@ -6371,6 +6374,19 @@ export class WorldScene extends Phaser.Scene {
     this.faceFrame();
   }
 
+  private busyVerb = '';
+
+  /**
+   * The body at a work that has no move of its own. On the painted land it keeps the look it stands in, and bends to what is on the ground (a fire, a thing built);
+   * the walk sheet's two frames are the retired figure's, so the player turned into another person for as long as the work took.
+   */
+  private busyPose(s: GameSession, frame: number): void {
+    if (!app.painted || !this.restStand(s)) return this.faceFrame(frame);
+    if (this.figure.active) return;
+    if (RICH.motion && AT_THE_GROUND.has(this.busyVerb) && this.playClip('pickup')) return;
+    this.faceFrame();
+  }
+
   private drawBusy(s: GameSession): void {
     this.bar.clear();
     if (this.auto) return;
@@ -6390,11 +6406,11 @@ export class WorldScene extends Phaser.Scene {
     this.bar.fillStyle(0x1b1a2e, 1).fillRect(x, y, 18, 4);
     this.bar.fillStyle(0xf8de62, 1).fillRect(x + 1, y + 1, Math.round(16 * k), 2);
     if (this.busyBlows === undefined) {
-      this.faceFrame(Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
+      this.busyPose(s, Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
     } else {
       const beat = beatAt(elapsed, this.busyMs);
       const blows = blowsDue(beat);
-      this.faceFrame(beat.down ? 2 : 0);
+      this.busyPose(s, beat.down ? 2 : 0);
       if (blows > this.busyBlows) {
         this.busyBlows = blows;
         sound.sfx(this.hammer);
