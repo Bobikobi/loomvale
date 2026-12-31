@@ -222,7 +222,6 @@
     "painted/oak": { "moves": "silent: until the owner wants wind or river back" },
     "painted/pillar": { "silent": "a wooden lamp post standing still" },
     "painted/pine": { "moves": "silent: until the owner wants wind or river back" },
-    "painted/plant": { "moves": "silent: flowers and ground held still beside the oak" },
     "painted/planter": { "silent": "a box of earth standing still" },
     "painted/rock": { "silent": "stone lies still" },
     "painted/ruin": { "silent": "old stone standing still" },
