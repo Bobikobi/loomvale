@@ -88,7 +88,7 @@ export interface AirNow {
 /** a firefly is dark for most of its life, so this many live for each one the eye is meant to see */
 const FLY_LIVES = 35 / 8;
 /** tries at a birth in the time of one of ambient.ts's: a life is about 17 s and about half the places tried are covered or are no habitat, so fewer tries never fill the night */
-const FLY_BIRTHS = 2;
+const FLY_BIRTHS = 4;
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
 const smokeSeed = Math.floor(Math.random() * 2 ** 32);
