@@ -15,6 +15,7 @@ const smooth = (lo: number, hi: number, x: number) => {
   const t = clamp((x - lo) / (hi - lo));
   return t * t * (3 - 2 * t);
 };
+const lobe = (x: number, width: number) => 1 - smooth(0, width, Math.abs(x));
 const wrap = (n: number, size: number) => n & (size - 1);
 
 function sample(data: Uint8Array, width: number, height: number, u: number, v: number, stride = 1, channel = 0) {
@@ -34,8 +35,9 @@ export function smokePicture(view = PICTURE, cell = 1) {
 
 type SmokeNode = FireSmoke['nodes'][number];
 
-/** CPU rasterization of the same indexed triangles and bilinear folds as WebGL. */
-export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke, dark = smoke.air.dark) {
+/** CPU rasterization of the same indexed triangles and edge samples as WebGL. */
+export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke, dark = smoke.air.dark,
+  section?: (at: number, age: number, across: number, width: number) => void) {
   const { width, height, x, y, cell, alpha, luma } = picture;
   alpha.fill(0);
   luma.fill(GROUND);
@@ -68,27 +70,32 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const e = (tx * fy - ty * fx) / determinant, f = (ex * ty - ey * tx) / determinant;
         if (e < 0 || f < 0 || e + f > 1 || (second && f === 0)) continue;
         const t = second ? e + f : f, u = second ? 1 - 2 * e : -1 + 2 * e;
-        const edge = smooth(0, 0.36, 1 - Math.abs(u));
         const age = mix(a.age, b.age, t), q = age / SMOKE_AGE;
         const shear = mix(a.ny, b.ny, t), ink = mix(a.ink, b.ink, t), feed = mix(a.feed, b.feed, t);
         const v = mix(a.distance, b.distance, t) / 26 - 0.52 * time / 3.15;
-        const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.10 * u * shear, 2) - 0.5;
-        const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v + 0.10 * u * shear, 2, 1) - 0.5;
-        const open = mix(0.44, 1, smooth(0, 0.64, q));
-        const w = u + open * 1.72 * shiftX, skew = u * shear * open;
-        const big = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.50 + 0.45 * w, v + 0.11 * open * shiftY + 0.082 * skew);
-        const small = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.52 - 0.66 * w, v * 1.63 + 0.39 - 0.13 * open * shiftX - 0.10 * skew);
-        const cut = 0.30 + 0.20 * smooth(0.27, 0.90, q);
-        const broad = smooth(cut, cut + 0.23, big) * smooth(0, 0.60, 1 - Math.abs(w + 0.11));
-        const fine = smooth(cut + 0.015, cut + 0.21, small) * smooth(0, 0.64, 1 - Math.abs(u - 0.23 + 0.92 * shiftY));
-        const taper = 1 - smooth(0.37, 0.99, q + 0.13 * (1 - big) * smooth(0.3, 0.8, q));
-        const entry = mix(0.63, 1, smooth(0, 0.12, age));
-        const ribs = 0.15 * (1 - smooth(0.15, 0.50, q)) + 0.69 * broad + 0.54 * fine;
-        const root = 1 - smooth(0.08, 0.48, age);
-        const density = 1.98 * ink * (1 + 0.70 * rain * root);
+        const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2) - 0.5;
+        const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2, 1) - 0.5;
+        const grain = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.5 + 0.47 * u, v + 0.07 * shiftY) - 0.5;
+        const side = 1 - Math.abs(u);
+        const edge = smooth(0, 0.47, side + 0.06 * shiftX + 0.10 * grain) * smooth(0, 0.16, side);
+        const root = 1 - smooth(0.06, mix(0.38, 0.54, rain), age);
+        const open = smooth(0.46, 0.90, q);
+        const phase = 6.2831853 * (0.57 * age - time / 3.15);
+        const roll = Math.sin(phase + 0.4 * shear);
+        const swell = Math.sin(phase + 1.5 + 0.55 * roll);
+        const eddy = Math.sin(2 * phase + 0.8);
+        const left = mix(-0.10 + 0.24 * swell, -0.43 + 0.11 * swell, open) * (1 - root);
+        const right = mix(0.21 + 0.15 * eddy, 0.44 + 0.07 * eddy, open);
+        const leftEnd = 1 - smooth(0.58, 0.80 + 0.03 * swell, q);
+        const rightEnd = 1 - smooth(0.64, 0.89 + 0.01 * eddy, q);
+        const broad = lobe(u - left, mix(0.85 + 0.12 * roll, 0.56, open)) * (0.94 + 0.40 * roll) * leftEnd;
+        const wisp = lobe(u - right, mix(0.76 + 0.08 * swell, 0.52, open)) * (0.68 + 0.31 * swell) * rightEnd;
+        const join = (0.45 + 2.40 * rain) * root + 0.24 * (1 - root) * (1 - smooth(0.45, 0.76, q));
+        const density = ink * edge * (broad + wisp * (1 - 0.62 * root)
+          + join * lobe(u, 0.77));
         const opacity = mix(0.291 + 0.009 * feed, 0.18, rain)
-          * -Math.expm1(-density * edge * ribs * taper * entry) * mix(a.cover, b.cover, t);
-        const grey = 168 - 17 * dark + 53 * (big - 0.5) + 22 * (small - 0.5) - 12 * feed + 78 * smoke.pigment;
+          * -Math.expm1(-density) * mix(a.cover, b.cover, t);
+        const grey = 168 - 17 * dark + 8 * roll - 12 * feed + 78 * smoke.pigment;
         const foot = 1 - smooth(0.04, 0.31, age);
         const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
         const green = clamp(grey + 5 * foot * smoke.glow - 2 * (1 - foot), 255);
@@ -96,6 +103,7 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const at = py * width + px;
         alpha[at] = mix(alpha[at]!, 1, opacity);
         luma[at] = mix(luma[at]!, 0.2126 * red + 0.7152 * green + 0.0722 * blue, opacity);
+        section?.(at, q, u, 2 * mix(a.width, b.width, t) * scale);
       }
     }
   }

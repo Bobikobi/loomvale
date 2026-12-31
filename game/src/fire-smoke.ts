@@ -81,15 +81,17 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
   src[Y] = mix(src[Y]!, s.y, follow);
   s.rootX = src[X]!;
   s.rootY = src[Y]!;
+  const rain = s.wet = mix(s.wet, clamp(s.rain), windFollow);
   if (live && s.tipRise !== undefined) {
     const tip = s.y - s.tipRise;
     // The moving flame can outrun the ease. Keep the joint within its
-    // upper third while the older sections retain the smoothed path.
-    s.rootX = bound(s.rootX, s.x - 0.31, s.x + 0.31);
-    s.rootY = bound(s.rootY, tip + s.seenTall * 0.12, tip + s.seenTall / 3);
+    // upper third, closer to the tip when rain slows the first rise.
+    const wetJoint = smooth((rain - 0.55) / 0.37);
+    s.rootX = mix(bound(s.rootX, s.x - 0.31, s.x + 0.31), s.x, wetJoint);
+    s.rootY = bound(s.rootY, tip + s.seenTall * mix(0.12, 0.035, wetJoint),
+      tip + s.seenTall * mix(1 / 3, 0.075, wetJoint));
   }
   s.glow = mix(s.glow, s.heat, follow);
-  const rain = s.wet = mix(s.wet, clamp(s.rain), windFollow);
   const mist = s.mist = mix(s.mist, clamp(a.mist + 0.65 * a.haze), windFollow);
   const feed = live ? Math.max(s.flare, 0.73 * smooth(s.sinceFeed / 240) * (1 - smooth((s.sinceFeed - 540) / 1100))) : 0;
   src[FEED] = feed;
@@ -157,9 +159,10 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
   s.nodeCount = ages.length;
   const spread = 0.10 + 0.06 * clamp((s.pace - 0.39) / 1.08);
   const ember = 0.36 + 0.64 * s.cooling;
+  const attachmentAge = mix(0.20, 0.46, smooth((s.wet - 0.55) / 0.37));
   let lastRise = 0, heading = 0;
   for (let i = 0; i < ages.length; i++) {
-    const elapsed = ages[i]!;
+    const elapsed = ages[i]!, q = elapsed / SMOKE_AGE;
     const node = s.nodes[i]!;
     const born = time - elapsed * 1000;
     const frame = Math.floor(born / HISTORY_STEP);
@@ -170,12 +173,12 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     const wind = aged(s, frame, fraction, ALOFT);
     const speed = 80 * tall ** 1.06 * s.pace
       * (1 - 0.38 * smooth(Math.abs(wind))) * (1 + 0.12 * feed) * (1 - 0.58 * wet) * ember;
-    const rise = riseAt(speed, elapsed);
-    const delayed = 470 * (elapsed / SMOKE_AGE) ** 2;
+    const rise = riseAt(speed, elapsed * (1 - 0.055 * smooth((q - 0.40) / 0.60)));
+    const delayed = 470 * q ** 2;
     const rootX = aged(s, frame, fraction, X);
     const rootY = aged(s, frame, fraction, Y);
     const foot = 8 * aged(s, frame, fraction, GIRTH) * (1 + 0.36 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
-    const width = (foot + spread * rise) / ART;
+    const width = (foot + spread * rise * mix(0.80, 1.38, smooth((q - 0.24) / 0.60))) / ART;
     const ink = (foot / (width * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
     if (i === 0) {
       node.x = s.rootX;
@@ -193,7 +196,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
       const eddy = wave * (3.0 * Math.sin(2.4 * beat + 1.6 * elapsed) + 1.35 * Math.sin(4.4 * beat - 1.1 * elapsed));
       const wantX = rootX + (126 * elapsed * travel * (1 - 0.82 * wet) + eddy) / ART;
       const last = s.nodes[i - 1]!;
-      const attachment = 1 - smooth(elapsed / 0.20);
+      const attachment = 1 - smooth(elapsed / attachmentAge);
       const dx = (s.rootX - s.source[X]!) * attachment;
       const dy = (s.rootY - s.source[Y]!) * attachment;
       node.y = Math.min(rootY + dy - rise / ART, last.y - 0.65 * Math.max(0.1, rise - lastRise) / ART);
