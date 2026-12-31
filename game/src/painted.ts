@@ -925,6 +925,7 @@ export class PaintedMount {
   readonly windWork = { frames: 0, listed: 0, near: 0, clumps: 0 };
   /** Main camera's latest render counts, for the rigs. */
   readonly offviewWork = { full: 0, walked: 0, submitted: 0, rebuilt: 0 };
+  private offview?: ReturnType<typeof installPaintedOffview>;
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -1820,7 +1821,7 @@ export class PaintedMount {
     const w = this.world;
     // The foot-row measuring lever also owns the main camera's bit for pieces.
     const rowsHeld = this.hold.has(ROWS_LEVER);
-    const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
+    const cull = this.offview = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     this.wet = undefined;
     this.wetTargets = undefined;
@@ -1891,7 +1892,7 @@ export class PaintedMount {
     }
     if (this.woodsLoad) {
       this.woods = new PaintedWoods(this.woodsLoad, ART);
-      this.woods.build(w, x, y);
+      this.woods.build(w, x, y, (sprite) => cull.addDraw(sprite));
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id)) {
@@ -4532,7 +4533,7 @@ export class PaintedMount {
    * so the figure, the town's people and the kit's props stood outside them: their drawn colours by day, and at night not darkened by the night's light as the ground is,
    * then lifted by the pool as if they were (the elder at 22:00 x2.3 the ground before any lamp; the owner's eye on Maru by the lamp, 20.12).
    */
-  afterCasters(): void {
+  afterCasters(props: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = []): void {
     const cast = this.world.cast;
     if (cast) {
       cast.flat = this.hold.has('flatcast');
@@ -4550,7 +4551,19 @@ export class PaintedMount {
     }
     this.world.player.setLighting(true);
     if (this.baseMode) this.lightKit();
+    if (this.offview) {
+      for (const prop of props) this.offview.addDraw(prop);
+      for (const [id, node] of this.world.nodes ?? []) {
+        if (this.bundle.instances[id]?.kind === 'resource') this.trackNodeDraw(node);
+      }
+    }
     this.applyLight(true);
+  }
+
+  trackNodeDraw(node: Phaser.GameObjects.Sprite): void {
+    // A work blow can translate the trunk two pixels and turn it three degrees.
+    const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
+    this.offview?.addDraw(node, swing);
   }
 
   /**
@@ -5322,7 +5335,7 @@ export class PaintedMount {
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
-      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, this.shineData());
+      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, this.shineData(), (img) => this.offview?.addDraw(img));
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
       this.shine.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
@@ -5342,7 +5355,7 @@ export class PaintedMount {
   private stepWindows(): void {
     if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
-      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn(), (img) => this.offview?.addDraw(img));
       this.windows.addHeads(this.scene.objects.flatMap((o, i) => (this.litGlass(i) ?? []).map((e) => ({ obj: i, w: o.w, h: o.h, box: e.box, at: e.at }))), this.sprites);
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }

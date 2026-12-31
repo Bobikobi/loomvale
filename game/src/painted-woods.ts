@@ -178,7 +178,7 @@ export class PaintedWoods {
   }
 
   /** The trees and their shade, once the scene exists. (x, y) is the land's origin in world px. */
-  build(world: Host, x: number, y: number): void {
+  build(world: Host, x: number, y: number, trackDraw?: (sprite: Phaser.GameObjects.Sprite) => void): void {
     this.world = world;
     const { data, sheet } = this.load;
     const tex = world.textures.addCanvas(WOODS_KEY, sheet);
@@ -194,6 +194,7 @@ export class PaintedWoods {
       s.name = 'age' in t ? 'woods-tree' : 'woods-stone';
       world.noCast.add(s);
       this.sprites.push(s);
+      trackDraw?.(s);
       this.feetOf.push(t);
       const px = sheet.getContext('2d')!.getImageData(t.sx, t.sy, t.w, t.h).data;
       const a = new Uint8Array(t.w * t.h);
