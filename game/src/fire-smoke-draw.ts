@@ -34,7 +34,8 @@ class SmokeDevice {
         { name: 'inPosition', size: 2, type: gl.FLOAT, normalized: false },
         { name: 'inPlume', size: 4, type: gl.FLOAT, normalized: false },
         { name: 'inAir', size: 2, type: gl.FLOAT, normalized: false },
-      ],
+        // The declarations name one attribute here; the wrapper reads a list and fills in the offsets.
+      ] as unknown as Layout['layout']['layout'],
     });
     const indices = Uint16Array.from({ length: VERTICES }, (_, i) => i);
     const index = renderer.createIndexBuffer(indices.buffer, gl.STATIC_DRAW);
