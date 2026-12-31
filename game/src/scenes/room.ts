@@ -140,6 +140,7 @@ const same = (a: Outside, b: Outside | undefined): boolean => !!b && (Object.key
 export interface RoomData {
   npc: string;
   world: WorldScene;
+  inwardGust?: number;
   /** called once the player has walked out of the door */
   onLeave: () => void;
   /** a home's cellar, not its house room (the stairs restart the scene with this set) */
@@ -155,6 +156,7 @@ export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
   private world!: WorldScene;
   private npcId = '';
+  private inwardGust = 0;
   /** the room is a character's home (no keeper, no counter): its door says "house" */
   private home = false;
   /** the room is the cellar under a home: a bed, and the stairs up where the door is */
@@ -231,6 +233,7 @@ export class RoomScene extends Phaser.Scene {
     this.b = app.bundle;
     this.world = data.world;
     this.npcId = data.npc;
+    this.inwardGust = data.inwardGust ?? 0;
     this.onLeave = data.onLeave;
     this.leaving = false;
     this.sleeping = false;
@@ -544,6 +547,7 @@ export class RoomScene extends Phaser.Scene {
       this.strike?.setDisplaySize(box.w, box.h);
       // where the glows could not be made the night has no light to hang a haze in
       if (this.burns) this.air = RoomAir.make(this, data, key!, houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
+      if (data.id === 'pell-shop' && this.inwardGust > 0) this.air?.doorDraught(this.time.now, this.inwardGust);
     }
     return true;
   }
@@ -862,8 +866,10 @@ export class RoomScene extends Phaser.Scene {
       this.clipFrame();
       return;
     }
+    const fromX = this.player.x;
     this.drawBody();
     if (!this.body.moving) return this.faceFrame();
+    if (RICH.motion && this.gait === 'walk') this.house?.room.passCandle(this.time.now, fromX, this.player.x, this.player.y - this.tall / 2);
     // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
     const sheet = this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key);
     const info = this.b.sprites[sheet];

@@ -5,11 +5,12 @@
  */
 import Phaser from 'phaser';
 import { type CreatureSprites, creatureClipFor, creatureFrame } from '../clips';
-import { FISH_REEL_MS, type FishPhase, type FishScare, type Pt, type Silhouette, fishPose, floatAt, linePoints, sagAt, silhouettes } from '../fishing';
+import { FISH_REEL_MS, type FishPhase, type FishScare, type Pt, type Silhouette, fishPose, floatAt, linePoints, restartFishScare, sagAt, silhouettes } from '../fishing';
 import { kitSprite, retex } from '../kitart';
 
 /** The creature that swims under a spot (its sheets are the kit's, seen from above). */
 const FISH = 'core/trout';
+const SCHOOL_SIZE = 2;
 
 export interface FishingColours {
   ink: number;
@@ -59,14 +60,14 @@ export class FishingView {
     return this.cast !== null;
   }
 
-  /** A school that's already moving away finishes its swim without a break in the path. */
+  /** A fresh splash takes over from the school's current positions. */
   startle(id: string, scare: FishScare): void {
     const scared = this.scared ??= new Map();
     const active = scared.get(id);
-    if (active && scare.at < active.until) return;
-    scared.set(id, scare);
-    this.scene.time.delayedCall(scare.until - scare.at, () => {
-      if (scared.get(id) !== scare) return;
+    const next = active && scare.at < active.until ? restartFishScare(scare, active, SCHOOL_SIZE) : scare;
+    scared.set(id, next);
+    this.scene.time.delayedCall(next.until - next.at, () => {
+      if (scared.get(id) !== next) return;
       scared.delete(id);
       if (scared.size === 0) this.scared = undefined;
     });
@@ -95,7 +96,7 @@ export class FishingView {
     let used = 0;
     spots.forEach((spot, n) => {
       const hooked = live && spot.id === live.node && live.phase === 'reel' ? float : undefined;
-      for (const f of silhouettes(now, spot.at, 2, n + spot.id.length, hooked, this.scared?.get(spot.id))) this.swim(used++, f, now);
+      for (const f of silhouettes(now, spot.at, SCHOOL_SIZE, n + spot.id.length, hooked, this.scared?.get(spot.id))) this.swim(used++, f, now);
     });
     for (let i = used; i < this.fish.length; i += 1) this.fish[i]!.setVisible(false);
 

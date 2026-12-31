@@ -83,6 +83,20 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
 
 export type WildVerb = CreatureClipInfo['verb'];
 
+/** Positive wind moves right, so a left-facing bird meets it head-on. */
+export function roofCrowCrouch(current: number, facing: number, windX: number, dt: number): number {
+  const target = Math.min(1, Math.max(0, (-windX * facing - 0.55) / 0.7));
+  if (current === target) return current;
+  const next = current + (target - current) * (1 - Math.exp(-Math.max(0, dt) / 95));
+  return next < 0.01 ? 0 : next;
+}
+
+export type DrinkPoint = { x: number; y: number; toward: number };
+
+export function roeLastDrop(point: DrinkPoint | undefined, verb: WildVerb, quietEnd: boolean, motion: boolean): DrinkPoint | undefined {
+  if (point && motion && verb !== 'drink' && quietEnd) return point;
+}
+
 /** First idle frame, from the crown to the standing ground row, in sheet pixels. */
 export const BIRD_HEIGHT = {
   'core/sparrow': { front: 21, back: 25, left: 20 },

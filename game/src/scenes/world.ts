@@ -1023,6 +1023,20 @@ export class WorldScene extends Phaser.Scene {
   private hopBusy = -1;
   /** the speed that jump left with, art px a ms; 0 from standing */
   private hopSpeed = 0;
+  private readonly leg = { x: 0, y: 0, dx: 0, dy: 0 };
+
+  walkingLeg(): typeof this.leg | undefined {
+    if (!this.body.moving || !this.player.visible || (this.gaitNow !== 'walk' && this.gaitNow !== 'slow_walk')) return;
+    const speed = Math.hypot(this.paceX, this.paceY);
+    if (!speed) return;
+    const leg = this.leg;
+    leg.x = this.player.x;
+    leg.y = this.player.y - 10 / (ART_PX / T);
+    leg.dx = this.paceX / speed;
+    leg.dy = this.paceY / speed;
+    return leg;
+  }
+
   /** how fast her body went over the ground in the last walked frame, art px a ms on each axis: a jump keeps it */
   private paceX = 0;
   private paceY = 0;
@@ -1185,11 +1199,11 @@ export class WorldScene extends Phaser.Scene {
     const roofs = app.painted?.baseMode ? roofTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
-      app.painted && RICH.motion ? (x, y, toward) => {
+      app.painted && RICH.motion ? (x, y, toward, last) => {
         const at = app.painted!.drinkSpot(x, y, toward);
-        if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
+        if (at) this.effects.ring(at.x, at.y, this.time.now, last ? 'drinkLast' : 'drink');
       } : undefined,
-      crowns, roofs);
+      crowns, roofs, app.painted && RICH.motion ? this.sparkWind : undefined);
     this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)),
       (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
     yield;
@@ -8746,7 +8760,7 @@ export class WorldScene extends Phaser.Scene {
   private splashAt(tile: Tile): void {
     const now = this.time.now;
     const splash = { x: (tile[0] + 0.5) * T, y: (tile[1] + 0.6) * T };
-    this.effects.ring(splash.x, splash.y, now);
+    this.effects.ring(splash.x, splash.y, now, 'stone');
     if (this.session) sound.stoneSplash({ x: tile[0], y: tile[1] }, this.session.tick);
     if (!this.fishing) return;
     for (const id of this.fishingSpotIds()) {
@@ -8825,11 +8839,13 @@ export class WorldScene extends Phaser.Scene {
     const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
     const opening = at ? app.painted?.doors?.opening([at[0], at[1]]) : undefined;
+    const inwardGust = RICH.motion && at && app.painted
+      ? -app.painted.windAtWorld((at[0] + 0.5) * T, (at[1] + 0.8) * T, this.localWind).y : 0;
     const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
       this.labels.style.visibility = 'hidden';
-      this.scene.launch(ROOM, { npc: npcId, world: this, onLeave: () => this.outside() });
+      this.scene.launch(ROOM, { npc: npcId, world: this, inwardGust, onLeave: () => this.outside() });
       this.room = this.scene.get(ROOM) as RoomScene;
     };
     // the room's native sheets (room.ts queueRoomSheets) come in while the valley fades, so the room is built whole and no blank screen waits on the loader

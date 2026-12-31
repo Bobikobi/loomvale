@@ -316,6 +316,7 @@ export interface AirPiece {
   windX?: number;
   windY?: number;
   windAt?: number;
+  ringDrift?: boolean;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -456,10 +457,11 @@ export class AirFlight {
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
-  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0): void {
+  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0, prepare?: (piece: AirPiece) => void): void {
     for (let i = 0; i < n; i++) {
       this.sweep(now);
-      this.put(this.free_, now + i * gap, spot());
+      const piece = this.put(this.free_, now + i * gap, spot());
+      prepare?.(piece);
     }
   }
 
@@ -488,8 +490,9 @@ export class AirFlight {
     this.alive_ = alive;
   }
 
-  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
+  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): AirPiece {
     const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
     this.slots[free < 0 ? this.slots.length : free] = piece;
+    return piece;
   }
 }

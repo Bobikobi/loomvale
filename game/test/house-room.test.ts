@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
-import { HouseRoom, type RoomSheet, houseGlows, houseLights, pictureBox } from '../src/house-room';
+import { candleBow, HouseRoom, type RoomSheet, houseGlows, houseLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseBlocked, houseStairsTop } from '../src/room-house';
 import { SHADE_DEPTH, SHADE_FAR, glowUnder, shadeUnder } from '../src/room-shade';
 import { MOTES, type WindowLook } from '../src/room-window';
@@ -146,4 +146,12 @@ describe('the shaft of sun in a room', () => {
     expect(of('mote').map((m) => [m.x, m.y])).toEqual(at);
     expect(of('mote').some((m) => m.alpha > 0.2)).toBe(true);
   });
+});
+
+test('the low-wall flame bows from its foot and settles after a pass', () => {
+  expect(candleBow(0, 1, 0.15)).toBeCloseTo(0.15);
+  expect(candleBow(120, 1, 0)).toBeCloseTo(Math.PI / 6);
+  expect(candleBow(120, -1, 0)).toBeCloseTo(-Math.PI / 6);
+  expect(candleBow(300, 1, 0)).toBeGreaterThan(0);
+  expect(candleBow(480, 1, 0)).toBe(0);
 });

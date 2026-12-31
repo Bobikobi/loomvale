@@ -263,7 +263,7 @@ export class EffectLayer {
 
   /** The rings of `ring.ts` spreading on water from a spot (world units), drawn on the pixel grid, stepped by `update`. */
   ring(x: number, y: number, now: number, kind: WaterRing = 'splash'): void {
-    if (this.ringer) return this.ringer(kind, x, y, kind === 'splash' ? 2 : 1);
+    if (this.ringer) return this.ringer(kind, x, y, kind === 'splash' || kind === 'stone' ? 2 : 1);
     const g = this.scene.add.graphics().setPosition(x, y).setDepth(this.depths.water);
     const r = { g, born: now };
     this.rings.add(r);

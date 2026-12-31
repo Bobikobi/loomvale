@@ -15,8 +15,9 @@ import { T } from '../config';
 import { offTheGround } from '../idle-air';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
+import { windSample, type WindAt } from '../wind-field';
 import type { Crown } from '../painted-wild';
-import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildRoofPlacement, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
+import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildRoofPlacement, wildSheet, wildRuns, wildSplitSheets, wildTurnDir, roeLastDrop, roofCrowCrouch, type DrinkPoint } from '../wild-view';
 import { atDevice, CARDS, type Chaser, chase, leanOn, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
@@ -26,6 +27,9 @@ interface Drawn {
   start: number;
   key?: string;
   stride?: Stride;
+  drinkPoint?: DrinkPoint;
+  crowAt?: number;
+  crouch?: number;
   flight?: WildFlight;
   turn?: WildTurn;
   ease?: WildEased & { t: number };
@@ -64,6 +68,9 @@ export interface ShownAnimal {
 
 export class WildLife {
   private world: WildWorld;
+  private readonly localWind = windSample();
+  private readonly peckLeft: ReturnType<typeof creatureClipFor>;
+  private readonly peckRight: ReturnType<typeof creatureClipFor>;
   private readonly drawn = new Map<number, Drawn>();
   /** the dry tiles the world holds now, by reference: the land gives the same list until its water is read */
   private dryNow?: readonly number[];
@@ -88,13 +95,17 @@ export class WildLife {
     /** the water tiles a swimmer never enters (painted-wild.ts dryTiles), when the land is a painted one: asked each update, since the land's water is read after its first light */
     private readonly dry?: () => readonly number[],
     /** a muzzle comes down to drink at this world point, heading left (-1) or right (+1): a painted land lays a ring there when it is at the water */
-    private readonly drinks?: (x: number, y: number, toward: number) => void,
+    private readonly drinks?: (x: number, y: number, toward: number, last?: boolean) => void,
     /** the trees an animal shelters at from the rain, by their tile (painted-wild.ts crownTiles), when the land is a painted one */
     private readonly crowns?: ReadonlyMap<number, Crown>,
     /** the places on the land's roofs a bird sits at, by their tile (painted-wild.ts roofTiles) */
     private readonly roofs?: ReadonlyMap<number, Crown>,
+    private readonly wind?: WindAt,
   ) {
     this.world = this.fresh();
+    const sprites = b.sprites as CreatureSprites;
+    this.peckLeft = wind && creatureClipFor(sprites, 'core/crow', 'graze', 'left');
+    this.peckRight = wind && creatureClipFor(sprites, 'core/crow', 'graze', 'right');
   }
 
   private fresh(): WildWorld {
@@ -217,6 +228,9 @@ export class WildLife {
 
   private hide(d: Drawn): void {
     d.spr.setVisible(false);
+    d.drinkPoint = undefined;
+    if (d.crouch) d.spr.scaleY = baseOf(d.spr);
+    d.crowAt = d.crouch = undefined;
     d.flight = d.ease = d.turn = d.crown = d.roof = d.lean = undefined;
     this.setFlightGround(d);
   }
@@ -333,9 +347,31 @@ export class WildLife {
     const flight = run && this.scene.textures.exists(run.key) ? run : undefined;
     d.dir = flight && flightDir ? flightDir : walkDir;
     const walkTiles = THINK_MS / this.b.params.walk_step_ms;
-    const { verb, found, dip } = wildSheet(sprites, kind, pose.pose, c.state, d.dir, wildRuns(pose.tiles, this.b.params.walk_step_ms), flight);
+    const sheet = wildSheet(sprites, kind, pose.pose, c.state, d.dir, wildRuns(pose.tiles, this.b.params.walk_step_ms), flight);
+    const { verb, dip } = sheet;
+    let { found } = sheet;
     if (!flight && this.grounds.has(d.spr)) this.setFlightGround(d);
-    if (!found) return dip;
+    if (!found) {
+      d.drinkPoint = undefined;
+      return dip;
+    }
+    let crouchFrame: number | undefined;
+    const wasCrouching = d.crouch;
+    if (this.wind && kind === 'core/crow') {
+      const seat = !d.flight && !d.ease && c.roof && verb === 'idle' && pose.pose === 'idle' ? c.cover : undefined;
+      const roof = seat && this.roofs?.get(seat[1] * this.b.map.width + seat[0]);
+      const peck = d.dir === 'left' ? this.peckLeft : d.dir === 'right' ? this.peckRight : undefined;
+      if (roof && peck && this.scene.textures.exists(peck.key)) {
+        const wind = this.wind(roof.x * T, roof.y * T, this.localWind);
+        d.crouch = roofCrowCrouch(d.crouch ?? 0, peck.flip ? 1 : -1, wind.x, now - (d.crowAt ?? now));
+        d.crowAt = now;
+        if (d.crouch >= 0.18) {
+          found = peck;
+          // Hold the first low pose. The later frames repeat the peck.
+          crouchFrame = d.crouch >= 0.5 ? 1 : 0;
+        }
+      } else d.crouch = d.crowAt = undefined;
+    }
     const began = verb !== d.verb;
     if (began) {
       d.verb = verb;
@@ -356,7 +392,12 @@ export class WildLife {
     const step = verb === 'walk' ? PLANTED_STEP[kind] : undefined;
     d.stride = step ? strideOn(d.stride, [x, y], now, step, baseOf(d.spr)) : undefined;
     const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
-    d.spr.setFrame(frame).setFlipX(found.flip);
+    d.spr.setFrame(crouchFrame ?? frame).setFlipX(found.flip);
+    if (d.crouch || wasCrouching) {
+      // Match the height across the sheet change at the planted feet (20 px upright, 16 px low).
+      const height = crouchFrame === 1 ? 16 : 20;
+      d.spr.scaleY = d.crouch ? baseOf(d.spr) * (20 - 4 * d.crouch) / height : baseOf(d.spr);
+    }
     // the place is free at the screen's pixel (the owner, 15.12: free motion); the drawing stays on the art grid. A bird in flight, and settling from it, is placed unrounded
     const zoom = this.scene.cameras.main.zoom;
     const at4 = (v: number) => (flight || d.ease ? wildGridPx(v, true) : atDevice(v, zoom));
@@ -392,11 +433,19 @@ export class WildLife {
         this.setFlightGround(d, by.ground, by.lift);
       } else d.spr.setPosition(bodyX, at4(y + (dip ? 0.75 : 0)));
     }
-    if (began && verb === 'drink') {
-      const muzzle = found.view === 'left' ? DRINK_MUZZLE[kind] : undefined;
+    if (this.drinks && began) {
+      if (d.drinkPoint) {
+        const quietEnd = c.thunderUp === undefined && (c.state === 'IDLE' || (c.state === 'DRINK' && !!c.drink && !c.drink.water));
+        const drop = roeLastDrop(d.drinkPoint, verb, quietEnd, MOTION_ON.has(kind));
+        if (drop) this.drinks(drop.x, drop.y, drop.toward, true);
+        d.drinkPoint = undefined;
+      }
+      const muzzle = verb === 'drink' && found.view === 'left' ? DRINK_MUZZLE[kind] : undefined;
       if (muzzle) {
         const at = creaturePoint(x, y, found, muzzle, baseOf(d.spr));
-        this.drinks?.(at.x, at.y, found.flip ? 1 : -1);
+        const toward = found.flip ? 1 : -1;
+        this.drinks(at.x, at.y, toward);
+        if (kind === 'core/roe') d.drinkPoint = { ...at, toward };
       }
     }
     return dip;

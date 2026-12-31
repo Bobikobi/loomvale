@@ -32,6 +32,14 @@ export const COVER_DEPTH = 0.61;
 
 /** The haze's own step, ms: the flame's. */
 const STEP_MS = 75;
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+export function steamDraught(gain: number, age: number): number {
+  const rise = Math.max(0, Math.min(1, age / 225));
+  const life = Math.max(0, Math.min(1, (1800 - age) / 1575));
+  return 8 * gain * smooth(rise) * smooth(life);
+}
 /** The floor is seen from above at a slant: a length down the picture is this much of one across it. */
 const SLANT = 0.62;
 /** What a shadow leaves of the boards by the fire: its darkest colour, a warm near-black. */
@@ -178,6 +186,14 @@ interface Thrown { floor: Phaser.GameObjects.Container; shape: Phaser.GameObject
 export class RoomAir {
   private readonly haze: Phaser.GameObjects.Image[] = [];
   private readonly specks: { image: Phaser.GameObjects.Image; at: Spot; lit: number }[] = [];
+  private draughtUntil = 0;
+  private draughtStrength = 0;
+
+  doorDraught(time: number, inward: number): void {
+    this.draughtStrength = Math.max(0, Math.min(1, (inward - 0.5) / 0.75));
+    this.draughtUntil = this.draughtStrength > 0 ? time + 1800 : 0;
+  }
+
   private readonly steam: Phaser.GameObjects.Image[] = [];
   private readonly things: { it: Thrown; most: number }[] = [];
   private readonly covers: Phaser.GameObjects.Image[] = [];
@@ -300,11 +316,12 @@ export class RoomAir {
     if (!steaming || !this.potAt) return;
     const [x, y] = this.potAt;
     const steamLight = Math.max(night, DAY_STEAM);
+    const draught = now < this.draughtUntil ? steamDraught(this.draughtStrength, 1800 + now - this.draughtUntil) / this.d.px : 0;
     for (let i = 0; i < this.steam.length; i++) {
       puffAt(i, now, this.puff);
       const { t, a } = this.puff;
       const r = 1.8 + 1.7 * t;
-      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(steamLight * a * (this.d.pot?.steam ?? 1));
+      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2) + draught * t * t, y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(steamLight * a * (this.d.pot?.steam ?? 1));
     }
   }
 }

@@ -1,10 +1,24 @@
 import { describe, expect, test } from 'vitest';
-import { fishPose, fishScare, silhouettes } from '../src/fishing';
+import { fishPose, fishScare, restartFishScare, silhouettes } from '../src/fishing';
 
 /** The way each sheet's fish faces as drawn, in radians. */
 const DRAWN = { left: Math.PI, right: 0, up: -Math.PI / 2, down: Math.PI / 2 } as const;
 
 describe('the trout under a fishing spot', () => {
+  test('the inner trout rejoins before the outer trout', () => {
+    const spot = { x: 64, y: 64 };
+    const scare = fishScare(spot, { x: 0, y: 64 }, 64, 0)!;
+    const firstBack = 4100;
+    const orbit = silhouettes(firstBack, spot, 2, 3);
+    const returning = silhouettes(firstBack, spot, 2, 3, undefined, scare);
+    expect(returning[0]).toEqual(orbit[0]);
+    expect(returning[1]!.x).toBeGreaterThan(orbit[1]!.x);
+    const next = restartFishScare(fishScare(spot, { x: 96, y: 64 }, 64, firstBack)!, scare, 2);
+    const restarted = silhouettes(firstBack, spot, 2, 3, undefined, next);
+    expect(restarted[1]!.x).toBeCloseTo(returning[1]!.x);
+    expect(silhouettes(firstBack + 800, spot, 2, 3, undefined, next)[1]!.x).toBeLessThan(spot.x);
+  });
+
   test('the nearby fish swim away and smoothly rejoin their orbit', () => {
     const spot = { x: 16, y: 16 };
     const start = 1_000;

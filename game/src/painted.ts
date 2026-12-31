@@ -40,7 +40,7 @@ import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
 import { FootRows, ROWS_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
+import { dryTiles, stoneRingRoom, openWater, waterAtMuzzle } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
@@ -379,6 +379,7 @@ interface WorldShape extends Phaser.Scene {
   effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
+  walkingLeg?(): AirNow['leg'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
   readonly weatherHush?: number;
@@ -1835,7 +1836,7 @@ export class PaintedMount {
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
-      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n));
+      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n, kind === 'stone' && this.stoneRingRoom(x, y)));
     }
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
@@ -6052,6 +6053,12 @@ export class PaintedMount {
     return this.cloudShade?.depthAt(x, y) ?? 0;
   }
 
+  private stoneRingRoom(x: number, y: number): boolean {
+    if (!RICH.motion || !this.waterReach) return false;
+    const k = this.scene.cell / T;
+    return stoneRingRoom(this.waterReach, (x - this.x0 * T) * k, (y - this.y0 * T) * k, k / ART);
+  }
+
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
     return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
@@ -6091,6 +6098,7 @@ export class PaintedMount {
       fireDark: w.fireDark,
       sources,
       zones: RICH.motion ? w.airZones() : undefined,
+      leg: RICH.motion && !w.room ? w.walkingLeg?.() : undefined,
       wet,
       wind: this.windInWorld,
     });

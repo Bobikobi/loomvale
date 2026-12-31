@@ -10,8 +10,9 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
-const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
+const { butterflySide, butterflyBend, driftStoneRing, PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { BUTTERFLY, FLY, LEAF, SMOKE } = await import('../src/air-core');
+const { stoneRingRoom } = await import('../src/painted-wild');
 
 function fakeImage(key: string) {
   const img = {
@@ -279,4 +280,38 @@ describe('daylight air', () => {
     }
     expect(drawn).toEqual(new Set([LEAF.key, BUTTERFLY.key, SMOKE.key]));
   });
+});
+
+test('stone rings gain up to eight art pixels of downwind drift with age', () => {
+  const older = { x: 10, y: 20 };
+  const younger = { x: 10, y: 20 };
+  const wind = { x: 3, y: 4, strength: 5 };
+  const young = { born: 50, life: 100 };
+  driftStoneRing(older, { born: 0, life: 100 }, 100, wind);
+  driftStoneRing(younger, young, 100, wind);
+  expect(Math.hypot(older.x - 10, older.y - 20)).toBeCloseTo(2);
+  expect(older.x).toBeGreaterThan(younger.x);
+  expect(older.y).toBeGreaterThan(younger.y);
+  expect(younger.x).toBeGreaterThan(10);
+  const inCalm = { x: 10, y: 20 };
+  driftStoneRing(inCalm, young, 150, { x: 0, y: 0, strength: 0 });
+  expect(inCalm).toEqual(younger);
+  const lateOlder = { x: 0, y: 0 }, lateYounger = { x: 0, y: 0 };
+  driftStoneRing(lateOlder, { born: 0, life: 100, windAt: 75 }, 90, wind);
+  driftStoneRing(lateYounger, { born: 25, life: 100, windAt: 75 }, 90, wind);
+  expect(lateOlder.x).toBeGreaterThan(lateYounger.x);
+  const water = { alpha: [255, 255, 0, 255, 255, 0, 255, 255, 0], gw: 3, gh: 3, cell: 40 };
+  expect(stoneRingRoom(water, 40, 60, 1)).toBe(true);
+  expect(stoneRingRoom(water, 65, 60, 1)).toBe(false);
+});
+
+test('a walking leg bends one butterfly round its near side and releases it smoothly', () => {
+  const leg = { x: 10, y: 10, dx: 1, dy: 0 };
+  expect(butterflySide(leg, 11, 9)).toBe(-1);
+  expect(butterflySide(leg, 11, 11)).toBe(1);
+  expect(butterflySide(leg, 9, 9)).toBe(0);
+  expect(butterflySide(leg, 11, 16)).toBe(0);
+  expect(butterflyBend(0)).toBe(0);
+  expect(butterflyBend(250)).toBeCloseTo(3);
+  expect(butterflyBend(500)).toBe(0);
 });

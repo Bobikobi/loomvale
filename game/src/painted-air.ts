@@ -7,8 +7,8 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
-import { windSample, type WindAt } from './wind-field';
+import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, LEAF, newBodyNow, POP, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { windSample, type WindAt, type WindSample } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -62,7 +62,10 @@ export interface AirZone {
   pick: (rng: () => number) => readonly [number, number];
 }
 
+export type WalkingLeg = { x: number; y: number; dx: number; dy: number };
+
 export interface AirNow {
+  leg?: WalkingLeg;
   /** ms on the scene's clock */
   time: number;
   view: { x: number; y: number; width: number; height: number };
@@ -417,7 +420,58 @@ function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
+/** The expanded stone ring can travel at most eight art pixels from its splash. */
+export function driftStoneRing(at: { x: number; y: number }, piece: Pick<AirPiece, 'born' | 'life' | 'windAt' | 'windX' | 'windY'>, time: number, wind: WindSample): void {
+  const age = (time - piece.born) / piece.life;
+  const before = ((piece.windAt ?? piece.born) - piece.born) / piece.life;
+  // A gust that arrives between the rings still carries the older one farther.
+  const advance = age * age - before * before;
+  const reach = (8 / ART) * advance / Math.max(1, Math.hypot(wind.x, wind.y));
+  piece.windAt = time;
+  piece.windX = (piece.windX ?? 0) + wind.x * reach;
+  piece.windY = (piece.windY ?? 0) + wind.y * reach;
+  at.x += piece.windX;
+  at.y += piece.windY;
+}
+
+const markStoneRing = (piece: AirPiece): void => { piece.ringDrift = true; };
+
+/** The advancing knee can only cross a flight ahead of it. */
+export function butterflySide(leg: WalkingLeg, x: number, y: number): number {
+  const dx = x - leg.x, dy = y - leg.y;
+  if (dx * leg.dx + dy * leg.dy <= 0 || dx * dx + dy * dy > (12 / ART) ** 2) return 0;
+  return dx * leg.dy > dy * leg.dx ? -1 : 1;
+}
+
+export function butterflyBend(ms: number): number {
+  return ms >= 500 ? 0 : (12 / ART) * Math.sin(Math.PI * ms / 500) ** 2;
+}
+
 export class PaintedAir {
+  private leg?: WalkingLeg;
+  private dodging?: AirPiece;
+  private dodgeAt = -Infinity;
+  private dodgeX = 0;
+  private dodgeY = 0;
+
+  private bendButterfly(piece: AirPiece, time: number): void {
+    const now = this.bodyNow;
+    if (piece === this.dodging) {
+      if (time >= this.dodgeAt + 500) return;
+      const bend = butterflyBend(time - this.dodgeAt);
+      now.x += this.dodgeX * bend;
+      now.y += this.dodgeY * bend;
+      now.wide *= 1 - bend * ART / 24;
+    } else if (this.leg && time >= this.dodgeAt + 700) {
+      const side = butterflySide(this.leg, now.x, now.y);
+      if (!side) return;
+      this.dodging = piece;
+      this.dodgeAt = time;
+      this.dodgeX = -this.leg.dy * side;
+      this.dodgeY = this.leg.dx * side;
+    }
+  }
+
   private wind?: WindAt;
   private readonly windSample = windSample();
 
@@ -498,17 +552,18 @@ export class PaintedAir {
   }
 
   /** Lays `n` rings on the water at (x, y), one after the other (painted-bursts.ts `WATER_RINGS`). */
-  throwRings(kind: WaterRing, x: number, y: number, n: number): void {
+  throwRings(kind: WaterRing, x: number, y: number, n: number, open = false): void {
     const spec = WATER_RINGS[kind];
-    const id = `ring|${kind}`;
+    const id = `ring|${kind === 'stone' ? 'splash' : kind}`;
     let t = this.thrown.get(id);
     if (t?.kind !== 'medium') {
       bake(this.scene, spec);
       t = { live: false, kind: 'medium', of: { spec, flight: new AirFlight(spec, { every: 0, cap: 0 }, this.throwRng), imgs: [] } };
       this.thrown.set(id, t);
     }
+    if (kind === 'drinkLast' && t.live) return;
     t.live = true;
-    t.of.flight.burst(this.scene.time.now, n, () => [x, y, y], WATER_RING_GAP_MS);
+    t.of.flight.burst(this.scene.time.now, n, () => [x, y, y], WATER_RING_GAP_MS, open ? markStoneRing : undefined);
   }
 
   /** The thrown pieces of this frame; a pool with nothing in the air costs one test. */
@@ -548,7 +603,8 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind }: AirNow): void {
+  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind, leg }: AirNow): void {
+    this.leg = leg;
     this.wind = wind;
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
@@ -571,6 +627,7 @@ export class PaintedAir {
     this.bodyZones = zones;
     // what flies by day rests in the rain as fireflies do: none is born once it rains past half, and what is in the air fades with the rain
     flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
+    const bends = spec === BUTTERFLY && (this.leg || time < this.dodgeAt + 500);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = this.bodyNow;
@@ -580,6 +637,7 @@ export class PaintedAir {
         continue;
       }
       const local = this.carry(piece, now, time, spec === LEAF ? 9 : 4);
+      if (bends) this.bendButterfly(piece, time);
       const shelter = spec === BUTTERFLY ? Math.max(0, Math.min(1, (1.2 - local) / 0.4)) : 1;
       img ??= imgs[i] = this.scene.add.image(0, 0, spec.key, 0);
       img
@@ -655,11 +713,14 @@ export class PaintedAir {
     const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
-      const now = piece && pieceAt(piece, spec, time);
+      const now = this.bitNow;
       let img = imgs[i];
-      if (!now || (falls && now.y > piece.ground)) {
+      if (!piece || !pieceInto(now, piece, spec, time) || (falls && now.y > piece.ground)) {
         img?.setVisible(false);
         continue;
+      }
+      if (piece.ringDrift && this.wind) {
+        driftStoneRing(now, piece, time, this.wind(piece.x, piece.y, this.windSample));
       }
       if (spec === EMBER || spec === CAMP_EMBER || spec === POP || spec === FLY) {
         this.carry(piece, now, time, spec === POP ? 14 : 6);

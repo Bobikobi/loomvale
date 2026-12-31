@@ -4,7 +4,7 @@ import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
 import { type RoomSheet, houseHazes, houseKey, pictureBox } from '../src/house-room';
-import { CAST_DEPTH, COVER_DEPTH, FAR_SIDE, HAZE_DEPTH, RoomAir, castOf, castShape, hazeAt, hazeBox, hazeUnder, puffAt, sideShare, speckAt } from '../src/room-air';
+import { CAST_DEPTH, COVER_DEPTH, FAR_SIDE, HAZE_DEPTH, RoomAir, steamDraught, castOf, castShape, hazeAt, hazeBox, hazeUnder, puffAt, sideShare, speckAt } from '../src/room-air';
 import { BODY, HOUSES } from '../src/room-house';
 import { GLOW_DEPTH, STRIKE_DEPTH } from '../src/room-shade';
 import { shareTint, sideTint } from '../src/room-skin';
@@ -242,4 +242,12 @@ test('a speck wanders near its place, and a puff of steam rises from nothing to 
     expect(p.a).toBeLessThanOrEqual(0.46);
     if (p.t < 0.001 || p.t > 0.999) expect(p.a).toBeLessThan(0.01);
   }
+});
+
+test('an inward gust bends Pell’s upper steam before the draught dies', () => {
+  expect(steamDraught(0, 225)).toBe(0);
+  expect(steamDraught(1, 0)).toBe(0);
+  expect(steamDraught(1, 225)).toBe(8);
+  expect(steamDraught(1, 1000)).toBeLessThan(steamDraught(1, 225));
+  expect(steamDraught(1, 1800)).toBe(0);
 });

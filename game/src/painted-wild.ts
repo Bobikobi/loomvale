@@ -55,6 +55,12 @@ function isWet(water: DrawnWater, px: number, py: number, w: number, h: number):
   return true;
 }
 
+/** Reserve the full expanded ring and its maximum drift in every direction. */
+export function stoneRingRoom(water: DrawnWater, px: number, py: number, artScale: number): boolean {
+  const pad = (44 / 2 + 8) * artScale;
+  return isWet(water, px - pad, py - pad, 2 * pad, 2 * pad);
+}
+
 /** How far past its muzzle a drinking animal's water may begin, scene px: it stands in the middle of a bank tile, its muzzle a little short of the tile's edge. */
 export const MUZZLE_REACH = 10;
 

@@ -156,7 +156,32 @@ export const houseHazes = (d: RoomSheet): RoomHaze[] => flamesOf(d).map(({ at, a
   return { ...air, x: p.x, y: p.y - (air.lift ?? 0) };
 });
 
+export function candleBow(age: number, direction: number, from: number): number {
+  const inTime = Math.min(1, Math.max(0, age / 120));
+  const outTime = Math.min(1, Math.max(0, (480 - age) / 360));
+  const inEase = inTime * inTime * (3 - 2 * inTime);
+  const outEase = outTime * outTime * (3 - 2 * outTime);
+  return (from * (1 - inEase) + direction * Math.PI / 6 * inEase) * outEase;
+}
+
 export class HouseRoom {
+  private lowFlame?: Phaser.GameObjects.Image;
+  private bowAt = 0;
+  private bowDir = 0;
+  private bowFrom = 0;
+
+  passCandle(time: number, fromX: number, toX: number, waistY: number): void {
+    const candle = this.lowFlame;
+    if (!candle) return;
+    const direction = Math.sign(toX - fromX);
+    if (!direction || Math.abs(waistY - candle.y) > 24 / this.data.px) return;
+    const edge = candle.x - direction * 12 / this.data.px;
+    if ((fromX - edge) * direction > 0 || (toX - edge) * direction <= 0) return;
+    this.bowFrom = candle.rotation;
+    this.bowDir = direction;
+    this.bowAt = time;
+  }
+
   private readonly day: Phaser.GameObjects.Image;
   private readonly glass: Phaser.GameObjects.Image;
   private readonly veil: Phaser.GameObjects.Image;
@@ -219,7 +244,16 @@ export class HouseRoom {
     }
     if (d.lantern) this.lit = this.put('lit', d.lantern.at, d.lantern.stand ? foot.get(d.lantern.stand)! + 0.01 : DEPTH.lantern).setVisible(false);
     this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
-    d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
+    d.candles.forEach((c, i) => {
+      const flame = this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01);
+      this.flames.push(flame);
+      if (d.id === 'maru-house' && c.on === 'candle:low_wall') {
+        // The four visible rows above the wick can lean two art pixels at thirty degrees.
+        flame.setOrigin(6.5 / c.frame[2], 4.5 / c.frame[3]);
+        flame.setPosition(flame.x + 6.5 / d.px, flame.y + 4.5 / d.px);
+        this.lowFlame = flame;
+      }
+    });
   }
 
   private put(frame: string, [x, y]: Spot, depth: number): Phaser.GameObjects.Image {
@@ -306,6 +340,11 @@ export class HouseRoom {
   step(time: number, lantern: boolean, motion: boolean): void {
     if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
     if (!motion) return;
+    if (this.bowDir && this.lowFlame) {
+      const angle = candleBow(time - this.bowAt, this.bowDir, this.bowFrom);
+      this.lowFlame.setRotation(angle);
+      if (time >= this.bowAt + 480) this.bowDir = 0;
+    }
     const f = Math.floor(time / FIRE_MS) % this.data.fire.frames.length;
     if (f !== this.fireFrame) {
       this.fireFrame = f;

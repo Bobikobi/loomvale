@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { CROWN_REACH, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
+import { roofCrowCrouch, roeLastDrop, CROWN_REACH, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
 import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
@@ -395,4 +395,24 @@ describe('the end of a flight, the grid and the sheets of a look', () => {
     expect(base[0]).toBe('c/sparrow_idle_front');
     expect(runs).toEqual(['c/sparrow_run_front', 'c/sparrow_run_left']);
   });
+});
+
+test('a roe leaves a drop only after a quiet side drink at the water', () => {
+  const point = { x: 10, y: 12, toward: 1 };
+  expect(roeLastDrop(point, 'walk', true, true)).toBe(point);
+  expect(roeLastDrop(point, 'drink', true, true)).toBeUndefined();
+  expect(roeLastDrop(point, 'idle', false, true)).toBeUndefined();
+  expect(roeLastDrop(point, 'alert', false, true)).toBeUndefined();
+  expect(roeLastDrop(point, 'idle', true, false)).toBeUndefined();
+  expect(roeLastDrop(undefined, 'idle', true, true)).toBeUndefined();
+});
+
+test('a roof crow tucks into the headwind and eases back as it falls', () => {
+  expect(roofCrowCrouch(0, -1, 1.6, 0)).toBe(0);
+  const rising = roofCrowCrouch(0, -1, 1.6, 90);
+  expect(rising).toBeGreaterThan(0);
+  expect(rising).toBeLessThan(1);
+  expect(roofCrowCrouch(rising, -1, 1.6, 90)).toBeGreaterThan(rising);
+  expect(roofCrowCrouch(rising, -1, 0, 90)).toBeLessThan(rising);
+  expect(roofCrowCrouch(0, 1, 1.6, 90)).toBe(0);
 });
