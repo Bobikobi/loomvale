@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { sound } from '../src/audio';
 import type { Cue } from '../src/audio/heard';
 import { BIRDS, CUE_LOOK } from '../src/cues';
 import type { GameSession } from '../src/session-surface';
@@ -173,6 +174,27 @@ describe('G24: visible HUD beats have sound rows', () => {
     } finally {
       state.player.seen = previousSeen;
       timeout.mockRestore();
+    }
+  });
+
+  test.each([['drop', 'drop'], ['lay', 'log-drop']] as const)('a log action %s beside an existing pile sounds %s', (source, cue) => {
+    const at: [number, number] = [8, 6];
+    const item = 'core/log';
+    const session = app.session!;
+    const before = state.player.pile;
+    state.player.pile = { at, logs: [item] };
+    session.tail = [{ a: source === 'lay' ? { t: 'lay', item, tile: at, at } : { t: 'drop', item, qty: 1, at }, tick: state.tick }];
+    const timer = vi.spyOn(window, 'setTimeout');
+    const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
+    try {
+      feedback({} as HTMLElement, [{ e: 'drop', item, qty: 1, at }]);
+      for (const [run] of timer.mock.calls) if (typeof run === 'function') run();
+      expect(sfx.mock.calls.map(([id]) => id)).toEqual([cue]);
+    } finally {
+      state.player.pile = before;
+      session.tail = [];
+      timer.mockRestore();
+      sfx.mockRestore();
     }
   });
 });

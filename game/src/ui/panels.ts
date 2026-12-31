@@ -51,7 +51,8 @@ import {
 import type { SignInfo } from '../scenes/world';
 import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
-import { PILE_ELSEWHERE, pileLogToTake } from '../fire-laying';
+import { fireLogsAvailable, firePlacementTile, PILE_ELSEWHERE, pileLogToTake } from '../fire-laying';
+import { facedTile } from '../walking';
 import { shownOf, type ActResult, type GameSession } from '../session-surface';
 import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
@@ -753,7 +754,7 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     else if (held && logsWanted(b, state.player.pile, id) > 0) actions.push(button('Lay a fire', () => {
       app.world?.startLayingFire?.(id);
       p.close();
-    }));
+    }, '', Boolean(app.world.room) || fireLogsAvailable(b, state, firePlacementTile(state, facedTile(s)), id) === 0));
   }
   // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
   if ((!gear || held) && s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {

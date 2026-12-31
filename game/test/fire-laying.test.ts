@@ -1,7 +1,7 @@
 import { type Action, type Bundle, type State, type Tile, campTile, groundKey, makeWalkable, migrateState, newState, NO_FIRE, serialize, step } from '@game/kernel';
 import { describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
+import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
 import { kitImage } from '../src/kitart';
 import { FireLogs } from '../src/scenes/piles';
 
@@ -56,6 +56,19 @@ function meadow(why?: keyof typeof NO_FIRE): Bundle {
 }
 
 describe('placing a fire', () => {
+  test('a wild pile can take a spare log but cannot take a log the open campfire needs', () => {
+    const w = meadow();
+    const state = started(beside, w, noon);
+    state.player.quests['core/first-fire'] = 'active';
+    state.player.pile = { at: field, logs: [LOG] };
+    const account = { state, pos: beside, check: () => undefined };
+    expect(facedPileOffer(w, account, field)).toBeUndefined();
+    expect(firePlacementError(w, account, LOG, field)).toBeDefined();
+    state.player.bag[LOG] = 3;
+    expect(facedPileOffer(w, account, field)?.action.t).toBe('lay');
+    expect(firePlacementError(w, account, LOG, field)).toBeUndefined();
+  });
+
   test.each([
     ['town', 'In town', town, [4, 9]], ['solid', 'No ground', water, [4, 6]], ['feet', 'Step off', beside, beside],
     ['taken', 'Taken', field, beside], ['slot', 'Not here', field, beside],

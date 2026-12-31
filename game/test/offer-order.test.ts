@@ -1,7 +1,9 @@
 /** What A offers of all that lies near her: a thing on any tile within a step comes before the card of who made the place (22.12: a trowel lay unoffered behind "Look at the Quiet glade"). */
-import { campTile, makeWalkable, newState, type PublicState, type Tile } from '@game/kernel';
+import { campTile, hazardsOf, makeWalkable, newState, predatorAt, windowOpen, type PublicState, type Tile } from '@game/kernel';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
+import { FightOn } from '../src/fight-on';
 import { World3D } from '../src/play3d/world3d';
 import { WorldScene, type Target } from '../src/scenes/world';
 import type { GameSession } from '../src/session-surface';
@@ -76,6 +78,112 @@ describe('the fire buttons', () => {
     expect(offer(0, { atRing: true, pickup: true })?.label).toBe('Put here');
     expect(offer(1, { atRing: true })?.label).toBe('Put a log');
     expect(offer(2, { atRing: true })?.label).toBe('Light the fire');
+  });
+
+  function placement(pos: Tile, facing: GameSession['facing']) {
+    const state = newState(b, 1);
+    state.player.at = pos;
+    state.player.bag[log] = 1;
+    const session = { pos, facing, state, check: () => undefined };
+    const fireLogs = { showPrint: vi.fn(), clearPrint: vi.fn() };
+    const world = Object.assign(Object.create(WorldScene.prototype) as WorldScene, {
+      b, session, fireLogs, canControl: () => true, stoneTarget: () => undefined,
+      targetAt: () => undefined, creditAt: () => undefined, doors: new Map(), drawRings: () => undefined,
+    });
+    const scene = world as unknown as { target(s: typeof session): Target | undefined; updatePrompt(s: typeof session): void };
+    world.startLayingFire(log);
+    return { world, scene, session, fireLogs };
+  }
+
+  test('the prompt and A give the strike priority while holding a log', () => {
+    const wolf = hazardsOf(b).find((h) => h.id === 'core/ruins-wolf')!;
+    let tick = 0;
+    while (!windowOpen(b, wolf, tick)) tick += 60_000;
+    const at = predatorAt(b, wolf, tick);
+    const { world, scene, session, fireLogs } = placement([at[0], at[1] + 1], 'up');
+    session.state.player.race = 'core/human';
+    session.state.player.chase = { hazard: wolf.id, since: tick, bites: 0 };
+    const fight = new FightOn(b);
+    fight.frame(session.state, tick);
+    const strike = vi.spyOn(fight, 'strike');
+    Object.assign(world, { fightOn: fight });
+    const setPrompt = vi.fn();
+    const fireAction = vi.fn();
+    const ui = app.ui;
+    app.ui = { setPrompt, fireAction } as unknown as typeof app.ui;
+    try {
+      scene.updatePrompt(session);
+      expect(setPrompt).toHaveBeenLastCalledWith('Strike');
+      expect(strike).not.toHaveBeenCalled();
+      world.interact();
+      expect(strike).toHaveReturnedWith(true);
+      expect(fireAction).not.toHaveBeenCalled();
+      expect(fireLogs.showPrint).not.toHaveBeenCalled();
+      session.facing = 'down';
+      scene.updatePrompt(session);
+      expect(setPrompt.mock.lastCall?.[0]).toMatch(/^Put here/);
+    } finally {
+      app.ui = ui;
+      fight.dispose();
+    }
+  });
+
+  test('arming a log at the ring does not let an account spend it after turning away', () => {
+    const { scene, session } = placement(stand[0], stand[1]);
+    session.state.player.quests['core/first-fire'] = 'active';
+    expect(scene.target(session)?.label).toBe('Put here');
+    session.facing = stand[1] === 'up' || stand[1] === 'down' ? 'right' : 'down';
+    const fireAction = vi.fn();
+    const toast = vi.fn();
+    const ui = app.ui;
+    app.ui = { fireAction, toast } as unknown as typeof app.ui;
+    try {
+      scene.target(session)?.run();
+      expect(toast).toHaveBeenCalled();
+      expect(fireAction).not.toHaveBeenCalled();
+    } finally {
+      app.ui = ui;
+    }
+  });
+
+  test('walking into a room clears the print and ends placement', () => {
+    const { world, scene, session, fireLogs } = placement(stand[0], stand[1]);
+    expect(scene.target(session)?.label).toBe('Put here');
+    const npc = 'test/room';
+    const room = { interact: vi.fn() };
+    Object.assign(world, {
+      rings: { hide: vi.fn() }, playerFrame: () => ({ key: 'test/frame' }), textures: { exists: () => true },
+      cameras: { main: { fadeOut: vi.fn(), once: (_event: string, done: () => void) => done(), setVisible: vi.fn() } },
+      labels: { style: {} }, scene: { launch: vi.fn(), get: () => room },
+    });
+    const ui = app.ui;
+    app.ui = { setPrompt: vi.fn() } as unknown as typeof app.ui;
+    try {
+      (world as unknown as { enter(npc: string): void }).enter(npc);
+      expect(world.room).toBe(room);
+      expect(fireLogs.clearPrint).toHaveBeenCalledOnce();
+      expect(world.cancelLayingFire()).toBe(false);
+    } finally {
+      app.ui = ui;
+    }
+  });
+
+  test('the print uses the ring and its painted offset when the placement snaps to the pile', () => {
+    const { world, scene, session, fireLogs } = placement([ring[0] - 1, ring[1]], 'down');
+    session.state.player.pile = { at: ring, logs: [log] };
+    const foot = [12, 8];
+    Object.assign(world, { fireRingFoot: (tile: Tile) => tile[0] === ring[0] && tile[1] === ring[1] ? foot : undefined });
+    expect(scene.target(session)?.tile).toEqual(ring);
+    expect(fireLogs.showPrint).toHaveBeenCalledWith(log, ring, false, foot);
+  });
+
+  test('an account loses placement mode and its print when the selected log leaves the bag', () => {
+    const { world, scene, session, fireLogs } = placement(stand[0], stand[1]);
+    expect(scene.target(session)?.label).toBe('Put here');
+    session.state = { ...session.state, player: { ...session.state.player, bag: {} } };
+    expect(scene.target(session)).toBeUndefined();
+    expect(fireLogs.clearPrint).toHaveBeenCalledOnce();
+    expect(world.cancelLayingFire()).toBe(false);
   });
 });
 

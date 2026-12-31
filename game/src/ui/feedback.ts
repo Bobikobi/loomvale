@@ -3,7 +3,7 @@
  * rings a jingle and flashes a banner, a skill point lights up. Display only:
  * it reads events after the kernel made them and changes nothing.
  */
-import { type GameEvent, placeName } from '@game/kernel';
+import { type GameEvent, KINDLE_FROM, placeName } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
@@ -68,6 +68,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
   };
   let goldIn = 0;
   let goldOut = 0;
+  const action = app.session?.tail?.at(-1)?.a.t;
   for (const e of chargedOnce(events)) {
     let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
     switch (e.e) {
@@ -85,19 +86,20 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
       case 'quest':
         if (e.state === 'done') cue = { jingle: 'quest' };
         break;
+      case 'build':
+        if (action === 'light' && e.camp === KINDLE_FROM) sound.near('fire-lit');
+        break;
       case 'fire': {
         // A late feed keeps its plain answer. A pile being lit always has its own sound.
         const s = app.session;
-        if (s?.tail?.at(-1)?.a.t === 'light') cue = { sfx: 'fire-lit' };
+        cue = undefined;
+        if (action === 'light' || action === 'kindle') sound.near('fire-lit');
         else if (s && !feedTooLate(app.bundle, s.state, e.id, s.state.tick) && tookFire(app.bundle, s.state, e.id, e.until)) cue = { sfx: 'fire-lit' };
-        else cue = undefined;
         break;
       }
-      case 'drop': {
-        const pile = app.session?.state.player.pile;
-        if (pile?.at[0] === e.at[0] && pile.at[1] === e.at[1] && pile.logs.at(-1) === e.item) cue = { sfx: 'log-drop' };
+      case 'drop':
+        if (action === 'lay') cue = { sfx: 'log-drop' };
         break;
-      }
       case 'eat':
         cue = eatCue(app.bundle, e.item);
         break;

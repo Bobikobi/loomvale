@@ -1,7 +1,7 @@
 /** Tending in the client (NEXT 13b): the words and the once-per-burn warning read only the kernel's state and tick. */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { OWN_FIRE, type Bundle, type FireState, type OwnFire, type State, mulDiv, newState, questSatisfied } from '@game/kernel';
+import { OWN_FIRE, type Bundle, type FireState, type OwnFire, type State, campTile, mulDiv, newState, questSatisfied } from '@game/kernel';
 import {
   TOO_DARK,
   feedTooLate,
@@ -99,6 +99,14 @@ describe('the logs of an open campfire task', () => {
   test('the campfire once built, they are the player\'s again', () => {
     const s = asked({ [LOG_ITEM]: 2 });
     s.player.camp.push('core/campfire');
+    expect(woodToFeed(bundle, s)).toBe(LOG_ITEM);
+  });
+
+  test('only a log laid on the camp ring reduces the number still reserved in the bag', () => {
+    const s = asked({ [LOG_ITEM]: 2 });
+    s.player.pile = { at: OWN_AT, logs: [LOG_ITEM] };
+    expect(woodToFeed(bundle, s)).toBeUndefined();
+    s.player.pile.at = campTile(bundle, 'fire')!;
     expect(woodToFeed(bundle, s)).toBe(LOG_ITEM);
   });
 });

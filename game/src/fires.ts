@@ -14,9 +14,11 @@ import {
   fireOf,
   fireWarnMs,
   idivUp,
+  isFireRing,
   isNight,
   lastDusk,
   logMsOf,
+  logsWanted,
   minuteOfDay,
   nextLogAt,
   nightEnds,
@@ -31,17 +33,22 @@ export function fireName(id: string): string {
   return id.slice(id.indexOf('/') + 1).replaceAll('-', ' ');
 }
 
+/** Only a pile on the camp ring pays toward building that fire. */
+export function ringPile(b: Bundle, s: PublicState): PublicState['player']['pile'] {
+  const pile = s.player.pile;
+  return pile && isFireRing(b, pile.at) ? pile : undefined;
+}
+
 /**
  * How many of an item the bag holds that a fire may take: while an open task asks for the campfire, the logs it is built from are the task's,
  * so neither button offers to burn them (a player who took what was offered fell back to 0/2). The kernel burns them when it is asked to.
  */
 export function spare(b: Bundle, s: PublicState, item: string): number {
   const held = s.player.bag[item] ?? 0;
-  const need = b.camps[KINDLE_FROM]?.inputs.find((input) => input.item === item)?.qty ?? 0;
-  if (held === 0 || need === 0) return held;
+  if (held === 0 || logsWanted(b, undefined, item) === 0) return held;
   for (const id in s.player.quests) {
     if (s.player.quests[id] !== 'active' || !b.quests[id]?.steps.some((st) => st.kind === 'build' && st.camp === KINDLE_FROM)) continue;
-    return campBuilt(b, s, KINDLE_FROM) ? held : held - need;
+    return campBuilt(b, s, KINDLE_FROM) ? held : Math.max(0, held - logsWanted(b, ringPile(b, s), item));
   }
   return held;
 }

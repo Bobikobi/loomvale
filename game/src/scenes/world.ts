@@ -70,7 +70,7 @@ import {
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
 import { FireLogs, Piles, pileAt } from './piles';
-import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, PILE_ELSEWHERE } from '../fire-laying';
+import { facedPileOffer, firePlacementPreview, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
@@ -4116,6 +4116,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     const p = shownOf(s).player;
+    if (this.layingFire && !p.bag[this.layingFire.item]) this.cancelLayingFire();
     for (const [id, art] of this.restoreArt) {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
@@ -6350,7 +6351,6 @@ export class WorldScene extends Phaser.Scene {
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
     this.hammer = hammerOf(what);
     if (this.busyBlows === 0) sound.near(this.hammer);
-    else if (verb === 'kindle' || (verb === 'light' && what === KINDLE_FROM)) sound.near('fire-lit');
   }
 
   /** A direction pressed ends a craft, a build, a fire's laying, a mend or a dressing in this same frame, and all that was put in comes back; gathering ends in `workTick`. */
@@ -8819,8 +8819,6 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (this.room) return this.room.interact();
     if (!s || !this.canControl(s)) return;
-    // a wolf in the fight: the button strikes toward the way she faces, and the kernel decides whether it reaches
-    if (!this.layingFire && this.fightOn?.strike(facingStep(s.facing))) return;
     this.target(s)?.run();
   }
 
@@ -8955,10 +8953,15 @@ export class WorldScene extends Phaser.Scene {
 
   private target(s: GameSession): Target | undefined {
     const [x, y] = s.pos;
+    const tile = facedTile(s), facing = facingStep(s.facing);
+    if (this.layingFire && !s.state.player.bag[this.layingFire.item]) this.cancelLayingFire();
+    if (this.fightOn?.canStrike(facing)) {
+      if (this.layingFire?.preview) { this.fireLogs?.clearPrint(); this.layingFire.preview = undefined; }
+      return { label: 'Strike', run: () => this.fightOn?.strike(facing), tile, mark: false };
+    }
     // both hands hold a large stone: A sets it down (the kernel allows nothing else but walking and throwing, B)
     if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y] };
     const [fx, fy] = DIRS[s.facing];
-    const tile = facedTile(s);
     if (this.layingFire) return this.layingTarget(s, tile, this.layingFire);
     const pile = s.state.player.pile;
     if (pile?.at[0] === tile[0] && pile.at[1] === tile[1]) {
@@ -8991,6 +8994,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   startLayingFire(item: string): void {
+    if (this.room || this.entering) return;
     this.cancelLayingFire();
     this.layingFire = { item };
   }
@@ -9014,15 +9018,13 @@ export class WorldScene extends Phaser.Scene {
     const { item, preview } = laying;
     const [x, y] = s.pos;
     if (preview?.state === s.state && preview.x === x && preview.y === y && preview.facing === s.facing) return preview.target;
-    const action = layLog(s, item, tile);
-    const error = firePlacementError(this.b, s, item, tile);
-    const word = error && firePlacementWord(error);
-    const label = word === PILE_ELSEWHERE ? word : word ? `Put here · ${word}` : 'Put here';
-    this.laidFireLogs().showPrint(item, tile, error !== undefined, this.fireRingFoot(tile));
+    const { tile: on, label, error } = firePlacementPreview(this.b, s, item, tile);
+    this.laidFireLogs().showPrint(item, on, error !== undefined, this.fireRingFoot(on));
     const target: Target = {
-      label, tile, mark: false,
+      label, tile: on, mark: false,
       run: async () => {
-        const ok = await app.ui.fireAction(action);
+        if (error) return app.ui.toast(error, 'bad');
+        const ok = await app.ui.fireAction(layLog(s, item, tile));
         if (ok && this.layingFire === laying) this.cancelLayingFire();
       },
     };
