@@ -213,6 +213,12 @@ export function noticeFall(m: Mind, at: number, dx: number, dy: number): void {
   if (at >= fall.quietUntil) fall.noise = { at, dx, dy };
 }
 
+/** A log going into the fire uses the fall turn, if the listener is free at the feed. */
+export function noticeFireFeed(m: Mind, at: number, dx: number, dy: number, unavailable = false): void {
+  if (unavailable || m.action !== null || at < m.glancing) return;
+  noticeFall(m, at, dx, dy);
+}
+
 function turnToFall(m: Mind, look: Look, fall: FallAttention): Facing | undefined {
   const { now, sheets } = look;
   const unavailable = look.talking || !look.motion;

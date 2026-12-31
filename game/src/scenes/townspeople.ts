@@ -9,7 +9,8 @@ import { LEFT_OUTSIDE, homeClockJumped, homeFootfalls, homeLamp, homeMove, homeN
 import { adopt, fitOf, footOrigin, kitImage, kitSprite, retex, unitOf } from '../kitart';
 import { doorsOf } from '../room-doors';
 import type { GameSession } from '../session-surface';
-import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
+import { readyToHandIn } from '../text';
+import { aliveWith, newMind, noticeFireFeed, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { ART_PX } from '../walking';
 
@@ -97,6 +98,19 @@ export class Townspeople {
   doors = new Map<string, string>();
 
   constructor(private readonly world: TownspeopleWorld) {}
+
+  /** The town fire took a log. A giver with a hand-in ready keeps their attention on the player. */
+  fireFed(x: number, y: number, s: GameSession): void {
+    if (!RICH.motion) return;
+    const { b, time } = this.world;
+    const { state, tick } = s;
+    for (const a of this.alive) {
+      if (a.walking || !a.img.visible) continue;
+      const unavailable = this.talkingTo === a.mind.id || Object.keys(state.player.quests).some((id) =>
+        b.quests[id]?.giver === a.mind.id && readyToHandIn(b, state, id, tick));
+      noticeFireFeed(a.mind, time.now, (x - a.x) / T, (y - a.y) / T, unavailable);
+    }
+  }
 
   /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
   sheetsOf(spec: PersonSpec, prefix: string): Sheets {

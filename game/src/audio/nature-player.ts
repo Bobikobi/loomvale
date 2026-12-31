@@ -148,6 +148,11 @@ export class NaturePlayer {
     return this.hushed.crickets;
   }
 
+  /** The storm cue shared with the calls of drawn birds. */
+  get songbirdsRest(): boolean {
+    return this.hushed.birds;
+  }
+
   private setHush(next: NaturePlayer['hushed']): void {
     const was = this.hushed;
     this.hushed = next;
@@ -187,7 +192,7 @@ export class NaturePlayer {
   private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
     const bird = birdSchedule(frame.minute, frame.sunrise, rain);
-    const hush = this.hushed.birds;
+    const hush = this.songbirdsRest;
     if (hush !== this.birdsRest) {
       this.birdsRest = hush;
       this.hushVoice(this.birdVoice, hush);
