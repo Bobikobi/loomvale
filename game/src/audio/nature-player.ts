@@ -61,7 +61,7 @@ export class NaturePlayer {
   private readonly nightVoices: GainNode;
   /** the owl, which a wolf silences too */
   private readonly owlVoice: GainNode;
-  /** the frogs, which a step beside the water silences too */
+  /** the frogs, which a step beside the water or a splash silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
   private hushed = { frogs: false, crickets: false, owl: false, wolf: false, birds: false };
@@ -134,6 +134,10 @@ export class NaturePlayer {
     this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
   }
 
+  splash(spot: Spot, tick: number): void {
+    if (this.previous) this.hush.splash(spot, tick);
+  }
+
   /** Whether a wolf near holds the night silent. */
   get wolfNear(): boolean {
     return this.hushed.wolf;
@@ -142,6 +146,11 @@ export class NaturePlayer {
   /** Whether the crickets are silent: the night bed's follow it. */
   get cricketsRest(): boolean {
     return this.hushed.crickets;
+  }
+
+  /** The storm cue shared with the calls of drawn birds. */
+  get songbirdsRest(): boolean {
+    return this.hushed.birds;
   }
 
   private setHush(next: NaturePlayer['hushed']): void {
@@ -183,7 +192,7 @@ export class NaturePlayer {
   private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
     const bird = birdSchedule(frame.minute, frame.sunrise, rain);
-    const hush = this.hushed.birds;
+    const hush = this.songbirdsRest;
     if (hush !== this.birdsRest) {
       this.birdsRest = hush;
       this.hushVoice(this.birdVoice, hush);

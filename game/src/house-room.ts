@@ -259,6 +259,8 @@ export class HouseRoom {
     this.day.setTint(lit.tint).setAlpha(lit.alpha).setVisible(lit.alpha > 0);
   }
 
+  get hearthBurning(): boolean { return this.fire.visible; }
+
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
   step(time: number, lantern: boolean, motion: boolean): void {
     if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
