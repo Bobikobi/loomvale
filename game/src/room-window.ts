@@ -163,8 +163,11 @@ export function panePoints(at: Ground, face: Opening['face'], own: string, windo
 }
 
 export function paneInk(o: Outside, shade: Rgb | undefined, share: number, lamp: boolean): PaneInk {
-  const rgb = lamp ? STORM_LAMP.heart.map((v) => v / 255) : (o.gloom ?? 0) >= 0.4 ? STORM_PANE.glass[2].map((v) => v / 255) : channels(WINDOW.lit[1]);
-  return { tint: hex(rgb.map((v, c) => v * shadeBack(o, shade, c))), alpha: share * (1 - veilOf(o) / VEIL_MOST) };
+  const rgb = lamp ? STORM_LAMP.heart.map((v) => v / 255) : (o.gloom ?? 0) >= 0.4 ? STORM_PANE.glass[2].map((v) => v / 255) : channels(WINDOW.lit[0]);
+  const back = rgb.map((v, c) => v * shadeBack(o, shade, c));
+  // the strongest channel is the ceiling and the others come down with it: cut one by one, a warm light turns lemon
+  const over = Math.max(1, ...back);
+  return { tint: hex(back.map((v) => v / over)), alpha: share * (1 - veilOf(o) / VEIL_MOST) };
 }
 
 /** Where streak `i` is at a time, written into `out`: it falls down its own pane from the top edge to the bottom one and is as long as the pane has room for, so nothing of it is outside the glass. */

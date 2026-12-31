@@ -355,7 +355,7 @@ describe('street lights seen through a room window', () => {
   it.each([maru, pell])('keeps the nearest lights in the lower glass of $id, clear of every bar', ({ window }) => {
     const panes = window.panes as unknown as Pane[];
     const lights = street.lamps();
-    const points = panePoints(lights[0]!, 's', 'own', lights, [{ x: 4, y: 18, head: 4 }, { x: 8, y: 20, head: 4 }], panes);
+    const points = panePoints(lights[0]!, 's', 'own', lights, [{ x: 4, y: 18 }, { x: 8, y: 20 }], panes);
     expect(points.map((p) => p.house)).toEqual([undefined, 'west', 'east']);
     expect(points[1]!.x).toBeLessThan(points[0]!.x);
     expect(points[0]!.x).toBeLessThan(points[2]!.x);
@@ -389,4 +389,12 @@ describe('street lights seen through a room window', () => {
     street.follow('west', 0.5, 21 * 60, true);
     expect(ink('west', 21 * 60)).toBe(0.5);
   });
+});
+
+it('keeps a street light warm when the room gives back more than a channel can hold', () => {
+  const night = { minute: 21 * 60, night: 1, light: 1, rain: 0, fog: 0, mist: 0 };
+  const plain = paneInk(night, undefined, 1, false).tint;
+  const back = paneInk(night, [0.5, 0.5, 0.5], 1, false).tint;
+  const share = (c: number): number => ((c >> 8) & 255) / (c >> 16);
+  expect(share(back)).toBeCloseTo(share(plain), 2);
 });
