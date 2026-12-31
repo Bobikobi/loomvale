@@ -438,8 +438,8 @@ const AT_THE_GROUND: ReadonlySet<string> = new Set(['kindle', 'light', 'feed', '
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
-/** A fire laid by hand on open ground: the pack's own size, a log about two thirds of a body long. */
-const OWN_FIRE_FIT = 1;
+/** A fire laid by hand on open ground: a log is a little over half a body long, and the burnt logs it leaves are the same wood. */
+const OWN_FIRE_FIT = 0.88;
 /** The campfire loop's size before the fire's answer: a little smaller as it settles (fire-rise.ts). */
 const campfireFit = (fit = CAMPFIRE_FIT, rise?: FireRise): number => (rise ? rise.shown.fit : FIRE_FULL.fit) * fit;
 /** The flame's height by the weather, as a share of its wood's own, with the fed log's flare on it. */
