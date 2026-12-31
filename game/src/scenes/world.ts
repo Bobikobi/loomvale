@@ -112,7 +112,7 @@ import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistDensity, startsTool, toolsLying } from '../mist';
-import { AIR_DENSITY, CLOUD_BUCKETS, cloudBucket } from '../sky';
+import { AIR_DENSITY, cloudBucket } from '../sky';
 import { WorldAir, airSources, airZones, rainAir, type Local } from '../world-air';
 import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
@@ -184,7 +184,7 @@ import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
-import { gloomShare, heldWeather, rainAnswer } from '../air';
+import { gloomShare, heldCloud, heldWeather, rainAnswer } from '../air';
 import { flashOnTint } from '../lightning';
 import type { Fall } from '../wet-core';
 import { DayAir, type UnderSky } from '../day-air';
@@ -3028,8 +3028,7 @@ export class WorldScene extends Phaser.Scene {
 
   private readAirOverrides(): void {
     if (new URLSearchParams(location.search).has('debug')) {
-      const asked = Number(new URLSearchParams(location.search).get('cloud'));
-      if (Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length) this.cloudForce = asked;
+      this.cloudForce = heldCloud(new URLSearchParams(location.search).get('cloud'));
       this.skyForce = heldWeather(new URLSearchParams(location.search).get('sky')) ?? null;
       const gloom = new URLSearchParams(location.search).get('gloom');
       if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
