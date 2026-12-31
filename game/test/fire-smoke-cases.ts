@@ -1,5 +1,6 @@
 import { newAir } from '../src/air';
-import { newFireSmoke, SMOKE_FULL, smokeShapes, smokeTexel, stepFireSmoke, WISP_HEIGHT, WISP_WIDTH, type FireSmoke } from '../src/fire-smoke';
+import { newFireSmoke, SMOKE_FULL, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { smokeShapes, smokeTexel, WISP_HEIGHT, WISP_WIDTH } from '../src/fire-smoke-atlas';
 import { seeded } from '../src/flicker';
 import { FlameLife } from '../src/flame-life';
 import { CAMPFIRE_SPLIT } from '../src/effects';
@@ -332,7 +333,10 @@ function layPlume(smoke: FireSmoke, x0: number, y0: number, target = cover, stro
         const v = Math.floor(((-(x - cx) * sin + (y - cy) * cos) / tall + 0.5) * WISP_HEIGHT);
         if (u < 0 || v < 0 || u >= WISP_WIDTH || v >= WISP_HEIGHT) continue;
         const at = y * across + x;
-        const alpha = p.alpha * stamps[p.shape]![(v * WISP_WIDTH + u) * 4 + 3]! / 255;
+        const texel = (v * WISP_WIDTH + u) * 4 + 3;
+        const first = p.alpha * (1 - p.blend) * stamps[p.shape]![texel]! / 255;
+        const next = p.alpha * p.blend * stamps[p.shape + 1]![texel]! / 255;
+        const alpha = 1 - (1 - first) * (1 - next);
         target[at] = 1 - (1 - target[at]!) * (1 - alpha);
         if (strongest) strongest[at] = Math.max(strongest[at]!, alpha);
       }

@@ -16,7 +16,8 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
-import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeShapes, smokeTexel, smokeTint, stepFireSmoke, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispFrames, type FireSmoke } from './fire-smoke';
+import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeTint, stepFireSmoke, type FireSmoke } from './fire-smoke';
+import { smokeAtlasBaker, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispBounds, wispFrames } from './fire-smoke-atlas';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS } from './light';
 
@@ -96,34 +97,29 @@ function bakeFireSmoke(scene: Phaser.Scene): boolean {
   if (!tex) return false;
   const ctx = tex.getContext();
   const rgba = ctx.createImageData(WISP_WIDTH, WISP_HEIGHT);
-  const shapes = smokeShapes(seeded(smokeSeed));
-  let i = 0;
+  const bake = smokeAtlasBaker(seeded(smokeSeed), rgba.data, frame => {
+    const x = frame % WISP_COLUMNS * WISP_WIDTH;
+    const y = Math.floor(frame / WISP_COLUMNS) * WISP_HEIGHT;
+    ctx.putImageData(rgba, x, y);
+    const trim = wispBounds(rgba.data);
+    tex.add(wispFrames[frame]!, 0, x + trim.x, y + trim.y, trim.width, trim.height)
+      ?.setTrim(WISP_WIDTH, WISP_HEIGHT, trim.x, trim.y, trim.width, trim.height);
+  });
   smokeBaking.add(textures);
+  const upload = () => {
+    if (textures.get(SMOKE_TEXTURE) === tex) {
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      tex.refresh();
+    }
+    smokeBaking.delete(textures);
+  };
   const slice = () => {
-    if (!textures.exists(SMOKE_TEXTURE)) {
+    if (textures.get(SMOKE_TEXTURE) !== tex) {
       smokeBaking.delete(textures);
       return;
     }
-    const until = performance.now() + 5;
-    do {
-      for (let y = 0; y < WISP_HEIGHT; y++) {
-        for (let x = 0; x < WISP_WIDTH; x++) {
-          smokeTexel(shapes[i]!, 2 * (x + 0.5) / WISP_WIDTH - 1, 2 * (y + 0.5) / WISP_HEIGHT - 1, rgba.data, (y * WISP_WIDTH + x) * 4);
-        }
-      }
-      const x = i % WISP_COLUMNS * WISP_WIDTH;
-      const y = Math.floor(i / WISP_COLUMNS) * WISP_HEIGHT;
-      ctx.putImageData(rgba, x, y);
-      tex.add(wispFrames[i]!, 0, x, y, WISP_WIDTH, WISP_HEIGHT);
-      i++;
-    } while (i < WISP_COUNT && performance.now() < until);
-    if (i < WISP_COUNT) {
-      requestAnimationFrame(slice);
-    } else {
-      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      tex.refresh();
-      smokeBaking.delete(textures);
-    }
+    // The upload gets its own slice.
+    requestAnimationFrame(bake() ? upload : slice);
   };
   requestAnimationFrame(slice);
   return false;
@@ -135,21 +131,34 @@ export function drawFireSmoke(scene: Phaser.Scene, imgs: Phaser.GameObjects.Imag
   stepFireSmoke(smoke, time, cap);
   for (let i = 0; i < smoke.wisps.length; i++) {
     const p = smoke.wisps[i]!;
-    let img = imgs[i];
     const x = smoke.rootX + p.x;
     const y = smoke.rootY + p.y;
-    if (!(p.alpha > 0) || (darkness > 0.15 && cover?.covered(x, y, ground))) {
-      img?.setVisible(false);
-      continue;
+    const visible = p.alpha > 0 && !(darkness > 0.15 && cover?.covered(x, y, ground));
+    const tint = visible ? smokeTint(p, darkness, smoke.glow) : 0;
+    for (let age = 0; age < 2; age++) {
+      const slot = i * 2 + age;
+      const alpha = visible ? p.alpha * (age === 0 ? 1 - p.blend : p.blend) : 0;
+      let img = imgs[slot];
+      if (!(alpha > 0)) {
+        img?.setVisible(false);
+        continue;
+      }
+      const frame = wispFrames[p.shape + age]!;
+      if (!img) {
+        img = imgs[slot] = scene.add.image(0, 0, SMOKE_TEXTURE, frame);
+        img.vertexRoundMode = 'off';
+        // Keep atlas blends and puffs in slot order, including lazily made images.
+        for (let next = slot + 1; next < imgs.length; next++) {
+          const above = imgs[next];
+          if (!above) continue;
+          scene.children.moveBelow(img, above);
+          break;
+        }
+      } else if (img.frame.name !== frame) img.setFrame(frame);
+      if (img.depth !== smoke.depth) img.setDepth(smoke.depth);
+      img.setPosition(x, y).setDisplaySize(p.width, p.height).setRotation(p.rotation).setFlipX(p.mirror)
+        .setTint(tint).setAlpha(alpha).setVisible(true);
     }
-    const frame = wispFrames[p.shape]!;
-    if (!img) {
-      img = imgs[i] = scene.add.image(0, 0, SMOKE_TEXTURE, frame);
-      img.vertexRoundMode = 'off';
-    } else if (img.frame.name !== frame) img.setFrame(frame);
-    if (img.depth !== smoke.depth) img.setDepth(smoke.depth);
-    img.setPosition(x, y).setDisplaySize(p.width, p.height).setRotation(p.rotation).setFlipX(p.mirror)
-      .setTint(smokeTint(p, darkness, smoke.glow)).setAlpha(p.alpha).setVisible(true);
   }
 }
 
