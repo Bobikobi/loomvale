@@ -329,7 +329,7 @@ describe('a fire', () => {
     expect(context.sources).toHaveLength(firstCut + FIRE_VOICES - 4);
     const cuts = context.sources.slice(firstCut);
     cuts.forEach((cut, i) => { if (i) expect(cut.started!.offset).not.toBe(cuts[i - 1]!.started!.offset); });
-    fire.set(1, 0, undefined, { strength: 0, wind: 0, rain: 0, stage: 'out' });
+    fire.set(1, 0, undefined, { strength: 0, wind: 0, rain: 0, level: 0 });
     room.set(0);
     expect(context.sources.every((source) => source.stopped === context.currentTime && source.disconnected)).toBe(true);
     fire.set(1);

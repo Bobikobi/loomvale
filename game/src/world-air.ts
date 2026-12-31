@@ -401,9 +401,9 @@ export class WorldAir {
   }
 }
 
-/** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
-export function airZones(meadow: AirZone | undefined, grove: AirZone | undefined): AirNow['zones'] {
-  return meadow && grove ? { meadow, grove } : undefined;
+/** Grove, meadow and bank habitat in view, refreshed at the classic emit zones' cadence. */
+export function airZones(meadow: AirZone | undefined, grove: AirZone | undefined, bank?: AirZone): AirNow['zones'] {
+  return meadow && grove ? { meadow, grove, bank } : undefined;
 }
 
 /**
@@ -419,6 +419,8 @@ interface SourceFire {
   spr: { x: number; y: number };
   air: ReturnType<typeof fireAir>;
   stage: FireStage;
+  /** what is drawn of the fire now: `loop` is how high it burns */
+  stageRise: { shown: { loop: number } };
   answer: FireAnswer;
   emberEvery: number;
   popSeq: number;
@@ -451,7 +453,7 @@ export function airSources(
     const [smoke, ember, pop] = f.air;
     smoke.rate.cap = amb.fireSmoke;
     ember.rate.cap = emberCap;
-    const burning = f.stage !== 'out' && f.stage !== 'embers';
+    const burning = f.stage !== 'out' && f.stageRise.shown.loop > FIRE_ANSWER_LOOK.coolFrom[0];
     ember.emitting = burning;
     smoke.emitting = burning;
     if (fireAnswers) {

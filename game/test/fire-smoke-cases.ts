@@ -208,7 +208,7 @@ export function plumeOver(fuel: number, { wind = 0.3, rain = 0 } = {}) {
     for (let frame = 0; frame < 360; frame++) {
       const time = 1000 + frame * FRAME;
       life.step(time, wind, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind, rain, flare: 0, strength, wild: 1, cold: 0 }, sheetWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       stepFireSmoke(smoke, time, SMOKE_FULL);
       if (frame < 120 || frame % 15) continue;
@@ -307,7 +307,7 @@ export function worstPlume(fuel: number, weather: { wind: number; gustiness: num
       const time = 1000 + frame * FRAME;
       smoke.lean = blow(time / 1000, smoke.air.wind) * 0.57;
       life.step(time, smoke.lean, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, sheetWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       wide = wide ? wide + (flame.seenWide - wide) / 60 : flame.seenWide;
       stepFireSmoke(smoke, time, SMOKE_FULL);
@@ -346,7 +346,7 @@ export function overTheTip(fuel: number, weather: { wind: number; gustiness: num
       const time = 1000 + frame * FRAME;
       smoke.lean = blow(time / 1000, smoke.air.wind) * Math.cos(direction);
       life.step(time, smoke.lean, rain, 0, strength);
-      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, cold: 0 }, sheetWood, 0, () => {});
+      flame.step(time, { heat: life.heat, wind: smoke.lean, rain, flare: 0, strength, wild: 1, burnt: 0 }, sheetWood, 0, () => {});
       [smoke.flame, smoke.sink, smoke.seenTall, smoke.seenWide] = [life.heat, life.sink, flame.seenTall / 4, flame.seenWide / 4];
       [smoke.x, smoke.y] = [flame.smokeX / 4, -flame.smokeUp / 4];
       stepFireSmoke(smoke, time, SMOKE_FULL);

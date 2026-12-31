@@ -6,7 +6,7 @@ import { isNight } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { FIRE_STAGE_LOOK } from '../src/fire-rise';
+import { FIRE_FULL } from '../src/fire-rise';
 import { nightAt, poolHour } from '../src/light';
 import type { GameSession } from '../src/session-surface';
 import { MomentLight } from '../src/moment-light';
@@ -158,7 +158,7 @@ test('her lantern is only her own light: lighting it makes no pools', () => {
 
 test('a full fire lights the ground while the camp-fire loop stands in for its own sprite, at the same place and share', () => {
   const { w, at } = town();
-  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full', stageRise: { shown: FIRE_STAGE_LOOK.full } });
+  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full', stageRise: { shown: FIRE_FULL, pieces: 0 } });
   const lit = (f: object): unknown[] => {
     w['fires'] = new Map([['core/a-fire', f]]);
     at(1350);
@@ -168,8 +168,8 @@ test('a full fire lights the ground while the camp-fire loop stands in for its o
   expect(own).toHaveLength(1);
   expect(lit(fire(false, true))).toEqual(own);
   expect(lit(fire(false, false))).toEqual([]);
-  const fading = { ...fire(true, true), stage: 'out', stageRise: { shown: { glow: 0.06 } } };
-  expect(lit(fading)).toEqual([expect.objectContaining({ share: 0.06 / FIRE_STAGE_LOOK.full.glow })]);
+  const fading = { ...fire(true, true), stage: 'out', stageRise: { shown: { glow: 0.09 }, pieces: 0 } };
+  expect(lit(fading)).toEqual([expect.objectContaining({ share: 0.2, wood: 0.2 })]);
   expect(lit({ ...fading, pvOn: false })).toEqual([]);
 });
 

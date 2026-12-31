@@ -69,7 +69,7 @@ function warmCut(warm: Int16Array): number | undefined {
  * The lit pane for a window's box: `rgba` is the box's painted pixels, `w` by `h`. The result is `w + 2` by `h + 2` rgba (the box and its one px spill ring), opaque over the box.
  * Same pixels in, same pane out.
  */
-export function paneGlow(rgba: ArrayLike<number>, w: number, h: number, look: PaneLook = PANE_GLOW): { w: number; h: number; data: Uint8ClampedArray } {
+export function paneGlow(rgba: ArrayLike<number>, w: number, h: number, look: PaneLook = PANE_GLOW): { w: number; h: number; data: Uint8ClampedArray; bars: Uint8Array } {
   const n = w * h;
   const L = new Float32Array(n);
   for (let p = 0; p < n; p += 1) L[p] = luma(rgba, p * 4);
@@ -116,7 +116,7 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number, look: Pa
       put(x, y, look.glass[rim ? 0 : L[p]! >= glassMid ? 2 : 1]!, 255);
     }
   }
-  return { w: W, h: H, data: out };
+  return { w: W, h: H, data: out, bars: bar };
 }
 
 /** One window of a painted land's pieces, for the lit pane and its pool: the house it belongs to (the piece's id, which keeps its minutes), the object, the glass's box in the piece's px. */

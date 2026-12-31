@@ -173,7 +173,7 @@ describe('a still is not a matter of the moment', () => {
 
 describe('a flame under a held clock', () => {
   it('is drawn anew once its fire has grown into the scene, by the hour the clock is held at', () => {
-    const air = { heat: 0.5, wind: 0, rain: 0, flare: 0, strength: 0.45, wild: 1, cold: 0 };
+    const air = { heat: 0.5, wind: 0, rain: 0, flare: 0, strength: 0.45, wild: 1, burnt: 0 };
     const outline = new FlameOutline(329);
     const [width, height] = EFFECTS.campfire.frame;
     const wood = flameWood([new Uint8ClampedArray(width * height * 4)]);
