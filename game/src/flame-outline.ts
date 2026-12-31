@@ -1,3 +1,4 @@
+import { flameTall, flameWide } from './fire-strength';
 import { CAMPFIRE_SPLIT, EFFECTS } from './effects';
 import { FLAME_LIFE_LOOK } from './flame-life';
 
@@ -9,7 +10,7 @@ import { FLAME_LIFE_LOOK } from './flame-life';
 const [sheetWidth, sheetHeight] = EFFECTS.campfire.frame;
 const [sheetCentre, sheetPivot] = EFFECTS.campfire.pivot;
 /** Wide and tall enough for a full storm on three logs and a fed one: the sheet's frame stands in it at `LEFT`, `TOP`. */
-const width = 112, height = 88;
+const width = 112, height = 100;
 const centre = width / 2;
 const LEFT = centre - sheetCentre;
 const TOP = height - sheetHeight;
@@ -40,6 +41,11 @@ const LEVEL = 4;
 const SHOULDER = 8, SHOULDER_STEP = 2, SHOULDER_FROM = 5;
 /** how far the wind lays it over in a storm, px aside for a px up; a light wind already takes a good part of it, as it does of the smoke */
 const LEAN = 0.9, LEAN_POWER = 0.65;
+/** its foot on the wood, px: how far over a log a tongue may first show, and how far down a log's face one may lick */
+const RISE = 4, LICK = 4;
+/** how far under the field's own foot the flame reaches down to the wood: past it lies a log's far end on the ground, and nothing burns there */
+const REACH = 4;
+const burns = (line: number) => line - WOOD_ROW <= REACH;
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -59,27 +65,56 @@ function grain(seed: number, x: number, y: number): number {
     mix(fireNoise(seed, i, j + 1), fireNoise(seed, i + 1, j + 1), u), v);
 }
 
-/** The sheet's wood: its drawings, and the pixels between the logs where at least half of them burn over the wood. */
+/** The wood of a drawing of burning logs, and what its flame needs to know of it. Read off the drawing, so any pile of logs has its own. */
 export interface FlameWood {
+  /** the wood alone */
   drawings: Uint32Array[];
+  /** the pixels where at least half of the drawings burn */
   over: Uint8Array;
+  /** for every column the row of its highest wood, the frame's height where it has none: the line the flame stands on */
+  crest: Int16Array;
+  /** the gaps under that line: 2 where the drawings burn, 1 where the ground shows close under a log, with wood to both sides */
+  gaps: Uint8Array;
+  /** the first and the last column whose wood lies near enough under the field's foot to burn; the whole frame where a drawing has no wood, so its flame still burns on the field's own foot */
+  from: number;
+  to: number;
 }
 
-/** Reads the wood off the sheet's drawings (one frame's RGBA each): the flame over it is left out down to `WOOD_ROW`. */
+/** Reads the wood off the drawings (one frame's RGBA each). A pixel is wood where at least half of them are, so a spark drawn before a log is no hole in it. */
 export function flameWood(frames: readonly Uint8ClampedArray[]): FlameWood {
   const flame = new Set<number>([RIM, RED, ORANGE, GOLD, PALE]);
-  const over = new Uint8Array(sheetWidth * sheetHeight);
+  const over = new Uint8Array(sheetWidth * sheetHeight), solid = new Uint8Array(over.length), gaps = new Uint8Array(over.length);
   const drawings = frames.map((data) => {
     const pixels = new Uint32Array(data.slice().buffer);
-    for (let i = 0; i < sheetWidth * WOOD_ROW; i++) {
-      if (!flame.has(pixels[i]!)) continue;
-      over[i]!++;
-      pixels[i] = 0;
+    for (let i = 0; i < pixels.length; i++) {
+      if (!pixels[i]) continue;
+      if (!flame.has(pixels[i]!)) solid[i]!++;
+      else {
+        over[i]!++;
+        pixels[i] = 0;
+      }
     }
     return pixels;
   });
-  for (let i = 0; i < over.length; i++) over[i] = Number(over[i]! * 2 >= frames.length);
-  return { drawings, over };
+  const most = (seen: Uint8Array) => seen.forEach((n, i) => (seen[i] = Number(n * 2 >= frames.length)));
+  most(over);
+  most(solid);
+  const crest = new Int16Array(sheetWidth).fill(sheetHeight);
+  for (let x = 0; x < sheetWidth; x++) for (let y = 0; y < sheetHeight; y++) if (solid[y * sheetWidth + x]) {
+    crest[x] = y;
+    break;
+  }
+  for (let y = 0; y < sheetHeight; y++) {
+    const row = solid.subarray(y * sheetWidth, (y + 1) * sheetWidth);
+    const first = row.indexOf(1), last = row.lastIndexOf(1);
+    for (let x = 0; x < sheetWidth; x++) {
+      if (y <= crest[x]! || row[x]) continue;
+      if (over[y * sheetWidth + x]) gaps[y * sheetWidth + x] = 2;
+      else if (x > first && x < last && (solid[(y - 1) * sheetWidth + x] || solid[(y - 2) * sheetWidth + x])) gaps[y * sheetWidth + x] = 1;
+    }
+  }
+  const burning = Array.from(crest.keys()).filter((x) => burns(crest[x]!));
+  return { drawings, over, crest, gaps, from: burning[0] ?? 0, to: burning.at(-1) ?? sheetWidth - 1 };
 }
 
 export interface FlameAir {
@@ -120,6 +155,8 @@ export class FlameOutline {
   /** how high over the logs and how wide the picture's flame stands, art px: what the smoke's own size is read from */
   seenTall = 0;
   seenWide = 0;
+  /** the middle of its highest row, from the picture's middle: where the tip is */
+  seenX = 0;
 
   constructor(private readonly seed: number) {}
 
@@ -139,7 +176,7 @@ export class FlameOutline {
 
   draw(time: number, air: FlameAir, wood: FlameWood, drawing: number): void {
     const { seed, pixels, middle, half, feet } = this;
-    const t = time / 1000;
+    const t = (time / 1000) * FLAME_LIFE_LOOK.pace;
     const gap = Math.max(0, time - this.lastTime);
     this.lastTime = time;
     const ease = 1 - Math.exp(-gap / 260);
@@ -148,15 +185,15 @@ export class FlameOutline {
     const { gust, wet } = this;
     const wind = Math.abs(gust);
     // a held page or a visit indoors is not a gust that blew all that time
-    this.carried += CLIMB * 0.5 * wind * Math.min(gap, 250) / 1000;
+    this.carried += CLIMB * 0.5 * wind * FLAME_LIFE_LOOK.pace * Math.min(gap, 250) / 1000;
     const climb = t * CLIMB + this.carried;
 
     const cold = air.cold > 0;
     const low = Math.max(air.cold, clamp((0.6 - air.strength) / 0.3));
     const beat = grain(seed + 9, t * 2, 0);
-    const size = Math.max(0.12 * clamp(air.strength * 20), Math.pow(Math.max(0, air.strength), 0.9));
+    const size = Math.max(0.12 * clamp(air.strength * 20), flameTall(air.strength));
     const tall = Math.max(0.01, (29.5 + 6 * beat + 4 * air.heat) * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) * (1 + 0.14 * air.flare * (1 - 0.5 * wind)) + 4 * low * clamp(air.strength * 20));
-    const wide = (13.2 * Math.pow(Math.max(0.01, air.strength), 0.4) + 7 * low) * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
+    const wide = (13.2 * flameWide(air.strength) + 7 * low) * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = Math.min(foot, Math.ceil(tall * 1.5));
     const lean = Math.sign(gust) * LEAN * Math.pow(wind, LEAN_POWER);
     for (let up = 0; up <= top; up++) {
@@ -185,7 +222,9 @@ export class FlameOutline {
     for (let x = 0; x < width; x++) {
       const base = feet[x]!;
       const gate = low > 0 ? low * 2.2 * smooth(clamp(2.4 * grain(seed + 7, (x - centre) / 2.7, t * 0.6) - 0.6)) : 0;
-      for (let up = 0; up <= top; up++) {
+      // past the ends of the wood it hangs in the air: its underside slopes up from there
+      const aside = cold ? 0 : Math.max(0, LEFT + wood.from - x, x - LEFT - wood.to);
+      for (let up = Math.ceil(aside * 1.7); up <= top; up++) {
         const off = x - middle[up]!;
         const r = Math.abs(off) / half[up]!;
         if (r > 2) continue;
@@ -214,12 +253,54 @@ export class FlameOutline {
     }
     this.readShape();
     if (cold) return;
-    const drawn = wood.drawings[drawing % wood.drawings.length]!;
-    for (let y = CAMPFIRE_SPLIT.row; y < sheetHeight; y++) for (let x = 0; x < sheetWidth; x++) {
-      const from = y * sheetWidth + x;
-      const at = (y + TOP) * width + x + LEFT;
-      if (y >= WOOD_ROW) pixels[at] = drawn[from]!;
-      else if (drawn[from] && !(wood.over[from] && pixels[at] && pixels[at] !== RIM && pixels[at] !== RED)) pixels[at] = drawn[from]!;
+    this.layWood(wood, wood.drawings[drawing % wood.drawings.length]!, t, air.strength, low);
+  }
+
+  /**
+   * The wood, and the flame's foot on it: over every column the flame goes down to the wood that is drawn there, dimmer at its root, and its tongues first show at heights of their own, some over the log and
+   * some down its face. The gaps between the logs glow.
+   */
+  private layWood({ over, crest, gaps }: FlameWood, drawn: Uint32Array, t: number, strength: number, low: number): void {
+    const { pixels, seed } = this;
+    const hot = clamp(strength);
+    for (let x = 0; x < sheetWidth; x++) {
+      const line = crest[x]!;
+      if (line === sheetHeight) continue;
+      const at = (y: number) => (y + TOP) * width + x + LEFT;
+      // the flame that stands over this column: the first of the field's pixels above the wood or the field's own foot
+      const above = burns(line) ? pixels[at(Math.min(line, WOOD_ROW) - 1)]! : 0;
+      for (let y = CAMPFIRE_SPLIT.row; y < sheetHeight; y++) {
+        const from = y * sheetWidth + x;
+        if (y >= line) {
+          pixels[at(y)] = drawn[from]!;
+          if (gaps[from]) {
+            const glow = grain(seed + 14, x / 2.4, y / 1.8 + t * 1.3) + 0.35 * (hot - 1) - (gaps[from] === 1 ? 0.42 : 0);
+            pixels[at(y)] = glow > 0.72 ? GOLD : glow > 0.4 ? ORANGE : glow > 0.2 ? RED : glow > 0.1 ? RIM : 0;
+          }
+        } else if (y >= WOOD_ROW) pixels[at(y)] = above;
+
+      }
+      if (!above) {
+        // no flame here: the wood's own edge is still alight where the drawings burn
+        if (burns(line) && over[(line - 1) * sheetWidth + x] && line > CAMPFIRE_SPLIT.row) pixels[at(line - 1)] = grain(seed + 14, x / 2.4, t) < 0.35 + 0.4 * hot ? RED : RIM;
+        continue;
+      }
+      const root = (grain(seed + 13, x / 2.3, t * 0.8) - 0.5) * 2.6 * (1 - 0.5 * low);
+      if (root > 0) {
+        const up = Math.round(Math.min(1, root) * RISE);
+        for (let k = 1; k <= up; k++) {
+          const p = at(line - k);
+          const was = pixels[p]!;
+          if (was) pixels[p] = k === 1 ? RED : k < up || was === RED || was === RIM ? (was === RIM ? RIM : ORANGE) : was === PALE ? GOLD : was;
+        }
+      } else {
+        const down = Math.round(Math.min(1, -root) * LICK * hot);
+        for (let k = 0; k < down; k++) {
+          const from = (line + k) * sheetWidth + x;
+          if (!drawn[from] || gaps[from]) break;
+          pixels[at(line + k)] = k === down - 1 ? RED : above === PALE && k < down - 2 ? GOLD : ORANGE;
+        }
+      }
     }
   }
 
@@ -314,7 +395,7 @@ export class FlameOutline {
   /** How big the flame stands, and its loose tip: the highest lit rows, with a dark row under them and flame again below it. */
   private readShape(): void {
     const { pixels } = this;
-    this.tearX = this.tearY = this.seenTall = 0;
+    this.tearX = this.tearY = this.seenTall = this.seenX = 0;
     let sum = 0, count = 0, left = width, right = -1;
     for (let y = 0; y < logRow; y++) {
       let across = 0, lit = 0;
@@ -324,7 +405,10 @@ export class FlameOutline {
         if (x < left) left = x;
         if (x > right) right = x;
       }
-      if (lit && !this.seenTall) this.seenTall = logRow - y;
+      if (lit && !this.seenTall) {
+        this.seenTall = logRow - y;
+        this.seenX = across / lit + 0.5 - centre;
+      }
       if (this.tearY) continue;
       if (lit) {
         sum = across;

@@ -271,8 +271,8 @@ describe("the card's boxes are the processor's", () => {
     for (let i = 0; i < st.mask.length; i += 3) if (st.mask[i]) st.mask[i] = 2;
     const c: BoxCard<CardBytes> = card.card();
     const out = target(SIZE, SIZE);
-    for (const [s, x, y] of [[st, ...at(14, 10)], [st, 20, 15], [st, st.w - 9, st.h - 30], [undefined, ...at(14, 10)], [st, -5000, 40]] as [Standing | undefined, number, number][]) {
-      const p = inputs(s, { kind: 'lantern', x, y }, 0);
+    for (const [s, x, y, off] of [[st, ...at(14, 10), 0], [st, 20, 15, 0], [st, st.w - 9, st.h - 30, 0], [undefined, ...at(14, 10), 0], [st, -5000, 40, 0], [st, ...at(14, 10), 8], [st, ...at(14, 10), -8]] as [Standing | undefined, number, number, number][]) {
+      const p = { ...inputs(s, { kind: 'lantern', x, y }, 0), off };
       const cpu: BoxTexels = { u32: new Uint32Array(N) };
       fillBoxAll(cpu, p);
       card.fill(out, c, p);
