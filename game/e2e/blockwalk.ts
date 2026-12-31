@@ -45,7 +45,7 @@ function serve(dist: string, id: string, sceneDir: string): Promise<{ server: Se
 }
 
 async function toTheWorld(page: Page, url: string, id: string): Promise<void> {
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}${process.env.BLOCK_BASE === '1' ? '&base=1' : ''}&hold=${BASE_HOLD}${process.env.BLOCK_EXTRA ?? ''}`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}${process.env.BLOCK_BASE === '1' ? '&base=1' : ''}&hold=${BASE_HOLD}${process.env.BLOCK_EXTRA ?? ''}&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);

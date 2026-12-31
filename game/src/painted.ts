@@ -87,9 +87,10 @@ import { CHUNK as THREAD_CHUNK, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
+import { type Pane, type PanePoint, panePoints } from './room-window';
 import { PaintedDoors } from './painted-doors';
 import { closedDoors } from './door-leaf';
-import { glassMask, paintedWindows } from './window-glow';
+import { POOL_AHEAD, glassMask, paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitter, type Emitters } from './painted-emitters';
@@ -5375,7 +5376,7 @@ export class PaintedMount {
         return m && o ? { data: m.normal, w: o.w } : undefined;
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
-      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps) ?? 0;
+      this.doors.lit = (house) => this.roomHouseShare(house, this.minuteNow());
       this.world.lightHomes?.();
     }
   }
@@ -5407,6 +5408,20 @@ export class PaintedMount {
   /** The lit windows' pools and lights, world px, each with its house (light.ts houseWindowLights); none until the pieces are sprites. */
   windowLamps(): ReturnType<PaintedWindows['lamps']> {
     return this.hold.has('nowindows') ? [] : (this.windows?.lamps() ?? []);
+  }
+
+  roomPoints(house: string, panes: readonly Pane[], lamps: readonly Lamp[]): PanePoint[] {
+    const openings = this.openings?.openings[house];
+    const opening = openings?.find((p) => p.kind === 'window') ?? openings?.find((p) => p.kind === 'door');
+    const piece = this.scene.objects.find((o) => pieceOf(this.pictureIds, o.i) === house);
+    if (!opening || !piece) return [];
+    const at = { x: this.origin[0] + (piece.x0 + (opening.box[0] + opening.box[2]) / 2) / 4, y: this.origin[1] + piece.fy / 4 };
+    const windows = this.windowLamps().map((p) => ({ ...p, y: p.y - POOL_AHEAD }));
+    return panePoints(at, opening.face, house, windows, lamps, panes);
+  }
+
+  roomHouseShare(house: string, minute: number): number {
+    return this.windows?.shareOf(house, minute, !this.hold.has('nowindows'), this.stormLamps) ?? 0;
   }
 
   /** the camera followed the figure at the last render, so the shine is aimed there */
