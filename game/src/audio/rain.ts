@@ -76,6 +76,18 @@ export class RainSound {
     private readonly draw: () => number = Math.random,
   ) {}
 
+  cue(level: number, destination: AudioNode, signal: AbortSignal): void {
+    rainMix(level).forEach((share, i) => {
+      if (!share) return;
+      const layer: Layer = { ...this.layers[i]!, voice: null };
+      void (layer.buffer ? Promise.resolve(layer.buffer) : this.load(RAINS[i]!.file)).then((buffer) => {
+        if (signal.aborted) return;
+        this.start(layer, buffer, share, this.context.currentTime, 0.15, destination);
+        signal.addEventListener('abort', () => layer.voice?.source.stop(), { once: true });
+      }).catch(() => undefined);
+    });
+  }
+
   /** The strength of the drops, every frame. */
   feed(level: number): void {
     this.fedAt = this.context.currentTime;
@@ -156,7 +168,7 @@ export class RainSound {
     return this.context.decodeAudioData(await answer.arrayBuffer());
   }
 
-  private start(layer: Layer, buffer: AudioBuffer, share: number, now: number, glide: number): void {
+  private start(layer: Layer, buffer: AudioBuffer, share: number, now: number, glide: number, destination = this.destination): void {
     const source = this.context.createBufferSource();
     const gain = this.context.createGain();
     gain.gain.value = 0;
@@ -165,7 +177,7 @@ export class RainSound {
     source.loop = true;
     source.loopStart = RAIN_LOOP.from;
     source.loopEnd = RAIN_LOOP.to;
-    source.connect(gain).connect(this.destination);
+    source.connect(gain).connect(destination);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();

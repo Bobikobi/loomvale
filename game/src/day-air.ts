@@ -6,7 +6,7 @@ import { cardAt, dayOf, minuteOfDay, skyNumber, worldSky, type Bundle, type Stat
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
 import { airAt, airCard, calmWindAt, coldOf, fallsOf, frontRainAt, frontStrikes, frontsOf, FULL_RAIN, newAir, newSteadyAir, rainAnswer, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, steadyEveningMix, sunOf, type Air, type AirCard, type AirPlace, type Front, type RainWind, type Sky, type SkyDay, type Spell, type SteadyAir, type SteadyCard, warmOf } from './air';
-import type { ThunderStrike } from './audio/nature-schedule';
+import { nextThunderStrike, type ThunderStrike } from './audio/nature-schedule';
 import { morningHaze } from './morning-haze';
 import { lightRowsOf } from './painted-table';
 import { RealDate } from './real-date';
@@ -24,6 +24,21 @@ export interface UnderSky {
   sky(): WeatherName | undefined;
   /** the number of the player's day 0 in the world's sky: with the day it gives the draw that plans the rain, the same for every player */
   readonly state: Pick<State, 'sky'>;
+}
+
+/** A night uses 23 interval midpoints, leaving one read for waking. */
+export function sleptWeather(air: DayAir, from: number, until: number, seed: number, read: (tick: number) => Air) {
+  let rain = 0;
+  let thunder: ThunderStrike | undefined;
+  for (let i = 0; i < 23; i++) {
+    const start = from + i * (until - from) / 23;
+    const sample = read(Math.floor(start + (until - from) / 46));
+    rain = Math.max(rain, sample.rain);
+    thunder ??= air.strikes?.find((strike) => strike.soundAtMs >= from && strike.soundAtMs < until)
+      ?? (air.strikes ? undefined : nextThunderStrike(seed, sample.charge, start));
+    if (thunder && (thunder.soundAtMs >= until || (!air.strikes && thunder.atMs >= start + (until - from) / 23))) thunder = undefined;
+  }
+  return { rain, thunder };
 }
 
 /** How many looks back over the last hour a window's mist is read from. */

@@ -1,4 +1,5 @@
 import { coolingSmoke, SMOKE_DRY_MS, SMOKE_RAIN_MS } from './fire-smoke';
+import { FIRE_LIGHT } from './fire-strength';
 import type { FireStage } from './fires';
 import { toward } from './rain-core';
 
@@ -46,13 +47,13 @@ export const FIRE_ANSWER_LOOK = {
   // Proposal: a fed log briefly lifts the opacity of existing embers by up to 25%.
   feedEmbers: 0.25,
   // Proposal: a fed log raises the strength of an existing soft light image by up to 18%.
-  feedLight: 0.18,
+  feedLight: FIRE_LIGHT.feed,
   // Proposal (trial 2): a log flares over 150 ms, holds for 600 ms, then settles over 2.2 s.
   feedRiseMs: 150,
   feedHoldMs: 600,
   feedFallMs: 2200,
   // Proposal: rain takes up to 24% of the soft light where it is drawn as its own image.
-  rainLight: 0.24,
+  rainLight: FIRE_LIGHT.rain,
   // Proposal: ease a full-range change in at least 480 ms, including when the weather jumps.
   easeMs: 480,
 } as const;

@@ -164,7 +164,7 @@ export function runBoxParity(): ParityCase[] {
     for (let round = 0; round < 12; round++) {
       if (round % 5 === 4) st = field();
       for (const [k, l] of lights.entries()) {
-        const p: BoxInputs = { size, stamp: stamps[rnd(2)]!, lut: lutOf(), water: lutOf(), ux, uy, st: round % 6 === 5 ? undefined : st, x0: -180 + k * 90 + round * 47, y0: -120 + k * 40 + round * 23, shade: SHADE };
+        const p: BoxInputs = { size, stamp: stamps[rnd(2)]!, off: round % 2 ? rnd(17) - 8 : 0, lut: lutOf(), water: lutOf(), ux, uy, st: round % 6 === 5 ? undefined : st, x0: -180 + k * 90 + round * 47, y0: -120 + k * 40 + round * 23, shade: SHADE };
         l.at = [p.x0 + c, p.y0 + c];
         if (rnd(4)) {
           const sh = (l.t.share ??= new Uint8Array(size * size));

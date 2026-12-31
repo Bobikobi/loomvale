@@ -1,5 +1,9 @@
 import { seeded } from './flicker';
+import { fireBurn } from './fire-strength';
 import { FLAME_LEVELS, PAINTED_LIGHTS } from './light';
+
+/** How fast a camp fire moves, on the pace it was first set at: its shapes, how long each stays and its light's flicker all go by it, so a step is no larger than it was. The wind hurries it further. */
+const PACE = 1.2;
 
 /**
  * What makes a camp fire's flame a living one: no two seconds of it are the same. Every fire has one `heat` that wanders by its own seed, quicker and wider in the wind the fire stands in, lower in
@@ -7,8 +11,9 @@ import { FLAME_LEVELS, PAINTED_LIGHTS } from './light';
  * the colour of every part (a strong flame is golden and pale, a weak one red). Its smoke reads the same `heat` (fire-smoke.ts). Pure: no scene, no clock of its own.
  */
 export const FLAME_LIFE_LOOK = {
+  pace: PACE,
   /** how long one drawing stays, ms, drawn anew each time; a gale takes up to `hurry` off it */
-  hold: [58, 118] as readonly [number, number],
+  hold: [58 / PACE, 118 / PACE] as readonly [number, number],
   hurry: 0.22,
   /** how many times a second the heat turns: in still air, and what a full gale adds */
   turns: 0.42,
@@ -38,7 +43,15 @@ export const FLAME_LIFE_LOOK = {
   swellWidth: 0.13,
   climb: 1.9,
   /** ms between two looks of its light at the heat (PAINTED_LIGHTS.fire's own) */
-  lightEvery: PAINTED_LIGHTS.fire.flicker.every,
+  lightEvery: PAINTED_LIGHTS.fire.flicker.every / PACE,
+  /** the steps its light's strength stands at (fireBurn), and how far off it may stand between two of the flicker's steps, which lay the pool anew: a change this large does not wait for one */
+  burnStep: 0.05,
+  burnWait: 0.1,
+  /** ms after which any change of strength or lean is laid without a step of the flicker */
+  lightWait: 1000,
+  /** the pool's middle goes with the flame's lean, art px of the ground in a storm: with it a pool at its widest (124 lit px, light.ts) still ends inside its box of 133. It follows over `leanMs` */
+  lean: 8,
+  leanMs: 900,
   /** its own sway, radians on the lean, and how far a band strays from the bend, in the flame's art px at the tip */
   sway: 0.13,
   stray: 1.7,
@@ -95,6 +108,11 @@ export class FlameLife {
   /** the step its light stands at (light.ts FLAME_LEVELS), read off the heat on the light's own slow beat, so the pool is drawn no more often than before */
   level = 0;
   fuelLevel = 0;
+  /** how strongly it lights the ground (fireBurn), and how far the wind has laid that light over, whole art px: both change with a step of the light alone */
+  burn = 0;
+  lean = 0;
+  private laid = 0;
+  private litAt = -Infinity;
   /** on the stage's own size */
   height = 1;
   width = 1;
@@ -143,9 +161,10 @@ export class FlameLife {
     const gap = time < this.last || time - this.last > 1000 ? 16 : time - this.last;
     if (time === this.last) return;
     this.last = time;
-    const s = gap / 1000;
+    const s = (gap / 1000) * look.pace;
     const ease = 1 - Math.exp(-gap / 260);
     this.wind = mix(this.wind, clamp(Math.abs(wind) / 2), ease);
+    this.laid = mix(this.laid, Math.max(-1, Math.min(1, wind / 2.5)), 1 - Math.exp(-gap / look.leanMs));
     this.wet = mix(this.wet, clamp(rain), ease);
     const { seed } = this;
     this.turn += s * (look.turns + look.gustTurns * this.wind);
@@ -160,7 +179,15 @@ export class FlameLife {
     if (Math.floor(time / look.lightEvery) !== this.beat) {
       this.beat = Math.floor(time / look.lightEvery);
       this.fuelLevel = Math.round((strength - 1) * FLAME_LEVELS);
-      this.level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
+      const level = Math.max(-FLAME_LEVELS, Math.min(FLAME_LEVELS, Math.round((2 * this.heat - 1) * 1.2 * FLAME_LEVELS)));
+      const burn = Math.round(fireBurn(strength, flare, this.wet) / look.burnStep) * look.burnStep;
+      const lean = Math.round(look.lean * Math.sign(this.laid) * Math.abs(this.laid) ** 0.65);
+      if (level !== this.level || Math.abs(burn - this.burn) >= look.burnWait - 1e-6 || ((burn !== this.burn || lean !== this.lean) && Math.abs(time - this.litAt) >= look.lightWait)) {
+        this.level = level;
+        this.burn = burn;
+        this.lean = lean;
+        this.litAt = time;
+      }
     }
     this.hue = 0.5 + 0.5 * wander(seed + 2, this.slow);
     this.stepPuff(s);
