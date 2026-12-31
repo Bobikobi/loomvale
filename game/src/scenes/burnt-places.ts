@@ -14,13 +14,13 @@ type Stage = Exclude<BurntStage, 'gone'>;
 /** The drawn stages after the black logs. `see`: how much of the ground shows through is what seats the thin ash and the stain in it; whole, the stain reads as a hole. */
 const LOOK = {
   heap: { ref: 'core/base-kit:props/burnt_heap', see: 1 },
-  thin: { ref: 'core/base-kit:props/burnt_thin', see: 0.75 },
+  thin: { ref: 'core/base-kit:props/burnt_thin', see: 0.8 },
   patch: { ref: 'core/base-kit:props/burnt_patch', see: 0.45 },
 } as const;
 /** Wet ash is darker. */
 const WET = 0xb4aea6;
 /** How far over the site's foot row the middle of every drawn stage lies, world units: the heap's own middle, so the place does not wander as it wears away. */
-const MIDDLE = 3;
+const MIDDLE = 2;
 /** The black logs keep the size of the fire that burned there. */
 const LOGS = 0.88;
 
