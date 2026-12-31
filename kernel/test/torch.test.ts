@@ -515,7 +515,11 @@ test('a log stored by kernel 0.55.0 replays to the same state and the same event
   // a start also teaches today's start-known recipes: the old log's world has the ones it had
   const known = new Set((JSON.parse(old.state) as State).player.recipes);
   b.recipes = Object.fromEntries(Object.entries(base.recipes).filter(([id]) => known.has(id)));
-  const today = (state: string): State => ({ ...(JSON.parse(state) as State), kernel: KERNEL_VERSION, content: b.tag });
+  // and the other way: a recipe that has left the game since (the baskets, #2146) is taught by no start
+  const today = (state: string): State => {
+    const then = JSON.parse(state) as State;
+    return { ...then, kernel: KERNEL_VERSION, content: b.tag, player: { ...then.player, recipes: then.player.recipes.filter((id) => id in base.recipes || id.includes('+')) } };
+  };
   const r = replay(b, today(old.start), old.log);
   expect(r.error).toBeUndefined();
   expect(r.events).toEqual(old.events);
