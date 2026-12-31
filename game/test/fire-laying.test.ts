@@ -2,13 +2,12 @@ import { type Action, type Bundle, type State, type Tile, campTile, groundKey, m
 import { describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
-import { kitImage } from '../src/kitart';
-import { FireLogs } from '../src/scenes/piles';
+import { T } from '../src/config';
+import { type DrawLaid, FireLogs } from '../src/scenes/piles';
 
 vi.mock('../src/kitart', () => ({
-  kitImage: vi.fn(() => ({ setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
-    setPosition: vi.fn().mockReturnThis(), setRotation: vi.fn().mockReturnThis(), destroy: vi.fn() })),
-  layOnGround: vi.fn((img: unknown) => img),
+  kitImage: vi.fn(),
+  layOnGround: vi.fn(),
 }));
 
 const LOG = 'core/log';
@@ -146,17 +145,24 @@ describe('placing a fire', () => {
     if (!laid.ok) throw new Error(laid.error);
     const fromSave = migrateState(JSON.parse(serialize(laid.state)) as State);
     expect(fromSave.player.pile).toEqual({ at: field, logs: [LOG] });
-    const scene = {} as ConstructorParameters<typeof FireLogs>[0];
-    const logs = new FireLogs(scene, w, 1);
-    const image = vi.mocked(kitImage);
-    image.mockClear();
+    const draw = vi.fn<DrawLaid>(() => undefined);
+    const logs = new FireLogs(draw, 1);
     logs.refresh(fromSave.player.pile);
-    expect(image).toHaveBeenCalledExactlyOnceWith(scene, 0, 0, w.items[LOG]!.sprite);
     logs.refresh(structuredClone(fromSave.player.pile));
-    expect(image).toHaveBeenCalledTimes(1);
+    const spot = [(field[0] + 0.5) * T, (field[1] + 1) * T - 1] as const;
+    expect(draw.mock.calls).toEqual([[1, ...spot, 1, false]]);
     const finished = step(w, fromSave, action, noon);
     if (!finished.ok) throw new Error(finished.error);
     logs.refresh(finished.state.player.pile);
-    expect(image.mock.results.at(-1)?.value.setRotation).toHaveBeenCalledWith(1.35);
+    expect(draw).toHaveBeenLastCalledWith(2, ...spot, 1, false);
+  });
+
+  test('the print shows the second log across the first', () => {
+    const draw = vi.fn<DrawLaid>(() => undefined);
+    const logs = new FireLogs(draw, 1);
+    logs.showPrint(0, field, false);
+    logs.showPrint(1, field, false, [12, 8]);
+    expect(draw.mock.calls.map(([n]) => n)).toEqual([1, 2]);
+    expect(draw).toHaveBeenLastCalledWith(2, 12, 8, 0.99, true);
   });
 });

@@ -46,38 +46,45 @@ export class Piles {
   }
 }
 
-/** The fire pile is saved apart from the things dropped on the ground. */
+/** What draws `n` laid logs at a spot, at the depth given; a painted ring's fire is smaller than one on open ground (`EffectLayer.laidLogs`). */
+export type DrawLaid = (n: number, x: number, y: number, depth: number, onRing: boolean) => Phaser.GameObjects.Image | undefined;
+
+/** The fire pile is saved apart from the things dropped on the ground. It is drawn as the wood of the fire it becomes, so nothing jumps when it is lit. */
 export class FireLogs {
-  private logs: Phaser.GameObjects.Image[] = [];
+  private logs?: Phaser.GameObjects.Image;
   private drawn?: string;
-  private print?: Phaser.GameObjects.Image;
+  private print?: { img: Phaser.GameObjects.Image; n: number; onRing: boolean };
 
-  constructor(private readonly scene: Phaser.Scene, private readonly b: Bundle, private readonly depth: number) {}
+  constructor(private readonly draw: DrawLaid, private readonly depth: number) {}
 
-  private image(item: string): Phaser.GameObjects.Image {
-    return layOnGround(kitImage(this.scene, 0, 0, this.b.items[item]!.sprite).setOrigin(0.5, 0.8)).setDepth(this.depth);
+  /** `foot` is the spot of a ring the land paints; on open ground the logs lie where a fire of one's own burns (`showKindledLogs`). */
+  private spot(at: readonly [number, number], foot?: readonly [number, number]): readonly [number, number] {
+    return foot ?? [(at[0] + 0.5) * T, (at[1] + 1) * T - 1];
   }
 
   refresh(pile: PublicState['player']['pile'], foot?: readonly [number, number]): void {
-    const drawn = pile ? `${pile.at.join(',')}:${pile.logs.join(',')}:${foot?.join(',') ?? ''}` : undefined;
+    const drawn = pile ? `${pile.at.join(',')}:${pile.logs.length}:${foot?.join(',') ?? ''}` : undefined;
     if (drawn === this.drawn) return;
     this.drawn = drawn;
-    for (const img of this.logs) img.destroy();
-    this.logs = [];
-    if (!pile) return;
-    const [x, y] = foot ?? [(pile.at[0] + 0.5) * T, (pile.at[1] + 1) * T - 2];
-    this.logs = pile.logs.slice(0, 2).map((item, i) =>
-      this.image(item).setPosition(x, y - i * 2).setDepth(this.depth + i * 0.01).setRotation(i === 0 ? 0 : 1.35));
+    this.logs?.destroy();
+    this.logs = pile && this.draw(Math.min(2, pile.logs.length), ...this.spot(pile.at, foot), this.depth, foot !== undefined);
   }
 
-  showPrint(item: string, at: readonly [number, number], refused: boolean, foot?: readonly [number, number]): void {
-    const img = this.print ??= this.image(item).setDepth(this.depth - 0.01);
-    const [x, y] = foot ?? [(at[0] + 0.5) * T, (at[1] + 1) * T - 2];
-    img.setPosition(x, y).setTint(refused ? 0xff5050 : 0xf4e8c9).setAlpha(refused ? 0.65 : 0.4);
+  /** The print of the next log: `lying` is how many lie there already, so the second shows across the first. */
+  showPrint(lying: number, at: readonly [number, number], refused: boolean, foot?: readonly [number, number]): void {
+    const n = Math.min(2, lying + 1);
+    const onRing = foot !== undefined;
+    const [x, y] = this.spot(at, foot);
+    if (this.print?.n !== n || this.print.onRing !== onRing) {
+      this.clearPrint();
+      const img = this.draw(n, x, y, this.depth - 0.01, onRing);
+      this.print = img && { img, n, onRing };
+    }
+    this.print?.img.setPosition(x, y).setTint(refused ? 0xff5050 : 0xf4e8c9).setAlpha(refused ? 0.65 : 0.4);
   }
 
   clearPrint(): void {
-    this.print?.destroy();
+    this.print?.img.destroy();
     this.print = undefined;
   }
 }

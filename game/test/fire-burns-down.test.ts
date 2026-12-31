@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPFIRE_SPLIT, charCampfireLogs, EFFECTS } from '../src/effects';
+import { CAMPFIRE_SPLIT, charCampfireLogs, EFFECTS, laidCampfireLogs } from '../src/effects';
 import { fireAnswer, newFireAnswer } from '../src/fire-answer';
 import { fireVoice } from '../src/fire-cracks';
 import { FIRE_CATCH_MS, FIRE_FULL, fireTint, lastGlow, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
@@ -112,6 +112,24 @@ describe('the picture of the burn', () => {
       last = now;
     }
     expect(last.tall).toBeLessThan(3);
+  });
+
+  it('lays the wood it will burn: one log, then two across, with no flame colour in them', () => {
+    const sheet = flameStills[0]!;
+    const count = (n: number) => {
+      const laid = laidCampfireLogs(sheet, n);
+      let drawn = 0;
+      for (let i = 0; i < laid.length; i += 4) {
+        if (!laid[i + 3]) continue;
+        drawn++;
+        expect(laid[i]!, 'wood is no brighter than its cut end').toBeLessThanOrEqual(154);
+        expect(Math.floor(i / 4 / sheetWidth)).toBeGreaterThanOrEqual(CAMPFIRE_SPLIT.row);
+      }
+      return drawn;
+    };
+    const one = count(1);
+    expect(one).toBeGreaterThan(120);
+    expect(count(2)).toBeGreaterThan(one * 1.5);
   });
 
   it('chars its logs from the middle outward, a little at a time, and ends as the burnt logs that lie on', () => {

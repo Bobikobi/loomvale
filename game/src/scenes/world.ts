@@ -9023,11 +9023,17 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private laidFireLogs(): FireLogs {
-    return this.fireLogs ??= new FireLogs(this, this.b, DEPTH.dig);
+    return this.fireLogs ??= new FireLogs((n, x, y, depth, onRing) => this.effects.laidLogs(n, x, y, depth, campfireFit(onRing && app.painted?.ringFire() ? 1 : undefined)), DEPTH.dig);
   }
 
   private fireRingFoot(tile: readonly [number, number]): readonly [number, number] | undefined {
-    return isFireRing(this.b, tile) ? app.painted?.hearthFoot() : undefined;
+    return isFireRing(this.b, tile) ? this.ringLogs() : undefined;
+  }
+
+  /** where the ring's own fire stands its logs, or the ring's foot on a land that paints none */
+  private ringLogs(): readonly [number, number] | undefined {
+    const ring = app.painted?.ringFire();
+    return ring ? [ring.x, ring.y] : app.painted?.hearthFoot();
   }
 
   private layingTarget(s: GameSession, tile: KernelTile, laying: NonNullable<WorldScene['layingFire']>): Target {
@@ -9035,7 +9041,7 @@ export class WorldScene extends Phaser.Scene {
     const [x, y] = s.pos;
     if (preview?.state === s.state && preview.x === x && preview.y === y && preview.facing === s.facing) return preview.target;
     const { tile: on, label, error } = firePlacementPreview(this.b, s, item, tile);
-    this.laidFireLogs().showPrint(item, on, error !== undefined, this.fireRingFoot(on));
+    this.laidFireLogs().showPrint(s.state.player.pile?.logs.length ?? 0, on, error !== undefined, this.fireRingFoot(on));
     const target: Target = {
       label, tile: on, mark: false,
       run: async () => {

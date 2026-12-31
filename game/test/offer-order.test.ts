@@ -174,7 +174,7 @@ describe('the fire buttons', () => {
     const foot = [12, 8];
     Object.assign(world, { fireRingFoot: (tile: Tile) => tile[0] === ring[0] && tile[1] === ring[1] ? foot : undefined });
     expect(scene.target(session)?.tile).toEqual(ring);
-    expect(fireLogs.showPrint).toHaveBeenCalledWith(log, ring, false, foot);
+    expect(fireLogs.showPrint).toHaveBeenCalledWith(1, ring, false, foot);
   });
 
   test('an account loses placement mode and its print when the selected log leaves the bag', () => {
