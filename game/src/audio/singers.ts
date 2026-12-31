@@ -40,7 +40,6 @@ export interface SingersLook {
   gap: readonly [number, number];
   /** seconds since the last look */
   seconds: number;
-  first?: boolean;
 }
 
 interface Ground {
@@ -82,7 +81,7 @@ export class Singers {
   }
 
   /** Those that call now. */
-  look({ trees, at, seed, tick, row, share, gap, seconds, first }: SingersLook): Singer[] {
+  look({ trees, at, seed, tick, row, share, gap, seconds }: SingersLook): Singer[] {
     if (trees !== this.of || seed !== this.seed) this.shareOut(trees, seed);
     const reach: { g: Ground; tiles: number }[] = [];
     for (const g of this.grounds) {
@@ -96,7 +95,6 @@ export class Singers {
     // who is heard already stays; a free place goes to the nearest of the others
     reach.sort((a, b) => Number(a.g.wait === undefined) - Number(b.g.wait === undefined) || a.tiles - b.tiles);
     const calls: Singer[] = [];
-    let earliest = Infinity;
     for (const [i, { g, tiles }] of reach.entries()) {
       if (i >= this.card.most) {
         g.wait = undefined;
@@ -104,11 +102,8 @@ export class Singers {
       }
       g.wait = (g.wait ?? this.draw() * gap[0]) - seconds;
       if (g.wait > 0) continue;
-      const wait = g.wait;
       g.wait = gap[0] + this.draw() * (gap[1] - gap[0]);
-      if (tiles < UNDER) continue;
-      if (!first) calls.push(g.singer);
-      else if (wait < earliest) { earliest = wait; calls[0] = g.singer; }
+      if (tiles >= UNDER) calls.push(g.singer);
     }
     return calls;
   }

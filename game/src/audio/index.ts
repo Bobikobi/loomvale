@@ -594,10 +594,13 @@ function sleepAudio(night: SleptNight) {
   if (night.thunder) audio.nature.sleepRoll(night.thunder, calls, life.signal);
   const close = closeSleep = () => {
     if (life.signal.aborted) return;
-    life.abort(); roof.disconnect(); calls.disconnect(); audio.rain.endFeed(); closeSleep = undefined;
+    life.abort(); roof.disconnect(); calls.disconnect();
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
   };
   return { close, morning() {
     if (life.signal.aborted) return;
+    // the rain of the new hour comes up under the night's as that one goes, with no gap between them
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
     for (const { gain } of [roof, calls]) {
       gain.setValueAtTime(1, ctx.currentTime);
       gain.linearRampToValueAtTime(0, ctx.currentTime + 0.9);

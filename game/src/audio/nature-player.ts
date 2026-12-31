@@ -47,12 +47,10 @@ const isMade = (voice: VoiceId): voice is VoiceId & NatureVoice => MADE.includes
 const BIRDS = (Object.keys(BIRD_ROW) as Bird[]).filter((bird) => VOICES[bird]);
 /** Those of them that live in an area. */
 const birdsOf = (area: Area | undefined): Bird[] => BIRDS.filter((bird) => livesIn(BIRD_ROW[bird], area));
-const birdOf = (tree: Spot, kind: number): Bird => {
-  const own = birdsOf(tree.area);
-  return own[Math.floor(kind * own.length)]!;
-};
 /** How a call under way is heard now, from where she stands. */
 type Hears = (frame: NatureFrame) => { level: number; pan: number; highs?: number };
+/** Where that bird sits from the bed, tiles. */
+const ROOF = { dx: 1.5, tiles: 2.5 } as const;
 const FADE = 0.05;
 /** The first frog after a silence calls within this many seconds, not after a whole wait. */
 const FIRST_FROG_S = 2;
@@ -206,7 +204,8 @@ export class NaturePlayer {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
       for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
-        const voice = birdOf(tree, kind);
+        const own = birdsOf(tree.area);
+        const voice = own[Math.floor(kind * own.length)]!;
         this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.birdVoice);
         if ((frame.recovery ?? 0) >= 0.1) break;
       }
@@ -288,17 +287,12 @@ export class NaturePlayer {
     void this.thunderTakes.farRoll(strike, destination, signal);
   }
 
-  /** The bird that wakes a sleeper: the first of the morning's own, a little before the sun as first birds are, so a sleep that ends in the last dark still ends by it. */
+  /** The bird that wakes a sleeper: a songbird on the roof of the house itself (distance.ts, `inside`), a little before the sun as first birds are. None in a pour or under a front's hush. */
   morningBird(frame: NatureFrame, rain: number) {
     const bird = birdSchedule(Math.max(frame.minute, frame.sunrise), frame.sunrise, rain);
     if (!bird.share || new NightHush().look(frame, rain).birds) return;
-    const singers = new Singers(SONGBIRDS, seeded(frame.seed ^ frame.tick), ({ area }) => birdsOf(area).length > 0);
-    const first = singers.look({ ...frame, ...bird, row: rowInto('songbird', true), seconds: bird.gap[0], first: true })[0];
-    if (!first) return;
-    const voice = birdOf(first.tree, first.kind);
-    const dx = first.tree.x + 0.5 - frame.at[0];
-    const how = heardBy(BIRD_ROW[voice], { owner: 'world', dx, tiles: Math.hypot(dx, first.tree.y + 0.5 - frame.at[1]) }, true);
-    const player = this.recordings?.voice(voice);
+    const how = heardBy(BIRD_ROW.songbird, { owner: 'world', ...ROOF }, true);
+    const player = this.recordings?.voice('songbird');
     if (how && player) return { player, options: { gain: how.gain * bird.level, pan: how.pan, lowpass: how.lowpass } };
   }
 
