@@ -162,10 +162,10 @@ export function providerConfig(provider: Provider, env: Record<string, string | 
   return { id, secret, redirect: `${origin}/api/dev/auth/${provider}/callback/` };
 }
 
-/** What each provider calls itself and where its two doors are. Google speaks OpenID Connect, GitHub plain OAuth 2. */
+/** What each provider calls itself and where its two doors are. Google speaks OpenID Connect, GitHub plain OAuth 2. The name is the one the provider sends back as `iss` (its published metadata has it); under any other no sign-in passes. */
 const SERVERS: Record<Provider, oauth.AuthorizationServer> = {
   google: { issuer: 'https://accounts.google.com', authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth', token_endpoint: 'https://oauth2.googleapis.com/token' },
-  github: { issuer: 'https://github.com', authorization_endpoint: 'https://github.com/login/oauth/authorize', token_endpoint: 'https://github.com/login/oauth/access_token' },
+  github: { issuer: 'https://github.com/login/oauth', authorization_endpoint: 'https://github.com/login/oauth/authorize', token_endpoint: 'https://github.com/login/oauth/access_token' },
 };
 
 /** What a sign-in remembers between the start and the callback, under the state's hash. */
