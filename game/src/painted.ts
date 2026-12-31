@@ -6096,6 +6096,7 @@ export class PaintedMount {
       walker: w.body.moving && w.player.visible ? w.player : undefined,
       wet,
       wind: this.windInWorld,
+      ground: this.flatLight,
     });
   }
 

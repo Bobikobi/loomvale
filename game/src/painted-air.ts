@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, flyInto, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, flyInto, hourTint, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -83,12 +83,14 @@ export interface AirNow {
   flyZones?: AirNow['zones'];
   walker?: { x: number; y: number };
   indoors?: boolean;
+  /** the light on a flat patch of ground now, per channel (painted.ts groundLight): what a leaf in the air is seen by */
+  ground?: readonly [number, number, number];
 }
 
 /** a firefly is dark for most of its life, so this many live for each one the eye is meant to see */
-const FLY_LIVES = 35 / 8;
+const FLY_LIVES = 26 / 8;
 /** tries at a birth in the time of one of ambient.ts's: a life is about 17 s and about half the places tried are covered or are no habitat, so fewer tries never fill the night */
-const FLY_BIRTHS = 4;
+const FLY_BIRTHS = 3;
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
 const smokeSeed = Math.floor(Math.random() * 2 ** 32);
@@ -457,6 +459,8 @@ export class PaintedAir {
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
   private bodyZones: AirNow['zones'];
   private readonly bodyNow = newBodyNow();
+  /** the hour's light as a tint: a leaf or a butterfly gives no light of its own, so by night it is as dark as the ground under it */
+  private hour = 0xffffff;
   private readonly bitNow = { x: 0, y: 0, alpha: 0, scale: 1 };
   private readonly cover: CoverLookup;
 
@@ -554,6 +558,7 @@ export class PaintedAir {
         .setPosition(now.x, now.y)
         .setScale(1 / ART)
         .setAlpha(alpha)
+        .setTint(this.hour)
         .setDepth(p.ground + 0.005)
         .setVisible(true);
     }
@@ -601,7 +606,8 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors }: AirNow): void {
+  step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors, ground }: AirNow): void {
+    this.hour = ground ? hourTint(ground) : 0xffffff;
     this.wind = wind;
     this.cover.step();
     this.flyZones = flyZones;
@@ -641,6 +647,7 @@ export class PaintedAir {
         // a wing-beat narrows the body to whole art px, never to a fraction of one
         .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
         .setAlpha(now.alpha * (spec.day ? 1 - wet : 1) * shelter)
+        .setTint(this.hour)
         .setDepth(piece.ground + 0.005)
         .setVisible(true);
     }

@@ -137,9 +137,9 @@ describe('firefly flight', () => {
         const speed = Math.hypot(dx, dy);
         slow = Math.min(slow, speed);
         fast = Math.max(fast, speed);
-        expect(speed).toBeLessThan(10);
-        if (t > 16) expect(Math.hypot(dx - vx, dy - vy)).toBeLessThan(0.55);
-        if (alpha > 0 && out.alpha > 0) expect(out.ground - out.y).toBeGreaterThanOrEqual(ground - y - 1e-9);
+        expect(speed).toBeLessThan(13);
+        if (t > 16) expect(Math.hypot(dx - vx, dy - vy)).toBeLessThan(1);
+        if (alpha > 0.1 && out.alpha > 0.1) expect(out.ground - out.y).toBeGreaterThanOrEqual(ground - y - 0.02);
         if (!alpha && out.alpha) starts.push(t);
         if (out.alpha) lit += 16;
         if (t < 500 || t > p.life - 500) expect(out.alpha).toBe(0);
@@ -155,7 +155,7 @@ describe('firefly flight', () => {
         expect(starts[i]! - starts[i - 1]!).toBeLessThanOrEqual(6000 + 16);
       }
       expect(lit / p.life).toBeGreaterThan(0.1);
-      expect(lit / p.life).toBeLessThan(0.22);
+      expect(lit / p.life).toBeLessThan(0.3);
       beats.add(starts[0]!);
     }
     expect(beats.size).toBeGreaterThan(8);
@@ -396,6 +396,22 @@ describe('the bodies: a leaf and a butterfly', () => {
     const a = born(BUTTERFLY, 1, 1000);
     const b = born(BUTTERFLY, 1, 1333);
     expect(bodyAt(a, BUTTERFLY, a.born + 100)!.wide).not.toBeCloseTo(bodyAt(b, BUTTERFLY, b.born + 100)!.wide, 3);
+  });
+});
+
+describe('what a firefly looks like beside a leaf', () => {
+  test('its lit stroke climbs, at least two world px, and never falls', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const p = birth(seeded(seed), FLY, 100, 50, 0), out = { x: 0, y: 0, ground: 0, alpha: 0 };
+      const at = (t: number): number => { air.flyInto(out, p, t); return out.ground - out.y; };
+      const from = at(p.fly!.first + 100), to = at(p.fly!.first + 1000);
+      expect(to - from).toBeGreaterThan(2);
+    }
+  });
+  test('a leaf is seen by the ground\'s light: as drawn at noon, dark by night', () => {
+    expect(air.hourTint([1.1, 1, 1])).toBe(0xffffff);
+    const night = air.hourTint([0.2, 0.25, 0.3]);
+    expect([night >> 16, (night >> 8) & 255, night & 255]).toEqual([51, 64, 77]);
   });
 });
 

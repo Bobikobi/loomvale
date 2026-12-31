@@ -343,12 +343,36 @@ const smooth = (t: number): number => {
   return u * u * (3 - 2 * u);
 };
 
-/** A low looping flight, with a brief lift and a slower return to its dark height. Times here are in ms. */
+/** The light on flat ground as a tint for what flies unlit; the ground at noon or brighter leaves the picture as drawn. */
+export function hourTint(ground: readonly [number, number, number]): number {
+  const c = (v: number): number => Math.round(255 * Math.max(0, Math.min(1, v)));
+  return (c(ground[0]) << 16) | (c(ground[1]) << 8) | c(ground[2]);
+}
+
+/** how long one lit hop takes, from its dip to the end of its slow sink, ms; and the lit part of it */
+const HOP_MS = 2400, HOP_LIT = 1100;
+/** how high a hop climbs, world px (a figure is about 12.5 high), and how far it carries the fly along its heading */
+const HOP_UP = 3.4, HOP_ON = 2.6, HOP_DIP = 0.7;
+/** The climb of a hop at `t` ms, as a share of HOP_UP: a small dip first, a rise while it is lit (the lit stroke reads as a J), then a slow sink in the dark. */
+const hopUp = (t: number): number => {
+  if (t <= -500 || t >= HOP_MS) return 0;
+  const dip = smooth((t + 500) / 500) * smooth((350 - t) / 350) * (HOP_DIP / HOP_UP);
+  return smooth((t - 60) / 900) * smooth((HOP_MS - t) / 1300) - dip;
+};
+
+/**
+ * A low wandering flight that bobs as it goes, and hops while it is lit: it dips, lights, climbs forward in a curve and goes dark at the top, then sinks back.
+ * A firefly's own light is seen only on the way up, so a fly never reads as a thing that falls. Times here are in ms.
+ */
 export function flyInto(out: FlyNow, p: AirPiece, now: number, wind?: Point & { strength: number }, body?: Point, neighbours?: readonly (AirPiece | undefined)[]): void {
   const f = p.fly!;
   const age = now - p.born;
   const turn = f.phase + age * 0.00058;
-  const along = 11 * (Math.sin(turn) - f.startSin), across = 3 * (Math.cos(turn) - f.startCos);
+  const cycle = Math.floor((age - f.first + 500) / f.beat);
+  const flash = age - f.first - cycle * f.beat;
+  // each hop leaves it a little further along its way: the sum of the hops done and the one under way
+  const on = cycle < 0 ? 0 : cycle + smooth(flash / HOP_LIT);
+  const along = 11 * (Math.sin(turn) - f.startSin) + HOP_ON * on, across = 3 * (Math.cos(turn) - f.startCos) + 0.9 * (Math.sin(age * 0.0021 + 2 * f.phase) - Math.sin(2 * f.phase));
   const { cos, sin } = f;
   const x = p.x + along * cos - across * sin + (wind?.x ?? 0);
   const ground = p.ground + 0.37 * (along * sin + across * cos) + (wind?.y ?? 0);
@@ -362,21 +386,19 @@ export function flyInto(out: FlyNow, p: AirPiece, now: number, wind?: Point & { 
   }
   const sinceVeer = now - f.veer;
   const dodge = smooth(sinceVeer / 900) * smooth((1900 - sinceVeer) / 1000);
-  const cycle = Math.floor((age - f.first) / f.beat);
-  const flash = age - f.first - cycle * f.beat;
   const strength = wind?.strength ?? 0;
   const chance = (f.phase / (2 * Math.PI) + cycle * 0.61803398875) % 1;
   const gain = smooth((FLY_STILL - strength - chance * 0.6) / 0.25);
-  const natural = cycle >= 0 && flash < 1900 && gain > 0;
+  const natural = cycle >= 0 && flash < HOP_MS && gain > 0;
   const answer = now - f.reply;
   const since = natural ? flash : answer;
-  const hook = smooth(since / 800) * smooth((1900 - since) / 1100);
+  const bob = 0.45 * Math.sin(age * 0.0045 + 3 * f.phase);
   out.x = x + f.dx * dodge;
   out.ground = ground + f.dy * dodge;
   f.lastX = out.x;
   f.lastY = out.ground;
-  out.y = out.ground - (p.ground - p.y) * (1 - 0.5 * Math.min(1, strength)) - 1.2 * hook;
-  out.alpha = sinceVeer < 1000 ? 0 : smooth(since / 200) * smooth((800 - since) / 600) * (natural ? gain : 0.3 * gain);
+  out.y = out.ground - (p.ground - p.y) * (1 - 0.5 * Math.min(1, strength)) - bob - HOP_UP * (1 - 0.4 * Math.min(1, strength)) * hopUp(since);
+  out.alpha = sinceVeer < 1000 ? 0 : smooth(since / 160) * smooth((HOP_LIT - since) / 600) * (natural ? gain : 0.3 * gain);
   if (!neighbours || !natural || out.alpha < 0.7 || f.sent === cycle) return;
   f.sent = cycle;
   if (chance >= 0.18) return;
