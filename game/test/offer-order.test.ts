@@ -89,7 +89,7 @@ describe('the fire buttons', () => {
     const world = Object.assign(Object.create(WorldScene.prototype) as WorldScene, {
       b, session, fireLogs, canControl: () => true, stoneTarget: () => undefined,
       targetAt: () => undefined, creditAt: () => undefined, doors: new Map(), drawRings: () => undefined,
-    });
+    } as object);
     const scene = world as unknown as { target(s: typeof session): Target | undefined; updatePrompt(s: typeof session): void };
     world.startLayingFire(log);
     return { world, scene, session, fireLogs };

@@ -336,6 +336,7 @@ describe('a window opened during work', () => {
     const el = ui.open(openBag);
     const log = el.all.find((e) => e.attrs['data-item'] === 'core/log')!;
     vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 720);
     log.listeners.click!({ currentTarget: log });
     const lay = el.all.find((e) => e.children.includes('Lay a fire'));
     expect(lay).toBeDefined();
