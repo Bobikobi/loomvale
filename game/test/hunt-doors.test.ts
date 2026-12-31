@@ -20,8 +20,16 @@ vi.mock('phaser', () => {
     get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
     apply: () => stub,
   });
+  class Mesh2D {
+    vertices: number[] = [];
+    setDepth(): this { return this; }
+    setBlendMode(): this { return this; }
+    setVisible(): this { return this; }
+    setAlpha(): this { return this; }
+    setTint(): this { return this; }
+  }
   const known = {
-    default: stub, Scene: class {}, GameObjects: { Sprite: class {} }, BlendModes: { ADD: 1 },
+    default: stub, Scene: class {}, GameObjects: { Sprite: class {}, Mesh2D }, BlendModes: { ADD: 1 },
     Loader: { Events: { COMPLETE: 'complete' } },
   };
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
