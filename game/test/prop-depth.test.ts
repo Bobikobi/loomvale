@@ -141,7 +141,7 @@ test('the periodic refresh visits the twelve regrowing painted trees and no full
     add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), paintedRegrowing: new Set(), nodeAt: new Map(), digs: new Map(),
   }) as unknown as { buildNodes(): void; refreshNodes(): void; paintedNodes: Map<string, unknown>; nodes: Map<string, unknown> };
   const saved = app.painted;
-  app.painted = { treeFoot, treeHeight: () => 24, growTree } as unknown as typeof app.painted;
+  app.painted = { treeFoot, treeHeight: () => 24, growTree, oakStage: () => undefined, mistNode: () => {} } as unknown as typeof app.painted;
   try {
     scene.buildNodes();
     expect(treeFoot).toHaveBeenCalledTimes(12);
@@ -201,7 +201,7 @@ test('a spent painted tree waits for release and tracks only its living stump th
   }) as unknown as { refreshNodes(): void };
   const offview = new PaintedOffview<ReturnType<typeof add>>();
   const saved = app.painted;
-  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { growTree, treeHeight: () => 24, offview, nodeSkin: (_: string, ref: string) => ref });
+  app.painted = Object.assign(Object.create(PaintedMount.prototype) as PaintedMount, { growTree, treeHeight: () => 24, offview, nodeSkin: (_: string, ref: string) => ref, oakStage: () => undefined, mistNode: () => {} });
   try {
     scene.refreshNodes();
     state.nodes = { ...state.nodes, [id]: { readyAt: respawn, draws: 1 } };

@@ -298,6 +298,8 @@ export interface Target {
   ground?: { x: number; y: number };
   /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
+  /** a tree still growing back: its word is said only where free ground offers nothing */
+  young?: boolean;
   mark?: false;
 }
 
@@ -4354,6 +4356,7 @@ export class WorldScene extends Phaser.Scene {
         img = kitSprite(this, x, y, ref).setDepth(y);
         this.nodes.set(id, img);
         this.cast?.add(img, 'standing', 'drawn');
+        painted.mistNode(img);
       } else if (changed) retex(img, ref);
       if (changed) {
         const { bottom, h } = standingRows(img.texture);
@@ -4444,6 +4447,7 @@ export class WorldScene extends Phaser.Scene {
       if ((pose && changed) || finishedGrowing) setRel(img, 1);
       if (changed) app.painted?.trackNodeDraw(img);
       if (pose) setRel(img, size);
+      if (pose || finishedGrowing) img.setData('size', size);
       if (pose || finishedGrowing) this.kitFeet?.setGrowth(id, pose?.sprite, size, node?.readyAt);
       const rise = rowRise(id, (this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0) * size);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
@@ -8237,7 +8241,8 @@ export class WorldScene extends Phaser.Scene {
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
     if (img) {
       this.tweens.killTweensOf(img);
-      setRel(img.setAngle(0), 1);
+      // a tree that is still growing back keeps its size
+      setRel(img.setAngle(0), (img.getData('size') as number | undefined) ?? 1);
       img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? this.kitOakFeet?.get(w.node)?.[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
     }
     const own = this.paintedNodes?.get(w.node);
@@ -9326,15 +9331,15 @@ export class WorldScene extends Phaser.Scene {
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
     if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
-    if (locked) return locked;
+    if (locked && !locked.young) return locked;
     // the maker's card answers on every tile of its place, so it waits until each tile near her was asked for a thing (a find lay unoffered behind it)
     for (const [tx, ty] of order) {
       const t = this.creditAt(tx, ty);
       if (t) return t;
     }
     // no button takes a hare here (#923): a held B throws a stone at it, and where the stone comes down decides
-    // Free ground waits behind the things already in reach.
-    return this.fireTarget(s, tile);
+    // Free ground waits behind the things already in reach, and a tree too young to fell waits behind free ground.
+    return this.fireTarget(s, tile) ?? locked;
   }
 
   startLayingFire(item: string): void {
@@ -9468,7 +9473,7 @@ export class WorldScene extends Phaser.Scene {
         const growing = r.growth_days !== undefined && node?.regrowFrom !== undefined;
         if (growing || this.ready(s, nodeId)) {
           const lock = growing && !nodeYield(r, node, s.tick) ? TOO_YOUNG : nodeLock(b, s.state, r);
-          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, locked: lock !== undefined };
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, locked: lock !== undefined, young: lock === TOO_YOUNG };
         }
       } else {
         const img = this.digs.get(nodeId);

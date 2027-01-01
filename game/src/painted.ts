@@ -5047,6 +5047,11 @@ export class PaintedMount {
     this.applyLight(true);
   }
 
+  /** A stump or sapling made after the mount takes the mist as the pieces the mount lit do. */
+  mistNode(node: Phaser.GameObjects.Sprite): void {
+    this.mistKit.push(node);
+  }
+
   trackNodeDraw(node: Phaser.GameObjects.Sprite): void {
     // A work blow can translate the trunk two pixels and turn it three degrees.
     const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
@@ -6345,6 +6350,8 @@ export class PaintedMount {
     if ((!this.tiles || this.mistKit.length > 0 || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
+      // what was destroyed has just left the mist's map
+      for (let i = this.mistKit.length - 1; i >= 0; i--) if (!this.mistKit[i]!.scene) this.mistKit.splice(i, 1);
     }
     return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower
   }
