@@ -8130,7 +8130,7 @@ export class WorldScene extends Phaser.Scene {
     const img = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
-    const ghosts = out && w.kind === 'fell' && img
+    let ghosts = out && w.kind === 'fell' && img
       ? own ? app.painted?.fallingTree(...own.tile) : [kitSprite(this,
         this.kitOakFeet?.get(w.node)?.[0] ?? img.x, img.y, img.texture.key, img.frame.name)
         .setOrigin(img.originX, img.originY).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
@@ -8142,16 +8142,18 @@ export class WorldScene extends Phaser.Scene {
     // what falls ends at the axe's cut: the roots stay in the ground with the stump
     if (img?.visible && ghosts && this.isTree(w.node)) {
       const cut = img.y + (standingRows(img.texture).top + STUMP_FACE - img.originY * img.frame.height) * img.scaleY;
-      for (const ghost of ghosts) {
+      ghosts = ghosts.filter((ghost) => {
         const rows = rowsOverCut(ghost.y - ghost.originY * ghost.displayHeight, ghost.scaleY, ghost.frame.height, cut);
-        if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
-      }
+        if (rows === 0) ghost.destroy();
+        else if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
+        return rows !== 0;
+      });
     }
     this.faceFrame();
     // a place's last thing broke as its unit ended (`nextUnit`)
     if (!out || w.place) return;
     const inst = placedAt(this.b, w.node)!;
-    if (ghosts) this.fall(ghosts, w.facing, w.node);
+    if (ghosts?.length) this.fall(ghosts, w.facing, w.node);
     else if (w.kind === 'mine') this.breakStone(inst);
     else if (w.kind === 'dig') this.burst('fx-dirt', (inst.x + 0.5) * T, (inst.y + 0.6) * T, 8);
     else if (w.kind === 'pick') this.burst('fx-leaf', (inst.x + 0.5) * T, (inst.y + 0.5) * T, 5);

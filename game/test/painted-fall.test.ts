@@ -218,9 +218,9 @@ describe('the node', () => {
   });
 });
 
-test('a falling tree ends at the cut, and a cut outside its picture leaves it whole', () => {
+test('a falling tree ends at the cut: a piece under it stays down, and a cut under the whole picture leaves it whole', () => {
   // 200 rows of a quarter unit from 100 down to 150: a cut at 145 leaves 180 rows over the stump
   expect(rowsOverCut(100, 0.25, 200, 145)).toBe(180);
   expect(rowsOverCut(100, 0.25, 200, 150)).toBeUndefined();
-  expect(rowsOverCut(100, 0.25, 200, 99)).toBeUndefined();
+  expect(rowsOverCut(100, 0.25, 200, 99)).toBe(0);
 });
