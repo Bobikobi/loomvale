@@ -8217,7 +8217,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
-  private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string): void {
+  private fall(ghosts: Phaser.GameObjects.Sprite[], facing: Dir, id: string): void {
     const ghost = ghosts[0]!;
     const inst = placedAt(this.b, id)!;
     const foot = this.paintedNodes?.get(id)?.foot ?? this.kitOakFeet?.get(id);
@@ -8225,6 +8225,8 @@ export class WorldScene extends Phaser.Scene {
     const y = foot?.[1] ?? (inst.y + 0.9) * T;
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
     const tree = this.isTree(id);
+    // cut from above or below it goes over to the side the cutter does not stand on, so it lies whole on the ground
+    const dir: Dir = tree && (facing === 'up' || facing === 'down') ? (this.player.x > x ? 'left' : 'right') : facing;
     const heard = this.heardAt(x, y, 'self', 'fall');
     if (tree) sound.sfx('treebreak', { heard });
     else sound.sfx('branch', { heard });
