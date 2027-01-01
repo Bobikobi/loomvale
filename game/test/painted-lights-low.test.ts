@@ -16,7 +16,7 @@ function mount(cast: unknown, baseMode: boolean): { player: { lighting: boolean 
   const player = { lighting: false, setLighting(on: boolean) { this.lighting = on; return this; } };
   const lightKit = vi.fn();
   const applyLight = vi.fn();
-  const self = { world: { cast, player }, baseMode, lightKit, applyLight, hold: new Set<string>(), leaners: [], sprites: [], spriteObj: [], woods: undefined, animal: undefined };
+  const self = { world: { cast, player }, baseMode, lightKit, applyLight, hold: new Set<string>(), leaners: [], sprites: [], spriteObj: [], trees: new Map(), woods: undefined, animal: undefined };
   return { player, lightKit, applyLight, self };
 }
 

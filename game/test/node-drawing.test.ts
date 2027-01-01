@@ -90,7 +90,7 @@ describe('the pick', () => {
 
   test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([52, 22, 11, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([51, 22, 10, 6, 2]);
   });
 });
 

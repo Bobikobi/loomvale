@@ -30,6 +30,7 @@ import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
 import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, FOOT_RADIUS, SOLE_DRAWN, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { paintedOakAt } from './helpers/painted-oaks';
 
 /** the world row the scene's first row lies on, px */
 const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
@@ -214,7 +215,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
   const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
   const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
   const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -353,7 +354,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   const under = (x: number, y: number) => feet(x, y, state.player);
   const s = { pos: [0, 0] as [number, number], tick: 0, state };
   const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
-  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const FAR = 3 * ART_PX;
   const out = { flights: 0, back: [] as string[], twice: [] as string[], crossed: 0 };
   for (const t of [...painted, ...kitThings(bundle)].filter((q) => ids.includes(q.id))) {
@@ -452,7 +453,7 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
-    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
+    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed, paintedOakAt(bundle))({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
     return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 720 && d.y < 1420) };
   };
 

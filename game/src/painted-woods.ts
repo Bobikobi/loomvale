@@ -153,6 +153,8 @@ interface CrownShade {
   y: number;
   width: number;
   whole: number;
+  plate?: number;
+  gone?: boolean;
   of?: { piece: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; crowned: (key: string) => boolean; key: string; has: boolean };
 }
 
@@ -228,7 +230,17 @@ export class PaintedWoods {
     if (!world) return;
     for (const i of this.load.data.shade.objects) {
       const o = objects[i];
-      if (o) this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9);
+      if (!o) continue;
+      this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9).plate = i;
+    }
+  }
+
+  /** A tree of the plate falls or is grown again: the ellipse under its crown, if it has one, goes and comes back with it. */
+  plateShade(i: number, stands: boolean): void {
+    for (const q of this.shades) {
+      if (q.plate !== i) continue;
+      q.gone = !stands;
+      q.im.setVisible(this.on && stands);
     }
   }
 
@@ -256,7 +268,7 @@ export class PaintedWoods {
     this.ref = ref;
     for (const q of this.shades) {
       this.place(q);
-      q.im.setTint(tint).setVisible(visible);
+      q.im.setTint(tint).setVisible(visible && !q.gone);
     }
   }
 

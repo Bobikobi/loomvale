@@ -31,7 +31,6 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
   'core/base-kit:props/tree_oak_e': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },
   'core/base-kit:props/tree_oak_f': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },
   'core/base-kit:props/tree_oak_g': { twin: 'the grown oak itself, whose crown and trunk it keeps to the pixel: only its roots were judged', on: '2026-12-25' },
-  'core/base-kit:props/oak_stump': { twin: 'the standing oak whose foot and roots it is, to the pixel', on: '2026-12-25' },
   'core/base-kit:props/oak_stump_b': { twin: 'the standing oak whose foot and roots it is, to the pixel', on: '2026-12-25' },
   'core/base-kit:props/oak_stump_c': { twin: 'the standing oak whose foot and roots it is, to the pixel', on: '2026-12-25' },
   'core/base-kit:props/oak_stump_d': { twin: 'the standing oak whose foot and roots it is, to the pixel', on: '2026-12-25' },
@@ -49,9 +48,6 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
 
 /** Waiting for the painting's own drawing, each with why it still waits. All of 2026-12-22; no name may be added. */
 export const WAITING: Readonly<Record<string, string>> = {
-  'core/base-kit:props/tree_oak': 'foreign: a near-black ring, flat leaves; its painted oaks are cut',
-  'core/base-kit:props/young_tree': 'a stage of the oak, goes with it',
-  'core/base-kit:props/sapling': 'a stage of the oak, goes with it',
   'core/base-kit:props/broken_statue': 'foreign, and the painting holds no statue',
   'core/base-kit:props/lantern_post_stone_c': 'foreign: its foot is drawn corner-on and its shaft is all fine cracks; the painted columns stand square-on',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',

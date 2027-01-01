@@ -123,7 +123,7 @@ export function trunkRef(r: Bundle['resources'][string], standing: string, ref: 
  * Measure each used frame once and place its foot with the same origin and flip as its drawing. `footed`: the map's props that stop a body at their drawn foot on this land
  * although the map keeps their tile open (painted-rests.ts `feet`).
  */
-export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed: readonly string[] = []) {
+export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed: readonly string[] = [], onPainting: (id: string) => boolean = () => false) {
   const measured = new Map<string, Foot | undefined>();
   const measure = (ref: string) => {
     if (!measured.has(ref)) measured.set(ref, read(ref));
@@ -161,11 +161,12 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h, p.sprite, FIRE_LOOKS[p.sprite]));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    if (!resource) return [];
+    // a tree of the painting stands on the painting's own trunk circle, grown or cut; one the painting has no piece for is a kit tree, with a kit tree's foot
+    if (!resource || (resource.painted && onPainting(id))) return [];
     const standing = drawingAt(b, id)!;
     const refs = [standing];
     const empty = emptyOf(resource, standing);
-    if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
+    if ((resource.solid || resource.painted) && empty) refs.push(empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => {
       const trunk = trunkRef(resource, standing, ref);
       const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite, undefined, trunk);
