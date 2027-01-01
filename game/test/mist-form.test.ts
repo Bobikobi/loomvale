@@ -1,3 +1,4 @@
+import { NIGHT_DARK } from '../src/look';
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
 import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
@@ -88,10 +89,10 @@ describe('the valley\'s mist (public #1307)', () => {
   it('is a night\'s mist by night: under the fog\'s own floor the whole frame read as a grey day with a lamp in it (the look lead, 22.12)', () => {
     const luma = (c: number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
     const bank = (minute: number) => luma(shownAt(minute).light);
-    // under half of 19:30's light, yet still a bank over the dark ground, not a black veil
+    // under half of 19:30's light, yet still a bank over the dark ground, not a black veil (55 of the night's full light, and the night keeps NIGHT_DARK of it)
     for (const minute of [1230, 1290, 1350, 1410, 120, 300]) {
       expect(bank(minute), `the bank at ${minute}`).toBeLessThan(90);
-      expect(bank(minute), `the bank at ${minute}`).toBeGreaterThan(55);
+      expect(bank(minute), `the bank at ${minute}`).toBeGreaterThan(55 * NIGHT_DARK);
     }
     // whatever the grade of a row does to a pale colour: the rows refitted on 23.12 showed 20:30 at 95
     for (let minute = 1230; minute < 1440; minute += 10) expect(bank(minute), `the limit at ${minute}`).toBeLessThan(MIST.night.most * 255 + 1);

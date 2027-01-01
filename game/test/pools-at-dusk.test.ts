@@ -1,3 +1,4 @@
+import { NIGHT_LOOK } from '../src/look';
 import { type Tile, heldTorch, isNight, isSafe, isTownTile, stepRuleFor, walkableFor } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -63,7 +64,7 @@ beforeEach(() => {
   shown.clear();
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = {
-    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampTop: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
+    standingSole: (p: { x: number; y: number }) => [p.x, p.y], hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampTop: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
   } as never;
 });
 afterEach(() => {
@@ -165,7 +166,7 @@ function townExit(session: Session): [Tile, Tile] {
 
 test.each([
   ['core/human', undefined],
-  ['core/elf', 0.129],
+  ['core/elf', 0.129 * NIGHT_LOOK.halo],
   ['core/skeleton', undefined],
 ] as const)('%s walks out of town after dark with no hand light and only the race’s own glow', (race, glow) => {
   const { w } = town();
@@ -179,7 +180,8 @@ test.each([
   w.session = session;
   w.night = nightAt(0);
   w.placeNightPools(session);
-  expect(made[0]!.lights.map((light) => light.kind)).toEqual(['lamp']);
+  const own = race === 'core/elf' ? ['elf'] : [];
+  expect(made[0]!.lights.map((light) => light.kind)).toEqual([...own, 'lamp']);
 
   session.tick += 2_000;
   session.report(outside);
@@ -190,7 +192,7 @@ test.each([
   w.placeNightPools(session);
   expect(heldTorch(bundle, session.state)).toBeUndefined();
   expect((w as unknown as WorldScene).torchLit).toBe(false);
-  expect(made[0]!.lights).toEqual([]);
+  expect(made[0]!.lights.map((light) => light.kind)).toEqual(own);
 
   const halo = {
     setTint: vi.fn().mockReturnThis(), setBlendMode: vi.fn().mockReturnThis(), setAlpha: vi.fn().mockReturnThis(),
@@ -210,7 +212,7 @@ test.each([
   mount.stepHalo();
   if (glow !== undefined) {
     expect(halo.setBlendMode).toHaveBeenCalledWith(1);
-    expect(halo.setAlpha).toHaveBeenCalledWith(glow);
+    expect(halo.setAlpha).toHaveBeenCalledWith(expect.closeTo(glow, 6));
     expect(halo.setVisible).toHaveBeenCalledWith(true);
   } else if (race === 'core/skeleton') {
     expect(halo.setBlendMode).toHaveBeenCalledWith(0);
