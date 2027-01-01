@@ -7,7 +7,7 @@ import { NIGHT_LAYERS, nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS, SMOKE_RAIN_MS } from '../src/fire-smoke';
+import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS } from '../src/fire-smoke';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
