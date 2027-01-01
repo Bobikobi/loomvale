@@ -4438,8 +4438,7 @@ export class WorldScene extends Phaser.Scene {
       if (pose && pose.previous !== pose.sprite) {
         // the heights of the pictures as drawn: where the land has its own oak, a young stage wears it
         const previous = (r.growth && app.painted?.oakStage(pose.previous, img.x, img.y)?.ref) || pose.previous;
-        const height = this.growthHeight(img.texture.key, img.texture);
-        size = Phaser.Math.Linear(this.growthHeight(previous) / height, 1, pose.progress);
+        size = growthSize(this.growthHeight(previous), this.growthHeight(img.texture.key, img.texture), pose.progress);
       }
       // Register the full size once per texture so a growing crown cannot move beyond its cull bounds.
       if ((pose && changed) || finishedGrowing) setRel(img, 1);
