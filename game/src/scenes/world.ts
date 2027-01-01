@@ -112,6 +112,7 @@ import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodies
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
+import { NIGHT_LOOK } from '../look';
 import { FLAME_LEVELS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { BOWL_CRACKLE, type BurningBowl, bowlHiss, burnBowl, stepBowl } from '../bowl-flames';
@@ -7685,6 +7686,10 @@ export class WorldScene extends Phaser.Scene {
       ? { ...heldLight(s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'torch', seed: 0 }
       : undefined;
     if (hand) lights.push(hand);
+    else if (NIGHT_LOOK.own > 0 && this.night > 0 && !this.falling && s.state.player.race === 'core/elf') {
+      const [x, y] = painted.standingSole(this.player);
+      lights.push({ x, y, kind: 'elf', seed: 0 });
+    }
     if (this.night > 0) {
       // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
       const t = q.get('testlight');

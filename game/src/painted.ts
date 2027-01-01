@@ -79,7 +79,7 @@ import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { TILE_PX, leanNow, leanSignal, leanStep, type Wind } from './wind';
 import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
 import { WindTexture } from './wind-texture';
-import { groundLightOf, NIGHT_DARK, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
+import { groundLightOf, NIGHT_DARK, NIGHT_LOOK, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 import { GrassSilence } from './grass-silence';
@@ -7087,7 +7087,7 @@ export class PaintedMount {
     const out = 1 - Math.max(0, Math.min(1, sunL / haloData.sunOut));
     const dim = spec.day + (spec.dim - spec.day) * u * u * (3 - 2 * u);
     // behind a tall thing the window is open and the glow is what shows in it: the race's own extra strength, as far as the window is open
-    const strength = dim + (spec.night - dim) * out + spec.window * this.seeAmount;
+    const strength = dim + (spec.night * (race === 'core/elf' ? NIGHT_LOOK.halo : 1) - dim) * out + spec.window * this.seeAmount;
     const [sx, sy] = this.soleOf(p);
     const fk = this.figScale(p);
     const hx = sx, hy = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
