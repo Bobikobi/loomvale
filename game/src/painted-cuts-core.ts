@@ -27,6 +27,18 @@ export interface CutPiece {
   over?: [number, number];
 }
 
+/** Measured trunk center from the plate foot, then root reach to either side, in art pixels. */
+export type OakFoot = readonly [shift: number, left: number, right: number];
+
+interface OakStump {
+  ref: string;
+  /** Center of the cut and the ground edge under the roots, in the kit frame. */
+  x: number;
+  y: number;
+  left: number;
+  right: number;
+}
+
 export interface CutsData {
   format: 1;
   scene: string;
@@ -37,6 +49,8 @@ export interface CutsData {
    */
   kinds: Record<string, { pad: number; keep?: [number, number][]; stageOf?: string }>;
   pieces: CutPiece[];
+  oakFeet?: Record<string, OakFoot>;
+  oakStumps?: OakStump[];
 }
 
 /** The painting's density: a cut is drawn one sheet px to one art px. */
@@ -166,10 +180,37 @@ export function cutAt(data: CutsData, picks: ReadonlyMap<string, number>, kind: 
   return first < 0 ? undefined : first;
 }
 
+export function oakFootOf(data: CutsData | undefined, piece: string | undefined): OakFoot | undefined {
+  return piece === undefined ? undefined : data?.oakFeet?.[piece];
+}
+
+export function oakCutFoot(data: CutsData, p: CutPiece): OakFoot | undefined {
+  return oakFootOf(data, p.kind === OAK_CUT ? p.source?.split('#')[1] : undefined);
+}
+
+/** A stump's root tips may pass the standing trunk's by this much on a side, in art pixels. */
+export const STUMP_OVER = 4;
+
+/** The stump whose root tips lie closest to the standing trunk's own: a wide oak leaves a wide stump. */
+export function oakStumpOf(data: CutsData, [, left, right]: OakFoot, facing: boolean) {
+  let best: { stump: OakStump; flip: boolean; gap: number } | undefined;
+  for (const stump of data.oakStumps ?? []) {
+    for (const flip of [facing, !facing]) {
+      const l = flip ? stump.right : stump.left;
+      const r = flip ? stump.left : stump.right;
+      if (l > left + STUMP_OVER || r > right + STUMP_OVER) continue;
+      const gap = Math.abs(left - l) + Math.abs(right - r);
+      if (!best || gap < best.gap) best = { stump, flip, gap };
+    }
+  }
+  return best;
+}
+
 /** The frame a cut is set in: its foot in the middle of the frame, the kit's empty rows under it. `x` is where the cut's left edge lies in the frame. */
-export function cutFrame(p: Pick<CutPiece, 'w' | 'h' | 'fx'>, pad: number): { w: number; h: number; x: number } {
-  const half = Math.max(p.fx, p.w - p.fx);
-  return { w: half * 2, h: p.h + pad, x: half - p.fx };
+export function cutFrame(p: Pick<CutPiece, 'w' | 'h' | 'fx'>, pad: number, shift = 0): { w: number; h: number; x: number } {
+  const fx = p.fx + shift;
+  const half = Math.max(fx, p.w - fx);
+  return { w: half * 2, h: p.h + pad, x: half - fx };
 }
 
 /** A piece of the plate: its box in the painting (scene px). */

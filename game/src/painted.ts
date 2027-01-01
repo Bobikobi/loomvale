@@ -47,6 +47,7 @@ import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './gras
 import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
+import { oakFootOf } from './painted-cuts-core';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { fallenCover, joinShapes, joinTrees, meets as paintedMeets, parseTrees, restampBox, tileKey, type Box as PaintedFallBox, type PaintedTree, type Shape } from './painted-fall';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
@@ -2654,10 +2655,28 @@ export class PaintedMount {
   private readonly fallAlpha = new Map<number, Uint8Array>();
   private fallCoverJob?: Generator<void, CoverMasks, void>;
 
+  private trunkX(o: PaintedObject): number {
+    return o.fx + (oakFootOf(this.cutsLoad?.data, pieceOf(this.pictureIds, o.i))?.[0] ?? 0);
+  }
+
+  private cutArt(textures: Phaser.Textures.TextureManager): PaintedCuts | undefined {
+    if (this.cutsLoad && !this.cuts) this.cuts = new PaintedCuts(textures, this.bundle, this.cutsLoad, this.x0, this.y0);
+    return this.cuts;
+  }
+
+  kitOakCenter(textures: Phaser.Textures.TextureManager, x: number, y: number): number {
+    return this.cutArt(textures)?.oakCenter(x, y) ?? x;
+  }
+
+  oakStage(ref: string, x: number, y: number, tile?: readonly [number, number]) {
+    const trunk = tile && this.paintedTrees.get(tileKey(...tile))?.trunk;
+    return this.cuts?.oakStage(ref, x, y, trunk && pieceOf(this.pictureIds, trunk.i));
+  }
+
   /** Where the painting's own tree of a node's tile has its foot, in world units; undefined where the painting has none and the kit's oak stands. */
   treeFoot(tx: number, ty: number): [number, number] | undefined {
     const o = this.paintedTrees.get(tileKey(tx, ty))?.trunk;
-    return o && [this.x0 * T + o.fx / ART, this.y0 * T + (o.fy + 1) / ART];
+    return o && [this.x0 * T + this.trunkX(o) / ART, this.y0 * T + (o.fy + 1) / ART];
   }
 
   /** How high the tree of a tile is drawn, in world units. */
@@ -2671,13 +2690,14 @@ export class PaintedMount {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
     if (!tree || tree.parts.length === 1) return false;
     const [x, y] = this.treeFoot(tx, ty)!;
+    const trunkX = this.trunkX(tree.trunk);
     const rad = (angle * Math.PI) / 180;
     const c = Math.cos(rad);
     const s = Math.sin(rad);
     for (const o of tree.parts) {
       const spr = this.sprites[this.spriteObj.indexOf(o)];
       if (!spr) continue;
-      const ox = (o.x0 + o.w / 2 - tree.trunk.fx) / ART;
+      const ox = (o.x0 + o.w / 2 - trunkX) / ART;
       const oy = (o.y0 + o.h - tree.trunk.fy - 1) / ART;
       spr.setPosition(x + dx + ox * c - oy * s, y + ox * s + oy * c).setAngle(angle);
     }
@@ -2710,21 +2730,21 @@ export class PaintedMount {
   }
 
   /** A copy of the painted tree for the shared fall animation, turning about the painted trunk's foot. */
-  fallingTree(tx: number, ty: number, dx: number): Phaser.GameObjects.Sprite[] | undefined {
+  fallingTree(tx: number, ty: number): Phaser.GameObjects.Sprite[] | undefined {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
     if (!tree) return undefined;
     const parts = tree.parts.map((o) => ({ o, spr: this.sprites[this.spriteObj.indexOf(o)] }));
     if (parts.some(({ spr }) => !spr?.visible || spr.alpha === 0)) return undefined;
     parts.sort((a, b) => a.spr!.depth - b.spr!.depth);
     const [x, y] = this.treeFoot(tx, ty)!;
-    const slide = parts.length > 1 ? dx : 0;
+    const trunkX = this.trunkX(tree.trunk);
     const w = this.world;
     return parts.map(({ o, spr }) => {
       const source = spr!;
       const f = source.frame;
-      const ghost = w.add.sprite(x + slide, y, source.texture.key, f.name)
+      const ghost = w.add.sprite(x, y, source.texture.key, f.name)
         .setScale(source.scaleX, source.scaleY).setData('base', source.scaleY).setAngle(source.angle).setDepth(source.depth).setLighting(true).setTint(source.tintTopLeft);
-      ghost.setOrigin((tree.trunk.fx - o.x0 + (f.width - o.w) / 2) / f.width, (tree.trunk.fy + 1 - o.y0) / o.h);
+      ghost.setOrigin((trunkX - o.x0 + (f.width - o.w) / 2) / f.width, (tree.trunk.fy + 1 - o.y0) / o.h);
       w.noCast.add(ghost);
       ghost.once(Phaser.GameObjects.Events.DESTROY, () => w.noCast.delete(ghost));
       return ghost;
@@ -4774,7 +4794,7 @@ export class PaintedMount {
     // the kit's oaks, logs, dead tree and berry bush stand in the painting's own colours (S2b); `hold=nobark` keeps the kit's own and `hold=barkflat` gives every oak the same trunk (measures' levers)
     const set = this.hold.has('nobark') ? undefined : barkSetOf(this.scene.id);
     if (set && !this.bark) this.bark = new PaintedBark(this.world.textures, set, this.hold.has('barkflat') ? 0 : undefined);
-    if (this.cutsLoad && !this.cuts) this.cuts = new PaintedCuts(this.world.textures, this.bundle, this.cutsLoad, this.x0, this.y0);
+    this.cutArt(this.world.textures);
     const trees = this.lineUpTrees();
     if (this.bark) this.bark.why = 'load';
     for (const o of this.world.children.list) {
@@ -4807,18 +4827,24 @@ export class PaintedMount {
     const images = new Set<Phaser.GameObjects.GameObject>();
     for (const [id, img] of this.world.nodes ?? []) {
       const inst = this.bundle.instances[id];
-      const r = inst?.kind === 'resource' ? this.bundle.resources[inst.source] : undefined;
+      if (inst?.kind !== 'resource') continue;
+      const r = this.bundle.resources[inst.source];
       if (!r || !seatsOnEarth(r.sprite)) continue;
       const drawing = drawingAt(this.bundle, id) ?? r.sprite;
+      const stump = emptyOf(r, drawing);
+      if (r.painted && stump && this.oakStage(stump, img.x, img.y, [inst.x, inst.y])) {
+        for (const ref of r.growth ?? []) this.oakStage(ref, img.x, img.y, [inst.x, inst.y]);
+        images.add(img);
+        continue;
+      }
       if (!r.painted && this.cuts?.oakFlip(img.x, img.y) !== undefined && this.cuts.skin(drawing, img.x, img.y)) {
-        const stump = emptyOf(r, drawing);
-        if (stump) this.cuts.skin(stump, img.x, img.y);
+        if (stump) this.oakStage(stump, img.x, img.y) ?? this.cuts.skin(stump, img.x, img.y);
         for (const ref of r.growth ?? []) this.cuts.skin(ref, img.x, img.y);
         continue;
       }
       if (!this.bark) continue;
       const b = img.getBounds();
-      const tree: Tree = { id, img, x: img.x, y: img.y, box: { l: b.left, t: b.top, r: b.right, b: b.bottom }, grown: drawing, ref: drawing, stump: emptyOf(r, drawing) };
+      const tree: Tree = { id, img, x: img.x, y: img.y, box: { l: b.left, t: b.top, r: b.right, b: b.bottom }, grown: drawing, ref: drawing, stump };
       images.add(img);
       this.trees.set(id, tree);
       this.treeByImage.set(img, tree);

@@ -10,7 +10,7 @@ import { retex } from './kitart';
 import { firstRow } from './map-shift';
 import { familyOf } from './nodedrawing';
 import { offerMap } from './normal-maps';
-import { CUT_DENSITY, CUT_KEY, OAK_CUT, cutAt, cutFrame, cutKindOf, cutPicks, cutSpots, oakDrawingAt, oakDrawings, plateSwaps, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
+import { CUT_DENSITY, CUT_KEY, OAK_CUT, cutAt, cutFrame, cutKindOf, cutPicks, cutSpots, oakCutFoot, oakDrawingAt, oakDrawings, oakFootOf, oakStumpOf, plateSwaps, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
 import { canvasOf } from './painted-woods';
 import { LIES_FLAT } from './prop-depth';
 import { variantBase } from './cast';
@@ -99,6 +99,47 @@ export class PaintedCuts {
     this.picks = cutPicks(load.data, spots, x0, y0, ART_PX, firstRow(bundle.map), this.oaks);
   }
 
+  private oakAt(x: number, y: number) {
+    return oakDrawingAt(this.oaks, Math.floor(x / T), Math.ceil(y / T) - 1);
+  }
+
+  /** Move the centered frame's origin to the old drawing's actual trunk. */
+  oakCenter(x: number, y: number): number {
+    const drawing = this.oakAt(x, y);
+    if (!drawing) return x;
+    const shift = oakCutFoot(this.load.data, this.load.data.pieces[drawing.cut]!)?.[0] ?? 0;
+    return x + (drawing.flip ? -shift : shift) * T / ART_PX;
+  }
+
+  private readonly stumpPicks = new Map<string, ReturnType<typeof oakStumpOf>>();
+
+  /** Every stage puts its own cut or stem center at the grown trunk's foot. */
+  oakStage(key: string, x: number, y: number, piece?: string) {
+    const data = this.load.data;
+    const drawing = piece === undefined ? this.oakAt(x, y) : undefined;
+    const foot = drawing ? oakCutFoot(data, data.pieces[drawing.cut]!) : oakFootOf(data, piece);
+    const family = familyOf(this.bundle, key);
+    const kind = cutKindOf(data, family);
+    if (!foot || !kind) return undefined;
+    const flip = drawing?.flip ?? false;
+    if (kind === 'props/oak_stump') {
+      const at = `${piece ?? drawing?.cut}:${flip}`;
+      if (!this.stumpPicks.has(at)) this.stumpPicks.set(at, oakStumpOf(data, flip ? [-foot[0], foot[2], foot[1]] : foot, flip));
+      const fit = this.stumpPicks.get(at);
+      const info = fit && this.bundle.sprites[fit.stump.ref];
+      if (!fit || !info || !this.textures.exists(fit.stump.ref)) return undefined;
+      const { stump } = fit;
+      return { ref: stump.ref, flip: fit.flip, x: fit.flip ? 1 - stump.x / info.w : stump.x / info.w, y: stump.y / info.h };
+    }
+    if (kind !== OAK_CUT && data.kinds[kind]?.stageOf !== OAK_CUT) return undefined;
+    const i = drawing
+      ? cutAt(data, this.picks, kind, Math.floor(x / T), Math.ceil(y / T) - 1)
+      : data.pieces.findIndex((p) => p.kind === kind);
+    if (i === undefined || i < 0) return undefined;
+    const ref = this.skinCut(family, i);
+    return ref === undefined ? undefined : { ref, flip, x: 0.5, y: 1 };
+  }
+
   /** The key a kit piece is drawn from at a place (world units, its foot): the painting's own thing when the land has one, else undefined. */
   skin(key: string, x: number, y: number): string | undefined {
     if (CUT_KEY.test(key)) return key;
@@ -107,13 +148,17 @@ export class PaintedCuts {
     if (kind === undefined) return undefined;
     const i = cutAt(this.load.data, this.picks, kind, Math.floor(x / T), Math.ceil(y / T) - 1);
     if (i === undefined) return undefined;
+    return this.skinCut(family, i);
+  }
+
+  private skinCut(family: string, i: number): string | undefined {
     const nk = `cut${i}:${family}`;
     return this.textures.exists(nk) || this.make(nk, i) ? nk : undefined;
   }
 
   /** Oak growth uses the same facing and foot as the standing cut. */
   oakFlip(x: number, y: number): boolean | undefined {
-    return oakDrawingAt(this.oaks, Math.floor(x / T), Math.ceil(y / T) - 1)?.flip;
+    return this.oakAt(x, y)?.flip;
   }
 
   /** A placed kit piece takes the painting's drawing; false when the land has none of it. */
@@ -130,7 +175,7 @@ export class PaintedCuts {
 
   private make(nk: string, i: number): boolean {
     const p = this.load.data.pieces[i]!;
-    const f = cutFrame(p, this.load.data.kinds[p.kind]!.pad);
+    const f = cutFrame(p, this.load.data.kinds[p.kind]!.pad, oakCutFoot(this.load.data, p)?.[0]);
     const of = (sheet: HTMLCanvasElement, flat: boolean): HTMLCanvasElement => {
       const c = document.createElement('canvas');
       c.width = f.w;

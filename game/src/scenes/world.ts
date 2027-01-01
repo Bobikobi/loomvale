@@ -834,6 +834,7 @@ export class WorldScene extends Phaser.Scene {
   private nodeAt = new Map<string, string>();
   /** the nodes that are trees of the painting, by id: their tile, and where the drawn trunk stands. Their sprite here is the stump and the young tree, hidden while the painted one stands. */
   private readonly paintedNodes = new Map<string, { tile: readonly [number, number]; foot: readonly [number, number] }>();
+  private readonly kitOakFeet = new Map<string, readonly [number, number]>();
   private readonly treePose = { dx: 0, angle: 0 };
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -2735,6 +2736,7 @@ export class WorldScene extends Phaser.Scene {
 
   private buildNodes(): void {
     this.haloPlants = new HaloPlants();
+    this.kitOakFeet.clear();
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
@@ -2755,7 +2757,9 @@ export class WorldScene extends Phaser.Scene {
           continue;
         }
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
-        const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
+        const x = r.growth ? app.painted?.kitOakCenter(this.textures, cx, bottom) ?? cx : cx;
+        if (x !== cx) this.kitOakFeet.set(id, [x, bottom]);
+        const spr = kitSprite(this, x, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
         this.nodes.set(id, spr);
         if (r.growth) this.fellTrees.add(spr);
         const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
@@ -4268,7 +4272,8 @@ export class WorldScene extends Phaser.Scene {
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      let ref = app.painted?.nodeSkin(id, look.sprite, img.x, img.y) ?? look.sprite;
+      const stage = r.growth && app.painted?.oakStage(look.sprite, img.x, img.y, own?.tile);
+      let ref = stage ? stage.ref : app.painted?.nodeSkin(id, look.sprite, img.x, img.y) ?? look.sprite;
       // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
       const sheet = r.hours ? r.sprite_hours : undefined;
       let frame: number | undefined;
@@ -4284,15 +4289,16 @@ export class WorldScene extends Phaser.Scene {
         // open and still, it is the drawing itself
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
-      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) {
-        retex(img, ref, frame);
-        app.painted?.trackNodeDraw(img);
+      const changed = img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
+      if (changed) retex(img, ref, frame);
+      if (stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip)) {
+        img.setOrigin(stage.x, stage.y).setFlipX(stage.flip);
       }
-      if (own) {
-        // its lowest drawn row stands on the painted trunk's foot: the stump's sheet has empty rows under its roots, and the stump stood up behind the fallen tree
+      if (!stage && own) {
         const { bottom, h } = standingRows(img.texture);
         img.setOrigin(0.5, (bottom + 1) / h);
       }
+      if (changed) app.painted?.trackNodeDraw(img);
       const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
@@ -8085,7 +8091,7 @@ export class WorldScene extends Phaser.Scene {
     if (img) {
       this.tweens.killTweensOf(img);
       setRel(img.setAngle(0), 1);
-      img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
+      img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? this.kitOakFeet.get(w.node)?.[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
     }
     const own = this.paintedNodes?.get(w.node);
     if (own) {
@@ -8101,8 +8107,9 @@ export class WorldScene extends Phaser.Scene {
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
     const ghosts = out && w.kind === 'fell' && img
-      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx) : [kitSprite(this, img.x, img.y, img.texture.key, img.frame.name)
-        .setOrigin(0.5, 1).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
+      ? own ? app.painted?.fallingTree(...own.tile) : [kitSprite(this,
+        this.kitOakFeet.get(w.node)?.[0] ?? img.x, img.y, img.texture.key, img.frame.name)
+        .setOrigin(img.originX, img.originY).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
       : undefined;
     this.endWork(w);
     this.refreshNodes();
@@ -8124,7 +8131,7 @@ export class WorldScene extends Phaser.Scene {
     const inst = this.workSpot(w);
     if (!inst) return;
     const own = this.paintedNodes?.get(w.node);
-    const x = own?.foot[0] ?? (inst.x + 0.5) * T;
+    const x = own?.foot[0] ?? this.kitOakFeet.get(w.node)?.[0] ?? (inst.x + 0.5) * T;
     const y = own ? own.foot[1] - 0.4 * T : (inst.y + 0.6) * T;
     const heard = this.heardAt(x, y, 'self');
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
@@ -8203,7 +8210,7 @@ export class WorldScene extends Phaser.Scene {
   private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string): void {
     const ghost = ghosts[0]!;
     const inst = placedAt(this.b, id)!;
-    const foot = this.paintedNodes?.get(id)?.foot;
+    const foot = this.paintedNodes?.get(id)?.foot ?? this.kitOakFeet.get(id);
     const x = foot?.[0] ?? (inst.x + 0.5) * T;
     const y = foot?.[1] ?? (inst.y + 0.9) * T;
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
