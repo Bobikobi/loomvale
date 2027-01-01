@@ -168,7 +168,8 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const expand = 7.9 * flight * (1 + 0.22 * windy);
     const radius = (SEAT * girth * (0.9 + 0.2 * shape) + expand * size) * (lite ? 1.13 : 1);
     const ry = Math.min(MAX_RADIUS, radius * (1 - 0.27 * windy * smooth(flight / 0.55)));
-    const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.27, 0.36, smooth(flight / 0.55))));
+    // Wind holds the rising stem narrow before the puffs open into the body.
+    const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.48, 0.44, smooth(flight / 0.82))));
     const progress = age / life;
     const beatTime = born + s.phase;
     const beat = 1 + 0.30 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.15 * Math.sin(14.45 * beatTime);
@@ -191,7 +192,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const seated = 1 - (1 - smooth((age - 0.08) / 0.18)) * (1 - smooth(s.coolAge / 180));
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
-    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * carry * (1 + (0.31 + 0.75 * windy * loose) * sideways)
+    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * carry * (1 + (0.31 + 1.32 * windy * loose) * sideways)
       + wander + sideways * seated;
     p.y = mix(s.rootY, sample(s, birth, Y), seated) - rise * (1 + loft * (0.29 + 0.54 * windy) * loose * seated);
     p.rx = rx;

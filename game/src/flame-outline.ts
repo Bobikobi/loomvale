@@ -40,7 +40,7 @@ const LEVEL = 4;
 /** a shoulder: this many columns side by side whose tops stand within `SHOULDER_STEP` of each other, over this height from the logs */
 const SHOULDER = 8, SHOULDER_STEP = 2, SHOULDER_FROM = 5;
 /** how far the wind lays it over in a storm, px aside for a px up; a light wind already takes a good part of it, as it does of the smoke */
-const LEAN = 0.9, LEAN_POWER = 0.65;
+const LEAN = 0.9, LEAN_POWER = 1.12;
 /** its foot on the wood, px: how far over a log a tongue may first show, and how far down a log's face one may lick */
 const RISE = 4, LICK = 4;
 /** how far under the field's own foot the flame reaches down to the wood: past it lies a log's far end on the ground, and nothing burns there */
@@ -216,12 +216,15 @@ export class FlameOutline {
     // The bend follows the standing flame, without sliding sideways as individual tongues stretch.
     const rest = 34 * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) + 4 * low * alive;
     const hinge = (foot - logRow) * 0.76 + 0.24 * rest;
-    const bendRate = 1 / Math.max(1, 0.14 * rest);
+    const bendRate = 1 / Math.max(1, 0.46 * rest);
+    const bendStart = hinge * (1 - 0.28 * smooth(clamp((wind - 0.55) / 0.45)));
+    const coreTaper = 2 - 0.8 * wind;
     for (let up = 0; up <= top; up++) {
       const v = up / tall;
       const give = smooth(clamp((up - hinge) * bendRate));
       const sway = (grain(seed + 4, up / 15 - t, 3) - 0.5) * 10 * Math.min(1, v) * (1 - 0.6 * low);
-      const shift = lean * up * give;
+      // A storm starts bending lower, so the tongue can reach its lean with a shallow row-to-row slope.
+      const shift = lean * Math.min(up, 1.42 * Math.max(0, up - bendStart));
       // Keep small gust reversals within the same fraction of a column.
       const margin = Math.min(0.35, Math.abs(shift));
       bend[up] = Math.max(shift - margin, Math.min(shift + margin, bend[up]!));
@@ -260,7 +263,7 @@ export class FlameOutline {
           const below = middle[Math.max(0, up - 1)]!;
           const mid = middle[up]!;
           const edge = Math.max(0, x - Math.max(mid, below), Math.min(mid, below) - x);
-          core = 0.66 - 2 * edge / half[up]! - 2.4 * Math.max(0, up / tall - 0.60);
+          core = 0.66 - coreTaper * edge / half[up]! - 2.4 * Math.max(0, up / tall - 0.73);
         }
         // where even the noise's least bite leaves nothing
         if (body + rough * 0.171 <= 0 && core <= 0) continue;

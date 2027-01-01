@@ -440,6 +440,18 @@ it('keeps windblown tongues joined to the flame and colours their tips red or ho
   expect.soft(purple).toBe(0);
 });
 
+it('keeps at least four fifths of its height from one storm drawing to the next', () => {
+  let shortest = 1;
+  for (const wind of [-2.5, 2.5]) {
+    const steps = take(12, { wind });
+    for (let i = 1; i < steps.length; i++) {
+      shortest = Math.min(shortest, steps[i]!.tall / steps[i - 1]!.tall);
+    }
+  }
+  console.info({ stormHeightRetained: shortest });
+  expect(shortest).toBeGreaterThanOrEqual(0.8);
+});
+
 it('breaks long outline runs without adding single-step pixels', () => {
   let long = 0, runs = 0, blink = 0, ink = 0;
   for (const weather of Object.values(WEATHERS)) {
