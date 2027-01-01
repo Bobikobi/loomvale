@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAMPFIRE_SPLIT } from '../src/effects';
 import { shapeColdFlame } from '../src/flame-bend';
 import { FlameOver } from '../src/flame-over';
+import { prepareFlameSheet } from '../src/flame-sheets';
+import { sendNext } from '../src/halo-away';
+
+afterEach(() => vi.unstubAllGlobals());
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
@@ -36,7 +40,9 @@ function rig() {
     setAlpha(a: number) { this.alpha = a; return this; },
     setVisible(v: boolean) { this.visible = v; return this; },
     texture: { key: '' },
-    setTexture(key: string) { this.texture.key = key; return this; },
+    frame: { name: '' },
+    setTexture(key: string, frame = '__BASE') { this.texture.key = key; return this.setFrame(frame); },
+    setFrame(name: string) { this.frame.name = name; return this; },
     setCrop(...c: number[]) { this.crop = c.length ? c : undefined; return this; },
   });
   const img = mk();
@@ -184,4 +190,43 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     over.hide();
     expect([img, logs, ...bands].map((o) => o.visible)).toEqual(new Array(CAMPFIRE_SPLIT.bands + 1).fill(false));
   });
+});
+
+it('asks for a whole flame sheet once and draws the current frame while two fires wait', async () => {
+  const postMessage = vi.fn();
+  let maker: { onmessage?: (e: object) => void } = {};
+  vi.stubGlobal('Worker', class { constructor() { maker = this as typeof maker; } postMessage = postMessage; });
+  vi.stubGlobal('OffscreenCanvas', class {});
+  const cut = vi.fn(async () => ({ close: () => undefined }));
+  vi.stubGlobal('createImageBitmap', cut);
+  const sprite = loop(1, 1);
+  const other = { ...sprite, frame: { ...sprite.frame, name: '4', cutX: 40 } };
+  const source = { image: sprite.frame.source.image, width: 80, height: 56 };
+  const texture = { source: [source] };
+  Object.assign(sprite.frame.source, source);
+  prepareFlameSheet(texture as never);
+  prepareFlameSheet(texture as never);
+  expect(sendNext()).toBe(true);
+  const a = rig();
+  const b = rig();
+  a.over.show(sprite as never, [], ART);
+  b.over.show(other as never, [], ART);
+  expect([a.img.visible, a.img.frame.name, b.img.visible, b.img.frame.name]).toEqual([true, '3', true, '4']);
+  a.over.show(other as never, [], ART);
+  expect(a.img.frame.name).toBe('4');
+  expect(a.put).not.toHaveBeenCalled();
+  expect(b.put).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
+  expect(cut).toHaveBeenCalledWith(source.image, 0, 0, 80, 56);
+  const rgba = new Uint8ClampedArray(80 * 56 * 4);
+  rgba.set([11, 22, 33, 129]);
+  rgba.set([33, 22, 11, 192], 40 * 4);
+  maker.onmessage!({ data: { id: postMessage.mock.calls[0]![0].id, sheet: { px: rgba, cw: 80, ch: 56 } } });
+  a.over.show(sprite as never, [], ART);
+  b.over.show(other as never, [], ART);
+  expect(a.put.mock.lastCall?.[0].data.slice(0, 4)).toEqual(rgba.slice(0, 4));
+  expect(b.put.mock.lastCall?.[0].data.slice(0, 4)).toEqual(rgba.slice(160, 164));
+  expect(a.ctx.drawImage).not.toHaveBeenCalled();
+  expect(b.ctx.drawImage).not.toHaveBeenCalled();
+  expect(sendNext()).toBe(false);
 });

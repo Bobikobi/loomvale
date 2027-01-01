@@ -100,6 +100,7 @@ import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { firstRow } from '../map-shift';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
+import { prepareFlameSheet } from '../flame-sheets';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { FlameLife, type FlameTint, flameTint } from '../flame-life';
@@ -2913,6 +2914,7 @@ export class WorldScene extends Phaser.Scene {
       const [cx, bottom] = ring ? [ring.spr.x, ring.spr.y] : spot;
       const spr = kitSprite(this, cx, bottom, c.sprite).setOrigin(0.5, 1).setDepth(row).setAlpha(0);
       this.campArt.set(id, spr);
+      if (c.slot === 'fire') prepareFlameSheet(spr.texture);
       // flames step through their frames only while the fire is built; refresh() sets that
       if (RICH.motion && (this.b.sprites[c.sprite]?.frames ?? 1) > 1) {
         const cycle = this.flameCycle(spr, seedOf(id), false);

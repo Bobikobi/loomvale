@@ -45,3 +45,22 @@ export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | un
     if (r.done) return r.value;
   }
 }
+
+/** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
+let near: Uint8Array | undefined;
+
+/**
+ * The colours of a picture that is painted, not drawn in a palette (a painted land's piece may show more colours than SheetColours holds): its own when they fit
+ * (`coloursOf`), else each pixel's colour at five bits a channel, at most 4 levels off its own, which the knee reads as well.
+ */
+export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
+  const own = coloursOf(rgba, n);
+  if (own) return own;
+  if (!near) {
+    near = new Uint8Array(32768 * 3);
+    for (let k = 0; k < 32768; k++) near.set([((k >> 10) << 3) | 4, (((k >> 5) & 31) << 3) | 4, ((k & 31) << 3) | 4], k * 3);
+  }
+  const idx = new Uint16Array(n);
+  for (let i = 0; i < n; i++) idx[i] = ((rgba[i * 4]! >> 3) << 10) | ((rgba[i * 4 + 1]! >> 3) << 5) | (rgba[i * 4 + 2]! >> 3);
+  return { idx, pal: near };
+}

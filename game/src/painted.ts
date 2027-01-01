@@ -119,7 +119,9 @@ import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, groundAt, type LightR
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
-import { bodyInReach, coloursNear, type CasterView, type ReachLight, type SheetMaps } from './pool-casters';
+import { canSendAway, sendAway } from './halo-away';
+import { piecePixels, type PiecePixels } from './piece-pixels';
+import { bodyInReach, type CasterView, type ReachLight, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
@@ -3065,6 +3067,7 @@ export class PaintedMount {
 
   private dropUnit(key: string, layer: StreamLayerMeta, unit: StreamUnitMeta, was: boolean): void {
     if (!was) return;
+    if (this.pieceRead && (key === this.pieceRead.colourKey || key === this.pieceRead.normalKey)) this.pieceRead.dropped = true;
     const textures = this.world.textures;
     const job = this.bandJobs.get(key);
     job?.gen.return(false);
@@ -4435,16 +4438,16 @@ export class PaintedMount {
 
   /** each piece's maps for the night's pool (pieceMaps), by its index on the sheet; null where they cannot be read */
   private pieceMapsOf = new Map<number, SheetMaps | null>();
+  private pieceRead?: { colourKey: string; normalKey: string; dropped: boolean };
 
   /**
    * A standing piece's maps for the night's pool (pool-casters.ts; the depth track, #1204 step 4c): its colour and its relief (`objects-n`, a normal a pixel) cut from the
-   * sheet it lies on, its own rectangle at 0, 0, at rest. Read once a piece, at most `budget` pieces a call (a read is a canvas readback): undefined until read, or while its
-   * unit's layers are still being laid.
+   * sheet it lies on. The worker reads one piece at a time. While it reads or the unit's layers are still being laid, the piece has no maps yet.
    */
   pieceMaps(i: number, budget: { left: number }): SheetMaps | undefined {
     const had = this.pieceMapsOf.get(i);
     if (had !== undefined) return had ?? undefined;
-    if (budget.left <= 0) return undefined;
+    if (this.pieceRead || budget.left <= 0) return undefined;
     const o = this.scene.objects[i];
     if (!o) return undefined;
     const textures = this.world.textures;
@@ -4466,36 +4469,51 @@ export class PaintedMount {
     }
     if (!textures.exists(ck) || !textures.exists(nk)) return undefined;
     budget.left--;
-    const read = (key: string): Uint8ClampedArray | undefined => {
+    const source = textures.get(ck).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const relief = textures.get(nk).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const { w, h } = o;
+    if (canSendAway()) {
+      const reading = (this.pieceRead = { colourKey: ck, normalKey: nk, dropped: false });
+      sendAway({ job: 'piece', cut: { source, x: sx, y: sy, w, h }, relief }, (made) => {
+        this.pieceRead = undefined;
+        if (reading.dropped || !textures.exists(ck) || !textures.exists(nk)
+          || textures.get(ck).getSourceImage() !== source || textures.get(nk).getSourceImage() !== relief) return;
+        this.keepPieceMaps(i, w, h, made?.piece ?? this.readPieceHere(source, relief, sx, sy, w, h));
+      });
+      return undefined;
+    }
+    return this.keepPieceMaps(i, w, h, this.readPieceHere(source, relief, sx, sy, w, h));
+  }
+
+  private readPieceHere(source: CanvasImageSource, relief: CanvasImageSource, sx: number, sy: number, w: number, h: number): PiecePixels | undefined {
+    const read = (image: CanvasImageSource): Uint8ClampedArray | undefined => {
       const c = document.createElement('canvas');
-      c.width = o.w;
-      c.height = o.h;
+      c.width = w;
+      c.height = h;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       if (!ctx) return undefined;
       try {
-        ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, o.w, o.h, 0, 0, o.w, o.h);
-        return ctx.getImageData(0, 0, o.w, o.h).data;
+        ctx.drawImage(image, sx, sy, w, h, 0, 0, w, h);
+        return ctx.getImageData(0, 0, w, h).data;
       } catch {
         return undefined;
       }
     };
-    const colour = read(ck);
-    const normal = read(nk);
-    if (!colour || !normal) {
+    const colour = read(source);
+    const normal = read(relief);
+    return colour && normal ? piecePixels(colour, normal) : undefined;
+  }
+
+  private keepPieceMaps(i: number, w: number, h: number, pixels: PiecePixels | undefined): SheetMaps | undefined {
+    // A piece taken out of the painting keeps its place in the list and shows nothing: it takes no turn in the pool.
+    if (!pixels?.colours) {
       this.pieceMapsOf.set(i, null);
       return undefined;
     }
-    const n = o.w * o.h;
-    const alpha = new Uint8Array(n);
-    for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
-    // a piece taken out of the painting keeps its place in the list and shows nothing (the well and the sign the kit draws): it is no body, and the night's light spends no turn on it
-    if (!alpha.some((a) => a >= 128)) {
-      this.pieceMapsOf.set(i, null);
-      return undefined;
-    }
-    const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
+    const { colour, normal, alpha, colours } = pixels;
+    const maps: SheetMaps = { normal, nw: w, nh: h, alpha, aw: w, ah: h, colours, full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
-    const glass = this.glassOf(i, o.w, o.h, colour);
+    const glass = this.glassOf(i, w, h, colour);
     if (glass) maps.glass = glass;
     // where each part of it meets the ground, for a piece the stand file names
     maps.rows = this.lightRowsOf(i);
