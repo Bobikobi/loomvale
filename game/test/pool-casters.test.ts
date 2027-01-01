@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { FLAME_LEVELS, bodyHigh, bodyMean, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
