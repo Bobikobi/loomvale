@@ -1,6 +1,8 @@
 import type { Air } from './air';
 
-/** Time is in ms at the source and in seconds in flight. Positions and sizes are in world px. */
+/** Smoke seconds in one second of the world: every time below is in smoke seconds, so the pace changes and the picture stays. */
+export const SMOKE_PACE = 0.4;
+/** Time is in ms at the source and in smoke seconds in flight. Positions and sizes are in world px. */
 export const SMOKE_FULL = 20;
 export const SMOKE_LITE = SMOKE_FULL / 2;
 export const SMOKE_MAX_PUFFS = 64;
@@ -19,7 +21,8 @@ const MAX_RADIUS = 19;
 const WIND_PX_PER_LEAN = 42 / 1.65;
 const STEADY_WIND = 0.55;
 const HISTORY_STEP = 1000 / 30;
-const HISTORY_LENGTH = 112;
+/** As long as the oldest puff lives, and a little over. */
+const HISTORY_LENGTH = Math.ceil((MAX_LIFE + 0.3) * 1000 / SMOKE_PACE / HISTORY_STEP);
 const X = 0, Y = 1, POWER = 2, GIRTH = 3, INK = 4, FEED = 5, WET = 6, WIND = 7, HEAT = 8, FIELDS = 9;
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -141,7 +144,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
   if (entered && s.coolAge >= SMOKE_DRY_MS) return;
 
   const lite = tier <= SMOKE_LITE;
-  const now = time / 1000;
+  const now = time / 1000 * SMOKE_PACE;
   const first = Math.floor((now - MAX_LIFE) * SMOKE_FULL);
   const last = Math.ceil(now * SMOKE_FULL);
   // Old births composite first. Every second birth is shared by both tiers.
@@ -152,14 +155,14 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const age = now - born;
     const life = Math.min(MAX_LIFE, LIFE * (0.75 + 0.5 * ((birthBits >>> 8) & 255) / 255));
     if (age <= 0 || age >= life) continue;
-    const birth = born * 1000;
+    const birth = born * 1000 / SMOKE_PACE;
     const sourceInk = sample(s, birth, INK);
     if (sourceInk < 0.022) continue;
 
     const wind = sample(s, birth, WIND);
     const windy = clamp(Math.abs(wind) / 42);
     const wetAtBirth = sample(s, birth, WET);
-    const wet = mix(wetAtBirth, sample(s, birth + age * 550, WET), 0.48);
+    const wet = mix(wetAtBirth, sample(s, birth + age * 550 / SMOKE_PACE, WET), 0.48);
     const feed = sample(s, birth, FEED);
     const shape = ((birthBits >>> 16) & 255) / 255;
     const size = 0.72 + 0.56 * shape;
@@ -191,7 +194,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const sideways = mix((id * 0.6180339887 + ((details >>> 10) & 255) / 1275) % 1, ((details >>> 10) & 255) / 255, windy) - 0.5;
     const loft = mix((id * 0.7548776662 + ((details >>> 18) & 255) / 1275) % 1, ((details >>> 18) & 255) / 255, windy) - 0.5;
     const swept = flight / (1 + flight / 0.95);
-    const carriedWind = mix(wind, sample(s, birth + 1000 * swept, WIND), 0.55);
+    const carriedWind = mix(wind, sample(s, birth + 1000 * swept / SMOKE_PACE, WIND), 0.55);
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
     // Neighbours leave the same root, then spread at different speeds and heights.
     const loose = smooth(flight / 0.87);

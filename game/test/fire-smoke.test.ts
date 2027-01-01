@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_RAIN_MS, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_PACE, SMOKE_RAIN_MS, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
 import { seeded } from '../src/flicker';
 import { inkOf, puffPicture } from './fire-smoke-picture';
 
@@ -31,7 +31,7 @@ it('seats the first 0.15 s in the live moving flame and primes a burning save at
 it.each([19, 3, 7])('keeps older smoke on its course while a sustained gust turns low smoke (seed %i)', seed => {
   const turning = newFireSmoke(seeded(seed)), steady = newFireSmoke(seeded(seed));
   turning.lean = steady.lean = 1.65;
-  for (let i = 0; i <= 42; i++) {
+  for (let i = 0; i <= 42 / SMOKE_PACE; i++) {
     if (i === 1) turning.lean = -1.65;
     for (const s of [turning, steady]) stepFireSmoke(s, CLOCK + i * 1000 / 60, SMOKE_FULL);
   }
@@ -64,7 +64,7 @@ it.each([[0, SMOKE_DRY_MS], [1, SMOKE_RAIN_MS]])('lets the old births finish whe
   stepFireSmoke(smoke, CLOCK, SMOKE_FULL);
   const ids = new Set(puffs(smoke).map(p => p.id));
   smoke.heat = 0;
-  for (let elapsed = 16; elapsed <= deadline + 3200; elapsed += 16) {
+  for (let elapsed = 16; elapsed <= deadline + 3200 / SMOKE_PACE; elapsed += 16) {
     smoke.coolAge = elapsed * SMOKE_DRY_MS / deadline;
     stepFireSmoke(smoke, CLOCK + elapsed, SMOKE_FULL);
     if (elapsed === 16) expect(puffs(smoke).filter(p => ids.has(p.id)).length).toBeGreaterThan(ids.size * 0.8);

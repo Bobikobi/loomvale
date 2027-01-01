@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, SMOKE_PACE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
 import { SMOKE_REACH } from '../src/fire-smoke-shader';
 import { seeded } from '../src/flicker';
 import { inkOf, leeInk, plumeProfile, plumeWidth, puffPicture, rimCoverage, smokePicture } from './fire-smoke-picture';
 import { recordedSmoke } from './fire-smoke-recording';
 
-const CLOCK = 20_000;
+/** Twenty smoke seconds in: the moments the look was judged on, at any pace. */
+const CLOCK = 20_000 / SMOKE_PACE;
 const MOMENTS = 30;
+/** A tenth of a smoke second and one drawn frame of it, in ms of the world: the looks below are read along the smoke's own life. */
+const TENTH = 100 / SMOKE_PACE;
+const DRAWN = 1000 / 60 / SMOKE_PACE;
 /** Measured on the puffs: uneven tears need more and smaller puffs (their drawn pixels have a limit of their own), and the top goes on drifting. */
 const MOST_PUFFS = 56;
 const TOP_SPEED = 0.5;
@@ -30,7 +34,7 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
     const smoke = hearth(wind), lite = hearth(wind, SMOKE_LITE);
     let count = 0, pixels = 0, radius = 0, faintest = 1, liteCount = 0, fullCount = 0, liteInk = 0, fullInk = 0;
     for (let i = 0; i < MOMENTS; i++) {
-      const time = CLOCK + (i + 1) * 100;
+      const time = CLOCK + (i + 1) * TENTH;
       stepFireSmoke(smoke, time, SMOKE_FULL);
       stepFireSmoke(lite, time, SMOKE_LITE);
       const puffs = active(smoke), light = active(lite);
@@ -68,7 +72,7 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
     const widths: number[] = [];
     for (let i = 0; i < MOMENTS; i++) {
       const previous = new Map(active(smoke).map(p => [p.id, { x: p.x, y: p.y }]));
-      stepFireSmoke(smoke, CLOCK + (i + 1) * 100, SMOKE_FULL);
+      stepFireSmoke(smoke, CLOCK + (i + 1) * TENTH, SMOKE_FULL);
       const puffs = active(smoke), picture = puffPicture(puffs);
       const ink = inkOf(picture);
       if (lastInk) jump = Math.max(jump, ink / lastInk, lastInk / ink);
@@ -167,7 +171,7 @@ it('carries visible ink downwind and wears away instead of cutting a visible pat
   let trailing = 0, cut = 0;
   for (let i = 1; i <= MOMENTS * 6; i++) {
     const before = active(smoke).map(p => ({ id: p.id, age: p.age, alpha: p.alpha }));
-    stepFireSmoke(smoke, CLOCK + i * 1000 / 60, SMOKE_FULL);
+    stepFireSmoke(smoke, CLOCK + i * DRAWN, SMOKE_FULL);
     const after = active(smoke);
     for (const p of before) {
       if (!after.some(next => next.id === p.id)) trailing = Math.max(trailing, p.alpha);
