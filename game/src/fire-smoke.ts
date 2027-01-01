@@ -195,7 +195,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
     const sweep = carriedWind * carry;
-    const swing = sweep * (1 + (0.31 + (sideways > 0 ? 2.5 : 1.32) * windy * loose) * sideways) + wander;
+    const swing = sweep * (1 + (0.31 + (sideways > 0 ? 1.9 : 1.32) * windy * loose) * sideways) + wander;
     // However slow its own air, smoke that has left the fire stands downwind of it.
     const downwind = sweep < 0 ? -1 : 1;
     const short = Math.max(0, LEAST_SWEEP * Math.abs(sweep) - downwind * swing) * windy * loose;
