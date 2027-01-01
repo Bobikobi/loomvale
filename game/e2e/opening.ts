@@ -1577,8 +1577,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if (await page.eval<boolean>(`__e2e.reaches(${JSON.stringify(threshold)})`)) throw new Error('the night ruins are open before the arch');
       // dark comes at 20:00; the player waits for it at the arch, and the wait counts (criterion 8)
       await page.waitFor('__e2e.hour() >= 20 || __e2e.hour() < 5', 'dark at 20:00', 300_000);
-      // dark finds the player outside a safe place: the torch is lit and no box opens (G31)
-      await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
+      // dark finds the player outside a safe place: the hands stay as they were and no box opens (G31)
+      if (await page.eval<boolean>('__game.world.torchLit')) throw new Error('a torch lit by itself at dark');
       if (await page.eval<boolean>('!!__e2e.dialog()')) throw new Error('a box opened when dark came');
       await me.snap('arch');
       await me.step((await me.state()).facing);

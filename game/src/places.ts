@@ -48,7 +48,8 @@ export function emptyPlaceWords(slot: Slot | undefined): { look: string; title: 
 
 /** Slots nothing fills yet: fog, and a sign that invites a creator. */
 export function emptySlots(b: Bundle): Slot[] {
-  return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !slotContent(b, s.id));
+  const paintedTrees = new Set(Object.values(b.resources).flatMap((r) => r.painted ? r.place.scatter ?? [] : []));
+  return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !paintedTrees.has(s.id) && !slotContent(b, s.id));
 }
 
 /** The map is revealed in 8x8-tile chunks: an area a walk can take in, never a tile. */

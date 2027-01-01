@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, LEGACY_STARTERS, type State, type StepResult, makeWalkable, newState, nodeVerb, step } from '@game/kernel';
+import { type Bundle, LEGACY_STARTERS, type State, type StepResult, layoutInstances, makeWalkable, newState, nodeVerb, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -115,5 +115,48 @@ describe('the kit of a format 1 starter (a replayed start)', () => {
     const again = step(b, s, { t: 'start', starter: 'core/forager', name: 'Tester' }, 0);
     expect(again.ok).toBe(false);
     expect(s.player.bag['core/axe']).toBe(1);
+  });
+});
+
+describe("the painting's own oaks (trees step 1)", () => {
+  const PAINTED = 'core/painted-oaks';
+  const mine = (source?: string): string[] => Object.keys(b.instances).filter((id) => { const s = b.instances[id]!.source; return source ? s === source : b.resources[s]?.painted === true; }).sort();
+
+  test('every node that was there before keeps its number and its tile', () => {
+    const rest = Object.fromEntries(Object.entries(b.resources).filter(([, r]) => !r.painted));
+    const before = layoutInstances(b.map, rest, b.treasures);
+    const { ...now } = b.instances;
+    for (const id of mine()) delete now[id];
+    expect(now).toEqual(before);
+  });
+
+  test('two of them fall one after the other: three logs each, each back a game day after its last log', () => {
+    let s = begin(b);
+    const [one, two] = mine(PAINTED) as [string, string];
+    const first = fellAll(b, s, one, 1000);
+    if (!first.ok) throw new Error(first.error);
+    s = first.state;
+    expect(s.player.bag['core/log']).toBe(3);
+    // the bag of the start holds one tree's logs beside its kit
+    delete s.player.bag['core/log'];
+    expect(s.nodes[two]).toBeUndefined();
+    const second = fellAll(b, s, two, s.player.busyUntil);
+    if (!second.ok) throw new Error(second.error);
+    expect(second.state.player.bag['core/log']).toBe(3);
+    expect(second.state.nodes[one]!.readyAt - s.player.busyUntil).toBe(b.params.day_length_ms);
+    expect(second.state.nodes[two]!.readyAt - second.state.player.busyUntil).toBe(b.params.day_length_ms);
+  });
+
+  test('a small painted oak gives one log', () => {
+    const id = mine('core/painted-oaks-small')[0]!;
+    const result = fellAll(b, begin(b), id, 1000);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.state.player.bag['core/log']).toBe(1);
+  });
+
+  test('grown or cut, its tile stays open to the kernel, so a step an older log took there still plays', () => {
+    const s = begin(b);
+    const open = makeWalkable(b, true);
+    for (const id of mine()) expect(open(b.instances[id]!.x, b.instances[id]!.y, s.player), id).toBe(true);
   });
 });

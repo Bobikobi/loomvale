@@ -29,8 +29,6 @@ export const RECORDED = {
   /** the wolf has seen her: one take, a large dog over its food */
   growl: { file: 'sounds/growl.mp3', gain: 0.2456, pace: 0.06, takes: [[0.1, 2.07]] },
   /** her lamp: a flint and the wick that takes */
-  'lamp-light': { file: 'sounds/lamp-light.mp3', gain: 0.1922, pace: 0.05, takes: [[0.1, 0.75], [0.95, 1.17], [2.25, 0.85], [3.2, 0.85], [4.15, 0.85]] },
-  'lamp-out': { file: 'sounds/lamp-out.mp3', gain: 0.042, pace: 0.05, takes: [[0.1, 0.5], [0.7, 0.5], [1.3, 0.5]] },
   bed: { file: 'sounds/bed.mp3', gain: 0.0644, pace: 0.06, swell: 0.1, takes: [[0.1, 1.2], [1.4, 1.05]] },
   /** Maru's desk */
   drawer: { file: 'sounds/drawer.mp3', gain: 0.0869, pace: 0.06, swell: 0.1, takes: [[0.1, 0.75], [0.95, 0.6]] },

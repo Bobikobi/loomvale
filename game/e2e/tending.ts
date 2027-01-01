@@ -544,9 +544,9 @@ async function run(page: Page, url: string): Promise<void> {
   await page.eval('__game.sound.setMuted(false)');
 
   // a build during a chase is refused and keeps the logs; a chase that reaches the ring ends there.
-  // Stepping out of the fire's light after dark lights the torch and opens no box (G31).
+  // Stepping out of the fire's light after dark opens no box and lights no torch (G31).
   await me.place(OUTSIDE);
-  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit outside the fire', 5000);
+  if (await page.eval<boolean>('__game.world.torchLit')) throw new Error('a torch lit by itself outside the fire');
   if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();

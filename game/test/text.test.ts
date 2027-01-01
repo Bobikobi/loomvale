@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, campTile, digMs, gatherMs, mulDiv, newState, payFor, step } from '@game/kernel';
-import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt } from '../src/text';
+import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt } from '../src/text';
 import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
@@ -200,18 +200,6 @@ describe('the night (G31)', () => {
     expect(nightCountdown(b, s, out, 500_000)).toBeUndefined();
     expect(nightCountdown(b, s, town(b), 0)).toBeUndefined();
     expect(nightCountdown(calm(), newState(calm(), 1), out, 0)).toBeUndefined();
-  });
-
-  test('the torch belongs to one night, outside a safe place', () => {
-    const b = hunted();
-    const s = newState(b, 1);
-    const out: [number, number] = [b.map.spawn.x, b.map.spawn.y];
-    expect(lanternNight(b, s, out, 100_000)).toBeUndefined();
-    expect(lanternNight(b, s, out, 500_000)).toBe(850_000);
-    expect(lanternNight(b, s, out, 800_000)).toBe(850_000);
-    expect(lanternNight(b, s, out, 1_700_000)).toBe(2_050_000);
-    expect(lanternNight(b, s, town(b), 500_000)).toBeUndefined();
-    expect(lanternNight(calm(), newState(calm(), 1), out, 500_000)).toBeUndefined();
   });
 
   test('a hurt says what did it', () => {

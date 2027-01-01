@@ -82,7 +82,7 @@ describe('pnpm check', () => {
     const worn = Object.keys(b.instances).filter((id) => b.instances[id]!.source === OAK).map((id) => drawingAt(b, id));
     expect(things.filter((t) => t.ref === FIRST).map((t) => t.drawing)).toEqual(worn);
     const oaks = (b2: Bundle) => twinsOf(placedLandmarks(b2)).filter((t) => t.ref === FIRST).map((t) => t.key);
-    expect(oaks(alone)).toHaveLength(52);
+    expect(oaks(alone)).toHaveLength(51);
     // with the six kinds of root no two alike stand in one view
     expect(oaks(base)).toEqual([]);
     expect(oaks(b)).toHaveLength(6);

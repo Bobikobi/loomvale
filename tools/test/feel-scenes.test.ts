@@ -1,4 +1,5 @@
 import { Script } from 'node:vm';
+import { torchFixture } from '../../game/e2e/teleport';
 import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
@@ -21,7 +22,7 @@ describe('the scene table', () => {
     expect(s.place).toEqual({ kind: 'square' });
     expect(s.starts).toEqual([[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]]);
     expect(s.max_blocked).toBe(0.2);
-    expect(s.lantern).toBe(false);
+    expect(s.torch).toBe(false);
     expect(s.expects).toEqual([]);
     // the recorder's own exports are read from it and say the same
     expect([MINUTE, SEED_QUERY, LEG_MS, MAX_BLOCKED]).toEqual([780, '&sky=clear&cloud=0', 20_000, 0.2]);
@@ -36,15 +37,12 @@ describe('the scene table', () => {
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
   });
 
-  test('the night scenes are at night (the town with its lamps, no lantern: she is safe there; the woods with her light lit), the torch scene holds a torch, the meadow wants the wind, the cross walk is a minute of planner legs', () => {
+  test('the night scenes are at night (the town with its lamps, empty hands; the woods with her light lit), the torch scene holds a torch, the meadow wants the wind, the cross walk is a minute of planner legs', () => {
     for (const n of ['town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night'] as const) expect(SCENES[n].minute).toBe(1350);
-    expect(SCENES['town-night'].lantern).toBe(false);
+    expect(SCENES['town-night'].torch).toBe(false);
     expect(SCENES['town-night'].expects.map((e) => e.what).join('|')).toMatch(/night.*lamps/);
-    expect(SCENES['woods-torch-night'].lantern).toBe(true);
-    expect(SCENES['woods-torch-night'].expects.map((e) => e.what).join('|')).toMatch(/night.*her light.*torch/);
-    // her sprite is the same one with a torch in her hand: no sheet of the torch's to wait for
-    expect(SCENES['woods-torch-night'].expects.map((e) => e.js).join('|')).not.toContain('torch:');
-    expect(SCENES['woods-torch-night'].query).toContain('&held=torch');
+    expect(SCENES['woods-torch-night'].torch).toBe(true);
+    expect(SCENES['woods-torch-night'].expects.map((e) => e.what).join('|')).toMatch(/night.*lit torch.*pool/);
     expect(SCENES['woods-torch-night'].expects.map((e) => e.what).join('|')).toMatch(/torch/);
     expect(SCENES['town-night'].query).not.toContain('held=');
     expect(SCENES['meadow-wind'].minute).toBe(720);
@@ -68,7 +66,7 @@ describe('the scene table', () => {
       expect(from).toBeLessThan(17 * 60);
       expect(from + (s.leg_ms / 1000) * 1.2).toBeGreaterThan(17 * 60 + 5);
     }
-    expect([s.lantern, s.route, s.place]).toEqual([false, 'band', { kind: 'square' }]);
+    expect([s.torch, s.route, s.place]).toEqual([false, 'band', { kind: 'square' }]);
     expect(s.expects.map((e) => e.what).join('|')).toMatch(/afternoon.*lamps/);
   });
 
@@ -90,7 +88,7 @@ describe('the scene table', () => {
 
   test('every page-side expression of every scene is valid script', () => {
     for (const n of SCENE_NAMES) for (const e of SCENES[n].expects) compiles(e.js);
-    compiles('(window.__game.world.lightLantern(), 1)');
+    compiles(torchFixture(true));
   });
 
   test('sceneOf and parseScenes refuse an unknown or repeated name, and keep the order asked', () => {
@@ -148,14 +146,14 @@ describe('a scene that did not take is a failed run, never another scene under i
     };
   }
 
-  test('the woods at night lights her light first, then waits for each thing in order; the town at night lights nothing (she is safe there)', async () => {
+  test('the woods at night sets up the torch first, then waits for each thing in order; the town at night needs no torch fixture', async () => {
     const m = mock();
     await settleScene(m.page, SCENES['woods-torch-night']);
-    expect(m.calls[0]).toContain('lightLantern');
+    expect(m.calls[0]).toContain('p.torchLit');
     expect(m.calls.slice(1)).toEqual(SCENES['woods-torch-night'].expects.map((e) => `wait woods-torch-night: ${e.what}`));
     const t = mock();
     await settleScene(t.page, SCENES['town-night']);
-    expect(t.calls.join('|')).not.toContain('lightLantern');
+    expect(t.calls.join('|')).not.toContain('p.torchLit');
     expect(t.calls).toEqual(SCENES['town-night'].expects.map((e) => `wait town-night: ${e.what}`));
   });
 
@@ -180,9 +178,9 @@ describe('a scene that did not take is a failed run, never another scene under i
     calls.length = 0;
     await settleScene(page('she stands on 14,18: A fire has no place here.', true), SCENES['camp-fire-night'], 10, put);
     expect(calls).toEqual(['kindle', 'eval', `put ${FIRE_STAND.join(',')}`, 'kindle', 'put 14,18', ...waits]);
-    const err = await settleScene(page('she stands on 14,18: no place', 'she stands on 11,18: no place either'), SCENES['camp-fire-night'], 10, put).then(() => undefined, (e: unknown) => e);
+    const err = await settleScene(page('she stands on 14,18: no place', 'she stands on 11,17: no place either'), SCENES['camp-fire-night'], 10, put).then(() => undefined, (e: unknown) => e);
     expect(err).toBeInstanceOf(SceneFault);
-    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 14,18: no place.*from 11,18: she stands on 11,18: no place either/);
+    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 14,18: no place.*from 11,17: she stands on 11,17: no place either/);
   });
 
   test('the noon scene asks nothing of the page', async () => {
@@ -192,7 +190,7 @@ describe('a scene that did not take is a failed run, never another scene under i
   });
 
   test('no torch, no night, no wind: each is a fault that says what did not take', async () => {
-    for (const [scene, what, pattern] of [['woods-torch-night', 'held', /torch in her hand/], ['woods-torch-night', 'lanternFor', /her light/], ['town-night', 'lamps.length', /lamps/], ['town-night', 'night >', /night/], ['meadow-wind', 'wind', /wind/]] as const) {
+    for (const [scene, what, pattern] of [['woods-torch-night', 'torchLit', /torch in her hand/], ['woods-torch-night', 'lastLights', /torch’s pool/], ['town-night', 'lamps.length', /lamps/], ['town-night', 'night >', /night/], ['meadow-wind', 'wind', /wind/]] as const) {
       const m = mock((js) => js.includes(what));
       const err = await settleScene(m.page, SCENES[scene], 10).then(() => undefined, (e: unknown) => e);
       expect(err, `${scene} without ${what}`).toBeInstanceOf(SceneFault);

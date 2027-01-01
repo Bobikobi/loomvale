@@ -23,6 +23,7 @@
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { torchFixture } from '../../game/e2e/teleport';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
@@ -48,9 +49,8 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? (w.pool.litCount > 0 ? w.pool.lastLights.map((l) => l.kind).sort() : []) : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, facing: g.session.facing, sheet: w.player.texture.key, hp: g.session.state.player.hp, chase: g.session.state.player.chase?.hazard ?? null, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, day: w.eveningDay, evening: ['calm', 'cold', 'rain', 'haze'].find((e) => w.gradeRows === w.evenings?.[e]) ?? 'none', fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, body: [w.body.x / ${ART_PX}, w.body.y / ${ART_PX}], zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.torchLit, pools: w.pool ? (w.pool.litCount > 0 ? w.pool.lastLights.map((l) => l.kind).sort() : []) : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, facing: g.session.facing, sheet: w.player.texture.key, hp: g.session.state.player.hp, chase: g.session.state.player.chase?.hazard ?? null, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, day: w.eveningDay, evening: ['calm', 'cold', 'rain', 'haze'].find((e) => w.gradeRows === w.evenings?.[e]) ?? 'none', fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, body: [w.body.x / ${ART_PX}, w.body.y / ${ART_PX}], zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
 /** Puts her light out, and says whether it burned. */
-const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
 /** A reward of the story holds the camera at a stone, closer than her own view: true while it does. */
 const VIEW_HELD = `window.__game.world.stoneHeld === true`;
@@ -115,7 +115,7 @@ interface Facts {
 /** The page works and does not show what the scene asks for: the other scenes are still taken. */
 class NotTaken extends Error {}
 
-const burns = (s: Still): boolean => s.light === 'lantern' || s.light === 'torch';
+const burns = (s: Still): boolean => s.light === 'torch';
 
 /** In the page: whether a solid thing of the map (a tree, a rock) stands on this tile. */
 export const solidOn = (at: readonly [number, number]): string => `window.__game.bundle.map.props.some((p) => p.solid && ${at[0]} >= p.x && ${at[0]} < p.x + (p.w ?? 1) && ${at[1]} >= p.y && ${at[1]} < p.y + (p.h ?? 1))`;
@@ -198,7 +198,6 @@ export const LIT_AGAIN = `(() => { const P = window.__game.world.pool; if (!P) r
 /** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
 async function settle(page: Page, s: Still, before: number): Promise<number> {
   const what = s.name;
-  const lit = burns(s);
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let seen: number[] = [];
@@ -218,12 +217,6 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
-    // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
-    if (!lit && (await page.eval<boolean>(PUT_OUT))) {
-      calm = 0;
-      litLeft = 0;
-      continue;
-    }
     if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (fades = await page.eval<number>(FADES_LEFT)) > 0) {
       calm = 0;
       seen = [];
@@ -316,8 +309,6 @@ async function film(page: Page, s: Still, ask: NonNullable<Still['film']>, folde
   for (let i = -before; i < n; i++) {
     const ms = Math.round(((i + before) * 1000) / ask.fps);
     await page.eval(`(() => { const s = window.__game.session, tick = window.__filmTick + ${ms}; s.tick = tick; if (window.__painted.frozenTick !== undefined) window.__painted.frozenTick = tick; window.__game.world.game.step(window.__filmAt += ${1000 / ask.fps}, ${1000 / ask.fps}); return 1; })()`);
-    // the game lights her lantern by itself when a fire of hers ends in the dark
-    if (!burns(s)) await page.eval(PUT_OUT);
     if (i < 0) continue;
     if (i % (5 * ask.fps) === 0 && fires.length > 0) console.log(`${s.name}: ${i / ask.fps} s: ${await page.eval<string>(`JSON.stringify(${JSON.stringify(fires)}.map((id) => { const f = window.__game.world.fires.get(id); return [id, f.stage, f.answer && Math.round(f.answer.smokeAmount * 1000) / 1000]; }))`)}`);
     const { data } = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
@@ -341,7 +332,6 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
   if (noItem) throw new Error(`${s.name}: no item is called ${noItem}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
-  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts lightAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk'); s.facing = ${JSON.stringify(s.facing)};
@@ -362,9 +352,7 @@ async function take(page: Page, s: Still, folder: string): Promise<{ png: Buffer
     // the game keeps her tile; only the drawn body goes off the tile's middle, as free walking leaves it
     ${s.body ? `w.body.x = ${s.body[0] * ART_PX}; w.body.y = ${s.body[1] * ART_PX}; w.drawBody(); window.__offMiddle = true;` : `if (window.__offMiddle) { w.placePlayer(${s.at[0]}, ${s.at[1]}); window.__offMiddle = false; }`}
     return 1; })()`);
-  // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
-  await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
-  if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  await page.eval(torchFixture(burns(s)));
   if (s.inside) return takeInside(page, s, s.inside, before);
   const pieces = await settle(page, s, before);
   if ((await page.eval<number>(FLAMES_AGAIN)) > 0) await frames(page, 2, before);

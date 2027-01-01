@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { type FlameBands, bandRows } from './flame-bend';
+import { flameFrame, flameSheet } from './flame-sheets';
 import { type CasterCover, type CasterRaster, coverCaster } from './pool-casters';
 
 /**
@@ -43,7 +44,7 @@ export class FlameOver {
   private bands: Phaser.GameObjects.Image[] = [];
   private tex: Phaser.Textures.CanvasTexture | undefined;
   private shown = '';
-  /** the loop's frames as read from its sheet, one each */
+  /** local reads where there is no sheet from the worker */
   private readonly frames = new Map<string, Uint8ClampedArray>();
 
   constructor(
@@ -66,17 +67,19 @@ export class FlameOver {
     const w = Math.round(dw * art);
     const h = Math.round(dh * art);
     const fr = spr.frame;
-    if (revision && !covers.length && !low?.covers.length) {
+    const direct = revision && !covers.length && !low?.covers.length;
+    const sourceFrame = direct ? '' : `${fr.texture?.key}:${fr.name}`;
+    const shown = direct ? '' : `${sourceFrame}:${revision}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
+    if (shown && shown === this.shown && this.img) {
+      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share);
+      return;
+    }
+    const sheet = revision ? undefined : flameSheet(fr);
+    if (direct || (sheet && sheet.pixels === undefined)) {
       const key = fr.texture.key;
       this.img ??= this.scene.add.image(0, 0, key);
       this.shown = '';
       this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share, key);
-      return;
-    }
-    const sourceFrame = `${fr.texture?.key}:${fr.name}`;
-    const shown = `${sourceFrame}:${revision}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
-    if (shown === this.shown && this.img) {
-      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share);
       return;
     }
     if (!this.tex || this.tex.width !== w || this.tex.height !== h) {
@@ -90,7 +93,7 @@ export class FlameOver {
     }
     const ctx = this.tex.getContext();
     const frame = `${sourceFrame}|${w}x${h}`;
-    let rgba = revision ? undefined : this.frames.get(frame);
+    let rgba = revision ? undefined : sheet?.pixels ? flameFrame(sheet, frame, fr, w, h) : this.frames.get(frame);
     if (!rgba) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, w, h);
@@ -111,7 +114,7 @@ export class FlameOver {
     const sourceWidth = key === this.key ? w : spr.frame.cutWidth;
     const sourceHeight = key === this.key ? h : spr.frame.cutHeight;
     const unitX = w / sourceWidth / art, unitY = h / sourceHeight / art;
-    if (img.texture?.key !== key) img.setTexture(key);
+    this.useFrame(img, spr, key);
     img.setOrigin(spr.originX, spr.originY)
       .setPosition((x + spr.originX * w) / art, (y + spr.originY * h) / art)
       .setScale(sx * unitX, sy * unitY)
@@ -141,7 +144,7 @@ export class FlameOver {
       const band = this.bands[i]!;
       const own = bands?.[i];
       wear(band, own ?? spr);
-      if (band.texture?.key !== key) band.setTexture(key);
+      this.useFrame(band, spr, key);
       band.setOrigin(spr.originX, spr.originY)
         .setPosition((x + spr.originX * w) / art + (shifts?.[i] ?? 0), (y + spr.originY * h) / art)
         .setScale((own ? (sx * own.scaleX) / spr.scaleX : sx) * unitX, sy * unitY)
@@ -156,7 +159,7 @@ export class FlameOver {
       return;
     }
     const logs = (this.logs ??= this.scene.add.image(0, 0, key));
-    if (logs.texture?.key !== key) logs.setTexture(key);
+    this.useFrame(logs, spr, key);
     logs.setOrigin(spr.originX, split.foot / fh)
       .setPosition((x + spr.originX * w) / art, (y + (split.foot / fh) * h) / art)
       .setScale(unitX, unitY)
@@ -165,6 +168,12 @@ export class FlameOver {
       .setDepth(this.depth + 0.01)
       .setAlpha(spr.alpha * share)
       .setVisible(true);
+  }
+
+  private useFrame(img: Phaser.GameObjects.Image, spr: Phaser.GameObjects.Sprite, key: string): void {
+    const frame = key === this.key ? undefined : spr.frame.name;
+    if (img.texture?.key !== key) img.setTexture(key, frame);
+    else if (frame !== undefined && img.frame.name !== frame) img.setFrame(frame);
   }
 
   hide(): void {
