@@ -1,6 +1,6 @@
 import {
   type Action, type Bundle, type NoFire, type PublicState, type Tile,
-  KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, near, noPileAt, pileReady,
+  KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
 } from '@game/kernel';
 import { spare } from './fires';
 import type { GameSession } from './session-surface';
@@ -70,9 +70,10 @@ export function pileLogToTake(state: PublicState, pos: readonly [number, number]
   return pile && nearPile(pile.at, pos) ? pile.logs.at(-1) : undefined;
 }
 
-/** With the whole start in the bag, A can lay the first log without opening Gear. Away from the ring the logs an open task asks for are not offered (`spare`). */
-export function firstFireLog(b: Bundle, state: PublicState, tile: Tile): string | undefined {
-  const { pile } = state.player;
+/** With the whole start in the bag, A can lay the first log without opening Gear. Away from the ring the logs an open task asks for are not offered (`spare`), and the black logs of one's own fire are fed, not laid over. */
+export function firstFireLog(b: Bundle, state: PublicState, tile: Tile, tick = state.tick): string | undefined {
+  const { pile, own } = state.player;
+  if (own && own.at[0] === tile[0] && own.at[1] === tile[1] && ownFireTakesWood(b, state, tick)) return undefined;
   const inputs = b.camps[KINDLE_FROM]?.inputs;
   if (pile || !inputs?.every(({ item, qty }) => fireLogsAvailable(b, state, tile, item) >= qty)) return undefined;
   return inputs[0]?.item;

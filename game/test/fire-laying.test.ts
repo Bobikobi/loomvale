@@ -99,6 +99,16 @@ describe('placing a fire', () => {
     expect(firstFireLog(b, state, field)).toBe(LOG);
   });
 
+  test("the black logs of one's own fire are fed, and a new fire is offered there once they are ash", () => {
+    const state = started(besideRing);
+    state.player.bag[LOG] = 4;
+    const until = state.tick + 1_000;
+    state.player.own = { at: [field[0], field[1]], lit: state.tick, until, log: 1_000 };
+    expect(firstFireLog(b, state, field, until - 1)).toBeUndefined();
+    expect(firstFireLog(b, state, field, until + 1)).toBeUndefined();
+    expect(firstFireLog(b, state, field, until + b.params.day_length_ms)).toBe(LOG);
+  });
+
   test('a log can be taken back even after the last bag log was laid', () => {
     const at = besideRing;
     const state = started(at);

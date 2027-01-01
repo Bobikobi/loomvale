@@ -9074,7 +9074,7 @@ export class WorldScene extends Phaser.Scene {
     if (cached?.state === s.state && cached.x === x && cached.y === y && cached.facing === s.facing) return cached.target;
     let offer = facedPileOffer(this.b, s, tile);
     if (!offer) {
-      const item = firstFireLog(this.b, s.state, tile);
+      const item = firstFireLog(this.b, s.state, tile, s.tick);
       if (item && noPileAt(this.b, s.state, tile, s.pos) === undefined) offer = { label: 'Put here', action: layLog(s, item, tile) };
     }
     const action = offer?.action;
