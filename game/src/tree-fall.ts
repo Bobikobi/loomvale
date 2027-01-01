@@ -47,3 +47,38 @@ export function fallPose(ms: number): FallPose {
   const down = Math.min(1, lean / 88);
   return { lean, wide: 1 - (1 - PRESSED) * give, tall: 1 - 0.04 * give, shade: 0.4 * down * down, over: 1 - down };
 }
+
+/** The pieces have finished their single hop by this many ms after the hit. */
+export const FALL_PIECE_MS = 350;
+
+interface FallPiece {
+  distance: number;
+  row: number;
+  turn: number;
+  peak: number;
+  duration: number;
+}
+
+/** Travel and ground rows in crown heights, with a different scatter for each tree. */
+export function fallPieces(id: string): FallPiece[] {
+  let seed = 2166136261;
+  for (let i = 0; i < id.length; i++) seed = Math.imul(seed ^ id.charCodeAt(i), 16777619);
+  const next = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  return Array.from({ length: 6 }, (_, i) => ({
+    distance: (i % 3 === 1 ? -1 : 1) * (0.46 + next() * 0.52),
+    row: (i - 2.5) * 0.19 + next() * 0.12,
+    turn: (next() < 0.5 ? -1 : 1) * (24 + next() * 90),
+    peak: 0.12 + next() * 0.19,
+    duration: FALL_PIECE_MS - 95 * next(),
+  }));
+}
+
+/** Pose on the fall's clock, relative to the piece's contact point on the ground. */
+export function fallPiecePose(piece: FallPiece, ms: number): { x: number; lift: number; angle: number } {
+  const t = Math.min(1, Math.max(0, (ms - FALL_HIT) / piece.duration));
+  const out = t * (2 - t);
+  return { x: out ? piece.distance * out : 0, lift: 4 * piece.peak * t * (1 - t), angle: out ? piece.turn * out : 0 };
+}

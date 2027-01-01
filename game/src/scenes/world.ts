@@ -209,8 +209,8 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { STUMP_FACE, rowsOverCut } from '../painted-fall';
-import { FALL_FADE, FALL_HIT, FALL_LIES, FALL_REST, fallPose } from '../tree-fall';
+import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
+import { FALL_FADE, FALL_HIT, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
@@ -8216,6 +8216,65 @@ export class WorldScene extends Phaser.Scene {
     return resourceOf(this.b, id)?.growth !== undefined;
   }
 
+  /** Read the tree's own alpha once on impact, then move its windows on the fall clock. */
+  private scatterBoughs(ghosts: Phaser.GameObjects.Sprite[], id: string, sign: number, debris: Phaser.GameObjects.Sprite[]): ((ms: number) => void) | undefined {
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k), this.coverCounts));
+    const sources = ghosts.flatMap((part) => {
+      const f = part.frame;
+      const shape = alphas.of(f);
+      const rows = part.getData('rows') as number | undefined;
+      return shape ? [{
+        part,
+        shape: {
+          ...shape,
+          x0: f.x - part.displayOriginX,
+          y0: f.y - part.displayOriginY,
+          h: Math.min(shape.h, (rows ?? f.height) - f.y),
+        },
+      }] : [];
+    });
+    const windows = breakWindows(sources.map((s) => s.shape));
+    if (!windows.length) return;
+    const seeds = fallPieces(id);
+    const tree = ghosts[0]!;
+    const reach = Math.max(...sources.map(({ part, shape }) => -shape.y0 * part.scaleY));
+    const crown = Math.min(reach * 0.58, Math.max(...sources.map(({ part, shape }) => shape.w * part.scaleX)));
+    const hitAngle = fallPose(FALL_HIT).lean;
+    const updates = windows.flatMap(({ part, x, y, width, height, bare }, i) => {
+      const source = sources[part]!.part;
+      const texture = source.texture;
+      const f = source.frame;
+      const name = Phaser.Utils.String.UUID();
+      if (!texture.add(name, f.sourceIndex, f.cutX + x, f.cutY + y, width, height)) return [];
+      const shade = this.add.sprite(0, 0, texture.key, name).setTint(0).setDepth(tree.depth - 0.004);
+      const piece = this.add.sprite(0, 0, texture.key, name).setDepth(tree.depth + 0.02)
+        .setTint(source.tintTopLeft).setLighting(source.lighting);
+      for (const sprite of [shade, piece]) {
+        sprite.setScale(source.scaleX, source.scaleY).setFlipX(source.flipX);
+        this.noCast.add(sprite);
+        sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.noCast.delete(sprite));
+      }
+      piece.once(Phaser.GameObjects.Events.DESTROY, () => texture.remove(name));
+      debris.push(shade, piece);
+      const seed = seeds[i]!;
+      const shape = sources[part]!.shape;
+      const fromX = tree.x + sign * (bare ? reach * 0.73 : -(shape.y0 + y + height / 2) * source.scaleY);
+      const ground = tree.y + crown * seed.row;
+      return [(ms: number): void => {
+        const pose = fallPiecePose(seed, ms);
+        const lift = pose.lift * crown;
+        const angle = sign * (hitAngle + pose.angle * (bare ? 0.5 : 1));
+        const dx = fromX + sign * pose.x * crown;
+        const rad = Phaser.Math.DegToRad(angle);
+        // The rotated window's lowest edge meets its ground row.
+        const bottom = (Math.abs(piece.displayWidth * Math.sin(rad)) + Math.abs(piece.displayHeight * Math.cos(rad))) / 2;
+        piece.setAngle(angle).setPosition(dx, ground - bottom - lift);
+        shade.setAngle(angle).setPosition(dx, ground - bottom + 1).setAlpha(0.4 - pose.lift * 0.8);
+      }];
+    });
+    return (ms) => updates.forEach((lay) => lay(ms));
+  }
+
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
   private fall(ghosts: Phaser.GameObjects.Sprite[], facing: Dir, id: string): void {
     const ghost = ghosts[0]!;
@@ -8232,6 +8291,7 @@ export class WorldScene extends Phaser.Scene {
     else sound.sfx('branch', { heard });
     const high = ghost.displayHeight * ghost.originY;
     const shades: Phaser.GameObjects.Sprite[] = [];
+    const debris: Phaser.GameObjects.Sprite[] = [];
     const land = (): void => {
       const landed = this.heardAt(x, y, 'self', 'fall');
       if (tree) sound.sfx('treehit', { heard: landed });
@@ -8246,7 +8306,7 @@ export class WorldScene extends Phaser.Scene {
       }
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
-      const all = [...ghosts, ...shades];
+      const all = [...ghosts, ...shades, ...debris];
       this.tweens.add({ targets: all, alpha: 0, delay: tree ? FALL_REST - FALL_HIT + FALL_LIES : 400, duration: tree ? FALL_FADE : 350, onComplete: () => all.forEach((part) => part.destroy()) });
     };
     if (tree && (dir === 'left' || dir === 'right')) {
@@ -8261,12 +8321,14 @@ export class WorldScene extends Phaser.Scene {
         shades.push(shade);
       }
       let down = false;
+      let scatter: ((ms: number) => void) | undefined;
+      const end = RICH.motion ? FALL_HIT + FALL_PIECE_MS : FALL_REST;
       this.tweens.addCounter({
         from: 0,
-        to: FALL_REST,
-        duration: FALL_REST,
+        to: end,
+        duration: end,
         onUpdate: (tween) => {
-          const ms = tween.getValue() ?? FALL_REST;
+          const ms = tween.getValue() ?? end;
           const pose = fallPose(ms);
           ghosts.forEach((part, i) => {
             const [sx, sy] = from[i]!;
@@ -8275,7 +8337,12 @@ export class WorldScene extends Phaser.Scene {
           });
           if (!down && ms >= FALL_HIT) {
             down = true;
+            scatter = this.scatterBoughs(ghosts, id, sign, debris);
+            scatter?.(RICH.motion ? ms : FALL_HIT + FALL_PIECE_MS);
+            if (!RICH.motion) scatter = undefined;
             land();
+          } else {
+            scatter?.(ms);
           }
         },
       });

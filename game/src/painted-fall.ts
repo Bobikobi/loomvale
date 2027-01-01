@@ -195,3 +195,81 @@ export function rowsOverCut(top: number, scale: number, rows: number, cut: numbe
   const over = Math.round((cut - top) / scale);
   return over > 0 && over < rows ? over : undefined;
 }
+
+interface BreakWindow {
+  part: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  bare: boolean;
+}
+
+/** Windows in the original frames. Shapes are relative to the foot, in art pixels. */
+export function breakWindows(shapes: readonly Shape[]): BreakWindow[] {
+  if (!shapes.length) return [];
+  const top = Math.min(...shapes.map((s) => s.y0));
+  const high = -top;
+  if (high <= 0) return [];
+  const candidates: { window: BreakWindow; box: Box; score: number }[] = [];
+  shapes.forEach(({ x0, y0, w, h, alpha }, part) => {
+    const solid = (x: number, y: number): boolean => alpha[y * w + x]! >= SOLID;
+    const offer = (cx: number, cy: number, width: number, height: number, bare: boolean, bias = 0): void => {
+      const x = Math.max(0, Math.min(w - width, Math.round(cx - width / 2)));
+      const y = Math.max(0, Math.min(h - height, Math.round(cy - height / 2)));
+      let ink = 0;
+      let edge = false;
+      for (let row = y; row < y + height; row++) {
+        for (let col = x; col < x + width; col++) {
+          if (!solid(col, row)) continue;
+          ink++;
+          edge ||= (col > x && !solid(col - 1, row)) || (col + 1 < x + width && !solid(col + 1, row));
+        }
+      }
+      const fill = ink / (width * height);
+      const right = x + width - 1;
+      const bottom = y + height - 1;
+      const corners = Number(solid(x, y)) + Number(solid(right, y)) + Number(solid(x, bottom)) + Number(solid(right, bottom));
+      if (!edge || fill < 0.35 || fill > 0.76 || corners > (bare ? 2 : 1)) return;
+      const box = { x0: x0 + x, y0: y0 + y, w: width, h: height };
+      candidates.push({ window: { part, x, y, width, height, bare }, box, score: Math.abs(fill - 0.53) + corners * 0.12 + bias });
+    };
+    for (let y = 0; y < h; y += Math.max(1, Math.round(high / 34))) {
+      const down = (y0 + y - top) / high;
+      if (down > 0.9) break;
+      let left = 0;
+      while (left < w && !solid(left, y)) left++;
+      if (left === w) continue;
+      let right = w - 1;
+      while (!solid(right, y)) right--;
+      const span = right - left + 1;
+      const leafWidth = Math.min(w, 40, Math.max(5, Math.round(high * 0.13)));
+      if (down < 0.66 && span >= leafWidth) {
+        const height = Math.min(h, 32, Math.max(5, Math.round(high * 0.11)));
+        offer(left, y, leafWidth, height, false);
+        offer(right, y, leafWidth, height, false);
+      }
+      // Only the low rows of the part that reaches the cut can give a bare branch.
+      if (down < 0.65 || y0 + h < -high * 0.18 || left + x0 > high * 0.14 || right + x0 < -high * 0.14) continue;
+      const width = Math.min(w, Math.max(4, Math.round(Math.min(span * 1.65, high * 0.2))));
+      const height = Math.min(h, 24, Math.max(4, Math.round(high * 0.085)));
+      if (span < width * 0.78) {
+        offer((left + right + 1) / 2, y, width, height, true, span / high);
+      } else {
+        offer(left, y, width, height, true, span / high);
+        offer(right, y, width, height, true, span / high);
+      }
+    }
+  });
+  candidates.sort((a, b) => a.score - b.score);
+  const picked: typeof candidates = [];
+  for (const bare of [true, false]) {
+    let left = bare ? 2 : 4;
+    for (const c of candidates) {
+      if (c.window.bare !== bare || picked.some((p) => meets(p.box, c.box))) continue;
+      picked.push(c);
+      if (--left === 0) break;
+    }
+  }
+  return picked.map((p) => p.window).sort((a, b) => Number(a.bare) - Number(b.bare));
+}
