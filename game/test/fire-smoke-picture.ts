@@ -87,27 +87,55 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const grain = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.5 + 0.47 * u, v + 0.07 * shiftY) - 0.5;
         const x = u + (0.08 * shiftX + 0.07 * grain) * (1 - root);
         const curl = (1 - root) * smooth(0.10, 0.26, along);
-        const center = curl * 0.028 * (rightRoll - leftRoll);
+        const center = curl * 0.022 * (rightRoll - leftRoll);
         const cross = x - center;
         const lee = clamp(0.5 + 0.7 * Math.sign(cross) * shear);
-        const rim = 0.77 + 0.105 * curl * (cross < 0 ? leftRoll : rightRoll);
-        let body = (1 - smooth(mix(0.23, 0.08, lee), rim, Math.abs(cross))) * (1.32 + 0.18 * curl * roll);
+        const rim = 0.77 + 0.091 * curl * (cross < 0 ? leftRoll : rightRoll);
+        let body = (1 - smooth(mix(0.23, 0.08, lee), rim, Math.abs(cross))) * (1.32 + 0.15 * curl * roll);
         const wake = smooth(0.39, 0.78, Math.abs(shear)) * smooth(0.16, 0.34, along)
           * (1 - smooth(0.54, 0.75, along)) * smooth(-0.15, 0.82, Math.sin(beat - 1.2 + age));
         body += 0.25 * wake * lobe(x - Math.sign(shear) * (0.69 + 0.09 * rightRoll), 0.36);
         body = mix(body, (1.39 + 2.40 * rain) * lobe(x, 0.84), root);
-        const open = smooth(0.59, 0.73, along);
+        const open = smooth(0.598, 0.74, along);
         const gust = smooth(0.39, 0.78, Math.abs(shear));
-        const gap = 0.715 + 0.021 * gust + 0.017 * Math.sin(42 * turn + 0.8 * x);
+        const gap = 0.725 + 0.019 * gust + 0.014 * Math.sin(42 * turn + 0.8 * x);
         const thinning = mix(0.10 + 0.39 * rain, 1, smooth(0.004, 0.132, Math.abs(along - gap)));
         const left = lobe(x + 0.28 + 0.08 * leftRoll, 0.58)
-          * (0.47 + 0.19 * leftRoll) * (1 - smooth(0.77, 0.89, along));
+          * (0.47 + 0.19 * leftRoll) * (1 - smooth(0.755, 0.89, along));
         const right = lobe(x - 0.32 - 0.08 * rightRoll, 0.58)
-          * (0.53 + 0.25 * gust + 0.20 * rightRoll) * (1 - smooth(0.795, 0.90, along));
-        const density = ink * mix(body, left + right, open) * smooth(0.0, 0.15, 1 - Math.abs(u));
-        const pulse = mix(1, 0.83 + 0.17 * roll, curl * (1 - open));
-        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain) * -Math.expm1(-density)
-          * pulse * thinning * mix(a.cover, b.cover, t);
+          * (0.53 + 0.25 * gust + 0.20 * rightRoll) * (1 - smooth(0.777, 0.90, along));
+        let shape = mix(body, left + right, open);
+        let fade = thinning;
+        let pulse = mix(1, 0.87 + 0.13 * roll, curl * (1 - open));
+        const calm = smoke.calm;
+        if (calm > 0) {
+          const unfold = smooth(0.23, 0.57, along);
+          const veils = smooth(0.44, 0.69, along);
+          const bend = unfold * (0.039 * (rightRoll - leftRoll) + 0.12 * shiftX);
+          const fold = x - bend;
+          const edge = fold < 0 ? leftRoll : rightRoll;
+          const rim = mix(0.63, 0.81 + 0.087 * edge, unfold);
+          let stem = (1 - smooth(0.10, rim, Math.abs(fold))) * (1.39 + 0.20 * curl * roll);
+          stem = mix(stem, (1.39 + 2.40 * rain) * lobe(x, 0.76), root);
+          const reach = mix(0.18, 0.47, veils);
+          const spreadX = fold + veils * (0.15 * shiftX + 0.10 * grain);
+          const leftFade = 1 - smooth(0.755 + 0.028 * leftRoll, 0.881, along);
+          const rightFade = 1 - smooth(0.78 + 0.022 * rightRoll, 0.90, along);
+          const leftVeil = lobe(spreadX + reach + 0.10 * leftRoll, 0.64)
+            * (0.80 + 0.15 * leftRoll + 0.13 * grain) * leftFade;
+          const rightVeil = lobe(spreadX - reach - 0.10 * rightRoll, 0.66)
+            * (0.87 + 0.16 * rightRoll - 0.12 * grain) * rightFade;
+          const looseGap = 0.716 + 0.019 * Math.sin(42 * turn + 0.74 * spreadX);
+          const loose = mix(0.11, 1, smooth(0, 0.115, Math.abs(along - looseGap)));
+          shape = mix(shape, mix(stem, leftVeil + rightVeil, veils), calm);
+          fade = mix(fade, loose, calm);
+          const carry = smooth(0.022, 0.10, along) * (1 - veils);
+          pulse = mix(pulse, mix(1, 0.82 + 0.18 * roll, carry), calm);
+        }
+        const density = ink * shape * smooth(0.0, 0.15, 1 - Math.abs(u));
+        const fuelInk = 0.041 + calm * 0.045 * (1 - smooth(0.22, 0.48, along));
+        const opacity = mix(0.291 + fuelInk * feed, 0.18, rain) * -Math.expm1(-density)
+          * pulse * fade * mix(a.cover, b.cover, t);
         const grey = 168 - 17 * dark + 3.5 * roll - 12 * feed + 78 * smoke.pigment;
         const foot = 1 - smooth(0.04, 0.31, age);
         const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
@@ -130,6 +158,71 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
 }
 
 export const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? 0;
+
+export function seenSmokeRows(picture: ReturnType<typeof smokePicture>, tip: number) {
+  const { alpha, luma, width } = picture;
+  let top = 0;
+  while (top < tip && !luma.subarray(top * width, (top + 1) * width).some(value => value - GROUND >= VISIBLE)) top++;
+  return [0.15, 0.35, 0.55, 0.75, 0.90].map(fraction => {
+    const row = Math.round(mix(tip, top, fraction));
+    const values = alpha.subarray(row * width, (row + 1) * width);
+    const half = Math.max(...values) * 0.5;
+    const left = values.findIndex(value => value > 0 && value >= half);
+    const right = values.findLastIndex(value => value > 0 && value >= half);
+    return { row, center: (left + right) * 0.5, span: left < 0 ? 0 : right - left + 1 };
+  });
+}
+
+/** Track changes in the bright core's luma as it climbs. */
+export function toneClimb(before: ReturnType<typeof smokePicture>, after: typeof before,
+  section: ReturnType<typeof seenSmokeRows>[number]) {
+  const { width, height, luma } = before;
+  const center = Math.round(section.center), half = Math.max(16, Math.round(section.span * 0.70));
+  const upLimit = 35, downLimit = 20, radius = 13, step = 6;
+  const margin = radius + step;
+  if (center - half < 0 || center + half >= width
+    || section.row - margin - upLimit < 0 || section.row + margin + downLimit >= height) {
+    throw new Error('Tone patch outside the picture');
+  }
+  const core = (pixels: typeof luma, row: number) => {
+    const left = row * width + center - half, right = left + 2 * half;
+    let peak = 0, sum = 0, n = 0;
+    for (let i = left; i <= right; i++) peak = Math.max(peak, pixels[i]! - GROUND);
+    for (let i = left; i <= right; i++) {
+      const value = pixels[i]! - GROUND;
+      if (value < 0.65 * peak) continue;
+      sum += value;
+      n++;
+    }
+    return sum / (n || 1);
+  };
+  const start = section.row - margin - upLimit;
+  const profile = Array.from({ length: 2 * margin + upLimit + downLimit + 1 }, (_, i) => core(after.luma, start + i));
+  const reference = Array.from({ length: 2 * radius + 1 }, (_, i) => {
+    const y = section.row - radius + i;
+    return core(luma, y - step) - core(luma, y + step);
+  });
+  let best = -Infinity, climb = 0;
+  const n = reference.length;
+  for (let up = -downLimit; up <= upLimit; up++) {
+    let same = 0, first = 0, second = 0, sumP = 0, sumQ = 0;
+    for (let i = 0; i < n; i++) {
+      const at = i + upLimit - up;
+      const p = reference[i]!, q = profile[at]! - profile[at + 2 * step]!;
+      same += p * q;
+      first += p * p;
+      second += q * q;
+      sumP += p;
+      sumQ += q;
+    }
+    const score = (same - sumP * sumQ / n) / Math.sqrt((first - sumP * sumP / n) * (second - sumQ * sumQ / n));
+    if (score > best || (score === best && Math.abs(up) < Math.abs(climb))) {
+      best = score;
+      climb = up;
+    }
+  }
+  return climb;
+}
 
 export function readPicture(picture: ReturnType<typeof smokePicture>, tipX: number, tipY: number, bandHeight = 8, firstHeight = FIRE_WIDTH) {
   const { width, height, x, y, alpha, luma, cell } = picture;

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { SMOKE_FULL, SMOKE_LITE } from '../src/fire-smoke';
-import { centerCut, FIRE_WIDTH, median, paintSmoke, plumePicture, plumeSections, readPicture, smokePicture } from './fire-smoke-picture';
+import { centerCut, FIRE_WIDTH, median, paintSmoke, plumePicture, plumeSections, readPicture, seenSmokeRows, smokePicture, toneClimb } from './fire-smoke-picture';
 import { recordedSmoke, RECORDED_FRAMES, SMOKE_ZOOM, type SmokeScene } from './fire-smoke-recording';
 
 const pictures = new Map<string, ReturnType<typeof plumePicture>>();
@@ -16,6 +16,68 @@ function picture(scene: SmokeScene, hz: number, cap = SMOKE_FULL) {
 const rates = [60, 120];
 const modes = [SMOKE_FULL, SMOKE_LITE];
 const fixtures = modes.flatMap(cap => rates.map(hz => [cap, hz] as const));
+
+it.each(modes)('opens the visible calm plume with %i nodes', cap => {
+  const view = smokePicture({ width: 680, height: 820, x: 300, y: 705, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
+  const replay = recordedSmoke('calm', cap);
+  const widths: number[][] = [], ratios: number[] = [];
+  for (let frame = 0; frame < RECORDED_FRAMES; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 150 || frame % 15) continue;
+    paintSmoke(view, smoke);
+    const tip = Math.round(view.y + (smoke.y - smoke.tipRise! - view.worldY) * view.zoom);
+    const spans = seenSmokeRows(view, tip).map(section => section.span);
+    widths.push(spans);
+    ratios.push(spans[3]! / Math.max(1, spans[0]!));
+  }
+  const opening = median(ratios);
+  console.info({ cap, widths: widths[0]!.map((_, i) => median(widths.map(row => row[i]!))), opening });
+  expect(opening).toBeGreaterThanOrEqual(1.9);
+});
+
+it.each(modes)('slows calm parcels and their visible tones aloft with %i nodes', cap => {
+  const bounds = { width: 680, height: 820, x: 300, y: 705, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 };
+  const before = smokePicture(bounds), after = smokePicture(bounds);
+  const replay = recordedSmoke('calm', cap);
+  const parcel: number[][] = [[], []], tone: number[][] = [[], []];
+  const ticks = 4, seconds = ticks / 60;
+  let pending: { section: ReturnType<typeof seenSmokeRows>[number]; age: number; y: number }[] = [];
+  const lerp = (a: number, b: number, q: number) => a + (b - a) * q;
+  for (let frame = 0; frame < RECORDED_FRAMES; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 150 || (frame % 15 !== 0 && frame % 15 !== ticks)) continue;
+    const nodes = smoke.nodes.slice(0, cap);
+    if (frame % 15 === 0) {
+      paintSmoke(before, smoke);
+      const tip = Math.round(before.y + (smoke.y - smoke.tipRise! - before.worldY) * before.zoom);
+      const rows = seenSmokeRows(before, tip);
+      pending = [rows[0]!, rows[3]!].map(section => {
+        const y = (section.row + 0.5 - before.y) / before.zoom + before.worldY;
+        const i = nodes.findIndex(node => node.y <= y);
+        const a = nodes[i - 1]!, b = nodes[i]!;
+        return { section, y, age: lerp(a.age, b.age, (y - a.y) / (b.y - a.y)) };
+      });
+    }
+    if (frame % 15 !== ticks) continue;
+    paintSmoke(after, smoke);
+    pending.forEach(({ section, age, y }, j) => {
+      const i = nodes.findIndex(node => node.age >= age + seconds);
+      const a = nodes[i - 1]!, b = nodes[i]!;
+      const next = lerp(a.y, b.y, (age + seconds - a.age) / (b.age - a.age));
+      parcel[j]!.push((y - next) * before.zoom / seconds);
+      tone[j]!.push(toneClimb(before, after, section) / seconds);
+    });
+  }
+  const [parcelLow, parcelHigh] = parcel.map(median) as [number, number];
+  const [toneLow, toneHigh] = tone.map(median) as [number, number];
+  console.info({ cap, parcelLow, parcelHigh, toneLow, toneHigh });
+  expect.soft(parcelLow).toBeGreaterThan(0);
+  expect.soft(parcelHigh).toBeGreaterThan(0);
+  expect.soft(parcelHigh / parcelLow).toBeLessThanOrEqual(0.5);
+  expect.soft(toneLow).toBeGreaterThan(0);
+  expect.soft(toneHigh).toBeGreaterThan(0);
+  expect(toneHigh).toBeLessThan(toneLow);
+});
 
 it.each(['calm', 'wind'] as const)('carries puffs, separate edges and open patches in the %s recording', scene => {
   const view = smokePicture({ width: 1240, height: 960, x: 280, y: 900, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });

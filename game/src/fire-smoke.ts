@@ -40,7 +40,15 @@ const FULL_AGES = Array.from({ length: SMOKE_FULL }, (_, i) => SMOKE_AGE * (i / 
 const LITE_AGES = FULL_AGES.filter((_, i) => i % 2 === 0);
 const FLIGHT_SAMPLES = [[0.1127017, 5 / 18], [0.5, 4 / 9], [0.8872983, 5 / 18]] as const;
 const bound = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-const riseAt = (speed: number, age: number) => 3.5 * ((1 + speed * age / 2.625) ** 0.79 - 1);
+function riseAt(speed: number, age: number, calm: number): number {
+  if (calm === 0) return 3.5 * ((1 + speed * age / 2.625) ** 0.79 - 1);
+  // In still air parcels gain more of their height early and climb more slowly above it.
+  const q = age / SMOKE_AGE;
+  const early = 0.30 * age / (age + 0.19) * (1 - q) ** 5;
+  const coast = 0.05 * smooth(q / 0.27) * (1 - smooth((q - 0.27) / 0.40));
+  const lift = age + calm * (early + coast + 0.007 * smooth((q - 0.68) / 0.32));
+  return 3.5 * ((1 + speed * lift / 2.625) ** 0.79 - 1);
+}
 
 function smokeNode() {
   return { x: 0, y: 0, age: 0, width: 0, ink: 0, feed: 0, distance: 0, nx: 1, ny: 0, cover: 1 };
@@ -60,7 +68,7 @@ export function newFireSmoke(rng: () => number, camp = false) {
     history: new Float64Array(FIELDS * HISTORY_LENGTH),
     nodes: Array.from({ length: SMOKE_FULL }, smokeNode),
     nodeCount: 0, frame: 0, span: 0, last: -Infinity, cooling: 1, glow: 0,
-    rootX: 0, rootY: 0, columnX: 0, columnY: 0, wet: 0, mist: 0, stopped: false,
+    rootX: 0, rootY: 0, columnX: 0, columnY: 0, wet: 0, mist: 0, calm: 0, stopped: false,
   };
 }
 export type FireSmoke = ReturnType<typeof newFireSmoke>;
@@ -165,9 +173,10 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
   const spread = 0.060 + 0.040 * clamp((s.pace - 0.39) / 1.08);
   const ember = 0.36 + 0.64 * s.cooling;
   const src = s.source;
+  const calm = s.calm = (1 - smooth((Math.abs(src[ALOFT]!) - 0.009) / 0.045)) * smooth((s.glow - 0.28) / 0.47);
   const speed = 88 * src[POWER]! * s.pace * ember
     * (1 + 0.58 * smooth(Math.abs(src[ALOFT]!)) + 0.12 * src[FEED]!) * (1 - 0.58 * s.wet);
-  const jointReach = riseAt(speed, 0.30);
+  const jointReach = riseAt(speed, 0.30, calm);
   const jointX = s.rootX - s.columnX;
   // A moving tip can spend only part of the joint's climb.
   const jointY = bound(s.rootY - s.columnY, -0.39 * jointReach / ART, 0.58 * jointReach / ART);
@@ -183,12 +192,13 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     const feed = aged(s, frame, fraction, FEED);
     const wind = aged(s, frame, fraction, ALOFT);
     // Every age travels on the same rising curve. The air slows as it climbs.
-    const rise = riseAt(speed, elapsed);
+    const rise = riseAt(speed, elapsed, calm);
     const joint = smooth(rise / jointReach);
     const delayed = 470 * q ** 2;
     const flicker = mix(src[GIRTH]!, aged(s, frame, fraction, GIRTH), 0.42 + 0.14 * joint);
     const foot = 8 * flicker * (1 + 0.36 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
-    const width = (foot + spread * rise * mix(0.80, 1.38, smooth((q - 0.24) / 0.60))) / ART;
+    const spreadAloft = smooth((q - 0.20) / 0.40) * (1 - smooth((q - 0.72) / 0.28));
+    const width = (foot + spread * rise * (mix(0.80, 1.38, smooth((q - 0.24) / 0.60)) + 0.26 * calm * spreadAloft)) / ART;
     const ink = (foot / (width * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
     if (i === 0) {
       node.x = s.rootX;
@@ -199,7 +209,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     } else {
       let travel = 0;
       for (const [q, weight] of FLIGHT_SAMPLES) {
-        travel += weight * windAt(s, born + 160 * q * elapsed - delayed, riseAt(speed, elapsed * q));
+        travel += weight * windAt(s, born + 160 * q * elapsed - delayed, riseAt(speed, elapsed * q, calm));
       }
       const wave = smooth(elapsed / 0.62) * (1 - 0.52 * smooth(Math.abs(wind)));
       const beat = born / 1000 + s.phase;

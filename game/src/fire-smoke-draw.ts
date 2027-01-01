@@ -99,6 +99,7 @@ class SmokeDevice {
     program.setUniform('uAir', this.air);
     program.setUniform('uOpacity', opacity);
     program.setUniform('uInvLength', inverseLength);
+    program.setUniform('uCalm', smoke.calm);
     program.applyUniforms(suite.program);
     renderer.drawElements(context, this.textures, suite.program, suite.vao, smoke.nodeCount * 2, 0, renderer.gl.TRIANGLE_STRIP);
   }
