@@ -38,6 +38,16 @@ describe('how high a tree stands out of the mist', () => {
     expect(at(apart, 48, 60)).toBe(at([whole], 48, 60));
   });
 
+  it('no cut crown is cut from itself, however far its chain goes, so the ground lines end', () => {
+    for (const id of Object.keys(CUT_CROWNS)) {
+      const seen = new Set<string>();
+      for (let at: string | undefined = id; at !== undefined; at = CUT_CROWNS[at]?.under) {
+        expect(seen.has(at), id).toBe(false);
+        seen.add(at);
+      }
+    }
+  });
+
   it('the mist parts only a picture whose crown is read out for it: a part of a picture with no such reading is none', () => {
     expect(partedCrown('a31e8ce5b926')).toEqual({ under: '9d08d6b4f419', boxes: CUT_CROWNS.a31e8ce5b926!.boxes });
     expect(partedCrown('ecf026458109')).toEqual({ under: CUT_CROWNS.ecf026458109!.under });
