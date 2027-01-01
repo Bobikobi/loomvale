@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { GRAIN, HIDDEN_PCT, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
+import { GRAIN, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
 
 // a thing 16 px wide and 8 high on tile 5,5: its foot is scene y 320
 const full = () => true;
@@ -86,12 +86,12 @@ describe('the valley', () => {
   it('fails on a prop of the map too: the lantern post of the hill, on a mound right behind it', () => {
     expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 18] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
   });
-  it('lets a bush behind a tree be, as a wood looks: under half covered', () => {
-    // the core's own, so a creator's node set down in a wood does not fail here
-    for (const id of ['core/oak-trees#13']) {
-      expect(share[id]!.pct, id).toBeGreaterThan(25);
-      expect(share[id]!.pct, id).toBeLessThan(HIDDEN_PCT);
-    }
+  it('shows the extra oak a tile south of the painted oak that hid most of it', () => {
+    const id = 'core/oak-trees#13';
+    expect(share[id]).toMatchObject({ tile: [15, 29], pct: 0 });
+    expect(nodeCrownIssues(moved({ [id]: [15, 28] }))).toEqual([
+      expect.objectContaining({ where: `node.crown:${id}`, message: expect.stringMatching(/61% hidden.*behind oak #559/) }),
+    ]);
   });
   it('gives every moved kind its whole number of nodes: a slot too small for its count would drop one in silence', () => {
     for (const id of ['berry-bushes', 'wild-herbs', 'forest-mushrooms', 'fallen-logs', 'river-stones'].map((x) => `core/${x}`)) {

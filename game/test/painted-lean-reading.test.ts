@@ -38,27 +38,26 @@ test('a tree with no reading leans as its kind and height do, and so does a read
   expect(lean({ i: 547, kind: 'oak', w: 91, h: 83 }, 'nostand')).toBe(leanOf('oak', 83));
 });
 
-test('a read trunk end stays in front of the oak that grows on it: a lower row let that oak\'s trunk stand over it', () => {
+test('the relocated oak stands south of the read terrace trunk ends', () => {
   const { map } = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: { slots: { id: string; kind: string; x: number; y: number }[] } };
   const { pieces: crowns } = file('crowns') as { pieces: [name: string, x: number, y: number, w: number, h: number, foot: number, mask: string][] };
   const oaks = map.slots.filter((s) => s.kind === 'resource' && s.id.includes('oak'));
   expect(oaks.length).toBeGreaterThan(5);
-  let met = 0;
+  const met: string[] = [];
   for (const i of [547, 556, 558, 559, 560, 567]) {
     const [, x, y, w, , foot] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
     for (const oak of oaks) {
       // a tile is 64 art px, the land begins one tile in and below the rows that wait for their paint, and a kit tree stands on its tile's lower edge
       const [ox, row] = [oak.x * 64 - 32, (oak.y - PAINTED_TOP_ROWS) * 64];
       if (ox < x || ox > x + w || row > foot || row < y) continue;
-      met++;
-      for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i} and ${oak.id}`).toBeGreaterThanOrEqual(row);
+      met.push(`piece ${i} and ${oak.id}`);
     }
   }
-  expect(met).toBe(1); // 559 and the oak of tile 15,28
-  // that oak's trunk stands in 559's columns, and its drawing reaches over 556 and 558 beside it: their rows are held to its row by name
-  const oak = oaks.find((s) => s.x === 15 && s.y === 28)!;
+  expect(met).toEqual([]); // Moving the oak off 15,28 clears 559's trunk columns at that row.
+  const oak = oaks.find((s) => s.id === 'core/lone-oak-12')!;
+  expect(oak).toMatchObject({ x: 15, y: 29 });
   for (const i of [556, 558, 559]) {
     const [, , y] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
-    for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeGreaterThanOrEqual((oak.y - PAINTED_TOP_ROWS) * 64);
+    for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeLessThan((oak.y - PAINTED_TOP_ROWS) * 64);
   }
 });
