@@ -1,15 +1,18 @@
 import type { Air } from './air';
 
 /** Time is in ms at the source and in seconds in flight. Positions and sizes are in world px. */
-export const SMOKE_FULL = 15;
+export const SMOKE_FULL = 20;
 export const SMOKE_LITE = SMOKE_FULL / 2;
-export const SMOKE_MAX_PUFFS = 45;
+export const SMOKE_MAX_PUFFS = 64;
 export const SMOKE_DRY_MS = 25_000;
 export const SMOKE_RAIN_MS = 4000;
 export const SMOKE_MIN_ALPHA = 0.012;
 const LIFE = 2.9;
 const MAX_LIFE = 2.92;
-const RISE_TIME = 0.73;
+const RISE_TIME = 1.1;
+const DRIFT_UP = 4;
+/** A puff's first radius: wide enough that two births in a row touch as they leave the flame. */
+const SEAT = 4.2;
 const MAX_RADIUS = 19;
 const WIND_PX_PER_LEAN = 42 / 1.65;
 const HISTORY_STEP = 1000 / 30;
@@ -157,18 +160,18 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const rising = Math.exp(-flight / RISE_TIME);
     const heightScale = 101 * sample(s, birth, POWER) * (1 + 0.18 * feed) * (1 - 0.57 * wetAtBirth)
       / (1 + Math.abs(wind) / 15);
-    const rise = heightScale * (1 - rising) + 1.8 * flight;
+    const rise = heightScale * (1 - rising) + DRIFT_UP * flight;
     const expand = 7.9 * flight * (1 + 0.22 * windy);
-    const radius = (2.75 * girth + expand) * size * (lite ? 1.13 : 1);
+    const radius = (SEAT * girth + expand) * size * (lite ? 1.13 : 1);
     const ry = Math.min(MAX_RADIUS, radius * (1 - 0.27 * windy * smooth(flight / 0.55)));
     const rx = Math.min(MAX_RADIUS, radius * (1 + 0.26 * windy * smooth(flight / 0.55)));
     const progress = age / life;
     const beatTime = born + s.phase;
     const beat = 1 + 0.17 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.09 * Math.sin(14.45 * beatTime);
-    const speed = (rising + 1.8 * RISE_TIME / heightScale) / (1 + 1.8 * RISE_TIME / heightScale);
-    const fade = (1 - smooth((progress - 0.58) / 0.42)) * (1 - 0.29 * smooth((progress - 0.36) / 0.44) * (1 - windy));
-    const alpha = (lite ? 0.61 : 0.42) * sourceInk * (1 + 0.71 * feed) * beat * speed
-      * Math.sqrt(2.75 * girth / rx) * smooth(age / 0.18) * fade * (1 - 0.36 * Math.max(0, wet - wetAtBirth));
+    const speed = (rising + DRIFT_UP * RISE_TIME / heightScale) / (1 + DRIFT_UP * RISE_TIME / heightScale);
+    const fade = 1 - smooth((progress - 0.68) / 0.32);
+    const alpha = (lite ? 0.47 : 0.31) * sourceInk * (1 + 0.71 * feed) * beat * speed
+      * Math.sqrt(SEAT * girth / rx) * smooth(age / 0.14) * fade * (1 - 0.36 * Math.max(0, wet - wetAtBirth));
     if (alpha < SMOKE_MIN_ALPHA) continue;
 
     const details = hash(key ^ 0x35c24e79);

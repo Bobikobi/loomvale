@@ -69,10 +69,10 @@ void main () {
   float n = texture2D(uNoise, local.zw).r;
   float age = smoke.y;
   float distance = length(local.xy);
-  float torn = distance + (0.5 - n) * mix(0.32, 0.86, age);
+  float torn = distance + (0.5 - n) * mix(0.25, 0.60, age);
   float grain = n * 1.9 + 1.0 - torn;
-  float threshold = 0.63 + 0.94 * age;
-  float density = smoothstep(threshold, threshold + 0.54 + 0.34 * age, grain)
+  float threshold = 0.55 + 0.66 * age;
+  float density = smoothstep(threshold, threshold + 0.52 + 0.30 * age, grain)
     * smoothstep(0.0, 0.80, 1.0 - distance)
     * smoothstep(0.0, 0.61, 0.91 - torn);
   float alpha = smoke.x * density * uOpacity;
