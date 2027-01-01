@@ -470,6 +470,8 @@ export interface ReadyLight {
   table: Float32Array;
   /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
   mean: number;
+  /** Even opaque texels' contribution to the mean, borrowed by this fill's texel loop. */
+  samples?: Float64Array;
   /** no pixel of the body lies inside the light's pool (`outOfReach`): its level is 0 at every pixel, so its mean shade is not made and `lightCaster` does not read it */
   out?: boolean;
   /** the light is this body's own (a lamp on its post, a lit window on its house): `table` runs from the flame (OWN_LIGHT), whose row is `fy` */
@@ -599,8 +601,10 @@ export function withinReach(L: { x: number; y: number }, b: SteadyBounds, lying:
  * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her. A light whose pool reaches no pixel of the body (`outOfReach`; the body's own
  * lamp or window never) gives every pixel level 0, so its mean is not made and it is flagged `out`: equal texels, and the fill of a town body (nine lights of ten out of reach) pays for the ones that count.
  */
-export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number): ReadyLight[] {
+export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number, scratch?: Float64Array): ReadyLight[] {
   const T = CASTER_LIGHT;
+  const px = r.w * r.h;
+  const samples = lights.length === 1 && !r.feet && !r.bodies && scratch && scratch.length >= Math.ceil(px / 2) ? scratch : undefined;
   return lights.map((Lt) => {
     const gx = Lt.x;
     // a held light's pool lies on the ground under it (heldPoolAt): the lantern stands `heldAhead` in front of it, the torch over it (light.ts heldLight)
@@ -615,12 +619,13 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
     const away = !own && outOfReach(r, Lt);
     const parts = r.bodies?.map((b) => ({ gx, gy, gh, dc: Math.hypot(gx - b.cx, gh - (b.foot - b.cy), gy - b.foot) || 1, mean: 0, n: 0 }));
-    const px = r.w * r.h;
     if (!away && !parts) {
       for (let k = 0; k < px; k += 2) {
         if (!r.mask[k]) continue;
         reliefOf(r, k, NORMAL);
-        sum += shadeOf(r, r.foot, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, L.dc);
+        const shade = shadeOf(r, r.foot, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, L.dc);
+        if (samples) samples[k >> 1] = shade;
+        sum += shade;
         n++;
       }
     } else if (!away && parts) {
@@ -653,9 +658,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       // first pair); a lamp's stays the flame's height, as on develop
       const reach = Math.max(1, (Lt.of !== undefined ? Math.min(gh, Lt.R) : gh) * OWN_LIGHT.reach);
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
-      return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
+      return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts, samples };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts, samples: away ? undefined : samples };
   });
 }
 
@@ -683,8 +688,8 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
 }
 
 /** `lightCaster` for the texel `k` at column `sx`, row `sy` of the land, standing over the row `foot`; `own` its body of the piece (CasterRaster.body), -1 where the piece is one body. */
-function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: Float64Array | undefined, high: number): number {
-  reliefOf(r, k, NORMAL);
+function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: Float64Array | undefined, high: number, windows = true, levelOff = 0): number {
+  let normal = false;
   let top = 0;
   let wsum = 0;
   let ssum = 0;
@@ -694,7 +699,7 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
   let ssum0 = 0;
   // a pixel on any lit window's glass or frame ring keeps the ground's light from every window of the house, its own and its neighbours' (the review of #1333)
   let rung = false;
-  for (let i = 0; i < lights.length; i++) {
+  for (let i = 0; windows && i < lights.length; i++) {
     const L = lights[i]!;
     if (L.own && L.base && Math.abs(sx + 0.5 - L.midx!) < L.half![0] + 1 && Math.abs(sy + 0.5 - L.mid!) < L.half![1] + 1) {
       rung = true;
@@ -704,7 +709,7 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
     if (L.out) {
-      levels[i] = 0;
+      levels[levelOff + i] = 0;
       continue;
     }
     const px = sx + 0.5 - L.x;
@@ -735,19 +740,35 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
       lev = q < L.table.length ? L.table[q]! : 0;
       lev0 = lev;
     }
-    levels[i] = lev;
+    levels[levelOff + i] = lev;
     if (lev <= 0) continue;
     // against the body the texel belongs to, where the piece holds more than one
     const at = own < 0 ? L : L.parts![own]!;
-    const shade = shadeOf(r, foot, sx, sy, NORMAL, L.gx, L.gy, L.gh, at.dc);
+    let shade: number;
+    if (L.samples && (k & 1) === 0) shade = L.samples[k >> 1]!;
+    else {
+      if (!normal) {
+        reliefOf(r, k, NORMAL);
+        normal = true;
+      }
+      shade = shadeOf(r, foot, sx, sy, NORMAL, L.gx, L.gy, L.gh, at.dc);
+    }
     if (lev > top) top = lev;
     wsum += lev * at.mean;
     ssum += lev * shade;
-    if (plain && lev0 > 0) {
+    if (windows && plain && lev0 > 0) {
       if (lev0 > top0) top0 = lev0;
       wsum0 += lev0 * at.mean;
       ssum0 += lev0 * shade;
     }
+  }
+  if (!windows) {
+    const share = own === 0 ? top : liftOf(top, wsum, ssum, high);
+    if (plain) {
+      plain[0] = top;
+      plain[1] = share;
+    }
+    return share;
   }
   // baked ground lies in the pool as the ground beside it: the level, turned by nothing
   if (own === 0) {
@@ -768,6 +789,14 @@ function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: numbe
  * colour there, as on the ground beside it, never its core's (review of #1213).
  */
 export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number, off = 0, keep?: Float32Array): number {
+  if (n === 1) {
+    const lev = levels[off]!;
+    if (!(lev > 0)) return 0xff000000;
+    const turn = share / lev;
+    const q = Math.round(Math.min(lutMax, lev * turn * (keep ? keep[off]! : 1)) * 255) * 3;
+    const lut = luts[0]!;
+    return (0xff000000 | (lut[q + 2]! << 16) | (lut[q + 1]! << 8) | lut[q]!) >>> 0;
+  }
   let top = 0;
   for (let l = 0; l < n; l++) if (levels[off + l]! > top) top = levels[off + l]!;
   if (top <= 0) return 0xff000000;
@@ -977,7 +1006,6 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const size = r.w * r.h;
   const share = into && into.share.length >= size ? into.share : new Float32Array(size);
   const levels = into && into.levels.length >= size * n ? into.levels : new Float32Array(size * Math.max(1, n));
-  const lv = new Float32Array(Math.max(1, n));
   // the sums a body: one for the whole piece, or one for each body it holds (CasterRaster.body)
   const nb = r.bodies?.length ?? 1;
   const sumTop = new Float64Array(nb);
@@ -986,13 +1014,13 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const plain = new Float64Array(2); // top, share
   const feet = r.feet;
   const body = r.body;
+  let windows = false;
+  for (const l of lights) if (l.own && l.base) { windows = true; break; }
   for (let j = 0, k = 0; j < r.h; j++) {
     for (let i = 0; i < r.w; i++, k++) {
       if (!r.mask[k]) continue;
       const own = body ? body[k]! : -1;
-      const v = lightAt(r, k, r.x + i, r.y + j, feet ? feet[k]! : r.foot, own, lights, lv, plain, high);
-      for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
-      share[k] = v;
+      share[k] = lightAt(r, k, r.x + i, r.y + j, feet ? feet[k]! : r.foot, own, lights, levels, plain, high, windows, k * n);
       const b = own < 0 ? 0 : own;
       sumTop[b]! += plain[0]!;
       sumShare[b]! += plain[1]!;

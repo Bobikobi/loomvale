@@ -272,6 +272,15 @@ describe('a lit body takes each light\'s colour at that light\'s own level (revi
     expect(r).toBe(128);
     expect(b).toBe(0);
   });
+
+  test('one light gives the same texel as the same light with a second out of reach', () => {
+    const levels = new Float32Array([1, 0.8, 0]);
+    const keep = new Float32Array([1, 0.7, 1]);
+    for (let i = 0; i <= MAX * 255; i++) {
+      const share = i / 255;
+      expect(casterTexel(share, levels, 1, luts, MAX, 1, keep)).toBe(casterTexel(share, levels, 2, luts, MAX, 1, keep));
+    }
+  });
 });
 
 describe('the bodies a light reaches, back to front (#1204, the animals)', () => {

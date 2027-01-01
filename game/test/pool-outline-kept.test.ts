@@ -3,7 +3,7 @@
  * passes lays none of them again. The proof is the whole pool run over a walk: what it stamps on each frame is what a new pool, that kept nothing, stamps for that frame alone.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { PaintedPool } from '../src/painted-pool';
+import { PaintedPool, type PoolCaster } from '../src/painted-pool';
 import { casterSlots, keyHead } from '../src/pool-casters';
 
 vi.mock('phaser', () => {
@@ -58,6 +58,22 @@ function rig() {
   p.blends = { gain: 1, max: 2 };
   return {
     pool,
+    frameWalk(i: number, baseline = false) {
+      if (baseline) Object.assign(pool, { shadeSamples: undefined });
+      const [view, lights, world] = sceneAt(Math.floor(i / 2)) as Parameters<PaintedPool['update']>;
+      const casters = world.casters!.map((c): PoolCaster => {
+        if (c.her) return { ...c, at: [c.view.bx + c.view.bw / 2, c.view.footY] };
+        if (c.key === 'tree' && i >= 12) return { ...c, key: 'felled', rest: 'round', view: { ...c.view, by: c.view.by + 4, lying: true } };
+        if (c.key !== 'oak' || i >= 24) return c;
+        return { ...c, covers: [...(c.covers ?? []), { key: 'door', view: viewAt(102, 55), alpha, aw: W, ah: H }] };
+      });
+      const torch = { ...lights[1]!, kind: 'torch' as const };
+      const lit = i >= 24 && i < 36 ? [lights[0]!, torch] : [torch];
+      stamps = [];
+      p.drawn = '';
+      pool.update(view, lit, { ...world, clock: i * 16, casters });
+      return { stamps, pixels: shown };
+    },
     frame(i: number, again = false, rise = 0): string[] {
       if (again) p.drawn = '';
       stamps = [];
@@ -132,6 +148,29 @@ describe('grass that cuts the legs lifts the shades and nothing else (grass-rise
 });
 
 describe('a body whose covers moved keeps its outline', () => {
+  it('keeps the same filled bytes while reusing shade samples across the night walk', () => {
+    const fast = rig();
+    const baseline = rig();
+    const bytes = (a: Uint8ClampedArray) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+    for (let i = 0; i < 48; i++) {
+      const actual = fast.frameWalk(i);
+      const expected = baseline.frameWalk(i, true);
+      expect(actual.stamps, `frame ${i}`).toEqual(expected.stamps);
+      expect([...actual.pixels.keys()], `frame ${i}`).toEqual([...expected.pixels.keys()]);
+      for (const [key, image] of actual.pixels) {
+        const before = expected.pixels.get(key)!;
+        expect(image.width, `frame ${i} ${key}`).toBe(before.width);
+        expect(image.height, `frame ${i} ${key}`).toBe(before.height);
+        expect(bytes(image.data).equals(bytes(before.data)), `frame ${i} ${key}`).toBe(true);
+      }
+    }
+    expect(fast.pool.counters).toMatchObject({ casterFilled: baseline.pool.counters.casterFilled });
+    expect(fast.pool.counters.shadeSampleFills).toBeGreaterThan(0);
+    expect(baseline.pool.counters.shadeSampleFills).toBe(0);
+    expect(fast.pool.counters.casterKept).toBeGreaterThan(0);
+    console.log(JSON.stringify({ ...Object.fromEntries(['casters', 'casterKept', 'casterFillCalls', 'casterFilled', 'shadeSampleFills'].map((key) => [key, Reflect.get(fast.pool.counters, key)])) }));
+  });
+
   it('stamps on every frame of a walk what a pool that kept nothing stamps', () => {
     const walk = rig();
     for (let i = 0; i < 40; i++) {

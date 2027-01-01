@@ -447,7 +447,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterFillCalls: 0, casterFilled: 0, shadeSampleFills: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand; wood?: number }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -530,6 +530,8 @@ export class PaintedPool {
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
   private steadySuns: HerLight[] = [];
   private bodyLight: BodyLight | undefined;
+  /** The current fill can reuse the shade values its light sampled for the body's mean. */
+  private readonly shadeSamples = new Float64Array(8192);
   /** the rim texels of the painted piece being filled (pool-casters.ts rimOf), reused */
   private rim: Uint8Array | undefined;
   private readonly size = boxSize();
@@ -1274,7 +1276,12 @@ export class PaintedPool {
               this.steadyWas.set(slots[c]!, { place: casterKeys[c]!, light: lightKey, shade: shadePart });
             }
             const tf = performance.now();
-            ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+            if (fresh) {
+              this.counters.casterKept++;
+              ct = fresh.count ? had : undefined;
+            } else {
+              ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+            }
             if (ct) ct.level = levels[c];
             this.counters.fillSteadyMs += performance.now() - tf;
           }
@@ -1313,7 +1320,12 @@ export class PaintedPool {
           const saved = kept && had!.lastFull !== undefined && had!.lastFull !== full;
           if (saved) this.counters.reachSaved++;
           const before = saved && this.verifyKeep ? Uint32Array.from(had!.u32) : undefined;
-          ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+          if (kept) {
+            this.counters.casterKept++;
+            ct = had!.raster!.count ? had : undefined;
+          } else {
+            ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+          }
           // a proof rig's check: lit again to the side, the body is the texture it kept, texel by texel
           if (before && had) {
             had.shown = undefined;
@@ -1708,6 +1720,7 @@ export class PaintedPool {
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
   private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[] = [], baseKey?: string): CasterTex | undefined {
+    this.counters.casterFillCalls++;
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
     const shown = this.shownOf(cs, place, lightsKey);
     const had = this.casterTex[c];
@@ -1736,7 +1749,8 @@ export class PaintedPool {
     }
     ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    this.counters.casterFilled++;
+    const ready = readyLights(r, lights, cs.post === true, cs.piece, this.shadeSamples);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
     const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
     if (gpu && !gpu.check) {
@@ -1751,6 +1765,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
+    if (ready[0]?.samples) this.counters.shadeSampleFills++;
     const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;

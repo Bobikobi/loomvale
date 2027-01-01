@@ -185,7 +185,7 @@ import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
 import { onUnfinishedWay } from '../unfinished-way';
 import { rootedKit } from '../tree-seat-core';
-import { nearBy } from '../cover-near';
+import { COVER_NEAR_LIMIT, CoverNearIndex, nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
@@ -580,6 +580,7 @@ interface NearRec {
   epoch: number;
   /** passed the tests that hold for every body: seen, active, solid, plain, not an air speck, not a fire's flame */
   ok: boolean;
+  related: boolean;
   d: number;
   laidOn: unknown;
   /** the piece whose rectangle it is (painted-stand spriteOf), if any */
@@ -7154,7 +7155,7 @@ export class WorldScene extends Phaser.Scene {
    * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
-    this.beginCovers();
+    this.beginCovers(true);
     try {
       return this.poolCastersIn(lights);
     } finally {
@@ -7298,6 +7299,30 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     const stand = painted?.stand;
     let count = 0;
+    if (this.indexCovers && children.length >= 128 && children.length <= COVER_NEAR_LIMIT && Number.isFinite(py)) {
+      const index = (this.coverIndex ??= new CoverNearIndex());
+      if (this.coverIndexAt !== this.gatherNo) {
+        index.reset();
+        for (let i = children.length - 1; i >= 0; i--) {
+          const g = children[i]!;
+          if (!(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite) || this.workTool?.isPicture(g) || painted?.isStrip(g)) continue;
+          const at = stand?.spriteOf(g) ?? g;
+          index.add(i, at.x, at.y);
+        }
+        this.coverIndexAt = this.gatherNo;
+        this.coverCounts.scanned += children.length;
+      }
+      index.seek(py);
+      let scanned = 0;
+      for (let i = index.next(); i >= 0; i = index.next()) {
+        scanned++;
+        const g = children[i]! as Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+        if (g !== p && index.near(i, px, py)) list[count++] = this.recOf(g);
+      }
+      this.coverCounts.scanned += scanned;
+      list.length = count;
+      return;
+    }
     for (let i = 0; i < children.length; i++) {
       const g = children[i]!;
       if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
@@ -7312,17 +7337,22 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** A new gather of covers begins (the pool's casters, the flames over the pool): the records of the near things are read again, once, for the bodies of this gather. */
-  private beginCovers(): void {
+  private beginCovers(indexed = false): void {
     this.gatherNo++;
     this.inGather = true;
     this.oldCovers = app.painted?.hold.has('oldcovers') === true;
+    this.indexCovers = indexed && !this.oldCovers;
   }
 
   private endCovers(): void {
     this.inGather = false;
+    this.indexCovers = false;
   }
 
   private gatherNo = 0;
+  private coverIndex: CoverNearIndex | undefined;
+  private coverIndexAt = -1;
+  private indexCovers = false;
   private inGather = false;
   private oldCovers = false;
   /** the record of each thing that has stood near a body: made once for the thing and read again in place by each gather that asks (no new object a frame) */
@@ -7330,7 +7360,7 @@ export class WorldScene extends Phaser.Scene {
 
   private recOf(g: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec {
     let r = this.nearRecs.get(g);
-    if (!r) this.nearRecs.set(g, (r = { o: g, epoch: -1, ok: false, d: 0, laidOn: undefined, spr: undefined, bx: 0, by: 0, bw: 0, bh: 0 }));
+    if (!r) this.nearRecs.set(g, (r = { o: g, epoch: -1, ok: false, related: false, d: 0, laidOn: undefined, spr: undefined, bx: 0, by: 0, bw: 0, bh: 0 }));
     return r;
   }
 
@@ -7347,8 +7377,7 @@ export class WorldScene extends Phaser.Scene {
     r.ok = false;
     if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key.startsWith(EFFECTS.campfire.texture) || o.texture.key === 'fx-flame' || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
     r.d = o.depth;
-    r.laidOn = o.data?.get('laidOn');
-    r.spr = app.painted?.stand?.spriteOf(o);
+    r.related = false;
     // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
     const bw = Math.abs(o.displayWidth);
     const bh = Math.abs(o.displayHeight);
@@ -7481,8 +7510,14 @@ export class WorldScene extends Phaser.Scene {
         if (r.epoch !== epoch) this.readNear(r);
         if (!r.ok) continue;
         const d = r.d;
-        if ((d <= lo && r.laidOn !== p) || d >= hi || r.spr === p) continue;
+        if (d >= hi) continue;
         if (r.bx + r.bw <= pb.x || r.bx >= pb.right || r.by + r.bh <= pb.y || r.by >= pb.bottom) continue;
+        if (!r.related) {
+          r.laidOn = r.o.data?.get('laidOn');
+          r.spr = app.painted?.stand?.spriteOf(r.o);
+          r.related = true;
+        }
+        if ((d <= lo && r.laidOn !== p) || r.spr === p) continue;
         const had = out.length;
         this.coverFor(r.o, r.bx, r.by, r.bw, r.bh, alphas, out, false);
         if (p === this.player && out.length > had) this.opened.push(r.o);

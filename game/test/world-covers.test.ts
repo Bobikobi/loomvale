@@ -36,7 +36,7 @@ function scene(list: unknown[]) {
     frameAlpha: { of: () => alpha, askNear: () => {} },
     time: { now: 0 },
   });
-  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; steadyCovers(c: { key: string }[]): { key: string }[]; oldCovers: boolean; nearRecs: WeakMap<object, object> };
+  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(indexed?: boolean): void; endCovers(): void; steadyCovers(c: { key: string }[]): { key: string }[]; oldCovers: boolean; nearRecs: WeakMap<object, object> };
 }
 
 describe('coversOf keeps the record of a cover that is unchanged', () => {
@@ -241,4 +241,29 @@ describe('a gather reads each near thing once, for all its bodies, and gives the
     // the proof switch caught the one change made inside a gather (and none of the others)
     expect(w.coverCounts.wrong).toBe(1);
   });
+});
+
+it('finds the same covers on the night walk while scanning fewer scene entries', () => {
+  const bodies = Array.from({ length: 15 }, (_, i) => sprite(i * 7, 5, { depth: 2 }));
+  const tree = sprite(13, 17);
+  const door = sprite(15, 18);
+  const things = [...bodies, tree, door, ...Array.from({ length: 1000 }, (_, i) => sprite((i % 33) * 8, Math.floor(i / 33) * 32 - 480))];
+  const fast = scene(things);
+  const slow = scene(things);
+  const rect = { x: -120, y: -48, right: 120, bottom: 48 };
+  const timeOf = (w: object) => (w as { time: { now: number } }).time;
+  for (let i = 0; i < 48; i++) {
+    bodies[0]!.x = i * 3;
+    if (i === 12) Object.assign(tree, { displayWidth: 40, displayHeight: 8, flipX: true });
+    if (i === 24) door.visible = false;
+    timeOf(fast).now = timeOf(slow).now = i * 17;
+    fast.beginCovers(true);
+    slow.beginCovers();
+    for (const b of bodies) expect(fast.coversOf(b, rect)).toEqual(slow.coversOf(b, rect));
+    fast.endCovers();
+    slow.endCovers();
+  }
+  expect(fast.coverCounts.nearRead).toBe(slow.coverCounts.nearRead);
+  expect(fast.coverCounts.scanned).toBeLessThan(slow.coverCounts.scanned / 2);
+  console.log(JSON.stringify([fast.coverCounts, slow.coverCounts]));
 });
