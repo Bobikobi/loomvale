@@ -71,10 +71,10 @@ void main () {
   float n = texture2D(uNoise, local.zw).r;
   float age = smoke.y;
   float distance = length(local.xy);
-  float torn = distance + (0.5 - n) * mix(0.78, 1.33, age);
+  float torn = distance + (0.5 - n) * mix(0.55, 1.33, age);
   // Low noise can open a hole even at the centre. Old puffs keep only the thicker folds.
   float grain = n + 0.32 * (0.59 - distance);
-  float density = smoothstep(mix(0.19, 0.56, age), mix(0.50, 0.72, age), grain)
+  float density = smoothstep(mix(0.02, 0.50, age), mix(0.50, 0.72, age), grain)
     * smoothstep(0.0, 0.70, 0.96 - distance)
     * smoothstep(0.0, 0.49, 0.89 - torn)
     * mix(1.0, 0.36, smoothstep(0.22, 0.90, age));

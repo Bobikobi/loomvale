@@ -72,11 +72,13 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
   const follow = entered ? 1 : -Math.expm1(-gap / 180);
   const airFollow = entered ? 1 : -Math.expm1(-gap / 380);
   const live = s.coolAge < 0;
+  // the flame's tip jumps from drawing to drawing: where and how hard smoke leaves it follows slowly, so births stay one column
+  const slow = entered ? 1 : -Math.expm1(-gap / 900);
   const tall = bound(s.seenTall / 7, 0.18, 1.5);
   const girth = bound((tall * s.seenWide / 7) ** 0.43, 0.34, 1.22);
   const rain = s.wet = mix(s.wet, clamp(s.rain), airFollow);
   s.cooling = live ? mix(s.cooling, 1, follow) : coolingSmoke(s.coolAge);
-  src[POWER] = mix(src[POWER]!, tall ** 0.69 * (0.77 + 0.23 * s.heat) * (0.42 + 0.58 * s.cooling), airFollow);
+  src[POWER] = mix(src[POWER]!, tall ** 0.69 * (0.77 + 0.23 * s.heat) * (0.42 + 0.58 * s.cooling), slow);
   src[GIRTH] = mix(src[GIRTH]!, girth, follow);
   const tip = s.y - (s.tipRise ?? 0);
   s.rootX = s.x;
@@ -84,7 +86,7 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
     ? Math.max(s.y, tip + s.seenTall * mix(0.25, 0.12, rain))
     : s.y;
   src[X] = mix(src[X]!, s.rootX, follow);
-  src[Y] = mix(src[Y]!, s.rootY, follow);
+  src[Y] = mix(src[Y]!, s.rootY, slow);
   const feed = live ? Math.max(s.flare, 0.73 * smooth(s.sinceFeed / 240) * (1 - smooth((s.sinceFeed - 540) / 1100))) : 0;
   src[FEED] = mix(src[FEED]!, feed, follow);
   src[WET] = rain;
@@ -95,10 +97,10 @@ function recordSource(s: FireSmoke, time: number, gap: number, entered: boolean)
     : s.lean;
   src[WIND] = mix(src[WIND]!, bound(wind * WIND_PX_PER_LEAN, -64, 64), airFollow);
   const mist = clamp(s.air.mist + 0.65 * s.air.haze);
-  const fuel = bound(1 + (0.5 - s.flame) * 0.61 + 0.65 * s.sink, 0.62, 1.55);
+  const fuel = bound(1 + (0.5 - s.flame) * 0.3 + 0.65 * s.sink, 0.62, 1.55);
   const ink = fuel * (1 + 0.16 * mist) * (1 - 0.39 * rain) * (0.58 + 0.42 * src[GIRTH]!)
     * (s.camp ? 1 : 0.93) * (live ? s.cooling : 0.74 * s.cooling);
-  src[INK] = mix(src[INK]!, ink, follow);
+  src[INK] = mix(src[INK]!, ink, airFollow);
 
   const frame = Math.floor(time / HISTORY_STEP);
   if (entered) {
@@ -146,7 +148,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
   for (let id = lite ? first + (first & 1) : first; id <= last; id += lite ? 2 : 1) {
     const key = Math.imul(id, 0x9e3779b1) ^ s.seed;
     const birthBits = hash(key);
-    const born = (id + ((birthBits & 255) / 255 - 0.5) * 0.92) / SMOKE_FULL;
+    const born = (id + ((birthBits & 255) / 255 - 0.5) * 0.4) / SMOKE_FULL;
     const age = now - born;
     const life = Math.min(MAX_LIFE, LIFE * (0.75 + 0.5 * ((birthBits >>> 8) & 255) / 255));
     if (age <= 0 || age >= life) continue;
@@ -169,7 +171,8 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const rise = heightScale * (1 - rising) + DRIFT_UP * flight;
     const expand = 7.9 * flight * (1 + 0.12 * windy);
     const radius = (SEAT * girth * (0.9 + 0.2 * shape) + expand * size) * (lite ? 1.13 : 1);
-    const ry = Math.min(MAX_RADIUS, radius * (1 - 0.27 * windy * smooth(flight / 0.55)));
+    // in still air a puff is drawn out upward, so the puffs of a column melt into one another
+    const ry = Math.min(MAX_RADIUS, radius * mix(1 + 0.7 * smooth(flight / 0.3), 1 - 0.27 * smooth(flight / 0.55), windy));
     // Wind holds the rising stem narrow before the puffs open into the body.
     const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.48, 0.44, smooth(flight / 0.82))));
     const progress = age / life;
@@ -183,8 +186,9 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
 
     const details = hash(key ^ 0x35c24e79);
     const angle = (details & 1023) / 1024 * 2 * Math.PI;
-    const sideways = ((details >>> 10) & 255) / 255 - 0.5;
-    const loft = ((details >>> 18) & 255) / 255 - 0.5;
+    // spread evenly over the births in a row, not by chance: a chance run of puffs in one place reads as a ball
+    const sideways = (((id * 0.6180339887 + ((details >>> 10) & 255) / 1275) % 1) + 1) % 1 - 0.5;
+    const loft = (((id * 0.7548776662 + ((details >>> 18) & 255) / 1275) % 1) + 1) % 1 - 0.5;
     const swept = flight / (1 + flight / 0.95);
     const carriedWind = mix(wind, sample(s, birth + 1000 * swept, WIND), 0.55);
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
