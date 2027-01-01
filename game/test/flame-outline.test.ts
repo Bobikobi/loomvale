@@ -405,6 +405,41 @@ it('holds the foot while a gust moves the tip', () => {
   expect(Math.abs(right.seenX - left.seenX)).toBeGreaterThanOrEqual(5);
 });
 
+it('keeps windblown tongues joined to the flame and colours their tips red or hotter', () => {
+  let loose = 0, purple = 0;
+  const rim = FLAME_COLOURS[0];
+  for (const wind of [-2.5, -1.25, 1.25, 2.5]) {
+    for (const { pixels, tall } of take(8, { wind })) {
+      const joined = new Uint8Array(width * logs);
+      const queue: number[] = [];
+      for (let x = 0; x < width; x++) if (lit(pixels, x, logs - 1)) {
+        const i = (logs - 1) * width + x;
+        joined[i] = 1;
+        queue.push(i);
+      }
+      for (let i = 0; i < queue.length; i++) {
+        const y = Math.floor(queue[i]! / width), x = queue[i]! % width;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(logs - 1, y + 1); yy++) {
+          for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx++) {
+            const next = yy * width + xx;
+            if (joined[next] || !lit(pixels, xx, yy)) continue;
+            joined[next] = 1;
+            queue.push(next);
+          }
+        }
+      }
+      for (let y = logs - tall; y < logs - 2; y++) for (let x = 0; x < width; x++) {
+        if (!lit(pixels, x, y)) continue;
+        const at = (y * width + x) * 4;
+        if (!joined[y * width + x]) loose++;
+        if (y < logs - tall / 2 && ((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!) === rim) purple++;
+      }
+    }
+  }
+  expect.soft(loose).toBe(0);
+  expect.soft(purple).toBe(0);
+});
+
 it('breaks long outline runs without adding single-step pixels', () => {
   let long = 0, runs = 0, blink = 0, ink = 0;
   for (const weather of Object.values(WEATHERS)) {

@@ -3,7 +3,7 @@ import baked from './fire-smoke-noise.txt?raw';
 
 export const NOISE_SIZE = 64;
 export const SMOKE_FLOATS = 11;
-/** A puff's square stops where the thickest one is under half a colour step: the rim outside it was drawn and never seen. */
+/** The density falls to zero at this distance, even on the noisiest edge. */
 export const SMOKE_REACH = 0.96;
 
 export function smokeTexels(): Uint8Array {
@@ -71,16 +71,22 @@ void main () {
   float n = texture2D(uNoise, local.zw).r;
   float age = smoke.y;
   float distance = length(local.xy);
-  float torn = distance + (0.5 - n) * mix(0.55, 1.05, age);
-  float grain = n * 1.9 + 1.0 - torn;
-  float threshold = 0.55 + 0.66 * age;
-  float density = smoothstep(threshold, threshold + 0.52 + 0.30 * age, grain)
-    * smoothstep(0.0, 0.80, 1.0 - distance)
-    * smoothstep(0.0, 0.61, 0.91 - torn);
+  float torn = distance + (0.5 - n) * mix(0.78, 1.33, age);
+  // Low noise can open a hole even at the centre. Old puffs keep only the thicker folds.
+  float grain = n + 0.32 * (0.59 - distance);
+  float density = smoothstep(mix(0.19, 0.56, age), mix(0.50, 0.72, age), grain)
+    * smoothstep(0.0, 0.70, 0.96 - distance)
+    * smoothstep(0.0, 0.49, 0.89 - torn)
+    * mix(1.0, 0.36, smoothstep(0.22, 0.90, age));
   float alpha = smoke.x * density * uOpacity;
   vec3 sky = vec3(141.0, 145.0, 149.0) + smoke.w * vec3(-8.0, -5.0, 5.0);
-  vec3 ember = vec3(148.0, 111.0, 84.0);
-  vec3 rgb = mix(sky, ember, smoke.z * 0.86) + (n - 0.5) * 12.0 + wet * vec3(13.0, 17.0, 18.0);
+  // Sky lands on the upper folds. At the root the fire lights the underside.
+  float face = local.y + 0.28 * local.x + (0.5 - n) * 0.58;
+  float daylight = smoothstep(-0.48, 0.61, -face);
+  float firelight = smoke.z * smoothstep(-0.33, 0.64, face);
+  vec3 rgb = sky + mix(vec3(-57.0, -50.0, -40.0), vec3(35.0, 36.0, 35.0), daylight)
+    + smoke.z * vec3(13.0, 3.0, -12.0) + firelight * vec3(83.0, 32.0, -25.0)
+    + (n - 0.5) * 12.0 + wet * vec3(13.0, 17.0, 18.0);
   gl_FragColor = vec4(rgb * (alpha / 255.0), alpha);
 }
 `;

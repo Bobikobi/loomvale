@@ -144,7 +144,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
   for (let id = lite ? first + (first & 1) : first; id <= last; id += lite ? 2 : 1) {
     const key = Math.imul(id, 0x9e3779b1) ^ s.seed;
     const birthBits = hash(key);
-    const born = (id + ((birthBits & 255) / 255 - 0.5) * 0.52) / SMOKE_FULL;
+    const born = (id + ((birthBits & 255) / 255 - 0.5) * 0.92) / SMOKE_FULL;
     const age = now - born;
     const life = Math.min(MAX_LIFE, LIFE * (0.75 + 0.5 * ((birthBits >>> 8) & 255) / 255));
     if (age <= 0 || age >= life) continue;
@@ -168,10 +168,10 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const expand = 7.9 * flight * (1 + 0.22 * windy);
     const radius = (SEAT * girth * (0.9 + 0.2 * shape) + expand * size) * (lite ? 1.13 : 1);
     const ry = Math.min(MAX_RADIUS, radius * (1 - 0.27 * windy * smooth(flight / 0.55)));
-    const rx = Math.min(MAX_RADIUS, radius * (1 + 0.26 * windy * smooth(flight / 0.55)));
+    const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.27, 0.36, smooth(flight / 0.55))));
     const progress = age / life;
     const beatTime = born + s.phase;
-    const beat = 1 + 0.17 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.09 * Math.sin(14.45 * beatTime);
+    const beat = 1 + 0.30 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.15 * Math.sin(14.45 * beatTime);
     const speed = (rising + DRIFT_UP * RISE_TIME / heightScale) / (1 + DRIFT_UP * RISE_TIME / heightScale);
     const fade = 1 - smooth((progress - 0.68) / 0.32);
     const alpha = (lite ? 0.47 : 0.31) * sourceInk * (1 + 0.71 * feed) * beat * speed
@@ -185,12 +185,15 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const swept = flight / (1 + flight / 0.95);
     const carriedWind = mix(wind, sample(s, birth + 1000 * swept, WIND), 0.55);
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
-    const wander = smooth(rise / 41) * (29 * sideways * (1 - rising) + 0.13 * rise * Math.sin(angle + 2.2 * (1 - rising)));
+    // Neighbours leave the same root, then spread at different speeds and heights.
+    const loose = smooth(flight / 0.87);
+    const wander = loose * (29 * sideways * (1 - rising) + 0.16 * rise * Math.sin(angle + 2.2 * (1 - rising)));
     const seated = 1 - (1 - smooth((age - 0.08) / 0.18)) * (1 - smooth(s.coolAge / 180));
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
-    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * carry * (1 + 0.31 * sideways) + wander + sideways * seated;
-    p.y = mix(s.rootY, sample(s, birth, Y), seated) - rise * (1 + loft * (0.30 + 0.28 * windy) * smooth(rise / 34) * seated);
+    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * carry * (1 + (0.31 + 0.75 * windy * loose) * sideways)
+      + wander + sideways * seated;
+    p.y = mix(s.rootY, sample(s, birth, Y), seated) - rise * (1 + loft * (0.29 + 0.54 * windy) * loose * seated);
     p.rx = rx;
     p.ry = ry;
     p.age = age;

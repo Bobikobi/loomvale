@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
 import { SMOKE_REACH } from '../src/fire-smoke-shader';
 import { seeded } from '../src/flicker';
-import { inkOf, leeInk, plumeWidth, puffPicture, rimCoverage } from './fire-smoke-picture';
+import { inkOf, leeInk, plumeProfile, plumeWidth, puffPicture, rimCoverage, smokePicture } from './fire-smoke-picture';
 import { recordedSmoke } from './fire-smoke-recording';
 
 const CLOCK = 20_000;
@@ -13,6 +13,7 @@ const TOP_SPEED = 0.5;
 /** Art pixels drawn a frame by one fire at its fullest, overdraw counted: a third of a full screen. */
 const MOST_PIXELS = 600_000;
 const WIND_WIDENING = 1.8;
+const ROUND_14_TONE = { calm: 5.598, wind: 6.031 };
 const active = (smoke: FireSmoke) => smoke.puffs.slice(0, smoke.puffCount);
 
 function hearth(wind: number, tier = SMOKE_FULL) {
@@ -102,6 +103,36 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
     expect(puffPicture(active(smoke))).toEqual(picture);
     expect(puffPicture(active(hearth(wind)))).toEqual(picture);
   });
+});
+
+it.each(['calm', 'wind'] as const)('lights and tears the body of the recorded %s plume over 30 moments', scene => {
+  const replay = recordedSmoke(scene, SMOKE_FULL);
+  const pixels = [0, 0, 0], holes = [0, 0, 0], cover = [0, 0, 0];
+  const deviations: number[] = [];
+  for (let frame = 0; frame < 180 + MOMENTS * 6; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 180 || frame % 6 !== 0) continue;
+    const rootX = smoke.rootX - smoke.hearthX, rootY = smoke.rootY - smoke.hearthY;
+    const puffs = active(smoke).map(p => ({ ...p, x: p.x - smoke.hearthX, y: p.y - smoke.hearthY }));
+    const picture = smokePicture(puffs, smoke.air.dark, smoke.pigment);
+    const profile = plumeProfile(puffs, picture, rootX, rootY);
+    if (profile.tone !== undefined) deviations.push(profile.tone);
+    for (const [i, third] of profile.sections.entries()) {
+      pixels[i]! += third.pixels;
+      cover[i]! += third.cover;
+      holes[i]! += third.holes;
+    }
+  }
+  const tone = deviations.reduce((sum, sd) => sum + sd, 0) / deviations.length;
+  const holeShare = holes.map((n, i) => n / pixels[i]!);
+  const meanCover = cover.map((n, i) => n / pixels[i]!);
+  const lastToFirst = meanCover[2]! / meanCover[0]!;
+  console.info({ scene, tone, toneMoments: deviations.length, holeShare, meanCover, lastToFirst });
+  expect.soft(deviations).toHaveLength(MOMENTS);
+  expect.soft(tone).toBeGreaterThanOrEqual(2 * ROUND_14_TONE[scene]);
+  expect.soft(holeShare[2]).toBeGreaterThan(holeShare[0]!);
+  expect.soft(meanCover[0]).toBeGreaterThan(meanCover[1]!);
+  expect.soft(lastToFirst).toBeLessThan(0.6);
 });
 
 it('rejects a narrow body, a round rim, an ink jump and a rerolled picture', () => {

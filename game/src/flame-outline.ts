@@ -212,6 +212,7 @@ export class FlameOutline {
     const wide = (13.2 * flameWide(air.strength) + 7 * low) * alive * (1 - 0.12 * wet) * (1 + 0.12 * air.flare) * (1 + 0.2 * wind);
     const top = alive > 0 ? Math.min(foot, Math.ceil(tall * 1.5)) : -1;
     const lean = Math.sign(this.tipGust) * LEAN * Math.pow(Math.abs(this.tipGust), LEAN_POWER);
+    const windblown = Math.max(wind, Math.abs(this.tipGust)) >= 0.18;
     // The bend follows the standing flame, without sliding sideways as individual tongues stretch.
     const rest = 34 * size * (1 - 0.2 * wet) * (1 - 0.2 * wind) + 4 * low * alive;
     const hinge = (foot - logRow) * 0.76 + 0.24 * rest;
@@ -253,16 +254,25 @@ export class FlameOutline {
         const d = 1 - r * Math.sqrt(r);
         const rough = Math.min(1.9, 0.2 + 1.55 * v + 0.6 * v * r) * eaten;
         const body = 0.98 * d + 0.55 * (1 - v) - 0.22 - 3.2 * Math.max(0, v - 1) - gate * (0.35 + 0.65 * Math.min(1, v * 2));
+        // The core spans successive centres where the wind shifts the tongue sideways.
+        let core = 0;
+        if (windblown) {
+          const below = middle[Math.max(0, up - 1)]!;
+          const mid = middle[up]!;
+          const edge = Math.max(0, x - Math.max(mid, below), Math.min(mid, below) - x);
+          core = 0.66 - 2 * edge / half[up]! - 2.4 * Math.max(0, up / tall - 0.60);
+        }
         // where even the noise's least bite leaves nothing
-        if (body + rough * 0.171 <= 0) continue;
+        if (body + rough * 0.171 <= 0 && core <= 0) continue;
         const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
         const broad = grain(seed, off / thick + 11 + warp, (up - climb) / 15);
         const fine = grain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
-        const heat = body - rough * (0.82 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42;
+        const heat = Math.max(core, body - rough * (0.82 * clamp(0.5 + CONTRAST * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42);
         if (heat <= 0) continue;
         lit = true;
         const high = up / 27;
-        pixels[(foot - up) * width + x] = heat > 0.97 + 0.45 * high + cool ? PALE : heat > 0.62 + 0.22 * high + cool ? GOLD : heat > 0.21 + 0.5 * cool ? ORANGE : heat > 0.06 ? RED : RIM;
+        const edge = windblown ? RED : RIM;
+        pixels[(foot - up) * width + x] = heat > 0.97 + 0.45 * high + cool ? PALE : heat > 0.62 + 0.22 * high + cool ? GOLD : heat > 0.21 + 0.5 * cool ? ORANGE : heat > 0.06 ? RED : edge;
       }
       if (lit) {
         first = Math.min(first, x);
@@ -272,11 +282,15 @@ export class FlameOutline {
     // The shaping passes only remove pixels, so they share the bounds of the original field.
     const upper = foot - top;
     // each mends what the other left: they only ever take pixels away, and two rounds nearly always settle it
-    for (let round = 0; round < 8; round++) {
+    let round = 0;
+    for (; round < 8; round++) {
+      const joined = windblown && this.keepJoined(upper, first, last);
       const trimmed = this.trim(upper, first, last);
       const sloped = this.breakShoulders(upper, first, last);
-      if (!this.breakLevels(upper, first, last) && !sloped && (round > 0 || !trimmed)) break;
+      const retryTrim = trimmed && (windblown || round === 0);
+      if (!this.breakLevels(upper, first, last) && !sloped && !joined && !retryTrim) break;
     }
+    if (windblown && round === 8) this.keepJoined(upper, first, last);
     this.readShape(upper, first, last);
     this.layWood(wood, wood.drawings[drawing % wood.drawings.length]!, t, air.strength, low, air.burnt);
   }
@@ -431,6 +445,31 @@ export class FlameOutline {
         for (let y = tops[x]!; y < down; y++) pixels[y * width + x] = 0;
       }
       from = to - 1;
+    }
+    return cut;
+  }
+
+  /** A windblown tongue may slant by a pixel between rows, but must follow the flame back to the logs. */
+  private keepJoined(upper: number, start: number, end: number): boolean {
+    const { pixels } = this;
+    let cut = false;
+    for (let y = logRow - 2; y >= upper; y--) {
+      const row = y * width, below = row + width;
+      let x = start;
+      while (x <= end) {
+        while (x <= end && !pixels[row + x]) x++;
+        const first = x;
+        let joined = false;
+        while (x <= end && pixels[row + x]) {
+          joined ||= (x > start && !!pixels[below + x - 1]) || !!pixels[below + x] ||
+            (x < end && !!pixels[below + x + 1]);
+          x++;
+        }
+        if (!joined && x > first) {
+          pixels.fill(0, row + first, row + x);
+          cut = true;
+        }
+      }
     }
     return cut;
   }
