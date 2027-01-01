@@ -13,6 +13,8 @@ const TOP_SPEED = 0.5;
 /** Art pixels drawn a frame by one fire at its fullest, overdraw counted: a third of a full screen. */
 const MOST_PIXELS = 600_000;
 const WIND_WIDENING = 1.8;
+/** The control's column: every puff as wide as it left the flame, so the count of pixels is not the width of one or two. */
+const SEAT_RADIUS = 4.8;
 const ROUND_14_TONE = { calm: 5.598, wind: 6.031 };
 const active = (smoke: FireSmoke) => smoke.puffs.slice(0, smoke.puffCount);
 
@@ -138,7 +140,7 @@ it.each(['calm', 'wind'] as const)('lights and tears the body of the recorded %s
 it('rejects a narrow body, a round rim, an ink jump and a rerolled picture', () => {
   const smoke = hearth(0);
   const puffs = active(smoke), picture = puffPicture(puffs);
-  const narrow = puffPicture(puffs.map(p => ({ ...p, x: smoke.rootX, rx: 0.75 })));
+  const narrow = puffPicture(puffs.map(p => ({ ...p, x: smoke.rootX, rx: SEAT_RADIUS })));
   const width = plumeWidth(picture, smoke.rootY).ratio;
   const narrowWidth = plumeWidth(narrow, smoke.rootY).ratio;
   const old = puffs.filter(p => p.age >= 0.8);
