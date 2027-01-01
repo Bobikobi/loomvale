@@ -3,6 +3,8 @@ import baked from './fire-smoke-noise.txt?raw';
 
 export const NOISE_SIZE = 64;
 export const SMOKE_FLOATS = 11;
+/** A puff's square stops where the thickest one is under half a colour step: the rim outside it was drawn and never seen. */
+export const SMOKE_REACH = 0.96;
 
 export function smokeTexels(): Uint8Array {
   return Uint8Array.from(atob(baked), c => c.charCodeAt(0));
@@ -18,8 +20,8 @@ export function writeSmokeQuad(vertices: Float32Array, at: number, p: SmokePuff,
   const cos = Math.cos(p.angle) * 20 / NOISE_SIZE;
   const sin = Math.sin(p.angle) * 20 / NOISE_SIZE;
   for (let i = 0; i < 4; i++) {
-    const x = i & 1 ? 1 : -1;
-    const y = i & 2 ? 1 : -1;
+    const x = i & 1 ? SMOKE_REACH : -SMOKE_REACH;
+    const y = i & 2 ? SMOKE_REACH : -SMOKE_REACH;
     const wx = p.x + x * p.rx;
     const wy = p.y + y * p.ry;
     vertices[at++] = matrix.getX(wx, wy);
