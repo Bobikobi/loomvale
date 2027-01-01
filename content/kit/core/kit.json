@@ -13992,6 +13992,51 @@
           "manifest": "tools/kit-gen/pine-set.manifest.jsonl:8"
         },
         "scale": 0.21
+      },
+      "props/burnt_heap": {
+        "file": "props/burnt_heap.png",
+        "w": 36,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "ash",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:1"
+        },
+        "scale": 0.24
+      },
+      "props/burnt_thin": {
+        "file": "props/burnt_thin.png",
+        "w": 34,
+        "h": 10,
+        "density": 4,
+        "ramps": [
+          "ash",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:2"
+        },
+        "scale": 0.15
+      },
+      "props/burnt_patch": {
+        "file": "props/burnt_patch.png",
+        "w": 36,
+        "h": 8,
+        "density": 4,
+        "ramps": [
+          "ash",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/burnt-place.json",
+          "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:3"
+        },
+        "scale": 0.12
       }
     },
     "ramps": [
@@ -14510,6 +14555,17 @@
           "#a4958a",
           "#b8ab9d",
           "#cbc2b3"
+        ]
+      },
+      {
+        "id": "ash",
+        "steps": [
+          "#26252b",
+          "#45434a",
+          "#6b6869",
+          "#938e88",
+          "#b9b2a6",
+          "#e0d8c8"
         ]
       }
     ]

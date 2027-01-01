@@ -33,6 +33,9 @@ const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 const RING_DEPTH = MARK_DEPTH;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 export const AIR_SOURCE_PAD = 64;
+
+/** Ash takes a small, low wisp of the existing smoke texture. */
+export const ASH_WISP: AirSpec = { ...SMOKE, life: [900, 1500], alpha: [0, 0.28, 0.16, 0], size: 0.4, grow: 1.6 };
 /**
  * The land is first asked on a lattice this many art px apart: where the four corners around a speck agree, so does what lies between them.
  * A cover narrower than this that falls between the corners is passed over.

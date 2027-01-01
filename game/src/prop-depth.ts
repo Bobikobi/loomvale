@@ -37,7 +37,7 @@ export function besideDepth(row: number, soles: number, depth: number): number {
  * The kit's props that lie flat on the ground, by name; every other prop stands up. The classes `flat-round` and `flat-ground` of tools/src/angles/classes.json, which
  * the game does not carry: test/prop-depth.test.ts holds the two together.
  */
-export const LIES_FLAT: ReadonlySet<string> = new Set(['crossing_mark', 'hazard_pit', 'campfire_lit', 'campfire_unlit', 'berries_fallen']);
+export const LIES_FLAT: ReadonlySet<string> = new Set(['crossing_mark', 'hazard_pit', 'campfire_lit', 'campfire_unlit', 'berries_fallen', 'burnt_heap', 'burnt_thin', 'burnt_patch']);
 
 /** A prop's depth by its picture's name: `bottom` (its foot row, world units), or `flat` when it lies on the ground and a body can cross it. */
 export function propDepth(name: string, solid: boolean, bottom: number, flat: number): number {

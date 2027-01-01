@@ -27,6 +27,7 @@ import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOp
 import { rollDay, tallyStep } from './day';
 import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt, mapFire } from './fires';
+import { ageBurntPlaces, clearBurntPlace, leaveBurntPlace, ownFireTakesWood } from './burnt-places';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
@@ -531,6 +532,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
   if (namesNothing(action)) return { ok: false, error: 'There is nothing like that here.' };
   const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false, replay: options.replay === true };
+  ageBurntPlaces(bundle, ctx.s, tick);
   // Quest reads use the state's clock; advance the clone before an explicit or automatic turn-in reads it.
   ctx.s.tick = tick;
   ctx.s.player.fires ??= {};
@@ -1228,6 +1230,9 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s, tick } = ctx;
   if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
+  // Old logs could feed a cold fire at any age. Keep those actions playable.
+  const oldFeed = ctx.replay && own && !pileOn(s, own.at);
+  if (fireId === OWN_FIRE && !ownFireTakesWood(b, s, tick) && !oldFeed) refuse('There is no fire there.');
   const prop = fireId === OWN_FIRE ? undefined : mapFire(b, fireId, ctx.replay === true);
   if (own === null && !prop) refuse('There is no fire there.');
   checkAt(ctx, at, own === null ? prop! : { x: own.at[0], y: own.at[1], w: 1, h: 1 });
@@ -1244,7 +1249,10 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   // lit again by day after a night it kept: the new burn carries that night's dawn, so the vigil still holds until the next dusk
   if (!burning && tendHolds(b, s, fireId, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
   removeItem(ctx, itemId, 1);
-  if (own !== null) s.player.own = next as OwnFire;
+  if (own !== null) {
+    clearBurntPlace(s.player, own.at);
+    s.player.own = next as OwnFire;
+  }
   else s.player.fires[fireId] = next;
   ctx.events.push({ e: 'fire', id: fireId, until: next.until });
 }
@@ -1280,6 +1288,9 @@ function burnOwn(ctx: Ctx, fire: Tile, ms: number): void {
   const next: OwnFire = { at: [fire[0], fire[1]], lit: tick, until: tick + log, log };
   // a night the fire it replaces had kept stays kept until the next dusk: moving the fire by day does not undo it
   if (tendHolds(b, s, OWN_FIRE, tick)) next.kept = nightEnds(b, lastDusk(b, tick));
+  const old = s.player.own;
+  if (old && old.until > tick && groundKey(old.at) !== groundKey(fire)) leaveBurntPlace(s.player, old.at, tick);
+  clearBurntPlace(s.player, fire);
   s.player.own = next;
   ctx.events.push({ e: 'fire', id: OWN_FIRE, until: next.until });
   busy(ctx, 'kindle', ms);
@@ -1322,6 +1333,7 @@ function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile): void {
   // a log found on this walk is still at stake if it is taken back (G33), as a thing put down is
   const finds = (pile?.finds ?? 0) + gained - (p.outing?.gained[itemId] ?? 0);
   p.pile = { at: on, logs: [...(pile?.logs ?? []), itemId], ...(finds > 0 ? { finds } : {}) };
+  clearBurntPlace(p, on);
   ctx.events.push({ e: 'drop', item: itemId, qty: 1, at: [on[0], on[1]] });
 }
 
@@ -3292,6 +3304,7 @@ export function serialize(state: State): string {
 /** Combat uses the same hurt and fall path as hazards. Time here is game milliseconds. Pure. */
 export function fightHurt(bundle: Bundle, state: State, amount: number, foe: string, tick: number): { state: State; events: GameEvent[] } {
   const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false };
+  ageBurntPlaces(bundle, ctx.s, tick);
   ctx.s.tick = tick;
   hurt(ctx, amount, 'foe', foe);
   fallIfDown(ctx);
@@ -3306,6 +3319,7 @@ export function fightBell(bundle: Bundle, state: State, tick: number): { state: 
   ctx.walkOut = walkOutDue(ctx);
   if (!ctx.walkOut) return undefined;
   ctx.s = structuredClone(state);
+  ageBurntPlaces(bundle, ctx.s, tick);
   ctx.s.tick = tick;
   expeditions(ctx);
   return { state: ctx.s, events: ctx.events };

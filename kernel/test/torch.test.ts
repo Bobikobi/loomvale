@@ -536,7 +536,11 @@ test('a log stored by kernel 0.55.0 replays to the same state and the same event
   const r = replay(b, today(old.start), old.log);
   expect(r.error).toBeUndefined();
   expect(r.events).toEqual(old.events);
-  expect(serialize(r.state)).toBe(serialize(today(old.state)));
+  // the one thing added since: the spent fire leaves its burnt place (kernel 0.75)
+  const spent = (JSON.parse(old.state) as State).player.own!;
+  const { burnt, ...player } = r.state.player;
+  expect(burnt).toEqual([{ at: spent.at, since: spent.until }]);
+  expect(serialize({ ...r.state, player })).toBe(serialize(today(old.state)));
   expect(old.events).toContainEqual(expect.objectContaining({ e: 'stone_thrown' }));
   expect(old.events).toContainEqual(expect.objectContaining({ e: 'hurt', by: 'fire' }));
 });

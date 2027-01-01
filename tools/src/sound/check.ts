@@ -83,6 +83,9 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
       }
     }
     if (isCore) {
+      ask('props/burnt_logs', 'lives', 'acted');
+      ask('props/burnt_ash');
+      ask('props/burnt_patch');
       for (const kind of painted) {
         const name = kind.slice('painted/'.length);
         if (LEANS.has(name) || GROUND_COVER.has(name)) ask(kind, 'moves');

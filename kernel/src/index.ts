@@ -1,6 +1,7 @@
 export * from './adapt';
 export * from './bonus';
 export * from './bundle';
+export * from './burnt-places';
 export * from './canon';
 export * from './danger';
 export * from './day';
