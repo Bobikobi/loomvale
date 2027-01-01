@@ -91,7 +91,8 @@ const apart2 = (p: Spot, q: Spot): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2
 
 /** The two facings are distinct for the twin rule. Even a reversed copy keeps away from its source's immediate neighbours. */
 export function oakDrawings(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number): Map<string, OakDrawing> {
-  const here = spots.filter((s) => s.kind === OAK_CUT);
+  // by place, so the list's order never changes a tree's drawing
+  const here = spots.filter((s) => s.kind === OAK_CUT).sort((p, q) => p.y - q.y || p.x - q.x);
   const copies = data.pieces.flatMap((p, cut) => p.kind === OAK_CUT ? [false, true].map((flip) =>
     ({ cut, flip, sources: cutSources(p, x0, y0, art) })) : []);
   if (here.length === 0 || copies.length === 0) return new Map();
