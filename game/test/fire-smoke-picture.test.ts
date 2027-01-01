@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { SMOKE_FULL, SMOKE_LITE } from '../src/fire-smoke';
-import { centerCut, FIRE_WIDTH, median, paintSmoke, plumePicture, plumeSections, readPicture, seenSmokeRows, smokePicture, toneClimb } from './fire-smoke-picture';
+import { centerCut, FIRE_WIDTH, GROUND, median, paintSmoke, plumePicture, plumeSections, readPicture, seenSmokeRows, smokePicture, toneClimb } from './fire-smoke-picture';
 import { recordedSmoke, RECORDED_FRAMES, SMOKE_ZOOM, type SmokeScene } from './fire-smoke-recording';
 
 const pictures = new Map<string, ReturnType<typeof plumePicture>>();
@@ -33,6 +33,40 @@ it.each(modes)('opens the visible calm plume with %i nodes', cap => {
   const opening = median(ratios);
   console.info({ cap, widths: widths[0]!.map((_, i) => median(widths.map(row => row[i]!))), opening });
   expect(opening).toBeGreaterThanOrEqual(1.9);
+});
+
+it.each(['calm', 'wind'] as const)('opens a ground-wide gap between strands in the %s body', scene => {
+  const view = smokePicture({ width: 720, height: 500, x: 232, y: 468, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
+  const replay = recordedSmoke(scene, SMOKE_FULL);
+  let open = 0, samples = 0;
+  for (let frame = 0; frame < 350; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 260 || (frame - 260) % 8) continue;
+    paintSmoke(view, smoke);
+    const tip = Math.round(view.y + (smoke.y - smoke.tipRise! - view.worldY) * view.zoom);
+    const top = Math.floor(view.luma.findIndex(value => value >= GROUND + 5) / view.width);
+    const row = Math.round(tip + 0.60 * (top - tip));
+    const start = row * view.width;
+    let seenRidge = false, gap = 0, wideGap = false;
+    samples++;
+    for (let i = start; i < start + view.width; i++) {
+      const luma = view.luma[i]!;
+      if (luma <= GROUND + 2) {
+        gap++;
+        if (gap >= 6) wideGap = true;
+        continue;
+      }
+      gap = 0;
+      if (luma < GROUND + 7) continue;
+      if (seenRidge && wideGap) {
+        open++;
+        break;
+      }
+      seenRidge = true;
+      wideGap = false;
+    }
+  }
+  expect(open).toBeGreaterThanOrEqual(samples / 2);
 });
 
 it.each(modes)('slows calm parcels and their visible tones aloft with %i nodes', cap => {

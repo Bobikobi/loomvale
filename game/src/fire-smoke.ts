@@ -198,7 +198,9 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     const flicker = mix(src[GIRTH]!, aged(s, frame, fraction, GIRTH), 0.42 + 0.14 * joint);
     const foot = 8 * flicker * (1 + 0.36 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
     const spreadAloft = smooth((q - 0.20) / 0.40) * (1 - smooth((q - 0.72) / 0.28));
-    const width = (foot + spread * rise * (mix(0.80, 1.38, smooth((q - 0.24) / 0.60)) + 0.26 * calm * spreadAloft)) / ART;
+    const room = (0.88 + 0.40 * calm) * smooth((q - 0.05) / 0.23) * (1 - smooth((q - 0.54) / 0.37));
+    const width = (foot + spread * rise * (mix(0.80, 1.38, smooth((q - 0.24) / 0.60))
+      + 0.26 * calm * spreadAloft + room)) / ART;
     const ink = (foot / (width * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
     if (i === 0) {
       node.x = s.rootX;
@@ -214,10 +216,12 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
       const wave = smooth(elapsed / 0.62) * (1 - 0.52 * smooth(Math.abs(wind)));
       const beat = born / 1000 + s.phase;
       const eddy = wave * (3.0 * Math.sin(2.4 * beat + 1.6 * elapsed) + 1.35 * Math.sin(4.4 * beat - 1.1 * elapsed));
+      const wander = calm * smooth((q - 0.05) / 0.34)
+        * (10.5 * Math.sin(1.9 * beat + 2.1 * elapsed) + 4.6 * Math.sin(0.83 * beat - 2.4 * elapsed));
       const last = s.nodes[i - 1]!;
       const flight = (rise - lastRise) / ART;
       const drift = 4.8 * travel * (1 - 0.82 * wet);
-      const wantX = s.columnX + (rise * drift / Math.sqrt(1 + drift * drift) + eddy) / ART;
+      const wantX = s.columnX + (rise * drift / Math.sqrt(1 + drift * drift) + eddy + wander) / ART;
       const sideLimit = lastRise < jointReach ? 0.75 : 0.95;
       const wanted = Math.asin(bound((wantX - flowX) / flight, -sideLimit, sideLimit));
       // Keep the radius of a bend larger than the strip's half-width.

@@ -49,70 +49,53 @@ void main () {
   float along = air.y * uInvLength;
   float root = 1.0 - smoothstep(0.06, mix(0.38, 0.54, uAir.z), age);
   float birth = (uTime - age) / 78.75;
-  // Rolls keep their birth phase as the air rises. The two sides turn at different rates.
-  float beat = 6.2831853 * (111.0 * birth + 0.13 * sin(6.2831853 * 49.0 * birth));
-  float roll = sin(beat);
-  float leftRoll = sin(beat + 1.6 + 1.06 * age);
-  float rightRoll = sin(6.2831853 * 93.0 * birth - 0.96 * age + 0.6 * roll);
+  float turn = 6.2831853 * birth;
+  float roll = sin(111.0 * turn + 0.82 * sin(49.0 * turn));
   float v = -39.0 * birth + 0.11 * age;
   vec2 shift = texture2D(uWarp, vec2(0.5 + u * 0.29, v)).rg - 0.5;
   float grain = texture2D(uSheet, vec2(0.5 + 0.47 * u, v + 0.07 * shift.y)).r - 0.5;
-  float x = u + (0.08 * shift.x + 0.07 * grain) * (1.0 - root);
+  float x = u + (0.15 * shift.x + 0.13 * grain) * (1.0 - root);
 
-  float curl = (1.0 - root) * smoothstep(0.10, 0.26, along);
-  float center = curl * 0.022 * (rightRoll - leftRoll);
-  float cross = x - center;
+  float bend = uCalm * smoothstep(0.035, 0.46, along)
+    * (0.21 * sin(31.0 * turn + 1.7 * age) + 0.11 * sin(17.0 * turn - 2.4 * age));
+  float stemEdge = mix(0.77, 0.65, uCalm);
+  float stem = (1.0 - smoothstep(0.10, stemEdge, abs(x - bend)))
+    * (1.34 + 0.18 * roll * smoothstep(0.025, 0.17, along));
+  stem = mix(stem, (1.39 + 2.40 * uAir.z) * lobe(x, mix(0.84, 0.76, uCalm)), root);
+
+  // Folds follow different birth phases and spread away from the stem as they cool.
   float shear = air.x;
-  float lee = clamp(0.5 + 0.7 * sign(cross) * shear, 0.0, 1.0);
-  float rim = mix(0.77 + 0.091 * curl * leftRoll, 0.77 + 0.091 * curl * rightRoll, step(0.0, cross));
-  float body = (1.0 - smoothstep(mix(0.23, 0.08, lee), rim, abs(cross)))
-    * (1.32 + 0.15 * curl * roll);
-  // Shear leaves a thin trace behind the lower edge of a rising roll.
-  float wake = smoothstep(0.39, 0.78, abs(shear)) * smoothstep(0.16, 0.34, along)
-    * (1.0 - smoothstep(0.54, 0.75, along)) * smoothstep(-0.15, 0.82, sin(beat - 1.2 + age));
-  body += 0.25 * wake * lobe(x - sign(shear) * (0.69 + 0.09 * rightRoll), 0.36);
-  body = mix(body, (1.39 + 2.40 * uAir.z) * lobe(x, 0.84), root);
-
-  // Old folds drift apart. The ground shows between the soft patches.
-  float open = smoothstep(0.598, 0.74, along);
-  float gust = smoothstep(0.39, 0.78, abs(shear));
-  float gap = 0.725 + 0.019 * gust + 0.014 * sin(6.2831853 * 42.0 * birth + 0.8 * x);
-  float thinning = mix(0.10 + 0.39 * uAir.z, 1.0, smoothstep(0.004, 0.132, abs(along - gap)));
-  float left = lobe(x + 0.28 + 0.08 * leftRoll, 0.58)
-    * (0.47 + 0.19 * leftRoll) * (1.0 - smoothstep(0.755, 0.89, along));
-  float right = lobe(x - 0.32 - 0.08 * rightRoll, 0.58)
-    * (0.53 + 0.25 * gust + 0.20 * rightRoll) * (1.0 - smoothstep(0.777, 0.90, along));
-  float shape = mix(body, left + right, open);
-  float pulse = mix(1.0, 0.87 + 0.13 * roll, curl * (1.0 - open));
-  if (uCalm > 0.0) {
-    float unfold = smoothstep(0.23, 0.57, along);
-    float veils = smoothstep(0.44, 0.69, along);
-    float bend = unfold * (0.039 * (rightRoll - leftRoll) + 0.12 * shift.x);
-    float fold = x - bend;
-    float edge = mix(leftRoll, rightRoll, step(0.0, fold));
-    float rim = mix(0.63, 0.81 + 0.087 * edge, unfold);
-    float stem = (1.0 - smoothstep(0.10, rim, abs(fold))) * (1.39 + 0.20 * curl * roll);
-    stem = mix(stem, (1.39 + 2.40 * uAir.z) * lobe(x, 0.76), root);
-    // The two sides spread and fade at different ages.
-    float reach = mix(0.18, 0.47, veils);
-    float spreadX = fold + veils * (0.15 * shift.x + 0.10 * grain);
-    float leftFade = 1.0 - smoothstep(0.755 + 0.028 * leftRoll, 0.881, along);
-    float rightFade = 1.0 - smoothstep(0.78 + 0.022 * rightRoll, 0.90, along);
-    float leftVeil = lobe(spreadX + reach + 0.10 * leftRoll, 0.64)
-      * (0.80 + 0.15 * leftRoll + 0.13 * grain) * leftFade;
-    float rightVeil = lobe(spreadX - reach - 0.10 * rightRoll, 0.66)
-      * (0.87 + 0.16 * rightRoll - 0.12 * grain) * rightFade;
-    float looseGap = 0.716 + 0.019 * sin(42.0 * 6.2831853 * birth + 0.74 * spreadX);
-    float loose = mix(0.11, 1.0, smoothstep(0.0, 0.115, abs(along - looseGap)));
-    shape = mix(shape, mix(stem, leftVeil + rightVeil, veils), uCalm);
-    thinning = mix(thinning, loose, uCalm);
-    float carry = smoothstep(0.022, 0.10, along) * (1.0 - veils);
-    pulse = mix(pulse, mix(1.0, 0.82 + 0.18 * roll, carry), uCalm);
-  }
-  float density = ink * shape * smoothstep(0.0, 0.15, 1.0 - abs(u));
+  float wind = smoothstep(0.22, 0.83, abs(shear));
+  float splay = smoothstep(0.07, 0.42, along);
+  float smear = smoothstep(0.48, 0.89, along);
+  float low = step(0.0, shear);
+  float lag = 0.95 * wind * splay;
+  vec3 phase = vec3(58.0, 84.0, 47.0) * turn
+    + vec3(0.70, -0.75, 0.62) * age + vec3(0.4, 2.2, -2.0)
+    - lag * vec3(1.0 - low, 0.0, low);
+  vec3 fold = sin(phase);
+  vec3 path = vec3(-0.54, -0.04, 0.57) + fold * vec3(0.23, 0.38, 0.18);
+  // The low fold lags and loses its outline sooner in a crosswind.
+  path.x -= (1.0 - low) * 0.11 * wind;
+  path.z += low * 0.11 * wind;
+  vec3 center = mix(vec3(-0.13, 0.02, 0.13), path, splay) + bend * (1.0 - 0.48 * splay);
+  vec3 width = vec3(0.25, 0.21, 0.22) + smear * vec3(0.23, 0.17, 0.24)
+    + 0.055 * sin(phase + 1.4);
+  vec3 across = abs(vec3(x) - center);
+  vec3 profile = 1.0 - smoothstep(vec3(0.0), width, across);
+  vec3 packet = smoothstep(vec3(-0.79), vec3(0.75), sin(phase + vec3(1.6, -1.0, -1.7) + 1.3 * grain));
+  vec3 weight = mix(vec3(0.96, 0.27, 0.98), vec3(1.96, 1.72, 1.98), packet);
+  vec3 release = vec3(0.72, 0.64 + 0.06 * wind, 0.76) + fold * vec3(0.055, 0.070, 0.044);
+  release.x -= (1.0 - low) * 0.08 * wind;
+  release.z -= low * 0.075 * wind;
+  vec3 fade = 1.0 - smoothstep(release, release + vec3(0.15, 0.17, 0.13), vec3(along));
+  float opening = smoothstep(0.12, 0.36, along);
+  float shape = mix(stem, dot(profile * weight, fade), opening);
+  float density = ink * shape * smoothstep(0.0, 0.16, 1.0 - abs(u))
+    * (1.0 - smoothstep(0.83, 0.90, along));
   float fuelInk = 0.041 + uCalm * 0.045 * (1.0 - smoothstep(0.22, 0.48, along));
   float alpha = mix(0.291 + fuelInk * fuel, 0.18, uAir.z)
-    * (1.0 - exp(-density)) * pulse * thinning * air.z * uOpacity;
+    * (1.0 - exp(-density)) * air.z * uOpacity;
   float grey = 168.0 - 17.0 * uAir.x + 3.5 * roll - 12.0 * fuel + 78.0 * uAir.w;
   float foot = 1.0 - smoothstep(0.04, 0.31, age);
   vec3 lit = vec3(14.0, 5.0, -5.0) * foot * uAir.y;
