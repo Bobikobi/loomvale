@@ -23,7 +23,7 @@ function density(p: SmokePuff, x: number, y: number, cos: number, sin: number, e
   if (!erode) return smooth((1 - d) / 0.8);
   const n = noise(p.noise + x * cos - y * sin, p.noise * 1.7 + x * sin + y * cos);
   const age = p.progress;
-  const torn = d + (0.5 - n) * mix(0.25, 0.60, age);
+  const torn = d + (0.5 - n) * mix(0.55, 1.05, age);
   return smooth((n * 1.9 + 1 - torn - (0.55 + 0.66 * age)) / (0.52 + 0.30 * age))
     * smooth((1 - d) / 0.80) * smooth((0.91 - torn) / 0.61);
 }
