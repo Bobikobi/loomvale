@@ -20,7 +20,6 @@ import {
   isNight,
   isSafe,
   minuteOfDay,
-  nightEnds,
   nightFalls,
   nodeVerb,
   offeredTo,
@@ -42,7 +41,6 @@ import {
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, ringPile, tendLine } from './fires';
 import { isVacantPost } from './places';
-import { onWorkedWay } from './unfinished-way';
 
 /** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
 export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
@@ -489,17 +487,6 @@ export function nightCountdown(b: Bundle, s: PublicState, at: readonly [number, 
   const ms = nightFalls(b, tick) - tick;
   const sec = Math.ceil(ms / 1000);
   return { text: `Dark in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, soon: ms <= 60_000 };
-}
-
-/**
- * Which night the torch is lit for (G31): the tick that night ends,
- * while it is dark and the player stands outside a safe place in a world that
- * has hazards; undefined otherwise. The torch is lit once for each value.
- * On a way opened by work it stays lit on the safe row too: the torch is a sign and no shield.
- */
-export function lanternNight(b: Bundle, s: PublicState, at: readonly [number, number], tick: number): number | undefined {
-  if (hazardsOf(b).length === 0 || !isNight(b, tick) || (isSafe(b, s, [at[0], at[1]]) && !onWorkedWay(b, at[0], at[1]))) return undefined;
-  return nightEnds(b, tick);
 }
 
 /** The searchable that hangs on a map prop, by the prop's id (docs/design/SEARCH.md). */

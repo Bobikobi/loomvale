@@ -361,18 +361,12 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   player can fall at noon from it.
 - **G31 Nobody falls unwarned.** A countdown to nightfall or to the mist's
   coming, whichever is first, sits at the screen's edge while the player is
-  outside a safe area (in the first levels, with a banner too). Entering the
-  mist, the mist arriving, leaving a safe area after dark, or dark arriving
-  outside one lights the player's torch, once per night, and opens no box:
-  the countdown before dark, the clock and the torch are the warning (the
-  owner, 2026-12-25). A burning camp warns before its fire goes out.
-  On a way the player opens by work the torch burns on its safe row too, and
-  goes out on the town's first tile (DECISIONS 2026-12-28).
-  The torch is the sign that the night has begun, not a shield: its light
-  keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
-  its light, which tells a real wolf from one the mist shows. The player
-  carries a torch, never a lantern; the standing lanterns stay props (the
-  owner, 2026-12-05; DECISIONS 2026-12-05).
+  outside a safe area. The countdown before dark and the clock are the warning.
+  Dark opens no box and lights nothing. The mist and leaving safety after dark
+  light nothing either. A light in the hand is a torch the player took and lit
+  at a fire. A burning camp warns before its fire goes out. Real eyes catch
+  torchlight. Only a safe place keeps the hunt off (G30, G34). The elf keeps a
+  little light round the body outside at night. Standing lanterns stay props.
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a
@@ -663,7 +657,7 @@ Named so a review can point at one in two words.
 | Fake choice | One side greyed out, or both sides the same. | G12 |
 | Typed answer | A riddle solved in a text box. | G6 |
 | Same again | Two quests in a row of one type, or three items in a row got by the same motion. | G17, G18 |
-| Silent night | A fall with no countdown and no torch lit before it. | G31 |
+| Silent night | A fall with no countdown before it. | G31 |
 | Breadcrumb | A death that leaves more than its pack: a stash, a pin on the map, or a line beyond the death card's. | G33 |
 | Hunger clock | A bar that empties by the clock, awake or asleep. | G32, G28 |
 | Gear answer | A thing bought or made as the answer to a hunting hazard (a predator, a pit, a trap, deep water at night): oil, a rope, an antidote. A torch or a garment against a place's condition (cold, snow, the dark) is allowed (amended 2026-11-12). | G34 |

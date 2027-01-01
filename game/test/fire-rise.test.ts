@@ -29,19 +29,18 @@ describe('a fire catches', () => {
     }
   });
 
-  // the lantern out with it: the light at its level at once; else the light rises from a low one
-  it.each([true, false])('from cold it starts at a low flame on fresh logs, never from nothing (the lantern goes out with it: %s)', (lanternOut) => {
+  it('from cold it starts at a low flame on fresh logs', () => {
     const rise = newFireRise();
-    setFireWood(rise, 1, 0, false, lanternOut);
+    setFireWood(rise, 1, 0, false);
     const first = levels(0.125);
-    expect(rise.shown).toEqual({ ...first, fit: 1, burnt: 0, lit: 0, ...(lanternOut && { nightLight: FIRE_FULL.nightLight, glow: FIRE_FULL.glow }) });
+    expect(rise.shown).toEqual({ ...first, fit: 1, burnt: 0, lit: 0 });
     expect(loopGrown(rise)).toBe(0.36);
   });
 
-  it('a log on a burning fire raises its light from where it is, lantern or not, and one more on the way goes on from what is shown', () => {
+  it('a log on a burning fire raises its light from where it is and one more on the way goes on from what is shown', () => {
     const rise = newFireRise();
     setFireWood(rise, 0.375, 0, true);
-    setFireWood(rise, 0.7, 0, false, true);
+    setFireWood(rise, 0.7, 0);
     expect(rise.shown.glow).toBeCloseTo(levels(0.375).glow);
     stepFireRise(rise, FIRE_CATCH_MS / 2);
     const half = { ...rise.shown };

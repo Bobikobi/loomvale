@@ -13,7 +13,7 @@ export const SFX_IDS = [
 export type MadeId = (typeof SFX_IDS)[number];
 /** Recordings alone (recorded.ts): no sound made by code ever stands in for one, the moment waits a breath for its file or is silent. */
 export const RECORDED_ONLY = [
-  'lamp-light', 'lamp-out', 'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag',
+  'bed', 'drawer', 'papers', 'map', 'gather', 'eat-soft', 'eat-crisp', 'drop', 'bag',
   'hammer', 'hammer-light', 'mallet', 'pick', 'stone-split', 'log-drop', 'tool-break', 'fire-lit', 'douse',
   'wings', 'tug', 'fishout', 'swing', 'blow', 'snap', 'latch', 'cloth', 'stone-wood', 'stone-stone', 'stone-ground',
 ] as const;

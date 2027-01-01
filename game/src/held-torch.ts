@@ -52,14 +52,13 @@ export class HeldLightWeather {
     this.lean = undefined;
   }
 
-  step(ms: number, light: PoolLight, wind: number, rain: number, moving: boolean, sheltered: boolean, motion: boolean): void {
+  step(ms: number, light: Pick<PoolLight, 'x' | 'y'>, wind: number, rain: number, moving: boolean, sheltered: boolean, motion: boolean): void {
     if (ms < this.last) this.reset();
-    const torch = light.kind === 'torch';
-    const { flameLean, stormLean, rainHissFrom, breathHz } = FIRE_ANSWER_LOOK;
+    const { flameLean, stormLean, rainHissFrom } = FIRE_ANSWER_LOOK;
     const fullLean = flameLean + stormLean;
     const gust = fireWindLean(wind) / fullLean;
     const force = Math.abs(gust) < 0.12 ? 0 : Math.abs(gust);
-    const wet = torch ? Math.max(0, Math.min(1, (rain - rainHissFrom) / (1 - rainHissFrom))) : 0;
+    const wet = Math.max(0, Math.min(1, (rain - rainHissFrom) / (1 - rainHissFrom)));
     if (sheltered || !motion || (!wind && !wet)) {
       this.reset();
       if (motion) this.lean = 0;
@@ -72,18 +71,16 @@ export class HeldLightWeather {
     // While moving, spend a weather step on a box the sole has already moved.
     if (ms < this.next || (moving && !moved)) return;
     this.next = ms + (Math.max(force, wet) >= 0.75 ? 250 : 500);
-    const phase = ms * Math.PI * breathHz / 1000;
-    const swing = Math.sin(phase + 0.6 * Math.sin(phase / 3));
-    const aim = force ? Math.round(torch ? 3 * gust : 2 * gust * swing) : 0;
+    const aim = force ? Math.round(3 * gust) : 0;
     this.offset = toward(this.offset, aim, 1);
-    this.loss = toward(this.loss, Math.min(9, Math.round((torch ? 5 : 2) * force + 6 * wet)), 1);
-    this.lean = torch ? this.offset * fullLean / 3 : 0;
+    this.loss = toward(this.loss, Math.min(9, Math.round(5 * force + 6 * wet)), 1);
+    this.lean = this.offset * fullLean / 3;
   }
 
   apply(light: PoolLight, art: number): void {
     if (this.offset) light.x += this.offset / art;
     if (this.loss) light.weatherGain = (50 - this.loss) / 50;
-    if (this.loss && light.kind === 'torch') light.weatherReach = Math.ceil(this.loss / 5);
+    if (this.loss) light.weatherReach = Math.ceil(this.loss / 5);
   }
 }
 

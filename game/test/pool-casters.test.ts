@@ -665,7 +665,7 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     for (let ms = 0; ms <= 15_000; ms += 50) {
       levels.add(lightNow(row, flameLevel(row, ms, 3)).radius);
       // the inputs a frame hands over: the lights' places, burn stage and the hour; the flame's level is not one of them
-      keys.add(steadyLights([fire, { kind: 'lantern', x: 420, y: 310, held: true }], base, 1, 'g').key);
+      keys.add(steadyLights([fire, { kind: 'torch', x: 420, y: 310, held: true }], base, 1, 'g').key);
     }
     expect(levels.size).toBeGreaterThan(1);
     expect(keys.size).toBe(1);
@@ -679,9 +679,9 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     expect(k([{ ...fire, x: 401 }])).not.toBe(at);
     expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
     // the night's depth moves the lights she holds; a fire keeps its own hours (its share: world.ts fireLights, light.ts lightDepth)
-    const lantern = { kind: 'lantern' as const, x: 420, y: 310, held: true };
-    expect(k([lantern], 0.5)).not.toBe(k([lantern]));
-    expect(k([lantern], 0.9999)).toBe(k([lantern]));
+    const torch = { kind: 'torch' as const, x: 420, y: 310, held: true };
+    expect(k([torch], 0.5)).not.toBe(k([torch]));
+    expect(k([torch], 0.9999)).toBe(k([torch]));
     const lit = { ...fire, share: 1 };
     expect(k([lit], 0.5)).toBe(k([lit]));
     expect(k([lit], 0)).toBe(k([lit]));
@@ -715,20 +715,20 @@ describe('a steady piece is keyed by the lights that can reach it (#1204, F: the
   test('a torch within its reach moves the key at each art pixel, and one that comes into reach changes it', () => {
     const r = PAINTED_LIGHTS.torch ? lightNow(PAINTED_LIGHTS.torch, 0).radius : 0;
     expect(keyOf(130)).not.toBe(keyOf(131));
-    expect(keyOf(110 + Math.floor(r) + 30 + 2 * CASTER_LIGHT.heldAhead)).toBe(keyOf(900));
+    expect(keyOf(110 + Math.floor(r) + 30 + 2 * 9)).toBe(keyOf(900));
     expect(keyOf(110 + Math.floor(r) - 40)).not.toBe(keyOf(900));
   });
   test('a held light is read from its pool\'s place: `ahead` turns the shade, it does not move the level, so a piece past R is out of its key (parity below)', () => {
     const at = (held: boolean) => {
-      const L = { kind: 'lantern', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : { high: 20 }) } as unknown as CasterLight;
+      const L = { kind: 'torch', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: 9 } } : { high: 20 }) } as unknown as CasterLight;
       // a piece lying 117 + ahead art px down the ground: past R + 1 for a held light, within R + 16 + 1 for a lamp (its own light on a post)
-      const y0 = (117 + CASTER_LIGHT.heldAhead) * SQUASH;
+      const y0 = (117 + 9) * SQUASH;
       return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
     };
     expect(at(true)).toBe('|g');
     expect(at(false)).toBe('|g');
     const near = (held: boolean) => {
-      const L = { kind: 'lantern', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : { high: 20 }) } as unknown as CasterLight;
+      const L = { kind: 'torch', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: 9 } } : { high: 20 }) } as unknown as CasterLight;
       const y0 = 108 * SQUASH;
       return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
     };
@@ -742,7 +742,7 @@ describe('a steady piece is keyed by the lights that can reach it (#1204, F: the
   });
 });
 
-describe('a light the key of a piece leaves out changes no texel of its fill (#1204, the held lantern at the edge)', () => {
+describe('a light the key of a piece leaves out changes no texel of its fill (#1204, the held torch at the edge)', () => {
   const W = 96;
   const H = 48;
   const dome = (mx: number, my: number): [number, number, number] => {
@@ -758,7 +758,7 @@ describe('a light the key of a piece leaves out changes no texel of its fill (#1
   const fill = (r: ReturnType<typeof rasterCaster>, lights: CasterLight[]) => lightBody(r, readyLights(r, lights)).share;
   const bounds = (r: ReturnType<typeof rasterCaster>) => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, foot: r.foot });
   for (const lying of [false, true]) {
-    test(`${lying ? 'a lying' : 'a standing'} body: a held lantern the key leaves out gives the texels of the fill without it, at every place round the edge`, () => {
+    test(`${lying ? 'a lying' : 'a standing'} body: a held torch the key leaves out gives the texels of the fill without it, at every place round the edge`, () => {
       const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
       if (lying) (r as { lying: boolean }).lying = true;
       const fire = light(150, 250);
@@ -766,9 +766,9 @@ describe('a light the key of a piece leaves out changes no texel of its fill (#1
       let kept = 0;
       for (let dist = 0; dist <= R + 40; dist += 3) {
         for (const ang of [0, 0.7, 1.6, 2.4, 3.1, 4, 5]) {
-          const lantern = light(Math.round(r.cx + Math.cos(ang) * dist), Math.round(r.foot + Math.sin(ang) * dist), { held: true, hand: { high: CASTER_LIGHT.heldHigh, ahead: CASTER_LIGHT.heldAhead } });
-          const key = steadyKeyFor({ all: [fire, lantern], parts: ['F', 'L'], tail: 'g' }, bounds(r), lying);
-          const withIt = fill(r, [fire, lantern]);
+          const torch = light(Math.round(r.cx + Math.cos(ang) * dist), Math.round(r.foot + Math.sin(ang) * dist), { held: true, hand: { high: 22, ahead: 9 } });
+          const key = steadyKeyFor({ all: [fire, torch], parts: ['F', 'L'], tail: 'g' }, bounds(r), lying);
+          const withIt = fill(r, [fire, torch]);
           const without = fill(r, [fire]);
           if (!key.split('|')[0]!.split(';').includes('L')) {
             left++;
@@ -832,7 +832,7 @@ describe('a light whose pool reaches no pixel of a body is not read for its fill
       const n = 2 + Math.floor(rnd() * 8);
       for (let i = 0; i < n; i++) {
         const held = rnd() < 0.3;
-        list.push({ x: Math.round(rnd() * 600 - 200), y: Math.round(rnd() * 500 - 150), R: R * (0.7 + rnd() * 0.6), held, ...(held ? { hand: { high: CASTER_LIGHT.heldHigh, ahead: CASTER_LIGHT.heldAhead } } : {}), ...(rnd() < 0.4 ? { high: 10 + Math.round(rnd() * 30) } : {}) });
+        list.push({ x: Math.round(rnd() * 600 - 200), y: Math.round(rnd() * 500 - 150), R: R * (0.7 + rnd() * 0.6), held, ...(held ? { hand: { high: 22, ahead: 9 } } : {}), ...(rnd() < 0.4 ? { high: 10 + Math.round(rnd() * 30) } : {}) });
       }
       // a lamp on its post: the body's own light, always read
       if (rnd() < 0.3) list.push({ x: Math.round(r.cx + rnd() * 10 - 5), y: Math.round(r.foot + rnd() * 10 - 5), R, held: false, high: 20 });

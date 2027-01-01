@@ -214,7 +214,7 @@ async function main(): Promise<number> {
       const a = await page.screenshot(path);
       const fig = await figureNow();
       const box = await page.eval<[number, number, number, number]>(BOUNDS);
-      // her own pixels: the same frame once more with her sprite filled magenta (tint mode FILL; the world clears her tint every frame in placeLantern, so clearTint is held off for the probe's frames); only her visible pixels turn magenta, and nothing else in the frame changes (hiding her drops her cover and see-through masks, so a still without her counts the fade as her)
+      // her own pixels: the same frame once more with her sprite filled magenta (tint mode FILL; the world clears her tint every frame in placeNightPools, so clearTint is held off for the probe's frames); only her visible pixels turn magenta, and nothing else in the frame changes (hiding her drops her cover and see-through masks, so a still without her counts the fade as her)
       await page.eval('(() => { const p = window.__game.world.player; window.__tint0 = [p.tintTopLeft, p.tintMode]; p.clearTint0 = p.clearTint; p.clearTint = function () { return this; }; p.setTint(0xff00ff).setTintMode(1); return 1; })()');
       await sleep(250);
       const m = await page.screenshot(join(outDir, 'probe.png'));
