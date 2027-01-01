@@ -1,5 +1,8 @@
 import type { SmokePuff } from '../src/fire-smoke';
-import { NOISE_SIZE, SMOKE_REACH, smokeTexels } from '../src/fire-smoke-shader';
+import {
+  NOISE_SIZE, SMOKE_DIRECT_REACH, SMOKE_RADIUS, SMOKE_REACH, SMOKE_SCALE, extendSmokeBounds, projectSmokePuff,
+  smokeFragments, smokeRectangle, smokeTexels,
+} from '../src/fire-smoke-shader';
 
 const pixels = smokeTexels();
 const smooth = (x: number) => {
@@ -17,30 +20,119 @@ function noise(u: number, v: number): number {
     mix(pixels[b + left]!, pixels[b + right]!, x - ix), y - iy) / 255;
 }
 
-function puffNoise(p: SmokePuff, x: number, y: number, cos: number, sin: number): number {
-  return noise(p.noise + x * cos - y * sin, p.noise * 1.7 + x * sin + y * cos);
-}
-
-function density(p: SmokePuff, x: number, y: number, n: number, erode: boolean): number {
-  const d = Math.hypot(x, y);
-  if (d >= 1) return 0;
-  if (!erode) return smooth((1 - d) / 0.8);
-  const age = p.progress;
-  const torn = d + (0.5 - n) * mix(0.45, 1.45, age);
-  const grain = n + 0.32 * (0.59 - d);
-  const threshold = mix(0.0, 0.66, age);
-  return smooth((grain - threshold) / (mix(0.50, 0.78, age) - threshold))
-    * smooth((0.96 - d) / 0.70) * smooth((0.89 - torn) / 0.49)
-    * mix(1, 0.36, smooth((age - 0.22) / 0.68));
-}
-
 const X0 = -130, Y0 = -170, WIDTH = 260, HEIGHT = 200;
+const TONES = [[70, 64, 84], [122, 113, 126], [176, 167, 165], [226, 216, 200]] as const;
+const WARM = [232, 142, 72], DARK = [-8, -5, 5], WET = [13, 17, 18];
 
-/** CPU reference for SMOKE_FS. Premultiplied RGB in 0–255 units, in the smoke batch's blend order. */
-export function smokePicture(puffs: readonly SmokePuff[], darkness: number, pigment: number) {
-  const rgb = new Float32Array(WIDTH * HEIGHT * 3);
-  const cover = puffPicture(puffs, true, rgb, darkness, pigment);
-  return { cover, rgb, width: WIDTH, height: HEIGHT, x: X0, y: Y0 };
+function weight(p: SmokePuff, dx: number, dy: number, cos: number, sin: number, erode: boolean) {
+  const n = erode ? noise(p.noise + dx * cos - dy * sin, p.noise * 1.7 + dx * sin + dy * cos) : 0.5;
+  const torn = Math.hypot(dx, dy) + 0.5 - n;
+  return Math.max(0, 1 - torn * torn);
+}
+
+type PictureView = { x: number; y: number; width: number; height: number; pixelSize: number; fieldStep?: number };
+const defaultView = { x: X0, y: Y0, width: WIDTH, height: HEIGHT, pixelSize: 1 };
+
+/** Premultiplied RGB (0–255) and alpha from the two smoke shaders, with world units at three screen pixels. */
+export function smokePicture(puffs: readonly SmokePuff[], darkness: number, pigment: number,
+  view: PictureView = defaultView, opacity = 1, tierWeight = 1, erode = true) {
+  const { x, y, width, height, pixelSize } = view;
+  const fieldStep = view.fieldStep ?? 1;
+  const fw = Math.ceil(width * pixelSize / fieldStep), fh = Math.ceil(height * pixelSize / fieldStep);
+  const density = new Float32Array(fw * fh), ages = new Float32Array(fw * fh);
+  const warmth = new Float32Array(fw * fh), wet = new Float32Array(fw * fh);
+  let left = fw, right = 0, top = fh, bottom = 0;
+  for (const p of puffs) {
+    if (!p.cover) continue;
+    const cos = Math.cos(p.angle) * 20 * 0.38 / NOISE_SIZE;
+    const sin = Math.sin(p.angle) * 20 * 0.38 / NOISE_SIZE;
+    const xa = Math.max(0, Math.ceil((p.x - p.rx * SMOKE_REACH - x) / fieldStep - 0.5));
+    const xb = Math.min(fw, Math.ceil((p.x + p.rx * SMOKE_REACH - x) / fieldStep - 0.5));
+    const ya = Math.max(0, Math.ceil((p.y - p.ry * SMOKE_REACH - y) / fieldStep - 0.5));
+    const yb = Math.min(fh, Math.ceil((p.y + p.ry * SMOKE_REACH - y) / fieldStep - 0.5));
+    left = Math.min(left, xa);
+    right = Math.max(right, xb);
+    top = Math.min(top, ya);
+    bottom = Math.max(bottom, yb);
+    const age = p.progress;
+    const life = smooth((age + 0.02) / 0.08) * (1 - smooth((age - 0.35) / 0.65)) * p.cover * tierWeight;
+    for (let j = ya; j < yb; j++) {
+      const dy = ((j + 0.5) * fieldStep + y - p.y) / (p.ry * SMOKE_RADIUS);
+      for (let i = xa; i < xb; i++) {
+        const dx = ((i + 0.5) * fieldStep + x - p.x) / (p.rx * SMOKE_RADIUS);
+        const w = life * weight(p, dx, dy, cos, sin, erode);
+        const k = j * fw + i;
+        density[k]! += w;
+        ages[k]! += w * age;
+        warmth[k]! += w * p.warmth;
+        wet[k]! += w * p.wet;
+      }
+    }
+  }
+  function sample(array: Float32Array, sx: number, sy: number): number {
+    sx = Math.min(fw - 1, Math.max(0, sx));
+    sy = Math.min(fh - 1, Math.max(0, sy));
+    const i = Math.floor(sx), j = Math.floor(sy), k = j * fw + i;
+    const u = i + 1 < fw ? 1 : 0, v = j + 1 < fh ? fw : 0;
+    return mix(mix(array[k]!, array[k + u]!, sx - i), mix(array[k + v]!, array[k + v + u]!, sx - i), sy - j);
+  }
+  const cover = new Float32Array(width * height), rgb = new Float32Array(width * height * 3);
+  const relief = 8 / (3 * fieldStep);
+  const ratio = fieldStep / pixelSize;
+  for (let j = Math.max(0, Math.floor((top - 1) * ratio)); j < Math.min(height, Math.ceil((bottom + 1) * ratio)); j++) {
+    for (let i = Math.max(0, Math.floor((left - 1) * ratio)); i < Math.min(width, Math.ceil((right + 1) * ratio)); i++) {
+      const sx = (i + 0.5) / ratio - 0.5, sy = (j + 0.5) / ratio - 0.5;
+      const f = sample(density, sx, sy);
+      if (!f) continue;
+      const age = sample(ages, sx, sy) / f;
+      const alpha = opacity * smooth((Math.sqrt(f) - (0.62 + 0.42 * age)) / (0.10 + 0.25 * age))
+        * mix(0.70, 0.20, smooth((age - 0.15) / 0.60));
+      if (!alpha) continue;
+      const gx = relief * (Math.sqrt(sample(density, sx + 1, sy)) - Math.sqrt(sample(density, sx - 1, sy)));
+      const gy = relief * (Math.sqrt(sample(density, sx, sy + 1)) - Math.sqrt(sample(density, sx, sy - 1)));
+      const nz = 1 / Math.hypot(1, gx, gy);
+      const lit = ((gy * 0.75 + gx * 0.40) * 0.62 + 0.50) * nz;
+      const tone = Math.max(0, Math.min(1, lit * 0.9 + 0.18)) * 3;
+      const band = Math.min(2, Math.floor(tone)), blend = smooth((tone - band - 0.30) / 0.40);
+      const warm = Math.min(0.8, Math.max(0, sample(warmth, sx, sy) / f * (0.25 + 0.90 * Math.min(1, Math.max(0, -gy * nz)))));
+      const damp = sample(wet, sx, sy) / f + pigment * 0.35;
+      const k = j * width + i;
+      cover[k] = alpha;
+      for (let c = 0; c < 3; c++) {
+        const gray = mix(TONES[band]![c]!, TONES[band + 1]![c]!, blend);
+        rgb[k * 3 + c] = alpha * (mix(gray, WARM[c]!, warm) + darkness * DARK[c]! + damp * WET[c]!);
+      }
+    }
+  }
+  return { cover, rgb, width, height, x, y };
+}
+
+export function puffPicture(puffs: readonly SmokePuff[], erode = true): Float32Array {
+  return smokePicture(puffs, 0, 0, defaultView, 1, 1, erode).cover;
+}
+
+/** Compare fragment coverage of the submitted quads and the screen-space shaping rectangle. */
+export function smokePixelWork(puffs: readonly SmokePuff[], width: number, height: number, zoom = 3,
+  offsetX = 0, offsetY = 0) {
+  const fieldWidth = Math.ceil(width / SMOKE_SCALE), fieldHeight = Math.ceil(height / SMOKE_SCALE);
+  const matrix = { a: zoom, b: 0, c: 0, d: zoom, getX: (x: number) => x * zoom + offsetX,
+    getY: (_x: number, y: number) => y * zoom + offsetY };
+  const rect = { left: 0, right: 0, top: 0, bottom: 0 };
+  const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  let develop = 0, shaped = 0;
+  for (const p of puffs) {
+    if (!p.cover) continue;
+    projectSmokePuff(rect, p, matrix, SMOKE_DIRECT_REACH);
+    develop += smokeFragments(rect, width, height, SMOKE_SCALE);
+    projectSmokePuff(rect, p, matrix);
+    shaped += smokeFragments(rect, fieldWidth, fieldHeight);
+    extendSmokeBounds(bounds, rect, fieldWidth, fieldHeight);
+  }
+  smokeRectangle(rect, bounds, fieldWidth, fieldHeight);
+  if (rect.right > rect.left && rect.bottom > rect.top) {
+    shaped += smokeFragments(rect, width, height, SMOKE_SCALE);
+  }
+  return { develop, shaped: Math.min(develop, shaped) };
 }
 
 export function plumeProfile(puffs: readonly SmokePuff[], picture: ReturnType<typeof smokePicture>, rootX: number, rootY: number) {
@@ -77,32 +169,6 @@ export function plumeProfile(puffs: readonly SmokePuff[], picture: ReturnType<ty
   return { tone, sections };
 }
 
-export function puffPicture(puffs: readonly SmokePuff[], erode = true, rgb?: Float32Array, darkness = 0, pigment = 0): Float32Array {
-  const out = new Float32Array(WIDTH * HEIGHT);
-  for (const p of puffs) {
-    const cos = Math.cos(p.angle) * 20 / NOISE_SIZE, sin = Math.sin(p.angle) * 20 / NOISE_SIZE;
-    for (let y = Math.max(Y0, Math.ceil(p.y - SMOKE_REACH * p.ry - 0.5)); y < Math.min(Y0 + HEIGHT, Math.ceil(p.y + SMOKE_REACH * p.ry - 0.5)); y++) {
-      for (let x = Math.max(X0, Math.ceil(p.x - SMOKE_REACH * p.rx - 0.5)); x < Math.min(X0 + WIDTH, Math.ceil(p.x + SMOKE_REACH * p.rx - 0.5)); x++) {
-        const dx = (x + 0.5 - p.x) / p.rx, dy = (y + 0.5 - p.y) / p.ry;
-        const n = erode ? puffNoise(p, dx, dy, cos, sin) : 0;
-        const a = p.alpha * p.cover * density(p, dx, dy, n, erode);
-        const i = (y - Y0) * WIDTH + x - X0;
-        out[i] = a + (1 - a) * out[i]!;
-        if (rgb && a > 0) {
-          const wet = p.wet + pigment * 0.35;
-          const grain = (n - 0.5) * 12;
-          const face = dy + 0.28 * dx + (0.5 - n) * 0.58;
-          const day = smooth((0.48 - face) / 1.09), fire = p.warmth * smooth((face + 0.33) / 0.97);
-          rgb[i * 3] = a * (141 - 8 * darkness + mix(-57, 35, day) + 13 * p.warmth + 83 * fire + grain + wet * 13) + (1 - a) * rgb[i * 3]!;
-          rgb[i * 3 + 1] = a * (145 - 5 * darkness + mix(-50, 36, day) + 3 * p.warmth + 32 * fire + grain + wet * 17) + (1 - a) * rgb[i * 3 + 1]!;
-          rgb[i * 3 + 2] = a * (149 + 5 * darkness + mix(-40, 35, day) - 12 * p.warmth - 25 * fire + grain + wet * 18) + (1 - a) * rgb[i * 3 + 2]!;
-        }
-      }
-    }
-  }
-  return out;
-}
-
 export const inkOf = (picture: Float32Array): number => picture.reduce((a, b) => a + b, 0);
 
 export function leeInk(picture: Float32Array, x: number): number {
@@ -125,17 +191,4 @@ export function plumeWidth(picture: Float32Array, rootY: number): { top: number;
     return width / 3;
   };
   return { top, ratio: widthAt(0.75) / Math.max(1, widthAt(0.20)) };
-}
-
-/** A smooth disc has the same relative contrast along the entire sampling ellipse. */
-export function rimCoverage(p: SmokePuff, erode = true): number {
-  const cos = Math.cos(p.angle) * 20 / NOISE_SIZE, sin = Math.sin(p.angle) * 20 / NOISE_SIZE;
-  let peak = 0;
-  const samples: number[] = [];
-  for (let i = 0; i < 32; i++) {
-    const a = i * Math.PI / 16, x = Math.cos(a), y = Math.sin(a);
-    peak = Math.max(peak, density(p, x * 0.28, y * 0.28, puffNoise(p, x * 0.28, y * 0.28, cos, sin), erode));
-    samples.push(density(p, x * 0.68, y * 0.68, puffNoise(p, x * 0.68, y * 0.68, cos, sin), erode));
-  }
-  return peak * p.alpha < 0.012 ? 0 : samples.filter(v => v >= 0.22 * peak).length / samples.length;
 }
