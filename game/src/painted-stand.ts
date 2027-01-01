@@ -154,8 +154,6 @@ export interface CutCrown {
   under: string;
   boxes?: StandPart['box'][];
   fade?: StandPart['box'];
-  /** where the crown lies for the mist, in a picture that holds another tree's wood too: to the px of the other trunk, which `boxes` cut through */
-  mist?: StandPart['box'][];
 }
 
 /** How much further down each row of a `fade` stands than the row over it: at most SAME_FACE, so the crown and its fade are one body of light. */
@@ -164,14 +162,14 @@ const FADE_STEP = 3;
 /**
  * Crowns the painting's cut parted from the tree under them, each with the piece it was cut from: the piece ends on a level row in mid leaf and the next one goes on. Lit from its own last row,
  * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `boxes`
- * (piece px, inclusive): where the crown lies in a picture that holds another tree too. Tree 385 holds the left half of the small tree 340 in its top right corner, 104 art px over its own foot: by a
+ * (piece px, inclusive): where the crown lies in a picture that holds another tree too. Where another trunk stands in the picture (392 over 424), the boxes end at its first px, read from the painting (there the trunk's px are redder than green, the leaves greener): a straight column cut it and one side of the trunk was lit apart. Tree 385 holds the left half of the small tree 340 in its top right corner, 104 art px over its own foot: by a
  * torch the half was dark along an upright line down the small crown's middle. `fade`: the leaves under it, where the light goes over from the one foot to the other row by row (FADE_STEP); ending
  * on one row, it drew a level line there.
  * The night's light, and the mist's height (partedCrown, mist-heights.ts groundLines): how they sway and whom they cover stays as drawn.
  * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
 export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
-  a31e8ce5b926: { under: '9d08d6b4f419', boxes: [[0, 0, 68, 61]], mist: [[0, 0, 54, 61], [55, 26, 59, 61], [60, 37, 68, 61]] },
+  a31e8ce5b926: { under: '9d08d6b4f419', boxes: [[0, 0, 59, 28], [0, 29, 57, 30], [0, 31, 59, 34], [0, 35, 68, 61]] },
   ecf026458109: { under: 'e4e2bb74bb36' },
   ebb4d5f89638: { under: 'e4d645d38815' },
   c117f81e669f: { under: '9829937b6fe5' },
@@ -182,12 +180,12 @@ export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
 };
 
 /**
- * A cut crown as the mist reads it: the picture it was cut from and, where its own picture holds another tree too, where the crown lies in it (`mist`). A crown with no such reading that is only
- * a part of a picture is none: that picture keeps the ground of the tree it mostly holds.
+ * A cut crown as the mist reads it: the picture it was cut from and, where its own picture holds another tree too, where the crown lies in it. A crown with a `fade` is a corner of another tree's
+ * picture: none, that picture keeps the ground of the tree it mostly holds.
  */
-export function partedCrown(id: string | undefined): { under: string; boxes?: CutCrown['mist'] } | undefined {
+export function partedCrown(id: string | undefined): { under: string; boxes?: CutCrown['boxes'] } | undefined {
   const cut = id === undefined ? undefined : CUT_CROWNS[id];
-  return cut && (!cut.boxes || cut.mist) ? { under: cut.under, boxes: cut.mist } : undefined;
+  return cut && !cut.fade ? { under: cut.under, boxes: cut.boxes } : undefined;
 }
 
 /** The night light's reading of a cut crown `o` (land px): its whole picture, or the `boxes` the crown lies in, on the foot row of the piece `under` it, and its `fade` a step further down each row. */
