@@ -234,6 +234,24 @@ describe('the opening handover (NEXT 18 d)', () => {
     expectFresh(takeOpening(bundle, { ...upload, state: tampered }, SECRET_SEED, NOW), /does not land on the phone's state/);
   });
 
+  test('a forged opening that leaves the growth stamp out gets no faster tree: the server stamps it, and the account starts fresh', async () => {
+    const { upload } = await captured();
+    const log: OpeningUpload['log'] = upload.log.map(({ a, tick }) => {
+      if (a.t !== 'gather') return { a, tick };
+      const { grow: _, ...unstamped } = a;
+      return { a: unstamped, tick };
+    });
+    expect(log).not.toEqual(upload.log);
+    // the state a forger computes: the kernel reads an unstamped gather of a log as the old rule, where the tree is back sooner
+    let state = newState(bundle, PHONE_SEED);
+    for (const { a, tick } of log) {
+      const result = step(bundle, state, a, tick, { replay: true });
+      if (!result.ok) throw new Error(result.error);
+      state = result.state;
+    }
+    expectFresh(takeOpening(bundle, { ...upload, log, state: serialize(state) }, SECRET_SEED, NOW), /does not land on the phone's state/);
+  });
+
   test('a walk faster than the movement time allows is refused, though the phone accepted it', async () => {
     const { upload } = await captured();
     // two tiles the phone itself walked stand side by side, and the log walks between them every 5 ms: the

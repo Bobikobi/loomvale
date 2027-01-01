@@ -21,7 +21,7 @@
  * account's name: the one step that named the character is written into the row with that name, so the row
  * still replays to the stored state and the proof needs no rule of its own for it. Only `takeOpening` does it.
  */
-import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, recordAction, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, paceOf, spendWalk, type PlayerRecord } from './api';
 import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
@@ -148,11 +148,12 @@ function jumpedFree(upload: OpeningUpload): boolean {
  * Play an opening log again under the server's rules, from the phone's seed: the first refusal is the
  * answer, and the whole log stands or falls with it.
  */
-export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; sky?: number } | string {
+export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; log: OpeningUpload['log']; sky?: number } | string {
   const sky = skyOfCopy(bundle, upload);
   const oldHop = jumpedFree(upload) ? jumpRule(bundle) : undefined;
   let state: State = { ...newState(bundle, upload.seed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
+  const log: OpeningUpload['log'] = [];
   let movementAt = 0;
   let creditMs = 0;
   // the unpaired step a diagonal pair may close, so a replay charges what the wire charges (the octile walk, G56)
@@ -169,16 +170,19 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
       if (!walk) return `step ${index} walks further than the time allows`;
       ({ at: movementAt, creditMs, leg } = walk);
     }
-    const result = step(bundle, state, a, tick, { validateTravel: true, replay: true });
+    // the server stamps the growth rule itself, as on the wire: a phone cannot leave it out and have a tree back sooner
+    const action = recordAction(bundle, a);
+    const result = step(bundle, state, action, tick, { validateTravel: true, replay: true });
     if (!result.ok) return `step ${index} does not play: ${result.error}`;
     if (a.t === 'start') {
       // the credit starts with the character, as `createPlayerRecord` starts it for an account
       ({ movementAt, movementCreditMs: creditMs } = createPlayerRecord(bundle, result.state, 0));
     }
-    gold.push(...goldRowsOf(bundle, [{ action: a, tick, events: result.events }]));
+    gold.push(...goldRowsOf(bundle, [{ action, tick, events: result.events }]));
+    log.push({ a: action, tick });
     state = result.state;
   }
-  return { state, gold, ...(sky === undefined ? {} : { sky }) };
+  return { state, gold, log, ...(sky === undefined ? {} : { sky }) };
 }
 
 /**
@@ -223,13 +227,13 @@ export function openingReason(handover: Handover): string {
  * `start`, or the `carve` of a start that left it empty: the kernel lets no log name a character twice). A name decides nothing in the kernel,
  * so every other step, draw and grant is what the phone played, and the row replays to this state. The name played under is kept nowhere.
  */
-function underName(played: { state: State; gold: LedgerRow[] }, log: OpeningUpload['log'], name: string): { state: State; gold: LedgerRow[]; log: OpeningUpload['log'] } {
+function underName(played: { state: State; gold: LedgerRow[]; log: OpeningUpload['log'] }, name: string): { state: State; gold: LedgerRow[]; log: OpeningUpload['log'] } {
   const rename = (a: Action): Action => ((a.t === 'start' || a.t === 'carve') && (a.name ?? '').trim() !== '' ? { ...a, name } : a);
   return {
     state: { ...played.state, player: { ...played.state.player, name } },
     // a gold row carries the step that paid it, and the start pays the starting gold
     gold: played.gold.map((row) => ({ ...row, action: rename(row.action as Action) })),
-    log: log.map((entry) => ({ ...entry, a: rename(entry.a) })),
+    log: played.log.map((entry) => ({ ...entry, a: rename(entry.a) })),
   };
 }
 
@@ -255,7 +259,7 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
   const worth = worthMg(bundle, played.state);
   if (worth > caps.payMg) return fresh(`the opening carries ${worth} mg, past the cap of ${caps.payMg}`);
   const carved = played.state.player.name;
-  const named = accountName !== undefined && carved !== '' && carved !== accountName ? underName(played, upload.log, accountName) : { ...played, log: upload.log };
+  const named = accountName !== undefined && carved !== '' && carved !== accountName ? underName(played, accountName) : played;
   // the phone's key is the phone's: from here on every draw is under the server's, which no reply carries
   const state = underSeed(bundle, named.state, secretSeed);
   return {
