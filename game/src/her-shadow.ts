@@ -91,8 +91,9 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
   const thick = Math.max(1, Math.min(HER_SHADOW.depth, Math.round(wide)));
   const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number; own: boolean }[] = [];
   for (const [k, l] of lights.entries()) {
+    // the torch she holds casts her own shadow (the owner, 14.12)
     const own = height === undefined && l.held === true;
-    if (l.radius <= 0) continue;
+    if (l.radius <= 0 || (own && l.kind !== 'torch')) continue;
     // hers from the torch is turned from her sole as the light was laid, so it turns with the hand and never with the sprite's anchor
     const [fx, fy] = own && l.hand ? l.hand.sole : [x, y];
     const dx = fx - l.x;

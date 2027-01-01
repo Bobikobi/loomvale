@@ -12,8 +12,9 @@ import { Session } from '../src/session';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
 vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : k === 'BlendModes' ? { ADD: 1, NORMAL: 0 } : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+  const BlendModes = { ADD: 1, NORMAL: 0 };
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : k === 'BlendModes' ? BlendModes : any), apply: () => any });
+  return new Proxy({ default: any, BlendModes } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 vi.mock('../src/painted-pool', async (real) => ({
   ...(await real<object>()),

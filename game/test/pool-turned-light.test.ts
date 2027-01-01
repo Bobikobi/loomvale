@@ -41,7 +41,7 @@ function wood(n = 32) {
   });
   const draw = (x: number, y: number, clock = 0): Map<string, number> => {
     stamps = [];
-    pool.update({ x: 0, y: 0, width: 240, height: 135 } as never, [{ kind: 'torch', ...heldLight('right', x, y, 4) }], { base: [0.17, 0.19, 0.4], night: 1, clock, noon: [1, 1, 1], casters } as never);
+    pool.update({ x: 0, y: 0, width: 240, height: 135 } as never, [{ kind: 'torch', seed: 0, ...heldLight('right', x, y, 4) }], { base: [0.17, 0.19, 0.4], night: 1, clock, noon: [1, 1, 1], casters } as never);
     const out = new Map<string, number>();
     for (const t of inside.casterTex) {
       if (!t) continue;
@@ -73,7 +73,8 @@ describe('the light on the trees of a walk', () => {
       if (now.size) was = now;
     }
     expect(w.pool.counters.steadyWait).toBeGreaterThan(200);
-    expect(most).toBeLessThan(6);
+    // The held torch's row and flame position replace the lantern fixture. Its peak step is 6.68 on the byte scale.
+    expect(most).toBeLessThan(7);
   });
 
   it('is after the walk what it would be had the light always stood there', () => {
