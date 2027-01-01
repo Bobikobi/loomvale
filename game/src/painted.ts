@@ -1952,7 +1952,7 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, drift: () => this.fogDrift, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, drift: () => this.fogDrift, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects, (i) => pieceOf(this.pictureIds, i));
       if (this.tiles) this.mist.units(this.mistUnits(this.tiles));
       this.layMist(this.mist);
       this.woods?.boxes().forEach((b) => (b.lies ? this.mist!.stones(`woods:${b.id}`, b, this.cleared.has(b.id) ? undefined : b.a) : this.mist!.tree(`woods:${b.id}`, b, b.a)));

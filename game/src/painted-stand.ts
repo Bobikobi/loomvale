@@ -165,7 +165,7 @@ const FADE_STEP = 3;
  * (piece px, inclusive): where the crown lies in a picture that holds another tree too. Tree 385 holds the left half of the small tree 340 in its top right corner, 104 art px over its own foot: by a
  * torch the half was dark along an upright line down the small crown's middle. `fade`: the leaves under it, where the light goes over from the one foot to the other row by row (FADE_STEP); ending
  * on one row, it drew a level line there.
- * The night's light only: how they sway and whom they cover stays as drawn.
+ * The night's light, and the mist's height (partedCrown, mist-heights.ts groundLines): how they sway and whom they cover stays as drawn.
  * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
 export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
@@ -178,6 +178,17 @@ export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
   '111af98acc4f': { under: 'b4e84ab37e17' },
   ea3be4bff697: { under: '6fb7f0480a9d', boxes: [[118, 0, 154, 29], [123, 30, 154, 39]], fade: [118, 40, 154, 67] },
 };
+
+/**
+ * A cut crown as the mist reads it: the picture it was cut from and, where its own picture goes on with another tree, the crown's last column. A crown that is only a corner of another tree's
+ * picture (its boxes do not run down the left side) is none: that picture keeps the ground of the tree it mostly holds.
+ */
+export function partedCrown(id: string | undefined, h: number): { under: string; x1?: number } | undefined {
+  const cut = id === undefined ? undefined : CUT_CROWNS[id];
+  if (!cut?.boxes) return cut && { under: cut.under };
+  const [box, ...more] = cut.boxes;
+  return box && more.length === 0 && box[0] === 0 && box[1] === 0 && box[3] === h - 1 ? { under: cut.under, x1: box[2] } : undefined;
+}
 
 /** The night light's reading of a cut crown `o` (land px): its whole picture, or the `boxes` the crown lies in, on the foot row of the piece `under` it, and its `fade` a step further down each row. */
 export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: number }, { boxes, fade }: Omit<CutCrown, 'under'> = {}): PieceStand {
