@@ -216,6 +216,11 @@ export function isAction(value: unknown): value is Action {
         && isTile(value.at);
     case 'kindle':
       return hasOnlyKeys(value, ['t', 'fire', 'at']) && isTile(value.fire) && isTile(value.at);
+    case 'lay':
+      return hasOnlyKeys(value, ['t', 'item', 'tile', 'at']) && typeof value.item === 'string' && isTile(value.tile) && isTile(value.at);
+    case 'unlay':
+    case 'light':
+      return hasOnlyKeys(value, ['t', 'at']) && isTile(value.at);
     case 'buy':
     case 'sell':
       return hasOnlyKeys(value, ['t', 'npc', 'item', 'qty', 'at'])

@@ -40,9 +40,9 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere: in the valley of today, all but the figs of the glade', () => {
+  test('a node with no list wears its sprite everywhere: in the valley of today, all but the oaks and the figs of the glade', () => {
     for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource' && !base.resources[i.source]!.sprite_more) expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
-    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(['ceosisrael/glade-figs']);
+    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(expect.arrayContaining(['ceosisrael/glade-figs', OAK]));
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
   });
 
@@ -90,14 +90,14 @@ describe('the pick', () => {
 
   test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([52, 22, 11, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([51, 22, 10, 6, 2]);
   });
 });
 
 describe('a gathered node keeps the shape it wore', () => {
-  const STUMP = 'core/base-kit:props/stump';
+  const STUMP = 'core/base-kit:props/oak_stump';
   const EMPTY = ['core/base-kit:props/fence', STUMP, 'core/base-kit:props/well'];
-  const oak = b.resources[OAK]!;
+  const oak = { ...b.resources[OAK]!, sprite_empty_more: undefined };
   const full = { ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_empty_more: EMPTY } } };
   const own = full.resources[OAK]!;
 
@@ -195,12 +195,12 @@ describe('a further drawing is known by its family', () => {
   });
 });
 
-test('a felled node goes through the same stump and young stages, whatever it wears', () => {
+test('a felled node goes through its own stump and the young stages all share', () => {
   const r = b.resources[OAK]!;
   for (const standing of drawingsOf(r)) {
     expect(nodeLook(r, 0, standing)).toEqual({ sprite: standing, alpha: 1, flat: false });
     const stages = [1, 0.5, 0.1].map((share) => nodeLook(r, Math.round(r.respawn_ms * share), standing).sprite);
-    expect(stages).toEqual([r.sprite_empty, ...r.growth!]);
+    expect(stages).toEqual([emptyOf(r, standing), ...r.growth!]);
   }
   // a node with no bare picture fades in the drawing it wears
   const stones = b.resources['core/river-stones']!;

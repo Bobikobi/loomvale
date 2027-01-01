@@ -49,6 +49,8 @@ const BIRDS = (Object.keys(BIRD_ROW) as Bird[]).filter((bird) => VOICES[bird]);
 const birdsOf = (area: Area | undefined): Bird[] => BIRDS.filter((bird) => livesIn(BIRD_ROW[bird], area));
 /** How a call under way is heard now, from where she stands. */
 type Hears = (frame: NatureFrame) => { level: number; pan: number; highs?: number };
+/** Where that bird sits from the bed, tiles. */
+const ROOF = { dx: 1.5, tiles: 2.5 } as const;
 const FADE = 0.05;
 /** The first frog after a silence calls within this many seconds, not after a whole wait. */
 const FIRST_FROG_S = 2;
@@ -56,14 +58,15 @@ const FRAME_GAP_MS = 1_000;
 
 export class NaturePlayer {
   private readonly outdoors: GainNode;
+  private readonly birdVoice: GainNode;
   /** the frogs, which a wolf near silences */
   private readonly nightVoices: GainNode;
   /** the owl, which a wolf silences too */
   private readonly owlVoice: GainNode;
-  /** the frogs, which a step beside the water silences too */
+  /** the frogs, which a step beside the water or a splash silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
-  private hushed = { frogs: false, crickets: false, owl: false, wolf: false };
+  private hushed = { frogs: false, crickets: false, owl: false, wolf: false, birds: false };
   /** the way the rain takes into the mix, and into a house: it gives way under a near blow (thunder.ts) */
   readonly rainWay: GainNode;
   private readonly thunder: GainNode;
@@ -101,6 +104,8 @@ export class NaturePlayer {
     this.thunderWalls.type = 'lowpass';
     this.thunderWalls.frequency.value = context.sampleRate / 2;
     this.thunder.connect(this.thunderWalls).connect(destination);
+    this.birdVoice = context.createGain();
+    this.birdVoice.connect(this.outdoors);
     this.rainWay = context.createGain();
     this.rainWay.connect(way('rain'));
     this.thunderTakes = new ThunderSound(context, this.thunder, undefined, undefined, this.rainWay.gain);
@@ -131,6 +136,10 @@ export class NaturePlayer {
     this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind);
   }
 
+  splash(spot: Spot, tick: number): void {
+    if (this.previous) this.hush.splash(spot, tick);
+  }
+
   /** Whether a wolf near holds the night silent. */
   get wolfNear(): boolean {
     return this.hushed.wolf;
@@ -139,6 +148,11 @@ export class NaturePlayer {
   /** Whether the crickets are silent: the night bed's follow it. */
   get cricketsRest(): boolean {
     return this.hushed.crickets;
+  }
+
+  /** The storm cue shared with the calls of drawn birds. */
+  get songbirdsRest(): boolean {
+    return this.hushed.birds;
   }
 
   private setHush(next: NaturePlayer['hushed']): void {
@@ -162,7 +176,7 @@ export class NaturePlayer {
     this.active = false;
     this.previous = undefined;
     this.hush.reset();
-    this.setHush({ frogs: false, crickets: false, owl: false, wolf: false });
+    this.setHush({ frogs: false, crickets: false, owl: false, wolf: false, birds: false });
     this.clearSchedule();
     this.glide(this.outdoors.gain, 0);
     this.loop('insects', 0, 0);
@@ -175,17 +189,25 @@ export class NaturePlayer {
     this.frogs.reset();
   }
 
+  private birdsRest = false;
+
   private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number): void {
     const { trees, at, seed, tick } = frame;
     const bird = birdSchedule(frame.minute, frame.sunrise, rain);
-    if (bird.level <= 0 || !BIRDS.length) this.birds.reset();
+    const hush = this.songbirdsRest;
+    if (hush !== this.birdsRest) {
+      this.birdsRest = hush;
+      this.hushVoice(this.birdVoice, hush);
+    }
+    if (hush || bird.level <= 0 || !BIRDS.length) this.birds.reset();
     else {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
       for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
         const own = birdsOf(tree.area);
         const voice = own[Math.floor(kind * own.length)]!;
-        this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.outdoors);
+        this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.birdVoice);
+        if ((frame.recovery ?? 0) >= 0.1) break;
       }
     }
 
@@ -244,8 +266,8 @@ export class NaturePlayer {
   }
 
   /** The walls between the thunder and the player, and the strike that flashes in this frame. A cellar hears only a near one, as a low roll. */
-  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean, cellar = false): void {
-    if (strike && strike.distanceMetres <= BLOW_NEAR.gone && this.previous) this.hush.blow(this.previous.tick + strike.leadMs + thunderDelayMs(strike.distanceMetres));
+  updateThunder(strike: ThunderStrike | undefined, sheltered: boolean, cellar = false, planned = false): void {
+    if (strike && strike.distanceMetres <= BLOW_NEAR.gone && this.previous) this.hush.blow(planned ? strike.soundAtMs : this.previous.tick + strike.leadMs + thunderDelayMs(strike.distanceMetres));
     // a far strike is not heard under ground, and leaves a roll that still sounds as it is
     const heard = cellar && strike && strike.distanceMetres > CELLAR.metres ? undefined : strike;
     if (heard) this.strikeMetres = heard.distanceMetres;
@@ -259,6 +281,19 @@ export class NaturePlayer {
       this.glide(this.thunderWalls.frequency, cutoff);
     }
     if (heard) this.thunderTakes.strike(heard);
+  }
+
+  sleepRoll(strike: ThunderStrike, destination: AudioNode, signal: AbortSignal): void {
+    void this.thunderTakes.farRoll(strike, destination, signal);
+  }
+
+  /** The bird that wakes a sleeper: a songbird on the roof of the house itself (distance.ts, `inside`), a little before the sun as first birds are. None in a pour or under a front's hush. */
+  morningBird(frame: NatureFrame, rain: number) {
+    const bird = birdSchedule(Math.max(frame.minute, frame.sunrise), frame.sunrise, rain);
+    if (!bird.share || new NightHush().look(frame, rain).birds) return;
+    const how = heardBy(BIRD_ROW.songbird, { owner: 'world', ...ROOF }, true);
+    const player = this.recordings?.voice('songbird');
+    if (how && player) return { player, options: { gain: how.gain * bird.level, pan: how.pan, lowpass: how.lowpass } };
   }
 
   /** The clock jumped: a thunder still on its way does not come. */

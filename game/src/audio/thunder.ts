@@ -137,11 +137,19 @@ export class ThunderSound {
     this.loaded.push({ ...take, buffer: await this.context.decodeAudioData(await answer.arrayBuffer()) });
   }
 
-  /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, with the first faint flicker for the nearest. */
-  strike(strike: ThunderStrike): void {
-    const take = pickTake(strike, this.loaded, this.heard);
+  async farRoll(original: ThunderStrike, destination: AudioNode, signal: AbortSignal): Promise<void> {
+    const strike = { ...original, distanceMetres: STRIKE_DISTANCE[1], leadMs: 0 };
+    const take = pickTake(strike, this.takes);
     if (!take) return;
-    this.heard = [take, ...this.heard].slice(0, REST);
+    if (!this.loaded.some(({ file }) => file === take.file)) await this.load(take).catch(() => undefined);
+    if (!signal.aborted) this.strike(strike, { destination, signal, take });
+  }
+
+  /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, with the first faint flicker for the nearest. */
+  strike(strike: ThunderStrike, cue?: { destination: AudioNode; signal: AbortSignal; take: ThunderTake }): void {
+    const take = cue ? this.loaded.find(({ file }) => file === cue.take.file) : pickTake(strike, this.loaded, this.heard);
+    if (!take) return;
+    if (!cue) this.heard = [take, ...this.heard].slice(0, REST);
     const { level, cutoff, rate, roll, rain } = thunderShape(strike);
     const source = this.context.createBufferSource();
     const air = this.context.createBiquadFilter();
@@ -150,8 +158,9 @@ export class ThunderSound {
     source.buffer = take.buffer;
     source.playbackRate.value = rate;
     air.type = 'lowpass';
-    air.frequency.value = cutoff;
-    gain.gain.value = level * take.gain;
+    const wall = cue && throughWalls(strike.distanceMetres);
+    air.frequency.value = wall ? Math.min(cutoff, wall.cutoff) * 0.8 : cutoff;
+    gain.gain.value = level * take.gain * (wall ? wall.share : 1);
     pan.pan.value = strike.pan;
     const clear = take.clear === undefined ? undefined : this.context.createBiquadFilter();
     if (clear) {
@@ -159,18 +168,22 @@ export class ThunderSound {
       clear.frequency.value = CLEAR_FROM;
       clear.gain.value = take.clear!;
     }
-    (clear ? source.connect(clear) : source).connect(air).connect(gain).connect(pan).connect(this.destination);
+    (clear ? source.connect(clear) : source).connect(air).connect(gain).connect(pan).connect(cue?.destination ?? this.destination);
     source.onended = () => {
       this.waiting.delete(source);
       for (const node of [source, clear, air, gain, pan]) node?.disconnect();
     };
     const crackle = (take.lead ?? 0) / rate;
-    const at = this.context.currentTime + Math.max(0, (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000 - crackle);
+    const at = this.context.currentTime + Math.max(0, (cue ? 0 : (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000) - crackle);
     const fade = at + roll * take.buffer.duration / rate;
     gain.gain.setTargetAtTime(0, fade, ROLL_FADE);
-    this.waiting.set(source, at);
+    if (!cue) this.waiting.set(source, at);
     source.start(at);
     source.stop(fade + ROLL_FADE * 6);
+    if (cue) {
+      cue.signal.addEventListener('abort', () => source.stop(), { once: true });
+      return;
+    }
     const { fall, hold, back } = rainWay(strike.distanceMetres);
     this.rain?.setTargetAtTime(rain, at + crackle, fall);
     this.rain?.setTargetAtTime(1, at + crackle + hold, back);

@@ -4,10 +4,8 @@
  * the answers kept, art px by art px only where they disagree; a body over the point is asked about again whenever it moves.
  */
 import { describe, expect, test, vi } from 'vitest';
-
-/** the frame's rule as the specks read it: 1 drawing px to a canvas px, or the D frame's more (view.ts) */
-const frame = vi.hoisted(() => ({ scale: 1 }));
-vi.mock('../src/view', async (real) => ({ ...(await real<typeof import('../src/view')>()), frameNow: () => frame }));
+import type { Landing } from '../src/rain';
+import type { AirNow } from '../src/painted-air';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -15,10 +13,12 @@ vi.mock('phaser', () => {
 });
 
 const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
-const { GLINT, SPECK_PX } = await import('../src/air-core');
+const { AirFlight, BUTTERFLY, FLY, LEAF, pieceAt, SMOKE } = await import('../src/air-core');
+const { seeded } = await import('../src/flicker');
 
-function fakeImage() {
+function fakeImage(key: string) {
   const img = {
+    key,
     visible: true,
     setTint: () => img,
     setFrame: (f: number) => ((img.frame = f), img),
@@ -43,8 +43,8 @@ function fakeImage() {
 /** a body's sprite as the lookup reads it: 16 x 16 world px, its foot's middle at (x, y) */
 const body = (x: number, y: number) => ({ x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: 70, alpha: 1, active: true, visible: true, flipX: false, texture: { key: 'body' }, frame: { name: 0, data: {} } });
 
-/** the air over a scene with `list` standing in it; no ambient speck is lit by day, so every ask is the test's source's */
-function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
+/** the air over a scene with `list` standing in it; every cover ask by day comes from a source */
+function air(covered: (x: number, y: number, ground: number, known?: boolean) => boolean, list: unknown[] = [], ground?: (x: number, y: number) => Landing | undefined) {
   const images: ReturnType<typeof fakeImage>[] = [];
   const scene = {
     time: { now: 0 },
@@ -52,18 +52,18 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
     children: { list },
     textures: { exists: () => true },
     add: {
-      image: () => {
-        const img = fakeImage();
+      image: (_x: number, _y: number, key: string) => {
+        const img = fakeImage(key);
         images.push(img);
         return img;
       },
     },
   };
-  return { air: new PaintedAir(scene as never, covered), images, scene };
+  return { air: new PaintedAir(scene as never, covered, ground), images, scene };
 }
 
-/** a glint's own look (lit, so it asks), with the flight set by the test */
-const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
+/** a firefly's own look (lit, so it asks), with the flight set by the test */
+const speck = (vx: number) => ({ ...FLY, lift: [0, 0] as const, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
 
 /** `frames` steps of the game at 60 a second (or at `fps`) */
 function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1, fps = 60): void {
@@ -80,7 +80,7 @@ function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof 
   }
 }
 
-/** the source's image, taken after the first frame: the day's motes add theirs behind it later */
+/** the source's most recently created image */
 const speckImage = (a: ReturnType<typeof air>) => a.images.at(-1)!;
 
 describe('what covers a lit speck', () => {
@@ -198,16 +198,24 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(off.length).toBeGreaterThan(0);
   });
 
-  test('a butterfly flies by day only, a leaf at night too', () => {
+  test('a butterfly flies by day only, a leaf by night only when the wind blows hard', () => {
     const day = fly({ meadow: zone(5), grove: zone(0) }, false, 4000);
     const night = fly({ meadow: zone(5), grove: zone(0) }, true, 4000);
     expect(shown(day).length).toBeGreaterThan(0);
     expect(shown(night).length).toBe(0);
-    const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
-    expect(shown(leaves).length).toBeGreaterThan(0);
+    const leaves = (night: boolean, strength: number) => {
+      const a = air(() => false);
+      const wind: AirNow['wind'] = (_x, _y, out) => ((out.strength = strength), out);
+      const zones = { meadow: zone(0), grove: zone(5) };
+      for (let t = 0; t < 8000; t += 50) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones, wind });
+      return a.images.filter((i) => i.key === LEAF.key).length;
+    };
+    expect(leaves(false, 0.4)).toBeGreaterThan(0);
+    expect(leaves(true, 0.4)).toBe(0);
+    expect(leaves(true, 1.8)).toBeGreaterThan(0);
   });
 
-  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
+  test('a butterfly rests in the rain (none is born past half the rain, as fireflies), a leaf falls on', () => {
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
     expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
     expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);
@@ -245,74 +253,93 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   });
 });
 
-describe('pollen and fireflies in the rain', () => {
-  function drift(night: boolean, wet: number, ms: number) {
-    const a = air(() => false);
-    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
-    return a.images;
+describe('fireflies at night', () => {
+  const empty = { count: 0, pick: () => [80, 45] as const };
+  const meadow = {
+    count: 50,
+    pick: (rng: () => number) => [25 + 110 * rng(), 20 + 52 * rng()] as const,
+  };
+  const zones = { meadow, grove: empty };
+
+  function frame(a: ReturnType<typeof air>, time: number, patch?: Partial<AirNow>) {
+    a.air.step({ time, view: a.scene.cameras.main.worldView, night: true, darkness: 1, sources: [], zones, ...patch });
+    return a.images.filter((i) => i.key === FLY.key && i.visible);
   }
 
-  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
-    for (const night of [false, true]) {
-      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
-      expect(drift(night, 0.6, 20_000).length).toBe(0);
-    }
+  test.each(['paving', 'roof', 'bare rock', 'open water', 'strong wind', 'indoors'] as const)('no births over %s', (kind) => {
+    const landing = kind === 'paving' || kind === 'bare rock' ? 'ring' : kind === 'open water' ? 'ripple' : 'drop';
+    const a = air((_x, _y, _g, known) => kind === 'roof' && !!known, [], () => landing);
+    const wind: AirNow['wind'] = (_x, _y, out) => {
+      out.strength = kind === 'strong wind' ? 1.2 : 0;
+      return out;
+    };
+    for (let t = 0; t < 20_000; t += 50) frame(a, t, { wind, indoors: kind === 'indoors' });
+    expect(a.images).toHaveLength(0);
   });
 
-  test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
-    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
-    expect(dry.length).toBeGreaterThan(0);
-    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
+  test('a bank can give birth without meadow, and an empty habitat cannot', () => {
+    const bank = air(() => false, [], () => 'dimple'), barren = air(() => false);
+    for (let t = 0; t < 12_000; t += 50) {
+      frame(bank, t, { zones: { meadow: empty, grove: empty, bank: meadow } });
+      frame(barren, t, { zones: { meadow: empty, grove: empty } });
+    }
+    expect(bank.images.length).toBeGreaterThan(0);
+    expect(barren.images).toHaveLength(0);
+  });
+
+  test('rain stops births past half and fades lights already in the air', () => {
+    const dry = air(() => false), wet = air(() => false), soaked = air(() => false);
+    let compared = 0;
+    for (let t = 0; t < 15_000; t += 50) {
+      const clear = frame(dry, t);
+      if (t < 10_000) frame(wet, t);
+      else if (!compared && clear.length > 0) {
+        expect(frame(wet, t, { wet: 0.5 }).map((i) => i.alpha)).toEqual(clear.map((i) => i.alpha * 0.5));
+        compared++;
+      }
+      frame(soaked, t, { wet: 0.6 });
+    }
+    expect(compared).toBe(1);
+    expect(soaked.images).toHaveLength(0);
+  });
+
+  test('a full meadow usually has three to nine lights after the population fills', () => {
     const a = air(() => false);
-    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
-    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
-    const half = top(a.images.filter((i) => i.visible));
-    expect(half).toBeGreaterThan(0);
-    expect(half).toBeLessThan(top(dry) * 0.6);
+    const previous = { ...FLY, life: [3000, 5000] as const, vx: [-5, 5] as const, vy: [-5, 5] as const, lift: [6, 22] as const, alpha: [0, 1, 0.2, 1, 0] };
+    const rng = seeded(1307);
+    const baseline = new AirFlight(previous, { every: 600, cap: 8 }, rng);
+    const pick = () => [rng() * 160, rng() * 90] as const;
+    const before: number[] = [], after: number[] = [];
+    for (let i = 0; i < 7200; i++) {
+      const time = i * 1000 / 60;
+      baseline.step(time, true, pick);
+      const n = frame(a, time).filter((img) => img.alpha >= 0.05).length;
+      if (time < 30_000) continue;
+      before.push(baseline.slots.filter((p) => {
+        const at = p && pieceAt(p, previous, time);
+        return at && at.alpha >= 0.05 && at.x >= 0 && at.x < 160 && at.y >= 0 && at.y < 90;
+      }).length);
+      after.push(n);
+    }
+    const mean = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0) / counts.length;
+    const inRange = after.filter((n) => n >= 3 && n <= 9).length / after.length;
+    expect(mean(before)).toBeGreaterThan(5);
+    expect(mean(after)).toBeGreaterThan(4);
+    expect(mean(after)).toBeLessThan(8);
+    expect(inRange).toBeGreaterThan(0.65);
   });
 });
 
-describe("a speck of the day's air", () => {
-  // the drawing's scale over the canvas, and the whole drawing pixels a speck of one canvas pixel then takes: straight, D at p 3 and D at p 2
-  test.each([[1, SPECK_PX], [4 / 3, SPECK_PX], [2, 2 * SPECK_PX]])('keeps its size at every zoom (frame scale %f): pollen, the morning haze and the sun dust', (scale, pixels) => {
-    frame.scale = scale;
-    for (const zoom of [12, 16, 24]) {
-      const wide = new Map<string, number>();
-      const drawn = new Map<string, number[]>();
-      const g = { fillRect: () => undefined, createRadialGradient: () => ({ addColorStop: () => undefined }) };
-      const scene = {
-        time: { now: 0 },
-        cameras: { main: { zoom, worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
-        children: { list: [] },
-        textures: {
-          exists: (key: string) => wide.has(key),
-          createCanvas: (key: string, w: number) => (wide.set(key, w), { getContext: () => g, refresh: () => undefined, setFilter: () => undefined }),
-        },
-        add: {
-          image: (_x: number, _y: number, key: string) => {
-            const img = fakeImage();
-            const set = img.setScale;
-            img.setScale = (sx: number, sy = sx) => {
-              (drawn.get(key) ?? drawn.set(key, []).get(key)!).push(wide.get(key)! * sx * zoom, wide.get(key)! * sy * zoom);
-              return set(sx);
-            };
-            return img;
-          },
-        },
-      };
-      const a = new PaintedAir(scene as never, () => false);
-      // the pollen first, then the haze's own specks and the sun dust: the pollen and the haze wear one texture, so the haze is seen in the count
-      const run = (from: number, haze: number) => {
-        for (let t = from; t < from + 3000; t += 100) a.step({ time: t, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], haze, shaft: { x1: 0, y1: 0, x2: 160, y2: 90 } as never });
-      };
-      run(0, 0);
-      const pollen = drawn.get('fx-air-mote')!.length / 30;
-      drawn.get('fx-air-mote')!.length = 0;
-      run(3000, 1);
-      expect(drawn.get('fx-air-mote')!.length / 30).toBeGreaterThan(pollen * 2);
-      expect([...drawn.keys()].sort()).toEqual(['fx-air-dust', 'fx-air-mote']);
-      for (const sides of drawn.values()) for (const side of sides) expect(side).toBeCloseTo(pixels, 6);
+describe('daylight air', () => {
+  test('daylight draws only leaves, butterflies and air rising from a source', () => {
+    const a = air(() => false);
+    const zone = { count: 1, pick: () => [50, 50] as const };
+    const sources = [{ key: 'fire', spec: SMOKE, rate: { every: 500, cap: 4 }, x: 50, y: 50, ground: 60, emitting: true }];
+    const drawn = new Set<string>();
+    for (let t = 0; t < 10_000; t += 100) {
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources, zones: { grove: zone, meadow: zone } });
+      for (const img of a.images) if (img.visible && img.alpha > 0) drawn.add(img.key);
     }
-    frame.scale = 1;
+    expect(drawn).toEqual(new Set([LEAF.key, BUTTERFLY.key, SMOKE.key]));
   });
 });

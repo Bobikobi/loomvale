@@ -7,7 +7,7 @@ import {
   birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, thunderDelayMs,
 } from '../src/audio/nature-schedule';
 import { NATURE_PEAK, renderNatureVoice, type NatureVoice } from '../src/audio/nature-voices';
-import { flashAt, lightningStrokes, LightningClock } from '../src/lightning';
+import { flashAt, flashOnTint, lightningStrokes, LightningClock } from '../src/lightning';
 import { AUTO_SETTINGS, motionReduced } from '../src/settings';
 import { natureAt } from '../src/soundscape';
 
@@ -44,7 +44,7 @@ describe('nature by place and hour', () => {
     const y = b.map.ground.findIndex((row, rowIndex) => waterColumn(row, rowIndex) >= 0);
     const x = waterColumn(b.map.ground[y]!, y);
     const centre = natureAt(b, 0, x + 0.5, y + 0.5, 0);
-    expect(centre.water).toEqual({ distance: 0, pan: 0 });
+    expect(centre.water).toEqual({ distance: 0, pan: 0, spot: { x, y } });
     const { whole: near, gone: far } = DISTANCES.frogs;
     const loud = frogLevel(DUSK, centre.water.distance);
     const closer = frogLevel(DUSK, near + 2);
@@ -257,4 +257,13 @@ function checkVoice(samples: Float32Array, cap: number): void {
 
 test.each(Object.keys(NATURE_PEAK) as NatureVoice[])('%s starts and ends at zero and stays below -3 dBFS', (voice) => {
   checkVoice(renderNatureVoice(voice, 48_000), NATURE_PEAK[voice]);
+});
+
+test('a strike is seen by day and by night where no grade pass draws it', () => {
+  // noon under the light layer: no hour tint to thin, so the flash is the whole tint
+  expect(flashOnTint(0, 0.4)).toEqual({ alpha: 0.4, white: 1 });
+  expect(flashOnTint(0, 0)).toEqual({ alpha: 0, white: 0 });
+  const night = flashOnTint(0.5, 0.4);
+  expect(night.alpha).toBeCloseTo(0.7);
+  expect(night.white).toBeCloseTo(0.4 / 0.7);
 });

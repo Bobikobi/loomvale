@@ -7,6 +7,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { sound } from '../src/audio';
 import { T } from '../src/config';
 import { WorldScene } from '../src/scenes/world';
+import { FALL_HIT } from '../src/tree-fall';
 import { type Mind, newMind } from '../src/townsfolk';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -34,6 +35,13 @@ interface Scene {
   fall(ghost: object, dir: string, id: string): void;
 }
 
+/** A picture the fall moves: it takes every call and answers with itself. */
+const picture = (): object => {
+  const own: Record<string, unknown> = { x: 0, y: 0, scaleX: 1, scaleY: 1, texture: { key: 'tree' }, frame: { name: 0, width: 64 }, getData: () => 1 };
+  const one: object = new Proxy(own, { get: (o, key) => (key in o ? o[key as string] : typeof key === 'string' && /^(set|once|destroy)/.test(key) ? () => one : 0) });
+  return one;
+};
+
 /** Somebody of the town as the scene keeps them, their feet at the foot of a tile. */
 interface Person { mind: Mind; x: number; y: number; walking: boolean; img: { visible: boolean } }
 
@@ -43,7 +51,15 @@ function scene(alive: Person[] = [], talkingTo?: string): { w: Scene; heard: unk
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session: { tick: 4_000 }, player: { x: 0, y: 0 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
     wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
-    tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
+    tweens: {
+      add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn(),
+      // a standing tree goes over on a clock of its own: its end here is the moment the trunk lands
+      addCounter: (t: Tween & { onUpdate: (at: { getValue: () => number }) => void }) => {
+        t.onUpdate({ getValue: () => FALL_HIT - 1 });
+        tweens.push({ duration: t.duration, onComplete: () => t.onUpdate({ getValue: () => FALL_HIT }) });
+      },
+    },
+    add: { sprite: picture }, noCast: new Set(), scatterBoughs: () => undefined,
     worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(), alive, talkingTo, time: { now: 10_000 },
   }) as unknown as Scene;
   return { w, heard, tweens };
@@ -71,7 +87,7 @@ test('a trowel in the ground is not heard', () => {
 test.each(['left', 'up'])('a trunk felled facing %s is heard when it lands, not when it starts to go', (dir) => {
   const { id, tile } = worked('fell');
   const { w, heard, tweens } = scene();
-  w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+  w.fall([picture()], dir, id);
   expect(heard).toEqual([]);
   tweens[0]!.onComplete!();
   expect(heard).toEqual([['crash', tile, 4_000]]);
@@ -86,7 +102,7 @@ test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at th
   for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'log-drop']] as const) {
     sfx.mockClear();
     const { w, tweens } = scene();
-    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+    w.fall([picture()], dir, id);
     expect(sfx.mock.calls.map(([made]) => made)).toEqual([start]);
     // the landing is the end of the fall's own tween, and the hit is in the same call as its dust and its shake
     expect(tweens).toHaveLength(1);
@@ -110,7 +126,7 @@ test('a tree and a rock that come down are told to whoever stands near, with the
   };
   const fell = (id: string, person: Person, talkingTo?: string): unknown => {
     const { w, tweens } = scene([person], talkingTo);
-    w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, 'left', id);
+    w.fall([picture()], 'left', id);
     expect(person.mind.fall, 'not before it lands').toBeUndefined();
     tweens[0]!.onComplete!();
     return person.mind.fall?.noise;

@@ -57,11 +57,11 @@ function rig() {
   p.blends = { gain: 1, max: 2 };
   return {
     pool,
-    frame(i: number, lights: number, again = false): string[] {
+    frame(i: number, lights: number, again = false, first: object = {}): string[] {
       if (again) p.drawn = '';
       stamps = [];
       const at = sceneAt(i) as Parameters<PaintedPool['update']>;
-      at[1] = at[1].slice(0, lights);
+      at[1] = at[1].slice(0, lights).map((l, k) => (k === 0 ? { ...l, ...first } : l));
       pool.update(...at);
       return stamps;
     },
@@ -89,7 +89,7 @@ function sceneAt(i: number): unknown[] {
   };
   return [
     { x: 0, y: 0, width: 240, height: 135 },
-    [{ kind: 'lamp', x: 92, y: 84 }, { kind: 'lantern', x: 66 + i, y: 78, held: true, hand: { sole: [65 + i, 77], high: 20, ahead: 4 } }],
+    [{ kind: 'lamp', x: 92, y: 84 }, { kind: 'torch', x: 66 + i, y: 78, held: true, hand: { sole: [65 + i, 77], high: 20, ahead: 4 } }],
     { base: [0.1, 0.1, 0.2], night: 1, clock: i * 16, shadowBlur: 1.8, casters: [still('tree', 70, 55, true), still('stander', 84, 57, false), still('oak', 100, 52, true), { key: 'walker', maps, view: walker }, { key: 'her', maps, view: her, her: true }] },
   ];
 }
@@ -111,5 +111,33 @@ describe("a light's first drawing", () => {
     const joined = r.frame(1, 2);
     expect(r.pool.counters.herCast).toBeGreaterThan(cast);
     expect(r.frame(1, 2, true)).toEqual(joined);
+  });
+});
+
+describe('a fire that burns down', () => {
+  // among the bodies, so its shadows on them are strong
+  const fire = { kind: 'fire', x: 92, y: 72 };
+  const steps = [0.95, 0.8, 0.75, 0.6, 0.5, 0.45, 0.3, 0.2, 0.05];
+
+  it('casts no shadow again: each is cast once, whole, and laid thinner by the wood left', () => {
+    const r = rig();
+    const full = r.frame(0, 1, false, fire);
+    const cast = r.pool.counters.herCast;
+    let last = full;
+    for (const wood of steps) {
+      const now = r.frame(0, 1, false, { ...fire, share: wood, wood });
+      expect(now, `at ${wood}`).not.toEqual(last);
+      last = now;
+    }
+    expect(r.pool.counters.herCast).toBe(cast);
+  });
+
+  it('is the picture it was at its full strength, and cast again on the way down when its wood is not told apart', () => {
+    const r = rig();
+    const full = r.frame(0, 1, false, fire);
+    expect(r.frame(0, 1, true, { ...fire, share: 1, wood: 1 })).toEqual(full);
+    const cast = r.pool.counters.herCast;
+    for (const share of steps) r.frame(0, 1, false, { ...fire, share });
+    expect(r.pool.counters.herCast).toBeGreaterThan(cast);
   });
 });

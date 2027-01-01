@@ -18,11 +18,11 @@ interface Placed {
 }
 
 export interface Scape {
-  fire: Placed;
+  fire: Placed & { id?: string };
   /** the nearest brook; the wide river is calm and has no sound (audio/distance.ts) */
   stream: Placed;
-  /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
-  crackle: Placed & { id?: string; bowl?: true };
+  /** the nearest burning fire heard, and its id, so the scene can read its local fire state; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
+  crackle: Placed & { id?: string; bowl?: true; bowlIndex?: number };
 }
 
 interface GroundSpots {
@@ -95,9 +95,9 @@ function nearest(spots: readonly Spot[], x: number, y: number): { distance: numb
   return { distance: best, spot: at };
 }
 
-function groundSound(spots: readonly Spot[], x: number, y: number, whole: number): NearbyGround {
+function groundSound(spots: readonly Spot[], x: number, y: number, whole: number): NearbyGround & { spot?: Spot } {
   const { distance, spot } = nearest(spots, x, y);
-  return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0 };
+  return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0, spot };
 }
 
 /** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out, and `trees` where the drawn land's trees stand (left out, one on each tile of the grove). */
@@ -118,15 +118,15 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
   };
 }
 
-/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. In a house the position is its door's, and none of these comes in (audio/beds.ts `Walls`). */
+/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the sound levels. In a house the position is its door's, and none of these comes in (audio/beds.ts `Walls`). */
 export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
   const none = { level: 0, pan: 0 };
   const scape: Scape = { fire: none, stream: none, crackle: none };
 
   // the campfire sounds only once it is built
-  const fireBuilt = Object.entries(b.camps).some(([id, c]) => c.slot === 'fire' && state.player.camp.includes(id));
-  const fire = fireBuilt ? campTile(b, 'fire') : undefined;
-  if (fire) scape.fire = placed(DISTANCES.bigFire, fire[0] + 0.5 - x, fire[1] + 0.5 - y);
+  const fireId = Object.keys(b.camps).find((id) => b.camps[id]?.slot === 'fire' && state.player.camp.includes(id));
+  const fire = fireId === undefined ? undefined : campTile(b, 'fire');
+  if (fire) scape.fire = { ...placed(DISTANCES.bigFire, fire[0] + 0.5 - x, fire[1] + 0.5 - y), id: fireId };
 
   const { spot: brook } = nearest(tiles(b).brook, x, y);
   if (brook) scape.stream = placed(DISTANCES.brook, brook.x + 0.5 - x, brook.y + 0.5 - y);
@@ -134,15 +134,16 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b), each as far as its size
   // carries: the loudest alone is heard, and of two as loud the nearer, so two never add up
   let closest = Infinity;
-  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true; bowlIndex?: number }): void => {
     const at = placed(row, cx - x, cy - y);
     const d = Math.hypot(cx - x, cy - y);
     if (at.level <= 0 || at.level < scape.crackle.level || (at.level === scape.crackle.level && d >= closest)) return;
     closest = d;
     scape.crackle = { ...at, ...who };
   };
+  let bowlIndex = 0;
   for (const p of b.map.props) {
-    if (p.sprite in BOWL_FLAMES) hear(DISTANCES.bowl, p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
+    if (p.sprite in BOWL_FLAMES) hear(DISTANCES.bowl, p.x + p.w / 2, p.y + p.h / 2, { bowl: true, bowlIndex: bowlIndex++ });
     else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(DISTANCES.bigFire, p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
   }
   const own = state.player.own;

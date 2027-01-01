@@ -4,11 +4,10 @@
  * Nothing is stored. `airAt` is a pure function of the sky's days (the kernel's word and one draw a day), the world's card, the tick
  * and the real date, so a reload, a replay, two players and both doors read the same air (decisions/2026-12-23-one-air.md).
  *
- * The readers stand on `steadyAir` first: the same names holding what the game draws today, one weather from noon to noon. Each number
- * then goes over to `airAt`, one change at a time, and its readers stay as they are.
+ * The Valley reads `airAt`. Held skies and other regions use their established weather through `steadyAir`.
  *
  * The weather day is the kernel's: it turns at noon (`dayOf`, tick 0 is noon). A weather has a course inside it: a spell gathers,
- * the wind rises, the rain comes and leaves, the ground dries. A spell is planned in whole ticks and permille (`spellsOf`), and it
+ * the wind rises, the rain comes and leaves, the ground dries. A spell is planned in whole ticks and permille (`frontsOf`), and it
  * may start gathering before its own day and dry after it, which is why four days are read.
  *
  * The promise to the kernel's word, which a rule reads and a player must be able to see: on a rain day the cloud never falls under
@@ -17,6 +16,9 @@
  */
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
+import { THUNDER_METRES } from './audio/distance';
+import type { ThunderStrike } from './audio/nature-schedule';
+import { morningHaze } from './morning-haze';
 import { OVERCAST } from './painted-sun';
 import { FOG_DAY_FLOOR } from './rain';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from './sky';
@@ -33,11 +35,14 @@ export interface Sky {
   readonly dayLengthMs: number;
   /** the land's light table: the sun's height by the minute of the day, the lowest value being the night's */
   readonly rows: readonly { readonly minute: number; readonly elev: number }[];
-  /** two days back: the haze needs to know whether yesterday followed rain */
+  /** Two days back sets the drive of yesterday's departing front. */
   readonly ago: SkyDay;
   readonly yesterday: SkyDay;
   readonly today: SkyDay;
   readonly tomorrow: SkyDay;
+  /** The shared sky number; player clocks can count the same sky day from different origins. */
+  readonly number?: number;
+  readonly fronts?: readonly (readonly Front[])[];
 }
 
 type AirDef = NonNullable<RegionCardDef['air']>;
@@ -166,6 +171,60 @@ function fallOf(s: Spell, draw: number, at: number, hour: number): number {
   return (s.peak / 1000) * ramp(at, s.first, s.first + s.onset) * (1 - ramp(at, end - 0.75 * hour, end)) * swell;
 }
 
+/** A Valley front and the course set by its drive. Direction is the way the wind blows. */
+export interface Front extends Spell {
+  readonly drive: number;
+  readonly direction: number;
+}
+
+const TAU = 2 * Math.PI;
+const mix = (a: number, b: number, f: number): number => a + (b - a) * f;
+const windyClear = (day: SkyDay, card: AirCard): boolean => day.word === 'clear' && pick(day.draw, 5) % 1000 < permille(card['clear.windy']);
+
+/** The front's side and drive are independent; its duration, approach, rain and charge follow the drive. */
+export function frontsOf(day: SkyDay, before: SkyDay, card: AirCard, length: number): readonly Front[] {
+  if (day.word !== 'rain') return [];
+  const hours = (h: number): number => Math.round(h * length / 24);
+  const two = pick(day.draw, 1) % 2 === 0;
+  const bias = windyClear(before, card) ? 0.12 : -0.014;
+  const driveAt = (salt: number): number => {
+    const u = unit(day.draw, salt);
+    return bias > 0 ? mix(u, 1, bias) : mix(u, 0, -bias);
+  };
+  const firstDrive = driveAt(14);
+  const secondDrive = two ? driveAt(25) : 0;
+  const highest = Math.max(firstDrive, secondDrive);
+  // Half the days carry two draws. F(max <= d) = (d + d²) / 2.
+  const stormFrom = (Math.sqrt(1 + 8 * (1 - card['storm.share'])) - 1) / 2;
+  const front = (drive: number, first: number, salt: number, last: boolean): Front => {
+    const onset = hours(mix(card['spell.onset_max'], card['spell.onset_min'], drive));
+    const body = hours(two ? mix(last ? 7 : 8, 3, drive) : mix(15, 7, drive));
+    const clearing = hours(mix(card['spell.clear_max'], card['spell.clear_min'], drive));
+    const charged = drive === highest && drive >= stormFrom && thunders(card);
+    const peak = drive < 0.2 ? mix(card['rain.peak_min'], 0.4, drive / 0.2) :
+      drive < 0.62 ? mix(0.4, 0.8, (drive - 0.2) / 0.42) : mix(0.8, 1, (drive - 0.62) / 0.38);
+    const dryUntil = last ? length + hours(1) : hours(15);
+    return { first, onset, body, clearing, dry: Math.max(hours(card['spell.dry_min']), dryUntil - first - onset - body),
+      peak: Math.round(peak * 1000), charged, drive, direction: TAU * unit(day.draw, salt) };
+  };
+  if (!two) return [front(firstDrive, 0, 16, true)];
+  return [front(firstDrive, 0, 16, false), front(secondDrive, hours(mix(14.5, 13, secondDrive)), 27, true)];
+}
+
+function frontRain(s: Front, at: number, hour: number): number {
+  const end = s.first + s.onset + s.body;
+  const firstGust = s.first + s.onset;
+  const tail = mix(0.64, 0.82, s.drive);
+  return s.peak / 1000 * ramp(at, s.first, firstGust) *
+    mix(1, tail, ramp(at, firstGust, end)) * (1 - ramp(at, end - 0.75 * hour, end));
+}
+
+export function frontRainAt(fronts: readonly Front[], card: AirCard, at: number, length: number): number {
+  let rain = 0;
+  for (const s of fronts) rain = Math.max(rain, frontRain(s, at, length / 24));
+  return rain * card['look.rain'];
+}
+
 /** the pieces a spell is cut into for the ground */
 const SLICES = 12;
 
@@ -173,13 +232,15 @@ const SLICES = 12;
  * The rain of a day as the ground takes it (wet-core.ts): each spell in even pieces of one strength, in ms from the day's start, 1 being the approved rain. Between two spells and after the
  * last nothing falls. The spells of a day do not overlap (day-air.test.ts).
  */
-export function fallsOf(day: SkyDay, card: AirCard, dayLengthMs: number): { from: number; to: number; strength: number }[] {
+export function fallsOf(day: SkyDay, card: AirCard, dayLengthMs: number, before?: SkyDay): { from: number; to: number; strength: number }[] {
   const hour = dayLengthMs / 24;
-  return spellsOf(day, card, dayLengthMs).flatMap((s) => {
+  const spells: readonly (Spell | Front)[] = before ? frontsOf(day, before, card, dayLengthMs) : spellsOf(day, card, dayLengthMs);
+  return spells.flatMap((s) => {
     const ms = s.onset + s.body;
     const cut = (i: number): number => s.first + Math.round((ms * i) / SLICES);
     return Array.from({ length: SLICES }, (_, i) => {
-      const strength = (card['look.rain'] * fallOf(s, day.draw, (cut(i) + cut(i + 1)) / 2, hour)) / FULL_RAIN;
+      const middle = (cut(i) + cut(i + 1)) / 2;
+      const strength = card['look.rain'] * ('drive' in s ? frontRain(s, middle, hour) : fallOf(s, day.draw, middle, hour)) / FULL_RAIN;
       return { from: cut(i), to: cut(i + 1), strength };
     });
   });
@@ -201,16 +262,7 @@ const gloomOf = (charge: number): number => ramp(charge, 0.3, 0.7);
  */
 export const gloomShare = (gloom: number): number => (gloom >= 0.5 ? gloom : Math.max(0, gloom - 0.4) * 5);
 
-/** The cloud and the wind a day carries apart from its spells: four keys a day, eased from one to the next across the turn of a day. */
-function cloudKey(day: SkyDay, card: AirCard, i: number): number {
-  const u = unit(day.draw, 30 + i);
-  if (day.word === 'rain') return 0.55 + 0.4 * u;
-  if (day.word === 'fog') return card['light.deck'] + (1 - card['light.deck']) * 0.75 * u;
-  const kind = pick(day.draw, 4) % 1000;
-  if (kind < permille(card['clear.cloudless'])) return 0.12 * u;
-  if (kind < permille(card['clear.cloudless'] + card['clear.grey'])) return 0.6 + 0.35 * u;
-  return 0.15 + 0.4 * u;
-}
+/** The wind a day carries apart from its fronts. */
 function windKey(day: SkyDay, card: AirCard, i: number): number {
   const u = unit(day.draw, 40 + i);
   if (day.word === 'fog') return (0.05 + 0.15 * u) * card['wind.strength'];
@@ -218,7 +270,6 @@ function windKey(day: SkyDay, card: AirCard, i: number): number {
   const windy = pick(day.draw, 5) % 1000 < permille(card['clear.windy']);
   return (windy ? 0.9 + 0.6 * u : 0.15 + 0.75 * u) * card['wind.strength'];
 }
-const veerKey = (day: SkyDay, _card: AirCard, i: number): number => unit(day.draw, 50 + i) - 0.5;
 const fogKey = (day: SkyDay, _card: AirCard, i: number): number => unit(day.draw, 60 + i);
 
 function keyed(key: (day: SkyDay, card: AirCard, i: number) => number, today: SkyDay, tomorrow: SkyDay, card: AirCard, x: number, dayLengthMs: number): number {
@@ -233,9 +284,6 @@ function keyed(key: (day: SkyDay, card: AirCard, i: number) => number, today: Sk
 export function calmWindAt(card: AirCard, today: SkyDay, tomorrow: SkyDay, at: number, dayLengthMs: number): number {
   return keyed(windKey, today, tomorrow, card, Math.max(0, Math.min(dayLengthMs - 1, at)), dayLengthMs);
 }
-
-/** How far the haze has built by the end of a day: none after rain, half after one dry day, whole after two. */
-const hazeBy = (day: SkyDay, before: SkyDay): number => (day.word === 'rain' ? 0 : before.word === 'rain' ? 0.5 : 1);
 
 /** The sun's height at a minute of the day, 0 at the night's level and 1 at the day's top, read from the land's rows. */
 export function sunOf(rows: Sky['rows'], minute: number): number {
@@ -287,6 +335,8 @@ export interface Air {
   season: number;
   /** the share of the sky that is covered; from the card's deck up it is one deck with no gaps */
   cloud: number;
+  /** The share of the moving cloud patches left under an opening deck. */
+  patches: number;
   /** water falling now, up to the card's look */
   rain: number;
   /** strength: 0 still, 1 the valley's gust as drawn, 2.5 a storm; direction: the way a gust travels, in radians; gustiness: how uneven */
@@ -297,6 +347,9 @@ export interface Air {
   haze: number;
   /** how near the sky is to a strike */
   charge: number;
+  /** The quiet before the first drop and the first voice's return after the rain. */
+  hush: number;
+  recovery: number;
   /**
    * how dark a storm makes the land by day, 0 on any other day or rain and 1 at its darkest: the one number the storm's light, the lamps, the lit windows and a torch by day read.
    * It says nothing of the night, which keeps its own hours, and no rule reads it: a dark storm is not a night
@@ -306,104 +359,184 @@ export interface Air {
   wet: number;
   /** the warmth of the air, -1 to 1 */
   warm: number;
-  /** the share of direct sun on the ground: 1 under a clear sky, the card's overcast under a deck, in steps of 1/20 */
+  /** the share of direct sun on the ground: 1 under a clear sky, the card's overcast under a deck */
   light: number;
   /** how dark the picture is: the night's own level, and by day what cloud and rain take */
   dark: number;
+  dim: number;
+  moonLift: number;
+  wash: number;
+  eveningMix: number;
   /** the evening's four weights; they sum to 1 */
   evening: { calm: number; grey: number; afterRain: number; haze: number };
 }
 
 export const newAir = (): Air => ({
-  sun: 0, moon: 0, season: 0, cloud: 0, rain: 0, wind: { strength: 0, direction: 0, gustiness: 0 }, mist: 0, haze: 0, charge: 0, gloom: 0, wet: 0, warm: 0,
-  light: 1, dark: 0, evening: { calm: 1, grey: 0, afterRain: 0, haze: 0 },
+  sun: 0, moon: 0, season: 0, cloud: 0, patches: 0, rain: 0, wind: { strength: 0, direction: 0, gustiness: 0 }, mist: 0, haze: 0, charge: 0, hush: 0, recovery: 0, gloom: 0, wet: 0, warm: 0,
+  light: 1, dark: 0, dim: 0, moonLift: 0, wash: 0, eveningMix: 0, evening: { calm: 1, grey: 0, afterRain: 0, haze: 0 },
 });
 
-/**
- * The air at `tick`, written into `out` (one reused object, no allocation a call beyond a rain day's spell plan).
- * `sky.today` is the weather day the tick falls in; `dateMs` is the real date, for the moon and the season.
- */
-export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out: Air): Air {
+/** Region and its resolved card. The days on Sky were drawn for this place. */
+export interface AirPlace {
+  readonly id: string;
+  readonly card: AirCard;
+}
+
+const shortest = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+const calmSide = (day: SkyDay, number: number): number => number * 0.85 + (unit(day.draw, 50) - 0.5) * Math.PI * 0.65;
+const legacyCloud = (day: number): number => CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
+
+/** The Valley's air at tick. DayAir can reuse the deterministic front plans for the current day. */
+export function airAt(sky: Sky, place: AirPlace | AirCard, tick: number, dateMs: number, out: Air): Air {
+  const card = 'card' in place ? place.card : place;
   const D = sky.dayLengthMs;
   const hour = D / 24;
-  const x = ((tick % D) + D) % D;
-  const days = [sky.yesterday, sky.today, sky.tomorrow] as const;
-  const gather = card['spell.gather'] * hour;
-  const lead = card['spell.wind_lead'] * hour;
-  const hush = card['spell.hush'] * hour;
+  const dayIndex = Math.floor(tick / D);
+  const number = sky.number ?? dayIndex;
+  const x = tick - dayIndex * D;
+  const here = calmSide(sky.today, number);
+  const next = calmSide(sky.tomorrow, number + 1);
+  const calmDirection = mix(here, next, ramp(x, 0, D));
+  const calm = calmWindAt(card, sky.today, sky.tomorrow, x, D);
 
   let deck = 0;
   let rain = 0;
-  let front = 0;
-  // the fronts and their storms, each weighed by how far its front has come, so two that meet blend
-  let fronts = 0;
-  let stormy = 0;
-  let turn = 0;
+  let wind = 0;
+  let turning = 0;
+  let direction = 0;
+  let gust = 0;
   let charge = 0;
+  let gloom = 0;
   let wet = 0;
   let fog = 0;
-  for (let k = 0; k < 3; k++) {
-    const day = days[k]!;
-    const at = x - (k - 1) * D; // the tick as this day counts it: past its end for yesterday, before its start for tomorrow
+  let hush = 0;
+  let recovery = 0;
+  for (let i = 0; i < 3; i++) {
+    const day = i === 0 ? sky.yesterday : i === 1 ? sky.today : sky.tomorrow;
+    const at = x - (i - 1) * D;
     if (day.word === 'fog') {
       const level = Math.min(1, (card['fog.floor'] + (1 - card['fog.floor']) * 0.6 * keyed(fogKey, day, day, card, clamp(at, 0, D - 1), D)) * card['look.fog']);
       fog = Math.max(fog, level * ramp(at, -2 * hour, 0) * (1 - ramp(at, D, D + 2 * hour)));
+      deck = Math.max(deck, card['light.deck'] * ramp(at, -2 * hour, 0) * (1 - ramp(at, D, D + 2 * hour)));
     }
     if (day.word !== 'rain') continue;
-    // a rain day never clears below half, and lets go of its cloud only after it has turned
-    deck = Math.max(deck, 0.55 * ramp(at, -gather, 0) * (1 - ramp(at, D, D + 2 * hour)));
-    for (const s of spellsOf(day, card, D)) {
-      const end = s.first + s.onset + s.body;
+    // The kernel's daily floor joins the neighbouring days on either side of noon.
+    deck = Math.max(deck, 0.5 * ramp(at, -card['spell.gather'] * hour, 0) * (1 - ramp(at, D, D + 2 * hour)));
+    for (const s of sky.fronts?.[i] ?? frontsOf(day, i === 0 ? sky.ago : i === 1 ? sky.yesterday : sky.today, card, D)) {
+      const drive = s.drive;
+      const start = s.first;
+      const peak = start + s.onset;
+      const end = peak + s.body;
       const leaving = 1 - ramp(at, end, end + s.clearing);
-      // the deck is whole a while before the first drop, and with a short gathering half-way through it
-      deck = Math.max(deck, card['spell.deck'] * ramp(at, s.first - gather, s.first - Math.min(0.75 * hour, gather / 2)) * leaving);
-      const e = ramp(at, s.first - lead, s.first - 0.25 * hour) * (1 - 0.4 * ramp(at, s.first, s.first + s.onset)) * leaving;
-      front = Math.max(front, e);
-      fronts += e;
-      if (s.charged) stormy += e;
-      turn = Math.max(turn, turnOf(s, day.draw, at, hour)); // half the fronts turn the wind to the other side
-      rain = Math.max(rain, card['look.rain'] * fallOf(s, day.draw, at, hour));
-      charge = Math.max(charge, chargeOf(s, at, hush));
-      if (at > s.first) wet = Math.max(wet, ramp(at, s.first, s.first + hour) * (at <= end ? 1 : clamp(1 - (at - end) / s.dry)));
+      const quiet = Math.min(card['spell.hush'] * hour, s.onset);
+      const gathering = Math.max(quiet * 1.5, card['spell.gather'] * hour * mix(1, 0.45, drive));
+      const lead = gathering + card['spell.wind_lead'] * hour;
+      const clouding = ramp(at, start - gathering, start - quiet / 2) * leaving;
+      const approach = ramp(at, start - lead, start - quiet);
+      const localHush = ramp(at, start - quiet, start - quiet * 0.65) * (1 - ramp(at, start - quiet * 0.25, start));
+      const localRain = frontRain(s, at, hour);
+      const turn = approach * leaving;
+      const roll = ramp(at, start - gathering * 0.75, peak) * (1 - ramp(at, peak + s.body * 0.4, end + s.clearing));
+      const frontDeck = mix(card['light.fall_from'], card['spell.deck'], Math.sqrt(drive));
+      deck = Math.max(deck, frontDeck * clouding);
+      const target = mix(0.7, card['wind.storm'], drive);
+      const blow = approach * leaving * (0.65 - 0.3 * localHush + 0.35 * localRain / Math.max(0.001, s.peak / 1000));
+      wind = Math.max(wind, target * blow);
+      gust = Math.max(gust, drive * blow);
+      const anchor = calmSide(day, number + i - 1);
+      direction += turn * (anchor + shortest(s.direction - anchor) - calmDirection);
+      turning += turn;
+      rain = Math.max(rain, card['look.rain'] * localRain);
+      charge = Math.max(charge, drive * roll);
+      if (s.charged) gloom = Math.max(gloom, gloomOf(roll));
+      // Damp ground before the first drop; the last wet spell dries through the next noon.
+      const damp = 0.08 * clouding + 0.92 * ramp(at, start, peak);
+      wet = Math.max(wet, damp * (1 - ramp(at, end, end + s.dry)));
+      hush = Math.max(hush, localHush);
+      recovery = Math.max(recovery, ramp(at, end - 0.25 * hour, end) * (1 - ramp(at, end, end + 0.32 * hour)));
     }
   }
-
-  const cloud = Math.max(keyed(cloudKey, sky.today, sky.tomorrow, card, x, D), deck);
-  const sun = sunOf(sky.rows, ((x + D / 2) % D) * (1440 / D));
-  const calm = keyed(windKey, sky.today, sky.tomorrow, card, x, D);
-  const target = card['wind.front'] + (card['wind.storm'] - card['wind.front']) * (fronts > 0 ? stormy / fronts : 0);
-  const strength = calm * (1 - front) + Math.max(calm, target) * front;
-
-  // the sun's share as a level: whole until the cloud closes, the overcast floor under a deck
-  const closed = clamp((cloud - card['light.fall_from']) / Math.max(0.001, card['light.deck'] - card['light.fall_from']));
-  const light = Math.round((1 - (1 - card['light.overcast']) * closed) * 20) / 20;
+  const base = legacyCloud(dayIndex);
+  const nearNoon = hour / 2;
+  const bare = x < nearNoon ? mix(legacyCloud(dayIndex - 1), base, ramp(x + nearNoon, 0, nearNoon * 2)) :
+    mix(base, legacyCloud(dayIndex + 1), ramp(x, D - nearNoon, D + nearNoon));
+  const bareMix = x < nearNoon ? mix(cloudBucket(legacyCloud(dayIndex - 1)), cloudBucket(base), ramp(x + nearNoon, 0, nearNoon * 2)) :
+    mix(cloudBucket(base), cloudBucket(legacyCloud(dayIndex + 1)), ramp(x, D - nearNoon, D + nearNoon));
+  const cloud = Math.max(bare, deck);
+  const minute = ((x + D / 2) % D) * (1440 / D);
+  const sun = sunOf(sky.rows, minute);
+  const strength = Math.max(calm, wind);
+  const closed = clamp((deck - card['light.fall_from']) / Math.max(0.001, card['light.deck'] - card['light.fall_from']));
+  const light = mix(1, card['light.overcast'], closed);
   const night = card['night.dark'] * (1 - clamp(sun / card['night.dusk_sun']));
-  const dim = Math.min(card['dim.cap'], card['dim.cloud'] * closed + rain * (card['dim.rain'] + (card['dim.storm'] - card['dim.rain']) * charge));
-
-  const start = hazeBy(sky.yesterday, sky.ago);
-  const haze = card['haze.max'] * (sky.today.word === 'rain' ? start * (1 - ramp(x, 0, 2 * hour)) : start + (hazeBy(sky.today, sky.yesterday) - start) * (x / D));
+  const dim = Math.min(card['dim.cap'], card['dim.cloud'] * closed + rain * mix(card['dim.rain'], card['dim.storm'], charge));
+  const mist = Math.max(fog, card['mist.after_rain'] * wet * (1 - clamp(rain * 4)) * (1 - sun) * (1 - clamp(strength)));
+  const haze = card['haze.max'] * morningHaze(minute) * (1 - closed) * (1 - clamp(fog / card['fog.floor'])) * (1 - rainAnswer(rain));
+  const moon = moonFace(dateMs) * (1 - ramp(sun, 0, 0.15)) * (1 - cloud);
 
   out.sun = sun;
   out.season = seasonOf(dateMs);
   out.cloud = cloud;
+  out.patches = Math.max(clamp(bareMix), ramp(deck, 0, card['light.fall_from'])) * (1 - ramp(closed, 0.15, 0.55)) * (1 - ramp(rain, 0, 0.12));
   out.rain = rain;
   out.wind.strength = strength;
-  out.wind.direction = card['wind.from'] + keyed(veerKey, sky.today, sky.tomorrow, card, x, D) + (Math.PI - 2 * card['wind.from']) * turn;
-  out.wind.gustiness = card['wind.gust'] + (0.85 - card['wind.gust']) * front;
-  out.mist = Math.max(fog, card['mist.after_rain'] * wet * (1 - clamp(rain * 4)) * (1 - sun) * (1 - clamp(strength)));
+  out.wind.direction = calmDirection + direction / Math.max(1, turning);
+  out.wind.gustiness = mix(card['wind.gust'], 0.85, gust);
+  out.mist = mist;
   out.haze = haze;
   out.charge = charge;
-  out.gloom = gloomOf(charge);
+  out.hush = hush;
+  out.recovery = recovery;
+  out.gloom = gloom;
   out.wet = wet;
   out.warm = warmOf(card, sun, light, rain);
-  out.moon = moonFace(dateMs) * (1 - ramp(sun, 0, 0.15)) * (1 - cloud);
+  out.moon = moon;
+  out.moonLift = moon * card['moon.lift'];
   out.light = light;
+  out.dim = dim;
   out.dark = night + (1 - night / Math.max(0.001, card['night.dark'])) * dim;
+  out.wash = rainAnswer(rain);
   out.evening.grey = closed;
   out.evening.afterRain = wet * (1 - closed);
   out.evening.haze = haze * Math.max(0, 1 - out.evening.grey - out.evening.afterRain);
   out.evening.calm = Math.max(0, 1 - out.evening.grey - out.evening.afterRain - out.evening.haze);
+  out.eveningMix = clamp((bareMix / CLOUD_BUCKETS.length) * out.evening.calm + out.evening.grey + out.evening.afterRain + out.evening.haze);
   return out;
+}
+
+/** The marked strikes of a front. Their distance distribution is drawn once, then ordered by passage of the front. */
+export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
+
+export function frontStrikes(fronts: readonly Front[], day: SkyDay, startTick: number, length: number): ThunderStrike[] {
+  const strikes: ThunderStrike[] = [];
+  for (const s of fronts) {
+    if (!s.charged) continue;
+    const first = s.first - length / 48;
+    const peak = s.first + s.onset;
+    const last = s.first + s.onset + s.body + s.clearing / 2;
+    const count = Math.max(1, Math.round((last - first) / 55_000));
+    const closest = unit(day.draw, 93) < count / NEAREST.oneIn;
+    const [near, far] = THUNDER_METRES;
+    const distances = Array.from({ length: count }, (_, i) => Math.round(mix(NEAREST.metres + 1, far, unit(day.draw, 110 + i))));
+    distances.sort((a, b) => a - b);
+    if (closest) distances[0] = Math.round(mix(near, NEAREST.metres, unit(day.draw, 94)));
+    const times = Array.from({ length: count }, (_, i) => {
+      const t = (i + 0.2 + 0.6 * unit(day.draw, 140 + i)) / count;
+      // Spend more slots in the middle. Adjacent slots are still seconds apart.
+      const f = t < 0.5 ? Math.sqrt(2 * t) : 1 - Math.sqrt(2 * (1 - t));
+      const at = t < 0.5 ? mix(first, peak, f) : mix(peak, last, f);
+      return { i, at };
+    });
+    times.sort((a, b) => Math.abs(a.at - peak) - Math.abs(b.at - peak));
+    for (let i = 0; i < times.length; i++) {
+      const distanceMetres = distances[i]!;
+      const atMs = startTick + Math.round(times[i]!.at);
+      const leadMs = distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0;
+      strikes.push({ atMs, soundAtMs: atMs + leadMs + distanceMetres * 1000 / 343, seed: pick(day.draw, 160 + times[i]!.i),
+        distanceMetres, leadMs, pan: Math.cos(s.direction) * 0.6 });
+    }
+  }
+  return strikes.sort((a, b) => a.atMs - b.atMs);
 }
 
 /** The numbers of the air that already have a reader. The others have none, so a day that holds still does not name them. */
@@ -418,6 +551,21 @@ const NO_CARD: SteadyCard = { 'look.rain': 1, 'look.fog': 1, 'fog.floor': FOG_DA
 /** The steady dials of a region: its own card over the map's base card, and the code's own where neither writes an `air`. */
 export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef | undefined = base): SteadyCard {
   return own ? { ...NO_CARD, ...airCard(base ?? own, own) } : NO_CARD;
+}
+
+/** Held skies and legacy regions keep the existing evening selection. */
+export const steadyEveningMix = (word: WeatherName | undefined, cloud: number): number =>
+  word === 'rain' || word === 'fog' ? 1 : cloud / CLOUD_BUCKETS.length;
+
+/** Reads the weather control for held skies. */
+export function heldWeather(value: string | null): WeatherName | undefined {
+  return value === 'clear' || value === 'rain' || value === 'fog' ? value : undefined;
+}
+
+/** Reads the cloud control: an index into `CLOUD_BUCKETS`, or null where the page names none. An absent one is no 0: a page that asks for nothing holds nothing. */
+export function heldCloud(value: string | null): number | null {
+  const asked = value ? Number(value) : NaN;
+  return Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length ? asked : null;
 }
 
 /** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */

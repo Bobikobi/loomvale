@@ -51,7 +51,7 @@ describe('a small sheet is read once', () => {
         land = () => this.onload?.();
       }
     });
-    const textures = { exists: () => true, get: () => ({ getSourceImage: () => sheet, setDataSource: () => undefined }) };
+    const textures = { game: { loop: { frame: 0 } }, exists: () => true, get: () => ({ getSourceImage: () => sheet, setDataSource: () => undefined }) };
     const maps = new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, { roe: { url: 'roe.png', normal: true } });
     maps.of('roe');
     land();

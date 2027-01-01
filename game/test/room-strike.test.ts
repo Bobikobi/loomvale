@@ -28,7 +28,7 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
       const it = { frame, visible: true, alpha: 1, tint: 0xffffff };
       made.push(it);
       const self: Record<string, unknown> = Object.assign(it, {
-        setOrigin: () => self, setScale: () => self, setFrame: () => self, setDepth: () => self, setBlendMode: () => self, setPosition: () => self,
+        setOrigin: () => self, setScale: () => self, setRotation: () => self, setFrame: () => self, setDepth: () => self, setBlendMode: () => self, setPosition: () => self,
         setTint: (v: number) => { it.tint = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; }, setVisible: (v: boolean) => { it.visible = v; return self; },
       });
       return self;

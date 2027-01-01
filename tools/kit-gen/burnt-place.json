@@ -1,0 +1,71 @@
+{
+  "note": "The burnt place a fire leaves (DECISIONS 2026-12-31): three stages after the black logs. Until now one tinted sprite stood in for all. Searched first: the kit holds no ash, soot or scorch. Seated on the ground with no outline (the owner, 29.12).",
+  "entries": [
+    {
+      "ref": "props/campfire_unlit",
+      "anchor": "bottom",
+      "style": "rich",
+      "view": "three-quarter",
+      "style_refs": [
+        "content/kit/core/props/campfire_unlit.png"
+      ],
+      "ramps": [
+        "bone",
+        "bark",
+        "linen"
+      ],
+      "subject": "burnt_place",
+      "name": "burnt_heap",
+      "width": 48,
+      "height": 24,
+      "what": "a cold low heap of grey-white wood ash with a few charred log ends sunk in it, where a camp fire burned out",
+      "detail": "a soft low mound of pale grey to grey-white ash, highest in the middle, darker grey where it thins out; two or three short charred stubs of logs, near black with a brown edge, lie half buried in it at different angles; a few small black coals. Seen from the game's high three-quarter angle, so it is a low flat oval about three times as wide as it is tall. No flame, no glow, no smoke, no stones around it, no grass, no ground plate, no cast shadow, no dark outline around the whole: its edge is loose and thin, broken into small specks, so it sits in the ground as part of it. Few clear shapes, readable small. The edge is ragged and uneven like spilled flour: tongues and gaps, separate specks lying off it, never a clean oval, a disc or a plate. Warm ash colours: pale warm grey, cream-grey and brown-grey, never blue or steel.",
+      "outline": false,
+      "own_colours": true
+    },
+    {
+      "ref": "props/campfire_unlit",
+      "anchor": "bottom",
+      "style": "rich",
+      "view": "three-quarter",
+      "style_refs": [
+        "content/kit/core/props/campfire_unlit.png"
+      ],
+      "ramps": [
+        "bone",
+        "bark",
+        "linen"
+      ],
+      "subject": "burnt_place",
+      "name": "burnt_thin",
+      "width": 40,
+      "height": 16,
+      "what": "a thin old layer of grey ash spread flat on the ground with a few bits of charcoal",
+      "detail": "wind has carried most of it away: many small separate wisps and specks of pale ash with bare gaps of nothing between them, like a torn lace, denser in the middle; five small black bits of charcoal, one thin burnt stick end. Seen from the game's high three-quarter angle, so it is a low flat oval about three times as wide as it is tall. No flame, no glow, no smoke, no stones around it, no grass, no ground plate, no cast shadow, no dark outline around the whole: its edge is loose and thin, broken into small specks, so it sits in the ground as part of it. Few clear shapes, readable small. The edge is ragged and uneven like spilled flour: tongues and gaps, separate specks lying off it, never a clean oval, a disc or a plate. Warm ash colours: pale warm grey, cream-grey and brown-grey, never blue or steel.",
+      "outline": false,
+      "own_colours": true
+    },
+    {
+      "ref": "props/campfire_unlit",
+      "anchor": "bottom",
+      "style": "rich",
+      "view": "three-quarter",
+      "style_refs": [
+        "content/kit/core/props/campfire_unlit.png"
+      ],
+      "ramps": [
+        "bone",
+        "bark",
+        "linen"
+      ],
+      "subject": "burnt_place",
+      "name": "burnt_patch",
+      "width": 48,
+      "height": 12,
+      "what": "a dark scorched patch of bare earth where a fire once burned",
+      "detail": "not one solid shape: a loose scatter of dark brown and black scorch flecks, dense in the middle and breaking up into single separate flecks toward the edge, with many gaps where nothing is drawn, two tiny bits of charcoal, a few flecks of pale ash. Completely flat, nothing stands up from it. Seen from the game's high three-quarter angle, so it is a low flat oval about three times as wide as it is tall. No flame, no glow, no smoke, no stones around it, no grass, no ground plate, no cast shadow, no dark outline around the whole: its edge is loose and thin, broken into small specks, so it sits in the ground as part of it. Few clear shapes, readable small. The edge is ragged and uneven like spilled flour: tongues and gaps, separate specks lying off it, never a clean oval, a disc or a plate. Warm ash colours: pale warm grey, cream-grey and brown-grey, never blue or steel.",
+      "outline": false,
+      "own_colours": true
+    }
+  ]
+}

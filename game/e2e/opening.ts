@@ -186,8 +186,6 @@ window.__e2e = (() => {
     },
     slot(id) { return g().bundle.map.slots.find((s) => s.id === id); },
     prop(id) { const p = g().bundle.map.props.find((x) => x.id === id); return p && { x: p.x, y: p.y, w: p.w, h: p.h }; },
-    /** True while the task glint stands over the tile; with no motion (?rich=none) nothing glints, so nothing to wait for. */
-    glint(x, y) { return !g().rich?.motion || JSON.parse(g().world.glintKey || '[]').some((t) => t.x === x && t.y === y); },
     nodes(source) {
       const s = g().session;
       return Object.entries(g().bundle.instances).filter(([, i]) => i.source === source)
@@ -1204,10 +1202,13 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.gather('core/oak-trees', 'core/log', 2);
     const fire = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
     await me.walkTo({ x: fire[0], y: fire[1], w: 1, h: 1 }, 'the fire spot');
-    await me.expectPrompt(/^Build: Campfire/, 'the fire spot');
+    await me.expectPrompt(/^Put here$/, 'the fire spot');
     await me.a();
-    await me.talkThrough('Build it');
-    await me.done('building the fire');
+    await page.waitFor(`__e2e.state().prompt === 'Put a log'`, 'the first log in the ring', 5000);
+    await me.a();
+    await page.waitFor(`__e2e.state().prompt === 'Light the fire'`, 'the two logs in the ring', 5000);
+    await me.a();
+    await me.done('lighting the fire');
     // the fire opens the old bridge's story: the purse lines, then the stone's box with its empty line (the name is cut here, for every start)
     const purseLines = await me.talkThrough();
     await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
@@ -1521,7 +1522,6 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // at dusk the hill lantern lights the tile to dig: the player waits beside it, and the wait counts.
       await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
       await page.waitFor('__e2e.hour() >= 19 || __e2e.hour() < 5', 'dusk at 19:00', 300_000);
-      await page.waitFor(`__e2e.glint(${spot.x}, ${spot.y})`, 'the lantern to light the spot at dusk', 5000);
       for (let tries = 0; tries < 3 && (await me.bag('core/maru-coin')) < 1; tries++) {
         await page.waitFor('__e2e.nodes("core/lantern-foot")[0].ready', 'the spot under the lantern to be ready', 90_000);
         // the kernel refuses a dig with "Your bag is full." when no find fits (step.ts dig): by dusk the stew's branches and the day's finds have filled the bag again
@@ -1577,11 +1577,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if (await page.eval<boolean>(`__e2e.reaches(${JSON.stringify(threshold)})`)) throw new Error('the night ruins are open before the arch');
       // dark comes at 20:00; the player waits for it at the arch, and the wait counts (criterion 8)
       await page.waitFor('__e2e.hour() >= 20 || __e2e.hour() < 5', 'dark at 20:00', 300_000);
-      // dark finds the player outside a safe place: the torch is lit and no box opens (G31)
-      await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
+      // dark finds the player outside a safe place: the hands stay as they were and no box opens (G31)
+      if (await page.eval<boolean>('__game.world.torchLit')) throw new Error('a torch lit by itself at dark');
       if (await page.eval<boolean>('!!__e2e.dialog()')) throw new Error('a box opened when dark came');
-      const lit = { x: mouth.x + Math.floor(mouth.w / 2), y: mouth.y + mouth.h - 1 };
-      await page.waitFor(`__e2e.glint(${lit.x}, ${lit.y})`, 'the arch to show its way at night', 5000);
       await me.snap('arch');
       await me.step((await me.state()).facing);
       // standing there answers the riddle and opens nothing: the way is the player's own work

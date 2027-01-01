@@ -5,11 +5,21 @@
 import type * as Phaser from 'phaser';
 import type { AwayAsk, AwayMade } from './halo-worker';
 
-/** What an errand reads: a frame's own cut of its sheet, or a silhouette in memory. */
+interface PictureCut {
+  source: ImageBitmapSource;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** What an errand reads from a picture or from a silhouette in memory. */
 export type Errand =
   | { job: 'halo'; frame: Phaser.Textures.Frame; w: number; h: number }
   | { job: 'halo'; solid: Uint8Array; w: number; h: number }
-  | { job: 'mask'; frame: Phaser.Textures.Frame; over: number };
+  | { job: 'mask'; frame: Phaser.Textures.Frame; over: number }
+  | { job: 'piece'; cut: PictureCut; relief: ImageBitmapSource }
+  | { job: 'sheet'; cut: PictureCut };
 
 /** `made` undefined: no worker could do it. */
 type Done = (made: AwayMade | undefined) => void;
@@ -21,6 +31,10 @@ let ids = 0;
 let handed = false;
 /** undefined until the first errand, null where there is none or it failed */
 let worker: Worker | null | undefined;
+
+export function canSendAway(): boolean {
+  return worker !== null && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
+}
 
 export function sendAway(errand: Errand, done: Done): void {
   line.push({ errand, done });
@@ -45,32 +59,58 @@ export function sendNext(): boolean {
   const id = ++ids;
   out = { id, done };
   if ('solid' in errand) {
-    maker.postMessage({ id, ...errand } satisfies AwayAsk);
-    return true;
+    post(maker, { id, ...errand });
+  } else {
+    void sendPicture(maker, id, errand);
   }
-  const { frame, ...what } = errand;
-  cutOf(frame).then(
-    (bitmap) => {
-      // the worker may have been lost since
-      if (out?.id !== id) return bitmap.close();
-      handed = true;
-      maker.postMessage({ id, ...what, bitmap } as AwayAsk, [bitmap]);
-    },
-    () => back({ id }),
-  );
   return true;
 }
 
-/** Rejects where the texture is gone or its picture cannot be cut. */
-async function cutOf({ source, cutX, cutY, cutWidth, cutHeight }: Phaser.Textures.Frame): Promise<ImageBitmap> {
-  return createImageBitmap(source.image as ImageBitmapSource, cutX, cutY, cutWidth, cutHeight);
+async function sendPicture(maker: Worker, id: number, errand: Exclude<Errand, { solid: Uint8Array }>): Promise<void> {
+  let bitmap: ImageBitmap | undefined;
+  let relief: ImageBitmap | undefined;
+  try {
+    const cut = 'cut' in errand ? errand.cut : {
+      source: errand.frame.source.image as ImageBitmapSource,
+      x: errand.frame.cutX, y: errand.frame.cutY, w: errand.frame.cutWidth, h: errand.frame.cutHeight,
+    };
+    bitmap = await cutOf(cut);
+    if (out?.id !== id) return;
+    if (errand.job === 'piece') relief = await cutOf({ ...cut, source: errand.relief });
+    if (out?.id !== id) return;
+    handed = true;
+    const ask = errand.job === 'piece' ? { id, job: errand.job, bitmap, relief: relief! } as const
+      : errand.job === 'halo' ? { id, job: errand.job, bitmap, w: errand.w, h: errand.h } as const
+      : errand.job === 'mask' ? { id, job: errand.job, bitmap, over: errand.over } as const
+      : { id, job: errand.job, bitmap } as const;
+    if (post(maker, ask, relief ? [bitmap, relief] : [bitmap])) bitmap = relief = undefined;
+  } catch {
+    back({ id });
+  } finally {
+    bitmap?.close();
+    relief?.close();
+  }
+}
+
+async function cutOf({ source, x, y, w, h }: PictureCut): Promise<ImageBitmap> {
+  return createImageBitmap(source, x, y, w, h);
+}
+
+function post(maker: Worker, ask: AwayAsk, transfer: Transferable[] = []): boolean {
+  try {
+    maker.postMessage(ask, transfer);
+    return true;
+  } catch {
+    back({ id: ask.id });
+    return false;
+  }
 }
 
 function back(made: AwayMade): void {
   if (out?.id !== made.id) return;
   const { done } = out;
   out = undefined;
-  done(made.halo || made.mask ? made : undefined);
+  done(made.halo || made.mask || made.piece || made.sheet ? made : undefined);
 }
 
 function workerOf(): Worker | null {
@@ -84,7 +124,7 @@ function workerOf(): Worker | null {
     return null;
   }
   worker.onmessage = ({ data }: MessageEvent<AwayMade>) => back(data);
-  worker.onerror = () => {
+  worker.onerror = worker.onmessageerror = () => {
     worker?.terminate();
     worker = null;
     if (out) back({ id: out.id });

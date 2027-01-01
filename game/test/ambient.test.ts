@@ -24,7 +24,7 @@ describe('ambientOf', () => {
       expect(lite[k].cap, k).toBeLessThan(full[k].cap);
       expect(lite[k].every, k).toBeGreaterThan(full[k].every);
     }
-    for (const k of ['fireEmbers', 'fireSparks', 'fireSmoke', 'campEmbers', 'chimney', 'glints'] as const) {
+    for (const k of ['fireEmbers', 'fireSparks', 'fireSmoke', 'campEmbers', 'chimney'] as const) {
       expect(lite[k], k).toBeGreaterThan(0);
       expect(lite[k], k).toBeLessThan(full[k]);
     }

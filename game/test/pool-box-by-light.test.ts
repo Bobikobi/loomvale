@@ -102,7 +102,7 @@ function rig() {
 }
 /** the game's view, world px: 640 x 360 art px */
 const view = (x: number, y: number) => ({ x, y, width: 160, height: 90 });
-/** The lights of a view in the order the scene lists them (world.ts placeLantern): what she holds, the lamps, the windows. */
+/** The lights of a view in the order the scene lists them (world.ts placeNightPools): what she holds, the lamps, the windows. */
 const listAt = (x: number, y: number, held: readonly PoolLight[] = []): PoolLight[] => [...held, ...lampLights(LAMPS, NIGHT, view(x, y)), ...windowLights(PANES, NIGHT, view(x, y))];
 const name = (l: PoolLight): string => `${l.kind}@${l.x},${l.y}`;
 

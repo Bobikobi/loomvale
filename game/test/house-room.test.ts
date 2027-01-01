@@ -101,7 +101,7 @@ describe('the shaft of sun in a room', () => {
   const picture = (frame: string) => {
     const it = { frame, visible: true, alpha: 1, depth: 0, blend: 0, moved: 0, x: 0, y: 0 };
     const self: Record<string, unknown> = Object.assign(it, {
-      setOrigin: () => self, setScale: () => self, setTint: () => self, setFrame: () => self,
+      setOrigin: () => self, setScale: () => self, setRotation: () => self, setTint: () => self, setFrame: () => self,
       setDepth: (v: number) => { it.depth = v; return self; }, setBlendMode: (v: number) => { it.blend = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; },
       setVisible: (v: boolean) => { it.visible = v; return self; }, setPosition: (x: number, y: number) => { it.moved++; it.x = x; it.y = y; return self; },
     });

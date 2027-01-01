@@ -45,7 +45,7 @@ export const MIRRORED: readonly string[] = [
  * "the trees in the picture have a reversed shadow", "the right side looks shaded, like another sun direction").
  */
 export const LIT_LEFT: readonly string[] = [
-  'tree_oak', 'young_tree', 'sapling', 'stump',
+  'tree_oak', 'young_tree', 'sapling', 'stump', 'oak_stump',
   'young_pine', 'pine_sapling', 'pine_stump',
   'bush_berry', 'bush_berry_b', 'bush_berry_c', 'bush_empty',
   'fig_tree', 'fig_tree_b', 'fig_tree_c', 'fig_tree_empty', 'fig_tree_empty_b', 'fig_tree_empty_c',

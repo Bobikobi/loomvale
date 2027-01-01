@@ -2,7 +2,7 @@
  * Her shadows by night on a painted land (13.11, round four, figure presence #16, order 4: "she casts a moving shadow from each light near her").
  *
  * By day she has the one sun's shadow, the land's own (cast.ts). By night every light whose pool reaches her casts one, away from the light, longer the farther she stands from it, and nearer than two of them
- * are dropped. Of the lights she holds, the torch casts her shadow and the lantern casts none: it hangs on her centre line and its shadow would lie behind her body. Every other standing thing casts from either (track #1204).
+ * are dropped. The torch in her hand also casts her shadow (track #1204).
  *
  * A shadow is a share of the strongest one (`alpha`, 0 to 1): it fades from half the light's radius to the pool's edge, and is fainter where a second light also reaches her (the other light lights what
  * this one shades). The shares are realised as an ordered dither on the art pixel, never a gradient, and two shadows are composed by union: where they overlap the ground is no darker than under one
@@ -10,7 +10,7 @@
  */
 import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, HELD_TORCH, type Hand, type PaintedLightKind, lampOf, paintedPoolTexel } from './light';
+import { CASTER_LIGHT, HELD_TORCH, type Hand, PAINTED_POOL, type PaintedLightKind, lampOf, paintedPoolTexel } from './light';
 
 /** A light as the pool reports it, in world px: where it stands, how far it reaches now, how strongly it burns, and whether she holds it. */
 export interface HerLight {
@@ -18,6 +18,8 @@ export interface HerLight {
   y: number;
   radius: number;
   strength: number;
+  /** the share of `strength` a fire's wood gives it, 0 to 1 (PoolLight.wood): its shadow is cast as if whole and laid thinner by it (HerSun.wood), so a fire that burns down casts none again */
+  wood?: number;
   held?: boolean;
   /** a light she holds: its flame's height and her sole as it was laid (light.ts heldLight) */
   hand?: Hand;
@@ -49,6 +51,8 @@ export interface HerSun extends Sun {
   add: readonly [number, number, number];
   /** the index of the light that casts it in the list herSuns was given: the pool lays the shadow in that light's own box (painted-pool.ts, ruling A of 12.12) */
   light: number;
+  /** how thin the shadow is laid, 0 to 1: the wood its fire has left; whole when left out */
+  wood?: number;
 }
 
 /** The steps her night shadow's share is laid in: a sixteenth of its strength each, too fine to read as rings (the lit pool steps 5 to 9% of its light, DECISIONS 2026-12-12). */
@@ -87,7 +91,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
   const thick = Math.max(1, Math.min(HER_SHADOW.depth, Math.round(wide)));
   const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number; own: boolean }[] = [];
   for (const [k, l] of lights.entries()) {
-    // of what she holds, only the torch casts her own shadow (the owner, 14.12)
+    // the torch she holds casts her own shadow (the owner, 14.12)
     const own = height === undefined && l.held === true;
     if (l.radius <= 0 || (own && l.kind !== 'torch')) continue;
     // hers from the torch is turned from her sole as the light was laid, so it turns with the hand and never with the sprite's anchor
@@ -102,9 +106,9 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     // the pool's own step where she stands (art px about the pool's centre): the share of the core's light the ground holds there
     const c = Math.round(l.radius);
     const level = paintedPoolTexel(Math.round(c + (dx * 4) - 0.5), Math.round(c + (dy * 4) - 0.5), c, l.radius);
-    const lamp = lampOf(l.kind ?? 'lantern', l.held);
+    const lamp = l.kind === undefined ? PAINTED_POOL.lamp : lampOf(l.kind, l.held);
     const add: [number, number, number] = [lamp[0]! * l.strength * level, lamp[1]! * l.strength * level, lamp[2]! * l.strength * level];
-    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength), add, k, own });
+    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength / (l.wood || 1)), add, k, own });
   }
   reach.sort((a, b) => b.f - a.f);
   const use = reach.slice(0, HER_SHADOW.lights);
@@ -125,7 +129,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);
     // soft, as a night pool's sun is (cast.ts Sun.soft, #1277): the ground at her feet is the pool's own contact, so the shadow lays no slab of its own there and its rows lie a band
     // softer; a light level with her no longer lays her silhouette as a sharp checker block in the contact band (closes DECISIONS 2026-12-08's retry when, track #1204)
-    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick, soft: true, ...(l.own ? { heel: true } : {}), add: l.add, light: l.k });
+    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick, soft: true, ...(l.own ? { heel: true } : {}), add: l.add, light: l.k, ...(from.wood !== undefined && from.wood < 1 ? { wood: from.wood } : {}) });
   }
   return out;
 }

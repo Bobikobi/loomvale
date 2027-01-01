@@ -6,13 +6,17 @@
  * In a storm by day an image in the storm's colours (storm-light.ts STORM_PANE) takes each pane's place. All of them are cut into one texture while the storm gathers.
  */
 import * as Phaser from 'phaser';
-import { HOUSE_NIGHT, houseLit, houseRanks, houseShare, houseSmoke, poolAt, type HouseRank, type Lamp } from './light';
+import { HOUSE_NIGHT, houseLit, houseRanks, houseShare, houseSmoke, nightAt, poolAt, type HouseRank, type Lamp } from './light';
+import { SHADE_MS, SHADE_SUB, SHADE_W, shadePass, shadePixels } from './window-shade';
 import { STORM_LAMP, STORM_PANE } from './storm-light';
 import { PANES_WIDE, glassMask, lampGlow, paneCells, paneGlow, type PaintedWindow, type PaneLook } from './window-glow';
 
 const ART = 4;
 /** The one texture of the land's storm panes. */
 const STORM_TEX = 'painted:window:storm';
+type PaneRender = (renderer: unknown, image: Phaser.GameObjects.Image, ...rest: unknown[]) => void;
+/** Phaser's WebGL draws a picture by the steps it kept when the picture was made (RenderSteps), never by its `renderWebGL`. */
+type PaneImage = Phaser.GameObjects.Image & { renderCanvas?: PaneRender; _renderSteps?: PaneRender[] };
 
 interface Entry {
   win: PaintedWindow;
@@ -21,6 +25,8 @@ interface Entry {
   /** the texture the pane was cut from, or '' */
   built: string;
   img?: Phaser.GameObjects.Image;
+  bars?: Uint8Array;
+  shadeFrames?: Phaser.Textures.Frame[];
   /** the storm's pane over it, once a storm by day has gathered */
   storm?: Phaser.GameObjects.Image;
   /** its storm pane could not be cut: the night's stays */
@@ -59,6 +65,9 @@ export class PaintedWindows {
   readonly own = new Map<string, number>();
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
   private readonly ranks: Map<string, HouseRank>;
+  readonly awake = new Map<string, boolean>();
+  private shadeSlot = -1;
+  private shade?: { entry: Entry; img: PaneImage; start: number; direction: number; frame: Phaser.Textures.Frame; steps?: PaneRender[] };
   private stormTex?: { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] };
 
   constructor(
@@ -68,6 +77,10 @@ export class PaintedWindows {
     private readonly seed: number,
     /** the minute the land's last windows are out by (painted-table.ts dawnOf) */
     private readonly dawn: number,
+    private readonly trackDraw?: (image: Phaser.GameObjects.Image) => void,
+    private readonly minuteMs = 0,
+    private readonly film?: string,
+    private readonly inTown?: (win: PaintedWindow) => boolean,
   ) {
     this.ranks = houseRanks(windows.map((w) => w.house), seed);
     for (const win of windows) {
@@ -98,6 +111,7 @@ export class PaintedWindows {
 
   /** Brings a house's windows to the share the one who lives there gives them: at once, or one step of a house's own fade nearer, so a house lit by its minutes does not snap dark as they take it over, nor back. An undefined share gives the house back to its own minutes the same way. */
   follow(house: string, share: number | undefined, minute: number, atOnce: boolean): void {
+    this.awake.set(house, (share ?? 0) > 0);
     const now = this.own.get(house);
     if (now === undefined && share === undefined) return;
     const from = now ?? this.minutesOf(house, minute);
@@ -130,7 +144,7 @@ export class PaintedWindows {
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare).
    * `dark` is the storm itself (dayGloom): from its first step the panes and the lamps' glass are made, one a frame, and where the storm lights them the storm's pane shows in the night's place. */
-  step(minute: number, on = true, storm = 0, dark = 0): void {
+  step(minute: number, on = true, storm = 0, dark = 0, shadeTick?: number): void {
     const ahead = on && dark > 0;
     // one picture cut a frame in a storm by day, a storm she wakes into too
     let cuts = ahead ? 1 : Infinity;
@@ -161,7 +175,80 @@ export class PaintedWindows {
       if (e.storm!.alpha !== covers) e.storm!.setAlpha(covers);
       e.storm!.setDepth(depth + 0.001);
     }
+    this.stepShade(on ? shadeTick : undefined, minute);
     this.stepHeads(ahead ? poolAt(minute, 'lamp', storm) * Math.min(1, dark / 0.4) : 0, ahead, cuts);
+  }
+
+  private stepShade(tick: number | undefined, minute: number): void {
+    if (tick === undefined) {
+      this.shadeSlot = -1;
+      return this.endShade();
+    }
+    const span = this.film ? 6000 : this.minuteMs;
+    const slot = Math.floor(tick / span);
+    const current = this.shade;
+    if (current && (tick < current.start || tick - current.start >= SHADE_MS || !current.img.visible ||
+      current.entry.storm?.visible || this.awake.get(current.entry.win.house) === false)) this.endShade();
+    if (slot !== this.shadeSlot) {
+      this.shadeSlot = slot;
+      if (!this.shade && tick - slot * span < SHADE_MS && nightAt(minute) > 0) for (const e of this.entries) {
+        if (!e.img?.visible || e.storm?.visible || this.inTown?.(e.win) === false) continue;
+        const house = e.win.house;
+        const light = this.shareOf(house, minute);
+        const awake = this.awake.get(house);
+        const direction = this.film
+          ? house === this.film && light > 0 && awake !== false && (slot % 2 ? 1 : -1)
+          : shadePass(house, this.ranks.get(house)!, slot, this.minuteMs, light, awake);
+        if (direction) {
+          this.beginShade(e, e.img, slot * span, direction);
+          break;
+        }
+      }
+    }
+    const shade = this.shade;
+    if (!shade) return;
+    const frames = shade.entry.shadeFrames!;
+    const step = Math.floor(((tick - shade.start) / SHADE_MS) * (frames.length - 1));
+    shade.frame = frames[shade.direction > 0 ? step : frames.length - 1 - step]!;
+  }
+  private beginShade(e: Entry, img: PaneImage, start: number, direction: number): void {
+    const frames = e.shadeFrames ??= this.makeShadeFrames(e, img);
+    const shade = this.shade = { entry: e, img, start, direction, frame: frames[0]!, steps: img._renderSteps };
+    // Only the pane's own draw sees the alternate frame. Covers and reflections keep the base pane.
+    const withShade = (draw: PaneRender): PaneRender => (renderer, image, ...rest) => {
+      const base = image.frame;
+      image.frame = shade.frame;
+      try { draw.call(image, renderer, image, ...rest); }
+      finally { image.frame = base; }
+    };
+    if (shade.steps) img._renderSteps = shade.steps.map(withShade);
+    if (img.renderCanvas) img.renderCanvas = withShade(img.renderCanvas);
+  }
+  private endShade(): void {
+    if (!this.shade) return;
+    const { img, steps } = this.shade;
+    if (steps) img._renderSteps = steps;
+    delete img.renderCanvas;
+    this.shade = undefined;
+  }
+  private makeShadeFrames(e: Entry, img: PaneImage): Phaser.Textures.Frame[] {
+    const tex = img.texture as Phaser.Textures.CanvasTexture;
+    const ctx = tex.getContext();
+    const { cutWidth: w, cutHeight: h } = img.frame;
+    const base = ctx.getImageData(0, 0, w, h);
+    const next = ctx.createImageData(w, h);
+    const count = (w + SHADE_W - 2) * SHADE_SUB + 1;
+    tex.setSize(w, h * (count + 1));
+    ctx.putImageData(base, 0, 0);
+    img.frame.updateUVs();
+    const frames = Array.from({ length: count }, (_, k) => {
+      next.data.set(base.data);
+      shadePixels({ w, h, data: base.data, bars: e.bars! }, next.data, k / SHADE_SUB - SHADE_W);
+      ctx.putImageData(next, 0, h * (k + 1));
+      return tex.add(`shade:${k}`, 0, 0, h * (k + 1), w, h)!;
+    });
+    tex.refresh();
+    return frames;
   }
 
   private stepHeads(a: number, ahead: boolean, cuts: number): void {
@@ -217,6 +304,7 @@ export class PaintedWindows {
       out.getContext('2d')!.putImageData(pane, 0, 0);
       const t = this.world.textures.addCanvas(e.tex, out)!;
       t.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      t.add('pane', 0, 0, 0, pane.width, pane.height);
       e.img = this.lay(e.spr, e.win.box, e.tex);
     } catch (err) {
       e.failed = true;
@@ -259,6 +347,7 @@ export class PaintedWindows {
     const px = this.pixelsOf(e.spr, e.win.box);
     if (!px) return undefined;
     const pane = paneGlow(px.data, px.width, px.height, look);
+    if (!look) e.bars = pane.bars;
     return new ImageData(pane.data as unknown as Uint8ClampedArray<ArrayBuffer>, pane.w, pane.h);
   }
 
@@ -284,10 +373,13 @@ export class PaintedWindows {
     const top = o.y - o.displayHeight + (box[1] - 1) / ART;
     const img = this.world.add.image(left, top, key, frame).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
     this.world.noCast.add(img);
+    this.trackDraw?.(img);
     return img;
   }
 
   private drop(e: Entry): void {
+    if (this.shade?.entry === e) this.endShade();
+    e.shadeFrames = e.bars = undefined;
     if (e.img) this.world.noCast.delete(e.img);
     e.img?.destroy();
     e.img = undefined;

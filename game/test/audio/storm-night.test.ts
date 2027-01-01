@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { NaturePlayer } from '../../src/audio/nature-player';
 import {
-  BLOW_FIRST_MS, BLOW_SILENT_MS, NightHush, POUR_FROM, POUR_UNDER, SUNRISE, WOLF_GONE_MS, thunderDelayMs, type NatureFrame, type ThunderStrike,
+  BLOW_FIRST_MS, BLOW_SILENT_MS, NightHush, POUR_FROM, POUR_UNDER, STILL_MS, SUNRISE, WOLF_GONE_MS, thunderDelayMs, type NatureFrame, type ThunderStrike,
 } from '../../src/audio/nature-schedule';
 import { BLOW_NEAR, CELLAR, ThunderSound } from '../../src/audio/thunder';
 import { rainAnswer } from '../../src/air';
@@ -18,6 +18,28 @@ const said = (h: ReturnType<NightHush['look']>) => ({ frogs: h.frogs || h.wolf, 
 const all = { frogs: true, crickets: true, owl: true };
 const none = { frogs: false, crickets: false, owl: false };
 
+test('a stone hushes the frogs by its landing until they dare again', () => {
+  const hush = new NightHush();
+  const by = (tick: number, x: number): NatureFrame => ({
+    ...night(tick), water: { distance: 3, pan: 0, spot: { x, y: 5 } },
+  });
+  expect(said(hush.look(by(0, 4)))).toEqual(none);
+  hush.splash({ x: 5, y: 5 }, LOOK);
+  expect(said(hush.look(by(LOOK, 4)))).toEqual({ ...none, frogs: true });
+  expect(said(hush.look(by(2 * LOOK, 20)))).toEqual(none);
+  expect(hush.look(by(LOOK + STILL_MS - 1, 4)).frogs).toBe(true);
+  expect(said(hush.look(by(LOOK + STILL_MS, 4)))).toEqual(none);
+});
+
+test('without a splash, a step by the bank still hushes the frogs for the same time', () => {
+  const hush = new NightHush();
+  const afterStep = { ...night(LOOK), at: [4, 5] as const };
+  expect(said(hush.look(night(0)))).toEqual(none);
+  expect(said(hush.look(afterStep))).toEqual({ ...none, frogs: true });
+  expect(hush.look({ ...afterStep, tick: LOOK + STILL_MS - 1 }).frogs).toBe(true);
+  expect(said(hush.look({ ...afterStep, tick: LOOK + STILL_MS }))).toEqual(none);
+});
+
 describe('a near blow', () => {
   test('nothing changes until the blow is heard, then all are silent, then one voice, then the rest', () => {
     const hush = new NightHush();
@@ -28,6 +50,14 @@ describe('a near blow', () => {
     // by the water the frogs are the first to dare
     expect(said(hush.look(night(2_000 + BLOW_SILENT_MS)))).toEqual({ frogs: false, crickets: true, owl: true });
     expect(said(hush.look(night(2_000 + BLOW_SILENT_MS + BLOW_FIRST_MS)))).toEqual(none);
+  });
+
+  test('the front hushes the dry night and gives the first call to the water after rain', () => {
+    const hush = new NightHush();
+    expect(said(hush.look({ ...night(0), hush: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(100), recovery: 1 }, 0))).toEqual({ frogs: false, crickets: true, owl: true });
+    expect(said(hush.look({ ...night(200, 40), recovery: 0.5 }, 0))).toEqual({ frogs: true, crickets: false, owl: true });
+    expect(said(hush.look(night(300), 0))).toEqual(none);
   });
 
   test('away from the water the crickets are the first', () => {
@@ -74,6 +104,14 @@ describe('a pouring rain', () => {
     expect(said(hush.look(night(LOOK), POUR_FROM))).toEqual({ frogs: false, crickets: true, owl: true });
   });
 
+  test('the birds of the day are silent from just before the first drop until the pour lets up', () => {
+    const hush = new NightHush();
+    expect(hush.look(night(0), 0).birds).toBe(false);
+    expect(hush.look({ ...night(LOOK), hush: 1 }, 0).birds).toBe(true);
+    expect(hush.look(night(2 * LOOK), POUR_FROM).birds).toBe(true);
+    expect(hush.look(night(3 * LOOK), POUR_UNDER - 0.01).birds).toBe(false);
+  });
+
   test('a rain that wavers about the mark does not switch them on and off', () => {
     const hush = new NightHush();
     hush.look(night(0), POUR_FROM);
@@ -103,9 +141,10 @@ class Node {
   readonly pan = new Param();
   readonly frequency = new Param();
   readonly playbackRate = new Param();
+  starts = 0;
   connect(to: Node) { this.outputs.push(to); return to; }
   disconnect() {}
-  start() {}
+  start() { this.starts += 1; }
   stop() {}
 }
 
@@ -121,7 +160,7 @@ function player() {
   const nature = new NaturePlayer(context as unknown as AudioContext, out as unknown as AudioNode);
   // the thunder alone reaches the mix through a filter of its own
   const thunder = made.find((n) => n.outputs[0]?.outputs[0] === out)!;
-  return { nature, thunder, walls: thunder.outputs[0]! };
+  return { nature, thunder, walls: thunder.outputs[0]!, calls: () => made.reduce((sum, node) => sum + node.starts, 0) };
 }
 
 const strike = (distanceMetres: number): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed: 1, distanceMetres, leadMs: 100, pan: 0 });
@@ -129,6 +168,23 @@ const strike = (distanceMetres: number): ThunderStrike => ({ atMs: 0, soundAtMs:
 afterEach(() => vi.restoreAllMocks());
 
 describe('the player', () => {
+  test('after a splash, one frog calls early and the next call follows at the usual pace', () => {
+    const { nature, calls } = player();
+    const water = { x: 5, y: 5 };
+    const update = (tick: number) => nature.update({
+      ...night(tick), trees: [], water: { distance: 3, pan: 0, spot: water },
+    }, 0, 0, false);
+    update(0);
+    nature.splash(water, LOOK);
+    const returnAt = LOOK + STILL_MS;
+    for (let tick = LOOK; tick < returnAt; tick += LOOK) update(tick);
+    expect(calls()).toBe(0);
+    for (let tick = returnAt; tick <= returnAt + 2_000; tick += LOOK) update(tick);
+    expect(calls()).toBe(1);
+    for (let tick = returnAt + 2_000 + LOOK; tick <= returnAt + 11_000; tick += LOOK) update(tick);
+    expect(calls()).toBeGreaterThanOrEqual(2);
+  });
+
   test('a near blow rests the crickets when its sound arrives; a far one rests nobody', () => {
     const { nature } = player();
     const near = strike(BLOW_NEAR.gone);

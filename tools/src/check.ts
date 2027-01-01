@@ -40,6 +40,7 @@ import { accentsOf, allowedColors, rampProblems } from './kit/ramps';
 import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
+import { ROOT_KINDS, rootKindProblem } from './kit/root-kinds';
 import { scaleProblems } from './kit/scale';
 import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
@@ -73,6 +74,7 @@ import { checkPlay, rewardItems, itemSources } from './play';
 import { checkDeadProps } from './deadprops';
 import { borrowedIssues } from './borrowed-pictures';
 import { twinIssues } from './twins';
+import { checkPaintedFalls } from './painted-falls';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
@@ -219,7 +221,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo), ...shelterIssues(result.assembled.bundle, repo));
     // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
-    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle), ...checkPaintedFalls(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
@@ -1041,6 +1043,13 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     }
   }
   if (entries[b.params.hunt.throw_item]?.class !== 'hand') err(PARAMS_FILE, 'params.hunt.throw_item', 'the hunt throw item must name a hand liftable');
+  const torch = b.params.torch;
+  if (torch && entries[torch.flies_as]?.class !== 'hand') err(PARAMS_FILE, 'params.torch.flies_as', 'a thrown torch flies as a hand liftable');
+  for (const [id, item] of Object.entries(b.items)) {
+    if (item.tool?.kind !== 'torch') continue;
+    if (!torch) err(item.file, `items.${id}.tool.kind`, 'a torch needs the numbers of `params.torch`');
+    if (item.wear?.slot !== 'hand') err(item.file, `items.${id}.wear`, 'a torch is held: give it "wear" with the slot "hand"');
+  }
   if (c.pile_max > c.area_cap) err(PARAMS_FILE, 'params.stones.pile_max', 'a pile never holds more than an area does: pile_max <= area_cap');
   // The original stones keep their specific range, roll and starting-might balance.
   const small = entries['core/stone'];
@@ -1472,8 +1481,14 @@ export function checkKits(a: Assembled): Issue[] {
       if (strideIssue) issues.push({ file: kitFile, where, message: strideIssue, level: 'error' });
       const rich = richProblem(kitId, name, s);
       if (rich) issues.push({ file: kitFile, where, message: rich, level: 'error' });
+      // A tree on other roots is the first drawing's size as long as its crown and trunk are that drawing's (tools/src/kit/root-kinds.ts); if not, it is judged on its own
+      const firstOf = kitId === 'core/base-kit' ? kit.sprites[ROOT_KINDS[name]?.first ?? ''] : undefined;
+      const pair = firstOf && [firstOf.file, s.file].map((f) => join(kit.dir, f));
+      const rooted = pair?.every((f) => existsSync(f)) ? { problem: rootKindProblem(name, readPng(pair[0]!), readPng(pair[1]!)) } : undefined;
+      if (rooted?.problem) issues.push({ file: kitFile, where, message: rooted.problem, level: 'error' });
+      const sized = rooted !== undefined && rooted.problem === undefined;
       // A declared height in characters is held to its kind's floor (NATURE section 1, STYLE 1b).
-      for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
+      if (!sized || s.scale === undefined) for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) {
         issues.push({ file: kitFile, where, message: `missing file ${kit.rel}/${s.file}`, level: 'error' });

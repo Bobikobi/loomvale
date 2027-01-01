@@ -56,6 +56,14 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
     expect(fire[1]).toBeLessThan(rests.hearth!.foot[1]);
   });
 
+  test('the shipped valley cut keeps both real ring pieces at the sizes needed for a single ring', () => {
+    const { files } = read<{ files: { path: string; sha256: string }[] }>('game/painted/valley-v1.json');
+    // These rows come from the manifest's scene.json. A recut needs a fresh inspection of both ring pieces.
+    expect(files.find(({ path }) => path === 'scene.json')?.sha256).toBe('9d2d3edf488fbfcaa26ebfa4d918b43b4962fd4427d247c408af149fd35ba0b7');
+    const objects = [{ i: 317, w: 26, h: 36, fy: 886 }, { i: 318, w: 28, h: 38, fy: 887 }];
+    expect(ringFireSpot(rests, pieces, objects)).toEqual({ at: [875, 874], behind: 886 });
+  });
+
   test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {
     const { map } = read<{ map: { slots: { kind: string; x: number; y: number }[] } }>('content/core/map.json');
     const slot = map.slots.find((s) => s.kind === 'camp')!;

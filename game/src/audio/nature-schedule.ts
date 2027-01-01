@@ -1,6 +1,6 @@
 import type { Area } from './areas';
 import { DISTANCES, THUNDER_METRES, carried, type DistanceId, type SoundRow } from './distance';
-import { FULL_RAIN } from '../air';
+import { FULL_RAIN, NEAREST } from '../air';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -18,7 +18,9 @@ export const NIGHTFALL = 20 * 60;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
-/** How long after her last step there the frogs dare again, in ms: she stood still, or she went away. */
+/** A splash is heard by frogs within this many tiles of where the stone went under. */
+const FROG_SPLASH_REACH = 6;
+/** How long after a disturbance the frogs dare again, in ms. */
 export const STILL_MS = 3_000;
 /** Tiles to a wolf that is out, inside which the frogs, the crickets and the owl are silent; its eyes show from farther. */
 export const WOLF_NEAR = 6;
@@ -49,15 +51,19 @@ export interface Spot {
   area?: Area;
 }
 
+export interface SleptNight { rain: number; thunder?: ThunderStrike; dawn: NatureFrame; dawnRain: number }
+
 export interface NatureFrame {
   seed: number;
   tick: number;
   minute: number;
   sunrise: number;
   cover: number;
+  hush?: number;
+  recovery?: number;
   /** the nearest meadow that is not a cold land's: its insects by day, its crickets by night */
   meadow: NearbyGround;
-  water: NearbyGround;
+  water: NearbyGround & { spot?: Spot };
   grove: NearbyGround;
   /** the trees that stand on the map: a bird that is not drawn calls from one of them. The same list every time; it is read when a call is due and never else. */
   trees: readonly Spot[];
@@ -68,13 +74,14 @@ export interface NatureFrame {
 }
 
 /**
- * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
+ * What the night's voices fall silent for: a step beside the water or a splash hushes the frogs,
  * a wolf near hushes everything that calls at night, a near blow of thunder does too until one voice dares and then the rest,
  * and in a pouring rain the crickets and the owl rest. Sound only: the wolf's eyes are its visible twin (G27).
  */
 export class NightHush {
   private at: readonly [number, number] | undefined;
   private frogsUntil = -Infinity;
+  private splashes: { spot: Spot; until: number }[] = [];
   private wolfUntil = -Infinity;
   /** when the sound of each near blow arrives */
   private blows: number[] = [];
@@ -84,9 +91,25 @@ export class NightHush {
   reset(): void {
     this.at = undefined;
     this.frogsUntil = -Infinity;
+    this.splashes.length = 0;
     this.wolfUntil = -Infinity;
     this.blows = [];
     this.pouring = false;
+  }
+
+  /** The stone has gone under at this water tile. */
+  splash(spot: Spot, tick: number): void {
+    this.splashes.push({ spot, until: tick + STILL_MS });
+  }
+
+  private splashHush(water: Spot | undefined, tick: number): boolean {
+    let quiet = false;
+    for (let i = this.splashes.length - 1; i >= 0; i -= 1) {
+      const { spot, until } = this.splashes[i]!;
+      if (tick >= until) this.splashes.splice(i, 1);
+      else if (water && tick >= until - STILL_MS && Math.hypot(spot.x - water.x, spot.y - water.y) < FROG_SPLASH_REACH) quiet = true;
+    }
+    return quiet;
   }
 
   /** The sound of a near blow arrives at `tick`. */
@@ -100,25 +123,29 @@ export class NightHush {
   }
 
   /** `rain`: as it is answered (air.ts `rainAnswer`). `wolf` holds them all; the others say which voice is silent. */
-  look(frame: NatureFrame, rain = 0): { frogs: boolean; crickets: boolean; owl: boolean; wolf: boolean } {
+  look(frame: NatureFrame, rain = 0): { frogs: boolean; crickets: boolean; owl: boolean; wolf: boolean; birds: boolean } {
     const { at, tick } = frame;
     const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
     this.at = at;
     if (stepped && frame.water.distance < FROG_SHY) this.frogsUntil = tick + STILL_MS;
+    const splash = this.splashes.length > 0 && this.splashHush(frame.water.spot, tick);
     if (frame.hunter < WOLF_NEAR) this.wolfUntil = tick + WOLF_GONE_MS;
     this.pouring = rain >= (this.pouring ? POUR_UNDER : POUR_FROM);
     this.blows = this.blows.filter((blow) => tick < blow + BLOW_SILENT_MS + BLOW_FIRST_MS);
     const since = this.blows.map((blow) => tick - blow).filter((ms) => ms >= 0);
+    const weatherHush = (frame.hush ?? 0) >= 0.5;
     const silent = since.some((ms) => ms < BLOW_SILENT_MS);
-    const daring = !silent && since.length > 0;
+    const daring = !silent && (since.length > 0 || (frame.recovery ?? 0) >= 0.1);
     // the first to dare is heard by someone: the frogs where their water is near, else the crickets
     const frogsFirst = daring && frogLevel(frame.minute, frame.water.distance) > 0;
     const wolf = tick < this.wolfUntil;
     return {
-      frogs: tick < this.frogsUntil || silent || (daring && !frogsFirst),
-      crickets: wolf || silent || frogsFirst || this.pouring,
-      owl: wolf || silent || daring || this.pouring,
+      frogs: tick < this.frogsUntil || splash || silent || (daring && !frogsFirst),
+      crickets: wolf || silent || weatherHush || frogsFirst || this.pouring,
+      owl: wolf || silent || weatherHush || daring || this.pouring,
       wolf,
+      // by day: from just before the first drop until the pour lets up
+      birds: weatherHush || this.pouring,
     };
   }
 }
@@ -190,7 +217,7 @@ export function leafLevel(wind: number, distance: number): number {
 export const THUNDER_CHARGE = 0.5;
 export const STRIKE_DISTANCE = THUNDER_METRES;
 /** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
-export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
+export { NEAREST } from '../air';
 /** How bright a flash is inside a house; how loud its thunder is there is `THROUGH_WALLS` (thunder.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
 const SOUND_METRES_PER_SECOND = 343;

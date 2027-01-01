@@ -76,9 +76,9 @@ export function sheetAlpha(source: CanvasImageSource): SheetAlpha | null {
   return out;
 }
 
-/** Another reader's whole read of the source, kept for everyone (normal-maps.ts). A canvas is left out: it can be drawn again. */
-export function keepAlpha(source: CanvasImageSource, read: SheetAlpha): void {
-  if (!('getContext' in source) && readsWhole(source) && !store.get(source as object)) store.set(source as object, read);
+/** Another reader's whole read of the source, kept for everyone. A canvas is cached only when the caller publishes it as immutable. */
+export function keepAlpha(source: CanvasImageSource, read: SheetAlpha, immutable = false): void {
+  if ((immutable || !('getContext' in source)) && readsWhole(source) && !store.get(source as object)) store.set(source as object, read);
 }
 
 /** A frame cut out of a sheet's alpha as a mask, 1 where the alpha is over `over`; null when the frame does not lie whole in the sheet. */

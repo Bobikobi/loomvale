@@ -37,7 +37,7 @@
  * Known leftover: in scene w, after the camera is thrown a screen aside for one frame (a patched run, not a scene of this tool), a wood's shade edge differs by 66 to 102 px
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
- * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
+ * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the torch lit; c = the camp at night with a built fire.
  * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings the
  * lake's water into view after the hour has moved; refused when no water comes in), mn (a walk past the town's lamps and back,
  * at night: lights come into view and leave it; refused when none does). The walk to the lake does not catch a picture on the card left behind while its water was out of view: each tile the
@@ -46,14 +46,16 @@
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { torchFixture } from '../../game/e2e/teleport';
 import { cpus, loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
+import { reportBuilds } from './build-provenance';
 import { stillSceneWrite } from './still-scene';
 
 export interface SceneDef {
@@ -64,7 +66,7 @@ export interface SceneDef {
   tile: readonly [number, number];
   /** a fire built on this tile first (she stands on `tile` after) */
   fireAt?: readonly [number, number];
-  lantern: boolean;
+  torch: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
   walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number; back?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; after: number } };
   /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
@@ -79,19 +81,19 @@ export interface SceneDef {
 
 /** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
 export const SCENES: readonly SceneDef[] = [
-  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 8], lantern: false },
-  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 8], lantern: true },
-  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 16], fireAt: [13, 19], lantern: true },
+  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 8], torch: false },
+  { id: 'b', what: 'town square, night, torch lit', minute: 1350, tile: [18, 8], torch: true },
+  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 16], fireAt: [13, 19], torch: true },
 ];
 
-/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484); mx and my = a walk below the town's walls at noon, to the right and then down (a cut or a seam that only a moving view shows). */
+/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the torch, the open water about two fifths of the frame (the still water's proof, #1484); mx and my = a walk below the town's walls at noon, to the right and then down (a cut or a seam that only a moving view shows). */
 export const EXTRA_SCENES: readonly SceneDef[] = [
-  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 22], lantern: false },
-  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 22], lantern: false },
-  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 12], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
-  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 13], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
-  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 26], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
-  { id: 'mn', what: 'a walk to the left past the town\'s lamps and back, night, lantern lit', minute: 1350, tile: [25, 8], lantern: true, walk: { key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } }, lightsTurn: true, holds: ['nothreads'] },
+  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 22], torch: false },
+  { id: 'n', what: 'the lake, east shore, night, no torch', minute: 1350, tile: [12, 22], torch: false },
+  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 12], torch: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
+  { id: 'my', what: 'a walk down from below the town, noon', minute: 780, tile: [33, 16], torch: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 26], torch: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
+  { id: 'mn', what: 'a walk to the left past the town\'s lamps and back, night, torch lit', minute: 1350, tile: [25, 8], torch: true, walk: { key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } }, lightsTurn: true, holds: ['nothreads'] },
 ];
 /** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
 export const MINUTE_STEPS = 240;
@@ -516,7 +518,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     if (holdClock) await page.eval(holdClock);
     await stand(scene.tile);
     await page.eval(stillSceneWrite({ minute: scene.minute }));
-    if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
+    if (scene.torch) await page.eval(torchFixture(true));
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await closeBoxes(page);
     // the UI is DOM over the canvas: a clock, a bar, a box would differ for reasons that are not the picture
@@ -637,13 +639,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.error(args);
     return 2;
   }
-  for (const dir of [args.a, args.b]) {
-    const fault = dir ? buildFault(resolve(dir)) : undefined;
-    if (fault) {
-      console.error(`bad use: ${fault}`);
-      return 2;
-    }
-  }
+  if (!reportBuilds(args.a, args.bisect ? undefined : args.b)) return 2;
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;
   if (out) mkdirSync(out, { recursive: true });

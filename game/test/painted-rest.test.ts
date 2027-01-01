@@ -12,7 +12,6 @@ import type { PoolCaster } from '../src/painted-pool';
 import { StrikeWatch } from '../src/room-strike';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
-import { LampSound } from '../src/work-sounds';
 
 // Use the scene's update and walking methods, with stand-ins for Phaser's rendering objects.
 vi.mock('phaser', () => {
@@ -108,8 +107,8 @@ function harness({ omitAltSide = false } = {}) {
     houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
-    'animate', 'placeLabels', 'drawMist', 'placeHalos', 'placeSmoke', 'placePredators',
-    'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
+    'animate', 'placeLabels', 'placeHalos', 'placeSmoke', 'placePredators',
+    'releaseStones', 'chargeFrame', 'dimInCover', 'playSong',
     'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
@@ -127,9 +126,9 @@ function harness({ omitAltSide = false } = {}) {
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    strikeWatch: new StrikeWatch(), fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
+    strikeWatch: new StrikeWatch(), worldAir: { swayFog: nothing, bakeNextCloud: nothing, drawMist: empty, stepClassicSunDust: nothing }, air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle() { return this; }, setVisible: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
-    momentGlow: new MomentLight(), lamp: new LampSound(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [],
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})), ahead: () => undefined, awaited: () => false, pump: () => undefined },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
@@ -145,6 +144,26 @@ function harness({ omitAltSide = false } = {}) {
 }
 
 describe('painted player rest', () => {
+  test('a work with no move of its own keeps the look the player stands in, and bends to one on the ground', () => {
+    const { world, s, draw } = harness();
+    const bar = { clear: () => bar, fillStyle: () => bar, fillRect: () => bar };
+    const at = Object.assign(world, { bar }) as unknown as { busyVerb: string; busyMs: number; busyFrom: number; busyBlows?: number };
+    const drawBusy = (WorldScene.prototype as unknown as { drawBusy(this: unknown, s: unknown): void }).drawBusy;
+    const played = vi.spyOn(world, 'playClip').mockReturnValue(true);
+    s.busy = true;
+    for (const [verb, bends] of [['light', true], ['craft', false]] as const) {
+      Object.assign(at, { busyVerb: verb, busyMs: 1000, busyFrom: 0, busyBlows: undefined });
+      draw.mockClear();
+      played.mockClear();
+      for (const t of [0, 200, 400]) {
+        s.tick = t;
+        drawBusy.call(world, s);
+      }
+      expect(played.mock.calls.map(([v]) => v)).toEqual(bends ? ['pickup', 'pickup', 'pickup'] : []);
+      expect(draw.mock.calls.some(([key]) => key === walk(base))).toBe(false);
+    }
+  });
+
   test('a deferred clip stops the current clip, restores the standing pose and warns once per verb in play', () => {
     const { world, draw, shown } = harness();
     vi.stubEnv('MODE', 'production');
@@ -321,6 +340,26 @@ describe('painted player rest', () => {
     }
     expect(casts[0]).toEqual(casts[4]);
     expect(casts[1]).toEqual(casts[3]);
+  });
+
+  test('a torch on the ground is the last of the pool\'s lights at night and none of them by day', () => {
+    const { world, s, tick } = harness();
+    const pool = vi.fn((_view, _lights: { kind: string }[]) => {});
+    let torches: object[] = [];
+    Object.assign(world, { pool: { update: pool }, preparePools: () => {}, lyingTorches: { any: true, poolLights: () => torches, frame: () => {} } });
+    const kinds = (time: number, night: boolean) => {
+      s.tick = night ? params.day_length_ms / 2 : 0;
+      // the harness never runs the 250 ms refresh that reads the night off the clock
+      Object.assign(world, { night: night ? 1 : 0 });
+      tick(time);
+      return pool.mock.lastCall![1].map((l) => l.kind);
+    };
+    const before = kinds(0, true);
+    expect(before).toContain('lamp');
+    torches = [{ x: 30, y: 30, kind: 'torch', seed: 1, share: 1 }];
+    // every light that was there keeps its place, so the pool keeps its box
+    expect(kinds(120, true)).toEqual([...before, 'torch']);
+    expect(kinds(240, false)).toEqual([]);
   });
 });
 

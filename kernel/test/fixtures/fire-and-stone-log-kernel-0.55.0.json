@@ -1,0 +1,2790 @@
+{
+ "madeBy": "kernel 0.55.0",
+ "map": {
+  "id": "core/world",
+  "creator": "core",
+  "title": "The valley",
+  "file": "content/core/map.json",
+  "width": 12,
+  "height": 8,
+  "legend": {
+   ".": {
+    "sprite": "core/base-kit:tiles/grass",
+    "solid": false,
+    "tag": "meadow"
+   },
+   ",": {
+    "sprite": "core/base-kit:tiles/grass_flowers",
+    "solid": false,
+    "tag": "meadow"
+   },
+   "\"": {
+    "sprite": "core/base-kit:tiles/grove",
+    "solid": false,
+    "tag": "grove"
+   },
+   "T": {
+    "sprite": "core/base-kit:tiles/forest",
+    "solid": true,
+    "tag": "grove"
+   },
+   "~": {
+    "sprite": "core/base-kit:tiles/water",
+    "solid": true,
+    "tag": "water"
+   },
+   "_": {
+    "sprite": "core/base-kit:tiles/sand",
+    "solid": false,
+    "tag": "riverbank"
+   },
+   ":": {
+    "sprite": "core/base-kit:tiles/path",
+    "solid": false,
+    "tag": "path"
+   },
+   "=": {
+    "sprite": "core/base-kit:tiles/cobble",
+    "solid": false,
+    "tag": "town"
+   },
+   "#": {
+    "sprite": "core/base-kit:tiles/ruin_floor",
+    "solid": false,
+    "tag": "ruin"
+   },
+   "%": {
+    "sprite": "core/base-kit:tiles/rubble",
+    "solid": true,
+    "tag": "ruin"
+   },
+   "^": {
+    "sprite": "core/base-kit:tiles/grass",
+    "solid": true,
+    "tag": "meadow"
+   },
+   "A": {
+    "sprite": "core/base-kit:tiles/rubble",
+    "solid": true,
+    "tag": "ruin"
+   },
+   "j": {
+    "sprite": "core/base-kit:tiles/bridge",
+    "solid": false,
+    "tag": "riverbank"
+   },
+   "a": {
+    "sprite": "core/base-kit:tiles/rubble",
+    "solid": false,
+    "tag": "ruin"
+   },
+   "b": {
+    "sprite": "core/base-kit:tiles/sand",
+    "solid": false,
+    "tag": "ruin"
+   }
+  },
+  "ground": [
+   "............",
+   "............",
+   "............",
+   "............",
+   "............",
+   "............",
+   "............",
+   "............"
+  ],
+  "plan": {
+   "regions": [
+    {
+     "id": "core/north-wood",
+     "purpose": "passage",
+     "cells": [
+      [
+       0,
+       0,
+       48,
+       2
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "forest",
+      "frame",
+      "world:elf"
+     ],
+     "opens_by": "core/the-north-wood"
+    },
+    {
+     "id": "core/sun-bank-north",
+     "purpose": "stop",
+     "cells": [
+      [
+       2,
+       2,
+       11,
+       10
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow",
+      "riverbank"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 30,
+      "core/base-kit:props/flowers": 20,
+      "core/base-kit:props/pebbles": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/wake-bank",
+     "purpose": "stop",
+     "cells": [
+      [
+       2,
+       12,
+       11,
+       11
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow",
+      "riverbank"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 50,
+      "core/base-kit:props/flowers": 30,
+      "core/base-kit:props/flowers_white": 20,
+      "core/base-kit:props/pebbles": 20
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/south-bank",
+     "purpose": "stop",
+     "cells": [
+      [
+       2,
+       23,
+       11,
+       11
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow",
+      "riverbank"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 30,
+      "core/base-kit:props/flowers": 20,
+      "core/base-kit:props/mushrooms_small": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/river",
+     "purpose": "passage",
+     "cells": [
+      [
+       13,
+       2,
+       3,
+       32
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "water"
+     ]
+    },
+    {
+     "id": "core/bay",
+     "purpose": "passage",
+     "cells": [
+      [
+       0,
+       34,
+       16,
+       30
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "water",
+      "riverbank",
+      "frame"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 60
+     },
+     "opens_by": "core/the-landing"
+    },
+    {
+     "id": "core/west-gate",
+     "purpose": "passage",
+     "cells": [
+      [
+       16,
+       2,
+       6,
+       12
+      ],
+      [
+       22,
+       12,
+       1,
+       2
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 30,
+      "core/base-kit:props/flowers_white": 20,
+      "core/base-kit:props/pebbles": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/camp-meadow",
+     "purpose": "stop",
+     "cells": [
+      [
+       16,
+       14,
+       16,
+       5
+      ],
+      [
+       16,
+       19,
+       16,
+       6
+      ],
+      [
+       32,
+       14,
+       7,
+       4
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 50,
+      "core/base-kit:props/flowers": 30,
+      "core/base-kit:props/flowers_white": 20
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/town-shelf",
+     "purpose": "stop",
+     "cells": [
+      [
+       22,
+       2,
+       17,
+       10
+      ],
+      [
+       23,
+       12,
+       16,
+       2
+      ]
+     ],
+     "height": 1,
+     "tags": [
+      "town"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 20,
+      "core/base-kit:props/flowers": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/town-foot",
+     "purpose": "passage",
+     "cells": [
+      [
+       39,
+       2,
+       7,
+       17
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 40,
+      "core/base-kit:props/flowers_blue": 20,
+      "core/base-kit:props/rock_mossy": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/gate-yard",
+     "purpose": "stop",
+     "cells": [
+      [
+       32,
+       18,
+       7,
+       2
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 20,
+      "core/base-kit:props/rock_mossy": 10
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/ruins-night",
+     "purpose": "stop",
+     "cells": [
+      [
+       32,
+       20,
+       7,
+       13
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin",
+      "walled"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 30,
+      "core/base-kit:props/mushrooms_small": 30
+     },
+     "opens_by": "core/the-night-arch"
+    },
+    {
+     "id": "core/garden-court",
+     "purpose": "stop",
+     "cells": [
+      [
+       39,
+       19,
+       6,
+       6
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin"
+     ],
+     "cover": {
+      "core/base-kit:props/rock_mossy": 20,
+      "core/base-kit:props/pebbles": 20
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/ruins-terrace",
+     "purpose": "stop",
+     "cells": [
+      [
+       39,
+       25,
+       6,
+       7
+      ]
+     ],
+     "height": 1,
+     "tags": [
+      "ruin"
+     ],
+     "cover": {
+      "core/base-kit:props/rock_mossy": 40,
+      "core/base-kit:props/pebbles": 40
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/east-lane",
+     "purpose": "passage",
+     "cells": [
+      [
+       45,
+       19,
+       1,
+       15
+      ],
+      [
+       46,
+       21,
+       1,
+       3
+      ],
+      [
+       46,
+       29,
+       1,
+       3
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "meadow",
+      "hollow"
+     ],
+     "cover": {
+      "core/base-kit:props/rock_mossy": 60,
+      "core/base-kit:props/mushrooms_small": 60
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/ruins-south",
+     "purpose": "passage",
+     "cells": [
+      [
+       39,
+       32,
+       6,
+       1
+      ],
+      [
+       32,
+       33,
+       13,
+       1
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin",
+      "meadow"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 20,
+      "core/base-kit:props/grass_tall": 20
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/grove",
+     "purpose": "stop",
+     "cells": [
+      [
+       16,
+       25,
+       16,
+       9
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "grove"
+     ],
+     "cover": {
+      "core/base-kit:props/mushrooms_small": 80,
+      "core/base-kit:props/fallen_branches": 60,
+      "core/base-kit:props/flowers_white": 40,
+      "core/base-kit:props/glow_mushrooms": 40,
+      "core/base-kit:props/log_mossy": 30
+     },
+     "opens_by": "wake"
+    },
+    {
+     "id": "core/tangle",
+     "purpose": "stop",
+     "cells": [
+      [
+       20,
+       34,
+       25,
+       15
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "grove"
+     ],
+     "cover": {
+      "core/base-kit:props/mushrooms_small": 60,
+      "core/base-kit:props/rock_mossy": 50,
+      "core/base-kit:props/glow_mushrooms": 40
+     },
+     "opens_by": "core/the-tangle"
+    },
+    {
+     "id": "core/descent-cut",
+     "purpose": "passage",
+     "cells": [
+      [
+       45,
+       34,
+       2,
+       15
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin",
+      "forest",
+      "world:undead"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 40,
+      "core/base-kit:props/fallen_branches": 40
+     },
+     "opens_by": "core/the-descent"
+    },
+    {
+     "id": "core/undead-descent",
+     "purpose": "passage",
+     "cells": [
+      [
+       20,
+       49,
+       28,
+       15
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "ruin",
+      "ash",
+      "world:undead"
+     ],
+     "cover": {
+      "core/base-kit:props/pebbles": 80,
+      "core/base-kit:props/glow_mushrooms": 60,
+      "core/base-kit:props/mushrooms_small": 40,
+      "core/base-kit:props/fallen_branches": 20
+     },
+     "opens_by": "core/the-descent"
+    },
+    {
+     "id": "core/shore-way",
+     "purpose": "passage",
+     "cells": [
+      [
+       16,
+       34,
+       4,
+       30
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "forest",
+      "riverbank",
+      "world:human"
+     ],
+     "cover": {
+      "core/base-kit:props/grass_tall": 40,
+      "core/base-kit:props/pebbles": 20
+     },
+     "opens_by": "core/the-shore-way"
+    },
+    {
+     "id": "core/east-hills",
+     "purpose": "passage",
+     "cells": [
+      [
+       48,
+       0,
+       16,
+       64
+      ],
+      [
+       47,
+       21,
+       1,
+       28
+      ],
+      [
+       46,
+       24,
+       1,
+       5
+      ]
+     ],
+     "height": 1,
+     "tags": [
+      "heath",
+      "frame",
+      "scenery"
+     ],
+     "cover": {
+      "core/base-kit:props/rock_mossy": 30,
+      "core/base-kit:props/grass_tall": 20
+     }
+    },
+    {
+     "id": "core/woods",
+     "purpose": "passage",
+     "cells": [
+      [
+       0,
+       2,
+       2,
+       32
+      ],
+      [
+       46,
+       2,
+       2,
+       19
+      ],
+      [
+       46,
+       32,
+       1,
+       2
+      ]
+     ],
+     "height": 0,
+     "tags": [
+      "forest",
+      "frame"
+     ]
+    }
+   ],
+   "paths": [
+    {
+     "id": "core/bank-path",
+     "width": 1,
+     "via": [
+      [
+       7,
+       6
+      ],
+      [
+       7,
+       8
+      ],
+      [
+       8,
+       8
+      ],
+      [
+       8,
+       11
+      ],
+      [
+       8,
+       13
+      ],
+      [
+       6,
+       13
+      ],
+      [
+       6,
+       17
+      ],
+      [
+       6,
+       19
+      ],
+      [
+       8,
+       19
+      ],
+      [
+       8,
+       22
+      ],
+      [
+       9,
+       22
+      ]
+     ]
+    },
+    {
+     "id": "core/north-track",
+     "width": 1,
+     "via": [
+      [
+       7,
+       6
+      ],
+      [
+       6,
+       6
+      ],
+      [
+       6,
+       2
+      ]
+     ]
+    },
+    {
+     "id": "core/bridge-road",
+     "width": 1,
+     "via": [
+      [
+       6,
+       17
+      ],
+      [
+       6,
+       18
+      ],
+      [
+       10,
+       18
+      ],
+      [
+       10,
+       17
+      ],
+      [
+       12,
+       17
+      ],
+      [
+       16,
+       17
+      ],
+      [
+       17,
+       17
+      ],
+      [
+       17,
+       16
+      ],
+      [
+       23,
+       16
+      ],
+      [
+       23,
+       15
+      ],
+      [
+       28,
+       15
+      ],
+      [
+       28,
+       14
+      ],
+      [
+       28,
+       13
+      ]
+     ]
+    },
+    {
+     "id": "core/old-road",
+     "width": 1,
+     "via": [
+      [
+       28,
+       17
+      ],
+      [
+       29,
+       17
+      ],
+      [
+       29,
+       18
+      ],
+      [
+       36,
+       18
+      ]
+     ]
+    },
+    {
+     "id": "core/market-way",
+     "width": 2,
+     "via": [
+      [
+       35,
+       14
+      ],
+      [
+       35,
+       17
+      ]
+     ]
+    },
+    {
+     "id": "core/garden-way",
+     "width": 1,
+     "via": [
+      [
+       36,
+       17
+      ],
+      [
+       39,
+       17
+      ],
+      [
+       39,
+       24
+      ],
+      [
+       43,
+       24
+      ],
+      [
+       43,
+       26
+      ]
+     ]
+    },
+    {
+     "id": "core/grove-track",
+     "width": 1,
+     "via": [
+      [
+       17,
+       19
+      ],
+      [
+       17,
+       24
+      ],
+      [
+       24,
+       24
+      ],
+      [
+       24,
+       31
+      ]
+     ]
+    },
+    {
+     "id": "core/descent-way",
+     "width": 1,
+     "via": [
+      [
+       45,
+       35
+      ],
+      [
+       45,
+       38
+      ],
+      [
+       46,
+       38
+      ],
+      [
+       46,
+       43
+      ],
+      [
+       45,
+       43
+      ],
+      [
+       45,
+       48
+      ]
+     ]
+    }
+   ],
+   "routes": [
+    {
+     "id": "core/maru-round-east",
+     "who": "Maru",
+     "hours": [
+      5,
+      10
+     ],
+     "via": [
+      [
+       29,
+       7
+      ],
+      [
+       31,
+       7
+      ],
+      [
+       31,
+       10
+      ],
+      [
+       33,
+       10
+      ],
+      [
+       33,
+       12
+      ],
+      [
+       36,
+       12
+      ],
+      [
+       36,
+       13
+      ],
+      [
+       36,
+       14
+      ],
+      [
+       36,
+       18
+      ],
+      [
+       36,
+       17
+      ],
+      [
+       39,
+       17
+      ],
+      [
+       39,
+       18
+      ],
+      [
+       45,
+       18
+      ],
+      [
+       45,
+       21
+      ],
+      [
+       46,
+       21
+      ],
+      [
+       46,
+       23
+      ],
+      [
+       45,
+       23
+      ],
+      [
+       45,
+       29
+      ],
+      [
+       46,
+       29
+      ],
+      [
+       46,
+       31
+      ],
+      [
+       45,
+       31
+      ],
+      [
+       45,
+       33
+      ],
+      [
+       39,
+       33
+      ]
+     ]
+    },
+    {
+     "id": "core/maru-round-west",
+     "who": "Maru",
+     "hours": [
+      10,
+      15
+     ],
+     "via": [
+      [
+       29,
+       18
+      ],
+      [
+       28,
+       17
+      ],
+      [
+       17,
+       16
+      ],
+      [
+       17,
+       19
+      ],
+      [
+       24,
+       31
+      ],
+      [
+       17,
+       16
+      ],
+      [
+       10,
+       17
+      ],
+      [
+       10,
+       18
+      ],
+      [
+       6,
+       18
+      ],
+      [
+       6,
+       17
+      ],
+      [
+       7,
+       6
+      ]
+     ]
+    },
+    {
+     "id": "core/innkeeper-post",
+     "who": "the innkeeper",
+     "hours": [
+      0,
+      24
+     ],
+     "via": [
+      [
+       36,
+       7
+      ]
+     ]
+    },
+    {
+     "id": "core/traveller-camp",
+     "who": "the traveller",
+     "hours": [
+      20,
+      5
+     ],
+     "via": [
+      [
+       26,
+       31
+      ]
+     ]
+    },
+    {
+     "id": "core/pell-ferry",
+     "who": "Pell",
+     "hours": [
+      6,
+      19
+     ],
+     "via": [
+      [
+       35,
+       12
+      ],
+      [
+       28,
+       14
+      ],
+      [
+       16,
+       17
+      ],
+      [
+       6,
+       18
+      ],
+      [
+       8,
+       33
+      ]
+     ]
+    },
+    {
+     "id": "core/watchman-round",
+     "who": "the watchman",
+     "hours": [
+      20,
+      5
+     ],
+     "via": [
+      [
+       23,
+       16
+      ],
+      [
+       28,
+       13
+      ],
+      [
+       25,
+       8
+      ],
+      [
+       30,
+       7
+      ]
+     ]
+    },
+    {
+     "id": "core/drunk-post",
+     "who": "the drunk",
+     "hours": [
+      20,
+      5
+     ],
+     "via": [
+      [
+       38,
+       8
+      ]
+     ]
+    },
+    {
+     "id": "core/smuggler-way",
+     "who": "the smuggler",
+     "hours": [
+      20,
+      5
+     ],
+     "via": [
+      [
+       8,
+       33
+      ],
+      [
+       7,
+       32
+      ],
+      [
+       8,
+       26
+      ],
+      [
+       6,
+       20
+      ],
+      [
+       6,
+       18
+      ],
+      [
+       17,
+       16
+      ],
+      [
+       29,
+       18
+      ],
+      [
+       36,
+       18
+      ]
+     ]
+    }
+   ],
+   "rests": [
+    {
+     "x": 5,
+     "y": 9
+    },
+    {
+     "x": 2,
+     "y": 14
+    },
+    {
+     "x": 4,
+     "y": 25
+    },
+    {
+     "x": 18,
+     "y": 4
+    },
+    {
+     "x": 27,
+     "y": 19
+    },
+    {
+     "x": 31,
+     "y": 8
+    },
+    {
+     "x": 39,
+     "y": 13
+    }
+   ],
+   "wakes": [
+    {
+     "pocket": "core/north-meadow",
+     "quest": "core/glint-by-the-bridge"
+    },
+    {
+     "pocket": "core/slid-bank",
+     "quest": "core/buried-axe"
+    },
+    {
+     "pocket": "core/west-bank",
+     "quest": "core/first-pickings"
+    }
+   ],
+   "exits": [
+    {
+     "id": "core/north-exit",
+     "slot": "core/north-gate",
+     "to": "core/north-wood",
+     "min_road_steps": 2110
+    },
+    {
+     "id": "core/descent-exit",
+     "slot": "core/descent-gate",
+     "to": "core/descent-cut",
+     "min_road_steps": 2059
+    },
+    {
+     "id": "core/shore-exit",
+     "slot": "core/shore-gate",
+     "to": "core/shore-way",
+     "min_road_steps": 2088
+    },
+    {
+     "id": "core/ferry",
+     "at": [
+      8,
+      36
+     ],
+     "to": "core/bay",
+     "min_road_steps": 2102
+    }
+   ]
+  },
+  "props": [
+   {
+    "id": "test/hearth",
+    "sprite": "core/base-kit:props/campfire_unlit",
+    "x": 4,
+    "y": 3,
+    "w": 1,
+    "h": 1,
+    "solid": false,
+    "fire": true
+   }
+  ],
+  "creatures": {
+   "kinds": {
+    "core/sparrow": {
+     "look": "bird",
+     "perch": "ground",
+     "alert_tiles": 3,
+     "return_s": 40,
+     "hours": [
+      5,
+      20
+     ],
+     "behaviour": {
+      "sight": 5,
+      "ear": 0,
+      "smell": 0,
+      "weights": {
+       "idle": 30,
+       "graze": 40,
+       "wander": 30
+      },
+      "roam": 6,
+      "flight": "fly",
+      "sleeps": "ground",
+      "alarm": 5,
+      "looks_back": false,
+      "drinks": false,
+      "carrion": false,
+      "fire": "ignores",
+      "water": "crosses",
+      "weather": "roosts",
+      "town": "town_kind",
+      "habitat": [
+       "meadow",
+       "town"
+      ],
+      "group": {
+       "class": "flock",
+       "bands": [
+        0,
+        0,
+        20,
+        80
+       ],
+       "season": {
+        "winter": [
+         0,
+         0,
+         10,
+         90
+        ]
+       }
+      },
+      "family": "perching-birds"
+     }
+    },
+    "core/crow": {
+     "look": "bird",
+     "perch": "tree",
+     "alert_tiles": 3,
+     "return_s": 60,
+     "hours": [
+      5,
+      20
+     ],
+     "behaviour": {
+      "sight": 7,
+      "ear": 0,
+      "smell": 0,
+      "weights": {
+       "idle": 40,
+       "graze": 20,
+       "wander": 40
+      },
+      "roam": 10,
+      "flight": "fly",
+      "sleeps": "tree",
+      "alarm": 5,
+      "looks_back": true,
+      "drinks": false,
+      "carrion": true,
+      "fire": "ignores",
+      "water": "crosses",
+      "weather": "roosts",
+      "town": "town_kind",
+      "habitat": [
+       "grove",
+       "town"
+      ],
+      "group": {
+       "class": "flock",
+       "bands": [
+        10,
+        50,
+        40,
+        0
+       ],
+       "season": {
+        "winter": [
+         0,
+         20,
+         40,
+         40
+        ]
+       }
+      },
+      "family": "perching-birds"
+     }
+    },
+    "core/trout": {
+     "look": "fish",
+     "perch": "water",
+     "alert_tiles": 2,
+     "return_s": 20,
+     "hours": [
+      5,
+      22
+     ],
+     "behaviour": {
+      "sight": 2,
+      "ear": 0,
+      "smell": 0,
+      "weights": {
+       "idle": 50,
+       "graze": 30,
+       "wander": 20
+      },
+      "roam": 6,
+      "flight": "swim",
+      "sleeps": "water",
+      "alarm": 0,
+      "looks_back": false,
+      "drinks": false,
+      "carrion": false,
+      "fire": "ignores",
+      "water": "lives_in",
+      "weather": "none",
+      "town": "town_kind",
+      "habitat": [
+       "water"
+      ],
+      "group": {
+       "class": "herd",
+       "bands": [
+        20,
+        40,
+        40,
+        0
+       ]
+      },
+      "family": "fish"
+     }
+    },
+    "core/hare": {
+     "look": "rabbit",
+     "perch": "ground",
+     "alert_tiles": 4,
+     "return_s": 45,
+     "hours": [
+      5,
+      20
+     ],
+     "behaviour": {
+      "sight": 6,
+      "ear": 2,
+      "smell": 0,
+      "weights": {
+       "idle": 30,
+       "graze": 50,
+       "wander": 20
+      },
+      "roam": 8,
+      "flight": "burrow",
+      "sleeps": "den",
+      "alarm": 0,
+      "looks_back": false,
+      "drinks": false,
+      "carrion": false,
+      "fire": "keeps_away",
+      "water": "wall",
+      "weather": "cover",
+      "town": "avoids",
+      "habitat": [
+       "meadow"
+      ],
+      "group": {
+       "class": "solitary",
+       "bands": [
+        100,
+        0,
+        0,
+        0
+       ],
+       "season": {
+        "spring": [
+         70,
+         30,
+         0,
+         0
+        ]
+       }
+      },
+      "family": "burrowers",
+      "flush": true
+     },
+     "hunt": {
+      "size": "small",
+      "tier": 1,
+      "danger": 0,
+      "take_s": 40,
+      "drops": [
+       {
+        "item": "core/hare-meat",
+        "qty": 1,
+        "share_pct": 50
+       },
+       {
+        "item": "core/hare-hide",
+        "qty": 1,
+        "share_pct": 40
+       },
+       {
+        "item": "core/hare-bone",
+        "qty": 1,
+        "share_pct": 10
+       }
+      ],
+      "ways": [
+       "stalk",
+       "snare"
+      ],
+      "spawn": {
+       "cap_per_1000": 12,
+       "refill_d": 1
+      }
+     }
+    },
+    "core/roe": {
+     "look": "deer",
+     "perch": "ground",
+     "alert_tiles": 5,
+     "return_s": 90,
+     "hours": [
+      5,
+      22
+     ],
+     "behaviour": {
+      "sight": 8,
+      "ear": 2,
+      "smell": 6,
+      "weights": {
+       "idle": 20,
+       "graze": 50,
+       "wander": 30
+      },
+      "roam": 12,
+      "flight": "ground",
+      "sleeps": "ground",
+      "alarm": 4,
+      "looks_back": true,
+      "drinks": true,
+      "carrion": false,
+      "fire": "keeps_away",
+      "water": "wall",
+      "weather": "cover",
+      "town": "avoids",
+      "habitat": [
+       "meadow"
+      ],
+      "group": {
+       "class": "herd",
+       "bands": [
+        0,
+        40,
+        60,
+        0
+       ],
+       "season": {
+        "winter": [
+         0,
+         10,
+         50,
+         40
+        ]
+       }
+      },
+      "family": "deer"
+     },
+     "hunt": {
+      "size": "medium",
+      "tier": 1,
+      "danger": 0,
+      "take_s": 90,
+      "drops": [
+       {
+        "item": "core/roe-meat",
+        "qty": 3,
+        "share_pct": 45
+       },
+       {
+        "item": "core/roe-hide",
+        "qty": 1,
+        "share_pct": 30
+       },
+       {
+        "item": "core/roe-bone",
+        "qty": 1,
+        "share_pct": 10
+       },
+       {
+        "item": "core/roe-sinew",
+        "qty": 2,
+        "share_pct": 15
+       }
+      ],
+      "ways": [
+       "snare",
+       "stalk"
+      ],
+      "spawn": {
+       "cap_per_1000": 12,
+       "refill_d": 1
+      }
+     }
+    },
+    "core/wolf": {
+     "look": "canid",
+     "perch": "ground",
+     "alert_tiles": 8,
+     "return_s": 120,
+     "hours": [
+      20,
+      5
+     ],
+     "behaviour": {
+      "sight": 8,
+      "ear": 2,
+      "smell": 9,
+      "weights": {
+       "idle": 10,
+       "graze": 20,
+       "wander": 70
+      },
+      "roam": 14,
+      "flight": "ground",
+      "sleeps": "den",
+      "alarm": 12,
+      "looks_back": true,
+      "drinks": true,
+      "carrion": true,
+      "fire": "holds_edge",
+      "water": "wall",
+      "weather": "none",
+      "town": "avoids",
+      "habitat": [
+       "grove",
+       "meadow"
+      ],
+      "group": {
+       "class": "pack",
+       "bands": [
+        30,
+        60,
+        10,
+        0
+       ],
+       "season": {
+        "winter": [
+         10,
+         60,
+         30,
+         0
+        ]
+       }
+      },
+      "family": "canids"
+     },
+     "hunt": {
+      "size": "medium",
+      "tier": 3,
+      "danger": 2,
+      "take_s": 150,
+      "drops": [
+       {
+        "item": "core/wolf-hide",
+        "qty": 1,
+        "share_pct": 50
+       },
+       {
+        "item": "core/wolf-fang",
+        "qty": 1,
+        "share_pct": 30
+       },
+       {
+        "item": "core/wolf-meat",
+        "qty": 1,
+        "share_pct": 20
+       }
+      ],
+      "ways": [
+       "fight",
+       "lure"
+      ],
+      "spawn": {
+       "cap_per_1000": 5,
+       "refill_d": 3
+      }
+     },
+     "fight": {
+      "tier": 1,
+      "hp": 16,
+      "breath": 80,
+      "pace_ms": 406,
+      "moves": [
+       {
+        "id": "bite",
+        "windup_ms": 500,
+        "reach": 1,
+        "breath": 15,
+        "recover_ms": 800,
+        "cooldown_ms": 1000
+       },
+       {
+        "id": "lunge",
+        "windup_ms": 700,
+        "reach": 2,
+        "harm_div": 4,
+        "breath": 20,
+        "recover_ms": 1000,
+        "cooldown_ms": 4000
+       }
+      ],
+      "patterns": [
+       [
+        "bite",
+        "bite",
+        "lunge"
+       ],
+       [
+        "lunge",
+        "bite"
+       ]
+      ],
+      "weak": {
+       "after": "lunge"
+      }
+     }
+    }
+   },
+   "spots": [
+    {
+     "kind": "core/sparrow",
+     "x": 9,
+     "y": 6
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 20,
+     "y": 15
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 21,
+     "y": 9
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 42,
+     "y": 6
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 30,
+     "y": 15
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 5,
+     "y": 20
+    },
+    {
+     "kind": "core/crow",
+     "x": 19,
+     "y": 35
+    },
+    {
+     "kind": "core/crow",
+     "x": 4,
+     "y": 30
+    },
+    {
+     "kind": "core/trout",
+     "x": 14,
+     "y": 6
+    },
+    {
+     "kind": "core/trout",
+     "x": 15,
+     "y": 10
+    },
+    {
+     "kind": "core/trout",
+     "x": 13,
+     "y": 21
+    },
+    {
+     "kind": "core/trout",
+     "x": 14,
+     "y": 24
+    },
+    {
+     "kind": "core/trout",
+     "x": 13,
+     "y": 30
+    },
+    {
+     "kind": "core/hare",
+     "x": 3,
+     "y": 9
+    },
+    {
+     "kind": "core/hare",
+     "x": 44,
+     "y": 16
+    },
+    {
+     "kind": "core/roe",
+     "x": 10,
+     "y": 11
+    },
+    {
+     "kind": "core/roe",
+     "x": 3,
+     "y": 25
+    },
+    {
+     "kind": "core/hare",
+     "x": 11,
+     "y": 31
+    },
+    {
+     "kind": "core/hare",
+     "x": 3,
+     "y": 22
+    },
+    {
+     "kind": "core/hare",
+     "x": 10,
+     "y": 3
+    },
+    {
+     "kind": "core/hare",
+     "x": 28,
+     "y": 23
+    },
+    {
+     "kind": "core/hare",
+     "x": 18,
+     "y": 24
+    },
+    {
+     "kind": "core/hare",
+     "x": 42,
+     "y": 5
+    },
+    {
+     "kind": "core/roe",
+     "x": 8,
+     "y": 33
+    },
+    {
+     "kind": "core/roe",
+     "x": 3,
+     "y": 5
+    },
+    {
+     "kind": "core/roe",
+     "x": 20,
+     "y": 24
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 43,
+     "y": 17
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 25,
+     "y": 22
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 10,
+     "y": 29
+    },
+    {
+     "kind": "core/crow",
+     "x": 30,
+     "y": 26
+    },
+    {
+     "kind": "core/crow",
+     "x": 28,
+     "y": 48
+    },
+    {
+     "kind": "core/crow",
+     "x": 44,
+     "y": 48
+    },
+    {
+     "kind": "core/trout",
+     "x": 13,
+     "y": 14
+    },
+    {
+     "kind": "core/trout",
+     "x": 13,
+     "y": 3
+    },
+    {
+     "kind": "core/hare",
+     "x": 45,
+     "y": 27
+    },
+    {
+     "kind": "core/hare",
+     "x": 35,
+     "y": 33
+    },
+    {
+     "kind": "core/sparrow",
+     "x": 43,
+     "y": 33
+    },
+    {
+     "kind": "core/crow",
+     "x": 46,
+     "y": 32
+    },
+    {
+     "kind": "core/crow",
+     "x": 28,
+     "y": 32
+    },
+    {
+     "kind": "core/crow",
+     "x": 28,
+     "y": 38
+    },
+    {
+     "kind": "core/crow",
+     "x": 44,
+     "y": 38
+    }
+   ]
+  },
+  "stones": {
+   "spots": [
+    {
+     "x": 2,
+     "y": 4,
+     "kind": "core/stone"
+    }
+   ]
+  },
+  "spawn": {
+   "x": 2,
+   "y": 3
+  },
+  "card": "valley-floor",
+  "cards": [
+   {
+    "id": "valley-floor",
+    "title": "Valley floor",
+    "climate": "temperate",
+    "weather": {
+     "rain": 2000,
+     "fog": 1000
+    },
+    "look": {
+     "rain": 1000,
+     "fog": 1000
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   },
+   {
+    "id": "east-highland",
+    "title": "East terraces + highland",
+    "climate": "cold",
+    "weather": {
+     "rain": 1500,
+     "fog": 2000
+    },
+    "look": {
+     "rain": 800,
+     "fog": 1300
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   },
+   {
+    "id": "elf-wood",
+    "title": "North: elf wood",
+    "climate": "temperate",
+    "weather": {
+     "rain": 2000,
+     "fog": 1500
+    },
+    "look": {
+     "rain": 700,
+     "fog": 1100
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   },
+   {
+    "id": "bay-coast",
+    "title": "The bay + south coast",
+    "climate": "wet",
+    "weather": {
+     "rain": 3500,
+     "fog": 2500
+    },
+    "look": {
+     "rain": 1200,
+     "fog": 1400
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   },
+   {
+    "id": "far-bank",
+    "title": "Far bank (map edge)",
+    "climate": "wet",
+    "weather": {
+     "rain": 3000,
+     "fog": 2000
+    },
+    "look": {
+     "rain": 1000,
+     "fog": 1000
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   },
+   {
+    "id": "undead-south",
+    "title": "Undead south",
+    "climate": "dry",
+    "weather": {
+     "rain": 500,
+     "fog": 2500
+    },
+    "look": {
+     "rain": 600,
+     "fog": 1300
+    },
+    "ambience": {
+     "day": "day",
+     "night": "night"
+    }
+   }
+  ],
+  "slots": []
+ },
+ "params": {
+  "k_permille": 500,
+  "k_craft_permille": 750,
+  "r_mg_per_value_ms": 10,
+  "t_min_ms": 1000,
+  "max_action_ms": 15000,
+  "effort_permille": {
+   "easy": 400,
+   "medium": 600,
+   "craft": 800,
+   "hard": 1000
+  },
+  "power_cap_permille": [
+   1000,
+   1100,
+   1200,
+   1300,
+   1450,
+   1600,
+   1750,
+   1900,
+   2050,
+   2200,
+   2400,
+   2600,
+   2800,
+   3000
+  ],
+  "rarity_budget_permille": 100,
+  "rarity_bonus_ms": {
+   "common": 0,
+   "uncommon": 150,
+   "rare": 400,
+   "legendary": 1000
+  },
+  "open_tiers": 3,
+  "tier_min_level": [
+   1,
+   3,
+   6
+  ],
+  "template_max_recipes": 12,
+  "craft_chance_bp": [
+   10000,
+   8000,
+   6500
+  ],
+  "craft_level_step_bp": 500,
+  "craft_luck_max_permille": 500,
+  "craft_miss_keep_pct": 50,
+  "wear_effect_max_pct": [
+   5,
+   8,
+   12
+  ],
+  "wear_req_level": [
+   1,
+   6,
+   11,
+   16,
+   21
+  ],
+  "attr_bonus_max": [
+   1,
+   2,
+   3,
+   4,
+   6
+  ],
+  "attr_bonus_step": 2,
+  "drift_budget_permille": 100,
+  "hp_cap": 100,
+  "day_length_ms": 1200000,
+  "walk_step_ms": 406,
+  "move_reach_max": 32,
+  "pay_gap_ms": 90000,
+  "pay_sight_tiles": 5,
+  "hp_low_pct": 25,
+  "fire": {
+   "cap": 3,
+   "log_ms": 100000,
+   "warn_min": 30,
+   "safe_tiles": 1,
+   "burn_pct_per_d": 50,
+   "touch_full_ms": 15000,
+   "flicker": {
+    "band_pct": 8,
+    "step_min_ms": 100,
+    "step_max_ms": 200,
+    "frame_jitter_pct": 20,
+    "start_spread_ms": 360,
+    "ember_per_s": 3,
+    "spark_gap_min_s": 2,
+    "spark_gap_max_s": 6
+   }
+  },
+  "hazard": {
+   "predator": {
+    "reach": 4,
+    "pace_ms": 1282,
+    "eyes": 5,
+    "catch_ms": 5342,
+    "bite_ms": 4273,
+    "bite_pct": 25,
+    "refill_bp": 7500,
+    "telegraph": {
+     "howl_tiles": 24,
+     "howl_pct": 50,
+     "howl_gap_min_s": 40,
+     "howl_gap_max_s": 90,
+     "near_tiles": 10,
+     "near_pct": 80,
+     "near_curve": 2,
+     "dash_ms": 150,
+     "lunge_ms": 220,
+     "lunge_px": 6,
+     "flinch_ms": 260,
+     "flinch_px": 2,
+     "hit_ms": 450
+    }
+   },
+   "pit": {
+    "harm_pct": 30
+   },
+   "trap": {
+    "harm_pct": 20
+   },
+   "deep_water": {
+    "harm_pct": 40
+   }
+  },
+  "bag_grid": {
+   "columns": 8,
+   "rows": 6
+  },
+  "place_stack": 10,
+  "load": {
+   "base": 30,
+   "light_permille": 600,
+   "max_permille": 1500,
+   "light_step_ms": 364,
+   "slow_walk_step_ms": 520,
+   "heavy_step_ms": 492,
+   "heavy_breath_permille": 500
+  },
+  "gait": {
+   "run_div": 2,
+   "sneak_mul": 2,
+   "noise_still": 2,
+   "noise_sneak": 3,
+   "noise_slow_walk": 4,
+   "noise_walk": 5,
+   "noise_run": 8
+  },
+  "jump": {
+   "first_minute_ms": 60000,
+   "up_levels": 1,
+   "breath_cost": 10,
+   "breath_refill_per_s": 5,
+   "air_ms": 400,
+   "fall_two_bp": 2000,
+   "fall_three_bp": 5000,
+   "death_levels": 4
+  },
+  "liftables": {
+   "core/stone": {
+    "name": "small stone",
+    "class": "hand",
+    "weight": 3,
+    "throw_range": 3,
+    "roll": 2,
+    "sprite": "core/base-kit:items/stone_small"
+   },
+   "core/large-stone": {
+    "name": "large stone",
+    "class": "arms",
+    "weight": 50,
+    "throw_range": 2,
+    "roll": 1,
+    "sprite": "core/base-kit:items/stone"
+   }
+  },
+  "stones": {
+   "area_tiles": 16,
+   "area_cap": 8,
+   "return_ms": 120000,
+   "pile_max": 8,
+   "lift_ms": 600,
+   "throw_ms": 700,
+   "throw_min_power": 500,
+   "throw_charge_ms": 600,
+   "throw_hold_ms": 600
+  },
+  "hunt": {
+   "throw_item": "core/stone",
+   "hit_tiles": 1,
+   "dress_step_ms": 1500,
+   "meat_spoil_d": 3,
+   "hide_spoil_d": 6,
+   "tan_cure_d": 1,
+   "grade2_bp": 2500,
+   "grade3_bp": 500
+  },
+  "combat": {
+   "enabled": 1,
+   "swing_quick_ms": 800,
+   "swing_standard_ms": 1000,
+   "swing_heavy_ms": 1200,
+   "swing_floor_ms": 600,
+   "bare_windup_ms": 300,
+   "bare_base": 8,
+   "tool_strike_permille": 1125,
+   "windup_min_ms": 200,
+   "windup_max_ms": 1000,
+   "active_ms": 200,
+   "rehit_ms": 200,
+   "bite_div": 6,
+   "behind_permille": 2000,
+   "weak_permille": 2000,
+   "mercy_ms": 800,
+   "stun_ms": 300,
+   "knockback_tiles": 1,
+   "dodge_tiles": 2,
+   "dodge_ms": 300,
+   "dodge_cooldown_ms": 1500,
+   "breath_base": 60,
+   "breath_per_stamina": 8,
+   "breath_refill": 2,
+   "breath_hold_ms": 600,
+   "attack_breath": 15,
+   "guard_drain": 1,
+   "guard_hit_breath": 8,
+   "dodge_breath": 12,
+   "breath_stagger_ms": 1200,
+   "guard_stagger_ms": 600,
+   "engage_tiles": 6,
+   "leash_tiles": 7,
+   "give_up_ms": 5000,
+   "claim_lock_ms": 4800,
+   "pay_per_s_mg": 50
+  },
+  "wild": {
+   "tick_ms": 100,
+   "think_ms": 800,
+   "wake_tiles": 40,
+   "awake_max": 44,
+   "catchup_max_steps": 64,
+   "flee_avoid_steps": 60,
+   "refill_clear_tiles": 20,
+   "spread_tiles": 8,
+   "print_ring": 16,
+   "print_fade_ms": 50000,
+   "den_stay_steps": 8,
+   "bolt_min_tiles": 8,
+   "bolt_max_tiles": 10,
+   "throw_ms": 1000,
+   "strike_noise": 4,
+   "fire_keep_day": 4,
+   "fire_keep_night": 6,
+   "town_keep_day": 2,
+   "town_keep_night": 4
+  },
+  "starting_gold_mg": 0,
+  "per_point": {
+   "might": 10,
+   "senses": 2,
+   "agility_pct": 25,
+   "luck_permille": 100,
+   "stamina": 20,
+   "spirit": 1
+  },
+  "growth": {
+   "cost": {
+    "small": 1,
+    "major": 2,
+    "corner": 3,
+    "keystone": 4
+   },
+   "cost_band": {
+    "small": [
+     1,
+     2
+    ],
+    "major": [
+     1,
+     4
+    ],
+    "corner": [
+     2,
+     5
+    ],
+    "keystone": [
+     3,
+     6
+    ]
+   },
+   "slot_levels": [
+    1,
+    1,
+    5,
+    10,
+    15
+   ],
+   "nodes_max": 20
+  },
+  "light": {
+   "keys": [
+    {
+     "at": "04:00",
+     "tint": "#172a52",
+     "pct": 92
+    },
+    {
+     "at": "06:00",
+     "tint": "#172a52",
+     "pct": 0
+    },
+    {
+     "at": "15:30",
+     "tint": "#eda83a",
+     "pct": 0
+    },
+    {
+     "at": "16:30",
+     "tint": "#eda83a",
+     "pct": 12
+    },
+    {
+     "at": "17:30",
+     "tint": "#eda83a",
+     "pct": 28
+    },
+    {
+     "at": "19:00",
+     "tint": "#e2533f",
+     "pct": 40
+    },
+    {
+     "at": "21:00",
+     "tint": "#172a52",
+     "pct": 92
+    }
+   ],
+   "read": {
+    "floor": 22,
+    "fog": 40
+   },
+   "sun": {
+    "alpha": 30,
+    "cap": 110,
+    "keys": [
+     {
+      "at": "06:00",
+      "right": -103,
+      "down": -39
+     },
+     {
+      "at": "08:00",
+      "right": -86,
+      "down": -37
+     },
+     {
+      "at": "10:00",
+      "right": -22,
+      "down": -16
+     },
+     {
+      "at": "12:00",
+      "right": 0,
+      "down": -11
+     },
+     {
+      "at": "14:00",
+      "right": 22,
+      "down": -16
+     },
+     {
+      "at": "16:00",
+      "right": 86,
+      "down": -37
+     },
+     {
+      "at": "16:30",
+      "right": 102,
+      "down": -41
+     },
+     {
+      "at": "18:00",
+      "right": 103,
+      "down": -39
+     }
+    ]
+   }
+  }
+ },
+ "start": "{\"content\":\"17e34086278034b8\",\"format\":3,\"kernel\":\"0.55.0\",\"ledger\":{\"burned\":0,\"minted\":0},\"nodes\":{},\"player\":{\"at\":[2,3],\"attrs\":{\"agility\":0,\"luck\":0,\"might\":0,\"senses\":0,\"spirit\":0,\"stamina\":0},\"bag\":{\"core/log\":4},\"bitten\":[],\"boundGold\":0,\"busyUntil\":0,\"camp\":[],\"chase\":null,\"expeditions\":{},\"falls\":0,\"fight\":null,\"fires\":{},\"gold\":0,\"hp\":0,\"journal\":[],\"look\":0,\"looks\":{},\"made\":{},\"movedAt\":0,\"name\":\"\",\"outing\":null,\"own\":null,\"pocket\":\"\",\"quests\":{},\"race\":\"\",\"recipes\":[],\"rep\":{},\"restored\":[],\"solved\":[],\"spent\":0,\"town\":\"\",\"tries\":{},\"visited\":[],\"wear\":{},\"worn\":{},\"xp\":{}},\"searched\":{},\"seed\":[7,0,0,0],\"tick\":0}",
+ "log": [
+  {
+   "a": {
+    "t": "start",
+    "race": "core/human",
+    "name": "Tess"
+   },
+   "tick": 0
+  },
+  {
+   "a": {
+    "t": "kindle",
+    "at": [
+     2,
+     3
+    ],
+    "fire": [
+     3,
+     3
+    ]
+   },
+   "tick": 20000
+  },
+  {
+   "a": {
+    "t": "feed",
+    "fire": "own",
+    "item": "core/log",
+    "at": [
+     2,
+     3
+    ]
+   },
+   "tick": 30000
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     3,
+     3
+    ]
+   },
+   "tick": 40000
+  },
+  {
+   "a": {
+    "t": "feed",
+    "fire": "test/hearth",
+    "item": "core/log",
+    "at": [
+     3,
+     3
+    ]
+   },
+   "tick": 41234
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     4,
+     3
+    ]
+   },
+   "tick": 42345
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     3,
+     4
+    ]
+   },
+   "tick": 43456
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     2,
+     4
+    ]
+   },
+   "tick": 45000
+  },
+  {
+   "a": {
+    "t": "lift",
+    "kind": "core/stone",
+    "at": [
+     2,
+     4
+    ]
+   },
+   "tick": 50000
+  },
+  {
+   "a": {
+    "t": "throw",
+    "at": [
+     2,
+     4
+    ],
+    "aim": [
+     9,
+     4
+    ],
+    "power": 1000
+   },
+   "tick": 60000
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     5,
+     4
+    ]
+   },
+   "tick": 65000
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     7,
+     4
+    ]
+   },
+   "tick": 70000
+  },
+  {
+   "a": {
+    "t": "pickup",
+    "item": "core/stone",
+    "at": [
+     7,
+     4
+    ]
+   },
+   "tick": 75000
+  },
+  {
+   "a": {
+    "t": "drop",
+    "item": "core/stone",
+    "qty": 1,
+    "at": [
+     7,
+     4
+    ]
+   },
+   "tick": 80000
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     4,
+     3
+    ]
+   },
+   "tick": 90000
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     4,
+     3
+    ]
+   },
+   "tick": 91500
+  },
+  {
+   "a": {
+    "t": "move",
+    "at": [
+     1,
+     1
+    ]
+   },
+   "tick": 260000
+  }
+ ],
+ "state": "{\"content\":\"17e34086278034b8\",\"format\":3,\"kernel\":\"0.55.0\",\"ledger\":{\"burned\":0,\"minted\":0},\"nodes\":{},\"player\":{\"at\":[1,1],\"attrs\":{\"agility\":1,\"luck\":1,\"might\":1,\"senses\":2,\"spirit\":1,\"stamina\":1},\"bag\":{\"core/work-hammer\":1},\"bitten\":[],\"boundGold\":0,\"busyUntil\":60700,\"camp\":[],\"chase\":null,\"day\":{\"built\":[],\"found\":[\"core/stone\"],\"learned\":[],\"n\":1},\"expeditions\":{},\"falls\":0,\"fight\":null,\"fires\":{\"test/hearth\":{\"lit\":41234,\"until\":141234}},\"gold\":0,\"ground\":{\"7,4\":{\"core/stone\":1}},\"hp\":40352,\"journal\":[\"core/stone\",\"core/work-hammer\"],\"layout\":[],\"look\":0,\"looks\":{},\"made\":{},\"movedAt\":260000,\"name\":\"Tess\",\"outing\":{\"gained\":{},\"solved\":[],\"visited\":[]},\"own\":{\"at\":[3,3],\"lit\":20000,\"log\":66666,\"until\":153332},\"pocket\":\"core/west-bank\",\"quests\":{},\"race\":\"core/human\",\"recipes\":[\"ceosisrael/dried-herbs+core/herb\",\"ceosisrael/dried-herbs+core/sunleaf\",\"ceosisrael/sunleaf-mushrooms\",\"ceosisrael/travellers-cap\",\"ceosisrael/wayfarers-scarf\",\"core/bellberry-broth\",\"core/berry-mash\",\"core/dye-cord+core/bellberry\",\"core/dye-cord+core/berry\",\"core/fine-basket\",\"core/fishing-rod\",\"core/flint-trowel\",\"core/grilled-fish\",\"core/hammerstone\",\"core/hare-fur-hood\",\"core/hare-leather-shoes\",\"core/knapped-pick\",\"core/lucky-charm\",\"core/mushroom-skewer\",\"core/reed-basket\",\"core/reed-cord\",\"core/reed-hat\",\"core/reed-sandals\",\"core/roe-leather-jerkin\",\"core/roe-leather-leggings\",\"core/satchel\",\"core/sinew-thread\",\"core/snare\",\"core/split-log\",\"core/stone-blade\",\"core/stone-flakes\",\"core/stone-trowel\",\"core/tan-hare-fur\",\"core/tan-hare-leather\",\"core/tan-roe-leather\",\"core/woven-mat\"],\"rep\":{},\"restored\":[],\"solved\":[],\"spent\":0,\"stones\":{\"placed\":{},\"returns\":[],\"taken\":{\"0\":true}},\"town\":\"\",\"tries\":{},\"visited\":[],\"wear\":{},\"worn\":{\"hand\":\"core/work-hammer\"},\"xp\":{}},\"searched\":{},\"seed\":[7,0,0,0],\"tick\":260000}",
+ "events": [
+  {
+   "e": "bag_full",
+   "item": "core/work-clothes",
+   "qty": 1
+  },
+  {
+   "e": "gain",
+   "item": "core/work-hammer",
+   "qty": 1
+  },
+  {
+   "e": "discover",
+   "item": "core/work-hammer"
+  },
+  {
+   "e": "bag_full",
+   "item": "core/work-boots",
+   "qty": 1
+  },
+  {
+   "e": "wear",
+   "item": "core/work-hammer",
+   "slot": "hand",
+   "look": false
+  },
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 2
+  },
+  {
+   "e": "fire",
+   "id": "own",
+   "until": 86666
+  },
+  {
+   "e": "busy",
+   "verb": "kindle",
+   "ms": 3000
+  },
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 1
+  },
+  {
+   "e": "fire",
+   "id": "own",
+   "until": 153332
+  },
+  {
+   "e": "hurt",
+   "by": "fire",
+   "id": "own",
+   "hp": 110128
+  },
+  {
+   "e": "spend",
+   "item": "core/log",
+   "qty": 1
+  },
+  {
+   "e": "fire",
+   "id": "test/hearth",
+   "until": 141234
+  },
+  {
+   "e": "hurt",
+   "by": "fire",
+   "id": "test/hearth",
+   "hp": 92352
+  },
+  {
+   "e": "gain",
+   "item": "core/stone",
+   "qty": 1
+  },
+  {
+   "e": "discover",
+   "item": "core/stone"
+  },
+  {
+   "e": "lift",
+   "kind": "core/stone",
+   "qty": 1,
+   "at": [
+    2,
+    4
+   ]
+  },
+  {
+   "e": "busy",
+   "verb": "lift",
+   "ms": 600
+  },
+  {
+   "e": "stone_thrown",
+   "kind": "core/stone",
+   "from": [
+    2,
+    4
+   ],
+   "touch": [
+    5,
+    4
+   ],
+   "at": [
+    7,
+    4
+   ],
+   "ms": 700
+  },
+  {
+   "e": "busy",
+   "verb": "throw",
+   "ms": 700
+  },
+  {
+   "e": "gain",
+   "item": "core/stone",
+   "qty": 1
+  },
+  {
+   "e": "drop",
+   "item": "core/stone",
+   "qty": 1,
+   "at": [
+    7,
+    4
+   ]
+  },
+  {
+   "e": "hurt",
+   "by": "fire",
+   "id": "test/hearth",
+   "hp": 80352
+  }
+ ]
+}

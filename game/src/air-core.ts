@@ -1,16 +1,16 @@
+import type { FireSmoke } from './fire-smoke';
 /**
- * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
- * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
+ * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): fireflies at night and
+ * what rises from a source. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
- * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
+ * moves and how many there are follow the classic door's emitters for smoke and embers (world.ts `buildAtmosphere`, counts in ambient.ts).
  *
  * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
  *
  * A piece flies over one point of the ground, chosen at birth: its ground row, which it sorts by under the one depth rule (what stands on a
- * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
+ * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke) keeps that thing's
  * ground row. Distances in world px, times in ms, speeds in world px a second.
  */
-import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
 import { RAMPS } from './light';
@@ -32,12 +32,8 @@ export interface Glow {
   heart?: { across: number; ink: number };
   /** a soft highlight up and to the left of the middle, so a puff reads as a round volume: a step of a shared ramp */
   sheen?: number;
-  /** four thin rays, up, down and to the sides, so it reads as a glint and not as a light in the air: a step of a shared ramp */
-  rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
-  /** a hard square of `SPECK_PX` canvas pixels at every zoom, in `ink[0]`: no soft edge, no halo, and `across` is only what that is at the game's own zoom */
-  pixel?: boolean;
   /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
   ring?: number;
 }
@@ -68,16 +64,13 @@ export interface AirSpec {
   tints?: readonly number[];
   /** once the hour's shade is deep: a darker colour and this share of its opacity, so the night's pool does not light a puff into a lamp */
   dusk?: { tint: number; alpha: number };
+  /** its colour by day, where the baked one would not show against the ground */
+  ink?: number;
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
-  /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
-  crowd?: number;
-  /** it sorts by its ground's tile row, not its own ground row: many small pieces then share a few depths and draw together */
-  byRow?: boolean;
 }
 
 const PAPER = RAMPS[0]![5]!;
-const CREAM = RAMPS[2]![4]!;
 const YELLOW = RAMPS[5]![2]!;
 const LEAF_LIGHT = RAMPS[1]![4]!;
 const GREY = RAMPS[0]![3]!;
@@ -85,72 +78,29 @@ const GREY_PALE = RAMPS[0]![4]!;
 const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
-/**
- * The side of a speck of the day's air in canvas pixels, the smallest the screen can draw (the owner's order of 28.12: at 8 screen px
- * with a soft edge they read as white circles floating in the air). Two is the most it may be; a test holds every speck drawn by day to it.
- */
-export const SPECK_PX = 1;
-const SPECK: Glow = { across: SPECK_PX / PAINTED_SCREEN_PX_PER_ART_PX, core: 1, ink: [PAPER, CREAM], add: false, pixel: true };
-
-/**
- * The day's pollen: a speck laid over the ground, as the dust is, no halo and no light of its own (the owner, 19.12: "fireflies by day". It was a gold glow 8 art px across,
- * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). One canvas pixel (`SPECK_PX`).
- */
-export const MOTE: AirSpec = {
-  key: 'fx-air-mote',
-  glow: SPECK,
-  life: [4000, 7000],
-  vx: [-3, 3],
-  vy: [-6, -2],
-  lift: [4, 28],
-  alpha: [0, 0.9, 0],
-  lit: false,
-};
-
-/**
- * The specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
- * strong, sorted by the tile row so they draw together. They are born where light falls and drift to where light falls (bothEndsLit), none in a piece's, a crown's or a cloud's shade, as in that picture.
- */
-export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
-
-export const DUST: AirSpec = {
-  key: 'fx-air-dust',
-  // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
-  glow: SPECK,
-  life: [2500, 4500],
-  vx: [0.3, 1],
-  vy: [-0.6, 0.2],
-  lift: [6, 24],
-  alpha: [0, 1, 1, 0],
-  lit: false,
-  crowd: 6,
-  byRow: true,
-};
-
-/**
- * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px (`FLY_HEART` art px: three screen px to an art px, `PAINTED_SCREEN_PX_PER_ART_PX`; a test holds the product).
- * The widest glow of a firefly is held to `FLY_MAX_SHARE` of the figure's height by a test (air-core.test.ts), so it cannot grow back.
- */
-export const FLY_ACROSS = 4.5;
-export const FLY_MAX_SHARE = 0.1;
-export const FLY_HEART = 2 / 3;
+// The whole glow in art px, with a one-screen-pixel white heart at the painted camera.
+export const FLY_ACROSS = 2;
+export const FLY_MAX_SHARE = 0.04;
+export const FLY_HEART = 1 / 3;
 /**
  * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
- * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust, glints) are not bodies and are outside this.
+ * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies) are not bodies and are outside this.
  */
 export const BODY_MAX_SHARE = 0.2;
-/** The darkness from which the air gives the night's fireflies (and takes the day's motes): 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
+/** The darkness from which the air gives the night's fireflies: 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
 export const FIREFLY_DARKNESS = 0.77;
 /** A butterfly rests before dusk: none is born once the darkness is at this (about 19:37 in the evening), and the ones in the air leave the normal way. Well under FIREFLY_DARKNESS, so no hour has both. */
 export const BUTTERFLY_REST_DARKNESS = 0.3;
+/** The wind strength at which no firefly lights. The valley's nights blow 0.4 to 0.83 half of the time (0.63 in the middle, 1.2 on one in ten): an ordinary night keeps nearly all of them, a windy one some, a storm none. */
+export const FLY_STILL = 1.5;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
   glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
-  life: [3000, 5000],
-  vx: [-5, 5],
-  vy: [-5, 5],
-  lift: [6, 22],
-  alpha: [0, 1, 0.2, 1, 0],
+  life: [10_000, 30_000],
+  vx: [0, 0],
+  vy: [0, 0],
+  lift: [2.5, 5],
+  alpha: [0],
   lit: true,
 };
 
@@ -179,7 +129,8 @@ export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3]
 /** A tended fire's embers, drifting up and wandering. */
 export const EMBER: AirSpec = {
   key: 'fx-air-ember',
-  glow: { across: 5, core: 0.35, ink: [PAPER, PAPER], add: true },
+  // a grain of burning wood, not a lamp: a bright point of two screen pixels with a thin glow (at 5 art px it was a round yellow ball half as wide as the flame)
+  glow: { across: 2, core: 0.35, ink: [PAPER, PAPER], add: true },
   life: [1100, 2100],
   vx: [-5, 5],
   vy: [-11, -4],
@@ -206,19 +157,6 @@ export const POP: AirSpec = {
   alpha: [1, 0],
   grow: 1,
   tints: [PAPER, YELLOW],
-};
-
-/** The quest marker's glints over a target: four-point stars laid over, so they are not taken for a fire's embers or for fireflies. */
-export const GLINT: AirSpec = {
-  key: 'fx-air-glint',
-  glow: { across: 10, core: 0.1, ink: [YELLOW, GOLD], add: false, heart: { across: 1.3, ink: PAPER }, rays: YELLOW },
-  life: [600, 1000],
-  vx: [-2, 2],
-  vy: [-10, -5],
-  lift: [0, 0],
-  alpha: [0, 1, 1, 0],
-  lit: true,
-  spread: [6, 2],
 };
 
 /**
@@ -303,6 +241,7 @@ export interface AirSource {
   drift?: number;
   gain?: number;
   steam?: number;
+  fireSmoke?: FireSmoke;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
@@ -324,12 +263,14 @@ export interface FireNow {
   popN: number;
 }
 
+export const FIRE_SMOKE_EVERY = 550;
+
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
   const at = { ground: f.y };
   const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: FIRE_SMOKE_EVERY, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
     { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
     { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
@@ -345,10 +286,6 @@ export function campAir(id: string, x: number, y: number, amb: { fireSmoke: numb
     { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: campSmokeCap(amb.fireSmoke) }, y: y - FIRE_RISE.smoke },
     { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 * FIRE_SHARE },
   ];
-}
-
-export function glintAir(x: number, top: number, ground: number, cap: number): AirSource {
-  return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
 }
 
 /** what a wind harder than the valley's own, or one from the other side, adds sideways to what is born into it, world px a second for each strength from 1: nothing on a dry day */
@@ -375,13 +312,106 @@ export interface AirPiece {
   ground: number;
   ax?: number;
   tint?: number;
+  windX?: number;
+  windY?: number;
+  windAt?: number;
+  fly?: {
+    first: number; beat: number; phase: number; startSin: number; startCos: number; cos: number; sin: number;
+    lastX: number; lastY: number; reply: number; sent: number; veer: number; dx: number; dy: number;
+  };
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
 
 /** A piece that shows first at (x, y), born at `now`. */
 export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number, drift = 0): AirPiece {
+  if (spec === FLY) {
+    const beat = 4000 + rng() * 2000, first = 700 + rng() * 2500;
+    const life = first + Math.floor(rng() * 3 + 2) * beat + 2200;
+    const phase = rng() * 2 * Math.PI, angle = (rng() - 0.5) * 0.9;
+    const fly = { first, beat, phase, startSin: Math.sin(phase), startCos: Math.cos(phase), cos: Math.cos(angle), sin: Math.sin(angle),
+      lastX: x, lastY: y, reply: -Infinity, sent: -1, veer: -Infinity, dx: 0, dy: 0 };
+    return { born: now, life, x, y: y - between(rng, FLY.lift), ground: y, vx: 0, vy: 0, fly };
+  }
   return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx) + drift, vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
+}
+
+type FlyNow = { x: number; y: number; ground?: number; alpha: number };
+type Point = Pick<FlyNow, 'x' | 'y'>;
+const smooth = (t: number): number => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+
+/** The light on flat ground as a tint for what flies unlit; the ground at noon or brighter leaves the picture as drawn. */
+export function hourTint(ground: readonly [number, number, number]): number {
+  const c = (v: number): number => Math.round(255 * Math.max(0, Math.min(1, v)));
+  return (c(ground[0]) << 16) | (c(ground[1]) << 8) | c(ground[2]);
+}
+
+/** how long one lit hop takes, from its dip to the end of its slow sink, ms; and the lit part of it */
+const HOP_MS = 2400, HOP_LIT = 1100;
+/** how high a hop climbs, world px (a figure is about 12.5 high), and how far it carries the fly along its heading */
+const HOP_UP = 3.4, HOP_ON = 2.6, HOP_DIP = 0.7;
+/** The climb of a hop at `t` ms, as a share of HOP_UP: a small dip first, a rise while it is lit (the lit stroke reads as a J), then a slow sink in the dark. */
+const hopUp = (t: number): number => {
+  if (t <= -500 || t >= HOP_MS) return 0;
+  const dip = smooth((t + 500) / 500) * smooth((350 - t) / 350) * (HOP_DIP / HOP_UP);
+  return smooth((t - 60) / 900) * smooth((HOP_MS - t) / 1300) - dip;
+};
+
+/**
+ * A low wandering flight that bobs as it goes, and hops while it is lit: it dips, lights, climbs forward in a curve and goes dark at the top, then sinks back.
+ * A firefly's own light is seen only on the way up, so a fly never reads as a thing that falls. Times here are in ms.
+ */
+export function flyInto(out: FlyNow, p: AirPiece, now: number, wind?: Point & { strength: number }, body?: Point, neighbours?: readonly (AirPiece | undefined)[]): void {
+  const f = p.fly!;
+  const age = now - p.born;
+  const turn = f.phase + age * 0.00058;
+  const cycle = Math.floor((age - f.first + 500) / f.beat);
+  const flash = age - f.first - cycle * f.beat;
+  // each hop leaves it a little further along its way: the sum of the hops done and the one under way
+  const on = cycle < 0 ? 0 : cycle + smooth(flash / HOP_LIT);
+  const along = 11 * (Math.sin(turn) - f.startSin) + HOP_ON * on, across = 3 * (Math.cos(turn) - f.startCos) + 0.9 * (Math.sin(age * 0.0021 + 2 * f.phase) - Math.sin(2 * f.phase));
+  const { cos, sin } = f;
+  const x = p.x + along * cos - across * sin + (wind?.x ?? 0);
+  const ground = p.ground + 0.37 * (along * sin + across * cos) + (wind?.y ?? 0);
+  if (body && now - f.veer >= 1900) {
+    const dx = x - body.x, dy = ground - body.y, distance = Math.hypot(dx, dy);
+    if (distance < 3) {
+      f.veer = now;
+      f.dx = distance ? 2.5 * dx / distance : cos * 2.5;
+      f.dy = distance ? 2.5 * dy / distance : sin * 2.5;
+    }
+  }
+  const sinceVeer = now - f.veer;
+  const dodge = smooth(sinceVeer / 900) * smooth((1900 - sinceVeer) / 1000);
+  const strength = wind?.strength ?? 0;
+  const chance = (f.phase / (2 * Math.PI) + cycle * 0.61803398875) % 1;
+  const gain = smooth((FLY_STILL - strength - chance * 0.6) / 0.25);
+  const natural = cycle >= 0 && flash < HOP_MS && gain > 0;
+  const answer = now - f.reply;
+  const since = natural ? flash : answer;
+  const bob = 0.45 * Math.sin(age * 0.0045 + 3 * f.phase);
+  out.x = x + f.dx * dodge;
+  out.ground = ground + f.dy * dodge;
+  f.lastX = out.x;
+  f.lastY = out.ground;
+  out.y = out.ground - (p.ground - p.y) * (1 - 0.5 * Math.min(1, strength)) - bob - HOP_UP * (1 - 0.4 * Math.min(1, strength)) * hopUp(since);
+  out.alpha = sinceVeer < 1000 ? 0 : smooth(since / 160) * smooth((HOP_LIT - since) / 600) * (natural ? gain : 0.3 * gain);
+  if (!neighbours || !natural || out.alpha < 0.7 || f.sent === cycle) return;
+  f.sent = cycle;
+  if (chance >= 0.18) return;
+  const reply = now + 1000 + chance / 0.18 * 1000;
+  for (const other of neighbours) {
+    const g = other?.fly;
+    if (!other || !g || other === p || g.reply !== -Infinity || other.ground - other.y > 3.6 || Math.hypot(g.lastX - out.x, g.lastY - out.ground) > 9) continue;
+    const t = reply - other.born - g.first;
+    const gap = t < 0 ? t + g.beat : t % g.beat;
+    if (gap < 1900 || gap > g.beat - 1900 || reply + 1900 >= other.born + other.life) continue;
+    g.reply = reply;
+    break;
+  }
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
@@ -405,9 +435,9 @@ export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, 
  * The tint and the share of its opacity a kind that takes the night shows at this darkness: none of it at 0.15, all of it from 0.5 up,
  * gradual between, so no puff changes at a step of the clock.
  */
-export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number): { tint: number; alpha: number } {
+export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number, day = 0xffffff): { tint: number; alpha: number } {
   const k = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
-  const channel = (shift: number): number => Math.round(0xff + (((dusk.tint >> shift) & 0xff) - 0xff) * k) << shift;
+  const channel = (shift: number): number => Math.round(((day >> shift) & 0xff) + (((dusk.tint >> shift) & 0xff) - ((day >> shift) & 0xff)) * k) << shift;
   return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
 }
 
@@ -433,6 +463,11 @@ export const newBodyNow = (): BodyNow => ({ x: 0, y: 0, alpha: 0, scale: 1, fram
  */
 export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number): boolean {
   if (!pieceInto(out, p, spec, now)) return false;
+  if (p.fly) {
+    flyInto(out, p, now);
+    out.scale = 1;
+    return true;
+  }
   const t = (now - p.born) / 1000;
   const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
   if (spec.bob) out.y += spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2);
@@ -490,20 +525,6 @@ export function pieceColumn(lx: number, frameWide: number, wide: number, flip: b
   return c >= 0 && c < wide ? c : undefined;
 }
 
-/** the share of the sun line's width a speck is born in, so its drift keeps it on the line */
-const IN_SHAFT = 0.65;
-
-/** A point along the sun's line: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
-export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number, number, number, number], width: number): [number, number] {
-  const along = rng();
-  const aside = (rng() - 0.5) * width * IN_SHAFT;
-  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-  return [x1 + (x2 - x1) * along - ((y2 - y1) / len) * aside, y1 + (y2 - y1) * along + ((x2 - x1) / len) * aside];
-}
-
-/** Whether both ends of a piece's way lie off the shade (`shaded`): a corner of shade crossed on the way is no matter. */
-export const bothEndsLit = (p: AirPiece, shaded: (x: number, y: number) => boolean): boolean => !shaded(p.x, p.y) && !shaded(p.x + (p.vx * p.life) / 1000, p.y + (p.vy * p.life) / 1000);
-
 /** One kind's live pieces, in slots that are reused: one birth each `every` ms while it emits, never more than `cap` alive. */
 export class AirFlight {
   readonly slots: (AirPiece | undefined)[] = [];
@@ -513,17 +534,19 @@ export class AirFlight {
     private readonly spec: FlightSpec,
     public rate: Rate,
     private readonly rng: () => number,
-    /** whether a piece just born may live, read once from its whole way: one that may not is not there; left out, all may */
-    private readonly keep?: (p: AirPiece) => boolean,
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1): void {
-    this.sweep(now);
-    if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1, reservedCap?: number): void {
+    this.sweep(now, reservedCap);
+    if (!emitting || now < this.next || this.alive_ >= (reservedCap ?? this.rate.cap)) return;
     this.next = now + this.rate.every;
     const at = spot();
     if (at) this.put(this.free_, now, at, drift, riseScale);
+  }
+
+  resume(): void {
+    this.next = 0;
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
@@ -543,7 +566,8 @@ export class AirFlight {
   private free_ = -1;
   private alive_ = 0;
 
-  private sweep(now: number): void {
+  private sweep(now: number, cap = Infinity): void {
+    if (this.slots.length > cap) this.slots.length = cap;
     let free = -1;
     let alive = 0;
     for (let i = 0; i < this.slots.length; i++) {
@@ -560,6 +584,6 @@ export class AirFlight {
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
     const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
-    if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
+    this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

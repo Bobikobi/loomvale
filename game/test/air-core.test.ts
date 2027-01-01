@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, SPECK_PX, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, duskShade, EMBER, fireAir, FLY, pieceAt, pieceColumn, POP, rise, SMOKE, type FireNow, flyInto } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -32,37 +32,25 @@ describe('opacity across a life', () => {
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());
-    for (const spec of [MOTE, HAZE_MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
+    for (const spec of [FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      const { ink, heart, sheen, rays } = spec.glow;
-      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
+      const { ink, heart, sheen } = spec.glow;
+      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
   });
 
-  test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
-    expect(DUST.glow.add).toBe(false);
-    // a firefly is 4.5 art px, dust a single pixel: dust keeps a real margin under it, beside the other things that tell them apart
-    expect(DUST.glow.across).toBeLessThanOrEqual(FLY.glow.across * 0.65);
-    expect(DUST.glow.heart).toBeUndefined();
-    expect(DUST.lit).toBe(false);
-    expect(DUST.crowd).toBeGreaterThan(1);
-    const rng = seeded(4);
-    for (let i = 0; i < 200; i++) {
-      const [x, y] = shaftSpot(rng, [0, 0, 100, 100], 16);
-      expect(Math.abs(x - y) / Math.SQRT2).toBeLessThanOrEqual(8);
-    }
-  });
-
-  test('hold the widest glow of a firefly to a tenth of the figure\'s height, so it cannot grow back (the owner, 19.12: it was a quarter, as wide as a head)', () => {
+  test('hold the widest glow of a firefly to four percent of the figure\'s height', () => {
     // the widest a glow gets: its baked width, times its size at birth, times how many times that it is at the end of its life
     const widest = FLY.glow.across * (FLY.size ?? 1) * Math.max(1, FLY.grow ?? 1);
     expect(widest).toBeLessThanOrEqual(FIGURE_ART_H * FLY_MAX_SHARE);
-    // a small light still reads as one: a white heart of two screen px in its own middle
-    expect(FLY.glow.heart!.across * PAINTED_SCREEN_PX_PER_ART_PX).toBeCloseTo(2, 5);
+    expect(FLY.glow.across).toBe(2);
+    expect(FLY_MAX_SHARE).toBe(0.04);
+    expect(FLY.glow.heart!.across * PAINTED_SCREEN_PX_PER_ART_PX).toBeCloseTo(1, 5);
     expect(FLY.glow.add).toBe(true);
+    expect(FLY.lit).toBe(true);
   });
 
-  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
+  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies and birds are not bodies of the air and are outside it)', () => {
     // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
     const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
     expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);
@@ -74,30 +62,21 @@ describe('the kinds', () => {
     expect([BUTTERFLY.cell[0], LEAF.cell[0]]).toEqual([9, 8]);
   });
 
-  test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, one canvas pixel, two at most (the owner, 19.12: "fireflies by day"; 28.12: "the smallest possible")', () => {
-    // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
-    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
+  test('only fireflies and sparks from a fire may give light', () => {
+    // the kinds that may give light: the night's firefly and a fire's own sparks
+    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP]);
     const specs = Object.values(air).filter((v): v is AirSpec => typeof v === 'object' && v !== null && 'glow' in v && 'life' in v);
-    expect(specs.length).toBeGreaterThanOrEqual(10);
+    expect(specs.length).toBeGreaterThanOrEqual(7);
     for (const spec of specs) {
       if (LIGHT.has(spec)) continue;
       expect(spec.glow.add, spec.key).toBe(false);
       expect(spec.lit, spec.key).toBe(false);
       expect(spec.glow.heart, spec.key).toBeUndefined();
-      expect(spec.glow.rays, spec.key).toBeUndefined();
     }
-    expect(SPECK_PX).toBeLessThanOrEqual(2);
-    for (const spec of [MOTE, HAZE_MOTE, DUST]) {
-      // a hard square, no soft round edge (painted-air.test.ts holds what is drawn)
-      expect(spec.glow.pixel, spec.key).toBe(true);
-      expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(SPECK_PX + 0.0001);
-    }
-    // and the night's glows are the only ones the engine takes for light: the firefly alone of the ambient kinds
-    expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);
   });
 
   test('no firefly is born while the hour is light: they begin at the darkness of 0.77, which is 20:33 in the evening, never in daylight', () => {
-    // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game's own darkness
+    // the air gives fireflies from FIREFLY_DARKNESS on; walk the whole day by the game's own darkness
     const out: number[] = [];
     for (let minute = 0; minute < 1440; minute++) if (nightAt(minute) >= FIREFLY_DARKNESS) out.push(minute);
     const evening = out.find((m) => m > 12 * 60)!;
@@ -121,25 +100,98 @@ describe('the kinds', () => {
     // the wired rule: the air's body step reads restDarkness
     expect(readFileSync(join(REPO_ROOT, 'game/src/painted-air.ts'), 'utf8')).toContain('spec.restDarkness !== undefined && darkness >= spec.restDarkness');
   });
-
-  test('only the firefly gives light of its own', () => {
-    expect([MOTE.lit, DUST.lit, FLY.lit]).toEqual([false, false, true]);
-  });
 });
 
 describe('a piece', () => {
   test('keeps its ground row, under where it was born, for its whole life', () => {
     const rng = seeded(1);
-    const p = birth(rng, MOTE, 100, 50, 0);
-    expect(p.ground - p.y).toBeGreaterThanOrEqual(MOTE.lift[0]);
-    expect(p.ground - p.y).toBeLessThanOrEqual(MOTE.lift[1]);
+    const p = birth(rng, SMOKE, 100, 50, 0);
+    expect(p.ground - p.y).toBeGreaterThanOrEqual(SMOKE.lift[0]);
+    expect(p.ground - p.y).toBeLessThanOrEqual(SMOKE.lift[1]);
   });
 
   test('moves by fractions of a pixel and ends with its life', () => {
     const p = { born: 0, life: 4000, x: 10, y: 20, vx: 1, vy: -2, ground: 30 };
-    expect(pieceAt(p, MOTE, 100)).toMatchObject({ x: 10.1, y: 19.8 });
-    expect(pieceAt(p, MOTE, 2000)?.alpha).toBeCloseTo(0.9);
-    expect(pieceAt(p, MOTE, 4000)).toBeUndefined();
+    const spec = { ...FLY, alpha: [0, 1, 0.2, 1, 0] };
+    expect(pieceAt(p, spec, 100)).toMatchObject({ x: 10.1, y: 19.8 });
+    expect(pieceAt(p, spec, 2000)?.alpha).toBeCloseTo(0.2);
+    expect(pieceAt(p, spec, 4000)).toBeUndefined();
+  });
+});
+
+describe('firefly flight', () => {
+  const sample = () => ({ x: 0, y: 0, ground: 0, alpha: 0 });
+
+  test('curves smoothly and rises on brief, unsynchronised flashes with dark ends', () => {
+    const beats = new Set<number>();
+    for (let seed = 0; seed < 12; seed++) {
+      const p = birth(seeded(seed), FLY, 100, 50, 0);
+      const out = sample();
+      air.flyInto(out, p, 0);
+      const starts: number[] = [];
+      let lit = 0, vx = 0, vy = 0, slow = Infinity, fast = 0;
+      for (let t = 16; t < p.life; t += 16) {
+        const { x, y, alpha, ground } = out;
+        air.flyInto(out, p, t);
+        const dx = (out.x - x) / 0.016, dy = (out.y - y) / 0.016;
+        const speed = Math.hypot(dx, dy);
+        slow = Math.min(slow, speed);
+        fast = Math.max(fast, speed);
+        expect(speed).toBeLessThan(13);
+        if (t > 16) expect(Math.hypot(dx - vx, dy - vy)).toBeLessThan(1);
+        if (alpha > 0.1 && out.alpha > 0.1) expect(out.ground - out.y).toBeGreaterThanOrEqual(ground - y - 0.05);
+        if (!alpha && out.alpha) starts.push(t);
+        if (out.alpha) lit += 16;
+        if (t < 500 || t > p.life - 500) expect(out.alpha).toBe(0);
+        vx = dx;
+        vy = dy;
+      }
+      expect(slow).toBeLessThan(3);
+      expect(fast).toBeGreaterThan(4);
+      expect(starts.length).toBeGreaterThanOrEqual(3);
+      expect(starts.length).toBeLessThanOrEqual(5);
+      for (let i = 1; i < starts.length; i++) {
+        expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(4000 - 16);
+        expect(starts[i]! - starts[i - 1]!).toBeLessThanOrEqual(6000 + 16);
+      }
+      expect(lit / p.life).toBeGreaterThan(0.1);
+      expect(lit / p.life).toBeLessThan(0.3);
+      beats.add(starts[0]!);
+    }
+    expect(beats.size).toBeGreaterThan(8);
+  });
+
+  test('a nearby low fly can answer once with a weak flash after a delay', () => {
+    const caller = birth(seeded(2), FLY, 40, 30, 0);
+    const responder = birth(seeded(3), FLY, 43, 30, 0);
+    Object.assign(caller.fly!, { first: 1800, phase: 0, startSin: 0, startCos: 1 });
+    Object.assign(responder.fly!, { first: 700, beat: 5000 });
+    responder.y = 27;
+    const out = sample();
+    air.flyInto(out, caller, 2000, undefined, undefined, [caller, responder]);
+    expect(responder.fly!.reply).toBe(3000);
+    air.flyInto(out, responder, 2900);
+    expect(out.alpha).toBe(0);
+    air.flyInto(out, responder, 3200);
+    expect(out.alpha).toBeCloseTo(0.3);
+  });
+
+  test('a passing body dims a flash and the fly veers smoothly away', () => {
+    const p = birth(seeded(3), FLY, 100, 50, 0);
+    const untouched = birth(seeded(3), FLY, 100, 50, 0);
+    const base = sample(), moved = sample();
+    const flash = p.fly!.first + 200;
+    air.flyInto(base, untouched, flash);
+    expect(base.alpha).toBeGreaterThan(0.9);
+    air.flyInto(moved, p, flash, undefined, { x: base.x - 2, y: base.ground });
+    expect(moved.alpha).toBe(0);
+    expect(moved.x).toBeCloseTo(base.x);
+    air.flyInto(base, untouched, flash + 900);
+    air.flyInto(moved, p, flash + 900);
+    expect(moved.x - base.x).toBeGreaterThan(1);
+    air.flyInto(base, untouched, flash + 2000);
+    air.flyInto(moved, p, flash + 2000);
+    expect(moved.x).toBeCloseTo(base.x);
   });
 });
 
@@ -161,13 +213,13 @@ describe('a flight', () => {
   });
 
   test('that stops emitting lets its pieces live out and births none', () => {
-    const flight = new AirFlight(MOTE, FULL.motes, seeded(3));
+    const flight = new AirFlight(FLY, FULL.flies, seeded(3));
     flight.step(0, true, () => [0, 0]);
     flight.step(1000, false, () => [0, 0]);
     expect(flight.slots.filter(Boolean)).toHaveLength(1);
-    flight.step(MOTE.life[1] + 1, false, () => [0, 0]);
-    // a place that gives none (a speck of the haze over a shaded ground) takes its turn and puts nothing in the air
-    const none = new AirFlight(HAZE_MOTE, FULL.motes, seeded(3));
+    flight.step(FLY.life[1] + 1, false, () => [0, 0]);
+    // a place that gives none (a source outside the view) takes its turn and puts nothing in the air
+    const none = new AirFlight(FLY, FULL.flies, seeded(3));
     none.step(0, true, () => undefined);
     expect(none.slots.filter(Boolean)).toHaveLength(0);
     expect(flight.slots.filter(Boolean)).toHaveLength(0);
@@ -219,8 +271,7 @@ describe('what rises from a source', () => {
     expect(embers!.spec).toBe(CAMP_EMBER);
   });
 
-  test('a glint and a chimney stand over their own rows', () => {
-    expect(glintAir(10, 20, 48, 6)).toMatchObject({ spec: GLINT, y: 20, ground: 48 });
+  test('a chimney stands over its own row', () => {
     const chimney = chimneyAir(10, 20, 90, 10);
     expect(chimney).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
     // its house asleep: thinner, then no new puff
@@ -228,6 +279,13 @@ describe('what rises from a source', () => {
     expect(chimney).toMatchObject({ gain: 0.5, emitting: true });
     smokeChimney(chimney, 0);
     expect(chimney).toMatchObject({ gain: 0, emitting: false });
+  });
+
+  test('a thinner chimney keeps the dry cadence and puff cap', () => {
+    const chimney = chimneyAir(10, 20, 90, 10);
+    const dryRate = { ...chimney.rate };
+    smokeChimney(chimney, 0.67);
+    expect(chimney).toMatchObject({ gain: 0.67, emitting: true, rate: dryRate });
   });
 
   test('smoke grows and rises, a popped spark falls back', () => {
@@ -341,15 +399,42 @@ describe('the bodies: a leaf and a butterfly', () => {
   });
 });
 
-describe('a speck of the haze', () => {
-  test('is born only where both ends of its way are lit, and a turn that finds none gives none', () => {
-    const shaded = (x: number): boolean => x > 100;
-    const p = { born: 0, life: 5000, x: 95, y: 0, vx: 2, vy: -4, ground: 10 };
-    expect(bothEndsLit(p, shaded)).toBe(false);
-    expect(bothEndsLit({ ...p, vx: -2 }, shaded)).toBe(true);
-    expect(bothEndsLit({ ...p, x: 101, vx: -2 }, shaded)).toBe(false);
-    const none = new AirFlight(HAZE_MOTE, { every: 10, cap: 5 }, seeded(1), () => false);
-    for (let t = 0; t < 200; t += 10) none.step(t, true, () => [0, 0]);
-    expect(none.alive(200)).toBe(false);
+describe('what a firefly looks like beside a leaf', () => {
+  test('its lit stroke climbs, at least two world px, and never falls', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const p = birth(seeded(seed), FLY, 100, 50, 0), out = { x: 0, y: 0, ground: 0, alpha: 0 };
+      const at = (t: number): number => { air.flyInto(out, p, t); return out.ground - out.y; };
+      const from = at(p.fly!.first + 100), to = at(p.fly!.first + 1000);
+      expect(to - from).toBeGreaterThan(2);
+    }
+  });
+  test('a leaf is seen by the ground\'s light: as drawn at noon, dark by night', () => {
+    expect(air.hourTint([1.1, 1, 1])).toBe(0xffffff);
+    const night = air.hourTint([0.2, 0.25, 0.3]);
+    expect([night >> 16, (night >> 8) & 255, night & 255]).toEqual([51, 64, 77]);
+  });
+});
+
+describe('fireflies and the wind', () => {
+  // the share of a night's moments in which one firefly is alight, over 300 of them
+  const alight = (strength: number): number => {
+    let seed = 7, lit = 0, asked = 0;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const out = { x: 0, y: 0, ground: 0, alpha: 0 };
+    for (let i = 0; i < 300; i++) {
+      const p = birth(rng, FLY, 0, 0, 0);
+      for (let t = 0; t < p.life; t += 100, asked++) {
+        flyInto(out, p, t, { x: 0, y: 0, strength });
+        if (out.alpha > 0.3) lit++;
+      }
+    }
+    return lit / asked;
+  };
+  test('an ordinary valley night keeps nearly all, a windy one some, a storm none', () => {
+    const calm = alight(0);
+    expect(alight(0.63) / calm).toBeGreaterThan(0.9);
+    expect(alight(1.2) / calm).toBeGreaterThan(0.1);
+    expect(alight(1.2) / calm).toBeLessThan(0.7);
+    expect(alight(1.5)).toBe(0);
   });
 });

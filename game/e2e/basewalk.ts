@@ -33,7 +33,7 @@ function serve(dist: string, id: string, sceneDir: string): Promise<{ server: Se
 }
 
 async function toTheWorld(page: Page, url: string, id: string, extra: string): Promise<void> {
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&base=1&zoom=auto${extra}`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&base=1&zoom=auto${extra}&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);

@@ -45,6 +45,8 @@ const CAST_WIDE = 0.27;
 const FACED = 0.35;
 /** The steam's colour, under a night that is already lit warm by the fire. */
 const STEAM = { ink: 0xabaac2, puffs: 3, ms: 5200, rise: 9.5, most: 0.46 } as const;
+/** The least share of the puff's alpha while the hearth burns: the room's own light, until the flames are the stronger. */
+const DAY_STEAM = 0.7;
 /** One speck's colour: a mote in the firelight. */
 const SPECK_INK = 0xffcc73;
 
@@ -186,6 +188,8 @@ export class RoomAir {
   private readonly reach: number;
   /** the whole picture of the room, its walls with it: outside it is no floor for a shadow */
   private readonly whole: RoomBox;
+  private readonly nightPictures: readonly Phaser.GameObjects.Image[];
+  private readonly potAt?: Spot;
   private night = 0;
   private tick = -1;
   private readonly at = { x: 0, y: 0, a: 0 };
@@ -224,6 +228,7 @@ export class RoomAir {
       const lit = 0.3 + 0.5 * Math.min(1, hazeUnder(hazes, x, y).a / 0.2);
       this.specks.push({ image: scene.add.image(x, y, key, 'white').setDisplaySize(1 / d.px, 1 / d.px).setTint(SPECK_INK).setBlendMode(screen).setDepth(HAZE_DEPTH).setVisible(false), at, lit });
     }
+    this.potAt = d.pot && this.unit(d.pot.at);
     const stands = d.stand.find((s) => s.id === d.pot?.on);
     if (d.pot) for (let i = 0; i < STEAM.puffs; i++) this.steam.push(scene.add.image(0, 0, key, 'puff').setTint(STEAM.ink).setDepth(stands ? this.unit([0, stands.foot])[1] + 0.02 : 1.7).setVisible(false));
     for (const t of d.throws ?? []) {
@@ -239,6 +244,7 @@ export class RoomAir {
       if (!sheet.has(`cover${i}`)) sheet.add(`cover${i}`, 0, d.room[0] + x, d.room[1] + y, w, h);
       this.covers.push(scene.add.image(...this.unit([x, y]), sheetKey, `cover${i}`).setOrigin(0).setScale(1 / d.px).setDepth(COVER_DEPTH).setVisible(false));
     });
+    this.nightPictures = [...this.haze, ...this.specks.map((s) => s.image)];
   }
 
   private unit([x, y]: Spot): [number, number] {
@@ -267,34 +273,53 @@ export class RoomAir {
     return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
   }
 
+  private sun = false;
+
+  daylight(sun: boolean): void {
+    if (sun === this.sun) return;
+    this.sun = sun;
+    this.coverFurniture(sun || this.night > 0);
+  }
+
+  private coverFurniture(visible: boolean): void {
+    for (const p of this.covers) if (p.visible !== visible) p.setVisible(visible);
+  }
+
   /** One frame. `night`: how far the night is laid while the flames are lit, 0 by day. Without motion everything hangs where it is. */
-  step(time: number, night: number, motion: boolean): void {
+  step(time: number, night: number, motion: boolean, fire: boolean): void {
     const now = motion ? time : 0;
     const tick = Math.floor(now / STEP_MS);
+    const steaming = fire && this.steam.length > 0;
+    const steamChanged = steaming !== (this.steam[0]?.visible ?? false);
+    if (steamChanged) for (const puff of this.steam) puff.setVisible(steaming);
     if (night !== this.night) {
       const lit = night > 0;
-      if (lit !== this.night > 0) for (const p of [...this.haze, ...this.specks.map((s) => s.image), ...this.steam, ...this.covers]) p.setVisible(lit);
+      if (lit !== this.night > 0) {
+        for (const p of this.nightPictures) p.setVisible(lit);
+        this.coverFurniture(lit || this.sun);
+      }
       for (const t of this.things) t.it.floor.setAlpha(night * t.most);
       this.night = night;
-    } else if (night <= 0 || tick === this.tick) return;
+    } else if (!steamChanged && (tick === this.tick || (night <= 0 && !steaming))) return;
     this.tick = tick;
-    if (night <= 0) return;
-    for (let i = 0; i < this.haze.length; i++) this.haze[i]!.setAlpha(night * (0.96 + 0.04 * Math.sin(tick * 0.44 + i * 2) * Math.sin(tick * 0.17 + i)));
-    const px = this.d.px;
-    for (let i = 0; i < this.specks.length; i++) {
-      const s = this.specks[i]!;
-      speckAt(i, now, this.at);
-      // on the picture's own pixels
-      s.image.setPosition((Math.round(s.at[0] + this.at.x) + 0.5 - this.d.inside[0]) / px, (Math.round(s.at[1] + this.at.y) + 0.5 - this.d.inside[1]) / px).setAlpha(night * s.lit * this.at.a);
+    if (night > 0) {
+      for (let i = 0; i < this.haze.length; i++) this.haze[i]!.setAlpha(night * (0.96 + 0.04 * Math.sin(tick * 0.44 + i * 2) * Math.sin(tick * 0.17 + i)));
+      const px = this.d.px;
+      for (let i = 0; i < this.specks.length; i++) {
+        const s = this.specks[i]!;
+        speckAt(i, now, this.at);
+        // on the picture's own pixels
+        s.image.setPosition((Math.round(s.at[0] + this.at.x) + 0.5 - this.d.inside[0]) / px, (Math.round(s.at[1] + this.at.y) + 0.5 - this.d.inside[1]) / px).setAlpha(night * s.lit * this.at.a);
+      }
     }
-    const pot = this.d.pot;
-    if (!pot) return;
-    const [x, y] = this.unit(pot.at);
+    if (!steaming || !this.potAt) return;
+    const [x, y] = this.potAt;
+    const steamLight = Math.max(night, DAY_STEAM);
     for (let i = 0; i < this.steam.length; i++) {
       puffAt(i, now, this.puff);
       const { t, a } = this.puff;
       const r = 1.8 + 1.7 * t;
-      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(night * a * (pot.steam ?? 1));
+      this.steam[i]!.setPosition(x + (0.4 + 0.5 * t) * Math.sin(t * 5 + i * 2), y - STEAM.rise * t).setDisplaySize(2 * r, 2.4 * r).setAlpha(steamLight * a * (this.d.pot?.steam ?? 1));
     }
   }
 }

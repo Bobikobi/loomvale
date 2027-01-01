@@ -4,14 +4,12 @@
 import { describe, expect, test } from 'vitest';
 import { LANDINGS, type Landing } from '../src/rain';
 import { seeded } from '../src/flicker';
-import { WIND_NONE, gustStrengthAt, leanSignal, leanSignalAt } from '../src/wind';
+import { WindField, type WindAt } from '../src/wind-field';
 import {
-  BASE_LEAN,
   ALIVE_MAX,
   DROPS_MAX,
   EASE_MS,
   LANDINGS_PER_S,
-  LEAN_RATE,
   MARK_RATE,
   MEAN_LIFE,
   PHASE_MS,
@@ -24,10 +22,9 @@ import {
   dropsFor,
   fallMps,
   leanOf,
-  GUST_MAX,
-  GUST_REF,
   markBase,
   markChance,
+  paceOf,
   newDropNow,
   sizeOf,
   speedOf,
@@ -38,7 +35,10 @@ import {
 
 const VIEW = { x: 0, y: 0, width: 160, height: 90 };
 const ZOOM = 12;
-const frame = (now: number, over: Partial<RainFrame> = {}): RainFrame => ({ now, view: VIEW, zoom: ZOOM, target: 1, windX: WIND_NONE[0], ...over });
+const side = (x: number): WindAt => (_x, _y, out) => Object.assign(out, { x, y: 0, strength: Math.abs(x) });
+/** the wind a blade feels in a fresh gust */
+const GUST_REF = 0.61;
+const frame = (now: number, over: Partial<RainFrame> = {}): RainFrame => ({ now, view: VIEW, zoom: ZOOM, target: 1, wind: side(0), ...over });
 
 /** the world's ground by 16 px tiles: stone town to the left, water in the middle, meadow, and a strip of bare ground nobody marks */
 const kindAt = (x: number): Landing | undefined => (x < 0 ? undefined : x < 48 ? 'ring' : x < 80 ? 'ripple' : x < 128 ? 'drop' : undefined);
@@ -51,13 +51,20 @@ function run(field: RainField, from: number, ms: number, over: Partial<RainFrame
 
 const liveDrops = (f: RainField): Drop[] => f.drops.filter((d) => d.live);
 
-describe('the lean follows the wind and eases through the vertical', () => {
-  test('the valley\'s wind leans at the classic slant, none in still air, the other way against it', () => {
-    expect(leanOf(WIND_NONE[0])).toBeCloseTo(BASE_LEAN);
+describe('local wind leans the rain', () => {
+  test('the sign and strength of the sideways vector decide its lean', () => {
+    const degrees = (x: number): number => (Math.atan(leanOf(x)) * 180) / Math.PI;
     expect(leanOf(0)).toBe(0);
-    expect(leanOf(-WIND_NONE[0])).toBeCloseTo(-BASE_LEAN);
-    expect(leanOf(5)).toBeCloseTo(BASE_LEAN);
-    expect(leanOf(-5)).toBeCloseTo(-BASE_LEAN);
+    expect(leanOf(-GUST_REF)).toBe(-leanOf(GUST_REF));
+    // the wind a blade feels between a calm day's gusts, as a storm comes in, in its middle and in its gusts
+    expect(degrees(0.1)).toBeLessThan(7);
+    expect(degrees(0.44)).toBeGreaterThan(22);
+    expect(degrees(0.44)).toBeLessThan(33);
+    expect(degrees(0.76)).toBeGreaterThan(43);
+    expect(degrees(1.05)).toBeGreaterThan(54);
+    expect(degrees(4)).toBeLessThan(62);
+    expect(leanOf(2.5)).toBeGreaterThan(leanOf(1));
+    expect(leanOf(-2.5)).toBe(-leanOf(2.5));
   });
 
   test('toward moves by at most its step and stops on the goal', () => {
@@ -66,62 +73,26 @@ describe('the lean follows the wind and eases through the vertical', () => {
     expect(toward(0, -1, 0.25)).toBe(-0.25);
   });
 
-  test('a wind that turns round swings the lean through the vertical in a few frames, never a flip in one', () => {
+  test('a drop keeps its lean while new drops read the new wind', () => {
     const f = new RainField(seeded(1), kindAt, () => false);
-    let t = run(f, 0, 1000);
-    expect(f.lean).toBeCloseTo(BASE_LEAN);
-    const seen: number[] = [];
-    const end = t + 4000;
-    for (; t < end; t += 16) {
-      f.step(frame(t, { windX: -WIND_NONE[0] }));
-      seen.push(f.lean);
-    }
-    let biggest = 0;
-    for (let i = 1; i < seen.length; i++) biggest = Math.max(biggest, Math.abs(seen[i]! - seen[i - 1]!));
-    expect(biggest).toBeLessThanOrEqual(LEAN_RATE * 16 + 1e-9);
-    // it did pass the vertical, and it came out the other side
-    expect(seen.some((l) => Math.abs(l) < 0.02)).toBe(true);
-    expect(seen.at(-1)).toBeCloseTo(-BASE_LEAN);
-    // the swing takes a few frames (the gust's own motion is the smoothing now), not one
-    const first = seen.findIndex((l) => l < 0);
-    expect(first * 16).toBeGreaterThan(50);
-    expect(first * 16).toBeLessThan(400);
-  });
-
-  test('a drop keeps the lean it was born with: a gust reaches the drops born after it, the ones in the air do not slide', () => {
-    const f = new RainField(seeded(1), kindAt, () => false);
-    let t = run(f, 0, 3000, { gust: GUST_REF });
-    const born = new Map<Drop, { born: number; lean: number }>();
-    for (const d of liveDrops(f)) born.set(d, { born: d.born, lean: d.lean });
+    const t = run(f, 0, 3000, { wind: side(GUST_REF) });
+    const born = new Map(liveDrops(f).map((d) => [d, { time: d.born, lean: d.lean }]));
     expect(born.size).toBeGreaterThan(100);
-    // the wind swings from one side to the other while they fall
-    const end = t + 600;
-    for (; t < end; t += 16) f.step(frame(t, { windX: -WIND_NONE[0], gust: GUST_MAX * GUST_REF }));
-    let kept = 0;
-    for (const [d, was] of born) {
-      if (!d.live || d.born !== was.born) continue;
-      kept++;
-      expect(d.lean).toBe(was.lean);
-    }
-    expect(kept).toBeGreaterThan(20);
-    // and a drop born once the lean has moved takes the new one
-    const fresh = liveDrops(f).filter((d) => d.born > t - 100);
+    const end = run(f, t, 100, { wind: side(-GUST_REF) });
+    const old = liveDrops(f).filter((d) => d.born === born.get(d)?.time);
+    expect(old.length).toBeGreaterThan(20);
+    expect(old.every((d) => d.lean === born.get(d)?.lean && d.lean > 0)).toBe(true);
+    const fresh = liveDrops(f).filter((d) => d.born >= t && d.born < end);
     expect(fresh.length).toBeGreaterThan(5);
     expect(fresh.every((d) => d.lean < 0)).toBe(true);
-    // a drop's place on its way is the same whatever the field's lean is now
-    const a = newDropNow();
-    const b = newDropNow();
-    const d = fresh[0]!;
-    dropInto(a, d, d.born + d.life / 2, ZOOM);
-    f.lean = 0.9;
-    dropInto(b, d, d.born + d.life / 2, ZOOM);
-    expect(b.x).toBe(a.x);
   });
 
-  test('the first frame takes the wind as it is: only a turn eases', () => {
+  test('at one instant, wind on either side of the view gives opposite lean and vertical wind falls straight', () => {
     const f = new RainField(seeded(1), kindAt, () => false);
-    f.step(frame(0, { windX: -WIND_NONE[0] }));
-    expect(f.lean).toBeCloseTo(-BASE_LEAN);
+    run(f, 0, 3000, { wind: (x, y, out) => side(x < 40 ? -1 : x < 80 ? 0 : 1)(x, y, out) });
+    const drops = liveDrops(f);
+    expect(drops.some((d) => d.lean === 0)).toBe(true);
+    expect(drops.every((d) => d.lean === leanOf(d.x < 40 ? -1 : d.x < 80 ? 0 : 1))).toBe(true);
   });
 });
 
@@ -172,6 +143,48 @@ function born(seed: number, ms: number, over: Partial<RainFrame> = {}): Drop[] {
   }
   return out;
 }
+
+describe('the fall quickens with the wind (the owner, 29.12)', () => {
+  // the wind a blade feels between a calm day's gusts, as a storm comes in, in its middle and in its gusts
+  const WINDS = [0.1, 0.45, 0.75, 1.05];
+  const down = (d: Drop): number => d.speed / Math.hypot(d.lean * d.leanK, 1);
+
+  test('a drop comes down faster at every step of the storm: a gust\'s nearly twice a calm day\'s, and along its slant more than three times', () => {
+    const at = WINDS.map((w) => born(21, 4000, { wind: side(w) }));
+    const fall = at.map((ds) => stats(ds.map(down)).mean);
+    const along = at.map((ds) => stats(ds.map((d) => d.speed)).mean);
+    for (let i = 1; i < WINDS.length; i++) expect(fall[i]!).toBeGreaterThan(fall[i - 1]! * 1.12);
+    expect(fall[3]! / fall[0]!).toBeGreaterThan(1.8);
+    expect(along[3]! / along[0]!).toBeGreaterThan(3);
+    expect(paceOf(9)).toBeLessThan(2.3);
+    expect(paceOf(0)).toBe(1);
+  });
+
+  test('its streak is always longer than the way it goes in one frame at 60, so a fast drop reads as a line that moves and not as dots', () => {
+    for (const d of born(22, 4000, { wind: side(1.05) })) expect(d.length).toBeGreaterThan((d.speed / 60) * 1.5);
+  });
+
+  test('a streak runs in at the speed it fell with: no stop at the ground in a gust', () => {
+    for (const d of born(24, 2000, { wind: side(1.05) })) expect(d.length / (d.tail / 1000)).toBeCloseTo(d.speed, 3);
+  });
+
+  test('a gust does not thin the rain: as many drops in the air as in still air', () => {
+    const alive = (w: number): number => {
+      const f = new RainField(seeded(23), kindAt, () => false);
+      let t = run(f, 0, 6000, { wind: side(w) });
+      let sum = 0;
+      for (let i = 0; i < 60; i++) {
+        t = run(f, t, 100, { wind: side(w) });
+        const v = VIEW;
+        sum += liveDrops(f).filter((d) => d.x > v.x && d.x < v.x + v.width && d.y > v.y && d.y < v.y + v.height).length;
+      }
+      return sum / 60;
+    };
+    const share = alive(1.05) / alive(0);
+    expect(share).toBeGreaterThan(0.85);
+    expect(share).toBeLessThan(1.15);
+  });
+});
 
 describe('every drop has its own size, and size sets speed, streak and strength', () => {
   test('sizes are many small and few large inside the range; the physical fall speed is the Atlas fit', () => {
@@ -326,7 +339,7 @@ describe('drops are born as a Poisson stream and the count is the decided one', 
 });
 
 describe('a drop falls to its landing point and the streak runs into it', () => {
-  const d: Drop = { lean: 0, live: true, born: 0, life: 800, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
+  const d: Drop = { lean: 0, live: true, born: 0, life: 800, tail: TAIL_MS, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
 
   test('it is on its line to the landing point, faint at birth, and its head is on the point at the end of its life', () => {
     const out = newDropNow();
@@ -523,71 +536,40 @@ describe('no allocation while it rains', () => {
   });
 });
 
-describe('the wind\'s push leans the rain', () => {
-  const degrees = (push: number): number => {
-    let sum = 0;
-    for (let t = 0; t < 600; t += 0.1) sum += leanOf(WIND_NONE[0], gustStrengthAt(0, 0, t, { x: 0.97, y: 0.24, speed: 2.8, k: 1 }), push);
-    return (Math.atan(sum / 6000) * 180) / Math.PI;
-  };
-
-  test('at 1 it is today\'s lean, about 14 degrees in a light rain and 35 in a storm, the same to the left, upright where the wind turns', () => {
-    expect(leanOf(WIND_NONE[0], 0.4, 1)).toBe(leanOf(WIND_NONE[0], 0.4));
-    expect(degrees(1.2)).toBeGreaterThan(11);
-    expect(degrees(1.2)).toBeLessThan(17);
-    expect(degrees(2.5)).toBeGreaterThan(32);
-    expect(degrees(2.5)).toBeLessThan(38);
-    expect(leanOf(WIND_NONE[0], 0.5, -2.5)).toBeCloseTo(-leanOf(WIND_NONE[0], 0.5, 2.5), 12);
-    expect(Math.abs(leanOf(WIND_NONE[0], 0.5, 1e-4))).toBeLessThan(1e-3);
-  });
-
-  test('as many drops are alive at every slant', () => {
-    const alive = (push: number): number => {
-      const f = new RainField(seeded(9), kindAt, () => false);
-      run(f, 0, 6000, { push });
-      return liveDrops(f).length;
-    };
-    for (const push of [1.6, 2.5, -2.5]) expect(alive(push)).toBe(alive(1));
-  });
-});
-
-describe('one wind: the lean reads the gust the grass bends by, at the same frame', () => {
-  const wind = { x: 0.97, y: 0.24, speed: 2.8, k: 1 };
-
-  test('the gust strength is the grass\'s own signal: the value leanNow bends a piece by, and the wind\'s sound is heard at', () => {
-    for (const t of [0, 1.3, 4.7, 9.9]) {
-      expect(gustStrengthAt(300, 200, t, wind)).toBeCloseTo(Math.abs(leanSignalAt(300, 200, t, wind)), 12);
-      expect(gustStrengthAt(300, 200, t, wind)).toBeCloseTo(Math.abs(leanSignal({ fx: 300, fy: 200 }, t, wind)), 12);
+describe('gusts redistribute rain at the same rate', () => {
+  test('stronger air takes more births, and the requested whole rain stays the same', () => {
+    const plain = new RainField(seeded(9), kindAt, () => false);
+    const gust = new RainField(seeded(9), kindAt, () => false);
+    let ratio = 0;
+    const seen = [0, 0];
+    const inside = (f: RainField): number => liveDrops(f).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width && d.y < VIEW.y + VIEW.height).length;
+    for (let t = 0; t < 16_000; t += 16) {
+      plain.step(frame(t));
+      gust.step(frame(t, {
+        windSpan: 1, windMean: 1,
+        wind: (x, y, out) => side(x > VIEW.width / 2 ? 2 : 0)(x, y, out),
+      }));
+      seen[0]! += inside(plain);
+      seen[1]! += inside(gust);
+      const a = liveDrops(gust).filter((d) => d.x >= VIEW.x && d.x < VIEW.x + VIEW.width);
+      ratio += a.filter((d) => d.x > VIEW.width / 2).length / (a.length || 1);
     }
-    expect(gustStrengthAt(300, 200, 5, { ...wind, k: 0 })).toBe(0);
-    expect(gustStrengthAt(300, 200, 5, { ...wind, speed: 0 })).toBe(0);
+    // twice as many are born there, and each is gone sooner, its fall and its streak's run into the ground both: what is seen at once is over six in ten
+    expect(ratio / 1000).toBeGreaterThan(.6);
+    // more are born than fall in still air, for those the wind carries land past the view's far side: what lands inside it is the count asked for
+    expect(seen[1]! / seen[0]!).toBeGreaterThan(.9);
+    expect(seen[1]! / seen[0]!).toBeLessThan(1.15);
   });
 
-  test('the lean at the valley\'s mean gust is the classic slant, a stronger gust leans further, none in no wind', () => {
-    expect(leanOf(WIND_NONE[0], GUST_REF)).toBeCloseTo(BASE_LEAN);
-    expect(leanOf(WIND_NONE[0], 0)).toBe(0);
-    expect(leanOf(WIND_NONE[0], GUST_REF * 1.2)).toBeGreaterThan(leanOf(WIND_NONE[0], GUST_REF));
-    expect(leanOf(WIND_NONE[0], 100)).toBeCloseTo(BASE_LEAN * GUST_MAX);
-    expect(leanOf(-WIND_NONE[0], GUST_REF)).toBeCloseTo(-BASE_LEAN);
-  });
-
-  test('frame by frame the field\'s lean is the lean of that frame\'s gust (within the rate that holds a jump), so streaks sway as the grass does', () => {
+  test('new drops read the same local vector used by the grass', () => {
     const f = new RainField(seeded(2), kindAt, () => false);
-    let worst = 0;
-    for (let t = 0; t < 20_000; t += 16) {
-      const g = gustStrengthAt(300, 200, t / 1000, wind);
-      f.step(frame(t, { windX: wind.x, gust: g }));
-      worst = Math.max(worst, Math.abs(f.lean - leanOf(wind.x, g)));
-    }
-    // a gust moves the lean by far less than a frame's rate, so the lean is the gust's at every frame
-    expect(worst).toBeLessThan(1e-9);
-    // and it did swing: the gust is not a constant
-    const seen = new Set<number>();
-    const g2 = new RainField(seeded(2), kindAt, () => false);
-    for (let t = 0; t < 20_000; t += 16) {
-      g2.step(frame(t, { windX: wind.x, gust: gustStrengthAt(300, 200, t / 1000, wind) }));
-      seen.add(Math.round(g2.lean * 1000));
-    }
-    expect(seen.size).toBeGreaterThan(20);
+    const field = new WindField();
+    field.set(27, { strength: 2.5, direction: .7, gustiness: .5 }, 30, 40);
+    run(f, 0, 3600, { wind: (x, y, out) => field.at(x * 4, y * 4, out) });
+    const sample = { x: 0, y: 0, strength: 0 };
+    const drops = liveDrops(f);
+    expect(drops.length).toBeGreaterThan(100);
+    for (const d of drops) expect(d.lean).toBe(leanOf(field.at(d.x * 4, d.y * 4, sample).x));
   });
 });
 

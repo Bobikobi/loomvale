@@ -9,10 +9,13 @@
  * Display only: nothing here reads back into the kernel.
  */
 import * as Phaser from 'phaser';
+import { prepareFlameSheet } from './flame-sheets';
 import {
-  ART_PER_TILE, BURST_FLIGHT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, frameAt, originOf,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
+import { mirrorFlame, shapeColdFlame } from './flame-bend';
+import { FlameOutline, flameWood, LIVE_FLAME, type FlameWood } from './flame-outline';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
 import type { WaterRing } from './painted-bursts';
@@ -147,6 +150,112 @@ export class EffectLayer {
   loop(spr: Phaser.GameObjects.Sprite, id: EffectId, now: number, phase = 0): void {
     const f = frameAt(EFFECTS[id], now + phase);
     if (f !== null && spr.frame.name !== String(f)) spr.setFrame(f);
+  }
+
+  private wood: FlameWood | undefined;
+  private nextFlame = 0;
+
+  /** The wood of the camp fire's drawings, read once: a live flame burns over it. */
+  private campfireWood(): FlameWood {
+    if (this.wood) return this.wood;
+    const def = EFFECTS.campfire;
+    const [fw, fh] = def.frame;
+    const [w, h] = sheetSize(def);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(this.scene.textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
+    return (this.wood = flameWood(Array.from({ length: def.frames }, (_, i) => {
+      const [col, row] = cellOf(def, i);
+      return ctx.getImageData(col * fw, row * fh, fw, fh).data;
+    })));
+  }
+
+  liveFlame(seed: number) {
+    const { width: w, height: h } = LIVE_FLAME;
+    // under the sheet's own key, so what leaves a camp fire's frames alone leaves this one alone too (world.ts readNear)
+    const key = `${EFFECTS.campfire.texture}-live-${this.scene.sys.settings.key}-${this.nextFlame++}`;
+    const tex = this.scene.textures.createCanvas(key, w, h);
+    if (!tex) return;
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const ctx = tex.getContext();
+    const image = ctx.createImageData(w, h);
+    const outline = new FlameOutline(seed);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.textures.remove(key));
+    return { key, outline, wood: this.campfireWood(), upload: (bytes: Uint8ClampedArray) => {
+      image.data.set(bytes);
+      ctx.putImageData(image, 0, 0);
+      tex.refresh();
+    } };
+  }
+
+  /**
+   * The sheet a camp fire's flame burns from, baked once: the pack's twelve drawings, then the same twelve with the flame mirrored on its unmirrored wood (flame-life.ts `drawing`). Cold: the flame cut back over
+   * its ash, and the burnt logs beside it. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
+   */
+  campfireSheet(cold: boolean): string {
+    const def = EFFECTS.campfire;
+    const key = `${def.texture}-${cold ? 'cold' : 'both'}`;
+    const textures = this.scene.textures;
+    if (textures.exists(key)) return key;
+    const [w, h] = sheetSize(def);
+    const tex = textures.createCanvas(key, w, h * 2);
+    if (!tex) {
+      prepareFlameSheet(textures.get(def.texture));
+      return def.texture;
+    }
+    const ctx = tex.getContext();
+    ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
+    const [fw, fh] = def.frame;
+    if (cold) {
+      const logs = ctx.getImageData(0, 0, fw, fh);
+      charCampfireLogs(logs.data);
+      const [logsCol, logsRow] = cellOf(def, def.frames);
+      ctx.putImageData(logs, logsCol * fw, logsRow * fh);
+      tex.add(COLD_LOGS_FRAME, 0, logsCol * fw, logsRow * fh, fw, fh);
+    }
+    for (let i = 0; i < def.frames; i++) {
+      const [col, row] = cellOf(def, i);
+      const x = col * fw;
+      const y = row * fh;
+      let { data } = ctx.getImageData(x, y, fw, fh);
+      const other = mirrorFlame(data, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]);
+      if (cold) data = shapeColdFlame(data, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]);
+      ctx.putImageData(new ImageData(data, fw, fh), x, y);
+      const flipped = cold ? shapeColdFlame(other, fw, fh, CAMPFIRE_SPLIT.row, def.pivot[0]) : other;
+      ctx.putImageData(new ImageData(flipped, fw, fh), x, y + h);
+      tex.add(String(i), 0, x, y, fw, fh);
+      tex.add(String(def.frames + i), 0, x, y + h, fw, fh);
+    }
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    tex.refresh();
+    prepareFlameSheet(tex);
+    return key;
+  }
+
+  /** The logs of a fire laid by hand and not lit yet, one or two of them, on the spot and at the size they will burn at. Its owner destroys it. */
+  laidLogs(n: number, x: number, y: number, depth: number, fit: number): Phaser.GameObjects.Image | undefined {
+    const def = EFFECTS.campfire;
+    if (!this.has('campfire')) return undefined;
+    const key = `${def.texture}-laid-${n}`;
+    const textures = this.scene.textures;
+    if (!textures.exists(key)) {
+      const [w, h] = def.frame;
+      const tex = textures.createCanvas(key, w, h);
+      if (!tex) return undefined;
+      const ctx = tex.getContext();
+      ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0, w, h, 0, 0, w, h);
+      ctx.putImageData(new ImageData(laidCampfireLogs(ctx.getImageData(0, 0, w, h).data, n), w, h), 0, 0);
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      tex.refresh();
+    }
+    const [ox, oy] = originOf(def);
+    const img = this.scene.add.image(x, y, key).setOrigin(ox, oy).setScale(this.scale * fit).setDepth(depth);
+    keptInPainted.add(img);
+    // wood that does not burn is as dark as the ground it lies on
+    if (this.scene.lights?.active) img.setLighting(true);
+    return img;
   }
 
   // ------------------------------------------------------------ the code-drawn parts

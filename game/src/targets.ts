@@ -9,6 +9,7 @@ import {
   FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
+import { homeNow } from './home-hours';
 import { activeQuests, questSteps, readyToHandIn } from './text';
 
 export interface Target {
@@ -81,13 +82,14 @@ export function huntingNearby(b: Bundle, s: PublicState, tick: number, at: Tile,
   return target;
 }
 
-/** `homeOf` names the door of a giver who is at home now (home-hours.ts), so a finished task points at the door and not at the empty place; the 3D door has no rooms and leaves it out. */
-export function questTargets(b: Bundle, s: PublicState, tick: number, homeOf?: (npcId: string) => readonly [number, number] | undefined): Target[] {
+/** Where rooms are available, finished work follows its giver to their door while they are home. */
+export function questTargets(b: Bundle, s: PublicState, tick: number, rooms = false): Target[] {
   const main = activeQuests(b, s)[0];
   if (!main) return [];
   const q = b.quests[main]!;
   if (readyToHandIn(b, s, main, tick) && q.giver) {
-    const t = homeOf?.(q.giver) ?? npcTile(b, q.giver);
+    const door = rooms && homeNow(b, s, q.giver, tick) ? b.npcs[q.giver]?.home?.door : undefined;
+    const t = door ?? npcTile(b, q.giver);
     return t ? [{ x: t[0], y: t[1], h: heightOf(b, b.npcs[q.giver]?.sprite, 24) }] : [];
   }
   const i = questSteps(b, s, main, tick).findIndex((st) => !st.done);
@@ -148,17 +150,18 @@ function litAnswer(b: Bundle, s: PublicState, tick: number, st: RiddleStep): Tar
   return slot && lit(slot) ? slotTarget(b, a.slot) : [];
 }
 
-/** The resource nodes that give the item and can be worked now (a regrowing node is only ground). */
+/** The resource nodes that give the item and can be worked now (a regrowing node is only ground). A tree of the painting is named only when nothing else gives it: a first quest keeps the tree it was laid for. */
 function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Target[] {
   const out: Target[] = [];
+  const painted: Target[] = [];
   for (const [id, inst] of Object.entries(b.instances)) {
     if (inst.kind !== 'resource') continue;
     const r = b.resources[inst.source];
     if (!r || r.output !== item) continue;
     if ((s.nodes[id]?.readyAt ?? 0) > tick) continue;
-    out.push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
+    (r.painted ? painted : out).push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
   }
-  return out;
+  return out.length ? out : painted;
 }
 
 function nearest(s: PublicState, targets: Target[]): Target[] {

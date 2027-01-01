@@ -6,6 +6,8 @@
 import { sunAt, type Sun, type SunTable } from './cast';
 import type { Lit } from './painted';
 
+type Rgb = [number, number, number];
+
 export const DAY_LIGHT = {
   /** the world of the light table the pick was made on; another world keeps its rows */
   world: 'river',
@@ -34,6 +36,35 @@ export function daySun(s: Sun, w: number): Sun {
   if (!s.up || w <= 0) return s;
   const k = 1 + (DAY_LIGHT.length - 1) * w;
   return { ...s, sx: s.sx * k, sy: s.sy * k, length: s.length * k };
+}
+
+/**
+ * How much of its row's light a clear afternoon keeps, by the minute, a straight line between two: the rows lay up to 1.17 of red on flat ground at 17:00 where noon lays 0.86, and the
+ * picture burned (3.6% of it at white, noon 0.3%). Whole up to 13:00 and from 18:30, so noon, the dusk and the night keep their own look.
+ */
+export const AFTERNOON: readonly (readonly [minute: number, share: number])[] = [[780, 1], [870, 0.95], [960, 0.85], [1020, 0.82], [1050, 0.86], [1110, 1]];
+
+/** The share of the row's light at `minute` in a storm of `gloom`: a dark storm keeps the light it has, and its share comes back as it lifts. */
+export function afternoonShare(minute: number, gloom = 0): number {
+  const m = ((minute % 1440) + 1440) % 1440;
+  const i = AFTERNOON.findIndex(([at]) => at >= m);
+  if (i <= 0) return 1;
+  const [a, from] = AFTERNOON[i - 1]!;
+  const [b, to] = AFTERNOON[i]!;
+  return 1 - (1 - from - ((to - from) * (m - a)) / (b - a)) * (1 - Math.min(1, Math.max(0, gloom)));
+}
+
+/** The light with the afternoon's share taken: the ambient and the sun together, so the hour keeps its colour and its shadows their depth. */
+export function afternoonLit(l: Lit, minute: number, gloom = 0): Lit {
+  const k = afternoonShare(minute, gloom);
+  return k === 1 ? l : { ...l, amb: [l.amb[0] * k, l.amb[1] * k, l.amb[2] * k], sun: [l.sun[0] * k, l.sun[1] * k, l.sun[2] * k] };
+}
+
+/** The mist's two tones with the afternoon's share taken, so it stands on the land as bright as it did. */
+export function afternoonMist<T extends { light: Rgb; shade: Rgb }>(tones: T, minute: number, gloom = 0): { light: Rgb; shade: Rgb } {
+  const k = afternoonShare(minute, gloom);
+  const by = (v: Rgb): Rgb => [v[0] * k, v[1] * k, v[2] * k];
+  return k === 1 ? tones : { light: by(tones.light), shade: by(tones.shade) };
 }
 
 /** The row's light at weight `w`; the relief's sun turns toward straight opposite the cast shadow `s`. */
