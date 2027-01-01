@@ -1,0 +1,47 @@
+/**
+ * Made fire-and-stone-log-kernel-0.55.0.json: a short log played by the kernel of before the torch. It ran as a script in a
+ * checkout of 90b9ac74 (kernel 0.55.0), at kernel/test/make-log.ts: `pnpm tsx kernel/test/make-log.ts <out file>`.
+ * A made-up seed and name, no player's data. The map and the params the log was played on are kept in the file, so
+ * a later change of content does not change what the old log means.
+ */
+import { writeFileSync } from 'node:fs';
+import { KERNEL_VERSION, newState, replay, serialize, type Action, type Bundle, type Tile } from '../src/index';
+import { loadPixelBundle } from '../../tools/test/helpers/world.js';
+
+const base = loadPixelBundle();
+const map = {
+  ...base.map, width: 12, height: 8, ground: Array.from({ length: 8 }, () => '............'), levels: undefined, slots: [],
+  props: [{ id: 'test/hearth', sprite: 'core/base-kit:props/campfire_unlit', x: 4, y: 3, w: 1, h: 1, solid: false, fire: true }],
+  spawn: { x: 2, y: 3 }, stones: { spots: [{ x: 2, y: 4, kind: 'core/stone' }] },
+} as unknown as Bundle['map'];
+const b: Bundle = {
+  ...base, map, instances: {}, npcs: {}, quests: {}, restores: {},
+  pockets: Object.fromEntries(Object.entries(base.pockets).map(([id, p]) => [id, { ...p, wake: { x: 2, y: 3 } }])),
+};
+const seed = 7;
+const at = (x: number, y: number): Tile => [x, y];
+const start = newState(b, seed);
+start.player.bag['core/log'] = 4;
+const log: { a: Action; tick: number }[] = [
+  { a: { t: 'start', race: 'core/human', name: 'Tess' }, tick: 0 },
+  { a: { t: 'kindle', at: at(2, 3), fire: at(3, 3) }, tick: 20_000 },
+  { a: { t: 'feed', fire: 'own', item: 'core/log', at: at(2, 3) }, tick: 30_000 },
+  { a: { t: 'move', at: at(3, 3) }, tick: 40_000 },
+  { a: { t: 'feed', fire: 'test/hearth', item: 'core/log', at: at(3, 3) }, tick: 41_234 },
+  { a: { t: 'move', at: at(4, 3) }, tick: 42_345 },
+  { a: { t: 'move', at: at(3, 4) }, tick: 43_456 },
+  { a: { t: 'move', at: at(2, 4) }, tick: 45_000 },
+  { a: { t: 'lift', kind: 'core/stone', at: at(2, 4) }, tick: 50_000 },
+  { a: { t: 'throw', at: at(2, 4), aim: at(9, 4), power: 1000 }, tick: 60_000 },
+  { a: { t: 'move', at: at(5, 4) }, tick: 65_000 },
+  { a: { t: 'move', at: at(7, 4) }, tick: 70_000 },
+  { a: { t: 'pickup', item: 'core/stone', at: at(7, 4) }, tick: 75_000 },
+  { a: { t: 'drop', item: 'core/stone', qty: 1, at: at(7, 4) }, tick: 80_000 },
+  { a: { t: 'move', at: at(4, 3) }, tick: 90_000 },
+  { a: { t: 'move', at: at(4, 3) }, tick: 91_500 },
+  { a: { t: 'move', at: at(1, 1) }, tick: 260_000 },
+];
+const end = replay(b, start, log);
+if (end.error) throw new Error(JSON.stringify(end));
+writeFileSync(process.argv[2]!, `${JSON.stringify({ madeBy: `kernel ${KERNEL_VERSION}`, map, params: b.params, start: serialize(start), log, state: serialize(end.state), events: end.events }, null, 1)}\n`);
+console.log(end.events.map((e) => JSON.stringify(e)).join('\n'));

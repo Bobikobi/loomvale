@@ -162,6 +162,12 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   }
   // a worn item that is gone, or no longer fits its place, comes off
   fitWorn(bundle, state);
+  // a torch burns on only in the hand, and only while its item is in the content
+  if (p.torchLit !== undefined && p.worn.hand !== p.torchLit) delete p.torchLit;
+  if (p.torches) {
+    p.torches = p.torches.filter((torch) => torch.item in bundle.items);
+    if (p.torches.length === 0) delete p.torches;
+  }
   state.content = bundle.tag;
   state.kernel = KERNEL_VERSION;
   return state;
@@ -370,7 +376,7 @@ export function carryLog(bundle: Bundle, from: number | undefined, log: OpeningU
 
 /**
  * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
- * fire they kindled, the logs they laid, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
+ * fire they kindled, the logs they laid, the torches that burn on the ground, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
  * dropped on the ground. Each step has its own clamp. Their tile functions are composed before the state is visited,
  * so piles that meet join only at their final tile. A missing step is an identity (the check keeps one from shipping).
  * The reach check after it puts the character on the nearest foot-reachable tile. The state then takes the map's
@@ -398,6 +404,7 @@ function moveTiles(bundle: Bundle, state: State): void {
   if (p.own) p.own.at = shift(p.own.at);
   for (const place of p.burnt ?? []) place.at = shift(place.at);
   if (p.pile) p.pile.at = shift(p.pile.at);
+  for (const torch of p.torches ?? []) torch.at = shift(torch.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);
   for (const snare of p.snares ?? []) snare.at = shift(snare.at);

@@ -441,7 +441,7 @@ describe('the list of kernels a replay cannot cross', () => {
   test('a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
     expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL]);
     expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
-    expect(crossesReplayBreak('0.73.0', KERNEL_VERSION)).toBe(true);
+    expect(crossesReplayBreak('0.74.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak(undefined, KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak(KERNEL_VERSION, KERNEL_VERSION)).toBe(false);

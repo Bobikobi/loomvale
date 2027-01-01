@@ -183,10 +183,10 @@ describe('the burnt place', () => {
     expect(step(b, cleared, { t: 'feed', fire: OWN_FIRE, item: WOOD, at: P }, until + 2_000).ok).toBe(false);
   });
 
-  test('loads a 0.73 save without burnt places and ages its cold logs from their out tick', () => {
+  test('loads a 0.74 save without burnt places and ages its cold logs from their out tick', () => {
     const b = world();
     const old = kindle(b, begin(b), NOON).state;
-    old.kernel = '0.73.0';
+    old.kernel = '0.74.0';
     const since = old.player.own!.until;
     old.tick = since + 1_000;
     const loaded = migrateState(JSON.parse(serialize(old)) as State);

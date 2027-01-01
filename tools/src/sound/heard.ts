@@ -42,6 +42,7 @@ const cue = (event: string, id: SfxId): Site => line(FEEDBACK, `\\b${event}: \\{
 const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kind}'\\) \\{(?:(?!\\} else)[\\s\\S])*?${sfx(id)}`);
 
 export const SITES = {
+  torchLands: { file: WORLD, has: /if \(torch\) \{\s*sound\.sfx\('step'\)/ },
   pickup: cue('gain', 'pickup'),
   journal: cue('discover', 'journal'),
   drop: cue('drop', 'drop'),
@@ -199,6 +200,7 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     onSprite(l.sprite, 'acted', 'sfx:pickup', 'liftStone');
     onSprite(l.sprite, 'falls', 'sfx:step', 'setStone');
   }
+  if (b.params.torch) onSprite('core/base-kit:props/torch', 'falls', 'sfx:step', 'torchLands');
 
   for (const t of Object.values(b.map.legend)) {
     const voice = t.sprite.endsWith(':tiles/bridge') ? 'wood' : STEP_VOICE[t.tag];
