@@ -213,6 +213,27 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(lightCaster(r, at(r, 10, 25), [light(1000, 1000)], levels)).toBe(0);
   });
 
+  test('a body that glows takes its own light as bright on the head as on the legs, and any other body still loses it with height', () => {
+    const r = rasterCaster(view(20, 62, 100, 200), sheet(20, 62, [0, 0, 1]), 4, 0, 0);
+    const own: CasterLight[] = [{ x: 100, y: 200, R: 75, held: false, skin: true }];
+    const level = (glows: boolean, up: number): number => {
+      const ready = readyLights(r, own, false, undefined, glows);
+      const out = new Float32Array(1);
+      const k = (r.foot - up - r.y) * r.w + (100 - r.x);
+      const share = lightRaw(r, k, ready, out);
+      return Math.min(share, out[0]!);
+    };
+    expect(level(true, 58)).toBeGreaterThan(0.8);
+    expect(Math.abs(level(true, 58) - level(true, 10))).toBeLessThan(0.15);
+    expect(level(false, 58)).toBeLessThan(0.2);
+  });
+
+  test('the glow of a short, narrow body reaches its head too', () => {
+    const r = rasterCaster(view(8, 20, 100, 200), sheet(8, 20, [0, 0, 1]), 4, 0, 0);
+    const ready = readyLights(r, [{ x: 100, y: 200, R: 75, held: false, skin: true }], false, undefined, true);
+    for (const up of [1, 10, 18]) expect(lightRaw(r, (r.foot - up - r.y) * r.w + (100 - r.x), ready, new Float32Array(1))).toBeGreaterThan(0.5);
+  });
+
   test('a figure-sized body under three lights is lit in a few times what laying its raster takes (the trial refilled every box: +6 ms)', () => {
     // a wall-clock bar flakes on a loaded machine (3 ms failed at load 20 and passed alone, 13.12): the light is judged against a baseline timed in the same run, laying the same body's
     // raster, which every body that moves pays anyway. The frame's own cost in ms is measured in the game (the refill bar of track #1204: frame p90 with and without the casters)
@@ -575,13 +596,13 @@ describe('a ring lying round its fire turns its inner faces to the flame (#1204,
 
 describe('the knee under a steep grade with one channel lifted far more than the others (code review of #1259)', () => {
   test('a warm lift on a pale pixel ends at or under the roll-off top once graded, not over it', () => {
-    const passes = 3;
+    const passes = PAINTED_POOL.passes;
     const lift = liftTable(passes);
     // a grade that lifts the light end steeply (x1.6), so even the weakest channel's lift taken back leaves the red over the roll-off
     const top = Object.assign((r: number, g: number, b: number) => 1.6 * Math.max(r, g, b), { below: (x: number) => x / 1.6 });
     const pale = new Float32Array([0.9, 0.9, 0.9]);
     const base = [0.15, 0.15, 0.15];
-    // red lifted x8, green and blue barely
+    // red lifted as far as the passes go, green and blue barely
     const texel = (0xff000000 | (10 << 16) | (10 << 8) | 255) >>> 0;
     const held = kneeTexel(texel, pale, 0, base, lift, passes, top);
     const shown = top(0.9 * 0.15 * lift[held & 0xff]!, 0.9 * 0.15 * lift[(held >>> 8) & 0xff]!, 0.9 * 0.15 * lift[(held >>> 16) & 0xff]!);

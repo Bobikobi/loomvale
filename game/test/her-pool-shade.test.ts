@@ -237,8 +237,8 @@ describe('a body standing in her shadow takes it, a body in front of it keeps it
     const kept = casterTexel(0.8, levels, 2, luts, 1, 0, new Float32Array([1, 0]));
     // without the stronger light the texel is the weaker light's at its own level, not lifted to the stronger's
     expect(kept & 0xff).toBeLessThan(whole & 0xff);
-    // share / top = 1: the weaker light at its own level 0.5
-    expect(kept & 0xff).toBe(luts[0]![Math.round(0.5 * 255) * 3]);
+    // share / top is 1 but for the levels' single precision, which decides the rounding at 127.5: the weaker light at its own level 0.5
+    expect(kept & 0xff).toBe(luts[0]![Math.round(0.5 * (0.8 / levels[1]!) * 255) * 3]);
   });
 });
 

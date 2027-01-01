@@ -1,9 +1,10 @@
+import { NIGHT_DARK } from '../src/look';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, groundGain, HEAD_GLOW, headGlowEnd, headGlowPct, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_LIGHT_KINDS,
   PAINTED_POOL,
@@ -545,7 +546,7 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
     expect(PAINTED_LIGHTS.torch.lamp).toEqual([0.95, 0.46, 0.1]);
     expect(lampOf('torch', false)).toBe(PAINTED_LIGHTS.torch.lamp);
     expect(lampOf('torch')).toBe(PAINTED_LIGHTS.torch.lamp);
-    expect(lampOf('torch', true)).toEqual([0.95, 0.46, 0.04]);
+    expect(lampOf('torch', true)).toEqual([1.12, 0.44, 0.04]);
     for (const k of ['lamp', 'fire', 'window'] as const) expect(lampOf(k, true)).toBe(PAINTED_LIGHTS[k].lamp);
     const base = PAINTED_POOL.nominalBase;
     const rob = (lamp: readonly number[], strength: number) => {
@@ -553,6 +554,20 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
       return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
     };
     expect(rob(lampOf('torch', true), PAINTED_LIGHTS.torch.strength)).toBeGreaterThan(rob(lampOf('torch'), PAINTED_LIGHTS.torch.strength));
+  });
+
+  test('the held torch is a warm light at night and no pass cuts its red; the elf\'s own light stays far weaker', () => {
+    const night = PAINTED_POOL.nominalBase.map((v) => v * NIGHT_DARK);
+    const over = (kind: 'torch' | 'elf', held: boolean, passes: number) => {
+      const lamp = lampOf(kind, held);
+      return night.map((b, c) => Math.min(2 ** passes * b, b + lamp[c]! * PAINTED_LIGHTS[kind].strength));
+    };
+    const torch = over('torch', true, PAINTED_POOL.passes);
+    const g = poolGain(night, PAINTED_LIGHTS.torch.strength, lampOf('torch', true));
+    for (let c = 0; c < 3; c++) expect(night[c]! * (1 + g[c]!) ** PAINTED_POOL.passes).toBeCloseTo(torch[c]!, 6);
+    expect(torch[0]! / torch[1]!).toBeGreaterThan(2);
+    expect(torch[0]!).toBeGreaterThan(over('torch', true, 3)[0]! * 1.3);
+    expect(over('elf', false, PAINTED_POOL.passes)[0]!).toBeLessThan(torch[0]! / 2);
   });
 
   test('a fire is at least as strong as a torch and fits in its light box', () => {
@@ -797,12 +812,12 @@ describe('the held light\'s pool does not bob while she walks (track #1204, the 
 });
 
 describe('a body in the dark is brighter than its ground by one named number (BODY_NIGHT, the manager\'s ruling of 20.12)', () => {
-  test('it is on (the owner\'s pick of 21.12, C\'), 1.3, and 1 when off; the size is the owner\'s', () => {
+  test('it is on 2 under the darker night, and 1 when off; over 2 a twin has no more to give', () => {
     expect(BODY_NIGHT.on).toBe(true);
-    expect(bodyNightLift()).toBe(1.3);
+    expect(bodyNightLift()).toBe(2);
     expect(bodyNightLift({ ...BODY_NIGHT, on: false })).toBe(1);
-    expect(BODY_NIGHT.lift).toBe(1.3);
-    expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
+    expect(BODY_NIGHT.lift).toBe(2);
+    expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(2);
   });
   test('the twin\'s lift: none off or by day, the whole lift at night, kept under the noon light, in steps of 0.01', () => {
     const noon = [0.9043, 0.8754, 0.838];
@@ -810,11 +825,11 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     const on = { ...BODY_NIGHT, on: true };
     const off = { ...BODY_NIGHT, on: false };
     expect(twinLift(1, dark, noon, off)).toBe(1);
-    expect(twinLift(1, dark, noon)).toBe(1.3);
-    expect(twinLift(1, dark, noon, on)).toBe(1.3);
+    expect(twinLift(1, dark, noon)).toBe(2);
+    expect(twinLift(1, dark, noon, on)).toBe(2);
     expect(twinLift(0, dark, noon, on)).toBe(1);
-    expect(twinLift(0.5, dark, noon, on)).toBe(1.15);
-    expect(twinLift(2, dark, noon, on)).toBe(1.3);
+    expect(twinLift(0.5, dark, noon, on)).toBe(1.5);
+    expect(twinLift(2, dark, noon, on)).toBe(2);
     // a ground light near noon's leaves no room: never past the noon light on any channel
     expect(twinLift(1, [0.85, 0.8, 0.8], noon, on)).toBe(1.04);
     expect(twinLift(1, noon, noon, on)).toBe(1);
@@ -861,6 +876,16 @@ describe('a lamp on still water (waterGain)', () => {
     const evening = [0.6, 0.58, 0.65];
     const gain = poolGain(evening, 0.75, lampOf('lamp'), [0.907, 0.877, 0.838]);
     expect(evening[2]! + lit(waterGain(gain, evening), evening)[2]!).toBeGreaterThan(0.838);
+  });
+  test('a fire on pale ground in the evening gives light and keeps its colour; at night it is as strong as ever', () => {
+    const noon = [0.907, 0.877, 0.838], fire = lampOf('fire'), evening = [0.78, 0.66, 0.5];
+    const added = (g: readonly number[], base: readonly number[]): number[] => g.map((v, c) => base[c]! * ((1 + v) ** PAINTED_POOL.passes - 1));
+    const held = added(groundGain('fire', evening, 1, fire, noon), evening), free = added(poolGain(evening, 1, fire), evening);
+    expect(held[0]! / free[0]!).toBeLessThan(0.75);
+    expect(held[0]!).toBeGreaterThan(0.3);
+    expect(held[1]! / held[0]!).toBeCloseTo(free[1]! / free[0]!, 5);
+    expect(groundGain('fire', night, 1, fire, noon)).toEqual(poolGain(night, 1, fire));
+    expect(groundGain('lamp', evening, 1, lampOf('lamp'), noon)).toEqual(poolGain(evening, 1, lampOf('lamp'), noon));
   });
   test('a light within the bounds is left as it is, and no light stays none', () => {
     const gain = poolGain(night, 1, [0.5, 0.5, 0.5]);

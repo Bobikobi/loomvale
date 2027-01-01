@@ -1,6 +1,6 @@
 import { fogSkyOf } from './fogform';
 import { type GradeRow, LUMA, applyGrade, gradeAt, isIdentity } from './grade-shader';
-import { fogColour, lightOnFog } from './look';
+import { fogColour, lightOnFog, NIGHT_DARK } from './look';
 import type { LightRow } from './painted';
 import { litAt } from './painted-table';
 
@@ -172,7 +172,8 @@ function shownTones(rows: readonly LightRow[], minute: number, graded: readonly 
 /** The tones worked out from the hour's own light. */
 function workedTones(rows: readonly LightRow[], minute: number, twohours: boolean, graded: readonly LightRow[]): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
-  const { left, most } = MIST.night;
+  const left = MIST.night.left * NIGHT_DARK;
+  const most = MIST.night.most * NIGHT_DARK;
   const day = mistDayAt(rows, minute, twohours);
   // by day there is no such limit: it comes down with the light, and is `most` once the night is whole
   return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * day, most / Math.max(1 - day, most));

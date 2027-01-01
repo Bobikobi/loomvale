@@ -6,6 +6,7 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
+import { NIGHT_LOOK } from './look';
 import heldTorchData from './held-torch.data.json';
 import type { Dir } from './input';
 import { SQUASH } from './ring';
@@ -53,7 +54,7 @@ export const PAINTED_POOL = {
   levels: [1, 0.917, 0.791, 0.722, 0.654, 0.589, 0.525, 0.46, 0.395, 0.326, 0.257, 0.188, 0.119, 0.066],
   /** the lamp's own light added to the ground's, per channel (the flat ground's full light at noon is about 1) */
   lamp: [0.72, 0.5, 0.19],
-  passes: 3,
+  passes: 4,
   /** the night's flat light the step table is shaped for (any hour's tint is scaled from it) */
   nominalBase: [0.172, 0.195, 0.396],
 } as const;
@@ -218,7 +219,7 @@ export const CASTER_LIGHT = { groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4,
  * body-night-light-1221 (C': a soft edge and a faint lit body; he saw little difference, so it is chosen for its form). The size 1.3 stays the owner's to judge on a still. A lamp adds its own light to a
  * body once, as it adds it to the ground, over the body's lifted night light. Drawn by a body's twin (body-twins.ts: an additive copy of the person at `lift` - 1 of its own light, so a body in no pool is lifted too); a body in a pool takes the lamp's light over it once (`bodyMean`).
  */
-export const BODY_NIGHT = { on: true, lift: 1.3 } as const;
+export const BODY_NIGHT = { on: true, lift: NIGHT_LOOK.lift } as const;
 
 /** The factor a body's night light takes over the ground's (BODY_NIGHT): its `lift` when on, else 1. */
 export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): number {
@@ -319,7 +320,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
+export type PaintedLightKind = 'elf' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -329,7 +330,9 @@ export interface PaintedLightRow {
 /** A lit window's pool across, a share of the night pool's full radius: one tile (16 world px, 4 art px each), as the light layer's window pool (POOL_RADIUS.window). */
 export const POOL_WINDOW_REACH = (16 * 4) / PAINTED_POOL.radius;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
-  torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
+  // the elf's own light on the ground about the feet: weak, pale and steady
+  elf: { lamp: [0.7, 0.72, 0.46], reach: 0.6, strength: NIGHT_LOOK.elf, flicker: { strength: 0, radius: 0, every: 0 } },
+  torch: { lamp: [0.95, 0.46, 0.1], reach: NIGHT_LOOK.torchReach, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
   // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
@@ -344,7 +347,7 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) (track #1204, DECISIONS 2026-12-15).
  * Only the held torch takes it: a painted torch emitter keeps the row's colour as it shipped, whether those should take it too is for the owner.
  */
-export const HELD_TORCH_LAMP: readonly [number, number, number] = [0.95, 0.46, 0.04];
+export const HELD_TORCH_LAMP: readonly [number, number, number] = NIGHT_LOOK.torch;
 /** The colour a light's pool adds: its row's lamp, and for the torch she holds `HELD_TORCH_LAMP`. */
 export const lampOf = (kind: PaintedLightKind, held?: boolean): readonly number[] => (held === true && kind === 'torch' ? HELD_TORCH_LAMP : PAINTED_LIGHTS[kind].lamp);
 /** Every kind of the night pool's table, for the dev hooks that read a kind by name. */
@@ -686,6 +689,19 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
 export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: number }, night: number): number {
   const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'window' || l.kind === 'fire');
   return ownHours ? l.share! : night * (l.share ?? 1);
+}
+
+/** How far past its noon light a fire may take the bright ground in red and green, and the share of its own strength it always keeps. */
+export const FIRE_TOP = { noon: 1.45, least: 0.45 } as const;
+
+/**
+ * The gain of a light on the ground (poolGain) by its kind. A lamp and a window stop at the ground's noon light, channel by channel. A fire on pale ground in the evening
+ * is weakened as one light instead: a bound for each channel would hold its red first and turn what is left green, and with none the ground burns out to a flat yellow.
+ */
+export function groundGain(kind: PaintedLightKind, base: readonly number[], strength: number, lamp: readonly number[], noon?: readonly number[]): [number, number, number] {
+  if (kind !== 'fire' || !noon) return poolGain(base, strength, lamp, noonBound(kind) ? noon : undefined);
+  const room = Math.min(...[0, 1].map((c) => (FIRE_TOP.noon * noon[c]! - Math.max(0.02, base[c]!)) / lamp[c]!));
+  return poolGain(base, Math.min(strength, Math.max(FIRE_TOP.least, room)), lamp);
 }
 
 /**

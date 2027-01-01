@@ -12,7 +12,7 @@ import { type CastBox, FALLOFF, ROUND, type Sun, bandOf, roundHalf } from './cas
 import type { GradeTop } from './grade-shader';
 import { HER_SHADOW, SHARE_STEPS, fadeAlong } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, groundGain, poolSmoothLevel, poolTexelValue } from './light';
 import type { LightRows, RowReach } from './painted-stand';
 import type { SheetColours } from './sheet-colours';
 
@@ -179,6 +179,8 @@ export interface CasterLight {
   /** a lit window's glass, half its width and height, art px, and how far its middle stands over `high` and right of `x` (painted-pool.ts glassOf): its own light lights the
    *  house under the glass and beside it, not the glass and its frame (readyLights) */
   glass?: readonly [number, number, number, number];
+  /** the light a body gives off itself (the elf by night): the body that glows takes it even from head to foot (readyLights `glows`), all else as any light */
+  skin?: boolean;
 }
 
 /** Where a texel is read across (in texels from its corner): its centre, and near each of its corners. */
@@ -580,13 +582,15 @@ export function withinReach(L: { x: number; y: number }, b: SteadyBounds, lying:
  * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her. A light whose pool reaches no pixel of the body (`outOfReach`; the body's own
  * lamp or window never) gives every pixel level 0, so its mean is not made and it is flagged `out`: equal texels, and the fill of a town body (nine lights of ten out of reach) pays for the ones that count.
  */
-export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number): ReadyLight[] {
+export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number, glows = false): ReadyLight[] {
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
     // a held light's pool lies on the ground under it (heldPoolAt): the torch stands over it (light.ts heldLight)
-    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? 0) : Lt.y;
-    const gh = Lt.held ? (Lt.hand?.high ?? T.groundHigh) : (Lt.high ?? T.groundHigh);
+    // a body's own glow lights it from before its middle and at one level all over: read from the ground at its feet, it faded out below the head
+    const skin = glows && Lt.skin === true;
+    const gy = skin ? r.foot + r.h : Lt.held ? Lt.y + (Lt.hand?.ahead ?? 0) : Lt.y;
+    const gh = skin ? r.foot - r.cy : Lt.held ? (Lt.hand?.high ?? T.groundHigh) : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;
@@ -636,7 +640,8 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts };
+    const table = skin ? new Float32Array(4 * Math.ceil((2 * r.h) / SQUASH + 2 * r.h + 2 * r.w)).fill(smoothOf(Lt.R)[0]!) : smoothOf(Lt.R);
+    return { x: Lt.x, y: Lt.y, ...L, table, mean: n ? sum / n : 0, out: away || undefined, parts };
   });
 }
 
@@ -1077,7 +1082,7 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
   for (const l of lights) {
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
-    const g = poolGain(base, lightDepth(l, night) * now.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? noon : undefined);
+    const g = groundGain(l.kind, base, lightDepth(l, night) * now.strength, lampOf(l.kind, l.held), noon);
     all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
     parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
