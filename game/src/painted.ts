@@ -4838,7 +4838,7 @@ export class PaintedMount {
         continue;
       }
       if (!r.painted && this.cuts?.oakFlip(img.x, img.y) !== undefined && this.cuts.skin(drawing, img.x, img.y)) {
-        if (stump) this.oakStage(stump, img.x, img.y) ?? this.cuts.skin(stump, img.x, img.y);
+        if (stump && !this.oakStage(stump, img.x, img.y)) this.cuts.skin(stump, img.x, img.y);
         for (const ref of r.growth ?? []) this.cuts.skin(ref, img.x, img.y);
         continue;
       }
