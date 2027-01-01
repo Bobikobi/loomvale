@@ -26,10 +26,10 @@ function density(p: SmokePuff, x: number, y: number, n: number, erode: boolean):
   if (d >= 1) return 0;
   if (!erode) return smooth((1 - d) / 0.8);
   const age = p.progress;
-  const torn = d + (0.5 - n) * mix(0.55, 1.33, age);
+  const torn = d + (0.5 - n) * mix(0.45, 1.45, age);
   const grain = n + 0.32 * (0.59 - d);
-  const threshold = mix(0.02, 0.50, age);
-  return smooth((grain - threshold) / (mix(0.50, 0.72, age) - threshold))
+  const threshold = mix(0.0, 0.66, age);
+  return smooth((grain - threshold) / (mix(0.50, 0.78, age) - threshold))
     * smooth((0.96 - d) / 0.70) * smooth((0.89 - torn) / 0.49)
     * mix(1, 0.36, smooth((age - 0.22) / 0.68));
 }

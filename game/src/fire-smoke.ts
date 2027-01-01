@@ -172,7 +172,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const expand = 7.9 * flight * (1 + 0.12 * windy);
     const radius = (SEAT * girth * (0.9 + 0.2 * shape) + expand * size) * (lite ? 1.13 : 1);
     // in still air a puff is drawn out upward, so the puffs of a column melt into one another
-    const ry = Math.min(MAX_RADIUS, radius * mix(1 + 0.7 * smooth(flight / 0.3) * (1 - 0.6 * smooth((flight - 0.7) / 1.4)), 1 - 0.27 * smooth(flight / 0.55), windy));
+    const ry = Math.min(MAX_RADIUS, radius * mix(1 + 0.5 * smooth(flight / 0.3) * (1 - smooth((flight - 0.5) / 1.3)), 1 - 0.27 * smooth(flight / 0.55), windy));
     // Wind holds the rising stem narrow before the puffs open into the body.
     const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.48, 0.44, smooth(flight / 0.82))));
     const progress = age / life;
@@ -200,7 +200,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
     const sweep = carriedWind * carry;
-    const swing = sweep * (1 + (0.31 + (sideways > 0 ? 1.9 : 1.32) * windy * loose) * sideways) + wander;
+    const swing = sweep * (1 + (0.31 + (sideways > 0 ? 1.78 : 1.24) * windy * loose) * sideways) + wander;
     // However slow its own air, smoke that has left the fire stands downwind of it.
     const downwind = sweep < 0 ? -1 : 1;
     const short = Math.max(0, LEAST_SWEEP * Math.abs(sweep) - downwind * swing) * windy * loose;
