@@ -281,7 +281,6 @@ class SmokeDevice {
     this.flush(renderer, context, accumulate, compose);
   }
 }
-}
 
 /** The smoke of every fire at one depth is one draw: by night they share it, by day each fire's row has its own, so what stands between two fires covers only the one behind it. */
 export class FireSmokeBatch extends Phaser.GameObjects.Extern {
