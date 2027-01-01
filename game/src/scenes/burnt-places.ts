@@ -49,7 +49,7 @@ export class BurntPlaces {
       if (!site) {
         const { x, bottom } = fireSpot(at, T);
         const img = stage === 'logs' ? this.logs(x, bottom - 1) : kitImage(this.scene, x, bottom - 1 - MIDDLE, LOOK[stage].ref);
-        const air: AirSource = { key: `ash:${key}`, x, y: bottom - 2, ground: bottom, spec: ASH_WISP, rate: { every: 1700, cap: 1 }, emitting: true };
+        const air: AirSource = { key: `${key}/ash`, x, y: bottom - 2, ground: bottom, spec: ASH_WISP, rate: { every: 1700, cap: 1 }, emitting: true };
         site = { img, stage, wet: false, air };
         this.shown.set(key, site);
         this.dress(site, stage, wet);

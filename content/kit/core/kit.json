@@ -14006,7 +14006,7 @@
           "spec": "tools/kit-gen/burnt-place.json",
           "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:1"
         },
-        "scale": 0.22
+        "scale": 0.24
       },
       "props/burnt_thin": {
         "file": "props/burnt_thin.png",
@@ -14021,7 +14021,7 @@
           "spec": "tools/kit-gen/burnt-place.json",
           "manifest": "tools/kit-gen/burnt-place.manifest.jsonl:2"
         },
-        "scale": 0.13
+        "scale": 0.15
       },
       "props/burnt_patch": {
         "file": "props/burnt_patch.png",
