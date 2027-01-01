@@ -109,6 +109,8 @@ export function lightOnFog(l: HourLight): [number, number, number] {
  * never darker than a floor, so a dark hour's fog is a pale haze with the hour's hue and not a black veil (the owner's "just looks dark", 10.11).
  */
 export const FOG_FLOOR = 0.3;
+/** TRIAL (`?nightdark=0.7`): the share of the full night's light that stays, on the land and on the mist. */
+export const NIGHT_DARK = typeof window === 'undefined' ? 1 : Number(new URLSearchParams(window.location.search).get('nightdark') ?? 1) || 1;
 export function fogColour(l: HourLight): [number, number, number] {
   const c = lightOnFog(l);
   const y = luma(c);

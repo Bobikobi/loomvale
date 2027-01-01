@@ -79,7 +79,7 @@ import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { TILE_PX, leanNow, leanSignal, leanStep, type Wind } from './wind';
 import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
 import { WindTexture } from './wind-texture';
-import { groundLightOf, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
+import { groundLightOf, NIGHT_DARK, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 import { GrassSilence } from './grass-silence';
@@ -5578,6 +5578,7 @@ export class PaintedMount {
     this.storm = this.stormNext;
     const l = stormLit(this.skyLit(minute, this.storm), this.storm);
     if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
+    if (NIGHT_DARK !== 1) l.amb = l.amb.map((channel) => channel * (1 - (1 - NIGHT_DARK) * nightAt(minute))) as typeof l.amb;
     this.lit = l;
     const w = this.world;
     // the standard's shaded side keeps more light than a plain lamp leaves it (a fir at 17:30: right half 47 against 45 here): the evening
