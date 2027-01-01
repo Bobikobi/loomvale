@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import type { IncomingMessage, Server } from 'node:http';
 
-import { BURNING_BRANCH, LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
+import { KERNEL_VERSION, BURNING_BRANCH, LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
 
 import {
   OPENING_PAY_MAX_MG,
@@ -426,10 +426,10 @@ test('a 0.75 opening through town keeps its torch and proves after signup', () =
   expect(handover.record.state.player.torchLit).toBe('core/torch');
   expect(proveAccount(old.bundle, booksAfter(handover)).problems).toEqual([]);
 
-  const current = torchWalk(bundle, PHONE_SEED, '0.76.0');
+  const current = torchWalk(bundle, PHONE_SEED, KERNEL_VERSION);
   const fresh = kept(takeOpening(current.bundle, { ...upload, state: serialize(current.state) }, SECRET_SEED, NOW));
   expect(fresh.record.state.player.torchLit).toBeUndefined();
-  expectFresh(takeOpening(old.bundle, { ...upload, state: serialize({ ...old.state, kernel: '0.76.0' }) }, SECRET_SEED, NOW), /phone's state/);
+  expectFresh(takeOpening(old.bundle, { ...upload, state: serialize({ ...old.state, kernel: KERNEL_VERSION }) }, SECRET_SEED, NOW), /phone's state/);
 
   const forged = structuredClone(old.state);
   forged.player.gold += 1;
