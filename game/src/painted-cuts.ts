@@ -8,9 +8,9 @@ import type { Bundle } from '@game/kernel';
 import { ART_PX } from './walking';
 import { retex } from './kitart';
 import { firstRow } from './map-shift';
-import { drawingAt, familyOf } from './nodedrawing';
+import { familyOf } from './nodedrawing';
 import { offerMap } from './normal-maps';
-import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutSpot, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
+import { CUT_DENSITY, CUT_KEY, OAK_CUT, cutAt, cutFrame, cutKindOf, cutPicks, cutSpots, oakDrawingAt, oakDrawings, plateSwaps, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
 import { canvasOf } from './painted-woods';
 import { LIES_FLAT } from './prop-depth';
 import { variantBase } from './cast';
@@ -43,18 +43,6 @@ export async function readCuts(base: string, off = false): Promise<CutsLoad | un
   } catch {
     return undefined;
   }
-}
-
-/** Every thing the map places that the land has a cut of, at the tile it stands on. */
-export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, data: CutsData): CutSpot[] {
-  const out: CutSpot[] = [];
-  const add = (ref: string | undefined, x: number, y: number): void => {
-    const kind = ref === undefined ? undefined : cutKindOf(data, familyOf(b, ref));
-    if (kind !== undefined) out.push({ kind, x, y });
-  };
-  for (const p of b.map.props) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
-  for (const [id, i] of Object.entries(b.instances)) add(drawingAt(b, id), i.x, i.y);
-  return out;
 }
 
 /** The swaps of the plate's pieces (`plateSwaps`) by the unit whose sheet holds them. `slots`: each piece's unit and its corner on that unit's sheet. */
@@ -103,9 +91,12 @@ export function platedSheet(load: CutsLoad, swaps: readonly PlateSwap[], slots: 
 
 export class PaintedCuts {
   private readonly picks: Map<string, number>;
+  private readonly oaks: ReturnType<typeof oakDrawings>;
 
   constructor(private readonly textures: Phaser.Textures.TextureManager, private readonly bundle: Bundle, private readonly load: CutsLoad, x0: number, y0: number) {
-    this.picks = cutPicks(load.data, cutSpots(bundle, load.data), x0, y0, ART_PX, firstRow(bundle.map));
+    const spots = cutSpots(bundle, load.data);
+    this.oaks = oakDrawings(load.data, spots, x0, y0, ART_PX);
+    this.picks = cutPicks(load.data, spots, x0, y0, ART_PX, firstRow(bundle.map), this.oaks);
   }
 
   /** The key a kit piece is drawn from at a place (world units, its foot): the painting's own thing when the land has one, else undefined. */
@@ -120,6 +111,11 @@ export class PaintedCuts {
     return this.textures.exists(nk) || this.make(nk, i) ? nk : undefined;
   }
 
+  /** Oak growth uses the same facing and foot as the standing cut. */
+  oakFlip(x: number, y: number): boolean | undefined {
+    return oakDrawingAt(this.oaks, Math.floor(x / T), Math.ceil(y / T) - 1)?.flip;
+  }
+
   /** A placed kit piece takes the painting's drawing; false when the land has none of it. */
   dress(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
     const nk = this.skin(o.texture.key, o.x, o.y);
@@ -128,6 +124,7 @@ export class PaintedCuts {
       const { originX, originY } = o;
       retex(o, nk).setOrigin(originX, originY);
     }
+    if (nk.endsWith(OAK_CUT)) o.setFlipX(this.oakFlip(o.x, o.y) ?? o.flipX);
     return true;
   }
 

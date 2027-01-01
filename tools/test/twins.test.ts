@@ -112,8 +112,9 @@ describe('the valley', () => {
     expect(issues[0]!.message).toContain('stands at 16,2 and at 18,7');
   });
 
-  it('refuses one more oak, and two carts side by side', () => {
-    expect(errorsOf(withProp(OAK, 18, 14)).length).toBeGreaterThan(0);
+  it('counts a copy beside its painted source and refuses two carts side by side', () => {
+    const source = { ...oak(18, 14), drawing: 'valley-oak-example', flip: false, source: true } as const;
+    expect(twinsOf([source, { ...oak(19, 14), drawing: source.drawing, flip: false }])).toHaveLength(1);
     const b = withProp('core/base-kit:props/cart', 16, 4);
     b.map.props.push({ sprite: 'core/base-kit:props/cart', x: 18, y: 4, w: 1, h: 1, solid: true });
     expect(errorsOf(b)).toHaveLength(1);

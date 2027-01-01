@@ -6,14 +6,15 @@ import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PAINTED_TOP_ROWS, firstRow } from '../src/map-shift';
-import { familyOf } from '../src/nodedrawing';
+import { drawingAt, familyOf, TWIN_TILES2 } from '../src/nodedrawing';
+import { nodeLook } from '../src/growth';
 import { sheetKeyOf } from '../src/normal-maps';
-import { cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutsData } from '../src/painted-cuts-core';
+import { cutAt, cutFrame, cutKindOf, cutPicks, cutSources, cutSpots, oakDrawingAt, oakDrawings, OAK_CUT, plateSwaps, type CutsData } from '../src/painted-cuts-core';
 import { LIES, STANDING } from '../src/painted-threads-core';
 import { seatsOnStone } from '../src/tree-seat-core';
 
 vi.mock('phaser', () => ({ Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } } }));
-const { PaintedCuts, cutSpots, platedUnits, readCuts, wearsCut } = await import('../src/painted-cuts');
+const { PaintedCuts, platedUnits, readCuts, wearsCut } = await import('../src/painted-cuts');
 
 const dir = join(__dirname, '..', 'painted');
 const data = JSON.parse(readFileSync(join(dir, 'valley-v1.cuts.json'), 'utf8')) as CutsData;
@@ -57,6 +58,35 @@ describe('which drawing a thing wears', () => {
   const kept = (s: { kind: string; x: number; y: number }): boolean => s.kind === 'props/reeds' && s.x === 10 && s.y === 29;
   const spots = placed.filter((s) => !kept(s));
   const many = Object.keys(data.kinds).filter((k) => data.pieces.filter((p) => p.kind === k).length > 1 && !data.pieces.some((p) => p.kind === k && p.of));
+
+  test('every placed kit oak wears a valley drawing through all its stages', () => {
+    const oaks = Object.entries(b.instances).filter(([, n]) => n.kind === 'resource' && n.source === 'core/oak-trees');
+    expect(oaks.map(([id]) => id)).toEqual(Array.from({ length: 17 }, (_, i) => `core/oak-trees#${i}`));
+    const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data, sheet: {} as HTMLCanvasElement }, X0, Y0);
+    for (const [id, n] of oaks) {
+      const ref = drawingAt(b, id)!;
+      const r = b.resources[n.source]!;
+      const x = (n.x + 0.5) * 16;
+      const y = (n.y + 1) * 16;
+      expect(cuts.skin(ref, x, y), id).toMatch(/^cut\d+:.*\/tree_oak$/);
+      for (const [elapsed, kind] of [[0, 'oak_stump'], [0.5, 'sapling'], [0.9, 'young_tree']] as const) {
+        const stage = nodeLook(r, r.respawn_ms * (1 - elapsed), ref).sprite;
+        expect(cuts.skin(stage, x, y), `${id} ${kind}`).toMatch(new RegExp(`^cut\\d+:.*\/${kind}$`));
+      }
+      expect(cuts.skin(nodeLook(r, 0, ref).sprite, x, y), id).toBe(cuts.skin(ref, x, y));
+    }
+  });
+
+  test('the seven oak drawings keep apart from each other and their sources', () => {
+    const drawings = oakDrawings(data, placed, X0, Y0, 64);
+    const oaks = placed.filter((s) => s.kind === OAK_CUT).map((s) => ({ ...s, ...oakDrawingAt(drawings, s.x, s.y)! }));
+    expect(new Set(oaks.map((s) => s.cut)).size).toBe(7);
+    for (const [i, a] of oaks.entries()) {
+      const distance2 = (b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+      expect(cutSources(data.pieces[a.cut]!, X0, Y0, 64).every((b) => distance2(b) > (a.flip ? 4 : TWIN_TILES2))).toBe(true);
+      expect(oaks.slice(i + 1).some((b) => a.cut === b.cut && a.flip === b.flip && distance2(b) <= TWIN_TILES2)).toBe(false);
+    }
+  });
 
   test('a kind with several drawings shows every one, and no two alike stand side by side', () => {
     expect(many).toContain('props/bush_berry');

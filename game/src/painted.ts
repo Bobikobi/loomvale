@@ -4805,12 +4805,18 @@ export class PaintedMount {
     this.uncoloured.clear();
     this.stumps.clear();
     const images = new Set<Phaser.GameObjects.GameObject>();
-    if (!this.bark) return images;
     for (const [id, img] of this.world.nodes ?? []) {
       const inst = this.bundle.instances[id];
       const r = inst?.kind === 'resource' ? this.bundle.resources[inst.source] : undefined;
       if (!r || !seatsOnEarth(r.sprite)) continue;
       const drawing = drawingAt(this.bundle, id) ?? r.sprite;
+      if (!r.painted && this.cuts?.oakFlip(img.x, img.y) !== undefined && this.cuts.skin(drawing, img.x, img.y)) {
+        const stump = emptyOf(r, drawing);
+        if (stump) this.cuts.skin(stump, img.x, img.y);
+        for (const ref of r.growth ?? []) this.cuts.skin(ref, img.x, img.y);
+        continue;
+      }
+      if (!this.bark) continue;
       const b = img.getBounds();
       const tree: Tree = { id, img, x: img.x, y: img.y, box: { l: b.left, t: b.top, r: b.right, b: b.bottom }, grown: drawing, ref: drawing, stump: emptyOf(r, drawing) };
       images.add(img);

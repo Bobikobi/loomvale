@@ -4,7 +4,10 @@
  * whose painting holds the same thing, the piece wears that drawing, cut from the painting pixel for pixel (docs/art/reuse/kit-hand/pack.py). It is a picture only: the name, the place,
  * the foot, the work and every rule stay the kit's.
  */
-import { pickDrawings, type Place, type Spot } from './nodedrawing';
+import type { Bundle } from '@game/kernel';
+import { drawingAt, familyOf, pickDrawings, TWIN_TILES2, type Place, type Spot } from './nodedrawing';
+
+export const OAK_CUT = 'props/tree_oak';
 
 /** One cut on the sheet; `fx` is its foot's column, `from` where that foot stands in the painting (scene px), `also` where the painted woods set the same tree again. */
 export interface CutPiece {
@@ -15,6 +18,7 @@ export interface CutPiece {
   w: number;
   h: number;
   fx: number;
+  source?: string;
   from?: [number, number];
   also?: [number, number][];
   /** a stage of a thing (a picked bush): the cut the thing itself wears, so the two keep one outline */
@@ -31,7 +35,7 @@ export interface CutsData {
    * by kit name: `pad`, the empty rows the kit's own sheet leaves under its foot, so a cut stands on the kit's own row; `keep`, where a thing of this kind keeps the kit's drawing (its foot, scene px):
    * the ground under it is not whole and the kit's covers more of it
    */
-  kinds: Record<string, { pad: number; keep?: [number, number][] }>;
+  kinds: Record<string, { pad: number; keep?: [number, number][]; stageOf?: string }>;
   pieces: CutPiece[];
 }
 
@@ -53,19 +57,80 @@ export interface CutSpot extends Spot {
   kind: string;
 }
 
+/** Every thing the map places that the land has a cut of, at the tile it stands on. */
+export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, data: CutsData): CutSpot[] {
+  const out: CutSpot[] = [];
+  const add = (ref: string | undefined, x: number, y: number): void => {
+    const kind = ref === undefined ? undefined : cutKindOf(data, familyOf(b, ref));
+    if (kind !== undefined) out.push({ kind, x, y });
+  };
+  for (const p of b.map.props) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
+  for (const [id, i] of Object.entries(b.instances)) {
+    if (i.kind === 'resource' && b.resources[i.source]?.painted) continue;
+    add(drawingAt(b, id), i.x, i.y);
+  }
+  return out;
+}
+
 /** a pick that is no cut: the thing keeps the kit's drawing */
 const KEPT = -1;
 
 const spotKey = (kind: string, x: number, y: number): string => `${kind}@${x},${y}`;
 
+const tileOf = ([px, py]: [number, number], x0: number, y0: number, art: number): Spot =>
+  ({ x: Math.floor(px / art) + x0, y: Math.floor((py - 1) / art) + y0 });
+
+export function cutSources(p: CutPiece, x0: number, y0: number, art: number): Spot[] {
+  return [...(p.from ? [p.from] : []), ...(p.also ?? [])].map((pt) => tileOf(pt, x0, y0, art));
+}
+
+interface OakDrawing { cut: number; flip: boolean }
+export const oakDrawingAt = (picks: ReadonlyMap<string, OakDrawing>, x: number, y: number): OakDrawing | undefined =>
+  picks.get(spotKey(OAK_CUT, x, y));
+const apart2 = (p: Spot, q: Spot): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+
+/** The two facings are distinct for the twin rule. Even a reversed copy keeps away from its source's immediate neighbours. */
+export function oakDrawings(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number): Map<string, OakDrawing> {
+  const here = spots.filter((s) => s.kind === OAK_CUT);
+  const copies = data.pieces.flatMap((p, cut) => p.kind === OAK_CUT ? [false, true].map((flip) =>
+    ({ cut, flip, sources: cutSources(p, x0, y0, art) })) : []);
+  if (here.length === 0 || copies.length === 0) return new Map();
+  const choices = here.map((s) => copies.filter((c) => c.sources.every((p) => apart2(p, s) > (c.flip ? 4 : TWIN_TILES2))));
+  const near = here.map((s, i) => here.flatMap((p, j) => i !== j && apart2(p, s) <= TWIN_TILES2 ? [j] : []));
+  const picked = new Map<number, (typeof copies)[number]>();
+  const distinct = Math.min(here.length, copies.length / 2);
+  // Fill the place with the fewest remaining choices first.
+  const assign = (): boolean => {
+    const used = new Set([...picked.values()].map((p) => p.cut));
+    if (used.size + here.length - picked.size < distinct) return false;
+    if (picked.size === here.length) return true;
+    const open = choices.flatMap((opts, i) => picked.has(i) ? [] : [{
+      i, opts: opts.filter((c) => near[i]!.every((j) => picked.get(j) !== c)),
+    }]).sort((a, b) => a.opts.length - b.opts.length);
+    const { i, opts } = open[0]!;
+    for (const c of opts.sort((a, b) => Number(used.has(a.cut)) - Number(used.has(b.cut)))) {
+      picked.set(i, c);
+      if (assign()) return true;
+      picked.delete(i);
+    }
+    return false;
+  };
+  return assign()
+    ? new Map(here.map(({ x, y }, i) => [spotKey(OAK_CUT, x, y), { cut: picked.get(i)!.cut, flip: picked.get(i)!.flip }]))
+    : new Map();
+}
+
 /**
  * Which cut (its index in `pieces`) each placed thing wears. A kind with several takes them the way the nodes take their drawings (`pickDrawings`): no copy in sight while another drawing is free, and
  * the thing in the painting that a cut was taken from counts as a copy standing there. `x0`, `y0`: the map tile at the painting's corner; `art`: art px to a tile; `first`: the row the picks are counted from (map-shift.ts `firstRow`).
  */
-export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number, first = 0): Map<string, number> {
+export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number, first = 0, oaks = oakDrawings(data, spots, x0, y0, art)): Map<string, number> {
   const out = new Map<string, number>();
   for (const kind of Object.keys(data.kinds)) {
-    const tile = ([px, py]: [number, number]): { x: number; y: number } => ({ x: Math.floor(px / art) + x0, y: Math.floor((py - 1) / art) + y0 });
+    if (kind === OAK_CUT) {
+      for (const [key, drawing] of oaks) out.set(key, drawing.cut);
+      continue;
+    }
     const own = data.pieces.flatMap((p, i) => (p.kind === kind ? [i] : []));
     if (own.length === 0) continue;
     const here = spots.filter((s) => s.kind === kind);
@@ -73,11 +138,11 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
     const places: Place[] = here.map(({ x, y }) => ({ x, y, drawings }));
     for (const i of own) {
       const p = data.pieces[i]!;
-      for (const [px, py] of [...(p.from ? [p.from] : []), ...(p.also ?? [])]) places.push({ ...tile([px, py]), drawings: [String(i)] });
+      for (const tile of cutSources(p, x0, y0, art)) places.push({ ...tile, drawings: [String(i)] });
     }
     const picked = pickDrawings(places, first);
     here.forEach((s, k) => out.set(spotKey(kind, s.x, s.y), Number(picked[k])));
-    for (const { x, y } of (data.kinds[kind]!.keep ?? []).map(tile)) out.set(spotKey(kind, x, y), KEPT);
+    for (const { x, y } of (data.kinds[kind]!.keep ?? []).map((pt) => tileOf(pt, x0, y0, art))) out.set(spotKey(kind, x, y), KEPT);
   }
   return out;
 }
@@ -86,7 +151,10 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
  * The cut a thing of this kind wears on this tile. A stage goes with the cut its grown thing wears there (`of`); a thing that stands where nothing was placed (it was moved) wears the kind's first.
  */
 export function cutAt(data: CutsData, picks: ReadonlyMap<string, number>, kind: string, x: number, y: number): number | undefined {
+  const parent = data.kinds[kind]?.stageOf;
+  if (parent && !picks.has(spotKey(parent, x, y))) return undefined;
   const had = picks.get(spotKey(kind, x, y));
+  if (kind === OAK_CUT && had === undefined) return undefined;
   if (had !== undefined) return had === KEPT ? undefined : had;
   const stage = data.pieces.findIndex((p) => {
     const grown = p.kind === kind && p.of !== undefined ? data.pieces.findIndex((q) => q.id === p.of) : -1;

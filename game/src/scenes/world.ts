@@ -99,6 +99,7 @@ import { FireCracks, type FireAir, type FireCrack } from '../fire-cracks';
 import { FIRE_SPARK_KEY, FIRE_SPARKS_FULL, FIRE_SPARKS_LITE, FireSparks, newSparkPlace, sparkPlace, type SparkFire } from '../fire-sparks';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, bodyInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
+import { CUT_KEY } from '../painted-cuts-core';
 import { crownTiles, perches, roofTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { FLAME_LEVELS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
@@ -8100,7 +8101,8 @@ export class WorldScene extends Phaser.Scene {
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes?.get(w.node);
     const ghosts = out && w.kind === 'fell' && img
-      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx) : [kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth).setAngle(img.angle)]
+      ? own ? app.painted?.fallingTree(...own.tile, this.treePose.dx) : [kitSprite(this, img.x, img.y, img.texture.key, img.frame.name)
+        .setOrigin(0.5, 1).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
       : undefined;
     this.endWork(w);
     this.refreshNodes();
