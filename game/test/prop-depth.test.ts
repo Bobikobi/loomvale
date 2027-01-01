@@ -124,6 +124,7 @@ test('the copy of a felled tree falls in the tree\'s own row, over its stump, an
       setDepth(d: number) { this.depth = d; return this; },
       setOrigin() { return this; },
       setAngle() { return this; },
+      setFlipX() { return this; },
       setData() { return this; },
       setScale() { return this; },
     };
