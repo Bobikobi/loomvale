@@ -48,9 +48,11 @@ export function groundLines(plants: readonly PlantBox[], under: readonly (number
   const own = plants.map((p) => p.y + p.h);
   const over = (p: PlantBox, q: PlantBox): number => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
   const backed = plants.map((q, j) => q.h >= TALL && plants.some((r, k) => r.h >= TALL && own[k]! < own[j]! && own[k]! > q.y && over(q, r) > 0));
-  const foot = plants.map((p, i) => {
+  // a cut crown stands where the piece under it stands, which may itself hang on a lower one: the lower piece's ground is worked out first
+  const footOf = (i: number): number => {
+    const p = plants[i]!;
     const tree = under[i];
-    if (tree !== undefined) return own[tree]!;
+    if (tree !== undefined) return footOf(tree);
     if (p.h >= TALL) return own[i]!;
     let near = Infinity;
     let on = own[i]!;
@@ -58,12 +60,12 @@ export function groundLines(plants: readonly PlantBox[], under: readonly (number
       if ((q.h > TRUNK || (backed[j] && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4 && own[j]! < near) {
         near = own[j]!;
         // a part that hangs on a cut crown goes with it to its tree's foot
-        const tree = under[j];
-        on = tree === undefined ? near : own[tree]!;
+        on = under[j] === undefined ? near : footOf(j);
       }
     });
     return on;
-  });
+  };
+  const foot = plants.map((_, i) => footOf(i));
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
 

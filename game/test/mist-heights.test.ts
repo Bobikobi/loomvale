@@ -21,6 +21,13 @@ describe('how high a tree stands out of the mist', () => {
     expect(groundLines([...wood, part], [1, undefined, 3])[4]!.foot).toBe(1147);
   });
 
+  it('a cut crown stands where its under-piece stands, also when that one hangs on a lower piece', () => {
+    const crown = { x: 0, y: 700, w: 100, h: 82 };
+    const under = { x: 0, y: 782, w: 100, h: 73 };
+    const lower = { x: 0, y: 830, w: 100, h: 99 };
+    expect(groundLines([crown, under, lower], [1]).map((g) => g.foot)).toEqual([929, 929, 929]);
+  });
+
   it('a picture that holds two trees stands twice, each with its own px: none lost, none read on the other\'s ground', () => {
     const boxes = [[0, 0, 19, 99]] as const;
     const whole = solid(10, 10, 40, 100);
