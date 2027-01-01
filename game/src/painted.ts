@@ -5597,7 +5597,7 @@ export class PaintedMount {
     this.storm = this.stormNext;
     const l = stormLit(this.skyLit(minute, this.storm), this.storm);
     if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
-    if (NIGHT_DARK !== 1) l.amb = l.amb.map((channel) => channel * (1 - (1 - NIGHT_DARK) * nightAt(minute))) as typeof l.amb;
+    l.amb = l.amb.map((channel) => channel * (1 - (1 - NIGHT_DARK) * nightAt(minute))) as typeof l.amb;
     this.lit = l;
     const w = this.world;
     // the standard's shaded side keeps more light than a plain lamp leaves it (a fir at 17:30: right half 47 against 45 here): the evening

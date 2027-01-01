@@ -54,7 +54,7 @@ export const PAINTED_POOL = {
   levels: [1, 0.917, 0.791, 0.722, 0.654, 0.589, 0.525, 0.46, 0.395, 0.326, 0.257, 0.188, 0.119, 0.066],
   /** the lamp's own light added to the ground's, per channel (the flat ground's full light at noon is about 1) */
   lamp: [0.72, 0.5, 0.19],
-  passes: 3,
+  passes: 4,
   /** the night's flat light the step table is shaped for (any hour's tint is scaled from it) */
   nominalBase: [0.172, 0.195, 0.396],
 } as const;
