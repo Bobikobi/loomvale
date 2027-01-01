@@ -8538,8 +8538,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const woods = readWoods(base, q.has('nowoods'));
   const cuts = readCuts(base, q.has('nocuts'));
   const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
-  // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
-  const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
+  const tiles = scene.tiles?.format === 1 ? scene.tiles : undefined;
   const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);

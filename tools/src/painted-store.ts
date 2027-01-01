@@ -54,8 +54,8 @@ function walk(dir: string, base = dir): string[] {
 
 /**
  * The files a page reads from a scene folder. A land cut into units (`scene.json` carries `tiles` of format 1) is read as the scene, its water's
- * means and its units (game/src/painted.ts `mountPainted` and the stream); the whole layers beside them are only read by a land laid
- * whole (`?whole`), so they stay out. An uncut land keeps its whole layers. The old trial drawings in figures/ are retired in both formats.
+ * means and its units (game/src/painted.ts `mountPainted` and the stream). An uncut land keeps its whole layers.
+ * The old trial drawings in figures/ are retired in both formats.
  */
 export function readSet(sceneDir: string): string[] {
   const scene = JSON.parse(readFileSync(join(sceneDir, 'scene.json'), 'utf8')) as { tiles?: { format?: number } };
