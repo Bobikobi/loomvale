@@ -322,6 +322,19 @@ describe('the main thread side of the worker bake: one job out, the newest ask b
     expect(link.busy()).toBe(false);
   });
 
+  test('masks that take the place of the ones shown: their first picture is laid and named, and an ask that waited for them goes out', () => {
+    const link = new CoverLink<object>();
+    link.ask(A, 0.1, -0.5);
+    expect(link.ask(B, 0.2, -0.5)).toBeUndefined();
+    // the picture out is still the old masks': laid as ever, and the ask for the coming ones follows with the masks
+    const r = link.answer(1, A, B);
+    expect(r).toEqual({ lay: true, post: { masks: B, bake: { id: 2, sx: 0.2, sy: -0.5 } } });
+    expect(link.answer(2, A, B)).toEqual({ lay: true, turned: true });
+    // masks already overtaken by newer ones are never shown
+    link.ask(B, 0.3, -0.5);
+    expect(link.answer(3, A, { name: 'land C' })).toEqual({ lay: false });
+  });
+
   test('the newest ask wins: three asks behind one job send only the last', () => {
     const link = new CoverLink<object>();
     link.ask(A, 0, -0.5);

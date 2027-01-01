@@ -77,7 +77,7 @@ describe('still water read after the lamps beside it were lit', () => {
     for (let y = 0; y < gh; y++) alpha.fill(255, y * gw, y * gw + 175);
     const had = { data, ox: 0, oy: 0 };
     const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
-      scene: { width: W, height: H, objects: [] }, standingFull: false, standingDirty: [], standingMask: new Uint8Array(W * H), standingField: had,
+      scene: { width: W, height: H, objects: [] }, standingFull: false, fallBoxes: [], standingDirty: [], standingMask: new Uint8Array(W * H), standingField: had,
       waterReach: { ...reachOf({ width: W, height: H }, alpha, gw, gh, 4), offset: [0, 0] },
     }) as unknown as { standingField: typeof had; standingSlices(): Generator<void, void, void> };
     expect(mount.standingSlices().next().done).toBe(true);

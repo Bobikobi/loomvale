@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "733 rows (705 with art, 28 n/a): 1 16px, 299 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "752 rows (724 with art, 28 n/a): 1 16px, 318 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 299,
+    "rich": 318,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -76,7 +76,7 @@
     },
     "node": {
       "16px": 0,
-      "rich": 56,
+      "rich": 66,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 11,
+      "rich": 20,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -5993,12 +5993,12 @@
     {
       "id": "core/oak-trees#13",
       "kind": "node",
-      "where": "15,28",
+      "where": "24,29",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak_g",
+      "note": "gives core/log; core/base-kit:props/tree_oak_e",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak_g.png"
+      "sheet": "content/kit/core/props/tree_oak_e.png"
     },
     {
       "id": "core/oak-trees#14",
@@ -6109,6 +6109,106 @@
       "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
       "sheet": "content/kit/core/props/tree_oak_b.png"
+    },
+    {
+      "id": "core/painted-oaks#0",
+      "kind": "node",
+      "where": "16,17",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#1",
+      "kind": "node",
+      "where": "13,21",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#2",
+      "kind": "node",
+      "where": "14,22",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#3",
+      "kind": "node",
+      "where": "19,24",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#4",
+      "kind": "node",
+      "where": "16,24",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#5",
+      "kind": "node",
+      "where": "19,26",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#6",
+      "kind": "node",
+      "where": "13,18",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks#7",
+      "kind": "node",
+      "where": "12,19",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks-great#0",
+      "kind": "node",
+      "where": "15,14",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks-great.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-oaks-small#0",
+      "kind": "node",
+      "where": "18,23",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-oaks-small.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
     },
     {
       "id": "core/reed-bank#0",
@@ -6358,6 +6458,96 @@
       "frames": null,
       "note": "core/base-kit:props/young_tree",
       "source": "content/core/resources/oak-trees.json",
+      "sheet": "content/kit/core/props/young_tree.png"
+    },
+    {
+      "id": "core/painted-oaks-great:empty",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump",
+      "source": "content/core/resources/painted-oaks-great.json",
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/painted-oaks-great:growth 1",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sapling",
+      "source": "content/core/resources/painted-oaks-great.json",
+      "sheet": "content/kit/core/props/sapling.png"
+    },
+    {
+      "id": "core/painted-oaks-great:growth 2",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/young_tree",
+      "source": "content/core/resources/painted-oaks-great.json",
+      "sheet": "content/kit/core/props/young_tree.png"
+    },
+    {
+      "id": "core/painted-oaks-small:empty",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump",
+      "source": "content/core/resources/painted-oaks-small.json",
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/painted-oaks-small:growth 1",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sapling",
+      "source": "content/core/resources/painted-oaks-small.json",
+      "sheet": "content/kit/core/props/sapling.png"
+    },
+    {
+      "id": "core/painted-oaks-small:growth 2",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/young_tree",
+      "source": "content/core/resources/painted-oaks-small.json",
+      "sheet": "content/kit/core/props/young_tree.png"
+    },
+    {
+      "id": "core/painted-oaks:empty",
+      "kind": "node stage",
+      "where": "8 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/painted-oaks:growth 1",
+      "kind": "node stage",
+      "where": "8 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sapling",
+      "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/sapling.png"
+    },
+    {
+      "id": "core/painted-oaks:growth 2",
+      "kind": "node stage",
+      "where": "8 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/young_tree",
+      "source": "content/core/resources/painted-oaks.json",
       "sheet": "content/kit/core/props/young_tree.png"
     },
     {

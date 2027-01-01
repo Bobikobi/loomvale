@@ -10,7 +10,7 @@ import {
   widenSeed,
 } from '@game/kernel';
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assemble } from '../../src/assemble.js';
@@ -48,7 +48,7 @@ function pixelWakes(): Record<string, { x: number; y: number }> {
   return JSON.parse(readFileSync(new URL('wakes.json', PIXEL_VALLEY), 'utf8')) as Record<string, { x: number; y: number }>;
 }
 
-type Placed = { type?: string; id?: string; node?: { count: number; place: { slot: string; scatter?: string[] } } };
+type Placed = { type?: string; id?: string; node?: { count: number; painted?: true; place: { slot: string; scatter?: string[] } } };
 /** How a kind was laid on the frozen map, for the kinds the shipped map lays by other slots since (public #1553): the frozen map has no such slot. */
 const PIXEL_PLACES = JSON.parse(readFileSync(new URL('places.json', PIXEL_VALLEY), 'utf8')) as Record<string, { count: number; scatter: string[] }>;
 function layAsThen(data: Placed): boolean {
@@ -59,6 +59,8 @@ function layAsThen(data: Placed): boolean {
   return true;
 }
 
+/** Nodes that are trees of the painting: the pixel valley has no painting, no such tree and no slot for one. */
+const ofThePainting = (data: Placed): boolean => data.type === 'resource' && data.node?.painted === true;
 type Housed = { type?: string; id?: string; npc?: { home?: { door: [number, number] } } };
 /** Where the door of a home stands on the frozen map: its step beside the owner's place there, as the build asks (`npc.home.door`). */
 const PIXEL_HOMES = JSON.parse(readFileSync(new URL('homes.json', PIXEL_VALLEY), 'utf8')) as Record<string, [number, number]>;
@@ -89,14 +91,15 @@ export function loadPixelBundle({ core = false } = {}): Bundle {
   const files = loadAll().files.filter((f) => !core || !f.rel.startsWith('extensions/'));
   const map = JSON.parse(readFileSync(new URL('map.json', PIXEL_VALLEY), 'utf8')) as unknown;
   const wakes = pixelWakes();
-  for (const f of files) {
+  const kept = files.filter((f) => !ofThePainting(f.data as unknown as Placed));
+  for (const f of kept) {
     const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
     if (f.rel === 'core/map.json') f.data = map as typeof f.data;
     else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
     else if (!doorAsThen(data as Housed) && !stonesAsThen(data as Worked)) layAsThen(data as Placed);
   }
   // the board as `runCheck` reads it, so the frozen bundle differs from the shipped one by the map and the wake tiles alone
-  const bundle = assemble(files, readBoard()).bundle;
+  const bundle = assemble(kept, readBoard()).bundle;
   if (!bundle) throw new Error('The pixel valley did not assemble into a bundle.');
   return bundle;
 }
@@ -109,6 +112,10 @@ export function pinPixelValley(root: string): void {
     const data = JSON.parse(readFileSync(file, 'utf8')) as { pocket: { wake: { x: number; y: number } } };
     data.pocket.wake = wake;
     writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+  const resources = join(root, 'core', 'resources');
+  for (const name of readdirSync(resources)) {
+    if (ofThePainting(JSON.parse(readFileSync(join(resources, name), 'utf8')) as Placed)) rmSync(join(resources, name));
   }
   for (const name of readdirSync(join(root, 'core', 'npcs'))) {
     const file = join(root, 'core', 'npcs', name);
