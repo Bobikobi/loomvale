@@ -17,8 +17,8 @@ import { RICH } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type FireSmoke } from './fire-smoke';
-import { FireSmokeStrip } from './fire-smoke-draw';
-export type { FireSmokeStrip } from './fire-smoke-draw';
+import { FireSmokeDraw } from './fire-smoke-draw';
+export type { FireSmokeDraw } from './fire-smoke-draw';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS } from './light';
 
@@ -67,6 +67,7 @@ export interface AirZone {
 export interface AirNow {
   /** ms on the scene's clock */
   time: number;
+  smokeTime?: number;
   view: { x: number; y: number; width: number; height: number };
   night: boolean;
   /** the hour's shade, 0 by day */
@@ -86,30 +87,21 @@ const smokeSeeds = seeded(Math.floor(Math.random() * 2 ** 32));
 
 export const newPageFireSmoke = (camp = false): FireSmoke => newFireSmoke(seeded(smokeSeeds() * 2 ** 32), camp);
 
-export function drawFireSmoke(scene: Phaser.Scene, strip: FireSmokeStrip | undefined, smoke: FireSmoke, darkness: number, time: number,
-  ground: number, cover?: CoverLookup): FireSmokeStrip | undefined {
+export function drawFireSmoke(scene: Phaser.Scene, draw: FireSmokeDraw | undefined, smoke: FireSmoke, darkness: number, time: number,
+  ground: number, cover?: CoverLookup): FireSmokeDraw | undefined {
   stepFireSmoke(smoke, time, RICH.motionFull ? SMOKE_FULL : SMOKE_LITE);
-  if (!smoke.nodeCount) {
-    strip?.setVisible(false);
-    return strip;
+  if (draw && draw.smoke !== smoke) {
+    draw.destroy();
+    draw = undefined;
   }
-  if (strip && strip.smoke !== smoke) {
-    strip.destroy();
-    strip = undefined;
+  let visible = false;
+  for (let i = 0; i < smoke.puffCount; i++) {
+    const puff = smoke.puffs[i]!;
+    puff.cover = cover && darkness > 0.15 && cover.covered(puff.x, puff.y, ground) ? 0 : 1;
+    visible ||= puff.cover > 0;
   }
-  let visible = !cover || darkness <= 0.15;
-  if (cover && darkness > 0.15) {
-    for (let i = 0; i < smoke.nodeCount; i++) {
-      const node = smoke.nodes[i]!;
-      node.cover = cover.covered(node.x, node.y, ground) ? 0 : 1;
-      visible ||= node.cover > 0;
-    }
-  }
-  if (!strip && !visible) return;
-  strip ??= new FireSmokeStrip(scene, smoke);
-  strip.darkness = darkness;
-  if (strip.depth !== smoke.depth) strip.setDepth(smoke.depth);
-  return strip.setVisible(visible);
+  if (!draw && !visible) return;
+  return (draw ?? new FireSmokeDraw(scene, smoke)).show(smoke.depth, darkness, visible);
 }
 
 /** A body's pool: its flight and the images it is drawn on. */
@@ -396,7 +388,7 @@ export class PaintedAir {
   /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
   private readonly sourceRng = seeded(1308);
   private readonly sourced = new Map<string, Kind>();
-  private readonly smokeStrips = new Map<string, FireSmokeStrip>();
+  private readonly smokeDraws = new Map<string, FireSmokeDraw>();
   private readonly sourcesHere = new Set<string>();
   /** what the moments throw (a step, a blow, a catch), and their own draws, as the sources have theirs */
   private readonly thrown = new Map<string, Thrown>();
@@ -431,7 +423,7 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const strip of this.smokeStrips.values()) strip.setVisible(false);
+    for (const draw of this.smokeDraws.values()) draw.setVisible(false);
     for (const k of [this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
@@ -507,14 +499,14 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind }: AirNow): void {
+  step({ time, smokeTime, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind }: AirNow): void {
     this.wind = wind;
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
     const dry = wet < 0.5;
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
-    this.stepSources(time, view, fireDark, sources);
+    this.stepSources(time, view, fireDark, sources, smokeTime);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
@@ -554,7 +546,7 @@ export class PaintedAir {
     }
   }
 
-  private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
+  private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[], smokeTime = time): void {
     const here = this.sourcesHere;
     here.clear();
     for (const s of sources) {
@@ -566,8 +558,8 @@ export class PaintedAir {
           here.delete(s.key);
           continue;
         }
-        const strip = drawFireSmoke(this.scene, this.smokeStrips.get(s.key), s.fireSmoke, darkness, time, s.ground, this.cover);
-        if (strip) this.smokeStrips.set(s.key, strip);
+        const draw = drawFireSmoke(this.scene, this.smokeDraws.get(s.key), s.fireSmoke, darkness, smokeTime, s.ground, this.cover);
+        if (draw) this.smokeDraws.set(s.key, draw);
         continue;
       }
       let kind = this.sourced.get(s.key);
@@ -594,13 +586,13 @@ export class PaintedAir {
       for (const img of kind.imgs) img?.destroy();
       this.sourced.delete(key);
     }
-    this.smokeStrips.forEach(this.removeHiddenSmoke, this);
+    this.smokeDraws.forEach(this.removeHiddenSmoke, this);
   }
 
-  private removeHiddenSmoke(strip: FireSmokeStrip, key: string): void {
+  private removeHiddenSmoke(draw: FireSmokeDraw, key: string): void {
     if (this.sourcesHere.has(key)) return;
-    strip.destroy();
-    this.smokeStrips.delete(key);
+    draw.destroy();
+    this.smokeDraws.delete(key);
   }
 
   private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {

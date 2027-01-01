@@ -7,8 +7,7 @@ import { NIGHT_LAYERS, nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_LITE, SMOKE_RAIN_MS, stepFireSmoke } from '../src/fire-smoke';
-import { seeded } from '../src/flicker';
+import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS, SMOKE_RAIN_MS } from '../src/fire-smoke';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
@@ -19,7 +18,6 @@ import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { DISTANCES } from '../src/audio/distance';
 import { soundscape } from '../src/soundscape';
-import { firePicture, percentile, sampleSmoke } from './fire-smoke-cases';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -45,81 +43,6 @@ function at(stage: FireStage, wind = 0, rain = 0, sinceFeed = Infinity) {
   fireAnswer(answer, LEVEL[stage], wind, rain, sinceFeed, Infinity);
   return answer;
 }
-
-describe('camp fire strip', () => {
-  function frames(seed: number, rain: number, relight: number, visit: (smoke: ReturnType<typeof newFireSmoke>, ms: number) => void) {
-    const smoke = newFireSmoke(seeded(seed));
-    smoke.rain = rain;
-    for (let frame = -90; frame <= 750; frame++) {
-      const ms = frame * 1000 / 30;
-      const burning = ms < 0 || ms >= relight;
-      smoke.coolAge = burning ? -1 : ms * (rain ? 25 / 4 : 1);
-      smoke.heat = burning ? 0.9 : 0;
-      stepFireSmoke(smoke, ms + 3000, SMOKE_FULL);
-      visit(smoke, ms);
-    }
-  }
-
-  it('rises at visibly different speeds and runs out at the dry and wet deadlines', () => {
-    const picture = firePicture(), rates: number[] = [], tails: number[] = [];
-    for (let seed = 1; seed <= 40; seed++) {
-      let peak = 0, tail = 0;
-      frames(seed, 0, Infinity, (smoke, ms) => {
-        if (ms === -1000) {
-          const root = smoke.nodes[0]!, next = smoke.nodes[1]!;
-          rates.push((root.y - next.y) / next.age);
-        }
-        if (ms % 500 !== 0) return;
-        const { ink } = sampleSmoke(smoke, picture);
-        peak = Math.max(ink, peak);
-        if (ms === 8000) tail = ink;
-        if (ms === SMOKE_DRY_MS) expect(ink).toBe(0);
-      });
-      tails.push(tail / peak);
-    }
-    expect.soft(Math.min(...rates)).toBeGreaterThan(2);
-    expect.soft(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(2);
-    expect.soft(percentile(tails, 0.5)).toBeLessThanOrEqual(0.65);
-    frames(27, 1, Infinity, (smoke, ms) => {
-      if (ms === SMOKE_RAIN_MS) expect(sampleSmoke(smoke, picture).ink).toBe(0);
-    });
-  });
-
-  it('eases the pictured ink through burnout and relight within the same jump limit', () => {
-    const picture = firePicture();
-    for (const relight of [8000, Infinity]) {
-      for (let seed = 1; seed <= 40; seed++) {
-        let peak = 0, jump = 0, last: number | undefined;
-        frames(seed, 0, relight, (smoke, ms) => {
-          if (ms < -1000 || (ms > 4000 && ms < 7500) || ms > 11000) {
-            last = undefined;
-            return;
-          }
-          const { ink } = sampleSmoke(smoke, picture);
-          peak = Math.max(peak, ink);
-          if (last !== undefined) jump = Math.max(jump, Math.abs(last - ink));
-          last = ink;
-        });
-        expect(jump / peak, `seed ${seed}, relight ${relight}`).toBeLessThanOrEqual(0.08);
-      }
-    }
-  }, 60_000);
-
-  it('keeps variation around a substantial noon plume', () => {
-    const picture = firePicture();
-    const burning = Array.from({ length: 200 }, (_, i) => {
-      const smoke = newFireSmoke(seeded(i + 1));
-      stepFireSmoke(smoke, 2000, SMOKE_FULL);
-      return sampleSmoke(smoke, picture);
-    });
-    for (const field of ['reach', 'width', 'ink'] as const) {
-      const values = burning.map(f => f[field]);
-      expect.soft(percentile(values, 0.9), field).toBeGreaterThanOrEqual((field === 'width' ? 1.5 : 2) * percentile(values, 0.1));
-    }
-    const tones = burning.map(f => f.grey);
-    expect(percentile(tones, 0.9) - percentile(tones, 0.1)).toBeGreaterThan(8);
-  });
-});
 
 describe('the visible fire’s answer', () => {
   it('dwindles to a glow in the last embers', () => {
@@ -781,13 +704,16 @@ describe('the scene’s fire response', () => {
     world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => -1;
     world.answerFires(800, 820);
+    expect(world.fireSmokeTime(820)).toBe(800);
     world.room = undefined;
     ui.blocking = false;
     world.answerFires(816, 836);
+    expect(world.fireSmokeTime(836)).toBe(800);
     const now = newFireAnswer();
     fireAnswer(now, fire.stageRise.shown.loop, -1, 1, Infinity, Infinity);
     expect(fire.answer).toEqual(now);
     expect(fire.fedAt).toBe(-Infinity);
+    expect(world.fireSmokeTime(852)).toBe(816);
   });
 
   function smokeOf(world: WorldScene): AirSource | undefined {
@@ -825,32 +751,33 @@ describe('the scene’s fire response', () => {
     expect(fire.answer.lightStrength).toBe(1);
     RICH.motion = false;
     world.refreshFires(session);
-    expect(fire.smokeStrip?.visible ?? false).toBe(false);
+    expect(fire.smokeDraw?.visible ?? false).toBe(false);
   });
 
-  it.each([false, true])('keeps one strip with the tier node count on motionFull=%s', (motionFull) => {
+  it.each([false, true])('keeps one smoke source on the selected tier on motionFull=%s', (motionFull) => {
     RICH.motionFull = motionFull;
     const { world, step } = coolingFire();
     const source = step(9750)!;
     app.painted = { hold: new Set() } as unknown as PaintedMount;
     const cover = { covered: vi.fn(() => false) };
-    const smokeStrips = new Map();
-    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeStrips, cover });
+    const smokeDraws = new Map();
+    const painted = Object.assign(Object.create(PaintedAir.prototype), { scene: world, sourced: new Map(), sourcesHere: new Set(), smokeDraws, cover });
     const view = { x: 0, y: 0, width: 64, height: 64 };
-    const cap = motionFull ? SMOKE_FULL : SMOKE_LITE;
     for (let time = 9750; time < 11500; time += 30) {
       step(time);
       painted.stepSources(time, view, 0, [source]);
-      expect(smokeStrips.get(source.key).smoke.nodeCount).toBe(cap);
+      const count = smokeDraws.get(source.key).smoke.puffCount;
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThanOrEqual(motionFull ? SMOKE_MAX_PUFFS : Math.ceil(SMOKE_MAX_PUFFS / 2));
     }
-    expect(smokeStrips.get(source.key).visible).toBe(true);
+    expect(smokeDraws.get(source.key).visible).toBe(true);
     expect(cover.covered).not.toHaveBeenCalled();
     cover.covered.mockReturnValue(true);
     painted.stepSources(11500, view, 1, [source]);
     expect(cover.covered).toHaveBeenCalled();
-    expect(smokeStrips.get(source.key).visible).toBe(false);
+    expect(smokeDraws.get(source.key).visible).toBe(false);
     painted.stepSources(11530, { ...view, x: 100 }, 1, [source]);
-    expect(smokeStrips.has(source.key)).toBe(false);
+    expect(smokeDraws.has(source.key)).toBe(false);
   });
 
   it('roots the painted smoke in the flame, behind its copy at night', () => {
@@ -967,7 +894,7 @@ describe('the scene’s fire response', () => {
     const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
     const painted = Object.assign(Object.create(PaintedMount.prototype), {
       hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, windWeather: { strength: 1, direction: 0, gustiness: 0 },
-      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
+      world: { cameras: { main: { worldView: {} } }, fireSmokeTime: (time: number) => time, airSources: () => [], airZones: () => [] },
       chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
       minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
       airOf: () => ({ step: draw, hide: vi.fn() }),

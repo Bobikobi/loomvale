@@ -468,7 +468,7 @@ export function airSources(
     ember.rate.every = f.emberEvery;
     pop.burst.seq = f.popSeq;
     pop.burst.n = f.popN;
-    if (f.stage !== 'out' || (smoke.fireSmoke?.coolAge ?? Infinity) < FIRE_ANSWER_LOOK.smokeOutMs) out.push(smoke);
+    if (f.stage !== 'out' || (smoke.fireSmoke?.coolAge ?? Infinity) < FIRE_ANSWER_LOOK.smokeOutMs || smoke.fireSmoke?.puffCount) out.push(smoke);
     if (!f.wild) out.push(ember, pop);
   }
   for (const id of campLit) {

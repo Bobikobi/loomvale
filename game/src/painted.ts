@@ -375,6 +375,7 @@ interface WorldShape extends Phaser.Scene {
   readonly fireDark: number;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(into?: AirSource[]): AirSource[];
+  fireSmokeTime(time: number): number;
   /** the one layer the moments play through (world.ts); absent on a scene without it */
   effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
@@ -6089,6 +6090,7 @@ export class PaintedMount {
     }
     this.airOf().step({
       time,
+      smokeTime: w.fireSmokeTime(time),
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,

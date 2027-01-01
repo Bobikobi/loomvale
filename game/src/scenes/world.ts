@@ -119,7 +119,7 @@ import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
-import { stopFireSmoke, type FireSmoke } from '../fire-smoke';
+import { SMOKE_DRY_MS, type FireSmoke } from '../fire-smoke';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, fireWood, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
@@ -149,7 +149,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded } from '../flicker';
 import { campAir, fireAir, type AirSource } from '../air-core';
-import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke, type FireSmokeStrip } from '../painted-air';
+import { AIR_SOURCE_PAD, drawFireSmoke, newPageFireSmoke, type FireSmokeDraw } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
@@ -402,7 +402,7 @@ interface Fire extends LoopFlame {
   /** saved expiry of the last burn, and the extra cooling time rain has added since */
   smokeOutAt: number;
   smokeWetAge: number;
-  smokeStrip?: FireSmokeStrip;
+  smokeDraw?: FireSmokeDraw;
   /** the stage's size, before the flicker of animate() */
   baseX: number;
   baseY: number;
@@ -698,7 +698,7 @@ export class WorldScene extends Phaser.Scene {
   /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
   private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
-  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; smokeStrip?: FireSmokeStrip }>();
+  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; smokeDraw?: FireSmokeDraw }>();
   private fireAnswers = false;
   private fireAnswersPaused = false;
   /** the fires mid-rise, the only ones stepped every frame: a tended fire, or the camp's built one by its id */
@@ -2450,7 +2450,7 @@ export class WorldScene extends Phaser.Scene {
         f.smoke.emitting = RICH.motion && throws;
         f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
       }
-      if (!RICH.motion) f.smokeStrip?.setVisible(false);
+      if (!RICH.motion) f.smokeDraw?.setVisible(false);
       if (stage === 'out') {
         if (f.wild) {
           f.wild.sparks.clear();
@@ -4140,7 +4140,7 @@ export class WorldScene extends Phaser.Scene {
         wild.sparks.clear();
         for (const spark of wild.images) spark?.setVisible(false);
       }
-      if (!built || !RICH.motion) this.campFireAir.get(id)?.smokeStrip?.setVisible(false);
+      if (!built || !RICH.motion) this.campFireAir.get(id)?.smokeDraw?.setVisible(false);
       if (built) this.campLit.add(id);
       else this.campLit.delete(id);
       const glow = this.campGlows.get(id);
@@ -4439,7 +4439,23 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private smokeClockAt = -Infinity;
+  private smokeClockNow = 0;
+  private smokeClockHeld = false;
+
+  fireSmokeTime(time: number): number {
+    const held = !!(this.room || this.session?.paused || app.ui?.blocking || globalThis.document?.hidden);
+    if (time !== this.smokeClockAt) {
+      if (!Number.isFinite(this.smokeClockAt ?? -Infinity) || time < this.smokeClockAt) this.smokeClockNow = time;
+      else if (!held && !this.smokeClockHeld) this.smokeClockNow += time - this.smokeClockAt;
+      this.smokeClockAt = time;
+      this.smokeClockHeld = held;
+    }
+    return this.smokeClockNow;
+  }
+
   private answerFires(tick: number, time: number): void {
+    this.fireSmokeTime(time);
     if (this.room || this.session?.paused || app.ui?.blocking || globalThis.document?.hidden) {
       this.fireAnswersPaused = true;
       // no rain falls indoors and the answer is not stepped here: the hiss must not play on at its last level (hearPlace reads it)
@@ -4484,7 +4500,7 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (!near) {
-        f.smokeStrip?.setVisible(false);
+        f.smokeDraw?.setVisible(false);
         continue;
       }
       const a = f.answer;
@@ -4521,7 +4537,7 @@ export class WorldScene extends Phaser.Scene {
       if (!camp) continue;
       const [smoke, ember] = camp.sources;
       if (!this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) {
-        camp.smokeStrip?.setVisible(false);
+        camp.smokeDraw?.setVisible(false);
         continue;
       }
       const a = camp.answer;
@@ -4559,7 +4575,7 @@ export class WorldScene extends Phaser.Scene {
           this.rootSmoke(ring, ring.pv, plume);
           plume.depth = Math.min(plume.depth, ring.pv.depth - 0.005);
         } else plume.tipRise = undefined;
-        if (!painted) camp.smokeStrip = drawFireSmoke(this, camp.smokeStrip, plume, this.night, time, smoke.ground);
+        if (!painted) camp.smokeDraw = drawFireSmoke(this, camp.smokeDraw, plume, this.night, this.fireSmokeTime(time), smoke.ground);
       }
     }
   }
@@ -4580,11 +4596,9 @@ export class WorldScene extends Phaser.Scene {
   private answerFireSmoke(f: Fire, rain: number, time: number, age: number, sinceFeed: number, gust: number): void {
     const plume = f.air[0].fireSmoke;
     if (!plume) return;
-    const wasCooling = plume.coolAge < FIRE_ANSWER_LOOK.smokeOutMs;
     plume.coolAge = age;
-    if (age >= FIRE_ANSWER_LOOK.smokeOutMs) {
-      if (wasCooling) stopFireSmoke(plume, time);
-      f.smokeStrip?.setVisible(false);
+    if (age >= SMOKE_DRY_MS && !plume.puffCount) {
+      f.smokeDraw?.setVisible(false);
       return;
     }
     const over = this.fireNightDepth();
@@ -4617,8 +4631,8 @@ export class WorldScene extends Phaser.Scene {
     }
     if (app.painted) return;
     if (this.fireInView(f.spr.x, f.spr.y, 0)) {
-      f.smokeStrip = drawFireSmoke(this, f.smokeStrip, plume, this.night, time, f.spr.y);
-    } else f.smokeStrip?.setVisible(false);
+      f.smokeDraw = drawFireSmoke(this, f.smokeDraw, plume, this.night, this.fireSmokeTime(time), f.spr.y);
+    } else f.smokeDraw?.setVisible(false);
   }
 
   /**

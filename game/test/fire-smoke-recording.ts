@@ -13,7 +13,6 @@ const tracks = {
   wind: { time: 29314.26666669141, bytes: wind },
 };
 export const RECORDED_FRAMES = 720;
-export const SMOKE_ZOOM = 12;
 
 export function recordedSmoke(scene: SmokeScene, cap: number, hz = 60) {
   const track = tracks[scene];
@@ -21,7 +20,6 @@ export function recordedSmoke(scene: SmokeScene, cap: number, hz = 60) {
   const smoke = newFireSmoke(() => 0);
   smoke.air = { ...smoke.air };
   smoke.phase = 0.9384497852646746;
-  smoke.pace = 1.1508746156841516;
   smoke.pigment = -0.08389838286675513;
   smoke.sinceFeed = 1e9;
   smoke.hearthX = 520;
