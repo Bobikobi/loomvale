@@ -10,6 +10,7 @@
 import { coverMaskSteps, type CoverMasks } from './painted-cover';
 import { pieceOf, type Pieces } from './painted-pieces';
 import type { Rect } from './standing';
+import { FALL_LEAVES } from './tree-fall';
 
 export interface TreesFile {
   format: 'loomvale-painted-trees/1';
@@ -202,10 +203,9 @@ interface BreakWindow {
   y: number;
   width: number;
   height: number;
-  bare: boolean;
 }
 
-/** Windows in the original frames. Shapes are relative to the foot, in art pixels. */
+/** Leafy windows at the crown's edge, in the original frames. Shapes are relative to the foot, in art pixels. */
 export function breakWindows(shapes: readonly Shape[]): BreakWindow[] {
   if (!shapes.length) return [];
   const top = Math.min(...shapes.map((s) => s.y0));
@@ -214,7 +214,7 @@ export function breakWindows(shapes: readonly Shape[]): BreakWindow[] {
   const candidates: { window: BreakWindow; box: Box; score: number }[] = [];
   shapes.forEach(({ x0, y0, w, h, alpha }, part) => {
     const solid = (x: number, y: number): boolean => alpha[y * w + x]! >= SOLID;
-    const offer = (cx: number, cy: number, width: number, height: number, bare: boolean, bias = 0): void => {
+    const offer = (cx: number, cy: number, width: number, height: number): void => {
       const x = Math.max(0, Math.min(w - width, Math.round(cx - width / 2)));
       const y = Math.max(0, Math.min(h - height, Math.round(cy - height / 2)));
       let ink = 0;
@@ -230,13 +230,13 @@ export function breakWindows(shapes: readonly Shape[]): BreakWindow[] {
       const right = x + width - 1;
       const bottom = y + height - 1;
       const corners = Number(solid(x, y)) + Number(solid(right, y)) + Number(solid(x, bottom)) + Number(solid(right, bottom));
-      if (!edge || fill < 0.35 || fill > 0.76 || corners > (bare ? 2 : 1)) return;
+      if (!edge || fill < 0.35 || fill > 0.76 || corners > 1) return;
       const box = { x0: x0 + x, y0: y0 + y, w: width, h: height };
-      candidates.push({ window: { part, x, y, width, height, bare }, box, score: Math.abs(fill - 0.53) + corners * 0.12 + bias });
+      candidates.push({ window: { part, x, y, width, height }, box, score: Math.abs(fill - 0.53) + corners * 0.12 });
     };
     for (let y = 0; y < h; y += Math.max(1, Math.round(high / 34))) {
       const down = (y0 + y - top) / high;
-      if (down > 0.9) break;
+      if (down >= 0.66) break;
       let left = 0;
       while (left < w && !solid(left, y)) left++;
       if (left === w) continue;
@@ -244,32 +244,19 @@ export function breakWindows(shapes: readonly Shape[]): BreakWindow[] {
       while (!solid(right, y)) right--;
       const span = right - left + 1;
       const leafWidth = Math.min(w, 40, Math.max(5, Math.round(high * 0.13)));
-      if (down < 0.66 && span >= leafWidth) {
+      if (span >= leafWidth) {
         const height = Math.min(h, 32, Math.max(5, Math.round(high * 0.11)));
-        offer(left, y, leafWidth, height, false);
-        offer(right, y, leafWidth, height, false);
-      }
-      // Only the low rows of the part that reaches the cut can give a bare branch.
-      if (down < 0.65 || y0 + h < -high * 0.18 || left + x0 > high * 0.14 || right + x0 < -high * 0.14) continue;
-      const width = Math.min(w, Math.max(4, Math.round(Math.min(span * 1.65, high * 0.2))));
-      const height = Math.min(h, 24, Math.max(4, Math.round(high * 0.085)));
-      if (span < width * 0.78) {
-        offer((left + right + 1) / 2, y, width, height, true, span / high);
-      } else {
-        offer(left, y, width, height, true, span / high);
-        offer(right, y, width, height, true, span / high);
+        offer(left, y, leafWidth, height);
+        offer(right, y, leafWidth, height);
       }
     }
   });
   candidates.sort((a, b) => a.score - b.score);
   const picked: typeof candidates = [];
-  for (const bare of [true, false]) {
-    let left = bare ? 2 : 4;
-    for (const c of candidates) {
-      if (c.window.bare !== bare || picked.some((p) => meets(p.box, c.box))) continue;
-      picked.push(c);
-      if (--left === 0) break;
-    }
+  for (const c of candidates) {
+    if (picked.some((p) => meets(p.box, c.box))) continue;
+    picked.push(c);
+    if (picked.length === FALL_LEAVES) break;
   }
-  return picked.map((p) => p.window).sort((a, b) => Number(a.bare) - Number(b.bare));
+  return picked.map((p) => p.window);
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FALL_HIT, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../src/tree-fall';
+import { FALL_HIT, FALL_LEAVES, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../src/tree-fall';
 import { breakWindows } from '../src/painted-fall';
 
 const every = (from: number, to: number) => Array.from({ length: Math.floor((to - from) / 16) + 1 }, (_, i) => fallPose(from + i * 16));
@@ -30,7 +30,7 @@ test('broken boughs start at the crown, stay above the ground and settle within 
   const pieces = fallPieces('oak-42');
   expect(pieces).toEqual(fallPieces('oak-42'));
   expect(pieces).not.toEqual(fallPieces('oak-43'));
-  expect(pieces).toHaveLength(6);
+  expect(pieces).toHaveLength(FALL_LEAVES + 3);
   for (const piece of pieces) {
     expect(fallPiecePose(piece, FALL_HIT)).toEqual({ x: 0, lift: 0, angle: 0 });
     let touched = false;
@@ -48,7 +48,7 @@ test('broken boughs start at the crown, stay above the ground and settle within 
   }
 });
 
-test('the windows take four leafy edges and two short lengths off the original silhouette', () => {
+test('the windows take four leafy edges off the original silhouette', () => {
   const w = 120;
   const h = 150;
   const alpha = Uint8Array.from({ length: w * h }, (_, i) => {
@@ -64,9 +64,9 @@ test('the windows take four leafy edges and two short lengths off the original s
   ];
   const windows = breakWindows(shapes);
   expect(windows).toEqual(breakWindows(shapes));
-  expect(windows.map((p) => p.bare)).toEqual([false, false, false, false, true, true]);
-  for (const { part, x, y, width, height, bare } of windows) {
-    expect(part).toBe(bare ? 1 : 0);
+  expect(windows).toHaveLength(FALL_LEAVES);
+  for (const { part, x, y, width, height } of windows) {
+    expect(part).toBe(0);
     const shape = shapes[part]!;
     expect(x + width).toBeLessThanOrEqual(shape.w);
     expect(y + height).toBeLessThanOrEqual(shape.h);

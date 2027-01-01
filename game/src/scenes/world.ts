@@ -210,7 +210,7 @@ import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
-import { FALL_FADE, FALL_HIT, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
+import { FALL_BRANCH, FALL_BRANCH_ENDS, FALL_FADE, FALL_HIT, FALL_LEAVES, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
@@ -8216,7 +8216,7 @@ export class WorldScene extends Phaser.Scene {
     return resourceOf(this.b, id)?.growth !== undefined;
   }
 
-  /** Read the tree's own alpha once on impact, then move its windows on the fall clock. */
+  /** Leaves off the tree's own picture and broken branches beside them, thrown when the crown lands and moved on the fall clock. */
   private scatterBoughs(ghosts: Phaser.GameObjects.Sprite[], id: string, sign: number, debris: Phaser.GameObjects.Sprite[]): ((ms: number) => void) | undefined {
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k), this.coverCounts));
     const sources = ghosts.flatMap((part) => {
@@ -8234,44 +8234,54 @@ export class WorldScene extends Phaser.Scene {
       }] : [];
     });
     const windows = breakWindows(sources.map((s) => s.shape));
-    if (!windows.length) return;
+    if (!sources.length) return;
     const seeds = fallPieces(id);
     const tree = ghosts[0]!;
     const reach = Math.max(...sources.map(({ part, shape }) => -shape.y0 * part.scaleY));
     const crown = Math.min(reach * 0.58, Math.max(...sources.map(({ part, shape }) => shape.w * part.scaleX)));
     const hitAngle = fallPose(FALL_HIT).lean;
-    const updates = windows.flatMap(({ part, x, y, width, height, bare }, i) => {
+    const throwPiece = (piece: Phaser.GameObjects.Sprite, shade: Phaser.GameObjects.Sprite, seed: (typeof seeds)[number], fromX: number, turn: number): ((ms: number) => void) => {
+      piece.setDepth(tree.depth + 0.02).setTint(tree.tintTopLeft).setLighting(tree.lighting);
+      shade.setTint(0).setDepth(tree.depth - 0.004);
+      for (const sprite of [shade, piece]) {
+        this.noCast.add(sprite);
+        sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.noCast.delete(sprite));
+      }
+      debris.push(shade, piece);
+      const ground = tree.y + crown * seed.row;
+      return (ms) => {
+        const pose = fallPiecePose(seed, ms);
+        const angle = sign * (hitAngle + pose.angle * turn);
+        const dx = fromX + sign * pose.x * crown;
+        const rad = Phaser.Math.DegToRad(angle);
+        // the turned picture's lowest edge meets its ground row
+        const bottom = (Math.abs(piece.displayWidth * Math.sin(rad)) + Math.abs(piece.displayHeight * Math.cos(rad))) / 2;
+        piece.setAngle(angle).setPosition(dx, ground - bottom - pose.lift * crown);
+        shade.setAngle(angle).setPosition(dx, ground - bottom + 1).setAlpha(0.4 - pose.lift * 0.8);
+      };
+    };
+    const updates = windows.flatMap(({ part, x, y, width, height }, i) => {
       const source = sources[part]!.part;
       const texture = source.texture;
       const f = source.frame;
       const name = Phaser.Utils.String.UUID();
       if (!texture.add(name, f.sourceIndex, f.cutX + x, f.cutY + y, width, height)) return [];
-      const shade = this.add.sprite(0, 0, texture.key, name).setTint(0).setDepth(tree.depth - 0.004);
-      const piece = this.add.sprite(0, 0, texture.key, name).setDepth(tree.depth + 0.02)
-        .setTint(source.tintTopLeft).setLighting(source.lighting);
-      for (const sprite of [shade, piece]) {
-        sprite.setScale(source.scaleX, source.scaleY).setFlipX(source.flipX);
-        this.noCast.add(sprite);
-        sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.noCast.delete(sprite));
-      }
+      const cut = (): Phaser.GameObjects.Sprite => this.add.sprite(0, 0, texture.key, name).setScale(source.scaleX, source.scaleY).setFlipX(source.flipX);
+      const shade = cut();
+      const piece = cut();
       piece.once(Phaser.GameObjects.Events.DESTROY, () => texture.remove(name));
-      debris.push(shade, piece);
-      const seed = seeds[i]!;
-      const shape = sources[part]!.shape;
-      const fromX = tree.x + sign * (bare ? reach * 0.73 : -(shape.y0 + y + height / 2) * source.scaleY);
-      const ground = tree.y + crown * seed.row;
-      return [(ms: number): void => {
-        const pose = fallPiecePose(seed, ms);
-        const lift = pose.lift * crown;
-        const angle = sign * (hitAngle + pose.angle * (bare ? 0.5 : 1));
-        const dx = fromX + sign * pose.x * crown;
-        const rad = Phaser.Math.DegToRad(angle);
-        // The rotated window's lowest edge meets its ground row.
-        const bottom = (Math.abs(piece.displayWidth * Math.sin(rad)) + Math.abs(piece.displayHeight * Math.cos(rad))) / 2;
-        piece.setAngle(angle).setPosition(dx, ground - bottom - lift);
-        shade.setAngle(angle).setPosition(dx, ground - bottom + 1).setAlpha(0.4 - pose.lift * 0.8);
-      }];
+      return [throwPiece(piece, shade, seeds[i]!, tree.x - sign * (sources[part]!.shape.y0 + y + height / 2) * source.scaleY, 1)];
     });
+    // the boughs themselves: the branch the game already draws as a find, broken off where the crown opens
+    const branch = this.textures.get(FALL_BRANCH);
+    for (const [k, seed] of seeds.slice(FALL_LEAVES).entries()) {
+      // one end or the other of the drawn branch: snapped in the middle, never the whole stick
+      const [x, y, w, h] = FALL_BRANCH_ENDS[k % FALL_BRANCH_ENDS.length]!;
+      const name = `fall-${k % FALL_BRANCH_ENDS.length}`;
+      if (!branch.has(name)) branch.add(name, 0, x, y, w, h);
+      const end = (): Phaser.GameObjects.Sprite => kitSprite(this, 0, 0, FALL_BRANCH, name).setOrigin(0.5);
+      updates.push(throwPiece(end(), end(), seed, tree.x + sign * reach * (0.45 + 0.2 * k), 0.5));
+    }
     return (ms) => updates.forEach((lay) => lay(ms));
   }
 

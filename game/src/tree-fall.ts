@@ -50,6 +50,11 @@ export function fallPose(ms: number): FallPose {
 
 /** The pieces have finished their single hop by this many ms after the hit. */
 export const FALL_PIECE_MS = 350;
+/** Of the pieces, this many are leaves cut from the tree's own picture; the rest are broken branches. */
+export const FALL_LEAVES = 4;
+export const FALL_BRANCH = 'core/base-kit:items/branch';
+/** The two halves of that picture, in its art pixels: x, y, width, height. */
+export const FALL_BRANCH_ENDS = [[0, 26, 30, 20], [32, 16, 30, 18]] as const;
 
 interface FallPiece {
   distance: number;
@@ -67,7 +72,7 @@ export function fallPieces(id: string): FallPiece[] {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 0x100000000;
   };
-  return Array.from({ length: 6 }, (_, i) => ({
+  return Array.from({ length: FALL_LEAVES + 3 }, (_, i) => ({
     distance: (i % 3 === 1 ? -1 : 1) * (0.46 + next() * 0.52),
     row: (i - 2.5) * 0.19 + next() * 0.12,
     turn: (next() < 0.5 ? -1 : 1) * (24 + next() * 90),
