@@ -63,9 +63,9 @@ describe('the list of scenes', () => {
 });
 
 describe('the pages', () => {
-  it('shares one page between scenes that differ in place, hour, sky, lantern and fire', () => {
-    const list = readStills([one, { ...one, name: 'b', light: 'torch' }, { ...one, name: 'c', at: [13, 11], hour: '22:30', sky: 'rain', light: 'lantern', fire: [13, 14] }]);
-    expect([...byPage(list).values()].map((g) => g.map((s) => s.name))).toEqual([['noon', 'c'], ['b']]);
+  it('shares one page between scenes that differ in place, hour, sky, torch and fire', () => {
+    const list = readStills([one, { ...one, name: 'b', light: 'torch' }, { ...one, name: 'c', at: [13, 11], hour: '22:30', sky: 'rain', light: 'torch', fire: [13, 14] }]);
+    expect([...byPage(list).values()].map((g) => g.map((s) => s.name))).toEqual([['noon', 'b', 'c']]);
   });
   it('holds the clock always, and the wind and water unless the scene moves', () => {
     expect(pageQuery(readStills([one])[0]!)).toContain('hold=air,clock,fog,water,wind');
@@ -89,10 +89,10 @@ describe('a light that holds', () => {
 });
 
 describe('what a page shows', () => {
-  const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
+  const scene = readStills([{ ...one, sky: 'rain', light: 'torch' }])[0]!;
   const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', sheet: 'core/base-kit:chars/human_idle_front', hp: 10, chase: null, overcast: true, cloud: 0, day: 0, evening: 'calm', fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('says when her body is not where the scene put it', () => {
-    const off = readStills([{ ...one, sky: 'rain', light: 'lantern', body: [18.31, 3.81] }])[0]!;
+    const off = readStills([{ ...one, sky: 'rain', light: 'torch', body: [18.31, 3.81] }])[0]!;
     expect(notTaken(off, { ...facts, body: [18.31, 3.81] })).toBeUndefined();
     expect(notTaken(off, facts)).toMatch(/her body is at/);
   });
@@ -109,13 +109,13 @@ describe('what a page shows', () => {
     expect(notTaken(scene, { ...facts, sheet: 'core/base-kit:chars/human_carry_front' })).toMatch(/human_carry_front/);
     expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
     expect(notTaken({ ...scene, day: 3 }, facts)).toBe('the day is 0, not 3');
-    const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
+    const fog = readStills([{ ...one, sky: 'fog', light: 'torch' }])[0]!;
     expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
     expect(notTaken(fog, { ...facts, rain: 0, overcast: false })).toMatch(/not overcast/);
     expect(readStills([{ ...one, fire: [13, 14], logs: 2 }])[0]!.logs).toBe(2);
     expect(() => readStills([{ ...one, logs: 2 }])).toThrow('the wood of `fire`');
     expect(() => readStills([{ ...one, fire: [13, 14], logs: 0 }])).toThrow('0.1 to 10');
-    const fires = readStills([{ ...one, sky: 'rain', light: 'lantern', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
+    const fires = readStills([{ ...one, sky: 'rain', light: 'torch', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
     expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
     expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();
     expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);

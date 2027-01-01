@@ -1,11 +1,10 @@
 /**
  * The town is one piece of ground: a tile that only the town's own tiles lead to is town too. Otherwise a step onto a patch of
- * grass in the square leaves safe ground (G30), and at night the torch is lit in the middle of the town (G31).
+ * grass in the square leaves safe ground (G30).
  */
 import { type Bundle, type Tile, isTownTile, newState, stepRuleFor, walkableFor } from '@game/kernel';
 import { beforeAll, expect, test } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { lanternNight } from '../src/text';
 
 let b: Bundle;
 beforeAll(async () => {
@@ -55,12 +54,4 @@ test('the way from where the player wakes to the town is open, so the wild is to
 
 test('no open tile that only the town leads to is left out of the town', () => {
   expect(closedIn().map((tile) => tile.join())).toEqual([]);
-});
-
-test('at night the square lights no hand and opens no warning', () => {
-  const s = newState(b, 1);
-  // the first evening, two game hours after dark (text.test.ts)
-  const night = 500_000;
-  expect(lanternNight(b, s, [17, 10], night)).toBeDefined();
-  for (const at of [[14, 8], [15, 8], [16, 8], [15, 7], [12, 9], ...closedIn()] as const) expect(lanternNight(b, s, [at[0], at[1]], night), `${at.join()}`).toBeUndefined();
 });

@@ -4,13 +4,13 @@ import { describe, expect, test } from 'vitest';
 
 /**
  * The player's sheet's normal map is asked for every frame from the scene's update, not only inside the night's pool (review of #1213): the day's sun reads the same map,
- * and by day no lantern has been lit, so no pool exists and `placeLantern` returns before it would ask.
+ * and by day the hand has no lit torch, so no pool exists and `placeNightPools` returns before it would ask.
  */
 describe('her normal map is asked for by day as well as by night (#1204)', () => {
   const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
-  test('update asks for the map before placeLantern, outside it', () => {
-    expect(world).toMatch(/this\.askNormals\(\);\s*\n\s*this\.placeLantern\(s\);/);
-    const body = world.slice(world.indexOf('  private placeLantern('), world.indexOf('\n  }\n', world.indexOf('  private placeLantern(')));
+  test('update asks for the map before placeNightPools, outside it', () => {
+    expect(world).toMatch(/this\.askNormals\(\);\s*\n\s*this\.placeNightPools\(s\);/);
+    const body = world.slice(world.indexOf('  private placeNightPools('), world.indexOf('\n  }\n', world.indexOf('  private placeNightPools(')));
     expect(body).not.toMatch(/askNormals|normals\.of\(/);
   });
   test('askNormals makes the maps and asks for the sheet she shows and the animals\' sheets (#1204, the animals)', () => {

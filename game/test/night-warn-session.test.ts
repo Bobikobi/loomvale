@@ -1,10 +1,9 @@
-import { type Bundle, isSafe } from '@game/kernel';
+import { type Bundle, heldTorch, isSafe } from '@game/kernel';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { Controls } from '../src/input';
 import { Session } from '../src/session';
-import { lanternNight } from '../src/text';
 import { UI } from '../src/ui/ui';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -42,6 +41,7 @@ class MiniNode extends EventTarget {
 
 class MiniElement extends MiniNode {
   className = '';
+  title = '';
   style = {};
   dataset = {};
   attributes: Record<string, string> = {};
@@ -90,8 +90,8 @@ function nightSession(): Session {
   throw new Error('no tile outside the safe places');
 }
 
-/** The UI on the small DOM, with a world that counts the torch being lit. */
-async function mountUi(): Promise<{ ui: UI; lit: ReturnType<typeof vi.fn> }> {
+/** The UI on the small DOM, with the world available to the HUD. */
+async function mountUi(): Promise<{ ui: UI; root: MiniElement }> {
   vi.useFakeTimers();
   const root = new MiniElement();
   const body = new MiniElement();
@@ -103,44 +103,30 @@ async function mountUi(): Promise<{ ui: UI; lit: ReturnType<typeof vi.fn> }> {
   vi.stubGlobal('document', { body, createElement: () => new MiniElement(), createTextNode: (text: string) => new MiniNode(text) });
   app.bundle = bundle;
   app.controls = new Controls('standard');
-  const lit = vi.fn();
-  app.world = { bind: () => {}, lightLantern: lit, dropWork: () => {}, screenOf: () => ({ x: 0, y: 0 }) } as never;
+  app.world = { bind: () => {}, dropWork: () => {}, screenOf: () => ({ x: 0, y: 0 }) } as never;
   const ui = new UI(root as unknown as HTMLElement);
   ui.worldReady();
   await Promise.resolve();
-  return { ui, lit };
+  return { ui, root };
 }
 
-it('a second session on the same night lights the torch again, and no box opens', async () => {
-  const { ui, lit } = await mountUi();
-  const first = nightSession();
-  expect(lanternNight(bundle, first.state, first.pos, first.tick)).toBeDefined();
-  ui.begin(first);
-  ui.renderHud();
-  expect(ui.blocking).toBe(false);
-  expect(lit).toHaveBeenCalledTimes(1);
-
-  // the page stays open: a second session starts on the same night
-  const second = nightSession();
-  ui.begin(second);
-  ui.renderHud();
-  expect(ui.blocking).toBe(false);
-  expect(lit).toHaveBeenCalledTimes(2);
-});
-
-it('dark coming over a walk never holds the feet: nothing opens from 19:59 past 20:00, and the torch is lit once', async () => {
-  const { ui, lit } = await mountUi();
+it('dark coming over a walk never holds the feet: nothing opens from 19:59 past 20:00, and the countdown gives way to the night clock', async () => {
+  const { ui, root } = await mountUi();
   const session = nightSession();
   // tick 0 of a day is noon (the helper above puts midnight half a day on)
   const hour = bundle.params.day_length_ms / 24;
   session.tick = Math.floor(hour * 8 - hour / 60);
-  expect(lanternNight(bundle, session.state, session.pos, session.tick)).toBeUndefined();
   ui.begin(session);
+  ui.renderHud();
+  const countdown = root.querySelector('.chip.dark');
+  expect(countdown?.hidden).toBe(false);
+  expect(countdown?.textContent).toMatch(/^Dark in /);
   for (let i = 0; i < 120; i++) {
     session.tick += Math.ceil(hour / 60 / 30);
     ui.renderHud();
     expect(ui.blocking).toBe(false); // the walk (world.ts) holds while this is true
   }
-  expect(lanternNight(bundle, session.state, session.pos, session.tick)).toBeDefined();
-  expect(lit).toHaveBeenCalledTimes(1);
+  expect(countdown?.hidden).toBe(true);
+  expect(root.elements().some((element) => element.title === 'Night')).toBe(true);
+  expect(heldTorch(bundle, session.state)).toBeUndefined();
 });

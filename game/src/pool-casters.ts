@@ -170,7 +170,7 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
-  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
+  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the ground light height when left out */
   hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
   high?: number;
@@ -584,9 +584,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
-    // a held light's pool lies on the ground under it (heldPoolAt): the lantern stands `heldAhead` in front of it, the torch over it (light.ts heldLight)
-    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? T.heldAhead) : Lt.y;
-    const gh = Lt.held ? (Lt.hand?.high ?? T.heldHigh) : (Lt.high ?? T.groundHigh);
+    // a held light's pool lies on the ground under it (heldPoolAt): the torch stands over it (light.ts heldLight)
+    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? 0) : Lt.y;
+    const gh = Lt.held ? (Lt.hand?.high ?? T.groundHigh) : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;

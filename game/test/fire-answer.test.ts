@@ -493,7 +493,7 @@ describe('the scene’s fire response', () => {
     }
   });
 
-  it('shows a fire burning at load at once, and raises one lit afterwards from the embers\' light, or lights the ground at once where her lantern goes out', () => {
+  it('shows a fire burning at load at once, and raises one lit afterward from the embers\' light', () => {
     const { world, fire, session } = scene();
     const embers = 0.12 / 0.45;
     expect(fire.stageRise.rising).toBe(false);
@@ -509,14 +509,6 @@ describe('the scene’s fire response', () => {
     world.riseFires(session.tick + FIRE_CATCH_MS);
     expect(fire.light!.strength).toBe(1);
     expect(world.risingFires.size).toBe(0);
-    // her lantern was lit in the last frame, and the ground is safe now: by day here, which puts it out as well
-    session.state.player.fires[hearth] = { lit: 0, until: 0 };
-    world.refreshFires(session);
-    world.riseFires(session.tick + FIRE_OUT_MS);
-    Object.assign(world, { lanternLit: true, b: { ...world.b, hazards: {}, map: { props: [], slots: [] } } });
-    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
-    world.refreshFires(session);
-    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.45, 0, 1]);
   });
 
   it('raises the camp\'s built fire when it is built, and shows one built before the load at once', () => {
