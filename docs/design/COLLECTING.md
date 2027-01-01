@@ -107,7 +107,7 @@ One new line on each. **The rule writes it from the content** (`useLine`, `sourc
 
 | Item | The missing line |
 |---|---|
-| Log | Burn it, or split it into 2 branches. Build: Campfire, Storage chest. |
+| Log | Lay two logs one at a time with **Put here** and **Put a log**, then **Light the fire**. Feed a fire, split a log into 2 branches, or build a storage chest. |
 | Herb | Make: Bellberry broth, Dried herbs. |
 | Sunleaf | Make: Dried herbs, Sunleaf mushrooms. |
 | Berry | Eat: +4 health. Make: Berry mash, Dyed cord. |

@@ -76,6 +76,38 @@ export function charCampfireLogs(rgba: Uint8ClampedArray): void {
   }
 }
 
+/** The two logs lying across each other at the front of the camp fire's drawing, each by the line of its middle (frame px). The first laid is the one that lies under. */
+const LAID_LOGS = [
+  { x0: 3, y0: 52, x1: 35, y1: 42 },
+  { x0: 4, y0: 43.5, x1: 37, y1: 52.5 },
+] as const;
+const LOG_WOOD: ReadonlySet<number> = new Set([0x5a3221, 0x2a1712, 0x9a5c36]);
+
+/**
+ * The logs of a fire that is laid and not lit: the first `n` of the drawing's own two, cut out of its first frame, so the wood that was laid is the wood that then burns.
+ * Where the fire or the other log hides one, its own two browns go on along it.
+ */
+export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number): Uint8ClampedArray<ArrayBuffer> {
+  const { frame: [w, h] } = EFFECTS.campfire;
+  const out = new Uint8ClampedArray(rgba.length);
+  const off = (log: (typeof LAID_LOGS)[number], x: number, y: number): number => y - (log.y0 + ((log.y1 - log.y0) * (x - log.x0)) / (log.x1 - log.x0));
+  LAID_LOGS.slice(0, n).forEach((log, i) => {
+    const over = LAID_LOGS[i + 1];
+    for (let y = CAMPFIRE_SPLIT.row; y < h; y++) {
+      for (let x = log.x0 - 1; x <= log.x1 + 1; x++) {
+        const k = off(log, x, y);
+        if (Math.abs(k) > 3.2) continue;
+        const at = (y * w + x) * 4;
+        const drawn = rgba[at + 3]! > 0;
+        const crossed = over !== undefined && Math.abs(off(over, x, y)) <= 3.2;
+        if (drawn && !crossed && LOG_WOOD.has((rgba[at]! << 16) | (rgba[at + 1]! << 8) | rgba[at + 2]!)) out.set(rgba.subarray(at, at + 4), at);
+        else if ((drawn || crossed) && Math.abs(k) <= 2.2 && x >= log.x0 && x <= log.x1) out.set(k > 1 ? [42, 23, 18, 255] : [90, 50, 33, 255], at);
+      }
+    }
+  });
+  return out;
+}
+
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 
 /** How long an effect plays once, in ms. */

@@ -10,12 +10,14 @@ import { type Action, type Bundle, type PublicState, type State, makeWalkable, C
 
 import { newFireRise } from '../src/fire-rise';
 import { app } from '../src/app';
+import { sound } from '../src/audio';
 import { T } from '../src/config';
 import { carcassLooks } from '../src/carcass-look';
 import { WorldScene } from '../src/scenes/world';
 import { KeptPress } from '../src/kept-press';
 import { Session } from '../src/session';
 import { openBag, openMap, openMenu } from '../src/ui/panels';
+import { feedback } from '../src/ui/feedback';
 import { type Layer, UI } from '../src/ui/ui';
 import { TurnPace, Walker } from '../src/walking';
 import { SpeedRamp } from '../src/walkfeel';
@@ -130,6 +132,20 @@ const begin = (r: ReturnType<typeof rig>, verb: Works): number => {
 };
 
 describe('a direction pressed half way', () => {
+  test('a step away from lighting keeps the two laid logs', () => {
+    const r = rig();
+    const pile = { at: [13, 12] as [number, number], logs: ['core/log', 'core/log'] };
+    r.session.state.player.pile = pile;
+    const lit = r.session.act({ t: 'light', at: [...HER] });
+    if (!lit.ok) throw new Error(lit.error);
+    expect(r.session.state.player.pile).toBeUndefined();
+    expect(r.session.shown?.player.pile).toEqual(pile);
+    way = [-1, 0];
+    expect(framesToMove(r) * FRAME).toBeLessThanOrEqual(100);
+    expect(r.session.state.player.pile).toEqual(pile);
+    expect(r.session.state.player.own).toBeNull();
+  });
+
   test.each(Object.keys(WORKS) as Works[])('ends a %s: she moves within 100 ms and all that was put in is back', (verb) => {
     const r = rig();
     const before = whole(r.session.state);
@@ -233,6 +249,7 @@ class El {
   innerHTML = '';
   dataset: Record<string, string> = {};
   attrs: Record<string, string> = {};
+  listeners: Record<string, (event: { currentTarget: El }) => void> = {};
   classList = { add: () => undefined, remove: () => undefined, toggle: () => false, contains: () => false };
   style = { setProperty: () => undefined, removeProperty: () => undefined };
   parentElement: El | null = null;
@@ -243,7 +260,7 @@ class El {
   setAttribute(k: string, v: string) { this.attrs[k] = v; if (k === 'hidden') this.hidden = true; }
   getAttribute(k: string) { return this.attrs[k] ?? null; }
   removeAttribute(k: string) { delete this.attrs[k]; }
-  addEventListener() { /* nobody presses here */ }
+  addEventListener(name: string, listener: (event: { currentTarget: El }) => void) { this.listeners[name] = listener; }
   removeEventListener() { /* nobody presses here */ }
   clientWidth = 0;
   clientHeight = 0;
@@ -302,6 +319,59 @@ describe('a window opened during work', () => {
     for (let t = 0; t < ms; t += 17) r.frame();
     return r.session.tick - from;
   };
+
+  test.each([
+    ['indoors', true, 'down', 3, true],
+    ['away from the ring with reserved logs', false, 'right', 2, true],
+    ['away from the ring with a spare log', false, 'right', 3, false],
+    ['facing the ring with reserved logs', false, 'down', 2, false],
+  ] as const)('Gear shows whether a fire can be laid %s', (_where, indoors, facing, logs, disabled) => {
+    const r = rig();
+    r.session.state.player.bag['core/log'] = logs;
+    r.session.state.player.quests['core/first-fire'] = 'active';
+    r.session.facing = facing;
+    const room = { sleeping: false };
+    Object.assign(r.world, { room: indoors ? room : undefined });
+    const ui = page(r);
+    const el = ui.open(openBag);
+    const log = el.all.find((e) => e.attrs['data-item'] === 'core/log')!;
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 720);
+    log.listeners.click!({ currentTarget: log });
+    const lay = el.all.find((e) => e.children.includes('Lay a fire'));
+    expect(lay).toBeDefined();
+    expect(lay?.getAttribute('disabled') !== null).toBe(disabled);
+    ui.close();
+    if (indoors) {
+      const world = app.world!;
+      world.startLayingFire?.('core/log');
+      expect(world.cancelLayingFire?.()).toBe(false);
+    }
+  });
+
+  test.each([
+    ['ring', [12, 13], true], ['ring', [12, 13], false], ['wild', [13, 12], false],
+  ] satisfies [string, [number, number], boolean][])('%s ignition sounds only when the work lands (tile: %j, cancel: %s)', (place, at, cancel) => {
+    const r = rig();
+    page(r);
+    r.session.state.player.pile = { at, logs: ['core/log', 'core/log'] };
+    const near = vi.spyOn(sound, 'near').mockImplementation(() => undefined);
+    r.session.on('events', (events) => feedback(new El() as unknown as HTMLElement, events.filter((event) => event.e === 'build' || event.e === 'fire')));
+    try {
+      const lit = r.session.act({ t: 'light', at: [...HER] });
+      if (!lit.ok) throw new Error(lit.error);
+      r.until(100);
+      expect(r.session.busy).toBe(true);
+      expect(near).not.toHaveBeenCalledWith('fire-lit');
+      if (cancel) way = [-1, 0];
+      while (r.session.busy) r.frame();
+      const litAtEnd = place === 'ring' ? r.session.state.player.camp.includes('core/campfire') : r.session.state.player.own !== null;
+      expect(litAtEnd).toBe(!cancel);
+      expect(near.mock.calls.filter(([id]) => id === 'fire-lit')).toHaveLength(cancel ? 0 : 1);
+    } finally {
+      near.mockRestore();
+    }
+  });
 
   test.each([['map', openMap], ['menu', openMenu], ['bag', openBag]] as const)('a build of 12 s waits under the %s and goes on: it ends after 12 s of played time with nothing lost', (_name, window) => {
     const camp = b.camps['core/campfire']!;
