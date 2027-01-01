@@ -7,7 +7,7 @@ import { NIGHT_LAYERS, nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { PaintedAir } from '../src/painted-air';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS } from '../src/fire-smoke';
+import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS, SMOKE_PACE, SMOKE_RAIN_MS } from '../src/fire-smoke';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
 import { fireSpot, type FireStage } from '../src/fires';
@@ -954,10 +954,13 @@ describe('the scene’s fire response', () => {
     app.painted = undefined;
     const rained = coolingFire();
     rained.world.rainNow = 1;
-    for (let t = 10000; t < 14000; t += 16) rained.step(t);
-    expect(rained.step(14016)).toBeUndefined();
+    // the rain ends the births at its own time; the last of them drifts to its end, and a dry fire would still smoke then
+    const gone = 10000 + SMOKE_RAIN_MS + Math.ceil(3000 / SMOKE_PACE);
+    expect(gone).toBeLessThan(10000 + SMOKE_DRY_MS);
+    for (let t = 10000; t < gone; t += 16) rained.step(t);
+    expect(rained.step(gone + 16)).toBeUndefined();
     rained.world.rainNow = 0;
-    expect(rained.step(14300)).toBeUndefined();
+    expect(rained.step(gone + 300)).toBeUndefined();
   });
 
   it('shares one eased rain gain across the painted chimneys', () => {
