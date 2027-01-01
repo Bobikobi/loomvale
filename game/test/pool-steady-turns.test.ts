@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
 import { PaintedPool } from '../src/painted-pool';
+import { sendNext } from '../src/halo-away';
+import type { AwayAsk, AwayMade } from '../src/halo-worker';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -69,6 +71,115 @@ describe('the turns of the pieces that stand still', () => {
 
 describe('a piece of a streamed sheet that shows no pixel', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the page read’s bytes with soft alpha, discards a dropped answer, and falls back on failure', async () => {
+    type Picture = { width: number; height: number; px: Uint8ClampedArray };
+    const reset = (colour: Picture): Map<string, Picture> => new Map([
+      ['painted:objects@0,0', colour],
+      ['painted:objects-n@0,0', { width: 3, height: 1, px: Uint8ClampedArray.of(0, 0, 0, 0, 11, 22, 33, 255, 44, 55, 66, 255) }],
+    ]);
+    const colour = { width: 3, height: 1, px: Uint8ClampedArray.of(0, 0, 0, 0, 40, 60, 80, 127, 90, 110, 130, 128) };
+    const unit = { ux: 0, uy: 0 };
+    const rig = (pictures: Map<string, Picture>) => {
+      const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+        scene: { objects: [{ i: 0, kind: 'well', w: 2, h: 1, sx: 0, sy: 0 }] },
+        tiles: { units: [unit], pieces: [[0, 1, 0]] },
+        bandJobs: new Map(), pieceMapsOf: new Map(), rowsOf: new Map([[0, null]]), pieceAlpha: new Map(),
+        unitImgs: new Map(), windDone: new Set(), sprites: [], piecesVersion: 0,
+        world: { textures: {
+          exists: (k: string) => pictures.has(k),
+          get: (k: string) => ({ getSourceImage: () => pictures.get(k) }),
+          remove: (k: string) => pictures.delete(k),
+        } },
+      }) as unknown as PaintedMount;
+      return {
+        ask: () => mount.pieceMaps(0, { left: 2 }),
+        drop: () => Reflect.apply(Reflect.get(mount, 'dropUnit'), mount, ['painted:objects@0,0', { name: 'objects' }, unit, true]),
+      };
+    };
+
+    const cut = (img: Picture, x: number, y: number, w: number, h: number): Picture => {
+      const px = new Uint8ClampedArray(w * h * 4);
+      for (let row = 0; row < h; row++) {
+        const start = ((y + row) * img.width + x) * 4;
+        px.set(img.px.subarray(start, start + w * 4), row * w * 4);
+      }
+      return { width: w, height: h, px };
+    };
+    const read = vi.fn();
+    class Canvas {
+      constructor(public width = 0, public height = 0) {}
+      getContext() {
+        let drawn: Picture;
+        return {
+          drawImage: (img: Picture, x = 0, y = 0, w = img.width, h = img.height) => { drawn = cut(img, x, y, w, h); },
+          getImageData: () => { read(); return { data: drawn.px }; },
+        };
+      }
+    }
+    vi.stubGlobal('document', { createElement: () => new Canvas() });
+    vi.stubGlobal('Worker', undefined);
+    const here = rig(reset(colour)).ask();
+    expect(here?.alpha).toEqual(Uint8Array.of(127, 128));
+    expect(read).toHaveBeenCalledTimes(2);
+    read.mockClear();
+
+    const posted = vi.fn<(ask: AwayAsk, transfer: Transferable[]) => void>();
+    let maker: { onmessage?: (e: { data: AwayMade }) => void; onerror?: () => void } = {};
+    const scope = {
+      onmessage: (_e: { data: AwayAsk }) => {},
+      postMessage: (data: AwayMade, options: StructuredSerializeOptions) => maker.onmessage!({ data: structuredClone(data, options) }),
+    };
+    vi.stubGlobal('self', scope);
+    await import('../src/halo-worker');
+    vi.stubGlobal('OffscreenCanvas', Canvas);
+    const bitmap = vi.fn(async (img: Picture, x: number, y: number, w: number, h: number) => ({ ...cut(img, x, y, w, h), close: vi.fn() }));
+    vi.stubGlobal('createImageBitmap', bitmap);
+    vi.stubGlobal('Worker', class {
+      constructor() { maker = this as typeof maker; }
+      postMessage = posted;
+      terminate() {}
+    });
+
+    const pictures = reset(colour);
+    const dropped = rig(pictures);
+    expect(dropped.ask()).toBeUndefined();
+    expect(dropped.ask()).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    expect(sendNext()).toBe(true);
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1));
+    expect(bitmap).toHaveBeenNthCalledWith(1, colour, 1, 0, 2, 1);
+    expect(posted.mock.calls[0]![1]).toHaveLength(2);
+    dropped.drop();
+    const empty = { ...colour, px: new Uint8ClampedArray(12) };
+    pictures.set('painted:objects@0,0', empty);
+    scope.onmessage({ data: posted.mock.calls[0]![0] });
+    expect(dropped.ask()).toBeUndefined();
+    expect(sendNext()).toBe(true);
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(2));
+    scope.onmessage({ data: posted.mock.calls[1]![0] });
+    expect(dropped.ask()).toBeUndefined();
+    expect(sendNext()).toBe(false);
+
+    const away = rig(reset(colour));
+    expect(away.ask()).toBeUndefined();
+    expect(sendNext()).toBe(true);
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(3));
+    const received = vi.spyOn(scope, 'postMessage');
+    scope.onmessage({ data: posted.mock.calls[2]![0] });
+    expect(received.mock.calls[0]![1].transfer).toHaveLength(5);
+    expect(received.mock.calls[0]![0].piece?.colour.byteLength).toBe(0);
+    expect(away.ask()).toEqual(here);
+
+    const failed = rig(reset(colour));
+    expect(failed.ask()).toBeUndefined();
+    expect(sendNext()).toBe(true);
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(4));
+    read.mockClear();
+    maker.onerror!();
+    expect(failed.ask()).toEqual(here);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 
   it('is no body, is read once, and is asked again of a sheet made anew', () => {
     let opaque = 0;
