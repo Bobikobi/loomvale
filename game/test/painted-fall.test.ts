@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinShapes, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, joinShapes, joinTrees, parseTrees, restampBox, rowsOverCut, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -216,4 +216,11 @@ describe('the node', () => {
     expect(then.length).toBeGreaterThan(0);
     for (const t of then) expect(own.has(tileKey(t.x, t.y))).toBe(true);
   });
+});
+
+test('a falling tree ends at the cut, and a cut outside its picture leaves it whole', () => {
+  // 200 rows of a quarter unit from 100 down to 150: a cut at 145 leaves 180 rows over the stump
+  expect(rowsOverCut(100, 0.25, 200, 145)).toBe(180);
+  expect(rowsOverCut(100, 0.25, 200, 150)).toBeUndefined();
+  expect(rowsOverCut(100, 0.25, 200, 99)).toBeUndefined();
 });

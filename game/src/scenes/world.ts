@@ -209,6 +209,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
+import { STUMP_FACE, rowsOverCut } from '../painted-fall';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
@@ -8115,6 +8116,14 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNodes();
     // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
     if (img) ghosts?.forEach((ghost) => ghost.setDepth(Math.max(ghost.depth, img.depth) + 0.01));
+    // what falls ends at the axe's cut: the roots stay in the ground with the stump
+    if (img?.visible && ghosts && this.isTree(w.node)) {
+      const cut = img.y + (standingRows(img.texture).top + STUMP_FACE - img.originY * img.frame.height) * img.scaleY;
+      for (const ghost of ghosts) {
+        const rows = rowsOverCut(ghost.y - ghost.originY * ghost.displayHeight, ghost.scaleY, ghost.frame.height, cut);
+        if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows);
+      }
+    }
     this.faceFrame();
     // a place's last thing broke as its unit ended (`nextUnit`)
     if (!out || w.place) return;

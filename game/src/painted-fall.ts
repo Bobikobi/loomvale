@@ -183,3 +183,15 @@ export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: re
   }
   return out;
 }
+
+/** Rows from a stump's highest drawn row down into its pale face, where the falling trunk ends. */
+export const STUMP_FACE = 4;
+
+/**
+ * How many rows of a falling tree's picture stand over the axe's cut; undefined where the cut is not inside the picture, which then falls whole.
+ * `top` is the picture's upper edge and `cut` the height of the cut, both in world units; `scale` is world units to a row.
+ */
+export function rowsOverCut(top: number, scale: number, rows: number, cut: number): number | undefined {
+  const over = Math.round((cut - top) / scale);
+  return over > 0 && over < rows ? over : undefined;
+}
