@@ -51,17 +51,17 @@ class SmokeDevice {
     // Phaser retains the CPU pixels and restores the program, buffers, VAO
     // and two textures along with its other WebGL resources.
     const [sheet, warp] = smokeTexels();
-    const texture = (pixels: Uint8Array, width: number, height: number, channels: number, repeat: boolean) => {
+    const texture = (pixels: Uint8Array, width: number, height: number, channels: number) => {
       const rgba = new Uint8Array(width * height * 4);
       for (let i = 0; i < width * height; i++) {
         rgba[i * 4] = pixels[i * channels]!;
         rgba[i * 4 + 1] = channels === 2 ? pixels[i * 2 + 1]! : 0;
         rgba[i * 4 + 3] = 255;
       }
-      return renderer.createTexture2D(0, gl.LINEAR, gl.LINEAR, gl.REPEAT, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+      return renderer.createTexture2D(0, gl.LINEAR, gl.LINEAR, gl.REPEAT, gl.REPEAT,
         gl.RGBA, rgba, width, height, false, true, false);
     };
-    this.textures = [texture(sheet, SHEET_WIDTH, SHEET_HEIGHT, 1, false), texture(warp, WARP_SIZE, WARP_SIZE, 2, true)];
+    this.textures = [texture(sheet, SHEET_WIDTH, SHEET_HEIGHT, 1), texture(warp, WARP_SIZE, WARP_SIZE, 2)];
   }
 
   draw(renderer: Renderer, context: Context, cameraMatrix: Matrix, smoke: FireSmoke, darkness: number, opacity: number): void {

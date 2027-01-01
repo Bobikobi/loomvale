@@ -1,10 +1,10 @@
 import baked from './fire-smoke-textures.txt?raw';
 
-// The parcel waves and texture offsets wrap together.
+// The texture offsets wrap together after a whole number of turns.
 export const SMOKE_LOOP = 3.15 * 25;
 export const SHEET_WIDTH = 128, SHEET_HEIGHT = 256, WARP_SIZE = 64;
 
-/** A periodic greyscale sheet and two warp channels baked by the offline proof. */
+/** A periodic greyscale density sheet and two periodic warp channels. */
 export function smokeTexels(): readonly [Uint8Array, Uint8Array] {
   const bytes = Uint8Array.from(atob(baked), c => c.charCodeAt(0));
   const split = SHEET_WIDTH * SHEET_HEIGHT;
@@ -40,63 +40,43 @@ uniform float uCalm;
 varying vec4 plume; // across, age, density, feed
 varying vec3 air; // shear, distance, cover
 
-float lobe(float x, float width) {
-  return 1.0 - smoothstep(0.0, width, abs(x));
-}
-
 void main () {
   float u = plume.x, age = plume.y, ink = plume.z, fuel = plume.w;
   float along = air.y * uInvLength;
-  float root = 1.0 - smoothstep(0.06, mix(0.38, 0.54, uAir.z), age);
-  float birth = (uTime - age) / 78.75;
-  float turn = 6.2831853 * birth;
-  float roll = sin(111.0 * turn + 0.82 * sin(49.0 * turn));
-  float v = -39.0 * birth + 0.11 * age;
-  vec2 shift = texture2D(uWarp, vec2(0.5 + u * 0.29, v)).rg - 0.5;
-  float grain = texture2D(uSheet, vec2(0.5 + 0.47 * u, v + 0.07 * shift.y)).r - 0.5;
-  float x = u + (0.15 * shift.x + 0.13 * grain) * (1.0 - root);
+  float spread = smoothstep(0.035, 0.45, along);
+  float wind = smoothstep(0.15, 0.82, abs(air.x));
+  float lowSide = max(0.0, u * sign(air.x));
+  float lag = 0.41 * wind * lowSide * spread;
 
-  float bend = uCalm * smoothstep(0.035, 0.46, along)
-    * (0.21 * sin(31.0 * turn + 1.7 * age) + 0.11 * sin(17.0 * turn - 2.4 * age));
-  float stemEdge = mix(0.77, 0.65, uCalm);
-  float stem = (1.0 - smoothstep(0.10, stemEdge, abs(x - bend)))
-    * (1.34 + 0.18 * roll * smoothstep(0.025, 0.17, along));
-  stem = mix(stem, (1.39 + 2.40 * uAir.z) * lobe(x, mix(0.84, 0.76, uCalm)), root);
+  // Sample older birth times on the low side. Increasing the age gradient
+  // slows the climb of broad billows while the fine folds keep turning over.
+  float flight = age + lag;
+  float cooled = max(0.0, flight - 0.38);
+  float birth = flight - uTime;
+  float invLoop = 1.0 / 78.75;
+  vec2 coarseUV = vec2(0.47 + u * mix(0.22, 0.47, spread),
+    (9.0 * birth + 5.0 * flight + 13.0 * along + 7.6 * cooled * cooled) * invLoop);
+  vec2 warp = texture2D(uWarp, coarseUV + vec2(0.13, 0.19)).rg - 0.5;
+  float coarse = texture2D(uSheet, coarseUV + 0.17 * warp).r;
+  vec2 fineUV = vec2(0.17 + 0.71 * u, 0.37 + (14.0 * birth + 5.0 * flight + 19.0 * along + 4.3 * cooled * cooled) * invLoop);
+  float fine = texture2D(uSheet, fineUV + 0.22 * warp + 0.12 * (coarse - 0.5)).r;
+  float cloud = mix(coarse, fine, mix(0.49, 0.34, spread));
 
-  // Folds follow different birth phases and spread away from the stem as they cool.
-  float shear = air.x;
-  float wind = smoothstep(0.22, 0.83, abs(shear));
-  float splay = smoothstep(0.07, 0.42, along);
-  float smear = smoothstep(0.48, 0.89, along);
-  float low = step(0.0, shear);
-  float lag = 0.95 * wind * splay;
-  vec3 phase = vec3(58.0, 84.0, 47.0) * turn
-    + vec3(0.70, -0.75, 0.62) * age + vec3(0.4, 2.2, -2.0)
-    - lag * vec3(1.0 - low, 0.0, low);
-  vec3 fold = sin(phase);
-  vec3 path = vec3(-0.54, -0.04, 0.57) + fold * vec3(0.23, 0.38, 0.18);
-  // The low fold lags and loses its outline sooner in a crosswind.
-  path.x -= (1.0 - low) * 0.11 * wind;
-  path.z += low * 0.11 * wind;
-  vec3 center = mix(vec3(-0.13, 0.02, 0.13), path, splay) + bend * (1.0 - 0.48 * splay);
-  vec3 width = vec3(0.25, 0.21, 0.22) + smear * vec3(0.23, 0.17, 0.24)
-    + 0.055 * sin(phase + 1.4);
-  vec3 across = abs(vec3(x) - center);
-  vec3 profile = 1.0 - smoothstep(vec3(0.0), width, across);
-  vec3 packet = smoothstep(vec3(-0.79), vec3(0.75), sin(phase + vec3(1.6, -1.0, -1.7) + 1.3 * grain));
-  vec3 weight = mix(vec3(0.96, 0.27, 0.98), vec3(1.96, 1.72, 1.98), packet);
-  vec3 release = vec3(0.72, 0.64 + 0.06 * wind, 0.76) + fold * vec3(0.055, 0.070, 0.044);
-  release.x -= (1.0 - low) * 0.08 * wind;
-  release.z -= low * 0.075 * wind;
-  vec3 fade = 1.0 - smoothstep(release, release + vec3(0.15, 0.17, 0.13), vec3(along));
-  float opening = smoothstep(0.12, 0.36, along);
-  float shape = mix(stem, dot(profile * weight, fade), opening);
-  float density = ink * shape * smoothstep(0.0, 0.16, 1.0 - abs(u))
-    * (1.0 - smoothstep(0.83, 0.90, along));
+  float drift = spread * (0.62 * warp.x + 0.24 * (coarse - 0.5));
+  float across = abs(u + drift);
+  float envelope = -0.84 * smoothstep(mix(0.14, 0.79, spread), mix(0.66, 1.08, spread), across);
+  float root = 1.0 - smoothstep(0.06, mix(0.29, 0.50, uAir.z), age);
+  envelope += root * (0.24 + 0.48 * uAir.z);
+  float cut = mix(0.19, 0.65, smoothstep(0.29, 0.90, along));
+  float soft = mix(0.44, 0.61, spread);
+  float density = smoothstep(cut, cut + soft, cloud + envelope);
+  float release = 1.0 - smoothstep(0.65, 0.90, along + 0.16 * lag);
+  density *= mix(0.96, 4.25, spread) * ink * release * smoothstep(0.0, 0.14, 1.0 - abs(u));
   float fuelInk = 0.041 + uCalm * 0.045 * (1.0 - smoothstep(0.22, 0.48, along));
-  float alpha = mix(0.291 + fuelInk * fuel, 0.18, uAir.z)
+  float alpha = mix(0.279 + fuelInk * fuel, 0.18, uAir.z)
     * (1.0 - exp(-density)) * air.z * uOpacity;
-  float grey = 168.0 - 17.0 * uAir.x + 3.5 * roll - 12.0 * fuel + 78.0 * uAir.w;
+  float grey = 180.0 - 17.0 * uAir.x + 17.0 * (cloud - 0.5)
+    - 19.0 * smoothstep(0.11, 0.92, along) - 12.0 * fuel + 78.0 * uAir.w;
   float foot = 1.0 - smoothstep(0.04, 0.31, age);
   vec3 lit = vec3(14.0, 5.0, -5.0) * foot * uAir.y;
   vec3 sky = vec3(-5.0, -2.0, 14.0 + 22.0 * uAir.x) * (1.0 - foot);

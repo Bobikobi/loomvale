@@ -35,6 +35,42 @@ it.each(modes)('opens the visible calm plume with %i nodes', cap => {
   expect(opening).toBeGreaterThanOrEqual(1.9);
 });
 
+it.each([['calm', 2.5], ['wind', 2]] as const)('widens and wears through in the %s recording', (scene, growth) => {
+  const view = smokePicture({ width: 960, height: 820, x: 265, y: 705, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
+  const replay = recordedSmoke(scene, SMOKE_FULL);
+  const ratios: number[] = [], middle: number[] = [], upper: number[] = [];
+  for (let frame = 0; frame < RECORDED_FRAMES; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 150 || frame % 15) continue;
+    paintSmoke(view, smoke);
+    const tip = Math.round(view.y + (smoke.y - smoke.tipRise! - view.worldY) * view.zoom);
+    const top = Math.floor(view.luma.findIndex(value => value >= GROUND + 5) / view.width);
+    const sections = [0.20, 0.50, 0.75].map(fraction => {
+      const row = Math.round(tip + fraction * (top - tip));
+      const widths: number[] = [];
+      let ground = 0, inside = 0;
+      for (let y = row - 3; y <= row + 3; y++) {
+        const line = view.luma.subarray(y * view.width, (y + 1) * view.width);
+        const left = line.findIndex(value => value >= GROUND + 3);
+        const right = line.findLastIndex(value => value >= GROUND + 3);
+        widths.push(left < 0 ? 0 : right - left + 1);
+        if (left < 0) continue;
+        for (let x = left; x <= right; x++) {
+          inside++;
+          if (line[x]! <= GROUND + 2) ground++;
+        }
+      }
+      return { width: median(widths), ground: ground / (inside || 1) };
+    });
+    ratios.push(sections[2]!.width / Math.max(1, sections[0]!.width));
+    middle.push(sections[1]!.ground);
+    upper.push(sections[2]!.ground);
+  }
+  expect.soft(median(ratios)).toBeGreaterThanOrEqual(growth);
+  expect.soft(median(middle)).toBeGreaterThan(0);
+  expect(median(upper)).toBeGreaterThan(median(middle));
+});
+
 it.each(['calm', 'wind'] as const)('opens a ground-wide gap between strands in the %s body', scene => {
   const view = smokePicture({ width: 720, height: 500, x: 232, y: 468, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
   const replay = recordedSmoke(scene, SMOKE_FULL);

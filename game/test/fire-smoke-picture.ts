@@ -14,14 +14,13 @@ const smooth = (lo: number, hi: number, x: number) => {
   const t = clamp((x - lo) / (hi - lo));
   return t * t * (3 - 2 * t);
 };
-const lobe = (x: number, width: number) => 1 - smooth(0, width, Math.abs(x));
 const wrap = (n: number, size: number) => n & (size - 1);
 
 function sample(data: Uint8Array, width: number, height: number, u: number, v: number, stride = 1, channel = 0) {
   const x = u * width - 0.5, y = v * height - 0.5;
   const ix = Math.floor(x), iy = Math.floor(y);
-  const x0 = stride === 1 ? clamp(ix, width - 1) : wrap(ix, width);
-  const x1 = stride === 1 ? clamp(ix + 1, width - 1) : wrap(ix + 1, width);
+  const x0 = wrap(ix, width);
+  const x1 = wrap(ix + 1, width);
   const row0 = wrap(iy, height) * width, row1 = wrap(iy + 1, height) * width;
   return mix(mix(data[(row0 + x0) * stride + channel]!, data[(row0 + x1) * stride + channel]!, x - ix),
     mix(data[(row1 + x0) * stride + channel]!, data[(row1 + x1) * stride + channel]!, x - ix), y - iy) / 255;
@@ -74,52 +73,38 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const age = mix(a.age, b.age, t), q = age / SMOKE_AGE;
         const shear = mix(a.ny, b.ny, t), ink = mix(a.ink, b.ink, t), feed = mix(a.feed, b.feed, t);
         const along = mix(a.distance, b.distance, t) / length;
-        const root = 1 - smooth(0.06, mix(0.38, 0.54, rain), age);
-        const birth = (time - age) / SMOKE_LOOP;
-        const turn = 2 * Math.PI * birth;
-        const roll = Math.sin(111 * turn + 0.82 * Math.sin(49 * turn));
-        const v = -39 * birth + 0.11 * age;
-        const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2) - 0.5;
-        const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2, 1) - 0.5;
-        const grain = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.5 + 0.47 * u, v + 0.07 * shiftY) - 0.5;
-        const x = u + (0.15 * shiftX + 0.13 * grain) * (1 - root);
-        const calm = smoke.calm;
-        const bend = calm * smooth(0.035, 0.46, along)
-          * (0.21 * Math.sin(31 * turn + 1.7 * age) + 0.11 * Math.sin(17 * turn - 2.4 * age));
-        const stemEdge = mix(0.77, 0.65, calm);
-        let stem = (1 - smooth(0.10, stemEdge, Math.abs(x - bend)))
-          * (1.34 + 0.18 * roll * smooth(0.025, 0.17, along));
-        stem = mix(stem, (1.39 + 2.40 * rain) * lobe(x, mix(0.84, 0.76, calm)), root);
-        const wind = smooth(0.22, 0.83, Math.abs(shear));
-        const splay = smooth(0.07, 0.42, along);
-        const smear = smooth(0.48, 0.89, along);
-        const leftWind = shear < 0 ? wind : 0, rightWind = shear >= 0 ? wind : 0;
-        const left = 58 * turn + 0.70 * age + 0.4 - 0.95 * leftWind * splay;
-        const middle = 84 * turn - 0.75 * age + 2.2;
-        const right = 47 * turn + 0.62 * age - 2 - 0.95 * rightWind * splay;
-        const leftRoll = Math.sin(left), middleRoll = Math.sin(middle), rightRoll = Math.sin(right);
-        const drift = bend * (1 - 0.48 * splay);
-        const leftCenter = mix(-0.13, -0.54 + 0.23 * leftRoll - 0.11 * leftWind, splay) + drift;
-        const middleCenter = mix(0.02, -0.04 + 0.38 * middleRoll, splay) + drift;
-        const rightCenter = mix(0.13, 0.57 + 0.18 * rightRoll + 0.11 * rightWind, splay) + drift;
-        const leftProfile = lobe(x - leftCenter, 0.25 + 0.23 * smear + 0.055 * Math.sin(left + 1.4));
-        const middleProfile = lobe(x - middleCenter, 0.21 + 0.17 * smear + 0.055 * Math.sin(middle + 1.4));
-        const rightProfile = lobe(x - rightCenter, 0.22 + 0.24 * smear + 0.055 * Math.sin(right + 1.4));
-        const leftWeight = mix(0.96, 1.96, smooth(-0.79, 0.75, Math.sin(left + 1.6 + 1.3 * grain)));
-        const middleWeight = mix(0.27, 1.72, smooth(-0.79, 0.75, Math.sin(middle - 1 + 1.3 * grain)));
-        const rightWeight = mix(0.98, 1.98, smooth(-0.79, 0.75, Math.sin(right - 1.7 + 1.3 * grain)));
-        const leftRelease = 0.72 + 0.055 * leftRoll - 0.08 * leftWind;
-        const middleRelease = 0.64 + 0.06 * wind + 0.070 * middleRoll;
-        const rightRelease = 0.76 + 0.044 * rightRoll - 0.075 * rightWind;
-        const folds = leftProfile * leftWeight * (1 - smooth(leftRelease, leftRelease + 0.15, along))
-          + middleProfile * middleWeight * (1 - smooth(middleRelease, middleRelease + 0.17, along))
-          + rightProfile * rightWeight * (1 - smooth(rightRelease, rightRelease + 0.13, along));
-        const shape = mix(stem, folds, smooth(0.12, 0.36, along));
-        const density = ink * shape * smooth(0, 0.16, 1 - Math.abs(u)) * (1 - smooth(0.83, 0.90, along));
-        const fuelInk = 0.041 + calm * 0.045 * (1 - smooth(0.22, 0.48, along));
-        const opacity = mix(0.291 + fuelInk * feed, 0.18, rain) * -Math.expm1(-density)
+        const spread = smooth(0.035, 0.45, along);
+        const wind = smooth(0.15, 0.82, Math.abs(shear));
+        const lag = 0.41 * wind * Math.max(0, u * Math.sign(shear)) * spread;
+        const flight = age + lag;
+        const cooled = Math.max(0, flight - 0.38);
+        const birth = flight - time;
+        const coarseU = 0.47 + u * mix(0.22, 0.47, spread);
+        const coarseV = (9 * birth + 5 * flight + 13 * along + 7.6 * cooled * cooled) / SMOKE_LOOP;
+        const warpX = sample(warp, WARP_SIZE, WARP_SIZE, coarseU + 0.13, coarseV + 0.19, 2) - 0.5;
+        const warpY = sample(warp, WARP_SIZE, WARP_SIZE, coarseU + 0.13, coarseV + 0.19, 2, 1) - 0.5;
+        const coarse = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, coarseU + 0.17 * warpX, coarseV + 0.17 * warpY);
+        const fineU = 0.17 + 0.71 * u;
+        const fineV = 0.37 + (14 * birth + 5 * flight + 19 * along + 4.3 * cooled * cooled) / SMOKE_LOOP;
+        const billow = 0.12 * (coarse - 0.5);
+        const fine = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, fineU + 0.22 * warpX + billow, fineV + 0.22 * warpY + billow);
+        const cloud = mix(coarse, fine, mix(0.49, 0.34, spread));
+
+        const drift = spread * (0.62 * warpX + 0.24 * (coarse - 0.5));
+        const across = Math.abs(u + drift);
+        const root = 1 - smooth(0.06, mix(0.29, 0.50, rain), age);
+        const envelope = -0.84 * smooth(mix(0.14, 0.79, spread), mix(0.66, 1.08, spread), across)
+          + root * (0.24 + 0.48 * rain);
+        const cut = mix(0.19, 0.65, smooth(0.29, 0.90, along));
+        const soft = mix(0.44, 0.61, spread);
+        const release = 1 - smooth(0.65, 0.90, along + 0.16 * lag);
+        const density = smooth(cut, cut + soft, cloud + envelope)
+          * mix(0.96, 4.25, spread) * ink * release * smooth(0, 0.14, 1 - Math.abs(u));
+        const fuelInk = 0.041 + smoke.calm * 0.045 * (1 - smooth(0.22, 0.48, along));
+        const opacity = mix(0.279 + fuelInk * feed, 0.18, rain) * -Math.expm1(-density)
           * mix(a.cover, b.cover, t);
-        const grey = 168 - 17 * dark + 3.5 * roll - 12 * feed + 78 * smoke.pigment;
+        const grey = 180 - 17 * dark + 17 * (cloud - 0.5)
+          - 19 * smooth(0.11, 0.92, along) - 12 * feed + 78 * smoke.pigment;
         const foot = 1 - smooth(0.04, 0.31, age);
         const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
         const green = clamp(grey + 5 * foot * smoke.glow - 2 * (1 - foot), 255);

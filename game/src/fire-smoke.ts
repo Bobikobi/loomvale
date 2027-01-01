@@ -199,9 +199,11 @@ export function stepFireSmoke(s: FireSmoke, time: number, cap: number): void {
     const foot = 8 * flicker * (1 + 0.36 * feed) * mix(0.55, 1, ember) * (1 - 0.29 * wet);
     const spreadAloft = smooth((q - 0.20) / 0.40) * (1 - smooth((q - 0.72) / 0.28));
     const room = (0.88 + 0.40 * calm) * smooth((q - 0.05) / 0.23) * (1 - smooth((q - 0.54) / 0.37));
-    const width = (foot + spread * rise * (mix(0.80, 1.38, smooth((q - 0.24) / 0.60))
+    const parcelWidth = (foot + spread * rise * (mix(0.80, 1.38, smooth((q - 0.24) / 0.60))
       + 0.26 * calm * spreadAloft + room)) / ART;
-    const ink = (foot / (width * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
+    const billowRoom = smooth((q - 0.18) / 0.31) * (1 - smooth((q - 0.71) / 0.27));
+    const width = parcelWidth * (1 + (0.43 + 0.29 * calm) * (1 - wet) * billowRoom);
+    const ink = (foot / (parcelWidth * ART)) ** 0.76 * aged(s, frame, fraction, INK) * (1 + 3.5 * feed);
     if (i === 0) {
       node.x = s.rootX;
       node.y = s.rootY;
