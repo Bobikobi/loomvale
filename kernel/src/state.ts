@@ -10,7 +10,8 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.73.0';
+/** Handheld torches can be lit and thrown, and burn where they land (DECISIONS.md, 2026-12-22). */
+export const KERNEL_VERSION = '0.74.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -242,6 +243,27 @@ export interface LogPile {
   finds?: number;
 }
 
+/** What the id of a lying torch's fire starts with. No prop id has this shape: an id has a slash before any other mark. */
+const TORCH_FIRE = 'torch@';
+
+/** The id of a thrown torch uses its rest tile relative to the ground origin, so a whole-map move keeps the id during replay. */
+export function torchFireId(at: readonly [number, number], lit: number): string {
+  return `${TORCH_FIRE}${at[0]},${at[1]}@${lit}`;
+}
+
+/** Whether a fire's id names a lying torch. */
+export function isTorchFire(id: string): boolean {
+  return id.startsWith(TORCH_FIRE);
+}
+
+/** A torch that burns where it fell (DECISIONS.md, 2026-11-12): a fire with a tile of its own. Nobody feeds it, and at `until` nothing is left of it. */
+export interface LyingTorch extends FireState {
+  /** the fire's id (`torchFireId`), kept as it was made when a new map moves the tile */
+  id: string;
+  item: string;
+  at: [number, number];
+}
+
 export interface ExpeditionState {
   climax: boolean;
   /** Tick of the first action or report inside the place on this visit. */
@@ -366,6 +388,10 @@ export interface Player {
   own: OwnFire | null;
   /** the logs laid for a fire and not lit yet (kernel 0.73); one pile at a time, absent with none */
   pile?: LogPile;
+  /** the torch burning in the hand, by item id (kernel 0.74): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
+  torchLit?: string;
+  /** the thrown torches still burning, oldest first (kernel 0.74); absent with none */
+  torches?: LyingTorch[];
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
   expeditions: Record<string, ExpeditionState>;
   /** falls so far: the draw counter of the tile they wake on (rule R4) */
@@ -1135,8 +1161,9 @@ export function isNight(bundle: Bundle, tick: number): boolean {
   return hour >= 20 || hour < 5;
 }
 
-/** The tended fire an id names: a map fire by its prop id, or the player's own by `OWN_FIRE`. Saves from before the fields existed read as none. */
+/** The fire an id names: a map fire by its prop id, the player's own by `OWN_FIRE`, a lying torch by its `torchFireId`. Saves from before the fields existed read as none. */
 export function fireOf(state: PublicState, id: string): FireState | undefined {
+  if (isTorchFire(id)) return state.player.torches?.find((torch) => torch.id === id);
   return id === OWN_FIRE ? (state.player.own ?? undefined) : state.player.fires?.[id];
 }
 

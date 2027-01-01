@@ -6,16 +6,18 @@
  * resting tile until its flight ends, so the landing is seen and not announced.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type PublicState, type Tile, lyingAt, settled, stoneSpots } from '@game/kernel';
+import { type Bundle, type PublicState, type Tile, isTorch, lyingAt, settled, stoneSpots } from '@game/kernel';
 import { app } from '../app';
 import { T } from '../config';
 import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
+import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
+const FLIGHT_SHADOW_DOWN = 1;
 
 interface Shown {
   sig: string;
@@ -31,6 +33,7 @@ export interface Held {
 interface Flying {
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
+  torch: boolean;
   throwEv: Throw;
   motion: ReturnType<typeof stoneMotion>;
   start: number;
@@ -40,6 +43,9 @@ interface Flying {
 
 /** The picture a loose stone is drawn from at a place (world units): on a painted land its copy in the painting's stone colours (painted-bark.ts), else its own. */
 const skinAt = (ref: string, x: number, y: number): string => app.painted?.skinOf(ref, x, y) ?? ref;
+
+const NO_TORCH: readonly AirTorch[] = [];
+const isTorchFlight = (f: { torch: boolean }): boolean => f.torch;
 
 export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
@@ -130,6 +136,11 @@ export class StoneLayer {
     return h;
   }
 
+  /** Whether something of `kind` is still on its way to the tile `key`. */
+  holds(key: string, kind: string): boolean {
+    return this.held.some((h) => h.key === key && h.kind === kind);
+  }
+
   /** Sets when a hold ends, once the flight it waits for has begun (`hold` with an endless time): the flight's start is the one clock. */
   holdUntil(h: Held, until: number): void {
     h.until = until;
@@ -142,7 +153,7 @@ export class StoneLayer {
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
-  private inHand?: { image: Phaser.GameObjects.Image; scale: number };
+  private inHand?: { image: Phaser.GameObjects.Image; torch: boolean; footY: number; laid: boolean; behindBody: boolean };
 
   /**
    * Puts a stone in the figure's hand: drawn at `share` of its flying size, moved with `moveInHand` every frame until `letGo`
@@ -154,21 +165,26 @@ export class StoneLayer {
     const scale = baseOf(image) * (kind === ARMS_STONE_KIND ? STONE_SCALE.large : SMALL_STONE_SCALE) * share;
     image.setScale(scale);
     image.setVisible(false);
-    this.inHand = { image, scale };
+    this.inHand = { image, torch: isTorch(this.b, kind), footY: 0, laid: false, behindBody: false };
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
+    if (isTorch(this.b, kind)) return torchImage(this.scene);
     const image = kitImage(this.scene, 0, 0, skinAt(this.b.params.liftables[kind]!.sprite, 0, 0));
     if (kind === ARMS_STONE_KIND) return image.setOrigin(...STONE_CENTRE.large);
     if (kind === HAND_STONE_KIND) return image.setOrigin(...STONE_CENTRE.small);
     return image.setOrigin(0.5);
   }
 
-  /** Lays the stone in the hand at a world point (pixels), in front of the figure whose feet are on `footY`. */
-  moveInHand(x: number, y: number, footY: number): void {
+  /** Lays the object at the drawn hand. A torch behind the body can still show past its outline. */
+  moveInHand(x: number, y: number, footY: number, hidden: boolean, bodyDepth: number): void {
     const h = this.inHand;
     if (!h) return;
-    h.image.setPosition(x, y).setVisible(true).setDepth(Math.round(footY + T / 2) + 2);
+    h.footY = footY;
+    h.laid = true;
+    h.behindBody = h.torch && hidden;
+    const depth = h.torch ? bodyDepth + (hidden ? -0.01 : 0.01) : Math.round(footY + T / 2) + 2;
+    h.image.setPosition(x, y).setVisible(h.torch || !hidden).setDepth(depth);
   }
 
   /** Whether a stone is in the hand. */
@@ -182,13 +198,25 @@ export class StoneLayer {
     this.inHand = undefined;
   }
 
+  /** The burning torches in the throwing hand and in the air now: their flame and light go with them (lying-torches.ts). */
+  inAir(): readonly AirTorch[] {
+    const h = this.inHand;
+    // asked every frame: with none thrown nothing is made
+    if (!(h?.torch && h.laid) && !this.flying.some(isTorchFlight)) return NO_TORCH;
+    const out: AirTorch[] = [];
+    if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
+    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
+    return out;
+  }
+
   /** Starts the flight of a thrown stone from the hand; `onTouch` is told once, where it first comes down (a puff, a splash). */
   fly(throwEv: Throw & { kind: string }, now: number, onTouch: (tile: Tile, sank: boolean) => void): void {
-    const motion = stoneMotion(throwEv);
+    const torch = isTorch(this.b, throwEv.kind);
+    const motion = stoneMotion(torch ? { ...throwEv, restTurn: LYING_TURN } : throwEv);
     const image = this.throwImage(throwEv.kind);
     image.setData('scale', baseOf(image) * (throwEv.size === 'large' ? STONE_SCALE.large : SMALL_STONE_SCALE));
     const shadow = this.scene.add.ellipse(0, 0, 8, 4, INK, 0.35);
-    this.flying.push({ image, shadow, throwEv, motion, start: now, touched: false, onTouch });
+    this.flying.push({ image, shadow, torch, throwEv, motion, start: now, touched: false, onTouch });
     this.frame(now);
   }
 
@@ -208,7 +236,7 @@ export class StoneLayer {
       f.image.setDepth(Math.round(ground + T / 2) + 2);
       // the shadow stays on the ground and thins as the stone rises
       const rise = Math.min(1, pose.lift / 1.2);
-      f.shadow.setPosition(px, ground + 1);
+      f.shadow.setPosition(px, ground + FLIGHT_SHADOW_DOWN);
       f.shadow.setSize((f.throwEv.size === 'large' ? 11 : 6) * (1 - 0.35 * rise), f.throwEv.size === 'large' ? 5 : 3);
       f.shadow.setAlpha(0.35 * (1 - 0.6 * rise) * pose.alpha);
       f.shadow.setDepth(Math.round(ground) + 1);

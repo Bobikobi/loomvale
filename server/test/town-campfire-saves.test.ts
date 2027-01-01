@@ -298,7 +298,7 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     expect(typeof played !== 'string' && played.state.player.fires[RING]).toEqual(phone.state.player.fires[RING]);
   });
 
-  test('fire props are read by `feed` and by fires.ts only (the flame contact, and `fireStandsOn` for the ground of a fire the player makes): a new reader of `fire === true` must come through the retired list too', () => {
+  test('feeding and lighting a torch share the replay lookup, and the ground rule reads only standing fires', () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -309,12 +309,11 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     };
     walk(new URL('../../kernel/src', import.meta.url).pathname);
     const readers = files.filter((f) => /\.fire\s*===\s*true|\bp\.fire\b|prop\.fire\b/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
-    // fires.ts: flame contact (G32) reads the map's live fire props, and a retired fire is no longer a prop, so it hurts nothing and keeps no tile
-    expect([...readers].sort()).toEqual(['fires.ts', 'step.ts']);
-    const hits = readFileSync(files.find((f) => f.endsWith('/step.ts'))!, 'utf8').split('\n').filter((l) => /\bfire === true/.test(l));
-    expect(hits).toHaveLength(1);
-    // that one is the feed, which asks the retired list; and the ground rule is the one caller of `fireStandsOn`
-    expect(hits[0]).toMatch(/\?\? \(retired &&/);
+    expect([...readers].sort()).toEqual(['fires.ts']);
+    const fires = readFileSync(files.find((f) => f.endsWith('/fires.ts'))!, 'utf8');
+    expect(fires).toMatch(/bundle\.map\.retired_fires\?\.find/);
+    const lookupCallers = files.filter((f) => /\bmapFire\((?:b|bundle), /.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
+    expect(lookupCallers.sort()).toEqual(['step.ts', 'torches.ts']);
     const callers = files.filter((f) => /\bfireStandsOn\(bundle, \w+\)/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
     expect(callers).toEqual(['own-fire.ts']);
   });
