@@ -38,29 +38,3 @@ export function tookFire(b: Bundle, s: PublicState, id: string, until: number): 
 
 /** A wolf that is out this near, in tiles: the files of a fight are asked for. */
 export const FIGHT_NEAR = 12;
-
-/** No lamp sounds again so soon after the last one, ms: a walk along the gate at night puts it out and lights it again and again. */
-export const LAMP_GAP_MS = 20_000;
-/** A game that opens in the night lights her lamp in its first frames: that is no lighting of it, ms. */
-export const LAMP_SETTLE_MS = 1_000;
-
-/** Her lamp, looked at once a frame: it sounds as it is lit and as it is put out, and not for a lamp already lit when the game opens, nor in a fall. */
-export class LampSound {
-  private was: boolean | undefined;
-  private last = -Infinity;
-  private from = 0;
-
-  reset(): void {
-    this.was = undefined;
-  }
-
-  /** Not asked while the game is paused; a fall forgets it (`reset`). */
-  turned(lit: boolean, now: number): 'lamp-light' | 'lamp-out' | undefined {
-    const { was } = this;
-    this.was = lit;
-    if (was === undefined) this.from = now;
-    if (was === undefined || was === lit || now - this.from < LAMP_SETTLE_MS || now - this.last < LAMP_GAP_MS) return undefined;
-    this.last = now;
-    return lit ? 'lamp-light' : 'lamp-out';
-  }
-}

@@ -15,6 +15,7 @@ import { fireSpot, type FireStage } from '../src/fires';
 import { newSparkPlace } from '../src/fire-sparks';
 import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { PaintedMount } from '../src/painted';
+import { LyingTorches } from '../src/scenes/lying-torches';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { DISTANCES } from '../src/audio/distance';
@@ -492,7 +493,7 @@ describe('the scene’s fire response', () => {
     }
   });
 
-  it('shows a fire burning at load at once, and raises one lit afterwards from the embers\' light, or lights the ground at once where her lantern goes out', () => {
+  it('shows a fire burning at load at once, and raises one lit afterward from the embers\' light', () => {
     const { world, fire, session } = scene();
     const embers = 0.12 / 0.45;
     expect(fire.stageRise.rising).toBe(false);
@@ -508,14 +509,6 @@ describe('the scene’s fire response', () => {
     world.riseFires(session.tick + FIRE_CATCH_MS);
     expect(fire.light!.strength).toBe(1);
     expect(world.risingFires.size).toBe(0);
-    // her lantern was lit in the last frame, and the ground is safe now: by day here, which puts it out as well
-    session.state.player.fires[hearth] = { lit: 0, until: 0 };
-    world.refreshFires(session);
-    world.riseFires(session.tick + FIRE_OUT_MS);
-    Object.assign(world, { lanternLit: true, b: { ...world.b, hazards: {}, map: { props: [], slots: [] } } });
-    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
-    world.refreshFires(session);
-    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.45, 0, 1]);
   });
 
   it('raises the camp\'s built fire when it is built, and shows one built before the load at once', () => {
@@ -673,6 +666,76 @@ describe('the scene’s fire response', () => {
     expect(fire.pv.scaleY).toBeCloseTo(dry);
     expect(fire.bendShifts[0]).toBeCloseTo(own);
     expect(world.airSources()[0].steam).toBe(0);
+
+    fire.stage = 'full';
+    fire.pv = image(32, 32, 'fx-pvfx-campfire').setScale(1.25);
+    world.effects.scale = 1;
+    world.rainNow = world.rainHeard = 1;
+    world.windAtFire = () => 1;
+    world.answerFires(2000, 600);
+    // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop bends from
+    // its logs (the bands above them move, the one on the logs never does, and nothing is turned) and grows lower and narrower in rain, whatever the hour
+    expect(fire.pv.rotation).toBe(0);
+    expect(fire.bendShifts[0]).toBeGreaterThan(0);
+    expect(fire.bendShifts.at(-1)).toBe(0);
+    expect(fire.pv.scaleY).toBeLessThan(fire.pv.scaleX);
+  });
+
+  it('answers wind and rain on the camp fire only: a torch lying beside it keeps its flame and its light', () => {
+    const { world, fire } = scene();
+    const pieces: ReturnType<typeof image>[] = [];
+    const add = (x: number, y: number, key: string) => {
+      const o = Object.assign(image(x, y, key), {
+        width: 128, height: 128, angle: 0, frame: 0 as number, setData() { return this; }, on() { return this; }, once() { return this; }, setCrop() { return this; }, destroy() {},
+        setAngle(angle: number) { this.angle = angle; return this; }, setFrame(frame: number) { this.frame = frame; return this; },
+      });
+      pieces.push(o);
+      return o;
+    };
+    const light = { on: true };
+    const state = { player: { race: 'core/human', torches: [{ id: 'torch@600', item: 'core/torch', at: [2, 1], lit: 600, until: 100_600 }] } };
+    const torches = new LyingTorches({ textures: { exists: () => true }, add: { image: add, sprite: add, ellipse: (x: number, y: number) => add(x, y, 'shadow') } } as never, 1, { add: (l: object) => Object.assign(light, l) } as never, false);
+    world.lyingTorches = torches;
+    // the frame's own order: the torches, then the fires' answers, at one drawing time so the flame's loop stands still
+    const frame = (tick: number) => { torches.frame(state as never, tick, 600, 5, () => true); world.answerFires(tick, 600); };
+    const look = () => JSON.stringify([pieces, light, torches.poolLights()]);
+    frame(600);
+    // the stick, its flame and its shadow
+    expect(pieces).toHaveLength(3);
+    const dry = look();
+    const calm = fire.flame.scaleY;
+    world.rainNow = 1;
+    world.windAtFire = () => 1;
+    for (let tick = 616; tick < 1000; tick += 16) frame(tick);
+    expect(fire.flame.scaleY).toBeLessThan(calm);
+    expect(fire.flame.rotation).toBeGreaterThan(0);
+    expect(look()).toBe(dry);
+  });
+
+  it('a torch lit at a fed fire gives the fire no flare of its own', () => {
+    const { world, fire, session } = scene();
+    session.state.player.fires[hearth] = { lit: 0, until: 2500 };
+    world.celebrate([{ e: 'fire', id: hearth, until: 2500 }]);
+    const fed = fire.fedAt;
+    expect(fed).toBe(session.tick);
+    session.tick += 5000;
+    world.celebrate([{ e: 'torch_lit', item: 'core/torch' }]);
+    expect(fire.fedAt).toBe(fed);
+  });
+
+  it('lets a painted fire that leaves the low stage stand upright again', () => {
+    const { world, fire, session } = scene();
+    app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
+    world.pool = {};
+    world.refreshFires(session);
+    world.rainNow = world.rainHeard = 1;
+    world.windAtFire = () => 1;
+    for (let tick = 600; tick < 1200; tick += 16) world.answerFires(tick, 600);
+    expect(fire.flame.rotation).toBeGreaterThan(0);
+    session.state.player.fires[hearth] = { lit: 0, until: 100000 };
+    world.refreshFires(session);
+    expect(fire.stage).not.toBe('low');
+    expect(fire.flame.rotation).toBe(0);
   });
 
   it('keeps the painted source heights relative to the ring when a kindled fire moves', () => {
@@ -953,7 +1016,7 @@ describe('the scene’s fire response', () => {
     const draw = vi.fn<(frame: { sources: AirSource[] }) => void>();
     const painted = Object.assign(Object.create(PaintedMount.prototype), {
       hold: new Set<string>(), rain: { heard: 0 }, chimneyRain: 0, windWeather: { strength: 1, direction: 0, gustiness: 0 },
-      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [] },
+      world: { cameras: { main: { worldView: {} } }, airSources: () => [], airZones: () => [], body: { moving: false } },
       chimneys: () => [{ x: 1, y: 2, ground: 3, house: 'awake' }, { x: 4, y: 5, ground: 6, house: 'sleeping' }],
       minuteNow: () => 0, windows: { smokeOf: (house: string) => house === 'awake' ? 1 : 0.5 },
       airOf: () => ({ step: draw, hide: vi.fn() }),

@@ -7,7 +7,7 @@
  * bag. A failure prints every beat so far; TENDING_VIEW=1 prints them on a pass too.
  *
  * What it leaves to the e2e: the dialogue boxes themselves (the quest is accepted and handed in by its kernel
- * action, the warning box is the `fireWarning` the HUD opens), the Build a fire prompt on screen, the flame's
+ * action, the warning box is the `fireWarning` the HUD opens), the fire placement prompts on screen, the flame's
  * sprite and size, the toasts' timing, and everything drawn.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -27,8 +27,9 @@ import {
   watchOf,
 } from '@game/kernel';
 import { s1Use } from '../src/net/s1';
-import { fireName, fireStage, fireWarning, holdsKindling, woodToFeed } from '../src/fires';
+import { fireName, fireStage, fireWarning, woodToFeed } from '../src/fires';
 import { Session } from '../src/session';
+import { firePlacementError, firstFireLog, layLog } from '../src/fire-laying';
 import { describe as eventText, questSteps, readyToHandIn } from '../src/text';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -51,7 +52,7 @@ function flowTiles(b: Bundle): void {
   const view = { restored: ['core/old-bridge'], camp: [] };
   const open = (x: number, y: number) => walk(x, y, view);
   const watched = new Set(hazardsOf(b).flatMap((h) => watchOf(b, h).map(([x, y]) => `${x},${y}`)));
-  // the ground the kernel lets a fire stand on (kernel/src/step.ts kindle): open, wild, in no slot, with no node or fire prop on it
+  // the ground the kernel lets a fire stand on (kernel/src/own-fire.ts): open, wild, in no slot, with no node or fire prop on it
   const holds = (x: number, y: number) =>
     open(x, y) &&
     !isTownTile(b, [x, y]) &&
@@ -222,22 +223,27 @@ class Tender {
     for (const id of Object.keys(s.state.player.quests)) if (id !== QUEST && s.state.player.quests[id] === 'active') s.state.player.quests[id] = 'done';
   }
 
-  /** The Build a fire button's own condition: two logs in the bag and the ground outside the town (NEXT 21b). */
-  buildShown(): boolean {
-    return holdsKindling(this.b, this.s.state) && !isTownTile(this.b, this.s.pos);
+  putHereShown(at: At = BUILD): boolean {
+    const item = firstFireLog(this.b, this.s.state, [at[0], at[1]]);
+    return item !== undefined && firePlacementError(this.b, this.s, item, at) === undefined;
   }
 
-  /** One press of Build a fire, as ui.kindle sends it. A refusal keeps the logs, as the kernel does. */
+  /** Press A for each log and once more to light. Each refusal keeps the log still in hand. */
   build(at: readonly [number, number] = BUILD): { ok: true; toast: string } | { ok: false; toast: string } {
     const s = this.s;
     const before = s.state.player.bag[LOG] ?? 0;
-    const r = s.act({ t: 'kindle', fire: [at[0], at[1]], at: s.pos });
-    if (r.ok) {
-      const toast = r.events.map((e) => eventText(this.b, s.state, e)?.text ?? '').join(' | ');
-      return { ok: true, toast };
+    const tile: At = [at[0], at[1]];
+    const first = s.act(layLog(s, LOG, tile));
+    if (!first.ok) {
+      this.check((s.state.player.bag[LOG] ?? 0) === before, 'a refused placement still took a log');
+      return { ok: false, toast: first.error };
     }
-    this.check((s.state.player.bag[LOG] ?? 0) === before, 'a refused build still took a log');
-    return { ok: false, toast: r.error };
+    const second = s.act(layLog(s, LOG, tile));
+    if (!second.ok) return { ok: false, toast: second.error };
+    const r = s.act({ t: 'light', at: s.pos });
+    if (!r.ok) return { ok: false, toast: r.error };
+    const toast = r.events.map((e) => eventText(this.b, s.state, e)?.text ?? '').join(' | ');
+    return { ok: true, toast };
   }
 
   /** One press of Feed on the player's own fire, as ui.feed sends it. */
@@ -350,11 +356,11 @@ describe("a fire anywhere outside the town, played without a browser (game/e2e/t
 
     me.check(me.tracker().includes('Keep the fire burning until dawn - light it before dusk'), 'the journal does not ask to light a fire of its own');
     me.check(!me.tracker().includes('hearth'), 'the journal still names Maru\'s hearth');
-    // the Build a fire button shows only with the two logs in the bag and outside the town
+    // the quick placement offer needs the logs and free ground
     me.place(STAND);
-    me.check(me.buildShown(), 'no Build a fire with sixteen logs out of the town');
+    me.check(me.putHereShown(), 'no Put here with sixteen logs out of the town');
     me.place(TOWN_STAND);
-    me.check(isTownTile(bundle, me.s.pos) && !me.buildShown(), 'Build a fire shows inside the town');
+    me.check(isTownTile(bundle, me.s.pos) && !me.putHereShown(TOWN_BUILD), 'Put here shows inside the town');
     me.check(me.build(TOWN_BUILD).toast === 'The town has its own fires.', 'a build offered by hand inside the town was not refused by the kernel');
 
     // the next evening, out in the wild: a build inside the bank wolf's watch is refused and keeps the logs
@@ -373,7 +379,7 @@ describe("a fire anywhere outside the town, played without a browser (game/e2e/t
     me.setHour(19);
     const built = me.build();
     me.check(built.ok, `the wild ground refused a fire: ${built.toast}`);
-    me.check(me.logs() === before - 2, `kindling took ${before - me.logs()} logs, not 2`);
+    me.check(me.logs() === before - 2, `laying took ${before - me.logs()} logs, not 2`);
     me.check(me.burns() && me.stage() === 'full', `the new fire is not full: ${me.stage()}`);
     me.check(fireName(OWN_FIRE) === 'fire', 'the fire of one\'s own is named by its kernel word');
     me.snap('flame-full');

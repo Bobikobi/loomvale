@@ -56,4 +56,31 @@ describe("the grass's lean draw", () => {
     draw();
     expect([whole, short]).toEqual([2, 3]);
   });
+
+  it('draws six corners a tuft of the real meadow, and four of everything else', () => {
+    const counts = (real: boolean): { sent: number[]; other: number } => {
+      const sent: number[] = [];
+      const renderer = { drawInstancedArrays: (...a: unknown[]): void => { sent.push(a[5] as number); }, normalTexture: {} };
+      const own = renderer.drawInstancedArrays;
+      const sub = {
+        // the engine's own path, which asks for four
+        run: (context: unknown): void => renderer.drawInstancedArrays(context, [], {}, {}, 0, 4, 1),
+        manager: { startStandAloneRender: (): void => {}, renderer },
+        programManager: { getCurrentProgramSuite: () => ({ program: { setUniform: (): void => {} }, vao: {} }) },
+      };
+      const layer = { submitterNode: sub, bufferUpdateSegments: 0, frameDataTexture: {}, frame: { source: { glTexture: {} } }, memberCount: 1 };
+      const grass = new PaintedThreads(4, { wind: () => undefined, ...(real ? { realRoot: () => 0 } : {}) } as never);
+      (grass as unknown as { lean(l: unknown, o: unknown): void }).lean(layer, {});
+      const context = { camera: {} };
+      sub.run(context);
+      sub.run(context);
+      // whatever another layer draws next goes through the renderer as it was
+      expect(renderer.drawInstancedArrays).toBe(own);
+      const before = sent.length;
+      renderer.drawInstancedArrays(context, [], {}, {}, 0, 4, 1);
+      return { sent: sent.slice(0, before), other: sent[before]! };
+    };
+    expect(counts(true)).toEqual({ sent: [6, 6], other: 4 });
+    expect(counts(false)).toEqual({ sent: [4, 4], other: 4 });
+  });
 });

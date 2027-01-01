@@ -282,6 +282,12 @@
         "x": 2,
         "y": 15,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/oak-trees#13",
+        "x": 15,
+        "y": 28,
+        "last_content": "0.1.23"
       }
     ],
     "moved_props": [
@@ -3605,8 +3611,8 @@
         "id": "core/lone-oak-12",
         "kind": "resource",
         "tag": "ruin",
-        "x": 15,
-        "y": 28,
+        "x": 24,
+        "y": 29,
         "w": 1,
         "h": 1
       },

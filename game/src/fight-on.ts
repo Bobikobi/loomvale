@@ -13,7 +13,7 @@
  */
 import {
   type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
-  fightCreature, fightPlayer, fightTick, hazardsOf, predatorAt, windowOpen,
+  fightCreature, fightPlayer, fightTick, hazardsOf, isNight, predatorAt, windowOpen,
 } from '@game/kernel';
 
 /** The account id the one local player fights under. */
@@ -76,18 +76,28 @@ export class FightOn {
     return this.world;
   }
 
-  /** The A button: a strike toward `facing`, taken on the next pulse. False when the switch is off or no wolf is in the fight. */
-  strike(facing: Tile): boolean {
-    if (!this.on || !this.last) return false;
+  /** The wolf the button can reach on the tile ahead, using the same reading for the prompt and the press. */
+  private strikeWolf(facing: Tile): { id: string; at: Tile } | undefined {
+    if (!this.on || !this.last) return undefined;
     const { pub, ms } = this.last;
+    if (!isNight(this.b, ms)) return undefined;
     const at = pub.player.at;
-    // the wolf of the fight in hand, else the nearest awake one: the button strikes only when the wolf stands on the tile ahead of her
-    // (her strike's reach is one tile); anything else is the button as ever (a door, a person, a bush)
     const wolf = this.nearest(at, ms, this.world ? Object.keys(this.world.creatures)[0] : undefined);
-    if (!wolf) return false;
+    if (!wolf) return undefined;
     const dx = wolf.at[0] - at[0], dy = wolf.at[1] - at[1];
     const line = facing[0] === 0 ? dx === 0 && Math.sign(dy) === facing[1] : dy === 0 && Math.sign(dx) === facing[0];
-    if (!line || Math.max(Math.abs(dx), Math.abs(dy)) > 1) return false;
+    return line && Math.max(Math.abs(dx), Math.abs(dy)) <= 1 ? wolf : undefined;
+  }
+
+  canStrike(facing: Tile): boolean {
+    return this.strikeWolf(facing) !== undefined;
+  }
+
+  /** The A button queues a strike for the next pulse when a wolf is within reach. */
+  strike(facing: Tile): boolean {
+    const wolf = this.strikeWolf(facing);
+    if (!wolf || !this.last) return false;
+    const { pub, ms } = this.last;
     // a wolf that has not seen her is no fight until she swings at it
     if (!this.world) this.begin(pub, wolf.id, wolf.at, ms);
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });

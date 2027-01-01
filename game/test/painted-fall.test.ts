@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, growthShape, joinShapes, joinTrees, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, growthShape, joinShapes, joinTrees, parseTrees, restampBox, rowsOverCut, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -284,4 +284,11 @@ test('a scaled mask keeps samples on its first row and column at a rounded edge'
   expect(growthShape(shape, tree, 0.35)).toEqual({
     x0: 39, y0: 39, w: 2, h: 2, alpha: new Uint8Array(4).fill(255),
   });
+});
+
+test('a falling tree ends at the cut: a piece under it stays down, and a cut under the whole picture leaves it whole', () => {
+  // 200 rows of a quarter unit from 100 down to 150: a cut at 145 leaves 180 rows over the stump
+  expect(rowsOverCut(100, 0.25, 200, 145)).toBe(180);
+  expect(rowsOverCut(100, 0.25, 200, 150)).toBeUndefined();
+  expect(rowsOverCut(100, 0.25, 200, 99)).toBe(0);
 });

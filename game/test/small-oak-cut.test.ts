@@ -54,7 +54,7 @@ function lit(X: number, Y: number): (piece: number, x0: number, y0: number, x1: 
     rest: 'standing',
     roots: true,
   }));
-  const torch = { kind: 'torch', ...heldLight(true, 'left', X / 4, Y / 4, 4, 'elf') };
+  const torch = { kind: 'torch', ...heldLight('left', X / 4, Y / 4, 4, 'elf') };
   const world = { base: [0.172, 0.195, 0.396], noon: [1, 1, 1], night: 1, clock: 0, shadowBlur: 1.8, casters };
   for (let i = 0; i < 6; i++) pool.update({ x: X / 4 - 80, y: 187, width: 160, height: 90 } as never, [torch] as never, world as never);
   const drawn = inside.casterTex.filter((t) => t?.raster).map((t) => ({ ...t!.raster!, u32: t!.u32, stride: t!.w }));

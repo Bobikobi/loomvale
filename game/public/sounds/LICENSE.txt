@@ -111,12 +111,6 @@ frog.mp3: "kc_animal_frog-lakeside-penticton-2013.wav" by kayceemixer, https://f
   "Frogs.aif" by olliehahn12, https://freesound.org/people/olliehahn12/sounds/262001/
 cricket.mp3: "CricketFallEveningNov2011.wav" by kvgarlic, https://freesound.org/people/kvgarlic/sounds/134772/
   "6_27_07 cricket 1.mp3" by alyceobvious, https://freesound.org/people/alyceobvious/sounds/112339/
-lamp-light.mp3: "zippo_light_5shots.wav" by vibe_crc, https://freesound.org/people/vibe_crc/sounds/47988/
-  "Match Strike, 4x" by Kinoton, https://freesound.org/people/Kinoton/sounds/415155/
-  "Match Box Match Strike and Lighting a Match.wav" by bbrocer, https://freesound.org/people/bbrocer/sounds/382653/
-lamp-out.mp3: "Blowing Out Candle_medium.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406642/
-  "Blowing Out Candle_shorter.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406647/
-  "Blowing Out Candle_fast speed.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406644/
 bed.mp3: "FOLYProp-BED_Man jumps into firemen's net or onto bed_CS_USC", USC Sound Effect Archive, maker unknown, https://archive.org/details/SSE_Library_FOLEY
   "R21-40a-Bed or Chair Movement", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_2
 drawer.mp3: "Drawer Open and Close" by Timmeh515, https://freesound.org/people/Timmeh515/sounds/413284/

@@ -940,7 +940,7 @@ export class PaintedPool {
     if (!map || !this.blends) return;
     this.freshCard();
     // a lamp, a window or a fire lays its pool by its own hours, the lights she holds by the night (lightDepth); a light at no depth is not in the frame at all, so it casts
-    // no shadow (herSuns reads lastLights), takes no box and moves no key: her lantern lit at 18:37, before the night is down, beside a lamp lit by its hours
+    // no shadow (herSuns reads lastLights), takes no box and moves no key: a torch before the night is down, beside a lamp lit by its hours
     if (lights.some((l) => !(lightDepth(l, world.night) > 0))) lights = lights.filter((l) => lightDepth(l, world.night) > 0);
     const on = lights.length > 0;
     // the lights the bodies, their shadows and their contacts read: all but a moment's, which is the last

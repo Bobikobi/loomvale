@@ -2,7 +2,7 @@ import { type Bundle, type Slot, findSlot } from '@game/kernel';
 
 type Rect = Pick<Slot, 'x' | 'y' | 'w' | 'h'>;
 
-/** The ways opened by the player's own work (`restore.work`), made once for a bundle: the lamp asks every frame of a night. */
+/** The ways opened by the player's own work (`restore.work`), made once for a bundle: shared by its visit checks. */
 const ways = new WeakMap<Bundle, readonly { readonly id: string; readonly slot: Slot }[]>();
 function workedWays(b: Bundle): readonly { readonly id: string; readonly slot: Slot }[] {
   let list = ways.get(b);
@@ -22,10 +22,4 @@ function workedWays(b: Bundle): readonly { readonly id: string; readonly slot: S
  */
 export function onUnfinishedWay(b: Bundle, player: { readonly restored: readonly string[] }, area: Rect): boolean {
   return workedWays(b).some(({ id, slot }) => !player.restored.includes(id) && area.x < slot.x + slot.w && slot.x < area.x + area.w && area.y < slot.y + slot.h && slot.y < area.y + area.h);
-}
-
-/** Whether a tile lies in a way opened by work, shut or open: the lamp stays lit there, though a row of it is a safe place (decisions/2026-12-28-the-lamp-stays-lit-under-the-arch.md). */
-export function onWorkedWay(b: Bundle, x: number, y: number): boolean {
-  for (const { slot } of workedWays(b)) if (x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h) return true;
-  return false;
 }

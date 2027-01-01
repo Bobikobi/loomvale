@@ -158,14 +158,14 @@ describe('the ground refuses, and the log stays', () => {
     refused(b, run(laid(b, 2)), LIGHT, NO_FIRE.chase, 500_000);
   });
 
-  test('what lies there, and the player\'s own fire though it is out', () => {
+  test('what lies there, and the player\'s burning fire', () => {
     const b = world();
     const s = begin(b);
     s.player.ground = { [groundKey(F)]: { 'core/berry': 1 } };
     refused(b, s, lay(), NO_FIRE.taken);
-    const out = begin(b);
-    out.player.own = { at: F, lit: 0, until: 1, log: 1 };
-    refused(b, out, lay(), NO_FIRE.taken);
+    const lit = begin(b);
+    lit.player.own = { at: F, lit: NOON, until: NOON + 10_000, log: 10_000 };
+    refused(b, lit, lay(), NO_FIRE.taken);
   });
 
   test('a heavy stone set down there, for a log and for the light', () => {

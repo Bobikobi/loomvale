@@ -616,7 +616,7 @@ export class Session implements GameSession {
     if (busy && busy.e === 'busy') {
       this.undo = before;
       this.deferred.push(...r.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(r.events) });
+      this.emit('busy', { verb: action.t === 'light' ? 'light' : busy.verb, ms: busy.ms, what: builtOf(r.events) });
     } else {
       this.emit('events', r.events);
       this.emit('change', undefined);

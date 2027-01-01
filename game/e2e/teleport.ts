@@ -85,3 +85,23 @@ export async function teleport(page: Evaluator, x: number, y: number, opts: { tr
   }
   throw new Error(`teleport to ${x},${y}: ${problem} (after ${tries} looks ${wait} ms apart)`);
 }
+
+/** Draw a scene with the state a torch lit at a fire leaves in the player's hand. */
+export function torchFixture(lit: boolean): string {
+  return `(() => {
+    const { session, world } = window.__game;
+    const p = session.state.player;
+    const torch = 'core/torch';
+    if (${lit}) {
+      p.bag[torch] = Math.max(1, p.bag[torch] || 0);
+      p.worn.hand = torch;
+      p.torchLit = torch;
+      world.refresh();
+    } else if (p.worn.hand === torch) {
+      delete p.worn.hand;
+      delete p.torchLit;
+    }
+    world.torchDress();
+    return 1;
+  })()`;
+}

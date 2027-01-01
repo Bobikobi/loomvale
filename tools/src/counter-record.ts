@@ -16,6 +16,7 @@
  * The clock is stepped from the scene's first frame on, so its land, hour and light come in by stepping (`until`), not by waiting for the page's own frames.
  */
 import { resolve } from 'node:path';
+import { torchFixture } from '../../game/e2e/teleport';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { T } from '../../game/src/config';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
@@ -232,7 +233,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       lap('land', await landIn(page, at, scene.name));
       await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
-      if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+      if (scene.torch) await page.eval(torchFixture(true));
       if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);

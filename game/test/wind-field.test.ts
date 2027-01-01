@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { leanOf } from '../src/rain-core';
-import { FIGURE_ART, WIND_DEPTH, WIND_STEP_X, WIND_STEP_Y, WindDrift, WindField, WindGrid, windSample, type WindWeatherAt } from '../src/wind-field';
+import { FIGURE_ART, WIND_DEPTH, WIND_STEP_X, WIND_STEP_Y, WIND_FRONTS, WindDrift, WindField, WindGrid, windSample, windTuning, type WindWeatherAt } from '../src/wind-field';
 
 describe('valley wind', () => {
   const weather = { strength: 1, direction: 0.8, gustiness: 0.5 };
@@ -161,6 +161,115 @@ it('keeps regional turns continuous through the circle and a rising storm far fr
     expect.soft(storm[i]!, `storm projection ${i}`).toBeLessThanOrEqual(envelope);
     if (i === 3 || i === 5) expect.soft(thrown[i]!, `a thrown side, projection ${i}`).toBeGreaterThan(3 * envelope);
   }
+});
+
+describe('the everyday fronts', () => {
+  const at = windSample();
+  const speed = windTuning(1, {} as Parameters<typeof windTuning>[1]).speed;
+  /** the field at `t` in a steady wind, the ground having drifted since 0 */
+  const blow = (field: WindField, t: number, strength: number, direction: number): void => {
+    const v = windTuning(strength, {} as Parameters<typeof windTuning>[1]).speed;
+    field.set(t, { strength, direction, gustiness: 0.5 }, v * t * Math.cos(direction), v * t * Math.sin(direction));
+  };
+  const STRONG = 0.5 * (WIND_FRONTS.rest + WIND_FRONTS.full);
+
+  it('pass over every place as often whichever side the wind blows from, with unlike gaps and rest between', () => {
+    const field = new WindField();
+    const met: number[] = [];
+    for (let k = 0; k < 8; k++) {
+      let n = 0, rest = 0, all = 0;
+      const gaps: number[] = [];
+      for (const [x, y] of [[700, 900], [2100, 400], [1500, 1700]] as const) {
+        let was = true, last = 0;
+        for (let t = 0; t < 300; t += 0.05) {
+          blow(field, t, 1, k * Math.PI / 4);
+          const v = field.at(x, y, at).strength;
+          if (v > STRONG && !was) { n++; if (last) gaps.push(t - last); last = t; }
+          was = v > STRONG;
+          if (v < WIND_FRONTS.rest + 0.07) rest++;
+          all++;
+        }
+      }
+      met.push(n / 15);
+      expect(rest / all).toBeGreaterThan(0.3);
+      gaps.sort((a, b) => a - b);
+      const usual = WIND_FRONTS.apart / speed;
+      expect(gaps[Math.floor(0.9 * gaps.length)]! - gaps[Math.floor(0.1 * gaps.length)]!).toBeGreaterThan(0.2 * usual);
+    }
+    expect(Math.max(...met) / Math.min(...met)).toBeLessThan(1.1);
+  });
+
+  it('stand two to four in a row over a view, each long across the wind', () => {
+    const field = new WindField();
+    blow(field, 500, 1, WIND_FRONTS.slant);
+    const bend = (x: number, y: number): number => field.at(900 + x * FIGURE_ART, 700 + y * FIGURE_ART * WIND_DEPTH, at).strength;
+    for (let y = 0; y < 14; y += 0.5) {
+      const r = Array.from({ length: 168 }, (_, i) => bend(i / 10, y) > STRONG);
+      const fronts = r.filter((v, i) => v && !r[i - 1]).length;
+      expect(fronts).toBeGreaterThanOrEqual(2);
+      expect(fronts).toBeLessThanOrEqual(4);
+    }
+    // the line of one, followed from the top of the view to its foot, is never broken
+    let x = Array.from({ length: 200 }, (_, i) => i / 20).reduce((a, b) => (bend(b, 0) > bend(a, 0) + 1e-9 ? b : a));
+    for (let y = 0; y < 14; y += 0.1) {
+      x = Array.from({ length: 21 }, (_, i) => x + (i - 10) / 20).reduce((a, b) => (bend(b, y) > bend(a, y) ? b : a));
+      expect(bend(x, y)).toBeGreaterThan(0.95 * WIND_FRONTS.full);
+    }
+  });
+
+  it('are the same in a point and in the grid at every share of the gusts, on a bearing and between two', () => {
+    const field = new WindField(), grid = new WindGrid(field), b = windSample();
+    for (const strength of [0.3, 1, 1.3, 1.6, 1.8]) for (const direction of [WIND_FRONTS.slant, WIND_FRONTS.slant + Math.PI / 8, -2]) {
+      blow(field, 73.25, strength, direction);
+      grid.build(3700, 5100, 4340, 5460);
+      for (let row = 0; row < grid.height - 1; row += 3) for (let col = 0; col < grid.width - 1; col += 3) {
+        const x = grid.left + col * WIND_STEP_X, y = grid.top + row * WIND_STEP_Y;
+        grid.at(x, y, b);
+        field.at(x, y, at);
+        expect(b.x).toBeCloseTo(at.x, 5);
+        expect(b.y).toBeCloseTo(at.y, 5);
+      }
+    }
+  });
+
+  it('give way to the gusts without a jump as the wind rises, and are gone in a gale', () => {
+    const run = (strengthAt: (t: number) => number): number => {
+      const field = new WindField(), travel = new WindDrift(), w = { strength: 0, direction: 0, gustiness: 0 };
+      const source: WindWeatherAt = (t, out) => { Object.assign(out, { strength: strengthAt(t), direction: 0.24, gustiness: 0.5 }); };
+      const past: number[] = [];
+      let most = 0;
+      for (let k = 0; k <= 40 * 60; k++) {
+        const t = 200 + k / 60;
+        source(t, w);
+        travel.at(t, w, source);
+        field.set(t, w, travel.x, travel.y, source);
+        for (let i = 0; i < 24; i++) {
+          const v = field.at(1000 + i * 53, 800 + (i % 7) * 31, at).strength;
+          if (k) most = Math.max(most, Math.abs(v - past[i]!));
+          past[i] = v;
+        }
+      }
+      return most;
+    };
+    // over forty seconds from an everyday wind to a gale no frame moves a place more than a steady gale's own frames do
+    expect(run((t) => 1 + 0.8 * Math.max(0, Math.min(1, (t - 200) / 40)))).toBeLessThanOrEqual(1.1 * run(() => 1.8));
+    // and a gale has nothing of the fronts: its gusts alone are what the field gives
+    const gale = windTuning(1.8, {} as Parameters<typeof windTuning>[1]).lean;
+    expect(gale).toBeGreaterThan(WIND_FRONTS.gale[1]);
+  });
+
+  it('turn with the weather without a jump', () => {
+    const field = new WindField();
+    let was: number | undefined;
+    // the wind goes right round in four minutes, over ground far from the land's corner
+    for (let i = 0; i <= 240 * 60; i++) {
+      const t = i / 60;
+      field.set(t, { strength: 1, direction: t * Math.PI / 120, gustiness: 0.5 }, 0, 0);
+      const v = field.at(70_123, 123_223, at).strength;
+      if (was !== undefined) expect(Math.abs(v - was)).toBeLessThan(0.02);
+      was = v;
+    }
+  });
 });
 
 it('opens an old save by counting a day of weather at most', () => {

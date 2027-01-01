@@ -19,7 +19,7 @@
  * run (`SceneFault`), never a silent recording of another scene under this one's name.
  */
 import type { Page } from '../../game/e2e/cdp';
-import { teleport } from '../../game/e2e/teleport';
+import { teleport, torchFixture } from '../../game/e2e/teleport';
 import { FUTURE_READY, futureLoadSetup } from './future-load';
 
 export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
@@ -67,8 +67,8 @@ export interface Scene {
   max_blocked: number;
   /** a fire of her own burns beside her before the leg: the kernel's own kindle with the camp's inputs in the bag (the fire's answers, its flame and smoke, are what the scene measures) */
   fire?: boolean;
-  /** whether her light is lit before the leg (a night scene): the dev door `lightLantern`, as the depth-light lane's rig lights it */
-  lantern: boolean;
+  /** Whether this scene starts with a lit torch. */
+  torch: boolean;
   /** what must hold in the page before the leg, each named for the refusal */
   expects: readonly Expect[];
   /** a measuring scene that stands a crowd on the place before the leg (tools/src/future-load.ts), run by `settleScene` before the expects are read: never part of the live game */
@@ -106,7 +106,7 @@ export function startsAround(radius = 4): [number, number][] {
 
 /** The hour is night: the world's own darkness over 0.15, the level the night's flames and pool wake at. */
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
-/** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
+/** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours. */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
 /** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
 const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1014` }];
@@ -114,8 +114,8 @@ const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has pas
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
 const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
-/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,17 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
-export const FIRE_STAND: readonly [number, number] = [11, 18];
+/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,17 5 x 4: the kernel kindles only outside every slot): the tile west of the slot (a walk sent to 11,18 ends here). */
+export const FIRE_STAND: readonly [number, number] = [11, 17];
 /** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
 export const KINDLE_BESIDE_HER = `(() => {
   const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
@@ -128,10 +128,10 @@ export const KINDLE_BESIDE_HER = `(() => {
   }
   return 'she stands on ' + px + ',' + py + '; ' + refused.join(' | ');
 })()`;
-/** Her own light is lit: she stands out in the night, where the lantern burns (the town and the camps are safe and keep it out). */
-const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
-/** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
-const TORCH: Expect[] = [{ what: 'the torch in her hand (the page did not take held=torch)', js: `new URLSearchParams(location.search).get('held') === 'torch'` }];
+const TORCH: Expect[] = [
+  { what: 'the lit torch in her hand', js: 'window.__game.world.torchLit' },
+  { what: 'the torch’s pool', js: "window.__game.world.pool?.lastLights.some((l) => l.held && l.kind === 'torch')" },
+];
 /** It rains: the world's rain has eased in over 0.5 (a build with no painted rain holds the same number: only the streaks are the change's). */
 // the field is private in world.ts and read here at run time like the other expects read the page's own state: a rename makes every town-rain run fail with this refusal
 const RAINING: Expect[] = [{ what: 'the rain (the world is dry: the sky did not take)', js: `window.__game.world.rainNow > 0.5` }];
@@ -149,7 +149,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: SQUARE_STARTS,
     max_blocked: 0.2,
-    lantern: false,
+    torch: false,
     expects: [],
   },
   'town-night': {
@@ -162,7 +162,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: SQUARE_STARTS,
     max_blocked: 0.2,
-    lantern: false,
+    torch: false,
     expects: [...NIGHT, ...LAMPS],
   },
   'town-dusk': {
@@ -176,21 +176,21 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 45_000,
     starts: SQUARE_STARTS,
     max_blocked: 0.2,
-    lantern: false,
+    torch: false,
     expects: [...BEFORE_LAMPS, ...LAMPS],
   },
   'woods-torch-night': {
     name: 'woods-torch-night',
     about: 'the woods at night with her torch among the trunks: the held light\'s pool and every trunk\'s shadow',
     minute: 1350,
-    query: `${SKY_QUERY}&held=torch`,
+    query: SKY_QUERY,
     place: { kind: 'tile', tx: 14, ty: 15 },
     route: 'band',
     leg_ms: 20_000,
     starts: startsAround(),
     max_blocked: 0.35,
-    lantern: true,
-    expects: [...NIGHT, ...HER_LIGHT, ...TORCH],
+    torch: true,
+    expects: [...NIGHT, ...TORCH],
   },
   'camp-night': {
     name: 'camp-night',
@@ -202,7 +202,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: startsAround(),
     max_blocked: 0.35,
-    lantern: false,
+    torch: false,
     expects: NIGHT,
   },
   'camp-fire-night': {
@@ -215,7 +215,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: startsAround(),
     max_blocked: 0.35,
-    lantern: false,
+    torch: false,
     fire: true,
     expects: [...NIGHT, ...OWN_FIRE_BURNS],
   },
@@ -229,7 +229,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: startsAround(),
     max_blocked: 0.35,
-    lantern: false,
+    torch: false,
     expects: WIND,
   },
   'cross-valley': {
@@ -242,7 +242,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 60_000,
     starts: [[0, 0]],
     max_blocked: 1,
-    lantern: false,
+    torch: false,
     expects: [],
   },
   'town-rain': {
@@ -255,7 +255,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: SQUARE_STARTS,
     max_blocked: 0.2,
-    lantern: false,
+    torch: false,
     expects: RAINING,
   },
   'future-load': {
@@ -268,7 +268,7 @@ export const SCENES: Record<SceneName, Scene> = {
     leg_ms: 20_000,
     starts: SQUARE_STARTS,
     max_blocked: 0.2,
-    lantern: false,
+    torch: false,
     crowd: true,
     expects: [...RAINING, { what: 'the crowd (50 people, their outfit layers, 20 creatures and the fires did not all stand: see __futureLoad.missing)', js: FUTURE_READY }],
   },
@@ -317,7 +317,7 @@ export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise
  * take is a `SceneFault` naming what did not. The calls are in this order and no other, so a test with a page that records them sees it.
  */
 export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000, put: (x: number, y: number) => Promise<unknown> = (x, y) => teleport(page, x, y)): Promise<void> {
-  if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+  if (scene.torch) await page.eval(torchFixture(true));
   if (scene.fire) {
     let lit = await page.eval<true | string>(KINDLE_BESIDE_HER);
     if (lit !== true) {

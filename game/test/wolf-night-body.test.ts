@@ -18,7 +18,7 @@ vi.mock('phaser', () => {
 });
 
 const WOLF = 'core/base-kit:creatures/wolf_bite_left';
-const LANTERN: PoolLight = { x: 200, y: 200, kind: 'lantern', seed: 1, share: 1 };
+const TORCH: PoolLight = { x: 200, y: 200, kind: 'torch', seed: 1, share: 1 };
 
 let b: Bundle;
 let sheets: string[];
@@ -50,7 +50,7 @@ function scene(at: { x: number; y: number }, chase: string | null, lift = 0) {
     session: { state: { player: { chase: chase === null ? null : { hazard: chase } } } }, cameras: { main: { worldView: { x: 100, y: 100, right: 340, bottom: 300 } } },
     normals: { of: (key: string) => (waits.has(key) ? undefined : { rows: 1 }), here: (key: string) => !waits.has(key), also: (keys: string[]) => { asked.push([...keys]); for (const k of keys) waits.add(k); } },
   }) as unknown as { normals: NormalMaps; askWolves(n: NormalMaps): void; poolCasters(lights: readonly PoolLight[]): PoolCaster[] };
-  return { ask: () => world.askWolves(world.normals), casters: (l: PoolLight = LANTERN) => world.poolCasters([l]), waits, asked, wolf, spr };
+  return { ask: () => world.askWolves(world.normals), casters: (l: PoolLight = TORCH) => world.poolCasters([l]), waits, asked, wolf, spr };
 }
 
 test('every sheet of the wolf is asked for once, when it first comes into view or begins to hunt', () => {
@@ -78,7 +78,7 @@ test('it is a body of the pool once all its maps are here, hunting or not, and o
     s.waits.clear();
     expect(s.casters()).toHaveLength(1);
     expect(s.casters()[0]).toMatchObject({ her: false, view: { footY: 200, sole: 0 } });
-    expect(s.casters({ ...LANTERN, x: 2000 })).toEqual([]);
+    expect(s.casters({ ...TORCH, x: 2000 })).toEqual([]);
     s.spr.visible = false;
     expect(s.casters()).toEqual([]);
   }

@@ -300,6 +300,10 @@
                   {
                     "const": "rod",
                     "type": "string"
+                  },
+                  {
+                    "const": "torch",
+                    "type": "string"
                   }
                 ]
               },
@@ -1077,6 +1081,10 @@
             },
             {
               "const": "rod",
+              "type": "string"
+            },
+            {
+              "const": "torch",
               "type": "string"
             }
           ]

@@ -77,6 +77,7 @@ export const HALF: Variant = { id: 'half-canvas', scale: 0.5, note: 'the canvas 
 /** The scenes of the split, camp-night first (the night is the worst case), with the levers that mean something there. */
 export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
   'camp-night': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'nocover'].map(lever), HALF],
+  'woods-torch-night': [BASE, ...['nofootrow', 'nopools', 'noground', 'nowalls', 'grade', 'shadow', 'nocover', 'nofog', 'air'].map(lever), HALF],
   'meadow-wind': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'grass'].map(lever), HALF],
   'town-noon': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'cloud', 'nocover'].map(lever), HALF],
 };

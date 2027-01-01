@@ -1,6 +1,7 @@
 export * from './adapt';
 export * from './bonus';
 export * from './bundle';
+export * from './burnt-places';
 export * from './canon';
 export * from './danger';
 export * from './day';
@@ -15,6 +16,7 @@ export * from './refill';
 export * from './jump';
 export * from './stones';
 export * from './resource-growth';
+export * from './torches';
 export * from './load';
 export * from './num';
 export * from './own-fire';

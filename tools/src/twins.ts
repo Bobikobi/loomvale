@@ -29,6 +29,8 @@ import { mirroredAt, TUFTS } from '../../game/src/plantlook';
 import { SMALL_M, sizeOf } from './kit/object-sizes';
 import { INKLESS } from './kit/scale';
 import type { Issue } from './load';
+import { OAK_CUT, oakDrawingAt } from '../../game/src/painted-cuts-core';
+import { paintedOaks } from './painted-oaks';
 
 /** The screen in tiles at the game's zoom: 1920 x 1080 at 64 art px a tile and three screen px an art px. */
 export const FRAME_TILES = { w: 1920 / (64 * 3), h: 1080 / (64 * 3) } as const;
@@ -46,6 +48,8 @@ export interface Placed {
   ref: string;
   /** the picture it wears there; `ref` when absent */
   drawing?: string;
+  flip?: boolean;
+  source?: true;
   x: number;
   y: number;
   /** the content file that places it; the map's own when absent */
@@ -77,17 +81,28 @@ export function isLandmark(ref: string): boolean {
 }
 
 /** The landmarks the map and its nodes place; `painted` holds the ids of the props the land's own picture paints, which the game does not draw. */
-export function placedLandmarks(b: Bundle, painted: ReadonlySet<string> = new Set(), origin: Readonly<Record<string, string>> = {}): Placed[] {
+export function placedLandmarks(b: Bundle, painted: ReadonlySet<string> = new Set(), origin: Readonly<Record<string, string>> = {}, oaks?: ReturnType<typeof paintedOaks>): Placed[] {
   const out: Placed[] = [];
   const [ox, oy] = gridOrigin(b.map);
+  const oak = `core/base-kit:${OAK_CUT}`;
+  for (const p of oaks?.data.pieces ?? []) {
+    if (p.kind !== OAK_CUT) continue;
+    for (const s of oaks!.sources(p)) out.push({ ref: oak, drawing: p.id, x: s.x - ox, y: s.y - oy, flip: false, source: true });
+  }
   const add = (ref: string | undefined, x: number, y: number, file?: string): void => {
     if (ref === undefined) return;
     const first = familyOf(b, ref);
+    const cut = oaks && first === oak ? oakDrawingAt(oaks.drawings, x, y) : undefined;
+    if (oaks && cut) {
+      out.push({ ref: oak, drawing: oaks.data.pieces[cut.cut]!.id, x: x - ox, y: y - oy, flip: cut.flip, file });
+      return;
+    }
     if (isLandmark(first)) out.push({ ref: first, drawing: ref, x: x - ox, y: y - oy, file });
   };
   for (const p of b.map.props) {
     if (p.hazard?.kind === 'predator' || (p.id !== undefined && painted.has(p.id))) continue;
-    add(p.sprite, p.x, p.y);
+    if (oaks && p.sprite && familyOf(b, p.sprite) === oak) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
+    else add(p.sprite, p.x, p.y);
   }
   for (const [id, i] of Object.entries(b.instances)) {
     // the painting draws its own trees, each its own picture: the kit's oak is not seen there
@@ -104,11 +119,12 @@ export function twinsOf(things: readonly Placed[]): Twin[] {
   for (const [i, p] of sorted.entries()) {
     for (const q of sorted.slice(i + 1)) {
       if (p.ref !== q.ref) break;
+      if (p.source && q.source) continue;
       if ((p.drawing ?? p.ref) !== (q.drawing ?? q.ref)) continue;
       const name = nameOf(p.ref);
       const [dx, dy] = [Math.abs(p.x - q.x), Math.abs(p.y - q.y)];
       const tiles = Math.hypot(dx, dy);
-      if (tiles > TWIN_DIAGONAL || mirroredAt(name, p.x, p.y) !== mirroredAt(name, q.x, q.y)) continue;
+      if (tiles > TWIN_DIAGONAL || (p.flip ?? mirroredAt(name, p.x, p.y)) !== (q.flip ?? mirroredAt(name, q.x, q.y))) continue;
       out.push({
         key: `${p.ref} ${p.x},${p.y} | ${q.x},${q.y}`,
         ref: p.ref,
@@ -166,7 +182,7 @@ export function paintedProps(repo: string): Set<string> {
 
 /** The check's own entry, over the repo's list and the painted land's file. */
 export function twinIssues(b: Bundle, origin: Readonly<Record<string, string>>, repo: string): Issue[] {
-  return checkTwins(placedLandmarks(b, paintedProps(repo), origin), readWaiting(repo), origin[b.map.id], gridOrigin(b.map));
+  return checkTwins(placedLandmarks(b, paintedProps(repo), origin, paintedOaks(b, repo)), readWaiting(repo), origin[b.map.id], gridOrigin(b.map));
 }
 
 /** One info line for `pnpm check`: how many pairs still wait, and on what. */

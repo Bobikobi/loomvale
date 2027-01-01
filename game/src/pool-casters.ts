@@ -14,9 +14,9 @@ import { HER_SHADOW, SHARE_STEPS, fadeAlong } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import type { LightRows, RowReach } from './painted-stand';
-import { type SheetColours, coloursOf } from './sheet-colours';
+import type { SheetColours } from './sheet-colours';
 
-export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
+export { type SheetColours, coloursNear, coloursOf, coloursSteps } from './sheet-colours';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -36,25 +36,6 @@ export interface SheetMaps {
   full?: boolean;
   /** the ground row each pixel stands over (`aw` x `ah`, rows from the body's one foot row: painted-stand.ts lightRows), for a piece whose parts stand on rows of their own; absent, the whole body stands on its foot */
   rows?: LightRows;
-}
-
-/** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
-let near: Uint8Array | undefined;
-
-/**
- * The colours of a picture that is painted, not drawn in a palette (a painted land's piece may show more colours than SheetColours holds): its own when they fit
- * (`coloursOf`), else each pixel's colour at five bits a channel, at most 4 levels off its own, which the knee reads as well.
- */
-export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
-  const own = coloursOf(rgba, n);
-  if (own) return own;
-  if (!near) {
-    near = new Uint8Array(32768 * 3);
-    for (let k = 0; k < 32768; k++) near.set([((k >> 10) << 3) | 4, (((k >> 5) & 31) << 3) | 4, ((k & 31) << 3) | 4], k * 3);
-  }
-  const idx = new Uint16Array(n);
-  for (let i = 0; i < n; i++) idx[i] = ((rgba[i * 4]! >> 3) << 10) | ((rgba[i * 4 + 1]! >> 3) << 5) | (rgba[i * 4 + 2]! >> 3);
-  return { idx, pal: near };
 }
 
 /**
@@ -189,7 +170,7 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
-  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
+  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the ground light height when left out */
   hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
   high?: number;
@@ -603,9 +584,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
-    // a held light's pool lies on the ground under it (heldPoolAt): the lantern stands `heldAhead` in front of it, the torch over it (light.ts heldLight)
-    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? T.heldAhead) : Lt.y;
-    const gh = Lt.held ? (Lt.hand?.high ?? T.heldHigh) : (Lt.high ?? T.groundHigh);
+    // a held light's pool lies on the ground under it (heldPoolAt): the torch stands over it (light.ts heldLight)
+    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? 0) : Lt.y;
+    const gh = Lt.held ? (Lt.hand?.high ?? T.groundHigh) : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;
