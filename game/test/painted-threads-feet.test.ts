@@ -34,7 +34,7 @@ function meadow(own: Thread[], field: readonly (readonly [number, number, number
   const i = Math.floor(FEET.ax / CHUNK.w);
   const j = Math.floor(FEET.ay / CHUNK.h);
   const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Map(), front: [], low: '', under: new Map(), gone: new Set() };
-  const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, { slots: [chunk], edges: new Map(), covers: new Map(), statics: [] as unknown[], lies: [], art: ART, x: CORNER, y: CORNER, cost: { frame: 0 } }) as unknown as {
+  const grass = Object.assign(new PaintedThreads(ART, {} as never), { slots: [chunk], x: CORNER, y: CORNER }) as unknown as {
     statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET, capH?: number): { x0: number; tips: Float32Array } | undefined;
   };
   return {
@@ -99,8 +99,8 @@ describe('the tool in her hand', () => {
     let written = 0;
     /** the layer over her feet, as overFeet leaves it */
     const feet = sheet(0, HER + 0.001);
-    const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, {
-      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER, art: ART,
+    const grass = Object.assign(new PaintedThreads(ART, {} as never), {
+      slots: [{ front }], skirt: [], pieces: [], dirty: true, used: 0, heldFor: 0, sheet, write: () => { written++; }, discard: () => undefined, front: feet, world: {}, x: CORNER, y: CORNER,
     }) as unknown as { layers(f: unknown): void; cuts(f: unknown): void };
     const step = (held: boolean, n = 1, ax = FEET.ax, depth = HER): void => {
       const f = { time: 0, figure: { ...FEET, ax, h: 40, depth }, movers: [], ...(held ? { tool: AXE } : {}) };
@@ -119,6 +119,16 @@ describe('the tool in her hand', () => {
     }
     return false;
   };
+
+  it('leaves no member to a thread that comes into no layer, so a new light on it is written over no other', () => {
+    const m = made();
+    m.step(false);
+    const shut = m.front[2]! as unknown as { lb: number; ub: number; sheet?: unknown; at?: number };
+    expect(shut.sheet).toBeDefined();
+    shut.ub = shut.lb;
+    m.step(true, 6);
+    expect(shut.sheet).toBeUndefined();
+  });
 
   it('has no layer over it whose threads only stand before a thing behind her, and every other thread stays inside its own window', () => {
     const m = made();
@@ -305,5 +315,80 @@ describe('a new light on the grass', () => {
     expect(run(22_000, 23_500)).toBe(1);
     host.wetness = 2;
     expect(run(23_500, 33_000)).toBe(2);
+  });
+});
+
+describe('the grass behind a walker, by the clock the game steps it with', () => {
+  /** the bends sent to the shader, strongest first: [art px across, how much] */
+  const walk = (stop: number, until: number): { at: number; bends: [number, number][] }[] => {
+    const grass = Object.assign(new PaintedThreads(ART, { wind: () => undefined } as never), { x: CORNER, y: CORNER }) as unknown as { uniforms(f: unknown, now: number): void; bend: Float32Array };
+    const out: { at: number; bends: [number, number][] }[] = [];
+    // the engine's clock counts ms, 60 pictures a second; she goes 3 art px a picture and stops
+    for (let k = 0; (k * 1000) / 60 <= until; k++) {
+      const now = 5000 + (k * 1000) / 60;
+      grass.uniforms({ time: now, figure: { ax: 100 + 3 * Math.min(k, stop), ay: 50, hw: 9, h: 50, depth: 0 }, bodies: [], movers: [], logs: [], flowers: [] }, now);
+      const bends: [number, number][] = [];
+      for (let n = 0; n < grass.bend.length; n += 4) if (grass.bend[n + 2]! > 0) bends.push([(grass.bend[n]! - CORNER) * ART, grass.bend[n + 2]!]);
+      out.push({ at: k, bends });
+    }
+    return out;
+  };
+
+  it('stays bent a moment where she was, comes up softly and is up again by itself', () => {
+    const seen = walk(60, 2500);
+    const last = 100 + 3 * 60;
+    // a tenth of a second after she stopped the grass a stride back is still down
+    const soon = seen[66]!.bends.filter(([x]) => x < last - 20);
+    expect(Math.max(0, ...soon.map(([, k]) => k))).toBeGreaterThan(0.2);
+    // and never more bends than the shader reads
+    expect(Math.max(...seen.map((s) => s.bends.length))).toBeLessThan(12);
+    // no place comes up by more than a tenth of its bend from one picture to the next, the last of it included
+    for (let k = 61; k < seen.length; k++) {
+      for (const [x, was] of seen[k - 1]!.bends) {
+        const now = seen[k]!.bends.find(([at]) => at === x)?.[1] ?? 0;
+        expect(was - now, `picture ${k}, ${x}`).toBeLessThan(0.1);
+      }
+    }
+    // half a second after the stop only the grass at her feet is bent
+    expect(seen[60 + 30]!.bends).toEqual([[last, 1]]);
+  });
+
+  it('in the real meadow each foot treads by itself, a lifted one not at all, and their trails share the room', () => {
+    const [w, h] = [20, 24];
+    /** two feet, the left one `up` rows higher */
+    const cell = (up: number): { w: number; h: number; d: Uint8Array } => {
+      const d = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x >= 3 && x < 7 && y < h - up) || (x >= 12 && x < 16)) d[y * w + x] = 1;
+      return { w, h, d };
+    };
+    let shown = cell(0);
+    const player = { x: 50, y: 50, frame: {}, flipX: false, originX: 0.5, displayWidth: w / ART, scaleX: 1 / ART, scaleY: 1 / ART };
+    const host = { wind: () => undefined, realRoot: () => 0, maskSoon: () => shown };
+    const grass = Object.assign(new PaintedThreads(ART, host as never), { x: 0, y: 0, world: { player } }) as unknown as { uniforms(f: unknown, now: number): void; bend: Float32Array };
+    const ask = (now: number, bodies: object[] = []): number[][] => {
+      grass.uniforms({ time: now, figure: { ax: player.x * ART, ay: player.y * ART, hw: 9, h: 50, depth: 0 }, bodies, movers: [], logs: [], flowers: [] }, now);
+      const out: number[][] = [];
+      for (let n = 0; n < grass.bend.length; n += 4) if (grass.bend[n + 2]! > 0) out.push([(grass.bend[n]! - player.x) * ART, (grass.bend[n + 1]! - player.y) * ART, grass.bend[n + 2]!, grass.bend[n + 3]!]);
+      return out;
+    };
+    expect(ask(5000)).toEqual([[-5, 0, 1, 1], [4, 0, 1, 1]]);
+    // the left foot goes up: when it has eased there the grass under it is let go
+    shown = cell(10);
+    let last: number[][] = [];
+    for (let now = 5016; now < 7000; now += 16) last = ask(now);
+    expect(last.filter(([, , k]) => k! > 0.01)).toEqual([[4, 0, 1, 1]]);
+    // she walks with both down among three creatures: neither foot's trail is left out for the other's
+    shown = cell(0);
+    const bodies = [1, 2, 3].map((k) => ({ ax: 900 + k, ay: 0, hw: 9, h: 20, depth: 0 }));
+    for (let now = 7000; now < 9000; now += 16) {
+      player.x += 0.75;
+      last = ask(now, bodies);
+    }
+    const trail = last.filter(([, , k, foot]) => foot && k! < 1);
+    const left = trail.filter((_, i) => i % 2 === 0);
+    expect(last.length).toBeLessThanOrEqual(12);
+    expect(trail.length).toBeGreaterThanOrEqual(4);
+    // a pair is the same step of the two feet, nine art px apart
+    for (const [i, t] of left.entries()) if (trail[2 * i + 1]) expect(trail[2 * i + 1]![0]! - t[0]!).toBeCloseTo(9, 0);
   });
 });

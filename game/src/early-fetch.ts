@@ -6,7 +6,7 @@
 
 export interface EarlyPort<B, I> {
   fetch(url: string): Promise<B>;
-  decode(blob: B): Promise<I>;
+  decode(blob: B, key: string): Promise<I>;
 }
 
 /** how many pictures are fetched at once: a phone keeps six connections to one host on HTTP/1.1, and the kit's many small files take the rest */
@@ -62,7 +62,7 @@ export class EarlyImages<B, I> {
       this.running++;
       this.port
         .fetch(job.url)
-        .then((b) => this.port.decode(b))
+        .then((b) => this.port.decode(b, job.key))
         .then(job.resolve, (e: unknown) => {
           this.failed.set(job.key, job.url);
           job.reject(e);
@@ -76,13 +76,13 @@ export class EarlyImages<B, I> {
 }
 
 /** The browser's port: a fetch at high priority, decoded off the main thread by the image element. */
-export const BROWSER_EARLY: EarlyPort<Blob, HTMLImageElement> = {
-  async fetch(url) {
+export const BROWSER_EARLY = {
+  async fetch(url: string) {
     const res = await fetch(url, { priority: 'high' } as RequestInit);
     if (!res.ok) throw new Error(`early fetch: ${url} answered ${res.status}`);
     return res.blob();
   },
-  async decode(blob) {
+  async decode(blob: Blob) {
     const img = new Image();
     const src = URL.createObjectURL(blob);
     img.src = src;
