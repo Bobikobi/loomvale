@@ -138,7 +138,7 @@ test('the periodic refresh visits the twelve regrowing painted trees and no full
   const session = { state, tick: 600 };
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, held: new Set(), growthHeight: () => 8,
-    add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), paintedRegrowing: new Set(), nodeAt: new Map(), digs: new Map(),
+    add: { sprite: add }, ready, nodes: new Map(), paintedNodes: new Map(), paintedRegrowing: new Set(), nodeAt: new Map(), digs: new Map(), kitOakFeet: new Map(),
   }) as unknown as { buildNodes(): void; refreshNodes(): void; paintedNodes: Map<string, unknown>; nodes: Map<string, unknown> };
   const saved = app.painted;
   app.painted = { treeFoot, treeHeight: () => 24, growTree, oakStage: () => undefined, mistNode: () => {} } as unknown as typeof app.painted;

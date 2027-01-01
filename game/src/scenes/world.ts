@@ -8223,7 +8223,7 @@ export class WorldScene extends Phaser.Scene {
     this.endWork(w);
     // with an account the server has made the step already: what went is gone from the picture too
     if (!s.cancelWork() && w.place) this.refresh();
-    if (this.paintedNodes.has(w.node)) {
+    if (this.paintedNodes?.has(w.node)) {
       this.paintedRegrowing.add(w.node);
       this.refreshPaintedTrees(s);
     }
