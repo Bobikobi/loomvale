@@ -39,7 +39,7 @@
  * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
 import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
-import { isBurntPlaces } from './patch';
+import { isBurntPlaces, isSavedLogLies } from './patch';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -271,6 +271,9 @@ function checkpointOf(action: Record<string, unknown>, seed: Seed, tick: number,
   if (held.tick !== tick) return 'the adapt row holds a state of another tick than its own';
   if (held.player.name !== '') return 'the adapt row holds a name, which only the log\'s own first action may carry';
   if (!isBurntPlaces(held.player.burnt, tick)) return 'the adapt row holds invalid burnt places';
+  const { pile, own } = held.player;
+  if (isRecord(pile) && !isSavedLogLies(pile.lie, Array.isArray(pile.logs) ? pile.logs.length : 0)) return 'the adapt row holds invalid laid logs';
+  if (isRecord(own) && !isSavedLogLies(own.lie, 2)) return 'the adapt row holds invalid fire logs';
   return { ...(held as unknown as State), seed, player: { ...(held.player as unknown as State['player']), name: nameFromLog(before) } };
 }
 

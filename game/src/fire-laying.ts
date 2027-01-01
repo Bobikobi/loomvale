@@ -1,15 +1,16 @@
 import {
-  type Action, type Bundle, type NoFire, type PublicState, type Tile,
-  KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
+  type Action, type Bundle, type LogLie, type NoFire, type PublicState, type Tile,
+  KINDLE_FROM, LOG_LIE_APART, LOG_LIE_OUTSIDE, NO_FIRE, logLieError, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
 } from '@game/kernel';
-import { spare } from './fires';
+import { LOG_FOOT, spare } from './fires';
+import { T } from './config';
 import type { GameSession } from './session-surface';
 
 type LayLog = Extract<Action, { t: 'lay' }>;
 export type FireAction = Extract<Action, { t: 'lay' | 'unlay' | 'light' }>;
 
-export function layLog(s: Pick<GameSession, 'pos'>, item: string, tile: Tile): LayLog {
-  return { t: 'lay', item, tile, at: s.pos };
+export function layLog(s: Pick<GameSession, 'pos'>, item: string, tile: Tile, lie?: LogLie): LayLog {
+  return { t: 'lay', item, tile, at: s.pos, ...(lie && { lie }) };
 }
 
 const refusalWords: Record<NoFire, string> = {
@@ -28,6 +29,8 @@ const RESERVED_LOG = 'These logs are for the campfire.';
 export function firePlacementWord(error: string): string {
   for (const key of Object.keys(refusalWords) as NoFire[]) if (NO_FIRE[key] === error) return refusalWords[key];
   if (error === 'That is too far away.' || error.startsWith(PILE_ELSEWHERE)) return PILE_ELSEWHERE;
+  if (error === LOG_LIE_OUTSIDE) return 'On the tile';
+  if (error === LOG_LIE_APART) return 'Touch the log';
   return 'Not now';
 }
 
@@ -41,12 +44,39 @@ export function firePlacementTile(state: PublicState, tile: Tile): Tile {
   return at && nearPile(at, tile) ? [at[0], at[1]] : tile;
 }
 
+/** The pointer and the drawing share the ground's foot row. */
+export function firePointerTile(point: readonly [number, number]): Tile {
+  return [Math.floor(point[0] / T), Math.floor(point[1] / T - LOG_FOOT)];
+}
+
+export function fireLogAim(
+  state: PublicState, at: Tile, faced: Tile, body: readonly [number, number],
+  direction: readonly [number, number], turns: number, pointer?: readonly [number, number],
+): { tile: Tile; lie: LogLie } {
+  const pointerTile = pointer && firePointerTile(pointer);
+  const mouse = pointerTile && nearPile(pointerTile, at);
+  let x = mouse ? pointer![0] / T : body[0] / T + direction[0] * 0.8;
+  let y = mouse ? pointer![1] / T - LOG_FOOT : body[1] / T + direction[1] * 0.8;
+  let tile: Tile = [Math.floor(x), Math.floor(y)];
+  if (!mouse && tile[0] === at[0] && tile[1] === at[1]) {
+    tile = faced;
+    x = Math.max(tile[0], Math.min(tile[0] + 15 / 16, x));
+    y = Math.max(tile[1], Math.min(tile[1] + 15 / 16, y));
+  }
+  const on = firePlacementTile(state, tile);
+  const offset = (point: number, tile: number, on: number) => Math.min(7, Math.round((point - tile) * 16 - 8)) + (tile - on) * 16;
+  const turn = (Math.round(Math.atan2(direction[1], direction[0]) * 8 / Math.PI) + 12 + turns) % 8;
+  // Round inward at the positive edge of the tile.
+  const lie = { x: offset(x, tile[0], on[0]), y: offset(y, tile[1], on[1]), turn };
+  return { tile, lie };
+}
+
 export function fireLogsAvailable(b: Bundle, state: PublicState, tile: Tile, item: string): number {
   return isFireRing(b, tile) ? state.player.bag[item] ?? 0 : spare(b, state, item);
 }
 
-export function firePlacementError(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile): string | undefined {
-  const error = s.check(layLog(s, item, tile));
+export function firePlacementError(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile, lie?: LogLie): string | undefined {
+  const error = s.check(layLog(s, item, tile, lie));
   if (error) return error;
   // An account session can still preview the ground from the public state while its acts go to the server.
   const at = s.state.player.pile?.at;
@@ -54,12 +84,14 @@ export function firePlacementError(b: Bundle, s: Pick<GameSession, 'check' | 'st
   const on = firePlacementTile(s.state, tile);
   const why = noPileAt(b, s.state, on, s.pos);
   if (why) return NO_FIRE[why];
+  const shape = logLieError(at ? s.state.player.pile : undefined, lie, isFireRing(b, on));
+  if (shape) return shape;
   if (!s.state.player.bag[item]) return 'You do not have any.';
   if (fireLogsAvailable(b, s.state, on, item) === 0) return RESERVED_LOG;
 }
 
-export function firePlacementPreview(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile): { tile: Tile; label: string; error?: string } {
-  const error = firePlacementError(b, s, item, tile);
+export function firePlacementPreview(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile, lie?: LogLie): { tile: Tile; label: string; error?: string } {
+  const error = firePlacementError(b, s, item, tile, lie);
   const word = error && firePlacementWord(error);
   const label = error === RESERVED_LOG ? 'Save the logs for the campfire' : word === PILE_ELSEWHERE ? word : word ? `Put here · ${word}` : 'Put here';
   return { tile: firePlacementTile(s.state, tile), label, error };

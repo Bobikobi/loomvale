@@ -87,12 +87,12 @@ const LOG_WOOD: ReadonlySet<number> = new Set([0x5a3221, 0x2a1712, 0x9a5c36]);
  * The logs of a fire that is laid and not lit: the first `n` of the drawing's own two, cut out of its first frame, so the wood that was laid is the wood that then burns.
  * Where the fire or the other log hides one, its own two browns go on along it.
  */
-export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number): Uint8ClampedArray<ArrayBuffer> {
+export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number, from = 0): Uint8ClampedArray<ArrayBuffer> {
   const { frame: [w, h] } = EFFECTS.campfire;
   const out = new Uint8ClampedArray(rgba.length);
   const off = (log: (typeof LAID_LOGS)[number], x: number, y: number): number => y - (log.y0 + ((log.y1 - log.y0) * (x - log.x0)) / (log.x1 - log.x0));
-  LAID_LOGS.slice(0, n).forEach((log, i) => {
-    const over = LAID_LOGS[i + 1];
+  LAID_LOGS.slice(from, from + n).forEach((log, i) => {
+    const over = LAID_LOGS[from + i + 1];
     for (let y = CAMPFIRE_SPLIT.row; y < h; y++) {
       for (let x = log.x0 - 1; x <= log.x1 + 1; x++) {
         const k = off(log, x, y);
@@ -106,6 +106,13 @@ export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number): Uint8Clamp
     }
   });
   return out;
+}
+
+/** The two drawn slopes are nearest to turns 7 and 1. */
+export function campfireLogCut(turn: number): { index: number; centre: readonly [number, number] } {
+  const index = turn <= 3 ? 1 : 0;
+  const log = LAID_LOGS[index]!;
+  return { index, centre: [(log.x0 + log.x1) / 2, (log.y0 + log.y1) / 2] };
 }
 
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];

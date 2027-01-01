@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, isLogLie, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
@@ -217,7 +217,8 @@ export function isAction(value: unknown): value is Action {
     case 'kindle':
       return hasOnlyKeys(value, ['t', 'fire', 'at']) && isTile(value.fire) && isTile(value.at);
     case 'lay':
-      return hasOnlyKeys(value, ['t', 'item', 'tile', 'at']) && typeof value.item === 'string' && isTile(value.tile) && isTile(value.at);
+      return hasOnlyKeys(value, ['t', 'item', 'tile', 'at', 'lie']) && typeof value.item === 'string'
+        && isTile(value.tile) && isTile(value.at) && (value.lie === undefined || isLogLie(value.lie));
     case 'unlay':
     case 'light':
       return hasOnlyKeys(value, ['t', 'at']) && isTile(value.at);

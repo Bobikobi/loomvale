@@ -24,7 +24,7 @@ import {
   questShut,
 } from '@game/kernel';
 import { app } from '../app';
-import type { Button } from '../input';
+import { TURN_LOG_KEY, type Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
@@ -402,6 +402,7 @@ export class UI {
     if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
+    else if (b === 'turnLog') app.world?.turnLog?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so
     else if (b === 'b') app.world?.throwPress?.();
     else if (b === 'bag') this.panel(() => openBag(this));
@@ -854,17 +855,31 @@ export class UI {
     this.meterHitTimer = setTimeout(() => delete meter.dataset.hit, ms);
   }
 
-  setPrompt(label: string): void {
+  private promptLabel = '';
+  private logTurnPrompt = false;
+
+  setPrompt(label: string, turnLog = false): void {
+    this.promptLabel = label;
+    this.logTurnPrompt = turnLog;
     this.promptEl.hidden = label === '';
     this.promptEl.replaceChildren(h('b', null, app.controls.actKey), ' ', label);
+    if (turnLog && app.controls.hand === 'touch') {
+      const turn = h('button', { class: 'turn-log', type: 'button' }, 'Turn log');
+      turn.addEventListener('click', () => this.handle('turnLog'));
+      this.promptEl.append(' ', turn);
+    } else if (turnLog) {
+      this.promptEl.append(' · ', h('b', null, TURN_LOG_KEY), ' Turn log');
+    }
     if (label) this.placePrompt();
   }
 
   /** The player went from the keys to the screen or back: the line that stands names the other key. */
   private nameKey(): void {
+    if (this.promptEl.hidden) return;
     const key = this.promptEl.querySelector('b');
     if (key) key.textContent = app.controls.actKey;
-    if (!this.promptEl.hidden) this.placePrompt();
+    if (this.logTurnPrompt) this.setPrompt(this.promptLabel, true);
+    else this.placePrompt();
   }
 
   private placePrompt(): void {

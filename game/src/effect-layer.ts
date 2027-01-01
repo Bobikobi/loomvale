@@ -10,7 +10,7 @@
  */
 import * as Phaser from 'phaser';
 import {
-  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, campfireLogCut, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { mirrorFlame, shapeColdFlame } from './flame-bend';
@@ -230,10 +230,11 @@ export class EffectLayer {
   }
 
   /** The logs of a fire laid by hand and not lit yet, one or two of them, on the spot and at the size they will burn at. Its owner destroys it. */
-  laidLogs(n: number, x: number, y: number, depth: number, fit: number): Phaser.GameObjects.Image | undefined {
+  laidLogs(n: number, x: number, y: number, depth: number, fit: number, turn?: number): Phaser.GameObjects.Image | undefined {
     const def = EFFECTS.campfire;
     if (!this.has('campfire')) return undefined;
-    const key = `${def.texture}-laid-${n}`;
+    const cut = turn === undefined ? undefined : campfireLogCut(turn);
+    const key = cut ? `${def.texture}-log-${cut.index}` : `${def.texture}-laid-${n}`;
     const textures = this.scene.textures;
     if (!textures.exists(key)) {
       const [w, h] = def.frame;
@@ -241,11 +242,11 @@ export class EffectLayer {
       if (!tex) return undefined;
       const ctx = tex.getContext();
       ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0, w, h, 0, 0, w, h);
-      ctx.putImageData(new ImageData(laidCampfireLogs(ctx.getImageData(0, 0, w, h).data, n), w, h), 0, 0);
+      ctx.putImageData(new ImageData(laidCampfireLogs(ctx.getImageData(0, 0, w, h).data, n, cut?.index), w, h), 0, 0);
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       tex.refresh();
     }
-    const [ox, oy] = originOf(def);
+    const [ox, oy] = cut ? [cut.centre[0] / def.frame[0], cut.centre[1] / def.frame[1]] : originOf(def);
     const img = this.scene.add.image(x, y, key).setOrigin(ox, oy).setScale(this.scale * fit).setDepth(depth);
     keptInPainted.add(img);
     // wood that does not burn is as dark as the ground it lies on

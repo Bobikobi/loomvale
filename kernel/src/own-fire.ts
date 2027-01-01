@@ -5,7 +5,7 @@
 import type { Bundle } from './bundle';
 import { fireArea, isTownTile, watchedAt } from './danger';
 import { fireStandsOn } from './fires';
-import { OWN_FIRE, fireBurns, groundKey, type LogPile, type PublicState } from './state';
+import { OWN_FIRE, fireBurns, groundKey, type LogLie, type LogPile, type PublicState } from './state';
 import { type Tile, walkableFor } from './step';
 import { lyingAt } from './stones';
 import { campTile, inRect } from './world';
@@ -82,4 +82,60 @@ export function logsWanted(bundle: Bundle, pile: LogPile | undefined, item: stri
 /** Whether every log a fire starts with is laid. */
 export function pileReady(bundle: Bundle, pile: LogPile): boolean {
   return bundle.camps[KINDLE_FROM]?.inputs.every((input) => logsWanted(bundle, pile, input.item) === 0) ?? false;
+}
+
+export const DEFAULT_LOG_LIES: readonly Readonly<LogLie>[] = [
+  { x: 0, y: 0, turn: 7 },
+  { x: 0, y: 0, turn: 1 },
+];
+
+export const LOG_LIE_OUTSIDE = 'The log must lie on this tile.';
+export const LOG_LIE_APART = 'Touch the other log.';
+
+export function isLogLie(value: unknown): value is LogLie {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3) return false;
+  const { x, y, turn } = value as LogLie;
+  return Number.isInteger(x) && x >= -8 && x < 8
+    && Number.isInteger(y) && y >= -8 && y < 8
+    && Number.isInteger(turn) && turn >= 0 && turn < 8;
+}
+
+type Point = readonly [number, number];
+const LOG_HALF: readonly Point[] = [
+  [64, 0], [59, 24], [45, 45], [24, 59], [0, 64], [-24, 59], [-45, 45], [-59, 24],
+];
+
+function ends({ x, y, turn }: LogLie): [Point, Point] {
+  const [dx, dy] = LOG_HALF[turn]!;
+  return [[16 * x - dx, 16 * y - dy], [16 * x + dx, 16 * y + dy]];
+}
+
+function side(a: Point, b: Point, p: Point): number {
+  return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+}
+
+function besideLine(p: Point, a: Point, b: Point): boolean {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const x = p[0] - a[0], y = p[1] - a[1];
+  const along = dx * x + dy * y;
+  const length = dx * dx + dy * dy;
+  const limit = 32 ** 2;
+  if (along <= 0) return x * x + y * y <= limit;
+  if (along >= length) return (p[0] - b[0]) ** 2 + (p[1] - b[1]) ** 2 <= limit;
+  return (dx * y - dy * x) ** 2 <= limit * length;
+}
+
+export function logsTouch(first: LogLie, second: LogLie): boolean {
+  // Each centreline is half a tile long. The logs touch when the gap between the segments is at most 2/16 of a tile.
+  const [a, b] = ends(first), [c, d] = ends(second);
+  return (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0)
+    || besideLine(a, c, d) || besideLine(b, c, d) || besideLine(c, a, b) || besideLine(d, a, b);
+}
+
+export function logLieError(pile: LogPile | undefined, lie: LogLie | undefined, ring: boolean): string | undefined {
+  if (lie !== undefined && !isLogLie(lie)) return LOG_LIE_OUTSIDE;
+  if (ring || !pile) return undefined;
+  const first = pile.lie?.[0] ?? DEFAULT_LOG_LIES[0]!;
+  const next = lie ?? DEFAULT_LOG_LIES[1]!;
+  if (!logsTouch(first, next)) return LOG_LIE_APART;
 }

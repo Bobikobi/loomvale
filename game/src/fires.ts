@@ -7,6 +7,7 @@ import {
   KINDLE_FROM,
   OWN_FIRE,
   type Bundle,
+  type LogLie,
   burnsAsWood,
   campBuilt,
   fireBurns,
@@ -275,7 +276,13 @@ export const FIRE_LOOKS: Readonly<Record<string, FireLook>> = {
   },
 };
 
-/** Where each part of a fire stands for a tile: the base is the tile's bottom edge, and every part keeps its depth with it. */
+/** Project a ground pose at the foot row of the tile's drawing. */
+export const LOG_FOOT = 0.4;
+
+export function logCentre(at: readonly [number, number], { x, y }: LogLie, tilePx: number): readonly [number, number] {
+  return [(at[0] + 0.5 + x / 16) * tilePx, (at[1] + 0.5 + y / 16 + LOG_FOOT) * tilePx];
+}
+
 export interface FireSpot {
   x: number;
   bottom: number;
@@ -291,10 +298,12 @@ export interface FireSpot {
 }
 
 /** The parts of a fire on `tile` of `tilePx` pixels: a fire kindled a row lower draws, and smokes, from its own row. */
-export function fireSpot(tile: readonly [number, number], tilePx: number): FireSpot {
-  const bottom = (tile[1] + 1) * tilePx;
+export function fireSpot(tile: readonly [number, number], tilePx: number, lie?: readonly LogLie[]): FireSpot {
+  const x = lie?.length ? lie.reduce((sum, log) => sum + log.x, 0) / lie.length : 0;
+  const y = lie?.length ? lie.reduce((sum, log) => sum + log.y, 0) / lie.length : 0;
+  const bottom = (tile[1] + 1 + y / 16) * tilePx;
   return {
-    x: (tile[0] + 0.5) * tilePx,
+    x: (tile[0] + 0.5 + x / 16) * tilePx,
     bottom,
     flameY: bottom - FIRE_RISE.flame,
     lightY: bottom - FIRE_RISE.light,

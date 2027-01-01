@@ -1,8 +1,9 @@
 import { type Action, type Bundle, type State, type Tile, campTile, groundKey, makeWalkable, migrateState, newState, NO_FIRE, serialize, step } from '@game/kernel';
 import { describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
+import { facedPileOffer, fireLogAim, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
 import { T } from '../src/config';
+import { logCentre } from '../src/fires';
 import { type DrawLaid, FireLogs } from '../src/scenes/piles';
 
 vi.mock('../src/kitart', () => ({
@@ -159,20 +160,28 @@ describe('placing a fire', () => {
     const logs = new FireLogs(draw, 1);
     logs.refresh(fromSave.player.pile);
     logs.refresh(structuredClone(fromSave.player.pile));
-    const spot = [(field[0] + 0.5) * T, (field[1] + 1) * T - 1] as const;
-    expect(draw.mock.calls).toEqual([[1, ...spot, 1, false]]);
+    const spot = logCentre(field, { x: 0, y: 0, turn: 7 }, T);
+    expect(draw.mock.calls).toEqual([[1, ...spot, 1, false, 7]]);
     const finished = step(w, fromSave, action, noon);
     if (!finished.ok) throw new Error(finished.error);
     logs.refresh(finished.state.player.pile);
-    expect(draw).toHaveBeenLastCalledWith(2, ...spot, 1, false);
+    expect(draw).toHaveBeenLastCalledWith(1, ...spot, 1.001, false, 1);
   });
 
-  test('the print shows the second log across the first', () => {
+  test('body and pointer poses are free within the tile, and turning keeps the centre', () => {
+    const state = started(beside, meadow(), noon);
+    const body = [7.5 * T, 6.25 * T] as const;
+    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 4 } });
+    const point = logCentre(field, { x: 2, y: 3, turn: 0 }, T);
+    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 5 } });
+  });
+
+  test('open ground prints only the next log and the ring prints its cross', () => {
     const draw = vi.fn<DrawLaid>(() => undefined);
     const logs = new FireLogs(draw, 1);
     logs.showPrint(0, field, false);
     logs.showPrint(1, field, false, [12, 8]);
     expect(draw.mock.calls.map(([n]) => n)).toEqual([1, 2]);
-    expect(draw).toHaveBeenLastCalledWith(2, 12, 8, 0.99, true);
+    expect(draw).toHaveBeenLastCalledWith(2, 12, 8, 0.99, true, undefined);
   });
 });

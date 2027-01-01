@@ -11,11 +11,12 @@ import { newFireSmoke, SMOKE_DRY_MS, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type
 import { seeded } from '../src/flicker';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
-import { fireSpot, type FireStage } from '../src/fires';
+import { fireSpot, logCentre, type FireStage } from '../src/fires';
 import { newSparkPlace } from '../src/fire-sparks';
 import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { PaintedMount } from '../src/painted';
 import { LyingTorches } from '../src/scenes/lying-torches';
+import { COLD_WOOD } from '../src/scenes/piles';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { DISTANCES } from '../src/audio/distance';
@@ -309,6 +310,8 @@ function paintedFire() {
   world.effects = {
     has: () => true, scale: 0.25,
     campfireSheet: (cold: boolean) => cold ? `${EFFECTS.campfire.texture}-cold` : EFFECTS.campfire.texture,
+    laidLogs: (_n: number, x: number, y: number, depth: number, fit: number, turn: number) =>
+      image(x, y, `log-${turn}`).setDepth(depth).setScale(0.25 * fit),
     make: vi.fn((_id: string, x: number, y: number) => {
       const sprite = image(x, y, EFFECTS.campfire.texture);
       list.push(sprite);
@@ -337,30 +340,32 @@ describe('a map fire’s pictures', () => {
     world.night = night;
     session.tick = 100;
     world.fires = new Map([[OWN_FIRE, fire]]);
-    Object.assign(session.state.player, { own: { at: [1, 2], lit: 0, until: 1000, log: 1000 } });
+    const at = [1, 2] as const;
+    const lie = [{ x: -2, y: 1, turn: 7 }, { x: 4, y: 2, turn: 1 }];
+    Object.assign(session.state.player, { own: { at, lie, lit: 0, until: 1000, log: 1000 } });
     world.refreshFires(session);
-    const logs = fire.logs;
-    expect(logs.visible).toBe(true);
-    const outline = [logs.x, logs.y, logs.scaleX, logs.scaleY];
+    const logs = fire.handWood.images as ReturnType<typeof image>[];
+    const outline = () => logs.map(({ x, y, scaleX, scaleY, texture, visible }) => [x, y, scaleX, scaleY, texture.key, visible]);
+    const lit = outline();
+    expect(lit.map((log) => log.slice(0, 2))).toEqual(lie.map((pose) => logCentre(at, pose, T)));
+    expect(fire.pv.x).toBe(fireSpot(at, T, lie).x);
 
     session.tick = 900;
     world.refreshFires(session);
     expect(fire.stage).toBe('embers');
-    expect(logs.visible).toBe(true);
-    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
+    expect(outline()).toEqual(lit);
 
     session.tick = 1000;
     world.refreshFires(session);
     expect(fire.stage).toBe('out');
-    expect(fire.logs).toBe(logs);
-    expect(logs.visible).toBe(true);
-    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
-    expect(logs.texture.key).toBe(`${EFFECTS.campfire.texture}-cold`);
+    expect(fire.handWood.images).toBe(logs);
+    expect(outline()).toEqual(lit);
+    expect(logs.map((log) => log.tint)).toEqual([COLD_WOOD, COLD_WOOD]);
     expect(fire.spr.visible).toBe(false);
 
     Object.assign(session.state.player, { own: null });
     world.refreshFires(session);
-    expect(logs.visible).toBe(false);
+    expect(logs.every((log) => !log.visible)).toBe(true);
   });
 
   it.each([

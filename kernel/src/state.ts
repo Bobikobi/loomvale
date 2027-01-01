@@ -12,7 +12,7 @@ import { tagAt, worldAt } from './world';
 
 /** The fires that went out leave burnt places (decisions/2026-12-31-a-fire-leaves-a-burnt-place.md). */
 export const BURNT_PLACES_KERNEL = '0.75.0';
-export const KERNEL_VERSION = '0.75.0';
+export const KERNEL_VERSION = '0.76.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -231,20 +231,31 @@ export const OWN_FIRE = 'own';
  * `lit`, `until` and `kept`, and also keeps its tile and the game milliseconds one log of it lasts, fixed when it was
  * kindled from the danger of the ground it stands on, so `until` and `nextLogAt` stay single numbers.
  */
+/** A log's centre in sixteenths of a tile from its middle, and its clockwise turn in steps of 22.5 degrees. */
+export interface LogLie {
+  x: number;
+  y: number;
+  turn: number;
+}
+
 export interface OwnFire extends FireState {
   at: [number, number];
   log: number;
+  lie?: LogLie[];
 }
 
 export interface BurntPlace {
   at: [number, number];
   since: number;
+  lie?: LogLie[];
 }
 
 /** Logs laid by hand on a tile, the last one laid at the end (DECISIONS.md, 2026-12-30). It is no fire: it keeps nothing safe and nothing burns. */
 export interface LogPile {
   at: [number, number];
   logs: string[];
+  /** In laying order, with the centred cross implicit in older saves. */
+  lie?: LogLie[];
   /** how many of them were found on a walk that has not come home (G33) */
   finds?: number;
 }

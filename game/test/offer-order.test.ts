@@ -7,6 +7,7 @@ import { FightOn } from '../src/fight-on';
 import { World3D } from '../src/play3d/world3d';
 import { WorldScene, type Target } from '../src/scenes/world';
 import type { GameSession } from '../src/session-surface';
+import { ART_PX } from '../src/walking';
 import { forgetLocks, nodeLock } from '../src/text';
 
 vi.mock('phaser', () => {
@@ -54,13 +55,16 @@ describe('the fire buttons', () => {
     const green = '.'.repeat(b.map.width);
     const bundle = atRing ? b : { ...b, instances: {}, npcs: {}, map: { ...b.map, ground: b.map.ground.map(() => green), levels: undefined, props: [], slots: [] } };
     const empty = new Map();
+    const facing = faceAway ? (faced === 'up' || faced === 'down' ? 'left' : 'up') : faced;
     const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): Target | undefined }, {
+      look: facing,
+      body: { x: (pos[0] + 0.5) * ART_PX, y: (pos[1] + 0.5) * ART_PX },
+      fireLogs: { showPrint: vi.fn() },
       b: bundle, stoneTarget: () => undefined, doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty,
       notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [], creditAt: () => undefined,
       packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined },
     });
-    const facing = faceAway ? (faced === 'up' || faced === 'down' ? 'left' : 'up') : faced;
-    return world.target({ pos, facing, tick: 0, state });
+    return world.target({ pos, facing, tick: 0, state, check: () => undefined });
   }
 
   test('a nearby pickup comes before a new fire on free ground', () => {
@@ -87,11 +91,14 @@ describe('the fire buttons', () => {
     const session = { pos, facing, state, check: () => undefined };
     const fireLogs = { showPrint: vi.fn(), clearPrint: vi.fn() };
     const world = Object.assign(Object.create(WorldScene.prototype) as WorldScene, {
+      look: facing,
+      body: { x: (pos[0] + 0.5) * ART_PX, y: (pos[1] + 0.5) * ART_PX },
       b, session, fireLogs, canControl: () => true, stoneTarget: () => undefined,
       targetAt: () => undefined, creditAt: () => undefined, doors: new Map(), drawRings: () => undefined,
     } as object);
     const scene = world as unknown as { target(s: typeof session): Target | undefined; updatePrompt(s: typeof session): void };
     world.startLayingFire(log);
+    fireLogs.clearPrint.mockClear();
     return { world, scene, session, fireLogs };
   }
 
@@ -113,7 +120,7 @@ describe('the fire buttons', () => {
     app.ui = { setPrompt, fireAction } as unknown as typeof app.ui;
     try {
       scene.updatePrompt(session);
-      expect(setPrompt).toHaveBeenLastCalledWith('Strike');
+      expect(setPrompt).toHaveBeenLastCalledWith('Strike', false);
       expect(strike).not.toHaveBeenCalled();
       world.interact();
       expect(strike).toHaveReturnedWith(true);
@@ -174,7 +181,7 @@ describe('the fire buttons', () => {
     const foot = [12, 8];
     Object.assign(world, { fireRingFoot: (tile: Tile) => tile[0] === ring[0] && tile[1] === ring[1] ? foot : undefined });
     expect(scene.target(session)?.tile).toEqual(ring);
-    expect(fireLogs.showPrint).toHaveBeenCalledWith(1, ring, false, foot);
+    expect(fireLogs.showPrint).toHaveBeenCalledWith(1, ring, false, foot, undefined);
   });
 
   test('an account loses placement mode and its print when the selected log leaves the bag', () => {

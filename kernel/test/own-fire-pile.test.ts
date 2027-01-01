@@ -106,6 +106,44 @@ describe('laying', () => {
     refused(b, laid(b, 2), lay(), 'The logs are ready to light.');
   });
 
+  test('players at opposite sides can lay different piles and take the top log back', () => {
+    const b = world();
+    const build = (at: Tile, x: number) => {
+      const first = { x, y: 1, turn: 7 };
+      const second = { x, y: 0, turn: 1 };
+      const a = ok(b, begin(b, 4, at), { t: 'lay', item: WOOD, tile: F, at, lie: first }).state;
+      const full = ok(b, a, { t: 'lay', item: WOOD, tile: F, at, lie: second }).state;
+      expect(full.player.pile?.lie).toEqual([first, second]);
+      expect(ok(b, full, { t: 'unlay', at }).state.player.pile).toEqual(a.player.pile);
+      const lit = ok(b, full, { t: 'light', at }).state;
+      expect(lit.player.own?.lie).toEqual([first, second]);
+      const cold = ok(b, lit, { t: 'sort' }, lit.player.own!.until).state;
+      expect(cold.player.burnt?.[0]?.lie).toEqual([first, second]);
+      return full.player.pile;
+    };
+    expect(build(P, -3)).not.toEqual(build([9, 6], 3));
+  });
+
+  test('an old save without poses uses the old cross and a free log can join it', () => {
+    const b = world();
+    const old = laid(b, 1);
+    old.kernel = '0.75.0';
+    const saved = adaptState(b, JSON.parse(serialize(old)) as State)!;
+    expect(saved.player.pile?.lie).toBeUndefined();
+    const next = ok(b, saved, { t: 'lay', item: WOOD, tile: F, at: P, lie: { x: 1, y: 0, turn: 0 } }).state;
+    expect(next.player.pile?.lie).toEqual([{ x: 0, y: 0, turn: 7 }, { x: 1, y: 0, turn: 0 }]);
+  });
+
+  test('refuses out-of-tile, fractional, invalid turns and separated logs', () => {
+    const b = world();
+    const put = (x: number, y: number, turn: number): Action => ({ t: 'lay', item: WOOD, tile: F, at: P, lie: { x, y, turn } });
+    for (const a of [put(8, 0, 0), put(0, 0.5, 0), put(0, 0, 8)]) {
+      refused(b, begin(b), a, 'The log must lie on this tile.');
+    }
+    const first = ok(b, begin(b), put(-7, 0, 2)).state;
+    refused(b, first, put(7, 0, 2), 'Touch the other log.');
+  });
+
   test('a log joins only from beside the pile itself', () => {
     const b = world();
     const s = laid(b, 1);
