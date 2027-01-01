@@ -20,6 +20,7 @@ function rig(units: StreamUnitMeta[], cfg: Partial<StreamConfig> = {}, bands = 0
   const pending: { url: string; done: () => void; fail: () => void }[] = [];
   const decodes: { key: string; done: () => void }[] = [];
   const uploads: string[] = [];
+  const discarded: string[] = [];
   const drops: string[] = [];
   const lit: string[] = [];
   /** per key laid by bands, the bands still to go; each band call is logged in `uploads` as `key#band` */
@@ -34,6 +35,7 @@ function rig(units: StreamUnitMeta[], cfg: Partial<StreamConfig> = {}, bands = 0
       new Promise((res) => {
         decodes.push({ key: blob, done: () => res(blob) });
       }),
+    discard: (bitmap) => discarded.push(bitmap),
     upload: (key) => {
       uploads.push(key);
       if (!bands) return;
@@ -64,7 +66,7 @@ function rig(units: StreamUnitMeta[], cfg: Partial<StreamConfig> = {}, bands = 0
       t += 16;
     }
   };
-  return { s, pending, decodes, uploads, drops, dropped, lit, settle, flush, advance: (ms: number) => (t += ms) };
+  return { s, pending, decodes, uploads, discarded, drops, dropped, lit, settle, flush, advance: (ms: number) => (t += ms) };
 }
 
 /** the phone's camera (844 x 390) centred on a point */
@@ -300,6 +302,24 @@ describe('the painted stream (V5b)', () => {
     r.s.tick(at(3200, 450));
     expect(r.decodes.some((d) => d.key.includes('-0-0'))).toBe(false);
   });
+  test('repeated ground requests share a decode and an evicted result is discarded', async () => {
+    const r = rig(land(3, 1), { cap: 10, ring: 0, linger: 0, pad: 0 });
+    const here = at(600, 450);
+    r.s.tick(here);
+    for (const p of r.pending.splice(0)) p.done();
+    await r.flush();
+    r.s.tick(here);
+    r.s.tick(here);
+    expect(r.decodes.map((d) => d.key)).toEqual(['scene/tiles/ground-0-0.png']);
+    r.s.tick(at(3200, 450));
+    expect(r.s.evictions.map((e) => e.unit)).toContain('0,0');
+    r.decodes.shift()!.done();
+    await r.flush();
+    r.s.tick(at(3200, 450));
+    expect(r.discarded).toEqual(['scene/tiles/ground-0-0.png']);
+    expect(r.uploads).not.toContain('painted:ground@0,0');
+  });
+
   test('a texture laid by bands: its bands take the ticks one by one, nothing else uploads meanwhile, and its unit lights only after the last band', async () => {
     const r = rig(land(1, 1), {}, 3);
     const ground = layerKey({ ux: 0, uy: 0 }, 'ground');
