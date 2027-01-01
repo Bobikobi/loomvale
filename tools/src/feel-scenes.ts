@@ -114,8 +114,8 @@ const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has pas
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
 const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
-/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,17 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
-export const FIRE_STAND: readonly [number, number] = [11, 18];
+/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,17 5 x 4: the kernel kindles only outside every slot): the tile west of the slot (a walk sent to 11,18 ends here). */
+export const FIRE_STAND: readonly [number, number] = [11, 17];
 /** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
 export const KINDLE_BESIDE_HER = `(() => {
   const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
