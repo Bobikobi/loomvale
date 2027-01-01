@@ -19,7 +19,7 @@ test('a saved player may omit burnt places or hold up to four ordered tile and t
   const place = { at: [2, 3], since: 10 };
   expect(isBurntPlaces(undefined, 20)).toBe(true);
   expect(isBurntPlaces([place, { at: [3, 4], since: 20 }], 20)).toBe(true);
-  const lie = [{ x: -3, y: 0, turn: 0 }, { x: 3, y: 0, turn: 0 }];
+  const lie = [{ x: -3, y: 0, turn: 7 }, { x: 3, y: 0, turn: 1 }];
   expect(isBurntPlaces([{ ...place, lie }], 20)).toBe(true);
   const invalidSites = [
     [{ ...place, lie: [lie[0]] }],
