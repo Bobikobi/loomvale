@@ -21,10 +21,10 @@
  * account's name: the one step that named the character is written into the row with that name, so the row
  * still replays to the stored state and the proof needs no rule of its own for it. Only `takeOpening` does it.
  */
-import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, recordAction, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, recordAction, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, paceOf, spendWalk, type PlayerRecord } from './api';
-import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, readsAsKernel, torchReplayKernel, type LedgerRow } from './ledger';
 
 /**
  * The most game time an opening may claim, in ms. The ladder's opening runs ten minutes at the screen
@@ -131,16 +131,13 @@ function skyOfCopy(bundle: Bundle, upload: OpeningUpload): number | undefined {
 /** The kernel that charges a jump its own way: before it a hop over water or up a face cost no walk at all. */
 const JUMP_PAYS_KERNEL = '0.66.0';
 
-/**
- * Whether the phone's copy names a kernel from before a jump paid its way: its hops are charged as they were when it played them. An unreadable version is no
- * claim of age. Only a hop that kernel had (`jumpRule`) goes at its price: a phone of today that names an old kernel pays for its flights.
- */
-function jumpedFree(upload: OpeningUpload): boolean {
+/** The phone's claimed version, if readable. The log and its caps still decide what the account can keep. */
+function kernelOfCopy(upload: OpeningUpload): string | undefined {
   try {
     const copy: unknown = JSON.parse(upload.state);
-    return isRecord(copy) && readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, JUMP_PAYS_KERNEL);
+    return isRecord(copy) && readsAsKernel(copy.kernel) ? copy.kernel : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -150,8 +147,10 @@ function jumpedFree(upload: OpeningUpload): boolean {
  */
 export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; log: OpeningUpload['log']; sky?: number } | string {
   const sky = skyOfCopy(bundle, upload);
-  const oldHop = jumpedFree(upload) ? jumpRule(bundle) : undefined;
-  let state: State = { ...newState(bundle, upload.seed), ...(sky === undefined ? {} : { sky }) };
+  const claimed = kernelOfCopy(upload);
+  // Only a hop that kernel had goes at its old price.
+  const oldHop = claimed !== undefined && kernelBefore(claimed, JUMP_PAYS_KERNEL) ? jumpRule(bundle) : undefined;
+  let state: State = { ...newState(bundle, upload.seed), kernel: torchReplayKernel(claimed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   const log: OpeningUpload['log'] = [];
   let movementAt = 0;
@@ -211,8 +210,8 @@ function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): Opening
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
   const kernel = (parsed as { kernel?: unknown }).kernel;
-  if (readsAsKernel(kernel) && crossesReplayBreak(kernel, KERNEL_VERSION)) return 'break';
-  const adapted = adaptState(bundle, replayed);
+  if (readsAsKernel(kernel) && crossesReplayBreak(kernel, replayed.kernel)) return 'break';
+  const adapted = adaptState(bundle, replayed, replayed.tick, replayed.kernel);
   return adapted !== undefined && serialize(adapted) === sent ? 'adapt' : undefined;
 }
 
