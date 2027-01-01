@@ -220,4 +220,4 @@ it('rejects re-solving the same fire eight times per frame', () => {
 });
 
 import { TUNE as sweepTune } from '../src/fire-smoke';
-Object.assign(sweepTune, { least: 0.27, far: 1.32 });
+Object.assign(sweepTune, { least: 0.24, far: 3.0 });

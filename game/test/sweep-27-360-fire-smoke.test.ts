@@ -88,4 +88,4 @@ it('keeps separate clocks and air histories for several fires', () => {
 });
 
 import { TUNE as sweepTune } from '../src/fire-smoke';
-Object.assign(sweepTune, { least: 0.2, far: 2.5 });
+Object.assign(sweepTune, { least: 0.27, far: 3.6 });
