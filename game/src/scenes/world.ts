@@ -6433,6 +6433,8 @@ export class WorldScene extends Phaser.Scene {
     if (dx === 0 && dy === 0) return;
     const dir: Dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
     s.facing = dir;
+    // at a corner of the tile the figure looks along the diagonal, not along the side it stood by before
+    this.look = facing8For([dx, dy], dir);
   }
 
   /** The work's bits, thrown up and out from a spot: one of the layer's bursts (effect-layer.ts). */
