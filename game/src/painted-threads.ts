@@ -21,6 +21,7 @@ import {
   STANDING,
   topH,
   Trail,
+  solesOf,
   ATLAS_PART,
   atlasLayout,
   atlasParts,
@@ -37,6 +38,7 @@ import {
   overHeld,
   toolCuts,
   type ToolBox,
+  pickSheets,
   stabLayers,
   threadEdge,
   tints,
@@ -45,12 +47,18 @@ import {
   whole,
   type Patch,
   type Seed,
+  TUFT_COVER,
+  tuftNear,
+  tuftOver,
   type Thread,
   type Window,
 } from './painted-threads-core';
-import { FIELD_MARGIN, barePatch, bareTest, edgeField, edgeGrass, flowerTest, unpackChunk, type PackedChunk } from './painted-grass-edge';
+import { FIELD_MARGIN, barePatch, bareTest, edgeField, edgeGrass, flowerTest, realChunkParts, unpackChunk, type PackedChunk, type RealRoot } from './painted-grass-edge';
+
+import { REAL_BEND, REAL_SLOT } from './real-grass';
 
 export const THREADS_KEY = 'painted:threads';
+const threadKey = (real: boolean): string => real ? 'painted:threads-real' : THREADS_KEY;
 /** the ground's threads: over the cast shadows' planes and what lies flat, under everything that stands */
 const GROUND_DEPTH = 3.6;
 /** depths from here up are the weather and the screen's own marks, never a thing standing in the grass */
@@ -67,6 +75,10 @@ const BEND = { rx: 64, ry: 40 } as const;
 /** the box round the walker's feet whose threads are drawn once more over it, art px: half its width, and how far below the foot row it reaches */
 const FRONT = { half: 24, down: 15 } as const;
 const MAX_BENDS = 12;
+/** how long a foot takes from its place in one cell of the walk to the next, ms */
+const FOOT_EASE = 50;
+/** the rows (art px) a sole is over the lower one from which a foot begins to leave the grass, and from which it is off it */
+const FOOT_LIFT = [3, 7] as const;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
@@ -86,6 +98,7 @@ const WORDS = 42;
 export interface ThreadsHost {
   /** whether grass grows at an art px */
   meadow(x: number, y: number): boolean;
+  realRoot?: RealRoot;
   /** a chunk as the grass's worker made it; `own` to make it here, `wait` while the worker has not sent it */
   made(i: number, j: number): PackedChunk | 'own' | 'wait';
   /** where a painted plant or a wall stands in a rectangle of art px: no thread does */
@@ -109,6 +122,8 @@ export interface ThreadsHost {
   people(): readonly Phaser.GameObjects.GameObject[];
   /** a frame's alpha as a mask */
   mask(frame: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null;
+  /** the same where it costs no read of a picture; undefined until the worker has read it */
+  maskSoon?(frame: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null | undefined;
 }
 
 /** A body in the grass, art px: its foot, half its feet's width, its height, and the depth it is drawn at. */
@@ -216,8 +231,10 @@ interface Static {
   foot?: Map<number, number>;
   /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
   skirt?: boolean;
-  /** whether any of the sprite's px lie in a rectangle of art px */
-  hits(x0: number, y0: number, x1: number, y1: number): boolean;
+  /** how far past its box `hits` can say yes, art px; none where it has no mask, and `hits` says yes everywhere */
+  pad?: number;
+  /** whether any of the sprite's px lie in a rectangle of art px; `upper`: of its px over what a tuft before it may cover */
+  hits(x0: number, y0: number, x1: number, y1: number, upper?: boolean): boolean;
 }
 
 interface Placed extends Window {
@@ -265,7 +282,7 @@ interface Job {
 }
 
 /** The mask row a lying thing's foot band starts at: the grass in front may cover what is below it (painted-blades-core.ts `FOOT_BAND`). */
-function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: number; y: number; width: number; height: number }): number {
+function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: number; y: number; width: number; height: number }, share = FOOT_BAND): number {
   let top = -1;
   let bottom = -1;
   for (let j = win.y; j < Math.min(m.h, win.y + win.height); j++) {
@@ -276,7 +293,7 @@ function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: nu
       break;
     }
   }
-  return bottom + 1 - Math.floor((bottom - top + 1) * FOOT_BAND);
+  return bottom + 1 - Math.floor((bottom - top + 1) * share);
 }
 
 const ALL: readonly [number, number, number, number] = [-1e9, -1e9, 1e9, 1e9];
@@ -333,6 +350,23 @@ const VERT_POSE = `if (y < 0.0) {
     }
     mat3 viewMatrix =`;
 
+/** the real meadow's corners up a tuft, as its shader numbers them: foot, half height, tip, left and right of each */
+const REAL_CORNERS = [0, 2, 4, 5, 1, 3] as const;
+const VERT_JOINT = `if (inVertex > 3.5)
+    {
+        // half way up, left and right
+        y = 0.5 - origin.y;
+        v += 0.5 * h;
+        tint = 0.5 * (inTintBL + inTintTL);
+        if (inVertex > 4.5)
+        {
+            x = 1.0 - origin.x;
+            u += w;
+            tint = 0.5 * (inTintBR + inTintTR);
+        }
+    }
+    else if (inVertex == 0.0)`;
+
 const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
 
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
@@ -351,6 +385,14 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
   }
   if (cut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
+
+const VERT_REAL_CUT = VERT_CUT
+  .replace('  bool cut', `  vec2 across = inRotation.y > 0.0
+    ? (vec2(-origin.x, 1.0 - origin.x) * width + vec2(min(0.0, bladePose.x), max(0.0, bladePose.x))) * scaleX
+    : vec2(-3.0, 3.0) * scaleX;
+  bool cut`)
+  .replace('abs(root.x - m.x) < m.z + 3.0 * scaleX', 'root.x + across.y > m.x - m.z && root.x + across.x < m.x + m.z')
+  .replace('height * scaleY', 'height * scaleY * bladePose.y');
 
 /** The frame a thing is read from. A flame's flicker or a sway is the same thing standing there: its resting frame (a wind piece's unleaned one) or its first speaks for it, or the grass is placed again at every beat. */
 const drawnFrame = (a: Phaser.GameObjects.Sprite, cycled: boolean): Phaser.Textures.Frame => {
@@ -384,10 +426,11 @@ const inView = (i: number, j: number, vx: number, vy: number, vw: number, vh: nu
  * The blades' sheet as a texture, in parts: the scene's build runs them a few ms at a time behind the title (scenes/world.ts `build`), and what it did not run is made whole when the grass is
  * built. True once every frame is named; a sheet left half named by a scene that ended is gone on with.
  */
-export function* threadSheet(textures: Phaser.Textures.TextureManager): Generator<void, boolean> {
+export function* threadSheet(textures: Phaser.Textures.TextureManager, real = false): Generator<void, boolean> {
   const { list } = yield* shapeParts();
-  let tex = textures.exists(THREADS_KEY) ? textures.get(THREADS_KEY) : undefined;
-  if (tex?.has(`${list.length - 1}:${LEAN}`)) return true;
+  const key = threadKey(real);
+  let tex = textures.exists(key) ? textures.get(key) : undefined;
+  if (tex?.has(`${list.length - 1}:${real ? 0 : LEAN}`)) return true;
   yield;
   const a = atlasLayout(1024);
   yield;
@@ -402,7 +445,7 @@ export function* threadSheet(textures: Phaser.Textures.TextureManager): Generato
     // written in one go: a fill a px was 78,595 calls at load
     g.putImageData(new ImageData(px, a.w, a.h), 0, 0);
     yield;
-    tex = textures.addCanvas(THREADS_KEY, c) ?? undefined;
+    tex = textures.addCanvas(key, c) ?? undefined;
     if (!tex) return false;
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
@@ -415,13 +458,15 @@ export function* threadSheet(textures: Phaser.Textures.TextureManager): Generato
 
 export class PaintedThreads {
   private world?: World;
+  private readonly slotSize: number;
+  private readonly half: number;
   private x = 0;
   private y = 0;
   private cols = 0;
   private rows = 0;
   private ground?: Sheet;
   private front?: Sheet;
-  private readonly pieces: Sheet[] = [];
+  private pieces: Sheet[] = [];
   /** chunks not in a slot: made ahead of the view, or pushed out of their slot and kept for the walk back (the oldest go first) */
   private readonly made = new Map<string, Chunk>();
   private job?: Job;
@@ -477,10 +522,18 @@ export class PaintedThreads {
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
   private flowers?: (x: number, y: number) => boolean;
+  /** the corners of the real meadow's tufts, one buffer for all its layers */
+  private corners?: Phaser.Renderer.WebGL.Wrappers.WebGLBufferWrapper;
   private readonly trail = new Trail();
   private readonly bend = new Float32Array(MAX_BENDS * 4);
   private readonly bladeWay = new Float32Array(4);
   private readonly bladePose = new Float32Array(4);
+  /** the walker's two feet, art px, and where they are from her sprite's place, eased */
+  private readonly feet = [0, 1].map(() => ({ x: 0, y: 0, dx: 0, dy: 0, k: 1, on: false }));
+  private readonly steps = [0, 1].map(() => new Trail(0.2, 0.12));
+  private readonly soles = new WeakMap<object, ReturnType<typeof solesOf>>();
+  /** when it was last asked, ms */
+  private feetAt = 0;
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
   private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
@@ -489,6 +542,8 @@ export class PaintedThreads {
   readonly cost = { frames: 0, ms: 0, max: 0, frame: 0 };
 
   constructor(private readonly art: number, private readonly host: ThreadsHost) {
+    this.slotSize = host.realRoot ? REAL_SLOT : SLOT;
+    this.half = host.realRoot ? 18 : HALF;
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
     if (host.wave) this.ownWave.set([0, host.wave.tone]);
   }
@@ -510,7 +565,7 @@ export class PaintedThreads {
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
-    if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !whole(threadSheet(world.textures))) return false;
+    if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !whole(threadSheet(world.textures, !!this.host.realRoot))) return false;
     // a layer is made and patched once here, so an engine that cannot says so while the blades are still on
     this.discard(this.sheet(1, GROUND_DEPTH));
     return true;
@@ -531,9 +586,9 @@ export class PaintedThreads {
     let alpha: Uint8Array | undefined;
     let hash = 0;
     for (const c of this.slots) {
-      if (!c || (c.i + 1) * CHUNK.w + HALF < x0 || c.i * CHUNK.w - HALF > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - topH() > y0 + h) continue;
+      if (!c || (c.i + 1) * CHUNK.w + this.half < x0 || c.i * CHUNK.w - this.half > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - topH() > y0 + h) continue;
       for (const { t, lb } of c.front) {
-        if (lb < from - 1e-4 || t.x + HALF < x0 || t.x - HALF >= x0 + w || t.y < y0 || t.y - t.h >= y0 + h) continue;
+        if (lb < from - 1e-4 || t.x + this.half < x0 || t.x - this.half >= x0 + w || t.y < y0 || t.y - t.h >= y0 + h) continue;
         for (const p of shapes().list[t.shape]!.px) {
           const px = t.x + p.d - x0;
           const py = t.y - p.r - y0;
@@ -555,18 +610,22 @@ export class PaintedThreads {
   /** A layer of `size` empty members, its shader patched and its draws timed. */
   private sheet(size: number, depth: number): Sheet {
     const world = this.world!;
-    const layer = world.add.spriteGPULayer(THREADS_KEY, size);
+    const real = !!this.host.realRoot;
+    const layer = world.add.spriteGPULayer(threadKey(real), size);
     const raw = layer as unknown as Raw;
     if (raw.getDataByteSize() !== WORDS * 4) throw new Error(`threads: a layer's member is ${raw.getDataByteSize()} bytes`);
-    const hidden = { x: 0, y: 0, scaleX: 0, scaleY: 0, alpha: 0 };
-    for (let i = 0; i < size; i++) layer.addMember(hidden);
+    // a new buffer is all zeros, which is what `write` puts for an empty member: `addMember` a thousand times over took 4 to 7 ms of one frame
+    layer.memberCount = size;
+    layer.setAllSegmentsNeedUpdate();
     layer.setLighting(true).setDepth(depth);
     world.noCast.add(layer);
     const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL), frames: shapes().list.map((_, k) => raw.frameDataIndices[restName(k)]!), filled: size };
     const node = layer.submitterNode as unknown as {
       programManager: { currentConfig: { base: { vertexShader: string; fragmentShader: string } }; setBaseShader(n: string, v: string, f: string): void; setUniform(n: string, v: unknown): void };
       setupUniforms(context: unknown): void;
+      vertexBufferLayout: { buffer: unknown };
     };
+    if (real) node.vertexBufferLayout.buffer = this.corners ??= (world.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).createVertexBuffer(new Uint8Array(REAL_CORNERS).buffer, WebGL2RenderingContext.STATIC_DRAW);
     const base = node.programManager.currentConfig.base;
     let vs = base.vertexShader;
     const swap = (from: string, to: string): void => {
@@ -574,12 +633,32 @@ export class PaintedThreads {
       vs = vs.replace(from, to);
     };
     const wave = this.host.wave;
-    swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
-    swap('float frame = animate(inFrame);', VERT_LEAN);
-    swap('mat3 viewMatrix =', VERT_POSE);
-    if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
-    swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
-    node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
+    swap('void main ()', `${wave ? 'uniform vec2 uOwnWave;\n' : ''}${real ? REAL_BEND : ''}${VERT_HEAD}`);
+    let lean = VERT_LEAN;
+    let pose = VERT_POSE;
+    if (real) {
+      // a tuft of the real meadow bends by its own height's reach; what stands beside it (a tuft round a log) keeps the thread's
+      // a slot with no tuft in it leaves here, before the wind is read and the bodies are asked
+      lean = 'if (scaleX == 0.0) {\n  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n  return;\n}\nvec3 bladePose = vec3(0.0, 1.0, 1.0);\nvec2 joint = vec2(0.5, 1.0);\n' + lean.replace(
+        'frame +=',
+        `if (inRotation.y > 0.0) {\n    bladePose = bendBlade(inRotation.y, realWind(signal, strong, uBladeWay.w, fract(own * 7.31)) + 0.5 * idle * uBladeWay.xy + 0.5 * shove, lay, joint);\n  } else frame +=`,
+      );
+      // a foot of the walker's lays what it treads on; from a creature's body it leans straight away, not only to its left or right: beside it aside, before it toward the eye
+      lean = lean
+        .replace('float push = 0.0;', 'float push = 0.0;\n  vec2 shove = vec2(0.0);\n  vec2 lay = vec2(0.0);')
+        .replace('vec2 d = root - b.xy;', 'vec2 d = root - b.xy;\n    if (b.w > 0.0 && inRotation.y > 0.0) {\n      vec2 laid = b.z * footLay(d * uLand.z, own);\n      if (dot(laid, laid) > dot(lay, lay)) lay = laid;\n      continue;\n    }')
+        .replace('if (abs(to) > abs(push)) push = to;', 'if (abs(to) > abs(push)) push = to;\n    vec2 away = abs(to) * d / uReach / max(0.2, 1.0 - q);\n    if (dot(away, away) > dot(shove, shove)) shove = away;');
+      // a tuft along a log is as stiff as the meadow's blades of its height
+      pose = pose.replace('if (y < 0.0) {', 'if (y < 0.0 && inRotation.y <= 0.0) {\n      tip *= bladeFree(height);');
+      swap('if (inVertex == 0.0)', VERT_JOINT);
+      const position = 'position = viewMatrix * transformMatrix * position;';
+      swap(position, `bool midway = y < -0.25 && y > -0.75;\n    position.x -= (midway ? -joint.x : y) * bladePose.x * scaleX;\n    position.y *= midway ? joint.y : bladePose.y;\n    ${position}`);
+    }
+    swap('float frame = animate(inFrame);', lean);
+    swap('mat3 viewMatrix =', pose);
+    if (wave || real) swap(VERT_TINT, `${VERT_TINT}${wave ? '\n    outTint.rgb *= 1.0 + uOwnWave.y * front;' : ''}${real ? '\n    outTint.rgb *= bladePose.z;' : ''}`);
+    swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', real ? VERT_REAL_CUT : VERT_CUT);
+    node.programManager.setBaseShader(real ? 'SpriteGPULayerRealGrass' : 'SpriteGPULayerThreads', vs, base.fragmentShader);
     const setup = node.setupUniforms;
     node.setupUniforms = (context: unknown): void => {
       setup.call(node, context);
@@ -619,7 +698,21 @@ export class PaintedThreads {
   private lean(layer: Phaser.GameObjects.SpriteGPULayer, out: Sheet): void {
     const sub = layer.submitterNode as unknown as Submitter;
     const gpu = layer as unknown as { bufferUpdateSegments: number; frameDataTexture: unknown; frame: { source: { glTexture: unknown } }; memberCount: number };
-    const full = sub.run;
+    const count = this.host.realRoot ? REAL_CORNERS.length : 4;
+    const { renderer } = sub.manager;
+    // the engine's whole path draws four corners a member, by a number of its own
+    const engine = sub.run;
+    let draw = renderer.drawInstancedArrays;
+    const six: typeof draw = (c, textures, program, vao, first, _four, instances) => draw.call(renderer, c, textures, program, vao, first, count, instances);
+    const full = count === 4 ? engine : function (this: Submitter, context: { camera: object }): void {
+      draw = renderer.drawInstancedArrays;
+      renderer.drawInstancedArrays = six;
+      try {
+        engine.call(this, context);
+      } finally {
+        renderer.drawInstancedArrays = draw;
+      }
+    };
     let own: ReturnType<Submitter['programManager']['getCurrentProgramSuite']> = null;
     let textures: unknown[] = [];
     sub.run = (context) => {
@@ -629,7 +722,7 @@ export class PaintedThreads {
         own.program.setUniform('uBox', out.box);
         own.program.setUniform('uMover[0]', out.movers);
         own.program.setUniform('uMark[0]', out.marks);
-        sub.manager.renderer.drawInstancedArrays(context, textures, own.program, own.vao, 0, 4, gpu.memberCount);
+        sub.manager.renderer.drawInstancedArrays(context, textures, own.program, own.vao, 0, count, gpu.memberCount);
         return;
       }
       full.call(sub, context);
@@ -661,6 +754,12 @@ export class PaintedThreads {
       u[o + 32] = u[o + 34] = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[0], 1);
       u[o + 33] = u[o + 35] = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[1], 1);
       f[o + 36] = 0.5;
+      const tuft = this.host.realRoot && shapes().list[t.shape]!.real;
+      if (tuft) {
+        // Rotation stays at zero. Its unused animation amplitude carries the blade height.
+        f[o + 9] = t.h;
+        f[o + 36] = (0.5 - tuft.left) / tuft.width;
+      }
       f[o + 37] = 1;
       f[o + 40] = f[o + 41] = 1;
     }
@@ -682,7 +781,7 @@ export class PaintedThreads {
     if (!this.ready(i, j)) return undefined;
     const made = this.host.made(i, j);
     if (made !== 'own' && made !== 'wait') {
-      const chunk = this.lay(i, j, key, unpackChunk(made).slice(0, SLOT));
+      const chunk = this.lay(i, j, key, unpackChunk(made).slice(0, this.slotSize));
       yield;
       this.place(chunk);
       return chunk;
@@ -693,14 +792,23 @@ export class PaintedThreads {
     yield;
     const plant = this.host.plants(x, y, patch.w, patch.h);
     yield;
-    const bare = bareTest(barePatch(patch, i, j), (this.flowers ??= flowerTest(flowers)));
+    const flower = (this.flowers ??= flowerTest(flowers));
+    if (this.host.realRoot) {
+      const threads = (yield* realChunkParts(i, j, patch, this.host.realRoot, (ax, ay) => plant(ax, ay) || flower(ax, ay))).slice(0, this.slotSize);
+      yield;
+      const chunk = this.lay(i, j, key, threads);
+      yield;
+      this.place(chunk);
+      return chunk;
+    }
+    const bare = bareTest(barePatch(patch, i, j), flower);
     yield;
     const meadow = (ax: number, ay: number): boolean => this.host.meadow(ax, ay);
     const body = chunkThreads(i, j, { meadow, bare, colour: (ax, ay) => footColour(patch, ax, ay) });
     yield;
     const field = edgeField(meadow, x, y, patch.w, patch.h);
     yield;
-    const threads = edgeGrass(i, j, body, { meadow, bare, plant, patch }, field).threads.slice(0, SLOT);
+    const threads = edgeGrass(i, j, body, { meadow, bare, plant, patch }, field).threads.slice(0, this.slotSize);
     yield;
     const chunk = this.lay(i, j, key, threads);
     yield;
@@ -739,7 +847,7 @@ export class PaintedThreads {
     const was = this.slots[slot];
     const n = chunk?.threads.length ?? 0;
     const upto = Math.max(n, was?.threads.length ?? 0);
-    for (let k = 0; k < upto; k++) this.write(g, slot * SLOT + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
+    for (let k = 0; k < upto; k++) this.write(g, slot * this.slotSize + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
     this.slots[slot] = chunk;
     if (was && was.key !== chunk?.key) {
       this.made.delete(was.key);
@@ -782,7 +890,7 @@ export class PaintedThreads {
     for (let k = lo; k < threads.length && threads[k]!.y - topH() < s.y + s.h; k++) {
       const t = threads[k]!;
       const [l, r] = spanOf(t.shape);
-      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) out.push(k);
+      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && (shapes().list[t.shape]!.real ? (s.pad === undefined || tuftNear(t, s, s.pad)) && tuftOver(t, s.hits) : s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1))) out.push(k);
     }
     return out;
   }
@@ -791,9 +899,9 @@ export class PaintedThreads {
   private place(chunk: Chunk): boolean {
     this.covers.clear();
     const cleared = this.clear(chunk);
-    const x0 = chunk.i * CHUNK.w - HALF;
+    const x0 = chunk.i * CHUNK.w - this.half;
     const y0 = chunk.j * CHUNK.h - topH();
-    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
+    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * this.half && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
     const ids = near.map((s) => s.id).join(';');
     if (ids === chunk.near) {
       if (cleared) this.fronts(chunk);
@@ -836,9 +944,9 @@ export class PaintedThreads {
 
   /** The threads that stand over a lying thing, which are not drawn; says whether that set changed. */
   private clear(chunk: Chunk): boolean {
-    const x0 = chunk.i * CHUNK.w - HALF;
+    const x0 = chunk.i * CHUNK.w - this.half;
     const y0 = chunk.j * CHUNK.h - topH();
-    const near = this.lies.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
+    const near = this.lies.filter((s) => s.x < x0 + CHUNK.w + 2 * this.half && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
     const ids = near.map((s) => s.id).join(';');
     if (ids === chunk.low) return false;
     chunk.low = ids;
@@ -908,12 +1016,13 @@ export class PaintedThreads {
     // a thing that presses the grass round it (lain.ts, art px) has no foot band, and no thread within that reach of it
     const press = (low && (a.data?.get('pressed') as number | undefined)) || 0;
     const end = low && m && !press ? footRow(m, win) : Infinity;
+    const half = low && m && !press && this.host.realRoot ? footRow(m, win, TUFT_COVER) : end;
     const hits: Static['hits'] = !m
       ? () => true
-      : (x0, y0, x1, y1) => {
+      : (x0, y0, x1, y1, upper) => {
           for (let ay = y0 - press; ay < y1 + press; ay++) {
             const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
-            if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
+            if (j < win.y || j >= Math.min(m.h, win.y + win.height, upper ? half : end)) continue;
             for (let ax = x0 - press; ax < x1 + press; ax++) {
               let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
               if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
@@ -923,7 +1032,7 @@ export class PaintedThreads {
           }
           return false;
         };
-    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), hits };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), ...(m ? { pad: press + 1 } : {}), hits };
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
@@ -1067,12 +1176,20 @@ export class PaintedThreads {
     for (const p of under) p.ub = this.held!.depth - HELD_STEP;
     const groups = stabLayers(items, EPS);
     under.forEach((p, k) => (p.ub = ubs[k]!));
+    // a thread that comes into no layer keeps no member: lit again, it would be written over another's
+    for (const p of items) p.sheet = p.at = undefined;
+    const picked = pickSheets(this.pieces.map((s) => s.size), groups.map((g) => g.items.length));
+    const taken = new Set(picked);
+    // the sheets nobody took, the smallest first: a sheet that must be made takes the place of one
+    const spare = this.pieces.filter((_, k) => !taken.has(k)).sort((a, b) => a.size - b.size);
+    const had = this.pieces;
+    this.pieces = picked.map((k) => had[k]!);
     for (let n = 0; n < groups.length; n++) {
       const g = groups[n]!;
       g.items.sort((a, b) => a.t.y - b.t.y);
       let s = this.pieces[n];
-      if (!s || s.size < g.items.length) {
-        this.discard(s);
+      if (!s) {
+        this.discard(spare.shift());
         s = this.pieces[n] = this.sheet(Math.ceil(g.items.length / 256) * 256, g.depth);
       }
       for (let k = 0, to = Math.max(g.items.length, s.filled); k < to; k++) this.write(s, k, g.items[k]?.t, g.items[k]?.tint);
@@ -1097,7 +1214,10 @@ export class PaintedThreads {
       s.reach[3] = y1;
       s.layer.setDepth(g.depth);
     }
+    this.pieces.push(...spare);
     for (let n = groups.length; n < this.pieces.length; n++) this.pieces[n]!.layer.setVisible(false);
+    // left out for the tool in her hand alone: a new light on it asks for no new layers, they are made again when the tool goes
+    for (const p of under) if (!p.sheet) p.at = -1;
     this.used = groups.length;
   }
 
@@ -1145,7 +1265,7 @@ export class PaintedThreads {
       this.cols = Math.max(cols, this.cols);
       this.rows = Math.max(rows, this.rows);
       this.discard(this.ground);
-      this.ground = this.sheet(this.cols * this.rows * SLOT, GROUND_DEPTH);
+      this.ground = this.sheet(this.cols * this.rows * this.slotSize, GROUND_DEPTH);
       this.slots = new Array<Chunk | undefined>(this.cols * this.rows).fill(undefined);
       this.made.clear();
       this.job = undefined;
@@ -1224,7 +1344,7 @@ export class PaintedThreads {
     const f = frame.figure;
     const world = this.world!;
     if (!this.front) {
-      this.front = this.sheet(4 * SLOT, 0);
+      this.front = this.sheet(4 * this.slotSize, 0);
       this.frontSlots = [undefined, undefined, undefined, undefined];
     }
     const s = this.front;
@@ -1239,7 +1359,7 @@ export class PaintedThreads {
         const was = this.frontSlots[slot];
         if (was?.tints === chunk?.tints && was?.gone === chunk?.gone) continue;
         this.frontSlots[slot] = chunk && { tints: chunk.tints, gone: chunk.gone };
-        for (let k = 0; k < SLOT; k++) this.write(s, slot * SLOT + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
+        for (let k = 0; k < this.slotSize; k++) this.write(s, slot * this.slotSize + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
       }
     }
     s.box.set([this.x + (f.ax - FRONT.half) / this.art, this.y + f.ay / this.art, this.x + (f.ax + FRONT.half) / this.art, this.y + (f.ay + FRONT.down) / this.art]);
@@ -1291,18 +1411,75 @@ export class PaintedThreads {
     // about to be made again this frame: the member it stood in may no longer be its own
     if (this.dirty) return;
     if (p.sheet) this.write(p.sheet, p.at!, p.t, p.tint);
-    else if (p.lb < p.ub) this.dirty = true;
+    else if (p.at === undefined && p.lb < p.ub) this.dirty = true;
+  }
+
+  /** The walker's two feet, art px: where her picture has them, eased from one cell of the walk to the next, so the grass gives way as a foot comes down and not at a jump. */
+  private treads(figure: Body, now: number): readonly { x: number; y: number; k: number }[] {
+    const p = this.world?.player;
+    const mask = p?.frame && this.host.maskSoon?.(p.frame);
+    const ease = 1 - Math.exp(-Math.max(0, now - this.feetAt) / FOOT_EASE);
+    this.feetAt = now;
+    const soles = mask ? (this.soles.get(mask) ?? this.soles.set(mask, solesOf(mask)).get(mask)!) : undefined;
+    const atX = p ? (p.x - this.x) * this.art : figure.ax;
+    const atY = p ? (p.y - this.y) * this.art : figure.ay;
+    for (let k = 0; k < 2; k++) {
+      const s = soles?.[k];
+      const col = s && mask ? (p!.flipX ? mask.w - s.x : s.x) : 0;
+      const f = this.feet[k]!;
+      // a cell the worker has not read yet: the feet stay where they are under her
+      if (!s && f.on) {
+        f.x = atX + f.dx;
+        f.y = atY + f.dy;
+        continue;
+      }
+      const x = s ? (p!.x - p!.originX * p!.displayWidth + col * Math.abs(p!.scaleX) - this.x) * this.art : figure.ax;
+      const up = s ? s.up * Math.abs(p!.scaleY) * this.art : 0;
+      const y = figure.ay - up;
+      // the far foot stands a few rows up; one higher than that is in the air and treads on nothing
+      const treads = 1 - Math.max(0, Math.min(1, (up - FOOT_LIFT[0]) / (FOOT_LIFT[1] - FOOT_LIFT[0])));
+      // the ground she covers is not eased, or the feet would trail behind her; only where they are under her
+      const dx = x - atX;
+      const dy = y - atY;
+      f.dx = f.on ? f.dx + (dx - f.dx) * ease : dx;
+      f.dy = f.on ? f.dy + (dy - f.dy) * ease : dy;
+      f.k = f.on ? f.k + (treads - f.k) * ease : treads;
+      f.on = true;
+      f.x = atX + f.dx;
+      f.y = atY + f.dy;
+    }
+    return this.feet;
   }
 
   private uniforms(frame: ThreadFrame, now: number): void {
     this.host.wind()?.grid.field.bladeUniforms(this.bladeWay, this.bladePose);
     this.bend.fill(0);
     let n = 0;
-    const put = (ax: number, ay: number, k: number): void => {
-      if (n < MAX_BENDS) this.bend.set([this.x + ax / this.art, this.y + ay / this.art, k, 0], 4 * n++);
+    const put = (ax: number, ay: number, k: number, foot = 0): void => {
+      if (n >= MAX_BENDS) return;
+      this.bend[4 * n] = this.x + ax / this.art;
+      this.bend[4 * n + 1] = this.y + ay / this.art;
+      this.bend[4 * n + 2] = k;
+      this.bend[4 * n++ + 3] = foot;
     };
+    if (this.host.realRoot) {
+      // her feet first, then the creatures, then the places her feet have just left: what finds no room is the least of them
+      const feet = frame.figure ? this.treads(frame.figure, now) : undefined;
+      if (!feet) for (const f of this.feet) f.on = false;
+      if (feet) for (const f of feet) put(f.x, f.y, f.k, 1);
+      for (const b of frame.bodies) put(b.ax, b.ay, 1);
+      if (feet) {
+        const a = this.steps[0]!.step(feet[0]!.x, feet[0]!.y, now / 1000, feet[0]!.k);
+        const b = this.steps[1]!.step(feet[1]!.x, feet[1]!.y, now / 1000, feet[1]!.k);
+        for (let i = 1; i < Math.max(a.length, b.length); i++) {
+          if (i < a.length) put(a[i]!.x, a[i]!.y, a[i]!.k, 1);
+          if (i < b.length) put(b[i]!.x, b[i]!.y, b[i]!.k, 1);
+        }
+      }
+      return;
+    }
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
-    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now)) put(s.x, s.y, s.k);
+    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now / 1000)) put(s.x, s.y, s.k);
   }
 
   /** Who is drawn over which layer, and the marks on the ground each layer must leave whole. */
@@ -1319,7 +1496,7 @@ export class PaintedThreads {
       for (const b of near) {
         if (n >= MAX_MOVERS) break;
         if (b.depth >= depth || (!figure && b === frame.figure)) continue;
-        if (reach && (b.ax + b.hw + HALF < reach[0]! || b.ax - b.hw - HALF > reach[2]! || b.ay + 1 < reach[1]! || b.ay - b.h > reach[3]!)) continue;
+        if (reach && (b.ax + b.hw + this.half < reach[0]! || b.ax - b.hw - this.half > reach[2]! || b.ay + 1 < reach[1]! || b.ay - b.h > reach[3]!)) continue;
         s.movers.set([this.x + b.ax / this.art, this.y + b.ay / this.art, b.hw / this.art, b.h / this.art], 4 * n++);
       }
       s.marks.fill(0);
@@ -1389,7 +1566,7 @@ export class PaintedThreads {
       this.cost.frame += performance.now() - t0;
       return had;
     }
-    const reach = body.hw + EDGE.reach + EDGE.side + HALF;
+    const reach = body.hw + EDGE.reach + EDGE.side + this.half;
     const seeds: Seed[] = [];
     const stood: [Seed, number][] = [];
     // a walker's cut also asks what grows before the feet, as far as a tall thread reaches back over them

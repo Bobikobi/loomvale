@@ -440,13 +440,13 @@ const AT_THE_GROUND: ReadonlySet<string> = new Set(['kindle', 'light', 'feed', '
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
+/** A fire laid by hand on open ground: a log is a little over half a body long, and the burnt logs it leaves are the same wood. */
+const OWN_FIRE_FIT = 0.88;
 /** The campfire loop's size before the fire's answer: a little smaller as it settles (fire-rise.ts). */
 const campfireFit = (fit = CAMPFIRE_FIT, rise?: FireRise): number => (rise ? rise.shown.fit : FIRE_FULL.fit) * fit;
 /** The flame's height by the weather, as a share of its wood's own, with the fed log's flare on it. */
 const answeredHeight = (a: FireAnswer): number => a.flameHeight * (1 + FIRE_ANSWER_LOOK.feedHeight * a.flare);
 /** The loop's frame split into its flame and its logs (effects.ts CAMPFIRE_SPLIT), the rows of the frame the pivot (the foot) lies on. */
-const CAMPFIRE_CUT: FlameSplit = { ...CAMPFIRE_SPLIT, foot: EFFECTS.campfire.pivot[1] };
-/** How far above the burnt ring's front rim its ash has its middle (row 22.5 of the art's 32): a dying flame and the smoke after it stand there, not on the stones behind. */
 const COLD_FOOT = 9.5 * (T / ART_PX);
 /** where the smoke begins in the flame, share of the loop's height: inside the lowest of its shapes, or it floated 10 px over it (29.12: 17 to 45 px tall of 63) */
 const SMOKE_IN_FLAME = 0.2;
@@ -800,6 +800,8 @@ export class WorldScene extends Phaser.Scene {
   private viewRect = new Phaser.Geom.Rectangle(0, 0, T, T);
   private meadowZone: TileZone | undefined;
   private groveZone: TileZone | undefined;
+  private bankZone?: TileZone;
+  private zones: AirNow['zones'];
   private signs = new Map<string, string>();
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
@@ -1612,17 +1614,17 @@ export class WorldScene extends Phaser.Scene {
     }
     const meadow: number[] = [];
     const grove: number[] = [];
-    if (RICH.motion) {
-      for (let y = 0; y < m.height; y++) {
-        for (let x = 0; x < m.width; x++) {
-          const tag = at(x, y)?.tag;
-          if (tag === 'meadow') meadow.push(x, y);
-          else if (tag === 'grove') grove.push(x, y);
-          const landing = tag === undefined ? undefined : LANDING[tag];
-          if (landing) {
-            if (!this.rainTiles.has(landing)) this.rainTiles.set(landing, []);
-            this.rainTiles.get(landing)!.push(x, y);
-          }
+    const bank: number[] = [];
+    for (let y = 0; y < m.height; y++) {
+      for (let x = 0; x < m.width; x++) {
+        const tag = at(x, y)?.tag;
+        if (tag === 'meadow') meadow.push(x, y);
+        else if (tag === 'grove') grove.push(x, y);
+        else if (tag === 'riverbank') bank.push(x, y);
+        const landing = tag === undefined || !RICH.motion ? undefined : LANDING[tag];
+        if (landing) {
+          if (!this.rainTiles.has(landing)) this.rainTiles.set(landing, []);
+          this.rainTiles.get(landing)!.push(x, y);
         }
       }
     }
@@ -1718,10 +1720,11 @@ export class WorldScene extends Phaser.Scene {
       this.stream = stream;
       this.chunks = new GroundChunks(this, m.width, m.height, gd, T, this.groundFrames, DEPTH.ground, makePainter, (tx, ty) => stream.holds(tx, ty));
     }
-    if (RICH.motion) {
-      this.meadowZone = new TileZone(meadow);
-      this.groveZone = new TileZone(grove);
-    }
+    // with motion off too: the fireflies are born over the meadow and the bank there as well
+    this.meadowZone = new TileZone(meadow);
+    this.groveZone = new TileZone(grove);
+    this.bankZone = new TileZone(bank);
+    this.zones = airZones(this.meadowZone, this.groveZone, this.bankZone);
     // eyes watch from the edge of the forest and from the rubble, never from open ground
     for (let y = 1; y < m.height - 1; y++) {
       for (let x = 1; x < m.width - 1; x++) {
@@ -4188,7 +4191,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   airZones(): AirNow['zones'] {
-    return airZones(this.meadowZone, this.groveZone);
+    return this.zones;
   }
 
   /**
@@ -5001,7 +5004,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.rainNow > 0) this.tuneRain();
     const day = this.night < 0.5;
     // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
-    if (this.meadowZone && (this.butterflies || RICH.motion)) {
+    if (this.meadowZone) {
       this.meadowZone.refresh(view);
       // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
       if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && Math.max(rainAnswer(this.rainNow), this.weatherHush) < 0.5);
@@ -5010,6 +5013,7 @@ export class WorldScene extends Phaser.Scene {
       this.groveZone.refresh(view);
       if (this.leaves) this.setEmitting(this.leaves, this.groveZone.count > 0);
     }
+    this.bankZone?.refresh(view);
     for (const l of this.locals) this.setEmitting(l.emitter, Phaser.Geom.Rectangle.Overlaps(l.rect, this.viewRect));
   }
 
