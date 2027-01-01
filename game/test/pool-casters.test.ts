@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { withinReach } from '../src/pool-casters';
+import { sharedTable } from '../src/sheet-colours';
 import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, bodyTexels, flameBase, glassTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 import { washVeil } from '../src/rain';
@@ -1417,4 +1418,14 @@ describe('a piece whose parts stand on rows of their own is lit from each part\'
     expect(wrong).toBe(0);
     expect(Math.min(left, kept, nearer)).toBeGreaterThan(20);
   });
+});
+
+test('swaps a worker copy of the shared colour table for the one of this thread, and leaves an own palette alone', () => {
+  const many = Uint8ClampedArray.from({ length: 70000 * 4 }, (_, i) => (i % 4 === 3 ? 255 : Math.floor(Math.floor(i / 4) / 256 ** (i % 4)) % 256));
+  const here = coloursNear(many, 70000);
+  const sent = { idx: here.idx, pal: here.pal.slice() };
+  expect(sharedTable(sent).pal).toBe(here.pal);
+  expect(sharedTable(sent).idx).toBe(here.idx);
+  const own = coloursNear(Uint8ClampedArray.of(1, 2, 3, 255), 1);
+  expect(sharedTable(own)).toBe(own);
 });
