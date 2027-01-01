@@ -70,6 +70,7 @@ class SmokeDevice {
     if (!suite) return;
     const buffer = this.layout.buffer;
     const vertices = buffer.viewF32!;
+    const inverseLength = 1 / smoke.nodes[smoke.nodeCount - 1]!.distance;
     let at = 0;
     for (let i = 0; i < smoke.nodeCount; i++) {
       const { x, y, width, age, ink, feed, distance, nx, ny, cover } = smoke.nodes[i]!;
@@ -97,6 +98,7 @@ class SmokeDevice {
     program.setUniform('uTime', (smoke.last / 1000 + smoke.phase) % SMOKE_LOOP);
     program.setUniform('uAir', this.air);
     program.setUniform('uOpacity', opacity);
+    program.setUniform('uInvLength', inverseLength);
     program.applyUniforms(suite.program);
     renderer.drawElements(context, this.textures, suite.program, suite.vao, smoke.nodeCount * 2, 0, renderer.gl.TRIANGLE_STRIP);
   }

@@ -1,7 +1,6 @@
-import { newAir } from '../src/air';
-import { newFireSmoke, SMOKE_AGE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
+import { SMOKE_AGE, type FireSmoke } from '../src/fire-smoke';
 import { SHEET_HEIGHT, SHEET_WIDTH, SMOKE_LOOP, smokeTexels, WARP_SIZE } from '../src/fire-smoke-shader';
-import { seeded } from '../src/flicker';
+import { recordedSmoke, RECORDED_FRAMES, type SmokeScene } from './fire-smoke-recording';
 
 export const FIRE_WIDTH = 28;
 export const PICTURE = { width: 288, height: 208, x: 72, y: 180 };
@@ -28,21 +27,23 @@ function sample(data: Uint8Array, width: number, height: number, u: number, v: n
     mix(data[(row1 + x0) * stride + channel]!, data[(row1 + x1) * stride + channel]!, x - ix), y - iy) / 255;
 }
 
-export function smokePicture(view = PICTURE, cell = 1) {
+export function smokePicture(view: typeof PICTURE & { zoom?: number; worldX?: number; worldY?: number } = PICTURE, cell = 1) {
   const { width, height, x, y } = view;
-  return { width, height, x, y, cell, alpha: new Float32Array(width * height), luma: new Float32Array(width * height) };
+  return { width, height, x, y, cell, zoom: view.zoom ?? 4, worldX: view.worldX ?? 0, worldY: view.worldY ?? 0, alpha: new Float32Array(width * height), luma: new Float32Array(width * height) };
 }
 
 type SmokeNode = FireSmoke['nodes'][number];
 
 /** CPU rasterization of the same indexed triangles and edge samples as WebGL. */
 export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke, dark = smoke.air.dark,
-  section?: (at: number, age: number, across: number, width: number) => void) {
-  const { width, height, x, y, cell, alpha, luma } = picture;
+  section?: (at: number, age: number, across: number, width: number, distance: number) => void) {
+  const { width, height, cell, zoom, worldX, worldY, alpha, luma } = picture;
   alpha.fill(0);
   luma.fill(GROUND);
   const time = (smoke.last / 1000 + smoke.phase) % SMOKE_LOOP;
-  const rain = smoke.wet, scale = 4 / cell;
+  const rain = smoke.wet, scale = zoom / cell;
+  const x = picture.x - worldX * scale, y = picture.y - worldY * scale;
+  const length = smoke.nodes[smoke.nodeCount - 1]?.distance ?? 0;
   let area = 0;
 
   function triangle(a: SmokeNode, b: SmokeNode, second: boolean): void {
@@ -79,22 +80,23 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const side = 1 - Math.abs(u);
         const edge = smooth(0, 0.47, side + 0.06 * shiftX + 0.10 * grain) * smooth(0, 0.16, side);
         const root = 1 - smooth(0.06, mix(0.38, 0.54, rain), age);
-        const open = smooth(0.46, 0.90, q);
-        const phase = 6.2831853 * (0.57 * age - time / 3.15);
+        const along = mix(a.distance, b.distance, t) / length;
+        const open = smooth(0.53, 0.86, along);
+        const phase = 6.2831853 * (0.56 * age - time / 3.15);
         const roll = Math.sin(phase + 0.4 * shear);
         const swell = Math.sin(phase + 1.5 + 0.55 * roll);
-        const eddy = Math.sin(2 * phase + 0.8);
-        const left = mix(-0.10 + 0.24 * swell, -0.43 + 0.11 * swell, open) * (1 - root);
-        const right = mix(0.21 + 0.15 * eddy, 0.44 + 0.07 * eddy, open);
-        const leftEnd = 1 - smooth(0.58, 0.80 + 0.03 * swell, q);
-        const rightEnd = 1 - smooth(0.64, 0.89 + 0.01 * eddy, q);
-        const broad = lobe(u - left, mix(0.85 + 0.12 * roll, 0.56, open)) * (0.94 + 0.40 * roll) * leftEnd;
-        const wisp = lobe(u - right, mix(0.76 + 0.08 * swell, 0.52, open)) * (0.68 + 0.31 * swell) * rightEnd;
-        const join = (0.45 + 2.40 * rain) * root + 0.24 * (1 - root) * (1 - smooth(0.45, 0.76, q));
-        const density = ink * edge * (broad + wisp * (1 - 0.62 * root)
-          + join * lobe(u, 0.77));
-        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain)
-          * -Math.expm1(-density) * mix(a.cover, b.cover, t);
+        const billow = 1 + (1 - root) * (0.18 * roll + 0.045 * swell);
+        const left = mix(-0.20 + 0.10 * swell, -0.44 + 0.09 * swell, open) * (1 - root);
+        const right = mix(0.22 + 0.07 * roll, 0.43 + 0.10 * roll, open);
+        const leftEnd = 1 - smooth(0.59, 0.83 + 0.035 * swell, along);
+        const rightEnd = 1 - smooth(0.64, 0.94 + 0.02 * roll, along);
+        const veil = (1 - 0.58 * smooth(0.53, 0.99, q)) * (1 - smooth(0.64, 0.96, along));
+        const broad = lobe(u - left, billow * mix(0.84, 0.48, open)) * (0.93 + 0.29 * roll) * leftEnd;
+        const wisp = lobe(u - right, billow * mix(0.80, 0.47, open)) * (0.78 - 0.25 * roll) * rightEnd;
+        const join = (0.45 + 2.40 * rain) * root + 0.27 * (1 - root) * (1 - open);
+        const density = ink * edge * veil * (broad + wisp * (1 - 0.62 * root)
+          + join * lobe(u, 0.77 * billow));
+        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain) * -Math.expm1(-density) * mix(a.cover, b.cover, t);
         const grey = 168 - 17 * dark + 8 * roll - 12 * feed + 78 * smoke.pigment;
         const foot = 1 - smooth(0.04, 0.31, age);
         const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
@@ -103,7 +105,7 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const at = py * width + px;
         alpha[at] = mix(alpha[at]!, 1, opacity);
         luma[at] = mix(luma[at]!, 0.2126 * red + 0.7152 * green + 0.0722 * blue, opacity);
-        section?.(at, q, u, 2 * mix(a.width, b.width, t) * scale);
+        section?.(at, q, u, 2 * mix(a.width, b.width, t) * scale, mix(a.distance, b.distance, t));
       }
     }
   }
@@ -114,13 +116,6 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
     triangle(a, b, true);
   }
   return { count: smoke.nodeCount ? 1 : 0, vertices: smoke.nodeCount * 2, area };
-}
-
-export function pictureAir(strength: number) {
-  const air = newAir();
-  air.dark = 0;
-  air.wind.strength = strength;
-  return air;
 }
 
 export const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? 0;
@@ -162,7 +157,6 @@ export function readPicture(picture: ReturnType<typeof smokePicture>, tipX: numb
     if (mass) {
       reach = Math.max(reach, up + cell / 2);
       thick = Math.max(thick, occupied * cell);
-
     }
   }
   return { ink: ink * cell * cell, densest, reach, thick, width: Math.max(0, right - left),
@@ -172,7 +166,7 @@ export function readPicture(picture: ReturnType<typeof smokePicture>, tipX: numb
 }
 
 /** Maximum diagonal-connected excursion from the live foot, at the same luma cut as the picture bars. */
-function connectedReach(picture: ReturnType<typeof smokePicture>, direction: number, tipRise: number) {
+function connectedReach(picture: ReturnType<typeof smokePicture>, tipX: number, tipY: number) {
   const { width, height, x, y, luma } = picture;
   const seen = new Uint8Array(luma.length);
   const queue: number[] = [];
@@ -183,10 +177,10 @@ function connectedReach(picture: ReturnType<typeof smokePicture>, direction: num
     if (seen[at] || luma[at]! - GROUND < VISIBLE) return;
     seen[at] = 1;
     queue.push(at);
-    far = Math.max(far, direction * (col + 0.5 - x));
+    far = Math.max(far, col + 0.5 - x - tipX);
   };
-  const tip = y - tipRise;
-  for (let row = tip - 4; row < tip; row++) for (let col = x - 7; col <= x + 7; col++) visit(col, row);
+  const tip = Math.round(y - tipY), foot = Math.round(x + tipX);
+  for (let row = tip - 4; row < tip; row++) for (let col = foot - 7; col <= foot + 7; col++) visit(col, row);
   for (let i = 0; i < queue.length; i++) {
     const at = queue[i]!, col = at % width, row = Math.floor(at / width);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) visit(col + dx, row + dy);
@@ -194,67 +188,90 @@ function connectedReach(picture: ReturnType<typeof smokePicture>, direction: num
   return far;
 }
 
-export function plumePicture(strength: number, hz: number, cap: number) {
+export function plumePicture(scene: SmokeScene, hz: number, cap: number) {
   const rows: ReturnType<typeof readPicture>[] = [], reaches: number[] = [], gaps: number[] = [], widths: number[] = [], folds: number[] = [];
   let count = 0, vertices = 0, area = 0, jump = 0;
-  for (const seed of [5, 19, 38]) {
-    const smoke = newFireSmoke(seeded(seed), true);
-    smoke.air = pictureAir(strength);
-    smoke.tipRise = 1;
-    let time = 0;
-    smoke.windAtHeight = (x, _y, height) => strength * (1 + 0.16 * Math.sin(time / 520 - height / 33 + x / 28));
-    let pixels = smokePicture(), previous = smokePicture();
-    const begin = 8 * hz;
-    for (let frame = 0; frame < begin + 2.4 * hz; frame++) {
-      time = frame * 1000 / hz;
-      smoke.lean = smoke.windAtHeight(0, 0, 0);
-      stepFireSmoke(smoke, time, cap);
-      if (frame < begin) continue;
-      const stats = paintSmoke(pixels, smoke, 0);
-      count = Math.max(count, stats.count);
-      vertices = Math.max(vertices, stats.vertices);
-      area = Math.max(area, stats.area);
-      if ((frame - begin) % (hz / 10) === 0) {
-        rows.push(readPicture(pixels, 0, 4));
-        reaches.push(connectedReach(pixels, Math.sign(strength) || 1, 4));
-        const { width, x, y, luma } = pixels;
-        let open = 0, inside = 0;
-        for (let i = 1; i < smoke.nodeCount; i++) {
-          const node = smoke.nodes[i]!;
-          const sampleBand = (t: number) => {
-            const col = Math.floor(x + 4 * (node.x + t * node.width * node.nx));
-            const row = Math.floor(y + 4 * (node.y + t * node.width * node.ny));
-            return (row >= 0 && row < pixels.height && col >= 0 && col < width) ? luma[row * width + col]! - GROUND : 0;
-          };
-          if (node.age >= 0.12 && node.age <= 0.42) {
-            const core = [-0.5, -0.25, 0, 0.25, 0.5].map(sampleBand);
-            folds.push(Math.max(...core) - Math.min(...core));
-          }
-          if (node.age < 1.6 || node.age > 2.2) continue;
-          for (const t of [-0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66]) {
-            inside++;
-            if (sampleBand(t) < VISIBLE) open++;
-          }
+  const replay = recordedSmoke(scene, cap, hz);
+  const view = { width: 350, height: 220, x: 74, y: 206, worldX: 520, worldY: 192 };
+  let pixels = smokePicture(view), previous = smokePicture(view);
+  let joint = new Uint8Array(pixels.luma.length), previousJoint = new Uint8Array(pixels.luma.length);
+  const begin = 2.5 * hz;
+  for (let frame = 0; frame < RECORDED_FRAMES * hz / 60 - (hz / 60 - 1); frame++) {
+    const smoke = replay.step(frame);
+    if (frame < begin) continue;
+    joint.fill(0);
+    const stats = paintSmoke(pixels, smoke, 0, (at, age) => {
+      if (age < 0.30 / SMOKE_AGE) joint[at] = 1;
+    });
+    count = Math.max(count, stats.count);
+    vertices = Math.max(vertices, stats.vertices);
+    area = Math.max(area, stats.area);
+    if ((frame - begin) % (hz / 10) === 0) {
+      const tipX = 4 * (smoke.x - smoke.hearthX), tipY = 4 * (smoke.hearthY - smoke.y + smoke.tipRise!);
+      rows.push(readPicture(pixels, tipX, tipY));
+      reaches.push(connectedReach(pixels, tipX, tipY));
+      const { width, x, y, luma } = pixels;
+      let open = 0, inside = 0;
+      for (let i = 1; i < smoke.nodeCount; i++) {
+        const node = smoke.nodes[i]!;
+        const sampleBand = (t: number) => {
+          const col = Math.floor(x + 4 * (node.x - view.worldX + t * node.width * node.nx));
+          const row = Math.floor(y + 4 * (node.y - view.worldY + t * node.width * node.ny));
+          return (row >= 0 && row < pixels.height && col >= 0 && col < width) ? luma[row * width + col]! - GROUND : 0;
+        };
+        if (node.age >= 0.12 && node.age <= 0.42) {
+          const core = [-0.5, -0.25, 0, 0.25, 0.5].map(sampleBand);
+          folds.push(Math.max(...core) - Math.min(...core));
         }
-        gaps.push(open / (inside || 1));
-        const root = smoke.nodes[0]!, top = smoke.nodes[smoke.nodeCount - 1]!;
-        widths.push(top.width / root.width);
-      }
-      if (frame > begin) {
-        let square = 0, n = 0;
-        for (let i = 0; i < pixels.luma.length; i++) {
-          const a = pixels.luma[i]!, b = previous.luma[i]!;
-          if (a - GROUND < VISIBLE && b - GROUND < VISIBLE) continue;
-          square += (a - b) ** 2;
-          n++;
+        if (node.age < 1.6 || node.age > 2.2) continue;
+        for (const t of [-0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66]) {
+          inside++;
+          if (sampleBand(t) < VISIBLE) open++;
         }
-        jump = Math.max(jump, Math.sqrt(square / (n || 1)));
       }
-      [pixels, previous] = [previous, pixels];
+      gaps.push(open / (inside || 1));
+      const root = smoke.nodes[0]!, top = smoke.nodes[smoke.nodeCount - 1]!;
+      widths.push(top.width / root.width);
     }
+    if (frame > begin) {
+      let square = 0, n = 0;
+      for (let i = 0; i < pixels.luma.length; i++) {
+        if (joint[i] || previousJoint[i]) continue;
+        const a = pixels.luma[i]!, b = previous.luma[i]!;
+        if (a - GROUND < VISIBLE && b - GROUND < VISIBLE) continue;
+        square += (a - b) ** 2;
+        n++;
+      }
+      jump = Math.max(jump, Math.sqrt(square / (n || 1)));
+    }
+    [pixels, previous] = [previous, pixels];
+    [joint, previousJoint] = [previousJoint, joint];
   }
   return { height: median(rows.map(r => r.reach)), footPeak: median(rows.map(r => r.footPeak)),
     downwind: median(reaches), gaps: median(gaps), topRoot: median(widths), folds: median(folds),
     peakAlpha: Math.max(...rows.map(r => r.densest)),
     count, vertices, area, jump, frames: rows.length };
+}
+
+/** Largest two-pixel loss of alpha along the final quarter of the centre line, including beyond the mesh. */
+export function centerCut(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke) {
+  const { x, y, worldX, worldY, zoom, width, height, alpha } = picture;
+  const last = smoke.nodeCount - 1, length = smoke.nodes[last]!.distance;
+  let loss = 0, segment = 0, older = 0, previous = 0;
+  for (let px = Math.floor(0.75 * length * zoom) - 2; px <= Math.ceil(length * zoom) + 2; px++) {
+    while (segment < last - 1 && smoke.nodes[segment + 1]!.distance < px / zoom) segment++;
+    const a = smoke.nodes[segment]!, b = smoke.nodes[segment + 1]!;
+    const t = (px / zoom - a.distance) / (b.distance - a.distance);
+    const sx = x + zoom * (mix(a.x, b.x, t) - worldX) - 0.5;
+    const sy = y + zoom * (mix(a.y, b.y, t) - worldY) - 0.5;
+    const col = Math.floor(sx), row = Math.floor(sy);
+    if (col < 0 || row < 0 || col >= width - 1 || row >= height - 1) throw new Error('End outside the picture');
+    const i = row * width + col;
+    const value = mix(mix(alpha[i]!, alpha[i + 1]!, sx - col),
+      mix(alpha[i + width]!, alpha[i + width + 1]!, sx - col), sy - row);
+    loss = Math.max(loss, older - value);
+    older = previous;
+    previous = value;
+  }
+  return loss;
 }

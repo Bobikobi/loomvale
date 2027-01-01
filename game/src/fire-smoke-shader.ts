@@ -19,7 +19,7 @@ attribute vec2 inPosition;
 attribute vec4 inPlume;
 attribute vec3 inAir;
 varying vec4 plume;
-varying vec3 air; // shear, distance, open to the sky
+varying vec3 air; // shear, distance, cover
 void main () {
   gl_Position = uProjectionMatrix * vec4(inPosition, 1.0, 1.0);
   plume = inPlume;
@@ -35,8 +35,9 @@ uniform sampler2D uWarp;
 uniform float uTime;
 uniform vec4 uAir; // darkness, heat, rain, pigment
 uniform float uOpacity;
+uniform float uInvLength;
 varying vec4 plume; // across, age, density, feed
-varying vec3 air; // shear, distance, open to the sky
+varying vec3 air; // shear, distance, cover
 
 float lobe(float x, float width) {
   return 1.0 - smoothstep(0.0, width, abs(x));
@@ -54,23 +55,24 @@ void main () {
   edge *= smoothstep(0.0, 0.16, 1.0 - abs(u));
 
   float root = 1.0 - smoothstep(0.06, mix(0.38, 0.54, uAir.z), age);
-  float open = smoothstep(0.46, 0.90, q);
-  float phase = 6.2831853 * (0.57 * age - uTime / 3.15);
+  float along = air.y * uInvLength;
+  float open = smoothstep(0.53, 0.86, along);
+  float phase = 6.2831853 * (0.56 * age - uTime / 3.15);
   float roll = sin(phase + 0.4 * shear);
   float swell = sin(phase + 1.5 + 0.55 * roll);
-  float eddy = sin(2.0 * phase + 0.8);
-  float left = mix(-0.10 + 0.24 * swell, -0.43 + 0.11 * swell, open) * (1.0 - root);
-  float right = mix(0.21 + 0.15 * eddy, 0.44 + 0.07 * eddy, open);
-  // The two lobes overlap near the hearth, then separate and run out at
-  // different ages. Both envelopes reach zero inside the mesh.
-  float leftEnd = 1.0 - smoothstep(0.58, 0.80 + 0.03 * swell, q);
-  float rightEnd = 1.0 - smoothstep(0.64, 0.89 + 0.01 * eddy, q);
-  float broad = lobe(u - left, mix(0.85 + 0.12 * roll, 0.56, open)) * (0.94 + 0.40 * roll) * leftEnd;
-  float wisp = lobe(u - right, mix(0.76 + 0.08 * swell, 0.52, open)) * (0.68 + 0.31 * swell) * rightEnd;
-  float join = (0.45 + 2.40 * uAir.z) * root
-    + 0.24 * (1.0 - root) * (1.0 - smoothstep(0.45, 0.76, q));
-  float density = ink * edge * (broad + wisp * (1.0 - 0.62 * root)
-    + join * lobe(u, 0.77));
+  float billow = 1.0 + (1.0 - root) * (0.18 * roll + 0.045 * swell);
+  float left = mix(-0.20 + 0.10 * swell, -0.44 + 0.09 * swell, open) * (1.0 - root);
+  float right = mix(0.22 + 0.07 * roll, 0.43 + 0.10 * roll, open);
+  // Let each wisp thin over its own stretch of the column.
+  float leftEnd = 1.0 - smoothstep(0.59, 0.83 + 0.035 * swell, along);
+  float rightEnd = 1.0 - smoothstep(0.64, 0.94 + 0.02 * roll, along);
+  float veil = (1.0 - 0.58 * smoothstep(0.53, 0.99, q))
+    * (1.0 - smoothstep(0.64, 0.96, along));
+  float broad = lobe(u - left, billow * mix(0.84, 0.48, open)) * (0.93 + 0.29 * roll) * leftEnd;
+  float wisp = lobe(u - right, billow * mix(0.80, 0.47, open)) * (0.78 - 0.25 * roll) * rightEnd;
+  float join = (0.45 + 2.40 * uAir.z) * root + 0.27 * (1.0 - root) * (1.0 - open);
+  float density = ink * edge * veil * (broad + wisp * (1.0 - 0.62 * root)
+    + join * lobe(u, 0.77 * billow));
   float alpha = mix(0.291 + 0.009 * fuel, 0.18, uAir.z)
     * (1.0 - exp(-density)) * air.z * uOpacity;
   float grey = 168.0 - 17.0 * uAir.x + 8.0 * roll - 12.0 * fuel + 78.0 * uAir.w;

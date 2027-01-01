@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
-import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, stopFireSmoke } from '../src/fire-smoke';
-import { FIRE_WIDTH, paintSmoke, plumePicture, smokePicture } from './fire-smoke-picture';
+import { SMOKE_FULL, SMOKE_LITE } from '../src/fire-smoke';
+import { centerCut, FIRE_WIDTH, paintSmoke, plumePicture, readPicture, smokePicture } from './fire-smoke-picture';
+import { recordedSmoke, RECORDED_FRAMES, SMOKE_ZOOM, type SmokeScene } from './fire-smoke-recording';
 
 const pictures = new Map<string, ReturnType<typeof plumePicture>>();
-function picture(wind: number, hz: number, cap = SMOKE_FULL) {
-  const key = [wind, hz, cap].join('/');
+function picture(scene: SmokeScene, hz: number, cap = SMOKE_FULL) {
+  const key = [scene, hz, cap].join('/');
   const existing = pictures.get(key);
   if (existing) return existing;
-  const result = plumePicture(wind, hz, cap);
+  const result = plumePicture(scene, hz, cap);
   pictures.set(key, result);
   return result;
 }
@@ -16,46 +17,97 @@ const rates = [60, 120];
 const modes = [SMOKE_FULL, SMOKE_LITE];
 const fixtures = modes.flatMap(cap => rates.map(hz => [cap, hz] as const));
 
-it.each(modes)('has no visible narrow crease or terminal edge with %i nodes', cap => {
-  const view = smokePicture({ width: 1000, height: 540, x: 500, y: 480 }, 0.5);
+it.each(modes)('dissolves without a cut end or narrow crease on the recorded fires with %i nodes', cap => {
+  const view = smokePicture({ width: 1240, height: 960, x: 280, y: 900, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
   const widths = new Float32Array(view.luma.length);
-  let crease = 0, tail = 0;
-  for (const [wind, rain] of [[0, 0], [1.5, 0], [-1.5, 0], [1.5, 0.92]] as const) {
-    const smoke = newFireSmoke(() => 0.6, true);
-    smoke.flame = 0.3;
-    smoke.rain = rain;
-    if (rain) stopFireSmoke(smoke, -100);
-    for (let i = 0; i < 30; i++) {
-      smoke.lean = wind < 0 && i < 10 ? 0 : wind;
-      smoke.sinceFeed = i < 10 ? Infinity : (i - 10) * 100;
-      stepFireSmoke(smoke, i * 100, cap);
-      if (i % 3) continue;
+  const offsets = new Int32Array(4);
+  for (const scene of ['calm', 'wind'] as const) {
+    const replay = recordedSmoke(scene, cap);
+    let crease = 0, tail = 0, cut = 0;
+    for (let i = 0; i < RECORDED_FRAMES; i++) {
+      const smoke = replay.step(i);
+      if (i < 150 || (i % 23 && i !== 534 && i !== 569)) continue;
+      const crown = smoke.nodes[smoke.nodeCount - 1]!;
       widths.fill(0);
-      paintSmoke(view, smoke, 0, (at, age, across, width) => {
-        if (age >= 0.90) tail = Math.max(tail, view.alpha[at]!);
+      paintSmoke(view, smoke, smoke.air.dark, (at, age, across, width, distance) => {
+        if (distance >= 0.90 * crown.distance) tail = Math.max(tail, view.alpha[at]!);
         if (age >= 0.32 && Math.abs(across) < 0.86) widths[at] = width;
       });
       for (let at = 0; at < widths.length; at++) {
         const span = widths[at]! * 0.1;
         if (span < 2) continue;
         const axial = Math.floor(span), diagonal = Math.floor(span / Math.SQRT2);
-        for (const offset of [axial, axial * view.width, diagonal * (view.width - 1), diagonal * (view.width + 1)]) {
+        offsets[0] = axial;
+        offsets[1] = axial * view.width;
+        offsets[2] = diagonal * (view.width - 1);
+        offsets[3] = diagonal * (view.width + 1);
+        for (const offset of offsets) {
           if (!widths[at - offset] || !widths[at + offset]) continue;
           const flank = Math.min(view.luma[at - offset]!, view.luma[at + offset]!);
           crease = Math.max(crease, flank - view.luma[at]!);
         }
       }
+      cut = Math.max(cut, centerCut(view, smoke));
     }
+    console.info({ scene, cap, crease, cut, tail });
+    // A crease is a dark trough between nearby bright flanks.
+    expect.soft(crease, scene).toBeLessThan(5);
+    // The centre cannot drop abruptly, and the last tenth is transparent to one alpha step.
+    expect.soft(cut, scene).toBeLessThanOrEqual(0.025);
+    expect.soft(tail, scene).toBeLessThanOrEqual(1 / 255);
   }
-  // The two flanks are at most one fifth of a section apart. A dark
-  // trough between them should stay below the visible luma threshold.
-  expect.soft(crease).toBeLessThan(5);
-  // The final tenth must be transparent to within one 8-bit alpha step.
-  expect(tail).toBeLessThanOrEqual(1 / 255);
+});
+
+it.each(modes)('advances every section and gives the older air room with %i nodes', cap => {
+  const curve = (age: number) => (1 + 30 * age) ** 0.75 - 1;
+  for (const scene of ['calm', 'wind'] as const) {
+    const replay = recordedSmoke(scene, cap);
+    let low = Infinity, high = 0, end = 1, leastRise = Infinity;
+    for (let frame = 0; frame < RECORDED_FRAMES; frame++) {
+      const smoke = replay.step(frame);
+      const crown = smoke.nodes[cap - 1]!;
+      for (let i = 1; i < cap; i++) {
+        const a = smoke.nodes[i - 1]!, b = smoke.nodes[i]!;
+        leastRise = Math.min(leastRise, a.y - b.y);
+        const expected = crown.distance * (curve(b.age) - curve(a.age)) / curve(crown.age);
+        const ratio = (b.distance - a.distance) / expected;
+        low = Math.min(low, ratio);
+        high = Math.max(high, ratio);
+        if (a.age < 1.5 && b.age >= 1.5) {
+          const at = a.distance + (b.distance - a.distance) * (1.5 - a.age) / (b.age - a.age);
+          end = Math.min(end, (crown.distance - at) / crown.distance);
+        }
+      }
+    }
+    console.info({ scene, cap, low, high, end, leastRise });
+    expect.soft(leastRise, scene).toBeGreaterThan(0);
+    expect.soft(low, scene).toBeGreaterThanOrEqual(1 / 2.5);
+    expect.soft(high, scene).toBeLessThanOrEqual(2.5);
+    expect(end, scene).toBeGreaterThanOrEqual(0.30);
+  }
+});
+
+it('keeps the recorded plume’s ink continuous when a storm arrives', () => {
+  const view = smokePicture({ width: 350, height: 220, x: 74, y: 206, worldX: 520, worldY: 192 });
+  for (const scene of ['calm', 'wind'] as const) {
+    const replay = recordedSmoke(scene, SMOKE_FULL);
+    let peak = 0, jump = 0, previous = 0;
+    for (let i = 0; i < 330; i++) {
+      const smoke = replay.step(i, i >= 210);
+      if (i < 209) continue;
+      paintSmoke(view, smoke);
+      const { ink } = readPicture(view, 0, 0);
+      peak = Math.max(peak, ink);
+      if (i > 209) jump = Math.max(jump, Math.abs(ink - previous));
+      previous = ink;
+    }
+    console.info({ scene, stormInkJump: jump / peak });
+    expect(jump / peak, scene).toBeLessThanOrEqual(0.08);
+  }
 });
 
 it.each(fixtures)('opens to uneven folds in calm air with %i nodes at %i Hz', (cap, hz) => {
-  const calm = picture(0, hz, cap);
+  const calm = picture('calm', hz, cap);
   console.info({ cap, hz, calm });
   expect(calm.frames).toBeGreaterThanOrEqual(20);
   expect.soft(calm.topRoot).toBeGreaterThanOrEqual(1.75);
@@ -66,20 +118,20 @@ it.each(fixtures)('opens to uneven folds in calm air with %i nodes at %i Hz', (c
 });
 
 it.each(fixtures)('keeps connected smoke visible two fire widths downwind with %i nodes at %i Hz', (cap, hz) => {
-  const wind = picture(1.45, hz, cap);
+  const wind = picture('wind', hz, cap);
   console.info({ cap, hz, wind });
   expect(wind.frames).toBeGreaterThanOrEqual(20);
   expect.soft(wind.gaps).toBeGreaterThanOrEqual(0.22);
   expect(wind.downwind).toBeGreaterThanOrEqual(2 * FIRE_WIDTH);
 });
 
-it.each(modes.flatMap(cap => [0, 1.45].map(wind => [cap, wind] as const)))('keeps picture changes small with %i nodes in wind %s', (cap, wind) => {
-  const slow = picture(wind, 60, cap), fast = picture(wind, 120, cap);
+it.each(modes.flatMap(cap => (['calm', 'wind'] as const).map(scene => [cap, scene] as const)))('keeps picture changes small above the joint with %i nodes in wind %s', (cap, scene) => {
+  const slow = picture(scene, 60, cap), fast = picture(scene, 120, cap);
   expect.soft(slow.jump).toBeLessThanOrEqual(cap === SMOKE_FULL ? 4 : 4.5);
   expect(fast.jump).toBeLessThanOrEqual(2.5);
 });
 
-it.each([[0, 22027, 11862], [1.45, 22668, 12965]])('submits one strip within the prior area in wind %s', (wind, full, lite) => {
+it.each([['calm', 22027, 11862], ['wind', 22668, 12965]] as const)('submits one strip within the prior area in wind %s', (wind, full, lite) => {
   for (const hz of rates) {
     const large = picture(wind, hz), small = picture(wind, hz, SMOKE_LITE);
     expect.soft(large.count).toBe(1);
@@ -93,7 +145,7 @@ it.each([[0, 22027, 11862], [1.45, 22668, 12965]])('submits one strip within the
 
 it('leaves the ground visible through the daylight foot and makes the folds readable', () => {
   for (const cap of modes) {
-    const calm = picture(0, 60, cap);
+    const calm = picture('calm', 60, cap);
     expect.soft(calm.peakAlpha).toBeLessThanOrEqual(0.30);
     expect.soft(calm.footPeak).toBeGreaterThan(10);
     expect(calm.folds).toBeGreaterThan(4);
