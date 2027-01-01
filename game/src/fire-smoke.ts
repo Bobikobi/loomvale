@@ -11,6 +11,8 @@ const LIFE = 2.9;
 const MAX_LIFE = 2.92;
 const RISE_TIME = 1.1;
 const DRIFT_UP = 4;
+/** The share of the wind's own sweep that no old smoke stands short of. */
+const LEAST_SWEEP = 0.2;
 /** A puff's first radius: wide enough that two births in a row touch as they leave the flame. */
 const SEAT = 4.8;
 const MAX_RADIUS = 19;
@@ -188,14 +190,16 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
     // Neighbours leave the same root, then spread at different speeds and heights.
     const loose = smooth(flight / 0.87);
-    // As the wind opens the plume, shift the spread downstream of the hearth.
-    const windSpread = windy * loose * (0.42 + 1.32 * carry * sideways);
     const wander = loose * (29 * sideways * (1 - rising) + 0.16 * rise * Math.sin(angle + 2.2 * (1 - rising)));
     const seated = 1 - (1 - smooth((age - 0.08) / 0.18)) * (1 - smooth(s.coolAge / 180));
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
-    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * (carry * (1 + 0.31 * sideways) + windSpread)
-      + wander + sideways * seated;
+    const sweep = carriedWind * carry;
+    const swing = sweep * (1 + (0.31 + 1.32 * windy * loose) * sideways) + wander;
+    // However slow its own air, smoke that has left the fire stands downwind of it.
+    const downwind = sweep < 0 ? -1 : 1;
+    const short = Math.max(0, LEAST_SWEEP * Math.abs(sweep) - downwind * swing) * windy * loose;
+    p.x = mix(s.rootX, sample(s, birth, X), seated) + swing + downwind * short + sideways * seated;
     p.y = mix(s.rootY, sample(s, birth, Y), seated) - rise * (1 + loft * (0.29 + 0.54 * windy) * loose * seated);
     p.rx = rx;
     p.ry = ry;
