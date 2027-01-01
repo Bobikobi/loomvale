@@ -41,7 +41,7 @@ it('submits several fires in one unbound draw, one upload and one texture', () =
     smoke.x = x;
     stepFireSmoke(smoke, 0, SMOKE_FULL);
     const draw = new FireSmokeDraw(scene as unknown as Phaser.Scene, smoke);
-    draw.show(x + 12, 0.6, x !== 100);
+    draw.show(12, 0.6, x !== 100);
     if (draw.visible) quads += smoke.puffCount;
   }
   expect(scene.children.add).toHaveBeenCalledTimes(1);
@@ -82,4 +82,25 @@ it('submits several fires in one unbound draw, one upload and one texture', () =
   expect(SMOKE_FS.match(/texture2D\(/g)).toHaveLength(1);
   expect(context.camera.addToRenderList).toHaveBeenCalledWith(batch);
   expect(poolStamp.indices).toBe('quad');
+});
+
+it('gives each depth a draw of its own, and takes an empty one again', () => {
+  const scene = { children: { add: vi.fn() } };
+  const fire = () => new FireSmokeDraw(scene as unknown as Phaser.Scene, newFireSmoke(() => 0.5));
+  const made = () => scene.children.add.mock.calls.map(([b]) => b as FireSmokeBatch);
+  const north = fire().show(10, 0, true), south = fire().show(20, 0, true);
+  expect(made().map(b => [b.depth, b.visible, b.entries.length])).toEqual([[10, true, 1], [20, true, 1]]);
+  // night: one depth over the dark for both
+  north.show(90, 1, true);
+  south.show(90, 1, true);
+  const lit = made().filter(b => b.visible);
+  expect(lit.map(b => [b.depth, b.entries.length])).toEqual([[90, 2]]);
+  south.setVisible(false);
+  expect(lit[0]!.entries).toEqual([north]);
+  south.show(20, 0, true);
+  expect(made()).toHaveLength(2);
+  expect(made().map(b => b.depth).sort()).toEqual([20, 90]);
+  north.destroy();
+  south.destroy();
+  expect(made().some(b => b.visible)).toBe(false);
 });

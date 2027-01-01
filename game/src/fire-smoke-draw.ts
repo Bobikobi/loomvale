@@ -14,7 +14,7 @@ type Suite = {
 const MAX_QUADS = 65536 / 4;
 const BYTES_PER_QUAD = 4 * SMOKE_FLOATS * Float32Array.BYTES_PER_ELEMENT;
 const devices = new WeakMap<Renderer, SmokeDevice>();
-const batches = new WeakMap<Phaser.Scene, FireSmokeBatch>();
+const batches = new WeakMap<Phaser.Scene, FireSmokeBatch[]>();
 
 class SmokeDevice {
   readonly layout;
@@ -77,7 +77,6 @@ class SmokeDevice {
     let at = 0;
     for (let i = 0; i < entries.length && at < vertices.length; i++) {
       const entry = entries[i]!;
-      if (!entry.visible) continue;
       const { smoke, darkness } = entry;
       for (let j = 0; j < smoke.puffCount && at < vertices.length; j++) {
         const puff = smoke.puffs[j]!;
@@ -94,7 +93,7 @@ class SmokeDevice {
   }
 }
 
-/** One display-list entry keeps the shared draw behind the fires' foreground. */
+/** The smoke of every fire at one depth is one draw: by night they share it, by day each fire's row has its own, so what stands between two fires covers only the one behind it. */
 export class FireSmokeBatch extends Phaser.GameObjects.Extern {
   readonly entries: FireSmokeDraw[] = [];
 
@@ -106,16 +105,6 @@ export class FireSmokeBatch extends Phaser.GameObjects.Extern {
 
   override addedToScene(): void {}
   override removedFromScene(): void {}
-
-  syncDepth(): void {
-    let depth = Infinity;
-    for (let i = 0; i < this.entries.length; i++) {
-      const entry = this.entries[i]!;
-      if (entry.visible) depth = Math.min(depth, entry.depth);
-    }
-    this.setVisible(depth < Infinity);
-    if (this.visible && this.depth !== depth) this.setDepth(depth);
-  }
 
   renderWebGL(renderer: Renderer, batch: FireSmokeBatch, context: Context, parentMatrix?: Matrix): void {
     const { camera } = context;
@@ -132,45 +121,62 @@ export class FireSmokeBatch extends Phaser.GameObjects.Extern {
   }
 
   override destroy(fromScene?: boolean): void {
-    if (this.scene) batches.delete(this.scene);
+    const all = batches.get(this.scene);
+    if (all) all.splice(all.indexOf(this), 1);
     this.entries.length = 0;
     super.destroy(fromScene);
   }
 }
 
+/** An empty batch is taken again before a new one is made. */
+function batchAt(scene: Phaser.Scene, depth: number): FireSmokeBatch {
+  let all = batches.get(scene);
+  if (!all) batches.set(scene, all = []);
+  let free: FireSmokeBatch | undefined;
+  for (const batch of all) {
+    if (!batch.entries.length) free ??= batch;
+    else if (batch.depth === depth) return batch;
+  }
+  if (!free) all.push(free = new FireSmokeBatch(scene));
+  if (free.depth !== depth) free.setDepth(depth);
+  free.setVisible(true);
+  return free;
+}
+
 /** The source owns visibility and weather, and the scene owns the draw. */
 export class FireSmokeDraw {
-  private readonly batch: FireSmokeBatch;
+  private batch?: FireSmokeBatch;
   depth = 0;
   darkness = 0;
-  visible = false;
 
-  constructor(scene: Phaser.Scene, readonly smoke: FireSmoke) {
-    let batch = batches.get(scene);
-    if (!batch) batches.set(scene, batch = new FireSmokeBatch(scene));
-    this.batch = batch;
-    batch.entries.push(this);
+  constructor(private readonly scene: Phaser.Scene, readonly smoke: FireSmoke) {}
+
+  get visible(): boolean {
+    return this.batch !== undefined;
   }
 
   show(depth: number, darkness: number, visible: boolean): this {
-    const changed = depth !== this.depth;
+    if (depth !== this.depth) this.leave();
     this.depth = depth;
     this.darkness = darkness;
-    if (changed && this.visible === visible && visible) this.batch.syncDepth();
     return this.setVisible(visible);
   }
 
   setVisible(visible: boolean): this {
-    if (this.visible !== visible) {
-      this.visible = visible;
-      this.batch.syncDepth();
-    }
+    if (!visible) this.leave();
+    else if (!this.batch) (this.batch = batchAt(this.scene, this.depth)).entries.push(this);
     return this;
   }
 
+  private leave(): void {
+    const batch = this.batch;
+    if (!batch) return;
+    this.batch = undefined;
+    batch.entries.splice(batch.entries.indexOf(this), 1);
+    if (!batch.entries.length) batch.setVisible(false);
+  }
+
   destroy(): void {
-    this.setVisible(false);
-    const at = this.batch.entries.indexOf(this);
-    if (at >= 0) this.batch.entries.splice(at, 1);
+    this.leave();
   }
 }
