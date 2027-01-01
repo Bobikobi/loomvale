@@ -178,6 +178,8 @@ export interface PoolCaster {
   post?: boolean;
   /** a thing of the painting that is built or lies there, no plant: it takes the pool's light whole, as the ground and the walls do (light.ts CASTER_LIGHT.built); left out, a living body's share */
   built?: boolean;
+  /** a body that is itself the light (the elf by night): its skin takes its own light whole, as a wall takes a lamp's */
+  glows?: boolean;
   /** a painted heap: it throws no shadow from a light in the hand (her-shadow.ts herSuns) */
   heap?: boolean;
   /** a tree on spread roots: its shadow starts from an oval foot; left out, from its whole foot, so a straight front keeps its corners dark (pool-casters.ts herShade `oval`) */
@@ -1111,7 +1113,7 @@ export class PaintedPool {
       for (const r of rooms) cut(r);
     }
     if (casters.length) {
-      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
+      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, skin: l.kind === 'elf', glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains.slice(0, lasting.length));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
@@ -1736,7 +1738,7 @@ export class PaintedPool {
     }
     ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    const ready = readyLights(r, lights, cs.post === true, cs.piece, cs.glows);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
     const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
     if (gpu && !gpu.check) {
@@ -1751,7 +1753,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
-    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built || cs.glows));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1841,7 +1843,7 @@ export class PaintedPool {
       const t0 = performance.now();
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
-        built: cs.built,
+        built: cs.built || cs.glows,
         rim: this.rimmed(cs),
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
