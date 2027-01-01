@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
-import { isBurntPlaces, publicState, statePatch, type MergePatch, type PublicState } from './patch';
+import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
 /** The sky of a day over a region: clear, rain or fog. */
@@ -357,7 +357,6 @@ function requireObject(value: unknown): Record<string, unknown> {
 
 function requirePlayer(record: PlayerRecord | undefined): PlayerRecord {
   if (!record) throw new RequestError('No game state exists for this account.', 404);
-  if (!isBurntPlaces(record.state.player.burnt, record.state.tick)) throw new RequestError('The saved burnt places are invalid.', 500);
   return record;
 }
 
