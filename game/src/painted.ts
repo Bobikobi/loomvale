@@ -33,6 +33,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, standingBlocks } from './painted-blocks';
 import type { Hearth } from './kit-feet';
+import { growthStep } from './growth';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { firstRow } from './map-shift';
@@ -404,7 +405,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; growthScale?: number; rest: import('./cast').Rest } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; growthScale?: number; growthAt?: [number, number]; rest: import('./cast').Rest } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -2675,7 +2676,7 @@ export class PaintedMount {
     return o && [this.x0 * T + o.fx / ART, this.y0 * T + (o.fy + 1) / ART];
   }
 
-  /** How high the tree of a tile is drawn, in world units. */
+  /** The full height of the tree of a tile, in world units. */
   treeHeight(tx: number, ty: number): number | undefined {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
     return tree && (tree.trunk.fy + 1 - tree.box.y0) / ART;
@@ -2748,15 +2749,27 @@ export class PaintedMount {
     if (!tree) return false;
     const [x, y] = this.treeFoot(tx, ty)!;
     const size = this.alteredTrees.get(tree)?.size ?? 1;
+    const shadowSize = growthStep(size);
     const rad = (angle * Math.PI) / 180;
     const c = Math.cos(rad);
     const s = Math.sin(rad);
     for (const o of tree.parts) {
       const spr = this.sprites[this.spriteObj.indexOf(o)];
       if (!spr) continue;
-      const ox = (o.x0 + o.w / 2 - tree.trunk.fx) / ART * size;
-      const oy = (o.y0 + o.h - tree.trunk.fy - 1) / ART * size;
-      spr.setPosition(x + dx + ox * c - oy * s, y + ox * s + oy * c).setAngle(angle);
+      const ox = (o.x0 + o.w / 2 - tree.trunk.fx) / ART;
+      const oy = (o.y0 + o.h - tree.trunk.fy - 1) / ART;
+      const rx = ox * c - oy * s;
+      const ry = ox * s + oy * c;
+      spr.setPosition(x + dx + rx * size, y + ry * size).setAngle(angle);
+      if (size !== 1) {
+        const caster = this.world.cast?.of(spr);
+        if (caster) {
+          caster.growthScale = shadowSize;
+          const at = caster.growthAt ??= [0, 0];
+          at[0] = x + dx + rx * shadowSize;
+          at[1] = y + ry * shadowSize;
+        }
+      }
     }
     return true;
   }
@@ -2778,8 +2791,10 @@ export class PaintedMount {
         const spr = this.sprites[this.spriteObj.indexOf(o)];
         if (!spr) continue;
         if (size > 0) spr.setScale(size / ART);
-        const caster = this.world.cast?.of(spr);
-        if (caster) caster.growthScale = size === 0 || size === 1 ? undefined : size;
+        if (size === 0 || size === 1) {
+          const caster = this.world.cast?.of(spr);
+          if (caster) caster.growthScale = caster.growthAt = undefined;
+        }
         if ((oldSize === 0) !== (size === 0)) {
           const a = this.isCleared(o.i) ? 0 : 1;
           const visible = size > 0 && spr.texture.key !== '__DEFAULT';
@@ -2790,12 +2805,15 @@ export class PaintedMount {
         }
       }
       if (size > 0) this.poseTree(tx, ty, 0, 0);
+      if (this.woods) {
+        const foot = this.treeFoot(tx, ty)!;
+        for (const o of tree.parts) this.woods.plateShade(o.i, size, foot);
+      }
     }
     if (oldCover !== cover || (previous?.birds ?? true) !== birds) {
       this.growthDiscs = undefined;
       this.footGrowth = undefined;
       this.shelterStanding?.(tree, cover, birds);
-      for (const o of tree.parts) this.woods?.plateShade(o.i, cover);
       this.piecesVersion++;
       this.litMinute = -1;
       this.fallBoxes.push(tree.box);
@@ -4154,7 +4172,9 @@ export class PaintedMount {
     const wk = `${u.ux},${u.uy}`;
     const tiles = this.tiles!;
     const textures = this.world.textures;
-    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
+    // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
+    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+      tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
       const c = document.createElement('canvas');
@@ -5877,6 +5897,7 @@ export class PaintedMount {
         const foot = new FootShade(objs, FOOT_POINTS.points);
         const solid = (j: number, r: number, c: number): boolean => {
           const grown = this.footGrowth?.get(j);
+          if (grown === null) return false;
           return (grown ? grown.alpha[r * grown.w + c]! : this.alphaAt(objs[j]!, r, c)) >= 128;
         };
         this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid, this.footGrowth));
@@ -5885,12 +5906,14 @@ export class PaintedMount {
         this.footGrowth = new Map();
         for (const [tree, { cover }] of this.alteredTrees) {
           for (const o of tree.parts) {
-            if (cover === 0) this.footGrowth.set(o.i, null);
+            const j = objs.indexOf(o);
+            if (j < 0) continue;
+            if (cover === 0) this.footGrowth.set(j, null);
             else {
               const shape = this.shapeOfPiece(o);
               if (!shape) continue;
               const [fx, fy] = treePoint(o.fx, o.fy + 1, tree.trunk.fx, tree.trunk.fy + 1, cover);
-              this.footGrowth.set(o.i, { ...growthShape(shape, tree, cover), fx, fy: fy - 1 });
+              this.footGrowth.set(j, { ...growthShape(shape, tree, cover), fx, fy: fy - 1 });
             }
           }
         }

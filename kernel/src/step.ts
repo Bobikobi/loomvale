@@ -519,12 +519,13 @@ function namesNothing(a: Action): boolean {
   return Object.entries(a).some(([field, v]) => field !== 'name' && typeof v === 'string' && v in Object.prototype);
 }
 
-/** Stamp a live gather for replay. Historical records had no growth rule. */
+/** Stamp a live gather with the growth rule it played. */
 export function recordAction(bundle: Bundle, action: Action): Action {
-  if (action.t === 'gather' && resourceOf(bundle, action.node)?.growth_days !== undefined && action.grow !== true) {
-    return { ...action, grow: true };
-  }
-  return action;
+  if (action.t !== 'gather') return action;
+  if (resourceOf(bundle, action.node)?.growth_days !== undefined) return action.grow ? action : { ...action, grow: true };
+  if (action.grow === undefined) return action;
+  const { grow: _, ...gather } = action;
+  return gather;
 }
 
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
@@ -661,7 +662,7 @@ function act(ctx: Ctx, a: Action): void {
   if (ctx.s.player.fight != null && (a.t === 'craft' || a.t === 'kindle' || a.t === 'lay' || a.t === 'light' || a.t === 'restore')) refuse('Not during a fight.');
   switch (a.t) {
     case 'gather':
-      return gather(ctx, a.node, a.at, ctx.replay !== true || a.grow === true);
+      return gather(ctx, a.node, a.at, !ctx.replay || a.grow === true);
     case 'dig':
       // a logged dig from format 1 may name a spot by its old source id
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
@@ -886,10 +887,10 @@ function gather(ctx: Ctx, nodeId: string, at: Tile, useGrowth: boolean): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
+  // the node's whole time, split into one share per unit of a full one: worked to the end it costs what it always did (D2), and a young tree's few logs cost only their own
   const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
-  const ms = unitShare(total, stock, done);
+  const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
   if (r.find) sideFind(ctx, nodeId, node, r.find);
   const last = done + 1 >= stock;
@@ -910,7 +911,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile, useGrowth: boolean): void {
   }
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
-  gainXp(ctx, verb, unitShare(r.active_ms, stock, done));
+  gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
 }
 
 /** The node's rare find, rolled once a unit after the unit itself is taken: one draw every time, so the order is fixed (R4). */

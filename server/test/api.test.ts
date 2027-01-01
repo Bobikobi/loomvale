@@ -26,6 +26,12 @@ test('the wire accepts each hunting action and keeps search takes distinct', () 
   expect(isAction({ t: 'check_snare', tile: at, at, kind: 'core/wolf' })).toBe(false);
 });
 
+test('the wire accepts the recorded growth rule', () => {
+  const gather = { t: 'gather', node: 'core/oak-trees#0', at: [2, 3] };
+  expect(isAction({ ...gather, grow: true })).toBe(true);
+  expect(isAction({ ...gather, grow: 3 })).toBe(false);
+});
+
 /** Every action with every field the kernel's type gives it: a field added there breaks this at typecheck, and one the wire does not know breaks the test. */
 type Whole<K extends Action['t']> = Extract<Action, { t: K }> extends infer A ? (A extends unknown ? Required<A> : never) : never;
 const at: [number, number] = [2, 3];

@@ -191,9 +191,11 @@ test('a spent painted tree waits for release and tracks only its living stump th
   const growTree = vi.fn();
   const nodes = new Map();
   const noCast = new Set();
+  const caster = { enabled: true };
+  const cast = { add: vi.fn(), of: () => caster, remove: vi.fn() };
   const held = new Set([id]);
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b: bundle, session, nodes, noCast, held, appearing: new Set(), digs: new Map(), kitBelow: new Map(), add: { sprite: add },
+    b: bundle, session, nodes, noCast, held, cast, appearing: new Set(), digs: new Map(), kitBelow: new Map(), add: { sprite: add },
     paintedRegrowing: new Set(), growthHeight: () => 8,
     paintedNodes: new Map([[id, { tile, foot: [248, 235] }]]),
   }) as unknown as { refreshNodes(): void };
@@ -211,6 +213,7 @@ test('a spent painted tree waits for release and tracks only its living stump th
     expect(add).toHaveBeenCalledTimes(1);
     const stump = add.mock.results[0]!.value;
     expect(nodes.get(id)).toBe(stump);
+    expect(caster.enabled).toBe(false);
     expect(growTree).toHaveBeenCalledWith(...tile, 0, 0, false);
     session.tick = respawn;
     scene.refreshNodes();
@@ -228,6 +231,18 @@ test('a spent painted tree waits for release and tracks only its living stump th
   }
 });
 
+test('a felled piece keeps its own foot shade slot when its id differs from its position', () => {
+  const trunk = { i: 11, kind: 'oak', x0: 20, y0: 10, w: 60, h: 80, fx: 40, fy: 88 };
+  const tree = { trunk, parts: [trunk], box: trunk };
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    scene: { objects: [trunk] }, hasAlpha: () => true, shadeMass: [true],
+    hold: new Set(), shadeShare: { set: vi.fn() }, litMinute: 0, piecesVersion: 0, sprites: [],
+    alteredTrees: new Map([[tree, { size: 0, cover: 0 }]]),
+  }) as { shadeObjects(l: { al: number }): void; footGrowth: Map<number, null> };
+  mount.shadeObjects({ al: 0.5 });
+  expect([...mount.footGrowth]).toEqual([[0, null]]);
+});
+
 test('felling removes just that tree’s shelter, including a seat on the next tile', () => {
   const trunk = { i: 110, kind: 'oak', x0: 2092, y0: 243, w: 69, h: 78, fx: 2123, fy: 320 };
   const shelter = { format: 1, scene: 'valley-v1', trees: [
@@ -236,10 +251,11 @@ test('felling removes just that tree’s shelter, including a seat on the next t
   ] };
   const tree = { trunk, parts: [trunk], box: trunk };
   const foot = { x: 2123 + 64, y: 320 + 6 * 64 - FOOT_DRAWN, r: 12 };
+  const plateShade = vi.fn();
   const mount = Object.assign(Object.create(PaintedMount.prototype), {
     scene: { id: 'valley-v1', cell: 64 }, shelter, x0: 1, y0: 6,
     paintedTrees: new Map([['33,10', tree]]), treeByPiece: new Map([[110, tree]]), treeByFoot: new Map([['2123,320', tree]]), discs: [foot],
-    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], sprites: [], spriteObj: [],
+    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], sprites: [], spriteObj: [], woods: { plateShade },
   }) as PaintedMount;
   const changed = vi.fn();
   const { crowns, birds, cuttable } = mount.treeShelter(41, changed);
@@ -258,6 +274,7 @@ test('felling removes just that tree’s shelter, including a seat on the next t
   const discs = mount.trunkDiscs;
   mount.growTree(33, 10, 0.74, 0.65, false);
   expect(mount.trunkDiscs).toBe(discs);
+  expect(plateShade).toHaveBeenLastCalledWith(trunk.i, 0.74, mount.treeFoot(33, 10));
   mount.growTree(33, 10, 0.9, 0.89, true);
   expect(birds.get(seat)).toBe(crowns.get(seat));
   expect(crowns.get(neighbour)).toBe(other);

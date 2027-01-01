@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, LEGACY_STARTERS, type State, type StepResult, adaptState, layoutInstances, makeWalkable, newState, nodeVerb, recordAction, regrowthShare, replay, step } from '@game/kernel';
+import { type Action, type Bundle, LEGACY_STARTERS, type State, type StepResult, adaptState, layoutInstances, makeWalkable, newState, nodeVerb, recordAction, regrowthShare, replay, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -258,4 +258,28 @@ describe('wood by age', () => {
     expect(back.state.nodes[tree]).toEqual(saved.nodes[tree]);
     expect(regrowthShare(back.state.nodes[tree], later)).toBeGreaterThanOrEqual(600);
   });
+});
+
+test('a young cut pays the same per log as a full cut, and its log replays', () => {
+  const s = begin(b);
+  const span = 5 * b.params.day_length_ms;
+  s.nodes[tree] = { readyAt: span, draws: 0, regrowFrom: 0 };
+  const action = { t: 'gather', node: tree, at: beside(b, s, tree) } as const;
+  const stamped = recordAction(b, action);
+  const tick = span * 3 / 5;
+  const young = step(b, s, stamped, tick);
+  const full = step(b, s, stamped, span);
+  if (!young.ok || !full.ok) throw new Error('Expected both cuts to work');
+  const ms = (cut: typeof young, at: number) => cut.state.player.busyUntil - at;
+  const xp = (cut: typeof young) => cut.state.player.xp['core/woodcutting'];
+  expect(young.state.player.bag['core/log']).toBe(1);
+  expect(ms(young, tick)).toBe(ms(full, span));
+  expect(xp(young)).toBe(xp(full));
+  expect(step(b, s, stamped, tick, { replay: true })).toEqual(young);
+});
+
+test('a live gather on a resource without growth strips a supplied growth stamp', () => {
+  const node = Object.keys(b.instances).find((id) => b.instances[id]!.source === 'core/berry-bushes')!;
+  const action: Action = { t: 'gather', node, at: [0, 0], grow: true };
+  expect(recordAction(b, action)).toEqual({ t: 'gather', node, at: [0, 0] });
 });

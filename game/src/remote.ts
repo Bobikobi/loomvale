@@ -19,6 +19,7 @@ import {
   WEATHER_ODDS,
   applyStatePatch,
   hourOf,
+  recordAction,
   valleyDay,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
@@ -466,7 +467,7 @@ export class RemoteSession implements GameSession {
     }
     if (!reply) return { ok: false, error: 'Waiting for the connection' };
     this.land(reply);
-    this.tail.push({ a: action, tick });
+    this.tail.push({ a: recordAction(this.bundle, action), tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
     // a night in a bed: the server moved this player's anchor by the night, so the clock goes on to dawn at once
     for (const e of reply.events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);

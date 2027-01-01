@@ -64,27 +64,34 @@ describe('a tree grows back in stages', () => {
   });
 });
 
-test('a painted oak switches drawings at equal height, with each contact band bounded by the picture', () => {
+test('painted trees use the sapling and then their own picture, with bounded cover', () => {
   const node = { draws: 1, regrowFrom: 1000, readyAt: 2000 };
-  const at = (age: number) => paintedGrowth(oak, node, 1000 + age, oak.sprite, 100, 60, 73);
-  const rows = [0, 80, 349, 350, 600, 800, 1000].map((age) => [at(age).pose?.sprite, at(age).birds, nodeYield(oak, node, 1000 + age)]);
+  const at = (age: number) => paintedGrowth(oak, node, 1000 + age, oak.sprite, 120, 60, 26);
+  const rows = [0, 80, 149, 150, 300, 450, 600, 800, 1000].map((age) =>
+    [at(age).pose?.sprite, at(age).birds, nodeYield(oak, node, 1000 + age)]);
   expect(rows).toEqual([
-    [stump, false, 0], [sapling, false, 0], [young, false, 0], [undefined, false, 0],
-    [undefined, false, 1], [undefined, true, 2], [undefined, true, 3],
+    [stump, false, 0], [sapling, false, 0], [sapling, false, 0], [undefined, false, 0],
+    [undefined, false, 0], [undefined, false, 0], [undefined, false, 1], [undefined, true, 2], [undefined, true, 3],
   ]);
-  expect(growthSize(60, 73, at(349.999).pose!.progress) * 73).toBeCloseTo(at(350).size * 100);
-  expect(at(350).size).toBeCloseTo(0.652);
-  for (const age of [0, 80, 349, 350, 600, 800, 1000]) expect(at(age).cover).toBe(at(age).size);
-  expect(at(733).size).toBeGreaterThan(at(732).size);
-  expect(at(733).cover).toBe(at(600).size);
+  const before = growthSize(26, 60, at(149.999).pose!.progress) * 60;
+  const after = at(150).size * 120;
+  expect(after).toBeGreaterThanOrEqual(before);
+  expect(after).toBeLessThanOrEqual(before * 1.2);
+  for (const age of [0, 80, 149, 150, 300, 450, 600, 800, 1000]) expect(at(age).cover).toBe(at(age).size);
+  for (let age = 150; age <= 1000; age++) {
+    expect(at(age).size).toBeGreaterThanOrEqual(at(age - 1).size);
+    const { size, cover } = at(age);
+    expect(cover).toBeLessThanOrEqual(size);
+    expect(size - cover).toBeLessThanOrEqual(0.15);
+  }
 });
 
 test('an old cooldown with no recorded start stays a stump until the kernel says full', () => {
   const old = { draws: 3, readyAt: 2000 };
-  expect(paintedGrowth(oak, old, 1999, oak.sprite, 100, 60, 73)).toMatchObject({
+  expect(paintedGrowth(oak, old, 1999, oak.sprite, 100, 60, 26)).toMatchObject({
     pose: { sprite: stump }, size: 0, cover: 0, birds: false,
   });
-  expect(paintedGrowth(oak, old, 2000, oak.sprite, 100, 60, 73)).toMatchObject({ size: 1, cover: 1, birds: true });
+  expect(paintedGrowth(oak, old, 2000, oak.sprite, 100, 60, 26)).toMatchObject({ size: 1, cover: 1, birds: true });
 });
 
 test('the cached shadow follows the width and length between named cover ages', () => {

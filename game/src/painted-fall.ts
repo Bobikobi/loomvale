@@ -96,8 +96,12 @@ export function growthShape(shape: Shape, tree: PaintedTree, size: number): Shap
   const h = Math.ceil(foot + (shape.y0 + shape.h - foot) * size - 0.5) - y0;
   const alpha = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
-    const row = (Math.floor(foot + (y0 + y + 0.5 - foot) / size) - shape.y0) * shape.w;
-    for (let x = 0; x < w; x++) alpha[y * w + x] = shape.alpha[row + Math.floor(fx + (x0 + x + 0.5 - fx) / size) - shape.x0]!;
+    const sy = Math.floor(foot + (y0 + y + 0.5 - foot) / size) - shape.y0;
+    const row = Math.max(0, Math.min(shape.h - 1, sy)) * shape.w;
+    for (let x = 0; x < w; x++) {
+      const sx = Math.floor(fx + (x0 + x + 0.5 - fx) / size) - shape.x0;
+      alpha[y * w + x] = shape.alpha[row + Math.max(0, Math.min(shape.w - 1, sx))]!;
+    }
   }
   return { x0, y0, w, h, alpha };
 }

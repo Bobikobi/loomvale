@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { OWN_FIRE, canonical, lastDusk, publicState, regrowthShare, type Action, type Bundle, type Gait, type GameEvent, type Tile } from '@game/kernel';
+import { OWN_FIRE, canonical, lastDusk, publicState, recordAction, regrowthShare, type Action, type Bundle, type Gait, type GameEvent, type Tile } from '@game/kernel';
 
 import { Session } from '../src/session';
 import { RemoteSession, fetchWire, type ActResult, type ChangeReply, type StateReply, type Wire, WireGap, WireRefusal } from '../src/remote';
@@ -652,4 +652,19 @@ describe('the remote session: the valley was updated (the server adapts a stored
     expect(remote.adapted).toBe(false);
     expect(() => remote.advance(16)).not.toThrow();
   });
+});
+
+test('the phone logs the live growth rule for replay', async () => {
+  const { server } = await started();
+  const node = Object.keys(bundle.instances).find((id) => bundle.instances[id]!.source === 'core/oak-trees')!;
+  const wire: Wire = {
+    get: () => server.get('/state'),
+    post: (async (path: string) => path === '/session' ? server.get('/state') : {
+      events: [], patch: {}, version: server.version + 1, appears: [],
+    }) as Wire['post'],
+  };
+  const phone = await RemoteSession.join(bundle, wire);
+  const action: Action = { t: 'gather', node, at: [0, 0] };
+  expect((await phone.act(action)).ok).toBe(true);
+  expect(phone.tail.at(-1)?.a).toEqual(recordAction(bundle, action));
 });

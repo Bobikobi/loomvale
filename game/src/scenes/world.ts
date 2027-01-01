@@ -175,7 +175,7 @@ import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK } from '../cues';
-import { growthPose, growthSize, nodeLook, paintedGrowth } from '../growth';
+import { growthPose, growthSize, growthStep, nodeLook, paintedGrowth } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
 import { type BodyGround, bodyGroundOf, denShut } from '../body-ground';
@@ -4290,10 +4290,11 @@ export class WorldScene extends Phaser.Scene {
       const standing = drawingAt(this.b, id) ?? r.sprite;
       const [x, y] = own.foot;
       const height = painted.treeHeight(...own.tile)!;
-      const [sapling, young] = r.growth ?? [];
-      const youngHeight = young ? this.growthHeight(young) : height;
+      const stump = emptyOf(r, standing);
+      const [sapling] = r.growth ?? [];
+      const stumpHeight = stump ? Math.min(this.growthHeight(stump), height) : height;
       const saplingHeight = sapling ? Math.min(this.growthHeight(sapling), height) : height;
-      const look = paintedGrowth(r, node, s.tick, standing, height, saplingHeight, youngHeight);
+      const look = paintedGrowth(r, node, s.tick, standing, height, saplingHeight, stumpHeight);
       painted.growTree(...own.tile, look.size, look.cover, look.birds);
       let img = this.nodes.get(id);
       const pose = look.pose;
@@ -4326,7 +4327,10 @@ export class WorldScene extends Phaser.Scene {
       const size = growthSize(previous, target, pose.progress) * target / current;
       setRel(img, size);
       const caster = this.cast?.of(img);
-      if (caster) caster.growthScale = size === 1 ? undefined : size;
+      if (caster) {
+        caster.enabled = pose.sprite !== stump;
+        caster.growthScale = size === 1 ? undefined : growthStep(size);
+      }
     }
     if (this.paintedSeatsDirty) {
       this.paintedSeatsDirty = false;
@@ -4388,7 +4392,6 @@ export class WorldScene extends Phaser.Scene {
         retex(img, ref, frame);
       }
       let size = 1;
-      let shadeSize = 1;
       if (pose && pose.previous !== pose.sprite) {
         const previous = standingRows(this.textures.get(pose.previous));
         const current = standingRows(img.texture);
@@ -4396,20 +4399,19 @@ export class WorldScene extends Phaser.Scene {
         const height = (current.bottom - current.top + 1) / densityOf(pose.sprite);
         if (height > 0) {
           size = Phaser.Math.Linear(previousHeight / height, 1, pose.progress);
-          shadeSize = Phaser.Math.Linear(previousHeight / height, 1, Math.floor(pose.progress * 4) / 4);
         }
       }
       // Register the full size once per texture so a growing crown cannot move beyond its cull bounds.
       if ((pose && changed) || finishedGrowing) setRel(img, 1);
       if (changed) app.painted?.trackNodeDraw(img);
       if (pose) setRel(img, size);
-      if (pose || finishedGrowing) this.kitFeet?.setGrowth(id, pose?.sprite, size);
+      if (pose || finishedGrowing) this.kitFeet?.setGrowth(id, pose?.sprite, size, node?.readyAt);
       const rise = rowRise(id, (this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0) * size);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) {
-        caster.enabled = ready || (pose !== undefined && pose.sprite !== r.sprite_empty);
-        if (pose || finishedGrowing) caster.share = shadeSize === 1 ? undefined : shadeSize;
+        caster.enabled = ready || (pose !== undefined && pose.sprite !== emptyOf(r, standing));
+        if (pose || finishedGrowing) caster.growthScale = size === 1 ? undefined : growthStep(size);
       }
     }
     const reach = hintDistance(this.b, s.state);

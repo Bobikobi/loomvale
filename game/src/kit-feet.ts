@@ -2,7 +2,7 @@
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
 import { T } from './config';
 import { FIRE_LOOKS, type FireLook } from './fires';
-import { growthPose, nodeLook } from './growth';
+import { growthPose, growthStep, nodeLook } from './growth';
 import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
@@ -186,7 +186,7 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     }));
     return [{ id, resource, standing, stages }];
   });
-  const growing = new Map<string, { sprite: string; size: number; feet: Disc[] }>();
+  const growing = new Map<string, { sprite: string; size: number; readyAt: number; feet: Disc[] }>();
   const growthNodes = new Map(nodes.filter(({ resource }) => resource.growth_days !== undefined).map((node) => [node.id, node]));
   // the list is joined again only when the trunks, a node's foot or the camp's pieces changed: the walker takes the same list as the same feet, and it is not made anew every frame
   const stood: (Disc[] | undefined)[] = [];
@@ -208,7 +208,8 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     for (const { id, resource, standing, stages } of nodes) {
       const node = s.state.nodes[id];
       const left = (node?.readyAt ?? 0) - s.tick;
-      const growth = left > 0 ? growing.get(id) : undefined;
+      const cached = growing.get(id);
+      const growth = cached && left > 0 && cached.readyAt === node?.readyAt ? cached : undefined;
       const pose = !growth && resource.growth_days !== undefined ? growthPose(resource, node, s.tick, standing, false) : undefined;
       const look = growth || pose ? undefined : nodeLook(resource, left, standing);
       const foot = growth?.feet ?? (pose ? stages.get(pose.previous) : look && !look.flat ? stages.get(look.sprite) : undefined);
@@ -237,22 +238,22 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     return (discs = joined);
   };
   return Object.assign(feetAt, {
-    setGrowth(id: string, sprite: string | undefined, scale: number): void {
-      if (!sprite) {
+    setGrowth(id: string, sprite: string | undefined, scale: number, readyAt: number | undefined): void {
+      if (!sprite || readyAt === undefined) {
         growing.delete(id);
         return;
       }
       const tree = growthNodes.get(id);
       if (!tree) return;
-      const size = Math.floor(scale * 32) / 32;
+      const size = growthStep(scale);
       const old = growing.get(id);
-      if (old?.sprite === sprite && old.size === size) return;
+      if (old?.sprite === sprite && old.size === size && old.readyAt === readyAt) return;
       const inst = b.instances[id]!;
       const trunk = trunkRef(tree.resource, tree.standing, sprite);
       const rise = rowRise(id, (measure(trunk)?.below ?? 0) * size);
       const feet = size === 0 ? [] : place(sprite, inst.x, inst.y, 1, 1, tree.resource.sprite, undefined, trunk, size)
         .map((d) => ({ ...d, front: resourceRow(tree.resource.solid === true, d.front!, rise) }));
-      growing.set(id, { sprite, size, feet });
+      growing.set(id, { sprite, size, readyAt, feet });
     },
   });
 }

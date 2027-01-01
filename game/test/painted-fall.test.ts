@@ -276,3 +276,12 @@ describe('the node', () => {
     expect(questTargets(b, s, 600).map((t) => tileKey(t.x, t.y))).toEqual([tileKey(young.x, young.y)]);
   });
 });
+
+test('a scaled mask keeps samples on its first row and column at a rounded edge', () => {
+  const shape = { x0: 20, y0: 20, w: 5, h: 5, alpha: new Uint8Array(25).fill(255) };
+  const trunk = { ...shape, i: 0, kind: 'oak', fx: 50, fy: 49 };
+  const tree = { trunk, parts: [trunk], box: shape };
+  expect(growthShape(shape, tree, 0.35)).toEqual({
+    x0: 39, y0: 39, w: 2, h: 2, alpha: new Uint8Array(4).fill(255),
+  });
+});

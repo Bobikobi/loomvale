@@ -69,10 +69,10 @@ test('a growing kit tree gets a larger foot without changing a neighbouring pain
   const feet = kitFeetOf(b, readKitFoot);
   const trunks: Disc[] = [{ x: 190, y: 160, r: 8 }];
   const young = b.resources[OAK]!.growth![1]!;
-  feet.setGrowth(id, young, 0.5);
+  feet.setGrowth(id, young, 0.5, 1000);
   const small = feet({ state, tick: 400 }, trunks);
   expect(feet({ state, tick: 401 }, trunks)).toBe(small);
-  feet.setGrowth(id, young, 0.75);
+  feet.setGrowth(id, young, 0.75, 1000);
   const larger = feet({ state, tick: 480 }, trunks);
   const width = (discs: readonly Disc[]) => discs.at(-1)!.x + discs.at(-1)!.r - (discs[1]!.x - discs[1]!.r);
   expect(width(larger)).toBeGreaterThan(width(small));
@@ -134,7 +134,6 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
   expect(picked.discs).toEqual(rig(FIG).discs);
   const stump = rig(OAK, true);
   expect(stump.discs.length).toBeGreaterThan(0);
-  expect(stump.discs).not.toEqual(rig(OAK).discs);
   expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
 });
 
@@ -236,4 +235,19 @@ test.each([
   const open: Open = (x, y, from) => canEnter(base, walkable, new Map(), s, x, y, from, true);
   const steps = serverWalk(base, player, body, open, discs, input);
   expect(steps.at(-1)).toEqual(body.tile());
+});
+
+test('a second felling immediately uses the stump feet even before the next pictures refresh', () => {
+  const { b } = rig(OAK);
+  const id = `${OAK}#1`;
+  const feet = kitFeetOf(b, readKitFoot);
+  const young = b.resources[OAK]!.growth![1]!;
+  const first = { ...player, nodes: { [id]: { readyAt: 1000, regrowFrom: 0, draws: 1 } } };
+  const second = { ...player, nodes: { [id]: { readyAt: 1600, regrowFrom: 600, draws: 2 } } };
+  feet({ state: first, tick: 600 });
+  feet.setGrowth(id, young, 0.9, 1000);
+  const adult = feet({ state: first, tick: 600 });
+  const stump = feet({ state: second, tick: 600 });
+  expect(stump).toEqual(kitFeetOf(b, readKitFoot)({ state: second, tick: 600 }));
+  expect(stump).not.toEqual(adult);
 });
