@@ -29,7 +29,7 @@ import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt, mapFire } from './fires';
 import { ageBurntPlaces, clearBurntPlace, leaveBurntPlace, ownFireTakesWood } from './burnt-places';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
-import { DEFAULT_LOG_LIES, logLieError, KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
+import { DEFAULT_LOG_LIES, defaultLogLie, logLieError, KINDLE_FROM, NO_FIRE, isFireRing, logsWanted, noFireAt, noPileAt, pileReady } from './own-fire';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
 import {
@@ -1338,7 +1338,7 @@ function lay(ctx: Ctx, itemId: string, tile: Tile, at: Tile, lie?: LogLie): void
   const finds = (pile?.finds ?? 0) + gained - (p.outing?.gained[itemId] ?? 0);
   const logs = [...(pile?.logs ?? []), itemId];
   const lies = !ring && (lie !== undefined || pile?.lie)
-    ? [...(pile?.lie ?? DEFAULT_LOG_LIES.slice(0, logs.length - 1)), lie ?? DEFAULT_LOG_LIES[logs.length - 1]!]
+    ? [...(pile?.lie ?? DEFAULT_LOG_LIES.slice(0, logs.length - 1)), lie ?? defaultLogLie(pile)]
     : undefined;
   p.pile = { at: on, logs, ...(lies && { lie: lies.map(({ x, y, turn }) => ({ x, y, turn })) }), ...(finds > 0 ? { finds } : {}) };
   clearBurntPlace(p, on);

@@ -108,6 +108,8 @@ export function laidCampfireLogs(rgba: Uint8ClampedArray, n: number, from = 0): 
   return out;
 }
 
+export const DRAWN_LOG_TURNS = [7, 1] as const;
+
 /** The two drawn slopes are nearest to turns 7 and 1. */
 export function campfireLogCut(turn: number): { index: number; centre: readonly [number, number] } {
   const index = turn <= 3 ? 1 : 0;

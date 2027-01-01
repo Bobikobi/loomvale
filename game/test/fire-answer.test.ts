@@ -334,6 +334,25 @@ function paintedFire() {
 }
 
 describe('a map fire’s pictures', () => {
+  it('stands the flame, light and smoke over the crossing of offset logs', () => {
+    const { world, fire, session } = paintedFire();
+    RICH.motion = false;
+    session.tick = 100;
+    world.fires = new Map([[OWN_FIRE, fire]]);
+    const at = [1, 2] as const;
+    const lie = [{ x: 0, y: 1, turn: 7 }, { x: 0, y: 0, turn: 1 }];
+    Object.assign(session.state.player, { own: { at, lie, lit: 0, until: 1000, log: 1000 } });
+    world.refreshFires(session);
+    const [x, y] = logCentre(at, { x: 5 / 3, y: 0.5, turn: 1 }, T);
+    expect(fire.pv.x).toBeCloseTo(x);
+    expect(fire.pv.y).toBeCloseTo(y);
+    expect(fire.pv.depth).toBeGreaterThan(Math.max(...fire.handWood.images.map((log: { depth: number }) => log.depth)));
+    expect(fire.nightLight.x).toBeCloseTo(x);
+    expect(fire.nightLight.y).toBeCloseTo(y - 51 / 64);
+    expect(fire.air[0].x).toBeCloseTo(x);
+    expect(fire.air[0].ground).toBeCloseTo(y + 3 * 51 / 64);
+  });
+
   it.each([0, 1])('keeps the kindled logs at the same size and foot through burnout, darkness %s', (night) => {
     const { world, fire, session } = paintedFire();
     RICH.motion = false;

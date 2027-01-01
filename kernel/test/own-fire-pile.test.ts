@@ -144,6 +144,23 @@ describe('laying', () => {
     refused(b, first, put(7, 0, 2), 'Touch the other log.');
   });
 
+  test.each([
+    [[3, 2, 2], [3, -2, 5]],
+    [[-2, 2, 3], [0, 5, 7]],
+  ] as const)('refuses the visible gap between %j and %j', ([x, y, turn], [nextX, nextY, nextTurn]) => {
+    const b = world();
+    const put = (x: number, y: number, turn: number): Action => ({ t: 'lay', item: WOOD, tile: F, at: P, lie: { x, y, turn } });
+    const first = ok(b, begin(b), put(x, y, turn)).state;
+    refused(b, first, put(nextX, nextY, nextTurn), 'Touch the other log.');
+  });
+
+  test('a default second log touches an explicitly laid log near the tile edge', () => {
+    const b = world();
+    const lie = { x: 7, y: 7, turn: 3 };
+    const first = ok(b, begin(b), { t: 'lay', item: WOOD, tile: F, at: P, lie }).state;
+    expect(ok(b, first, lay()).state.player.pile?.lie).toEqual([lie, { ...lie, turn: 7 }]);
+  });
+
   test('a log joins only from beside the pile itself', () => {
     const b = world();
     const s = laid(b, 1);

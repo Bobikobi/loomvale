@@ -49,10 +49,10 @@ export class BurntPlaces {
       const picture = `${since}:${logLiesKey(lie)}`;
       if (!site || site.key !== picture || site.stage !== stage) {
         for (const image of site?.images ?? []) image.destroy();
-        const { x, bottom } = fireSpot(at, T, lie);
+        const { x, bottom, depth } = fireSpot(at, T, lie);
         const images = stage === 'logs'
           ? drawFireLies((n, lx, ly, depth, _ring, turn) => this.effects.laidLogs(n, lx, ly, depth, OWN_FIRE_FIT, turn),
-            at, lie ?? DEFAULT_LOG_LIES, bottom + 0.01)
+            at, lie ?? DEFAULT_LOG_LIES, depth + 0.01)
           : [kitImage(this.scene, x, bottom - 1 - MIDDLE, LOOK[stage].ref)];
         const air: AirSource = { key: `${key}/ash`, x, y: bottom - 2, ground: bottom, spec: ASH_WISP, rate: { every: 1700, cap: 1 }, emitting: true };
         site = { images, key: picture, stage, wet, air };

@@ -2,6 +2,7 @@ import {
   type Action, type Bundle, type LogLie, type NoFire, type PublicState, type Tile,
   KINDLE_FROM, LOG_LIE_APART, LOG_LIE_OUTSIDE, NO_FIRE, logLieError, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
 } from '@game/kernel';
+import { campfireLogCut, DRAWN_LOG_TURNS } from './effects';
 import { LOG_FOOT, spare } from './fires';
 import { T } from './config';
 import type { GameSession } from './session-surface';
@@ -65,7 +66,10 @@ export function fireLogAim(
   }
   const on = firePlacementTile(state, tile);
   const offset = (point: number, tile: number, on: number) => Math.min(7, Math.round((point - tile) * 16 - 8)) + (tile - on) * 16;
-  const turn = (Math.round(Math.atan2(direction[1], direction[0]) * 8 / Math.PI) + 12 + turns) % 8;
+  const across = (Math.round(Math.atan2(direction[1], direction[0]) * 8 / Math.PI) + 12) % 8;
+  const cut = campfireLogCut(across).index;
+  const first = DRAWN_LOG_TURNS.findIndex((turn) => campfireLogCut(turn).index === cut);
+  const turn = DRAWN_LOG_TURNS[(first + turns) % DRAWN_LOG_TURNS.length]!;
   // Round inward at the positive edge of the tile.
   const lie = { x: offset(x, tile[0], on[0]), y: offset(y, tile[1], on[1]), turn };
   return { tile, lie };

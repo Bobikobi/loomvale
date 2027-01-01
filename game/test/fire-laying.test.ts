@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { facedPileOffer, fireLogAim, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
 import { T } from '../src/config';
+import { campfireLogCut } from '../src/effects';
 import { logCentre } from '../src/fires';
 import { type DrawLaid, FireLogs } from '../src/scenes/piles';
 
@@ -171,9 +172,17 @@ describe('placing a fire', () => {
   test('body and pointer poses are free within the tile, and turning keeps the centre', () => {
     const state = started(beside, meadow(), noon);
     const body = [7.5 * T, 6.25 * T] as const;
-    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 4 } });
+    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 7 } });
     const point = logCentre(field, { x: 2, y: 3, turn: 0 }, T);
-    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 5 } });
+    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 1 } });
+  });
+
+  test('each turn changes the drawn log and the next turn returns to the original pose', () => {
+    const state = started(beside, meadow(), noon);
+    const body = [7.5 * T, 6.25 * T] as const;
+    const cuts = [0, 1, 2].map((turns) => campfireLogCut(fireLogAim(state, beside, field, body, [1, 0], turns).lie.turn));
+    expect(cuts[1]).not.toEqual(cuts[0]);
+    expect(cuts[2]).toEqual(cuts[0]);
   });
 
   test('open ground prints only the next log and the ring prints its cross', () => {

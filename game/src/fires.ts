@@ -4,6 +4,7 @@
  * the game tick the caller passes, never from a clock of the client's own.
  */
 import {
+  DEFAULT_LOG_LIES,
   KINDLE_FROM,
   OWN_FIRE,
   type Bundle,
@@ -18,6 +19,7 @@ import {
   isFireRing,
   isNight,
   lastDusk,
+  logMeeting,
   logMsOf,
   logsWanted,
   minuteOfDay,
@@ -278,6 +280,7 @@ export const FIRE_LOOKS: Readonly<Record<string, FireLook>> = {
 
 /** Project a ground pose at the foot row of the tile's drawing. */
 export const LOG_FOOT = 0.4;
+export const HAND_FIRE_FLAME_LIFT = FIRE_RISE.flame;
 
 export function logCentre(at: readonly [number, number], { x, y }: LogLie, tilePx: number): readonly [number, number] {
   return [(at[0] + 0.5 + x / 16) * tilePx, (at[1] + 0.5 + y / 16 + LOG_FOOT) * tilePx];
@@ -299,19 +302,25 @@ export interface FireSpot {
 
 /** The parts of a fire on `tile` of `tilePx` pixels: a fire kindled a row lower draws, and smokes, from its own row. */
 export function fireSpot(tile: readonly [number, number], tilePx: number, lie?: readonly LogLie[]): FireSpot {
-  const x = lie?.length ? lie.reduce((sum, log) => sum + log.x, 0) / lie.length : 0;
-  const y = lie?.length ? lie.reduce((sum, log) => sum + log.y, 0) / lie.length : 0;
-  const bottom = (tile[1] + 1 + y / 16) * tilePx;
+  const [first, second] = lie ?? DEFAULT_LOG_LIES;
+  const pose = first ?? DEFAULT_LOG_LIES[0]!;
+  const meeting = second && logMeeting(pose, second);
+  const anchor = meeting
+    ? { ...pose, x: meeting.x / meeting.denominator, y: meeting.y / meeting.denominator }
+    : pose;
+  const [x, foot] = logCentre(tile, anchor, tilePx);
+  const bottom = foot + HAND_FIRE_FLAME_LIFT;
+  const depth = (tile[1] + 1 + anchor.y / 16) * tilePx;
   return {
-    x: (tile[0] + 0.5 + x / 16) * tilePx,
+    x,
     bottom,
     flameY: bottom - FIRE_RISE.flame,
     lightY: bottom - FIRE_RISE.light,
     sparksY: bottom - FIRE_RISE.sparks,
     smokeY: bottom - FIRE_RISE.smoke,
-    depth: bottom,
-    flameDepth: bottom + 0.01,
-    sparksDepth: bottom + 0.02,
-    smokeDepth: bottom + 0.005,
+    depth,
+    flameDepth: depth + 0.01,
+    sparksDepth: depth + 0.02,
+    smokeDepth: depth + 0.005,
   };
 }
