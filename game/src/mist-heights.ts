@@ -18,8 +18,8 @@ export interface StandingPiece {
   /** a plant that is, or stands on the foot of, one TALL px high or more */
   tall: boolean;
   alpha: Uint8Array;
-  /** the side (0 left, 1 right) on which its picture goes on in the piece beside it (`partedAt`): the parting is no cut in the wood */
-  joined?: 0 | 1;
+  /** a picture that holds two trees stands twice, each time with only its own px: those inside `boxes` (piece px, inclusive), or those outside them */
+  part?: { boxes: readonly (readonly [number, number, number, number])[]; inside: boolean };
 }
 
 /** The kinds of the painted land that are plants (scene.json `kind`). A rock given a height looked cut out of the mist, so stones stay out. */
@@ -67,12 +67,8 @@ export function groundLines(plants: readonly PlantBox[], under: readonly (number
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
 
-/** The alpha of `w` columns of a picture from column `dx`; `wide` is the picture's own width. */
-export function partedAt(alpha: Uint8Array, wide: number, dx: number, w: number): Uint8Array {
-  const rows = alpha.length / wide;
-  const out = new Uint8Array(w * rows);
-  for (let y = 0; y < rows; y++) out.set(alpha.subarray(y * wide + dx, y * wide + dx + w), y * w);
-  return out;
+function within(boxes: readonly (readonly [number, number, number, number])[], x: number, y: number): boolean {
+  return boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 }
 
 /** The side of a tile, and how far past it the easing of the ground lines reads, scene px. */
@@ -188,11 +184,10 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
       if (s.rows[0].length < p.h) s.rows = [new Int16Array(p.h), new Int16Array(p.h)];
       cutColumns(p, 1, s.rows[0]);
       cutColumns(p, -1, s.rows[1]);
-      if (p.joined !== undefined) s.rows[p.joined].fill(-1, 0, p.h);
     }
     for (let y = Math.max(p.y, top); y < Math.min(p.y + p.h, top + side); y++) {
       for (let x = Math.max(p.x, left); x < Math.min(p.x + p.w, left + side); x++) {
-        if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128) continue;
+        if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128 || (p.part && within(p.part.boxes, x - p.x, y - p.y) !== p.part.inside)) continue;
         const i = (y - top) * side + x - left;
         who[i] = n;
         cut[i] = !p.plant ? 0 : x - p.x === s.rows[0][y - p.y] ? 1 : x - p.x === s.rows[1][y - p.y] ? 2 : 0;

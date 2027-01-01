@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
 import { MIST, fieldKept, mistForce, mistShader } from './mist-form';
-import { PLANTS, type StandingPiece, TALL, TILE, groundLines, partedAt } from './mist-heights';
+import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { partedCrown } from './painted-stand';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { MistField } from './painted-mist-field';
@@ -79,8 +79,8 @@ export class PaintedMist {
   private reaches: readonly Box[] = [];
   /** the plants' ground rows, by the piece's index: of the sheet alone, so found once */
   private readonly grounds = new Map<number, { foot: number; tall: boolean }>();
-  /** a cut crown whose picture holds another tree beside it: the crown's last column, and that tree's own ground, by the piece's index */
-  private readonly beside = new Map<number, { x1: number; ground: { foot: number; tall: boolean } }>();
+  /** a cut crown whose picture holds another tree beside it: where the crown lies in it, and that tree's own ground, by the piece's index */
+  private readonly beside = new Map<number, { boxes: NonNullable<StandingPiece['part']>['boxes']; ground: { foot: number; tall: boolean } }>();
   private store?: BandStorage;
   /** when the land was first seen lit, and when the trees began to rise, by the scene's clock */
   private litAt = -1;
@@ -101,14 +101,14 @@ export class PaintedMist {
     this.map = new HeightMap(land.width, land.height, (px, x, y) => this.lay(px, x, y), this.startWorker());
     const plants = objects.filter((o) => PLANTS.has(o.kind));
     const byId = new Map(plants.map((o, k) => [idOf(o.i), k]));
-    const parted = plants.map((o) => partedCrown(idOf(o.i), o.h));
+    const parted = plants.map((o) => partedCrown(idOf(o.i)));
     const cut = parted.map((c) => c && byId.get(c.under));
     const boxes = plants.map((o) => ({ x: o.x0, y: o.y0, w: o.w, h: o.h }));
     groundLines(boxes, cut).forEach((g, k) => this.grounds.set(plants[k]!.i, g));
     const own = groundLines(boxes);
     plants.forEach((o, k) => {
-      const x1 = parted[k]?.x1;
-      if (x1 !== undefined && x1 < o.w - 1 && cut[k] !== undefined) this.beside.set(o.i, { x1, ground: own[k]! });
+      const boxes = parted[k]?.boxes;
+      if (boxes && cut[k] !== undefined) this.beside.set(o.i, { boxes, ground: own[k]! });
     });
   }
 
@@ -233,22 +233,21 @@ export class PaintedMist {
   /** The land's units, told once: the worker reads their pieces from the land's files at once, so the heights do not wait for the pictures. */
   units(units: readonly MistUnit[]): void {
     this.reaches = units.map((u) => u.reach);
-    this.map.read(units.map(({ file, pieces }) => file && { ...file, pieces: pieces.flatMap(({ o, sx, sy }) => this.stands(o).map(({ id, dx, stand }) => ({ id, sx: sx + dx, sy, ...stand }))) }));
+    this.map.read(units.map(({ file, pieces }) => file && { ...file, pieces: pieces.flatMap(({ o, sx, sy }) => this.stands(o).map((s) => ({ sx, sy, ...s }))) }));
   }
 
   /** A piece of the land's sheet that has come in, with its alpha. */
   piece(o: SheetPiece, alpha: Uint8Array): void {
-    for (const { id, dx, stand } of this.stands(o)) this.map.set(id, { ...stand, alpha: stand.w === o.w ? alpha : partedAt(alpha, o.w, dx, stand.w) });
+    for (const { id, ...stand } of this.stands(o)) this.map.set(id, { ...stand, alpha });
   }
 
-  /** What a piece stands as: itself, or a cut crown and the tree beside it in one picture, each on its own ground; `dx` is the part's first column in the picture. */
-  private stands(o: SheetPiece): { id: string; dx: number; stand: Omit<StandingPiece, 'alpha'> }[] {
+  /** What a piece stands as: itself, or a cut crown and the tree beside it in one picture, each with its own px on its own ground. */
+  private stands(o: SheetPiece): (Omit<StandingPiece, 'alpha'> & { id: string })[] {
     const g = this.grounds.get(o.i);
-    const whole = { x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false };
+    const whole = { id: `sheet:${o.i}`, x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false };
     const side = this.beside.get(o.i);
-    if (!side) return [{ id: `sheet:${o.i}`, dx: 0, stand: whole }];
-    const dx = side.x1 + 1;
-    return [{ id: `sheet:${o.i}`, dx: 0, stand: { ...whole, w: dx, joined: 1 } }, { id: `sheet:${o.i}:beside`, dx, stand: { ...whole, x: o.x0 + dx, w: o.w - dx, ...side.ground, joined: 0 } }];
+    if (!side) return [whole];
+    return [{ ...whole, part: { boxes: side.boxes, inside: true } }, { ...whole, ...side.ground, id: `${whole.id}:beside`, part: { boxes: side.boxes, inside: false } }];
   }
 
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */

@@ -154,6 +154,8 @@ export interface CutCrown {
   under: string;
   boxes?: StandPart['box'][];
   fade?: StandPart['box'];
+  /** where the crown lies for the mist, in a picture that holds another tree's wood too: to the px of the other trunk, which `boxes` cut through */
+  mist?: StandPart['box'][];
 }
 
 /** How much further down each row of a `fade` stands than the row over it: at most SAME_FACE, so the crown and its fade are one body of light. */
@@ -169,7 +171,7 @@ const FADE_STEP = 3;
  * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
 export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
-  a31e8ce5b926: { under: '9d08d6b4f419', boxes: [[0, 0, 68, 61]] },
+  a31e8ce5b926: { under: '9d08d6b4f419', boxes: [[0, 0, 68, 61]], mist: [[0, 0, 54, 61], [55, 26, 59, 61], [60, 37, 68, 61]] },
   ecf026458109: { under: 'e4e2bb74bb36' },
   ebb4d5f89638: { under: 'e4d645d38815' },
   c117f81e669f: { under: '9829937b6fe5' },
@@ -180,14 +182,12 @@ export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
 };
 
 /**
- * A cut crown as the mist reads it: the picture it was cut from and, where its own picture goes on with another tree, the crown's last column. A crown that is only a corner of another tree's
- * picture (its boxes do not run down the left side) is none: that picture keeps the ground of the tree it mostly holds.
+ * A cut crown as the mist reads it: the picture it was cut from and, where its own picture holds another tree too, where the crown lies in it (`mist`). A crown with no such reading that is only
+ * a part of a picture is none: that picture keeps the ground of the tree it mostly holds.
  */
-export function partedCrown(id: string | undefined, h: number): { under: string; x1?: number } | undefined {
+export function partedCrown(id: string | undefined): { under: string; boxes?: CutCrown['mist'] } | undefined {
   const cut = id === undefined ? undefined : CUT_CROWNS[id];
-  if (!cut?.boxes) return cut && { under: cut.under };
-  const [box, ...more] = cut.boxes;
-  return box && more.length === 0 && box[0] === 0 && box[1] === 0 && box[3] === h - 1 ? { under: cut.under, x1: box[2] } : undefined;
+  return cut && (!cut.boxes || cut.mist) ? { under: cut.under, boxes: cut.mist } : undefined;
 }
 
 /** The night light's reading of a cut crown `o` (land px): its whole picture, or the `boxes` the crown lies in, on the foot row of the piece `under` it, and its `fade` a step further down each row. */
