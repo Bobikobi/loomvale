@@ -12,7 +12,9 @@ import { tagAt, worldAt } from './world';
 
 /** The fires that went out leave burnt places (decisions/2026-12-31-a-fire-leaves-a-burnt-place.md). */
 export const BURNT_PLACES_KERNEL = '0.75.0';
-export const KERNEL_VERSION = '0.75.0';
+export const TOWN_TORCH_KERNEL = '0.76.0';
+export const KERNEL_VERSION = '0.76.0';
+export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -398,6 +400,8 @@ export interface Player {
   pile?: LogPile;
   /** the torch burning in the hand, by item id (kernel 0.74): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
   torchLit?: string;
+  /** The deadline of a burning branch, which is held directly in the hand. */
+  branchUntil?: number;
   /** the thrown torches still burning, oldest first (kernel 0.74); absent with none */
   torches?: LyingTorch[];
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
@@ -1113,6 +1117,7 @@ export function fitWorn(bundle: Bundle, state: PublicState, only?: string): { it
       const id = layer[slot];
       if (id === undefined || (only !== undefined && id !== only)) continue;
       const w = bundle.items[id]?.wear;
+      if (w && !look && slot === 'hand' && id === BURNING_BRANCH && p.torchLit === id && p.branchUntil !== undefined) continue;
       count[id] = (count[id] ?? 0) + 1;
       if (!w || (w.look === true) !== look || !slotsFor(w.slot).includes(slot) || count[id] > (p.bag[id] ?? 0)) {
         delete layer[slot];

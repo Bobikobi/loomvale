@@ -4,10 +4,10 @@
  * the client. Nothing spreads from it, and it makes no ground safe: `isSafe` never reads it (G30, G34).
  */
 import type { Bundle } from './bundle';
-import { isSafeGround } from './danger';
+import { isSafeGround, isTownTile } from './danger';
 import { mapFire, standingFires } from './fires';
 import { whyNoFireOn } from './own-fire';
-import { type LyingTorch, OWN_FIRE, type PublicState, fireBurns } from './state';
+import { BURNING_BRANCH, type LyingTorch, OWN_FIRE, type PublicState, fireBurns, isTorchFire } from './state';
 import type { Tile } from './step';
 import { type Rect, campTile, inRect } from './world';
 
@@ -17,9 +17,10 @@ export function isTorch(bundle: Bundle, itemId: string): boolean {
 }
 
 /** The torch in the hand and whether it burns, if one is held. */
-export function heldTorch(bundle: Bundle, state: PublicState): { item: string; lit: boolean } | undefined {
+export function heldTorch(bundle: Bundle, state: PublicState, tick = state.tick): { item: string; lit: boolean } | undefined {
   const item = state.player.worn.hand;
   if (item === undefined || !isTorch(bundle, item)) return undefined;
+  if (item === BURNING_BRANCH && (state.player.branchUntil ?? 0) <= tick) return undefined;
   return { item, lit: state.player.torchLit === item };
 }
 
@@ -50,7 +51,7 @@ export function lightingFire(bundle: Bundle, state: PublicState, id: string, tic
 }
 
 /** The id of a fire burning on a tile that a torch can be lit at, for the client's offer: `lightingFire` over every fire there is, asked of the tile first (the offer asks every frame). */
-export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, tick: number): string | undefined {
+export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, tick: number, standingOnly = false): string | undefined {
   const p = state.player;
   const [x, y] = tile;
   if (p.own && p.own.at[0] === x && p.own.at[1] === y && fireBurns(state, OWN_FIRE, tick)) return OWN_FIRE;
@@ -59,8 +60,16 @@ export function burningFireOn(bundle: Bundle, state: PublicState, tile: Tile, ti
     if (fire?.burns && inRect(x, y, fire.rect)) return id;
   }
   for (const prop of standingFires(bundle)) if (prop.id !== undefined && inRect(x, y, prop) && fireBurns(state, prop.id, tick)) return prop.id;
+  if (standingOnly) return undefined;
   for (const torch of p.torches ?? []) if (torch.at[0] === x && torch.at[1] === y && fireBurns(state, torch.id, tick)) return torch.id;
   return undefined;
+}
+
+/** A source that can give a branch. A thrown torch can be picked up in its own right. */
+export function branchFire(bundle: Bundle, state: PublicState, id: string, tick: number) {
+  if (isTorchFire(id)) return undefined;
+  const fire = lightingFire(bundle, state, id, tick);
+  return fire && !isTownTile(bundle, [fire.rect.x, fire.rect.y]) ? fire : undefined;
 }
 
 /** Why a burning torch may not come to rest on a tile: in the town and on safe ground (G30) the rule that keeps a player's fire off it answers. */

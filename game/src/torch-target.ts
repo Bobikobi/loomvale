@@ -2,15 +2,26 @@
  * What A offers for a torch (DECISIONS.md, 2026-11-12): held unlit, it is lit at a burning fire, by the action that feeds a fire;
  * one that burns on the ground is taken up, from its tile or from beside it. Pure: the kernel's own readers decide both.
  */
-import { type Action, type Bundle, type PublicState, type Tile, burningFireOn, heldTorch, torchesInReach } from '@game/kernel';
+import { type Action, type Bundle, type PublicState, type Tile, BURNING_BRANCH, branchFire, burningFireOn, heldTorch, isTownTile, torchesInReach } from '@game/kernel';
 
 export function torchTargetAt(b: Bundle, state: PublicState, tick: number, pos: Tile, tile: Tile): { label: string; action: Action } | undefined {
-  const held = heldTorch(b, state);
+  if (isTownTile(b, pos)) return undefined;
+  const held = heldTorch(b, state, tick);
   if (held && !held.lit) {
     const fire = burningFireOn(b, state, tile, tick);
     if (fire !== undefined) return { label: 'Light the torch', action: { t: 'feed', fire, item: held.item, at: pos } };
   }
   if (held?.lit || !state.player.torches) return undefined;
   const torch = torchesInReach(state, pos, tick).find((t) => t.at[0] === tile[0] && t.at[1] === tile[1]);
-  return torch && { label: 'Pick up the torch', action: { t: 'pickup', item: torch.id, at: pos } };
+  return torch && { label: torch.item === BURNING_BRANCH ? 'Pick up the burning branch' : 'Pick up the torch', action: { t: 'pickup', item: torch.id, at: pos } };
+}
+
+/** A standing fire offers a branch after the other interactions in reach. */
+export function burningBranchTargetAt(b: Bundle, state: PublicState, tick: number, pos: Tile, tile: Tile): { label: string; action: Action } | undefined {
+  if (!b.items[BURNING_BRANCH] || heldTorch(b, state, tick)?.lit || isTownTile(b, pos) || isTownTile(b, tile)) return undefined;
+  const fire = burningFireOn(b, state, tile, tick, true);
+  if (fire !== undefined && branchFire(b, state, fire, tick)?.burns) {
+    return { label: 'Take a burning branch', action: { t: 'feed', fire, item: BURNING_BRANCH, at: pos } };
+  }
+  return undefined;
 }

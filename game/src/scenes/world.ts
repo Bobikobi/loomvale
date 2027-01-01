@@ -69,6 +69,7 @@ import {
   settled,
   heldTorch,
   isTorch,
+  isTownTile,
   type LyingTorch,
 } from '@game/kernel';
 import { app } from '../app';
@@ -78,7 +79,7 @@ import { FireLogs, Piles, pileAt } from './piles';
 import { facedPileOffer, firePlacementPreview, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
 import { type AirTorch, LyingTorches, TORCH_SHEET } from './lying-torches';
-import { torchTargetAt } from '../torch-target';
+import { burningBranchTargetAt, torchTargetAt } from '../torch-target';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
 import { sound, type FireHearing, type Heard, type Owner } from '../audio';
 import { DISTANCES, type DistanceId } from '../audio/distance';
@@ -292,6 +293,7 @@ export interface Target {
   /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
   mark?: false;
+  branch?: true;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -3704,11 +3706,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private get torchHeld(): boolean {
-    return this.session !== undefined && heldTorch(this.b, this.session.state) !== undefined;
+    return this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick) !== undefined && !isTownTile(this.b, this.session.pos);
   }
   /** The torch in her hand burns: it has its flame, and its light at night. */
   get torchLit(): boolean {
-    return this.session !== undefined && heldTorch(this.b, this.session.state)?.lit === true;
+    return this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick)?.lit === true;
   }
   /** Her torch sheets are queued as soon as she owns a torch, so none is made in the frame it first shows; the pump runs them a few steps a frame (held-torch.ts torchAhead). */
   private warmTorch(): void {
@@ -3716,7 +3718,7 @@ export class WorldScene extends Phaser.Scene {
     if (race && this.torchOwned) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), race.split('/').pop()!);
   }
   private get torchOwned(): boolean {
-    return Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
+    return this.torchHeld || Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
   }
   /** she owned a torch at the last refresh, so the first one is seen once */
   private torchWas = false;
@@ -8987,7 +8989,7 @@ export class WorldScene extends Phaser.Scene {
     const [fx, fy] = DIRS[s.facing];
     if (this.layingFire) return this.layingTarget(s, tile, this.layingFire);
     const pile = s.state.player.pile;
-    if (pile?.at[0] === tile[0] && pile.at[1] === tile[1]) {
+    if (pile?.at[0] === tile[0] && pile.at[1] === tile[1] && !(isNight(this.b, s.tick) && burningBranchTargetAt(this.b, s.state, s.tick, s.pos, tile))) {
       const offer = this.fireTarget(s, tile);
       if (offer) return offer;
     }
@@ -8997,15 +8999,17 @@ export class WorldScene extends Phaser.Scene {
       order.push([x + dx, y + dy]);
     }
     let locked: Target | undefined;
+    let branch: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t && !t.locked) return t;
-      locked ??= t;
+      if (t?.branch) branch ??= t;
+      else if (t && !t.locked) return t;
+      else locked ??= t;
     }
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
     if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
-    if (locked) return locked;
+    if (locked || branch) return locked ?? branch;
     // the maker's card answers on every tile of its place, so it waits until each tile near her was asked for a thing (a find lay unoffered behind it)
     for (const [tx, ty] of order) {
       const t = this.creditAt(tx, ty);
@@ -9155,9 +9159,13 @@ export class WorldScene extends Phaser.Scene {
         if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : own ? `Pick up ${b.items[own.item]?.name ?? own.item}` : 'Pick up', run: () => app.ui.dig(nodeId), tile };
       }
     }
+    const branch = burningBranchTargetAt(b, s.state, s.tick, s.pos, tile);
+    // after dark with no flame in the hand a light comes before the cooking and the wood; by day it waits behind them
+    const lightFirst = branch !== undefined && isNight(b, s.tick);
     for (const [id, c] of Object.entries(b.camps)) {
       const t = campTile(b, c.slot);
       if (!t || t[0] !== x || t[1] !== y) continue;
+      if (lightFirst && (p.camp.includes(id) || id === KINDLE_FROM)) continue;
       if (p.camp.includes(id)) {
         if (c.provides) return { label: `Cook at the ${c.title}`, run: () => app.ui.craft(c.provides!), tile };
         return { label: c.title, run: () => app.ui.campInfo(id), tile };
@@ -9188,10 +9196,10 @@ export class WorldScene extends Phaser.Scene {
     }
     // a fire takes wood from beside it, where Build and Mend are offered
     const fire = this.fireAt.get(k);
-    if (fire && woodToFeed(b, s.state)) return { label: `Feed the ${fireName(fire)}`, run: () => app.ui.feed(fire), tile };
+    if (!lightFirst && fire && woodToFeed(b, s.state)) return { label: `Feed the ${fireName(fire)}`, run: () => app.ui.feed(fire), tile };
     // the fire of one's own stands on no prop: its tile is offered the same way (NEXT 21b)
     const own = s.state.player.own;
-    if (own && own.at[0] === x && own.at[1] === y && ownFireTakesWood(b, s.state, s.tick) && woodToFeed(b, s.state)) {
+    if (!lightFirst && own && own.at[0] === x && own.at[1] === y && ownFireTakesWood(b, s.state, s.tick) && woodToFeed(b, s.state)) {
       return { label: `Feed the ${fireName(OWN_FIRE)}`, run: () => app.ui.feed(OWN_FIRE), tile };
     }
     // a prop lit by a fire reads only while that fire burns (lit_by)
@@ -9210,6 +9218,7 @@ export class WorldScene extends Phaser.Scene {
     if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile };
     const searchable = this.searches.get(k);
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile };
+    if (branch) return { label: branch.label, run: () => void app.ui.hunt(branch.action), tile, branch: true };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
     if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {

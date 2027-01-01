@@ -5,6 +5,7 @@
  * character out: `step` refuses a state whose `content` is not the bundle's tag.
  */
 import type { Bundle } from './bundle';
+import { isTownTile } from './danger';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
 import { noPileAt } from './own-fire';
@@ -14,7 +15,7 @@ import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
+import { BURNING_BRANCH, FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import type { OpeningUpload } from './patch';
 import { startRecipes, type Action, type Tile } from './step';
 
@@ -163,7 +164,10 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   // a worn item that is gone, or no longer fits its place, comes off
   fitWorn(bundle, state);
   // a torch burns on only in the hand, and only while its item is in the content
-  if (p.torchLit !== undefined && p.worn.hand !== p.torchLit) delete p.torchLit;
+  const town = p.torchLit !== undefined && isTownTile(bundle, p.at);
+  if (p.worn.hand === BURNING_BRANCH && (town || (p.branchUntil ?? 0) <= now)) delete p.worn.hand;
+  if (p.torchLit !== undefined && (town || p.worn.hand !== p.torchLit)) delete p.torchLit;
+  if (p.torchLit !== BURNING_BRANCH) delete p.branchUntil;
   if (p.torches) {
     p.torches = p.torches.filter((torch) => torch.item in bundle.items);
     if (p.torches.length === 0) delete p.torches;

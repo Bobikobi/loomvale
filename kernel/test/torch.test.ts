@@ -544,3 +544,141 @@ test('a log stored by kernel 0.55.0 replays to the same state and the same event
   expect(old.events).toContainEqual(expect.objectContaining({ e: 'stone_thrown' }));
   expect(old.events).toContainEqual(expect.objectContaining({ e: 'hurt', by: 'fire' }));
 });
+
+describe('a flame from any fire', () => {
+  const BRANCH = 'core/burning-branch';
+  const townEast = () => {
+    const paved = Object.entries(base.map.legend).find(([, tile]) => tile.tag === 'town')![0];
+    return world({ ground: ['............', '............', `...${paved}........`, '............'] });
+  };
+  const take = (fire = HEARTH, at = START): Action => ({ t: 'feed', fire, item: BRANCH, at });
+  const fed = (b: Bundle) => apply(b, holding(b), { t: 'feed', fire: HEARTH, item: LOG, at: START }).state;
+
+  test('a step into town puts out a crafted torch without taking it or adding time', () => {
+    const b = townEast();
+    const s = lit(b);
+    const r = apply(b, s, { t: 'move', at: [3, 2] }, s.tick + 1_000);
+    expect(r.state.player.at).toEqual([3, 2]);
+    expect(r.state.player.busyUntil).toBe(s.player.busyUntil);
+    expect(r.state.player.worn.hand).toBe(TORCH);
+    expect(r.state.player.bag[TORCH]).toBe(1);
+    expect(r.state.player.torchLit).toBeUndefined();
+    expect(r.events).toContainEqual({ e: 'torch_out', item: TORCH });
+  });
+
+  test('an old log keeps its flame on the same step into town', () => {
+    const b = townEast();
+    const s = lit(b);
+    s.kernel = '0.75.0';
+    const r = replay(b, s, [{ a: { t: 'move', at: [3, 2] }, tick: s.tick + 1_000 }]);
+    expect(r.error).toBeUndefined();
+    expect(r.state.player.torchLit).toBe(TORCH);
+    expect(r.events.some((event) => event.e === 'torch_out')).toBe(false);
+  });
+
+  test.each([TORCH, BRANCH])('waking in town puts out %s', (item) => {
+    const b = townEast();
+    b.map.slots = [{ id: 'test/town', kind: 'area', tag: 'town', x: 3, y: 2, w: 1, h: 1 }] as Bundle['map']['slots'];
+    const s = item === TORCH ? lit(b) : apply(b, fed(b), take()).state;
+    s.player.town = 'test/town';
+    const r = fightHurt(b, s, hpCap(b, s), 'test/foe', s.tick + 1);
+    expect(r.state.player.at).toEqual([3, 2]);
+    expect(r.state.player.worn.hand).toBe(item === TORCH ? TORCH : undefined);
+    expect(r.state.player.bag[TORCH]).toBe(1);
+    expect(r.state.player.bag[BRANCH]).toBeUndefined();
+    expect(r.state.player.torchLit).toBeUndefined();
+    expect(r.events).toContainEqual({ e: 'torch_out', item });
+  });
+
+  test('entering town, taking a branch off, or swapping it disposes of it', () => {
+    const b = townEast();
+    const s = apply(b, fed(b), take()).state;
+    for (const action of [
+      { t: 'move', at: [3, 2] },
+      { t: 'unwear', slot: 'hand' },
+      { t: 'wear', slot: 'hand', item: TORCH },
+    ] satisfies Action[]) {
+      const r = apply(b, s, action, s.tick + 1_000);
+      expect(r.state.player.torchLit).toBeUndefined();
+      expect(r.state.player.worn.hand).toBe(action.t === 'wear' ? TORCH : undefined);
+      expect(r.state.player.bag[BRANCH]).toBeUndefined();
+      expect(r.events).toContainEqual({ e: 'torch_out', item: BRANCH });
+    }
+  });
+
+  test('your own fire and the built campfire give a branch without losing fuel', () => {
+    const camp = Object.values(base.camps).find((c) => c.provides === 'fire')!;
+    const b = world({ slots: [{ id: 'test/camp', kind: 'camp', x: 6, y: 1, w: 5, h: 4 }] as Bundle['map']['slots'] });
+    const s = holding(b);
+    const own = apply(b, s, { t: 'kindle', at: START, fire: [3, 2] }).state;
+    const fromOwn = apply(b, own, take(OWN_FIRE)).state;
+    expect(fromOwn.player.worn.hand).toBe(BRANCH);
+    expect(fromOwn.player.own).toEqual(own.player.own);
+
+    delete s.player.worn.hand;
+    delete s.player.bag[TORCH];
+    s.player.camp.push(camp.id);
+    const by = campTile(b, camp.slot)!;
+    s.player.at = [by[0], by[1] + 1];
+    const fromCamp = apply(b, s, take(camp.id, s.player.at)).state;
+    expect(fromCamp.player.worn.hand).toBe(BRANCH);
+    expect(fromCamp.player.fires).toEqual(s.player.fires);
+    expect(fromCamp.player.camp).toEqual(s.player.camp);
+  });
+
+  test('neither the trader nor a quest can take a burning branch', () => {
+    const shop = Object.values(base.shops).find((v) => v.buys)!;
+    const npc = Object.values(base.npcs).find((n) => n.shop === shop.id)!;
+    const b = world({ slots: [{ id: 'test/trader', kind: 'npc', x: 2, y: 3, w: 1, h: 1 }] as Bundle['map']['slots'] });
+    b.npcs = { [npc.id]: { ...npc, place: { ...npc.place, slot: 'test/trader' } } };
+    const s = fed(b);
+    delete s.player.bag[TORCH];
+    delete s.player.worn.hand;
+    const held = apply(b, s, take()).state;
+    expect(refusal(b, held, { t: 'sell', npc: npc.id, at: START, item: BRANCH, qty: 1 })).toBe('The trader does not want that.');
+    const q = Object.values(base.quests)[0]!;
+    held.player.quests[q.id] = 'active';
+    for (const item of [TORCH, BRANCH]) {
+      b.quests = { [q.id]: { ...q, giver: npc.id, steps: [{ kind: 'bring', item, qty: 1 }] } };
+      expect(refusal(b, held, { t: 'turnin', quest: q.id, at: START })).toBe('That task is not finished yet.');
+    }
+  });
+
+  test('throwing and recovering a branch keeps the original deadline', () => {
+    const b = world();
+    const s = apply(b, fed(b), take()).state;
+    const thrown = apply(b, s, { ...throwTo([11, 2]), kind: BRANCH } as Action, s.tick + 1000).state;
+    const fire = thrown.player.torches![0]!;
+    expect(fire.until).toBe(s.tick + 50_000);
+    expect(thrown.player.worn.hand).toBeUndefined();
+    thrown.player.at = [fire.at[0] - 1, fire.at[1]];
+    const picked = apply(b, thrown, { t: 'pickup', item: fire.id, at: thrown.player.at }, thrown.tick + 1_000).state;
+    expect(picked.player.branchUntil).toBe(fire.until);
+    expect(picked.player.worn.hand).toBe(BRANCH);
+    expect(picked.player.bag[BRANCH]).toBeUndefined();
+  });
+
+  test('no second flame and no branch from a fire in town', () => {
+    const b = world();
+    expect(refusal(b, lit(b), take())).toBe('A torch burns in your hand already.');
+    const town = townEast();
+    town.map.props = [hearth(3, 2)];
+    const s = fed(town);
+    expect(refusal(town, s, take())).toBe('There is no fire there to take a branch from.');
+  });
+
+  test('a branch costs the fire nothing, never enters the bag, and burns for 50 seconds', () => {
+    const b = world();
+    const s = apply(b, holding(b), { t: 'feed', fire: HEARTH, item: LOG, at: START }).state;
+    const r = apply(b, s, take());
+    expect(r.state.player.fires).toEqual(s.player.fires);
+    expect(r.state.player.bag).toEqual(s.player.bag);
+    expect(r.state.player.worn.hand).toBe(BRANCH);
+    expect(refusal(b, r.state, { t: 'drop', item: BRANCH, qty: 1, at: START })).toBe('Take it off before you put it down.');
+    const before = apply(b, r.state, { t: 'move', at: START }, r.state.tick + 49_999).state;
+    expect(before.player.torchLit).toBe(BRANCH);
+    const after = apply(b, before, { t: 'move', at: START }, r.state.tick + 50_000);
+    expect(after.state.player.worn.hand).toBeUndefined();
+    expect(after.events).toContainEqual({ e: 'torch_out', item: BRANCH });
+  });
+});
