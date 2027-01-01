@@ -174,7 +174,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.48, 0.44, smooth(flight / 0.82))));
     const progress = age / life;
     const beatTime = born + s.phase;
-    const beat = 1 + 0.30 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.15 * Math.sin(14.45 * beatTime);
+    const beat = 1 + 0.12 * Math.sin(5.65 * beatTime + 1.3 * Math.sin(2.32 * beatTime)) + 0.07 * Math.sin(14.45 * beatTime);
     const speed = (rising + DRIFT_UP * RISE_TIME / heightScale) / (1 + DRIFT_UP * RISE_TIME / heightScale);
     const fade = 1 - smooth((progress - 0.68) / 0.32);
     const alpha = (lite ? 0.47 : 0.31) * sourceInk * (1 + 0.71 * feed) * beat * speed
