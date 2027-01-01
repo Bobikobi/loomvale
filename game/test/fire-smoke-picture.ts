@@ -89,7 +89,7 @@ export function smokePicture(puffs: readonly SmokePuff[], darkness: number, pigm
       if (!f) continue;
       const age = sample(ages, sx, sy) / f;
       const alpha = opacity * smooth((Math.sqrt(f) - (0.62 + 0.42 * age)) / (0.10 + 0.25 * age))
-        * mix(0.70, 0.20, smooth((age - 0.15) / 0.60));
+        * mix(0.66, 0.10, smooth((age - 0.08) / 0.47));
       if (!alpha) continue;
       const gx = relief * (Math.sqrt(sample(density, sx + 1, sy)) - Math.sqrt(sample(density, sx - 1, sy)));
       const gy = relief * (Math.sqrt(sample(density, sx, sy + 1)) - Math.sqrt(sample(density, sx, sy - 1)));
@@ -99,11 +99,12 @@ export function smokePicture(puffs: readonly SmokePuff[], darkness: number, pigm
       const band = Math.min(2, Math.floor(tone)), blend = smooth((tone - band - 0.30) / 0.40);
       const warm = Math.min(0.8, Math.max(0, sample(warmth, sx, sy) / f * (0.25 + 0.90 * Math.min(1, Math.max(0, -gy * nz)))));
       const damp = sample(wet, sx, sy) / f + pigment * 0.35;
+      const dim = 1 - 0.60 * darkness * smooth((age - 0.04) / 0.36);
       const k = j * width + i;
       cover[k] = alpha;
       for (let c = 0; c < 3; c++) {
         const gray = mix(TONES[band]![c]!, TONES[band + 1]![c]!, blend);
-        rgb[k * 3 + c] = alpha * (mix(gray, WARM[c]!, warm) + darkness * DARK[c]! + damp * WET[c]!);
+        rgb[k * 3 + c] = alpha * (mix(gray, WARM[c]!, warm) * dim + darkness * DARK[c]! + damp * WET[c]!);
       }
     }
   }

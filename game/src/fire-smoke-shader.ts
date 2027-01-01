@@ -161,7 +161,7 @@ void main () {
   float age = sums.g / max(sums.r, 0.000001);
   float threshold = 0.62 + 0.42 * age;
   float alpha = smoothstep(threshold, threshold + 0.10 + 0.25 * age, h)
-    * mix(0.70, 0.20, smoothstep(0.15, 0.75, age)) * light.x;
+    * mix(0.66, 0.10, smoothstep(0.08, 0.55, age)) * light.x;
   if (alpha <= 0.0) discard;
 
   // Use a sample on either side of the pixel to light the body's slope.
@@ -177,6 +177,7 @@ void main () {
   float warmth = sums.b / sums.r;
   float warm = clamp(warmth * (0.25 + 0.90 * clamp(-gy * nz, 0.0, 1.0)), 0.0, 0.80);
   rgb = mix(rgb, vec3(232.0, 142.0, 72.0), warm);
+  rgb *= 1.0 - 0.60 * light.y * smoothstep(0.04, 0.40, age);
   rgb += light.y * vec3(-8.0, -5.0, 5.0) + (sums.a / sums.r - 0.035) * vec3(13.0, 17.0, 18.0);
   gl_FragColor = vec4(rgb * (alpha / 255.0), alpha);
 }
