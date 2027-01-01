@@ -1,11 +1,13 @@
 /** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { type Bundle, campTile } from '@game/kernel';
+import { type Bundle, BURNING_BRANCH, campTile, isNight, newState, step } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { campMarkers } from '../src/camp-markers';
 import { World3D } from '../src/play3d/world3d';
-import { WorldScene } from '../src/scenes/world';
+import { type Target, WorldScene } from '../src/scenes/world';
+
+import { type GameSession } from '../src/session-surface';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -169,4 +171,69 @@ describe('the "Build:" action', () => {
     expect([...campMarkers(camps, [])]).toContain('x/c');
     expect(offers({ ...b, camps }, 'shelf', [])).toEqual(['Build: First', 'Build: First']);
   });
+});
+
+test('a fire offers a branch after a person or quest find, and only with no flame in hand', () => {
+  const fire = { id: 'test/fire', fire: true, sprite: 'core/base-kit:props/campfire_unlit', x: 2, y: 1, w: 1, h: 1, solid: false } as const;
+  const bundle: Bundle = {
+    ...b,
+    map: { ...b.map, width: 5, height: 5, ground: Array.from({ length: 5 }, () => '.....'), slots: [], props: [fire] },
+    camps: {}, npcs: {}, restores: {}, passages: {},
+  };
+  const state = newState(bundle, 0);
+  state.player.at = [2, 2];
+  state.player.fires[fire.id] = { lit: 0, until: 1000 };
+  const session = { state, pos: state.player.at, facing: 'up', tick: 10 } satisfies Partial<GameSession>;
+  const people = new Map<string, string>([['3,2', 'Pell']]);
+  const searches = new Map<string, string>();
+  const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: Partial<GameSession>): Target | undefined }, {
+    b: bundle, stoneTarget() {}, doors: new Map(), npcAt: people, nodeAt: new Map(), fireAt: new Map(),
+    signs: new Map(), notes: new Map(), searches, empty: [], named: [],
+  });
+  expect(world.target(session)?.label).toBe('Talk to Pell');
+  people.clear();
+  searches.set('1,2', 'test/find');
+  expect(world.target(session)?.label).toBe('Search');
+  searches.clear();
+  expect(world.target(session)?.label).toBe('Take a burning branch');
+  state.player.worn.hand = BURNING_BRANCH;
+  state.player.torchLit = BURNING_BRANCH;
+  state.player.branchUntil = 200;
+  expect(world.target(session)?.label).not.toBe('Take a burning branch');
+});
+
+test('a fire that takes wood offers the wood by day and the branch first after dark', () => {
+  const fire = { id: 'test/fire', fire: true, sprite: 'core/base-kit:props/campfire_unlit', x: 2, y: 1, w: 1, h: 1, solid: false } as const;
+  const bundle: Bundle = {
+    ...b,
+    map: { ...b.map, width: 5, height: 5, ground: Array.from({ length: 5 }, () => '.....'), slots: [], props: [fire] },
+    camps: {}, npcs: {}, restores: {}, passages: {},
+    params: { ...b.params, bag_grid: { columns: 2, rows: 4 } },
+  };
+  const day = bundle.params.day_length_ms;
+  const offer = (tick: number, full = false) => {
+    const state = newState(bundle, 0);
+    state.player.at = [2, 2];
+    state.player.bag['core/log'] = 3;
+    state.player.fires[fire.id] = { lit: tick, until: tick + 1000 };
+    if (full) {
+      state.player.race = 'core/human';
+      state.player.bag['core/log'] = 1;
+      state.player.bag['core/axe'] = 2;
+      state.player.worn.hand = 'core/axe';
+      expect(step(bundle, state, { t: 'feed', fire: fire.id, item: BURNING_BRANCH, at: state.player.at }, tick))
+        .toEqual({ ok: false, error: expect.stringMatching(/room|full/) });
+    }
+    const session = { state, pos: state.player.at, facing: 'up', tick } satisfies Partial<GameSession>;
+    const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: Partial<GameSession>): Target | undefined }, {
+      b: bundle, stoneTarget() {}, doors: new Map(), npcAt: new Map(), nodeAt: new Map(), fireAt: new Map([['2,1', fire.id]]),
+      signs: new Map(), notes: new Map(), searches: new Map(), empty: [], named: [],
+    });
+    return world.target(session)?.label;
+  };
+  const ticks = Array.from({ length: 24 }, (_, h) => day + Math.round((h / 24) * day));
+  const noon = ticks.find((t) => !isNight(bundle, t))!, night = ticks.find((t) => isNight(bundle, t))!;
+  expect(offer(noon)).toMatch(/^Feed the /);
+  expect(offer(night)).toBe('Take a burning branch');
+  expect(offer(night, true)).toMatch(/^Feed the /);
 });

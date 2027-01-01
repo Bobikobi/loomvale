@@ -19,6 +19,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import {
   KERNEL_VERSION,
   BURNT_PLACES_KERNEL,
+  TOWN_TORCH_KERNEL,
   DEN_HUNT_KERNEL,
   NO_BASKET_KERNEL,
   TOOL_SPEED_KERNEL,
@@ -42,7 +43,7 @@ import {
   step,
 } from '@game/kernel';
 
-import { REPLAY_BREAKS, checkAccount, createGameApi, crossesReplayBreak, listen, proveAccount, readsAsKernel, replayAccount, seedColumn, takeOpening, type AccountBooks, type LedgerRow, type LoggedAction, type PlayerRecord } from '../src';
+import { REPLAY_BREAKS, checkAccount, createGameApi, crossesReplayBreak, isAction, listen, proveAccount, readsAsKernel, replayAccount, seedColumn, takeOpening, type AccountBooks, type LedgerRow, type LoggedAction, type PlayerRecord } from '../src';
 import { postScores } from '../src/boards.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { MemoryStore, PLAYER, SEED, STARTS, Wire, LocalPhone, playOpening } from './support/phone.js';
@@ -439,7 +440,7 @@ describe('a content release after the crossing', () => {
 
 describe('the list of kernels a replay cannot cross', () => {
   test('a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
-    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL]);
+    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL, TOWN_TORCH_KERNEL]);
     expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.74.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);
@@ -776,4 +777,10 @@ describe('the steps the old bag cut short: a state before, an action, a tick and
       expect(held(store.record.state, fx.track[0]!)).toBe(held(after, fx.track[0]!));
     });
   }
+});
+
+test('the wire exposes no chest deposit or player trade for a held branch', () => {
+  const item = 'core/burning-branch';
+  expect(isAction({ t: 'deposit', chest: 'core/storage-chest', item, qty: 1 })).toBe(false);
+  expect(isAction({ t: 'trade', player: 'other', item, qty: 1 })).toBe(false);
 });

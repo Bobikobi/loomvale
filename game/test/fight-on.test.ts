@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Bundle, type PublicState, fightTick, hazardsOf, hpCap, isSafeGround, newState, predatorAt, windowOpen } from '@game/kernel';
+import { type Bundle, type PublicState, BURNING_BRANCH, fightTick, hazardsOf, hpCap, isSafeGround, newState, predatorAt, windowOpen } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { FightOn, STRUCK_MS } from '../src/fight-on';
 
@@ -148,4 +148,30 @@ describe('the valley fight (#1375)', () => {
     expect(events.filter((e) => e.e === 'hit' && e.striker.side === 'player').length).toBe(1);
     host.dispose();
   });
+});
+
+it('a branch that expires in a wolf fight gives the next strike bare-hand damage', () => {
+  const strike = (branch: boolean) => {
+    const b = structuredClone(base);
+    const host = new FightOn(b);
+    const pub = beside(b);
+    const t0 = night(b) + 1000;
+    pub.player.chase = { hazard: WOLF, since: t0, bites: 0 };
+    if (branch) {
+      pub.player.worn.hand = BURNING_BRANCH;
+      pub.player.torchLit = BURNING_BRANCH;
+      pub.player.branchUntil = t0 + 1000;
+    }
+    host.frame(pub, t0);
+    expect(host.fighting).toBe(true);
+    delete pub.player.worn.hand;
+    delete pub.player.torchLit;
+    delete pub.player.branchUntil;
+    const events = run(host, pub, t0 + 1000, 4000, true);
+    host.dispose();
+    const hit = events.find((e) => e.e === 'hit' && e.by === 'player');
+    if (hit?.e !== 'hit') throw new Error('the strike missed the wolf');
+    return hit.harm;
+  };
+  expect(strike(true)).toBe(strike(false));
 });
