@@ -111,13 +111,12 @@ it('accumulates separate rectangles in one half-float framebuffer and draws them
   expect(context.camera.addToRenderList.mock.calls).toEqual([[near], [far], [near]]);
   expect(poolStamp.indices).toBe('quad');
 
-  // The last isolated puff must fit the old quad's pixel budget.
+  // The last puff of a dying fire keeps the same drawing, so the smoke never changes its look.
   const smoke = far!.entries[0]!.smoke;
   smoke.puffCount = 1;
   smoke.cooling = 0.1;
   render(far!);
-  expect(renderer.drawElements.mock.calls.slice(6).map(call => call[0])).toEqual([context]);
-  expect(renderer.drawElements.mock.calls[6]?.[4]).toBe(6);
+  expect(renderer.drawElements.mock.calls.slice(6).map(call => call[0])).toEqual([target, context]);
   expect(renderer.createFramebuffer).toHaveBeenCalledTimes(1);
 });
 

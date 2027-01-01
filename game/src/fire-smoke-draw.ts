@@ -2,8 +2,7 @@ import Phaser from 'phaser';
 import { SMOKE_LITE, SMOKE_MAX_PUFFS, type FireSmoke } from './fire-smoke';
 import {
   NOISE_SIZE, SMOKE_BODY_FLOATS, SMOKE_BODY_FS, SMOKE_BODY_VS, SMOKE_FIELD_FS, SMOKE_FIELD_VS,
-  SMOKE_DIRECT_FLOATS, SMOKE_DIRECT_FS, SMOKE_DIRECT_REACH, SMOKE_DIRECT_VS, SMOKE_PUFF_FLOATS, SMOKE_SCALE,
-  extendSmokeBounds, projectSmokePuff, smokeFragments, smokeRectangle, smokeTexels, writeDirectSmokePuff, writeSmokePuff,
+  SMOKE_PUFF_FLOATS, SMOKE_SCALE, extendSmokeBounds, projectSmokePuff, smokeRectangle, smokeTexels, writeSmokePuff,
   type SmokeBox,
 } from './fire-smoke-shader';
 
@@ -25,7 +24,6 @@ const box = (): SmokeBox => ({ left: 0, top: 0, right: 0, bottom: 0 });
 class SmokeDevice {
   private readonly accumulation;
   private readonly composition;
-  private readonly direct;
   private readonly noiseTextures;
   private readonly fieldTextures;
   private readonly target: Context;
@@ -69,9 +67,6 @@ class SmokeDevice {
       layoutFor(PUFF_CAPACITY, [['inPosition', 2], ['inLocal', 4], ['inPuff', 4]]));
     this.composition = makePass('FireSmokeBody', SMOKE_BODY_VS, SMOKE_BODY_FS,
       layoutFor(BODY_CAPACITY, [['inPosition', 2], ['inField', 2], ['inRect', 4], ['inLight', 2]]));
-    this.direct = makePass('FireSmokeDirect', SMOKE_DIRECT_VS, SMOKE_DIRECT_FS,
-      layoutFor(SMOKE_MAX_PUFFS, [['inPosition', 2], ['inLocal', 4], ['inSmoke', 4], ['inWet', 1]]));
-    this.direct.program.setUniform('uNoise', 0);
     this.accumulation.program.setUniform('uNoise', 0);
     this.composition.program.setUniform('uField', 0);
 
@@ -202,26 +197,6 @@ class SmokeDevice {
     this.cursorX = this.cursorY = this.rowHeight = this.usedWidth = this.puffAt = this.bodyAt = 0;
   }
 
-  private drawDirect(renderer: Renderer, context: Context, matrix: Matrix, entry: FireSmokeDraw, opacity: number): void {
-    const { smoke, darkness } = entry;
-    const { program, buffer } = this.direct;
-    const suite = program.getCurrentProgramSuite() as Suite | null;
-    if (!suite) return;
-    const vertices = buffer.viewF32!;
-    let at = 0;
-    for (let i = 0; i < smoke.puffCount; i++) {
-      const puff = smoke.puffs[i]!;
-      if (puff.cover) at = writeDirectSmokePuff(vertices, at, puff, matrix, darkness, smoke.pigment);
-    }
-    if (!at) return;
-    buffer.update(at * Float32Array.BYTES_PER_ELEMENT);
-    program.setUniform('uProjectionMatrix', renderer.projectionMatrix.val);
-    program.setUniform('uOpacity', opacity);
-    program.applyUniforms(suite.program);
-    renderer.drawElements(context, this.noiseTextures, suite.program, suite.vao,
-      at / (4 * SMOKE_DIRECT_FLOATS) * 6, 0, renderer.gl.TRIANGLES);
-  }
-
   draw(renderer: Renderer, context: Context, cameraMatrix: Matrix, entries: readonly FireSmokeDraw[], opacity: number): void {
     if (opacity <= 0) return;
     const accumulate = this.accumulation.program.getCurrentProgramSuite() as Suite | null;
@@ -239,12 +214,6 @@ class SmokeDevice {
     for (const entry of entries) {
       const { smoke, darkness } = entry;
       if (!smoke.puffCount || smoke.cooling <= 0) continue;
-      if (cameraMatrix.b || cameraMatrix.c) {
-        // A rotated quad's bounding box does not give its raster coverage.
-        this.drawDirect(renderer, context, cameraMatrix, entry, opacity);
-        continue;
-      }
-      let fieldWork = 0, directWork = 0;
       bounds.left = bounds.top = Infinity;
       bounds.right = bounds.bottom = -Infinity;
       for (let i = 0; i < smoke.puffCount; i++) {
@@ -252,19 +221,10 @@ class SmokeDevice {
         if (!p.cover) continue;
         projectSmokePuff(puffBox, p, cameraMatrix);
         extendSmokeBounds(bounds, puffBox, width, height);
-        fieldWork += smokeFragments(puffBox, width, height);
-        projectSmokePuff(puffBox, p, cameraMatrix, SMOKE_DIRECT_REACH);
-        directWork += smokeFragments(puffBox, context.width, context.height, SMOKE_SCALE);
       }
       smokeRectangle(rect, bounds, width, height);
       const w = rect.right - rect.left, h = rect.bottom - rect.top;
-      if (w <= 0 || h <= 0 || !directWork) continue;
-      const bodyWork = smokeFragments(rect, context.width, context.height, SMOKE_SCALE);
-      if (fieldWork + bodyWork > directWork) {
-        this.flush(renderer, context, accumulate, compose);
-        this.drawDirect(renderer, context, cameraMatrix, entry, opacity);
-        continue;
-      }
+      if (w <= 0 || h <= 0) continue;
       if (!this.reserve(w, h, smoke.puffCount)) this.flush(renderer, context, accumulate, compose);
       const dx = this.cursorX - rect.left, dy = this.cursorY - rect.top;
       // The lite solver keeps every other birth and gives those puffs more ink.

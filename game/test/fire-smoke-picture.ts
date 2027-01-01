@@ -1,8 +1,11 @@
 import type { SmokePuff } from '../src/fire-smoke';
 import {
-  NOISE_SIZE, SMOKE_DIRECT_REACH, SMOKE_RADIUS, SMOKE_REACH, SMOKE_SCALE, extendSmokeBounds, projectSmokePuff,
-  smokeFragments, smokeRectangle, smokeTexels,
+  NOISE_SIZE, SMOKE_RADIUS, SMOKE_REACH, SMOKE_SCALE, extendSmokeBounds, projectSmokePuff, smokeRectangle, smokeTexels,
+  type SmokeBox,
 } from '../src/fire-smoke-shader';
+
+/** How far a puff reached when each one was a quad of its own, the cost this drawing is held to. */
+const SEPARATE_REACH = 0.96;
 
 const pixels = smokeTexels();
 const smooth = (x: number) => {
@@ -111,6 +114,12 @@ export function puffPicture(puffs: readonly SmokePuff[], erode = true): Float32A
   return smokePicture(puffs, 0, 0, defaultView, 1, 1, erode).cover;
 }
 
+function smokeFragments(box: SmokeBox, width: number, height: number, scale = 1): number {
+  const span = (lo: number, hi: number, limit: number) =>
+    Math.max(0, Math.min(limit, Math.ceil(hi * scale - 0.5)) - Math.max(0, Math.ceil(lo * scale - 0.5)));
+  return span(box.left, box.right, width) * span(box.top, box.bottom, height);
+}
+
 /** Compare fragment coverage of the submitted quads and the screen-space shaping rectangle. */
 export function smokePixelWork(puffs: readonly SmokePuff[], width: number, height: number, zoom = 3,
   offsetX = 0, offsetY = 0) {
@@ -122,7 +131,7 @@ export function smokePixelWork(puffs: readonly SmokePuff[], width: number, heigh
   let develop = 0, shaped = 0;
   for (const p of puffs) {
     if (!p.cover) continue;
-    projectSmokePuff(rect, p, matrix, SMOKE_DIRECT_REACH);
+    projectSmokePuff(rect, p, matrix, SEPARATE_REACH);
     develop += smokeFragments(rect, width, height, SMOKE_SCALE);
     projectSmokePuff(rect, p, matrix);
     shaped += smokeFragments(rect, fieldWidth, fieldHeight);
@@ -132,7 +141,7 @@ export function smokePixelWork(puffs: readonly SmokePuff[], width: number, heigh
   if (rect.right > rect.left && rect.bottom > rect.top) {
     shaped += smokeFragments(rect, width, height, SMOKE_SCALE);
   }
-  return { develop, shaped: Math.min(develop, shaped) };
+  return { develop, shaped };
 }
 
 export function plumeProfile(puffs: readonly SmokePuff[], picture: ReturnType<typeof smokePicture>, rootX: number, rootY: number) {
