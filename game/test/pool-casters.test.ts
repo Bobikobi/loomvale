@@ -590,13 +590,13 @@ describe('a ring lying round its fire turns its inner faces to the flame (#1204,
 
 describe('the knee under a steep grade with one channel lifted far more than the others (code review of #1259)', () => {
   test('a warm lift on a pale pixel ends at or under the roll-off top once graded, not over it', () => {
-    const passes = 3;
+    const passes = PAINTED_POOL.passes;
     const lift = liftTable(passes);
     // a grade that lifts the light end steeply (x1.6), so even the weakest channel's lift taken back leaves the red over the roll-off
     const top = Object.assign((r: number, g: number, b: number) => 1.6 * Math.max(r, g, b), { below: (x: number) => x / 1.6 });
     const pale = new Float32Array([0.9, 0.9, 0.9]);
     const base = [0.15, 0.15, 0.15];
-    // red lifted x8, green and blue barely
+    // red lifted as far as the passes go, green and blue barely
     const texel = (0xff000000 | (10 << 16) | (10 << 8) | 255) >>> 0;
     const held = kneeTexel(texel, pale, 0, base, lift, passes, top);
     const shown = top(0.9 * 0.15 * lift[held & 0xff]!, 0.9 * 0.15 * lift[(held >>> 8) & 0xff]!, 0.9 * 0.15 * lift[(held >>> 16) & 0xff]!);

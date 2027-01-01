@@ -1702,7 +1702,7 @@ export class PaintedPool {
 
   /** What a body's texture was filled for: its frame and place, the lights, whether it is a lamp's post and whether the rims are left the ground's light (the one key fillCaster stamps and the steady pieces are read fresh by). */
   private shownOf(cs: PoolCaster, place: string, lightsKey: string): string {
-    return `${place};${lightsKey}${cs.lift && cs.lift !== 1 ? `;t${cs.lift}` : ''}${cs.post ? ';post' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${cs.maps.glow ? `;f${this.flameKey}` : ''}`;
+    return `${place};${lightsKey}${cs.lift && cs.lift !== 1 ? `;t${cs.lift}` : ''}${cs.post ? ';post' : ''}${cs.glows ? ';glows' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${cs.maps.glow ? `;f${this.flameKey}` : ''}`;
   }
 
   /**
