@@ -228,6 +228,12 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(level(false, 58)).toBeLessThan(0.2);
   });
 
+  test('the glow of a short, narrow body reaches its head too', () => {
+    const r = rasterCaster(view(8, 20, 100, 200), sheet(8, 20, [0, 0, 1]), 4, 0, 0);
+    const ready = readyLights(r, [{ x: 100, y: 200, R: 75, held: false, skin: true }], false, undefined, true);
+    for (const up of [1, 10, 18]) expect(lightRaw(r, (r.foot - up - r.y) * r.w + (100 - r.x), ready, new Float32Array(1))).toBeGreaterThan(0.5);
+  });
+
   test('a figure-sized body under three lights is lit in a few times what laying its raster takes (the trial refilled every box: +6 ms)', () => {
     // a wall-clock bar flakes on a loaded machine (3 ms failed at load 20 and passed alone, 13.12): the light is judged against a baseline timed in the same run, laying the same body's
     // raster, which every body that moves pays anyway. The frame's own cost in ms is measured in the game (the refill bar of track #1204: frame p90 with and without the casters)

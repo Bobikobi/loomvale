@@ -640,7 +640,7 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
     }
-    const table = skin ? new Float32Array(4 * (2 * r.h + 2 * r.w)).fill(smoothOf(Lt.R)[0]!) : smoothOf(Lt.R);
+    const table = skin ? new Float32Array(4 * Math.ceil((2 * r.h) / SQUASH + 2 * r.h + 2 * r.w)).fill(smoothOf(Lt.R)[0]!) : smoothOf(Lt.R);
     return { x: Lt.x, y: Lt.y, ...L, table, mean: n ? sum / n : 0, out: away || undefined, parts };
   });
 }
