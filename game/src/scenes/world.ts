@@ -8261,7 +8261,6 @@ export class WorldScene extends Phaser.Scene {
           .setOrigin(standing.originX, standing.originY).setDepth(standing.depth).setAngle(standing.angle).setScale(standing.scaleX, standing.scaleY)
           .setFlipX(CUT_KEY.test(sheetKeyOf(standing.texture.key)) && standing.flipX)] : undefined
       : undefined;
-      : undefined;
     this.endWork(w);
     if (own) this.paintedRegrowing.add(w.node);
     this.refreshNodes();
