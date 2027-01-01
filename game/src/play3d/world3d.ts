@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
+  heldTorch,
   type Action,
   type Bundle,
   type FightOutcome,
@@ -62,7 +63,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
-import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
+import { hintDistance, nodeAction, nodeLock, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
@@ -265,7 +266,6 @@ export class World3D implements WorldView {
   private refreshIn = 0;
   private auto: { node: string; kind: WorkKind; action: Action; start: number; ms: number; hits: number; unit: number; units: number; pending: boolean; facing: Dir; underfoot: boolean; onDone?: () => void } | null = null;
   private readonly held = new Set<string>();
-  private lanternFor: number | undefined;
   /** the reports a player standing still owes the kernel while a hunt runs; the 3D door has no walking predators to watch with */
   private readonly stillReports = new StandingReports();
   private fell = false;
@@ -603,7 +603,6 @@ export class World3D implements WorldView {
     this.body.place(session.pos);
     this.auto = null;
     this.held.clear();
-    this.lanternFor = undefined;
     this.musicHold.reset();
     this.hinted.clear();
     this.inside.clear();
@@ -645,7 +644,7 @@ export class World3D implements WorldView {
     } catch {
       hero = await this.character(fallback);
     }
-    hero.holder.add(this.scenery.lantern);
+    hero.holder.add(this.scenery.torch);
     this.scene.add(hero.holder);
     this.hero = hero;
     this.heroKey = wanted;
@@ -1041,7 +1040,7 @@ export class World3D implements WorldView {
     sound.musicLevel(musicLevel(this.musicHold.playing, this.fireside));
     sound.playBegan();
     this.showHazards(s);
-    this.placeLantern(s);
+    this.scenery.torch.intensity = heldTorch(this.b, s.state)?.lit === true && isNight(this.b, s.tick) ? 14 : 0;
     if (Math.abs(night - this.nightMix) < 0.002) return;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
     this.scenery.setNight(this.nightMix);
@@ -1067,19 +1066,6 @@ export class World3D implements WorldView {
         if (map && h.frames > 1) map.offset.x = (night ? 1 : 0) / h.frames;
       } else h.art.visible = !night;
     }
-  }
-
-  /** Light the lantern for this night (G31): the UI calls it with the warning box. */
-  lightLantern(): void {
-    const s = this.session;
-    if (s) this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
-  }
-
-  /** The lantern burns around the player while they are out in the night it was lit for; in town, by a camp or by day it is out. */
-  private placeLantern(s: GameSession): void {
-    const lit = this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
-    const flicker = 0.5 + 0.5 * Math.sin(this.ambientTime * 5.8) * Math.sin(this.ambientTime * 2.4);
-    this.scenery.lantern.intensity = lit ? 14 + 4 * flicker : 0;
   }
 
   private placeHero(s: GameSession, dt: number): void {

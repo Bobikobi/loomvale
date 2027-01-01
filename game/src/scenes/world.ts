@@ -115,7 +115,7 @@ import { herSuns } from '../her-shadow';
 import { FLAME_LEVELS, PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { BOWL_CRACKLE, type BurningBowl, bowlHiss, burnBowl, stepBowl } from '../bowl-flames';
-import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, tableOf, wearsBodyLight } from '../light';
+import { GATES, NIGHT_LAYERS, FIRE_SIDE_TINT, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, tableOf, wearsBodyLight } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -205,10 +205,10 @@ import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS, fishScare } from '../fishing';
-import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
+import { hintDistance, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, besideNow, besideStand, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP } from '../work';
-import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
+import { FIGHT_NEAR, hammerOf } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
@@ -243,8 +243,6 @@ const WINDOW_VIEW = 9;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** How far over a body's foot an effect on it lies (units): the painted land's rim of a figure lies 1.5 over her. */
 const OVER_BODY = 2;
-/** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
-const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
   [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1],
 ];
@@ -632,6 +630,7 @@ export class WorldScene extends Phaser.Scene {
   private shade!: Phaser.GameObjects.Rectangle;
   /** the hour's shade with every light's pool cut out of it, the pools added over it (LIGHTING.md, C) */
   private light: LightLayer | undefined;
+  private classicTorch: Light | undefined;
   /** every lamp of the land, painted or a lantern post (addLamp): the night pool lights the ones whose pool reaches the view */
   private readonly lamps: Lamp[] = [];
   /** the kit's lamp posts (a prop whose picture draws a lamp): at night they take the hour as a fire's ring does, their glass lit by its mask (refreshFires, fireCasts) */
@@ -664,10 +663,6 @@ export class WorldScene extends Phaser.Scene {
   get heldTool(): Phaser.GameObjects.Sprite | undefined {
     return this.workTool?.shown;
   }
-  /** where the cut ends while no lantern burns; with the lantern lit it runs on through the night and the glow */
-  private uncut: Phaser.GameObjects.Stencil | undefined;
-  /** the night outside the lantern's light, around a hole the size of the light */
-  private dark!: Phaser.GameObjects.Container;
   private motes?: Emitter;
   private flies!: Emitter;
   private butterflies: Emitter | undefined;
@@ -1011,9 +1006,7 @@ export class WorldScene extends Phaser.Scene {
   private bitten: { found: Found; facing: Dir } | undefined;
   /** the reports a player standing still owes the kernel while a predator watches or a hunt runs */
   private readonly stillReports = new StandingReports();
-  /** the lantern's light around the player, and the night it was lit for (G31) */
-  private lantern: Phaser.GameObjects.Image | undefined;
-  /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
+  /** A painted land's night pool and its passes (painted-pool.ts). */
   private pool: PaintedPool | undefined;
   /** the night pool laid her contact shade in its last drawing: her day's patch is off then (painted.ts stepContact) */
   get herPoolContact(): boolean {
@@ -1029,10 +1022,6 @@ export class WorldScene extends Phaser.Scene {
   private kitInView: { at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
   /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
   private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: NearRec[] }>();
-  private lanternFor: number | undefined;
-  /** whether her lantern was lit in the last frame drawn */
-  private lanternLit = false;
-  private readonly lamp = new LampSound();
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
   /** while the fall plays: no walking, and the player's sprite belongs to the animation */
@@ -1156,6 +1145,7 @@ export class WorldScene extends Phaser.Scene {
     this.windDay = -Infinity;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
+    this.classicTorch = undefined;
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
     yield;
     this.buildGround();
@@ -1248,22 +1238,6 @@ export class WorldScene extends Phaser.Scene {
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade).setVisible(false);
-    // the night outside the lantern's light: the hole is the light, the dark reaches past any screen
-    const far = 2048;
-    const h = HOLE / 2;
-    // multiplied in, so what lies out there keeps its colour and only goes dim
-    const multiply = Phaser.BlendModes.MULTIPLY;
-    const ink = (x: number, y: number, w: number, hh: number) => this.add.rectangle(x, y, w, hh, PALETTE.ink).setOrigin(0).setBlendMode(multiply);
-    this.dark = this.add
-      .container(0, 0, [
-        this.add.image(0, 0, 'fx-dark').setBlendMode(multiply),
-        ink(-far, -far, 2 * far, far - h),
-        ink(-far, h, 2 * far, far - h),
-        ink(-far, -h, far - h, HOLE),
-        ink(h, -h, far - h, HOLE),
-      ])
-      .setDepth(DEPTH.shade + 10)
-      .setVisible(false);
     const cam = this.cameras.main;
     // Phaser keeps submitting completed fades, including a fade-in whose alpha is zero.
     cam.on(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => cam.fadeEffect.reset());
@@ -1564,8 +1538,7 @@ export class WorldScene extends Phaser.Scene {
         px(PALETTE.ink, 2, 1);
       });
     }
-    // three whole-pixel discs on top of each other: a glow that is brightest at its heart; the lantern
-    // is a sign of the night (G31), so it is drawn in the plain valley too
+    // Three discs for the glow of a standing light.
     const disc = (r: number, color: number, alpha: number) => {
       g.fillStyle(color, alpha);
       for (let dy = -r; dy <= r; dy++) {
@@ -1577,16 +1550,6 @@ export class WorldScene extends Phaser.Scene {
       disc(12, PALETTE.gold, 0.1);
       disc(8, PALETTE.gold, 0.16);
       disc(5, PALETTE.yellow, 0.24);
-    });
-    // the dark around the lantern's light: clear inside, then an edge of two whole-pixel steps, opaque at the border
-    make('fx-dark', HOLE, HOLE, () => {
-      const c = HOLE / 2;
-      for (let y = 0; y < HOLE; y++) {
-        for (let x = 0; x < HOLE; x++) {
-          const step = Math.floor(Math.hypot(x + 0.5 - c, y + 0.5 - c) - LIGHT.r) + 1;
-          if (step > 0) g.fillStyle(PALETTE.ink, Math.min(1, step / (LIGHT.edge + 1))).fillRect(x, y, 1, 1);
-        }
-      }
     });
     if (RICH.light) {
       // specks of light through the leaves, tiled over the groves
@@ -2516,7 +2479,7 @@ export class WorldScene extends Phaser.Scene {
       const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(shownOf(s), n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
-      if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
+      if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(FIRE_SIDE_TINT);
       else n.img.clearTint();
     }
   }
@@ -2534,9 +2497,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Follows the wood a fire has left, in logs; at once on load or with motion off. */
   private riseTo(key: Fire | string, rise: FireRise, wood: number, s: GameSession, paintedLoop = false): void {
-    // a fire lit where she stands makes the ground safe, and her lantern goes out in the same frame (text.ts lanternNight)
-    const lanternOut = this.lanternLit && lanternNight(this.b, shownOf(s), s.pos, s.tick) === undefined;
-    setFireWood(rise, wood, s.tick, !this.firesShown || (!this.fireAnswers && !paintedLoop) || !RICH.motion, lanternOut);
+    setFireWood(rise, wood, s.tick, !this.firesShown || (!this.fireAnswers && !paintedLoop) || !RICH.motion);
     if (rise.rising) this.risingFires.add(key);
     else this.risingFires.delete(key);
   }
@@ -3145,7 +3106,7 @@ export class WorldScene extends Phaser.Scene {
     this.hazeCut = this.add.stencil(0, 0, [this.cutout, ...this.fireSide.map((f) => f.cut)], { stencilAlphaStrategy: 0.5 }).setDepth(DEPTH.mist - 0.5);
     // `?frame=off` hides the dark frame, for a still or a measurement of the ground's own colour (LIGHTING.md, section 7)
     this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(frameShown(window.location.search));
-    this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
+    this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
   }
 
@@ -3357,8 +3318,6 @@ export class WorldScene extends Phaser.Scene {
     this.wildCalls.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
-    this.lanternFor = undefined;
-    this.lamp.reset();
     this.hinted.clear();
     this.inside.clear();
     this.peek.end();
@@ -3744,15 +3703,12 @@ export class WorldScene extends Phaser.Scene {
     this.torchDress();
   }
 
-  /** dev: `?held=torch` puts a lit torch in her hand, its light and its picture (#1204) */
-  private readonly torchAsked = new URLSearchParams(window.location.search).get('held') === 'torch';
-  /** A torch is in her hand: the kernel's (torches.ts), or the dev query's. */
   private get torchHeld(): boolean {
-    return this.torchAsked || (this.session !== undefined && heldTorch(this.b, this.session.state) !== undefined);
+    return this.session !== undefined && heldTorch(this.b, this.session.state) !== undefined;
   }
   /** The torch in her hand burns: it has its flame, and its light at night. */
-  private get torchLit(): boolean {
-    return this.torchAsked || (this.session !== undefined && heldTorch(this.b, this.session.state)?.lit === true);
+  get torchLit(): boolean {
+    return this.session !== undefined && heldTorch(this.b, this.session.state)?.lit === true;
   }
   /** Her torch sheets are queued as soon as she owns a torch, so none is made in the frame it first shows; the pump runs them a few steps a frame (held-torch.ts torchAhead). */
   private warmTorch(): void {
@@ -3760,7 +3716,7 @@ export class WorldScene extends Phaser.Scene {
     if (race && this.torchOwned) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), race.split('/').pop()!);
   }
   private get torchOwned(): boolean {
-    return this.torchAsked || Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
+    return Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
   }
   /** she owned a torch at the last refresh, so the first one is seen once */
   private torchWas = false;
@@ -4460,6 +4416,15 @@ export class WorldScene extends Phaser.Scene {
       this.light.noShade = removed(app.painted?.hold, 'hourShade');
       this.light.whole = app.painted?.hold.has('wholelights') === true;
     }
+    if (!app.painted && this.light) {
+      const lit = !this.falling && this.torchLit && isNight(this.b, s.tick);
+      if (lit) {
+        const torch = this.classicTorch ??= this.light.add({ kind: 'fire', x: 0, y: 0 });
+        torch.x = this.player.x;
+        torch.y = this.player.y;
+        torch.on = true;
+      } else if (this.classicTorch) this.classicTorch.on = false;
+    }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
     this.worldAir.stepClassicSunDust(this.b, minuteOfDay(this.b, s.tick), this.cloudDay);
     const playerCaster = this.cast?.of(this.player);
@@ -4469,7 +4434,7 @@ export class WorldScene extends Phaser.Scene {
     this.playSong(s);
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
-    this.placeLantern(s);
+    this.placeNightPools(s);
     this.placeHalos(s);
     this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
@@ -4940,7 +4905,6 @@ export class WorldScene extends Phaser.Scene {
     const c = new FrameCounters(this);
     c.light('light layer', () => this.light?.litCount ?? 0);
     c.light('painted pool', () => this.pool?.litCount ?? 0);
-    c.light('lantern glow', () => (this.lantern?.visible && this.lantern.alpha > 0.01 ? 1 : 0));
     c.layer('hour shade', (visit) => {
       if (this.light) visit(this.light.textures[0]!);
     });
@@ -6927,19 +6891,9 @@ export class WorldScene extends Phaser.Scene {
     return { at: predatorAt(this.b, rule, t), heading: headingOf(this.b, rule, t), seesPlayer: sees(this.b, rule, t, at ?? s.pos) };
   }
 
-  /** Light the lantern for this night (G31): the UI calls it once a night, when dark finds the player outside a safe place. */
-  lightLantern(): void {
-    const s = this.session;
-    if (!s) return;
-    this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
-    // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
-    this.warmTorch();
-    if (!app.painted) this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
-  }
-
   /**
    * The night's pools of a painted land, made once, at the first hour a light of the night has (light.ts poolHour, which holds the whole night), so a lamp, a window and a fire light
-   * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
+   * the ground on their own schedule.
    */
   private makePools(hold: ReadonlySet<string>, minute: number): void {
     if (this.pool || !(this.stormAhead || poolHour(minute, this.stormLamps))) return;
@@ -6987,8 +6941,6 @@ export class WorldScene extends Phaser.Scene {
     this.lamps.push(l);
     this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
   }
-
-  /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
 
   /**
    * What a flame gives its pool over the `share` its pieces take (fire-rise.ts stepPieces), the light's own share, which moves in steps for what must not be lit again with every change: the still pieces and the shadows.
@@ -7715,113 +7667,83 @@ export class WorldScene extends Phaser.Scene {
   private flameCount = 0;
   private readonly bowlBox = new Phaser.Geom.Rectangle();
 
-  private placeLantern(s: GameSession): void {
+  private placeNightPools(s: GameSession): void {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
-    if (!this.lantern && !this.pool) return;
-    const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
-    this.lanternLit = lit;
-    if (this.falling) this.lamp.reset();
-    const turned = this.falling || s.paused ? undefined : this.lamp.turned(lit, performance.now());
-    if (turned) sound.sfx(turned);
-    this.lantern?.setVisible(lit);
-    // a painted land's night is the table's own darkness: the pool lifts what is inside it and does not darken what is outside
-    this.dark.setVisible(lit && !painted);
-    // on a painted land she is lit like the ground: the night's light on her, lifted by the same pool (no tint of her own)
-    if (this.cutout) {
-      // the lantern lights the one who holds it: no night, no dark and no glow wash over the player, only its warmth; on a painted land she is
-      // lit like the ground, so the stencil is cleared as on any other night (the pool's light must reach her pixels)
-      this.uncut?.setVisible(painted ? true : !lit);
-      if (lit && !painted) this.player.setTint(LIGHT.tint);
-      else this.player.clearTint();
-    }
+    if (!painted || !this.pool) return;
+    if (this.cutout) this.player.clearTint();
+    const lit = !this.falling && this.torchLit && isNight(this.b, s.tick);
     const her = { x: this.body.x / ART_PX, y: this.body.y / ART_PX };
-    const flame = lit && this.torchLit ? this.player : undefined;
+    const flame = lit ? this.player : undefined;
     for (const img of this.digs.values()) if (img.getData('edges')) catchTorch(img, flame, this.halos.open(img, her));
-    if (!(painted && this.pool)) this.twinLifts?.clear();
-    if (painted && this.pool) {
-      // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now
-      const gr = 4;
-      const lights: PoolLight[] = [];
-      const q = new URLSearchParams(window.location.search);
-      const clock = (window as unknown as { __clock?: number }).__clock ?? this.time.now;
-      let hand: PoolLight | undefined;
-      if (lit) {
-        // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
-        const held = this.torchLit ? 'torch' : q.get('held');
-        // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
-        if (held !== 'none') {
-          hand = { ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 };
-          lights.push(hand);
-        }
-        // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
-        const t = q.get('testlight');
-        if (t) {
-          const kinds = (q.get('testkind') ?? '').split(',');
-          for (const [i, one] of t.split(';').entries()) {
-            const [cx, cy] = one.split(',').map(Number);
-            const want = kinds[Math.min(i, kinds.length - 1)] ?? '';
-            const kind = (PAINTED_LIGHT_KINDS.includes(want as PaintedLightKind) ? want : 'lantern') as PaintedLightKind;
-            if (Number.isFinite(cx) && Number.isFinite(cy)) lights.push({ x: (painted.x0 + cx! + 0.5) * 16, y: (painted.y0 + cy! + 0.5) * 16, kind, seed: 1 + i });
-          }
-        }
-        // the same from the page, for a measure that changes the lights between frames: window.__testlights = [{ c, r, kind }]
-        for (const [i, d] of ((window as unknown as { __testlights?: { c: number; r: number; kind: string }[] }).__testlights ?? []).entries()) {
-          const kind = (PAINTED_LIGHT_KINDS.includes(d.kind as PaintedLightKind) ? d.kind : 'lantern') as PaintedLightKind;
-          lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
+    // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now
+    const gr = 4;
+    const lights: PoolLight[] = [];
+    const q = new URLSearchParams(window.location.search);
+    const clock = (window as unknown as { __clock?: number }).__clock ?? this.time.now;
+    const hand: PoolLight | undefined = lit
+      ? { ...heldLight(s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'torch', seed: 0 }
+      : undefined;
+    if (hand) lights.push(hand);
+    if (this.night > 0) {
+      // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
+      const t = q.get('testlight');
+      if (t) {
+        const kinds = (q.get('testkind') ?? '').split(',');
+        for (const [i, one] of t.split(';').entries()) {
+          const [cx, cy] = one.split(',').map(Number);
+          const want = kinds[Math.min(i, kinds.length - 1)] ?? '';
+          const kind = (PAINTED_LIGHT_KINDS.includes(want as PaintedLightKind) ? want : 'torch') as PaintedLightKind;
+          if (Number.isFinite(cx) && Number.isFinite(cy)) lights.push({ x: (painted.x0 + cx! + 0.5) * 16, y: (painted.y0 + cy! + 0.5) * 16, kind, seed: 1 + i });
         }
       }
-      // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
-      lights.push(...this.fireLights(s));
-      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, undefined, undefined, this.stormLamps));
-      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.stormLamps));
-      // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
-      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
-      // the torches on the ground and in the air come last: the pool keeps its boxes by place in this list, so one that is thrown or burns out moves no other light's box.
-      // None before the night: by day they would only keep the lamps' first step from being prepared (preparePools)
-      if (this.night > 0 && this.lyingTorches?.any) lights.push(...this.lyingTorches.poolLights());
-      const given = poolLightsUnder(painted.hold, lights);
-      // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
-      const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
-      if (still) this.holdLevelPicture(still.up, still.scale);
-      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player)) : this.momentGlow.at(this.time.now);
-      // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
-      const ground = painted.groundLight();
-      const noonLight = painted.noonLight();
-      // a land that has not read its light yet (a test's stand-in) gives no lift
-      this.twinLiftNow = ground && noonLight ? twinLift(this.night, ground, noonLight) : 1;
-      const lifts = (this.twinLifts ??= new Map<Standing, number>());
-      lifts.clear();
-      if (this.twinLiftNow > 1) {
-        const lift = (p: Standing): void => {
-          const level = poolLevelAt(p.x, p.y, given, this.night, POOL_ART);
-          lifts.set(p, Math.round((1 + (this.twinLiftNow - 1) * (1 - level)) * 100) / 100);
-        };
-        lift(this.player);
-        for (const p of this.townCasters()) lift(p);
+      // the same from the page, for a measure that changes the lights between frames: window.__testlights = [{ c, r, kind }]
+      for (const [i, d] of ((window as unknown as { __testlights?: { c: number; r: number; kind: string }[] }).__testlights ?? []).entries()) {
+        const kind = (PAINTED_LIGHT_KINDS.includes(d.kind as PaintedLightKind) ? d.kind : 'torch') as PaintedLightKind;
+        lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
       }
-      // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
-      // none by day: no light has its hour, and the pools outlive the night they were made in
-      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
-      if (hand && RICH.motion && !painted.hold.has('wind')) {
-        const wind = this.windAtFire(hand.x, hand.y);
-        const rain = this.rainOnFires();
-        const sheltered = this.room !== undefined || (!!(wind || rain) && painted.standsOver(hand.x, hand.y - hand.hand!.high / gr, this.player.depth, true));
-        (this.heldWeather ??= new HeldLightWeather()).step(clock, hand, wind, rain, this.body.moving, sheltered, true);
-        this.heldWeather.apply(hand, gr);
-      } else this.heldWeather?.reset();
-      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
-      if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
-      return;
     }
-    this.heldWeather?.reset();
-    if (lit && this.lantern) {
-      const flicker = 0.5 + 0.5 * Math.sin(this.time.now / 173) * Math.sin(this.time.now / 419);
-      this.lantern.setPosition(this.player.x, this.player.y - 10).setAlpha(0.85 + 0.15 * flicker);
-      // whole device pixels (not whole world px: that is 12 screen px at the painted zoom), so the edge of the light stays one clean step and moves with her
-      const zoom = this.cameras.main.zoom;
-      this.dark.setPosition(Math.round(this.player.x * zoom) / zoom, Math.round((this.player.y - 10) * zoom) / zoom).setAlpha(LIGHT.dark * this.night);
+    // Fires and lamps light the ground in their own hours.
+    lights.push(...this.fireLights(s));
+    lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, undefined, undefined, this.stormLamps));
+    lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.stormLamps));
+    // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
+    lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
+    // the torches on the ground and in the air come last: the pool keeps its boxes by place in this list, so one that is thrown or burns out moves no other light's box.
+    // None before the night: by day they would only keep the lamps' first step from being prepared (preparePools)
+    if (this.night > 0 && this.lyingTorches?.any) lights.push(...this.lyingTorches.poolLights());
+    const given = poolLightsUnder(painted.hold, lights);
+    // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
+    const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
+    if (still) this.holdLevelPicture(still.up, still.scale);
+    const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player)) : this.momentGlow.at(this.time.now);
+    // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
+    const ground = painted.groundLight();
+    const noonLight = painted.noonLight();
+    // a land that has not read its light yet (a test's stand-in) gives no lift
+    this.twinLiftNow = ground && noonLight ? twinLift(this.night, ground, noonLight) : 1;
+    const lifts = (this.twinLifts ??= new Map<Standing, number>());
+    lifts.clear();
+    if (this.twinLiftNow > 1) {
+      const lift = (p: Standing): void => {
+        const level = poolLevelAt(p.x, p.y, given, this.night, POOL_ART);
+        lifts.set(p, Math.round((1 + (this.twinLiftNow - 1) * (1 - level)) * 100) / 100);
+      };
+      lift(this.player);
+      for (const p of this.townCasters()) lift(p);
     }
+    // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
+    // none by day: no light has its hour, and the pools outlive the night they were made in
+    const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
+    if (hand && RICH.motion && !painted.hold.has('wind')) {
+      const wind = this.windAtFire(hand.x, hand.y);
+      const rain = this.rainOnFires();
+      const sheltered = this.room !== undefined || (!!(wind || rain) && painted.standsOver(hand.x, hand.y - hand.hand!.high / gr, this.player.depth, true));
+      (this.heldWeather ??= new HeldLightWeather()).step(clock, hand, wind, rain, this.body.moving, sheltered, true);
+      this.heldWeather.apply(hand, gr);
+    } else this.heldWeather?.reset();
+    this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+    if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
   }
 
   /**

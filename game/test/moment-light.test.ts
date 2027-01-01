@@ -56,7 +56,7 @@ describe("a new level's light on a painted land", () => {
   });
 
   it('reaches no farther than the lantern', () => {
-    expect(PAINTED_LIGHTS.moment.reach).toBeLessThanOrEqual(PAINTED_LIGHTS.lantern.reach);
+    expect(PAINTED_LIGHTS.moment.reach).toBeLessThanOrEqual(PAINTED_LIGHTS.torch.reach);
   });
 
   it('falls from its middle on: no flat part over 8 art px, and at least 40 art px to nothing', () => {

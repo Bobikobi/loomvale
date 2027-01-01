@@ -58,9 +58,9 @@ export const newFireRise = (): FireRise => ({ shown: { ...OUT }, to: { ...OUT },
 
 /**
  * Takes a fire to the levels of the wood it has left. Burning down is followed as it is; a fire lit or fed catches from what is shown now, and one that goes out loses its last glow. A fire `atLoad` takes its levels at once.
- * A fire lit from cold starts low and not from nothing; its crackle alone does. With `lanternOut` the lantern went out as it was lit, and its light takes that place at once: only its flame and its crackle grow.
+ * A fire lit from cold starts low and not from nothing; its crackle alone does.
  */
-export function setFireWood(rise: FireRise, wood: number, time: number, atLoad = false, lanternOut = false): void {
+export function setFireWood(rise: FireRise, wood: number, time: number, atLoad = false): void {
   const was = rise.wood ?? 0;
   const { shown, to, gap } = rise;
   rise.wood = wood;
@@ -74,7 +74,7 @@ export function setFireWood(rise: FireRise, wood: number, time: number, atLoad =
       shown.fit = to.fit;
       shown.burnt = to.burnt;
       for (const key of ['size', 'loop', 'tall'] as const) shown[key] = Math.min(FIRST[key], to[key]);
-      for (const key of ['nightLight', 'glow'] as const) shown[key] = lanternOut ? to[key] : Math.min(FIRST[key], to[key]);
+      for (const key of ['nightLight', 'glow'] as const) shown[key] = Math.min(FIRST[key], to[key]);
     }
     for (const key of KEYS) gap[key] = shown[key] - to[key];
     rise.since = time;

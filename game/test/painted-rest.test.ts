@@ -12,7 +12,6 @@ import type { PoolCaster } from '../src/painted-pool';
 import { StrikeWatch } from '../src/room-strike';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
-import { LampSound } from '../src/work-sounds';
 
 // Use the scene's update and walking methods, with stand-ins for Phaser's rendering objects.
 vi.mock('phaser', () => {
@@ -129,7 +128,7 @@ function harness({ omitAltSide = false } = {}) {
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
     strikeWatch: new StrikeWatch(), worldAir: { swayFog: nothing, bakeNextCloud: nothing, drawMist: empty, stepClassicSunDust: nothing }, air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle() { return this; }, setVisible: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
-    momentGlow: new MomentLight(), lamp: new LampSound(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [],
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})), ahead: () => undefined, awaited: () => false, pump: () => undefined },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here

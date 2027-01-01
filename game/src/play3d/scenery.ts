@@ -719,7 +719,7 @@ export interface Scenery {
   /** the sun and its shadows stay with the player */
   followSun(x: number, y: number, z: number): void;
   /** a light the player carries at night */
-  lantern: THREE.PointLight;
+  torch: THREE.PointLight;
 }
 
 const DAY_FOG = new THREE.Color(0xcfe0f0);
@@ -755,8 +755,8 @@ export async function createScenery(map: MapData, places: Places, renderer: THRE
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
-  const lantern = new THREE.PointLight(0xffb866, 0, 9, 2);
-  lantern.position.set(0.35, 1.4, 0.25);
+  const torch = new THREE.PointLight(0xffb866, 0, 9, 2);
+  torch.position.set(0.35, 1.4, 0.25);
 
   const atlas = await buildAtlas();
   atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -812,7 +812,7 @@ export async function createScenery(map: MapData, places: Places, renderer: THRE
   return {
     scene,
     setNight,
-    lantern,
+    torch,
     tick(dt, time) {
       waterTexture.offset.x += dt * 0.03;
       waterTexture.offset.y += dt * 0.02;
