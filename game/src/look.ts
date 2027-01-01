@@ -114,8 +114,8 @@ export const NIGHT_DARK = 0.67;
 /** TRIAL (`?nl=1|2`): how strongly what gives light answers the darker night. */
 export const NIGHT_LOOK = [
   { lift: 1.3, torch: [0.95, 0.46, 0.04], power: 1, reach: 1, halo: 1, own: 0 },
-  { lift: 1.75, torch: [1.25, 0.5, 0.04], power: 1.2, reach: 1.1, halo: 1.6, own: 0.25 },
-  { lift: 1.95, torch: [1.6, 0.56, 0.04], power: 1.4, reach: 1.2, halo: 2.2, own: 0.45 },
+  { lift: 2.2, torch: [1.5, 0.36, 0.03], power: 1.3, reach: 1.15, halo: 1.9, own: 0.4 },
+  { lift: 2.7, torch: [2, 0.42, 0.03], power: 1.4, reach: 1.2, halo: 1.9, own: 0.5 },
 ][typeof window === 'undefined' ? 0 : Number(new URLSearchParams(window.location.search).get('nl') ?? 0)]!;
 export function fogColour(l: HourLight): [number, number, number] {
   const c = lightOnFog(l);

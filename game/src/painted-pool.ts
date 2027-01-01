@@ -28,7 +28,7 @@ import { type BoxCard, BoxGl, cardOf, holdLand, sameLand } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, groundGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -921,7 +921,7 @@ export class PaintedPool {
     this.orderBoxes(lights);
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
-      const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
+      const gain = groundGain(l.kind, world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), world.noon);
       const looked = this.soak(k, standing) !== undefined;
       this.layBox(k, l, rows[k]!.radius, gain, world.base, world.noon, shades.filter((e) => e.li === k), standing, landOx, landOy);
       // a compare is done once for each new field, so it may end the frame's work as a fill does
@@ -975,7 +975,7 @@ export class PaintedPool {
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(Math.round(now.radius));
       const lamp = lampOf(l.kind, l.held);
-      gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength * (l.gain ?? 1) * (l.weatherGain ?? 1), lamp, noonBound(l.kind) ? world.noon : undefined));
+      gains.push(groundGain(l.kind, world.base, lightDepth(l, world.night) * now.strength * (l.gain ?? 1) * (l.weatherGain ?? 1), lamp, world.noon));
       if (l.brief) continue;
       const most = Math.max(...lamp);
       this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });

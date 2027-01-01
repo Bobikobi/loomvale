@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, groundGain, HEAD_GLOW, headGlowEnd, headGlowPct, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_LIGHT_KINDS,
   PAINTED_POOL,
@@ -861,6 +861,16 @@ describe('a lamp on still water (waterGain)', () => {
     const evening = [0.6, 0.58, 0.65];
     const gain = poolGain(evening, 0.75, lampOf('lamp'), [0.907, 0.877, 0.838]);
     expect(evening[2]! + lit(waterGain(gain, evening), evening)[2]!).toBeGreaterThan(0.838);
+  });
+  test('a fire on pale ground in the evening gives light and keeps its colour; at night it is as strong as ever', () => {
+    const noon = [0.907, 0.877, 0.838], fire = lampOf('fire'), evening = [0.78, 0.66, 0.5];
+    const added = (g: readonly number[], base: readonly number[]): number[] => g.map((v, c) => base[c]! * ((1 + v) ** PAINTED_POOL.passes - 1));
+    const held = added(groundGain('fire', evening, 1, fire, noon), evening), free = added(poolGain(evening, 1, fire), evening);
+    expect(held[0]! / free[0]!).toBeLessThan(0.75);
+    expect(held[0]!).toBeGreaterThan(0.3);
+    expect(held[1]! / held[0]!).toBeCloseTo(free[1]! / free[0]!, 5);
+    expect(groundGain('fire', night, 1, fire, noon)).toEqual(poolGain(night, 1, fire));
+    expect(groundGain('lamp', evening, 1, lampOf('lamp'), noon)).toEqual(poolGain(evening, 1, lampOf('lamp'), noon));
   });
   test('a light within the bounds is left as it is, and no light stays none', () => {
     const gain = poolGain(night, 1, [0.5, 0.5, 0.5]);

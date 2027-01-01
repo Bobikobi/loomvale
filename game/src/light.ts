@@ -691,6 +691,19 @@ export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: 
   return ownHours ? l.share! : night * (l.share ?? 1);
 }
 
+/** How far past its noon light a fire may take the bright ground in red and green, and the share of its own strength it always keeps. */
+export const FIRE_TOP = { noon: 1.45, least: 0.45 } as const;
+
+/**
+ * The gain of a light on the ground (poolGain) by its kind. A lamp and a window stop at the ground's noon light, channel by channel. A fire on pale ground in the evening
+ * is weakened as one light instead: a bound for each channel would hold its red first and turn what is left green, and with none the ground burns out to a flat yellow.
+ */
+export function groundGain(kind: PaintedLightKind, base: readonly number[], strength: number, lamp: readonly number[], noon?: readonly number[]): [number, number, number] {
+  if (kind !== 'fire' || !noon) return poolGain(base, strength, lamp, noonBound(kind) ? noon : undefined);
+  const room = Math.min(...[0, 1].map((c) => (FIRE_TOP.noon * noon[c]! - Math.max(0.02, base[c]!)) / lamp[c]!));
+  return poolGain(base, Math.min(strength, Math.max(FIRE_TOP.least, room)), lamp);
+}
+
 /**
  * Whether a light's pool is bound by the ground's noon brightness (poolGain's `top`): a street lamp and a lit window, the owner's bar of 20.12 ("the ground under a street lamp does not
  * pass its noon brightness"). A fire's and a torch's cores pass noon at night as they shipped (fire 1.37, torch 1.22 on red against noon's 0.91); whether they too are bound is the owner's.
