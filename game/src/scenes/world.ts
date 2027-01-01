@@ -210,6 +210,7 @@ import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { STUMP_FACE, rowsOverCut } from '../painted-fall';
+import { FALL_FADE, FALL_HIT, FALL_LIES, FALL_REST, fallPose } from '../tree-fall';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
@@ -8121,7 +8122,7 @@ export class WorldScene extends Phaser.Scene {
       const cut = img.y + (standingRows(img.texture).top + STUMP_FACE - img.originY * img.frame.height) * img.scaleY;
       for (const ghost of ghosts) {
         const rows = rowsOverCut(ghost.y - ghost.originY * ghost.displayHeight, ghost.scaleY, ghost.frame.height, cut);
-        if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows);
+        if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
       }
     }
     this.faceFrame();
@@ -8227,17 +8228,56 @@ export class WorldScene extends Phaser.Scene {
     const heard = this.heardAt(x, y, 'self', 'fall');
     if (tree) sound.sfx('treebreak', { heard });
     else sound.sfx('branch', { heard });
+    const high = ghost.displayHeight * ghost.originY;
+    const shades: Phaser.GameObjects.Sprite[] = [];
     const land = (): void => {
       const landed = this.heardAt(x, y, 'self', 'fall');
       if (tree) sound.sfx('treehit', { heard: landed });
       else sound.sfx('log-drop', { heard: landed });
       this.crash([inst.x, inst.y], tree);
-      this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
+      const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+      this.burst('fx-leaf', x + side * 14, y - 4, 10);
+      // the crown breaks where it lands: leaves on both sides of it, dust along it
+      if (tree && side) for (const [out, off, n] of [[0.45, -0.18, 8], [0.7, 0.2, 10], [0.9, 0, 6]] as const) {
+        this.burst('fx-leaf', x + side * out * high, y + off * high, n);
+        this.burst('fx-dust', x + side * out * high, y + off * high * 0.6, 3);
+      }
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
-      this.tweens.add({ targets: ghosts, alpha: 0, delay: 400, duration: 350, onComplete: () => ghosts.forEach((part) => part.destroy()) });
+      const all = [...ghosts, ...shades];
+      this.tweens.add({ targets: all, alpha: 0, delay: tree ? FALL_REST - FALL_HIT + FALL_LIES : 400, duration: tree ? FALL_FADE : 350, onComplete: () => all.forEach((part) => part.destroy()) });
     };
-    if (dir === 'left' || dir === 'right') {
+    if (tree && (dir === 'left' || dir === 'right')) {
+      const sign = dir === 'left' ? -1 : 1;
+      const from = ghosts.map((part) => [part.scaleX, part.scaleY] as const);
+      for (const part of ghosts) {
+        const shade = this.add.sprite(part.x, part.y, part.texture.key, part.frame.name).setOrigin(part.originX, part.originY).setFlipX(part.flipX).setTint(0).setAlpha(0).setDepth(ghost.depth - 0.005);
+        const rows = part.getData('rows') as number | undefined;
+        if (rows !== undefined) shade.setCrop(0, 0, part.frame.width, rows);
+        this.noCast.add(shade);
+        shade.once(Phaser.GameObjects.Events.DESTROY, () => this.noCast.delete(shade));
+        shades.push(shade);
+      }
+      let down = false;
+      this.tweens.addCounter({
+        from: 0,
+        to: FALL_REST,
+        duration: FALL_REST,
+        onUpdate: (tween) => {
+          const ms = tween.getValue() ?? FALL_REST;
+          const pose = fallPose(ms);
+          ghosts.forEach((part, i) => {
+            const [sx, sy] = from[i]!;
+            part.setAngle(sign * pose.lean).setScale(sx * pose.wide, sy * pose.tall);
+            shades[i]!.setAngle(sign * pose.lean).setScale(part.scaleX, part.scaleY).setPosition(part.x, part.y + 1 + pose.over * 10).setAlpha(pose.shade);
+          });
+          if (!down && ms >= FALL_HIT) {
+            down = true;
+            land();
+          }
+        },
+      });
+    } else if (dir === 'left' || dir === 'right') {
       const sign = dir === 'left' ? -1 : 1;
       this.tweens.add({
         targets: ghosts,
