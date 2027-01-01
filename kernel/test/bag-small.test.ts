@@ -11,6 +11,7 @@ import {
   type LayoutEntry,
   type Size,
   type State,
+  BURNING_BRANCH,
   adaptState,
   bagGrid,
   bagLayout,
@@ -105,9 +106,9 @@ const TABLE: readonly (readonly [string, string, string])[] = [
 ];
 const EXTRA_OLD_DEFAULT = ['ceosisrael/sunleaf-mushrooms', 'ceosisrael/travellers-cap', 'ceosisrael/fig', 'ceosisrael/dried-herbs'];
 
-/** The list pins core's items and the creator items it already names: a new creator's item adds nothing to it. */
+/** The list pins core's bag items and the creator items it already names. A burning branch never enters the bag. */
 const listed = new Set([...TABLE.map((r) => r[0]), ...EXTRA_OLD_DEFAULT]);
-const pinned = (id: string): boolean => id.startsWith('core/') || listed.has(id);
+const pinned = (id: string): boolean => (id.startsWith('core/') && id !== BURNING_BRANCH) || listed.has(id);
 
 const dims = (t: string): Size => t.split('x').map(Number) as unknown as Size;
 

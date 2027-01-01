@@ -363,10 +363,12 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   coming, whichever is first, sits at the screen's edge while the player is
   outside a safe area. The countdown before dark and the clock are the warning.
   Dark opens no box and lights nothing. The mist and leaving safety after dark
-  light nothing either. A light in the hand is a torch the player took and lit
-  at a fire. A burning camp warns before its fire goes out. Real eyes catch
-  torchlight. Only a safe place keeps the hunt off (G30, G34). The elf keeps a
-  little light round the body outside at night. Standing lanterns stay props.
+  light nothing either. A light in the hand is a flame the player took: a
+  crafted torch lit at a fire, or a branch from any fire burning outside the
+  town. Entering the town puts either out. A burning camp warns before its fire
+  goes out. Real eyes catch torchlight. Only a safe place keeps the hunt off
+  (G30, G34). The elf keeps a little light round the body outside at night.
+  Standing lanterns stay props.
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a

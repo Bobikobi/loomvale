@@ -45,7 +45,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 ## What the rows do not reach
 
 - `SIXTEEN_PX_LEFT` holds 17 names; 2 are reached by a row above. The other 15 are drawn by nothing the valley's content or map places (the old figures' sheets, edge pieces the shoreline does not use) and are listed in the JSON under `sixteen_px_left.not_reached`.
-- 9 items have no source in the content (nothing gives, makes or sells them), so they are not rows: see `unsourced_items` in the JSON.
+- 10 items have no source in the content (nothing gives, makes or sells them), so they are not rows: see `unsourced_items` in the JSON.
 - Not covered: the worn sets' sheets, the shop room's interior, the title and the UI frames, the painted engine's blended ground.
 
 ## Rows

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schema/json/items.schema.json",
+  "format": 1,
+  "type": "items",
+  "id": "core/burning-branch",
+  "title": "Burning branch",
+  "creator": "core",
+  "items": [
+    {
+      "id": "core/burning-branch",
+      "name": "Burning branch",
+      "description": "Lifted from a burning fire. It burns for 50 seconds and goes out when you put it away or enter town.",
+      "kind": "tool",
+      "rarity": "common",
+      "class": "tool",
+      "tier": 1,
+      "sprite": "core/base-kit:items/torch",
+      "weight": 0,
+      "tool": { "kind": "torch", "tier": 1 },
+      "wear": { "slot": "hand" }
+    }
+  ]
+}

@@ -16,7 +16,9 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
-import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeShapes, smokeTexel, smokeTint, stepFireSmoke, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispFrames, type FireSmoke } from './fire-smoke';
+import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, stepFireSmoke, type FireSmoke } from './fire-smoke';
+import { FireSmokeDraw } from './fire-smoke-draw';
+export type { FireSmokeDraw } from './fire-smoke-draw';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS } from './light';
 import type { Landing } from './rain';
@@ -69,6 +71,7 @@ export interface AirZone {
 export interface AirNow {
   /** ms on the scene's clock */
   time: number;
+  smokeTime?: number;
   view: { x: number; y: number; width: number; height: number };
   night: boolean;
   /** the hour's shade, 0 by day */
@@ -95,77 +98,25 @@ const FLY_LIVES = 34 / 8;
 /** tries at a birth in the time of one of ambient.ts's: a life is about 17 s and about half the places tried are covered or are no habitat, so fewer tries never fill the night */
 const FLY_BIRTHS = 9;
 
-const SMOKE_TEXTURE = 'fx-air-fire-smoke';
-const smokeSeed = Math.floor(Math.random() * 2 ** 32);
-const smokeSeeds = seeded(smokeSeed);
+const smokeSeeds = seeded(Math.floor(Math.random() * 2 ** 32));
 
 export const newPageFireSmoke = (camp = false): FireSmoke => newFireSmoke(seeded(smokeSeeds() * 2 ** 32), camp);
 
-const smokeBaking = new WeakSet<Phaser.Textures.TextureManager>();
-
-function bakeFireSmoke(scene: Phaser.Scene): boolean {
-  const textures = scene.textures;
-  if (smokeBaking.has(textures)) return false;
-  if (textures.exists(SMOKE_TEXTURE)) return true;
-  const tex = scene.textures.createCanvas(SMOKE_TEXTURE, WISP_COLUMNS * WISP_WIDTH, Math.ceil(WISP_COUNT / WISP_COLUMNS) * WISP_HEIGHT);
-  if (!tex) return false;
-  const ctx = tex.getContext();
-  const rgba = ctx.createImageData(WISP_WIDTH, WISP_HEIGHT);
-  const shapes = smokeShapes(seeded(smokeSeed));
-  let i = 0;
-  smokeBaking.add(textures);
-  const slice = () => {
-    if (!textures.exists(SMOKE_TEXTURE)) {
-      smokeBaking.delete(textures);
-      return;
-    }
-    const until = performance.now() + 5;
-    do {
-      for (let y = 0; y < WISP_HEIGHT; y++) {
-        for (let x = 0; x < WISP_WIDTH; x++) {
-          smokeTexel(shapes[i]!, 2 * (x + 0.5) / WISP_WIDTH - 1, 2 * (y + 0.5) / WISP_HEIGHT - 1, rgba.data, (y * WISP_WIDTH + x) * 4);
-        }
-      }
-      const x = i % WISP_COLUMNS * WISP_WIDTH;
-      const y = Math.floor(i / WISP_COLUMNS) * WISP_HEIGHT;
-      ctx.putImageData(rgba, x, y);
-      tex.add(wispFrames[i]!, 0, x, y, WISP_WIDTH, WISP_HEIGHT);
-      i++;
-    } while (i < WISP_COUNT && performance.now() < until);
-    if (i < WISP_COUNT) {
-      requestAnimationFrame(slice);
-    } else {
-      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      tex.refresh();
-      smokeBaking.delete(textures);
-    }
-  };
-  requestAnimationFrame(slice);
-  return false;
-}
-
-export function drawFireSmoke(scene: Phaser.Scene, imgs: Phaser.GameObjects.Image[], smoke: FireSmoke, darkness: number, time: number, ground: number, cover?: CoverLookup): void {
-  if (!bakeFireSmoke(scene)) return;
-  const cap = RICH.motionFull ? SMOKE_FULL : SMOKE_LITE;
-  stepFireSmoke(smoke, time, cap);
-  for (let i = 0; i < smoke.wisps.length; i++) {
-    const p = smoke.wisps[i]!;
-    let img = imgs[i];
-    const x = smoke.rootX + p.x;
-    const y = smoke.rootY + p.y;
-    if (!(p.alpha > 0) || (darkness > 0.15 && cover?.covered(x, y, ground))) {
-      img?.setVisible(false);
-      continue;
-    }
-    const frame = wispFrames[p.shape]!;
-    if (!img) {
-      img = imgs[i] = scene.add.image(0, 0, SMOKE_TEXTURE, frame);
-      img.vertexRoundMode = 'off';
-    } else if (img.frame.name !== frame) img.setFrame(frame);
-    if (img.depth !== smoke.depth) img.setDepth(smoke.depth);
-    img.setPosition(x, y).setDisplaySize(p.width, p.height).setRotation(p.rotation).setFlipX(p.mirror)
-      .setTint(smokeTint(p, darkness, smoke.glow)).setAlpha(p.alpha).setVisible(true);
+export function drawFireSmoke(scene: Phaser.Scene, draw: FireSmokeDraw | undefined, smoke: FireSmoke, darkness: number, time: number,
+  ground: number, cover?: CoverLookup): FireSmokeDraw | undefined {
+  stepFireSmoke(smoke, time, RICH.motionFull ? SMOKE_FULL : SMOKE_LITE);
+  if (draw && draw.smoke !== smoke) {
+    draw.destroy();
+    draw = undefined;
   }
+  let visible = false;
+  for (let i = 0; i < smoke.puffCount; i++) {
+    const puff = smoke.puffs[i]!;
+    puff.cover = cover && darkness > 0.15 && cover.covered(puff.x, puff.y, ground) ? 0 : 1;
+    visible ||= puff.cover > 0;
+  }
+  if (!draw && !visible) return;
+  return (draw ?? new FireSmokeDraw(scene, smoke)).show(smoke.depth, darkness, visible);
 }
 
 /** A body's pool: its flight and the images it is drawn on. */
@@ -452,7 +403,7 @@ export class PaintedAir {
   /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
   private readonly sourceRng = seeded(1308);
   private readonly sourced = new Map<string, Kind>();
-  private readonly smokeImages = new Map<string, Phaser.GameObjects.Image[]>();
+  private readonly smokeDraws = new Map<string, FireSmokeDraw>();
   private readonly sourcesHere = new Set<string>();
   /** what the moments throw (a step, a blow, a catch), and their own draws, as the sources have theirs */
   private readonly thrown = new Map<string, Thrown>();
@@ -495,7 +446,7 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const imgs of this.smokeImages.values()) for (const img of imgs) img?.setVisible(false);
+    for (const draw of this.smokeDraws.values()) draw.setVisible(false);
     for (const k of [this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
@@ -614,14 +565,14 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors, ground }: AirNow): void {
+  step({ time, smokeTime, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors, ground }: AirNow): void {
     this.hour = ground ? hourTint(ground) : 0xffffff;
     this.night = night;
     this.wind = wind;
     this.cover.step();
     this.flyZones = flyZones;
     this.drawFly(time, view, night && !indoors, wet, walker);
-    this.stepSources(time, view, fireDark, sources);
+    this.stepSources(time, view, fireDark, sources, smokeTime);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
@@ -662,22 +613,20 @@ export class PaintedAir {
     }
   }
 
-  private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
+  private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[], smokeTime = time): void {
     const here = this.sourcesHere;
     here.clear();
     for (const s of sources) {
       if (s.x < view.x - AIR_SOURCE_PAD || s.x > view.x + view.width + AIR_SOURCE_PAD || s.y < view.y - AIR_SOURCE_PAD || s.y > view.y + view.height + AIR_SOURCE_PAD) continue;
       here.add(s.key);
       if (s.fireSmoke) {
-        // A campfire uses one atlas and the same sorting and occlusion as the old ribbon.
         // The source stays padded for other air. Keep the smoke's cover lookup inside the view.
         if (s.x < view.x || s.x > view.x + view.width || s.ground < view.y || s.ground > view.y + view.height) {
           here.delete(s.key);
           continue;
         }
-        let imgs = this.smokeImages.get(s.key);
-        if (!imgs) this.smokeImages.set(s.key, imgs = []);
-        drawFireSmoke(this.scene, imgs, s.fireSmoke, darkness, time, s.ground, this.cover);
+        const draw = drawFireSmoke(this.scene, this.smokeDraws.get(s.key), s.fireSmoke, darkness, smokeTime, s.ground, this.cover);
+        if (draw) this.smokeDraws.set(s.key, draw);
         continue;
       }
       let kind = this.sourced.get(s.key);
@@ -704,13 +653,13 @@ export class PaintedAir {
       for (const img of kind.imgs) img?.destroy();
       this.sourced.delete(key);
     }
-    this.smokeImages.forEach(this.removeHiddenSmoke, this);
+    this.smokeDraws.forEach(this.removeHiddenSmoke, this);
   }
 
-  private removeHiddenSmoke(imgs: Phaser.GameObjects.Image[], key: string): void {
+  private removeHiddenSmoke(draw: FireSmokeDraw, key: string): void {
     if (this.sourcesHere.has(key)) return;
-    for (const img of imgs) img?.destroy();
-    this.smokeImages.delete(key);
+    draw.destroy();
+    this.smokeDraws.delete(key);
   }
 
   private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {

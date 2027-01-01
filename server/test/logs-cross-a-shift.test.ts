@@ -11,6 +11,7 @@ import { KERNEL_VERSION, newState, publicState, serialize, widenSeed, type Bundl
 import { createGameApi, createPlayerRecord, listen, proveAccount, replayAccount, takeOpening, type AccountBooks } from '../src';
 import { shiftedMap } from '../../kernel/test/helpers/shifted-map.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
+import { torchWalk } from './support/town-torch';
 import { LocalPhone, MemoryStore, PLAYER, SEED, STARTS, Wire, playOpening } from './support/phone.js';
 import { outfitted, playTiles, westBankKey } from './support/tile-opening.js';
 
@@ -153,4 +154,12 @@ describe('a server rolled back to the map of before', () => {
     expect(store.record.state.content).toBe(before.tag);
     expect(store.record.state.frame).toBe(after.map.frame);
   });
+});
+
+test('the stored 0.75 account proves its torch walk before any upgrade checkpoint', () => {
+  const seed = widenSeed(77);
+  const old = torchWalk(before, seed, '0.75.0');
+  expect(old.state.player.torchLit).toBe('core/torch');
+  const log = old.log.map(({ a, tick }, i) => ({ seq: i + 1, action: a, tick }));
+  expect(proveAccount(old.bundle, { seed, log, state: old.state, ledger: old.ledger }).problems).toEqual([]);
 });
