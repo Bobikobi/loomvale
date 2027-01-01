@@ -15,7 +15,7 @@ import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { BURNING_BRANCH, FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
+import { BURNING_BRANCH, FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOWN_TORCH_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import type { OpeningUpload } from './patch';
 import { startRecipes, type Action, type Tile } from './step';
 
@@ -23,9 +23,9 @@ import { startRecipes, type Action, type Tile } from './step';
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
  * and the state takes the bundle's tag. Undefined when the character's race left the content: nothing can
  * stand in for it. Pure: returns a new object and leaves the input as it was. `now` is the tick the game goes on from, when its
- * clock ran on past its last step.
+ * clock ran on past its last step. Account proof may keep the pre-town torch rule when replaying an older content adaptation.
  */
-export function adaptState(bundle: Bundle, saved: State, now = saved.tick): State | undefined {
+export function adaptState(bundle: Bundle, saved: State, now = saved.tick, runningKernel = KERNEL_VERSION): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
   if (kernelBefore(state.kernel, FLAME_TOUCH_KERNEL)) { delete p.fireTouchRemainder; delete p.fireTouchTold; } // A save from before the flame rule starts contact afresh.
@@ -164,7 +164,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   // a worn item that is gone, or no longer fits its place, comes off
   fitWorn(bundle, state);
   // a torch burns on only in the hand, and only while its item is in the content
-  const town = p.torchLit !== undefined && isTownTile(bundle, p.at);
+  const town = p.torchLit !== undefined && !kernelBefore(runningKernel, TOWN_TORCH_KERNEL) && isTownTile(bundle, p.at);
   if (p.worn.hand === BURNING_BRANCH && (town || (p.branchUntil ?? 0) <= now)) delete p.worn.hand;
   if (p.torchLit !== undefined && (town || p.worn.hand !== p.torchLit)) delete p.torchLit;
   if (p.torchLit !== BURNING_BRANCH) delete p.branchUntil;
@@ -173,7 +173,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
     if (p.torches.length === 0) delete p.torches;
   }
   state.content = bundle.tag;
-  state.kernel = KERNEL_VERSION;
+  state.kernel = runningKernel;
   return state;
 }
 

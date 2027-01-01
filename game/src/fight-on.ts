@@ -13,7 +13,7 @@
  */
 import {
   type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
-  fightCreature, fightPlayer, fightTick, hazardsOf, isNight, predatorAt, windowOpen,
+  BURNING_BRANCH, fightCreature, fightPlayer, fightTick, hazardsOf, heldTorch, isNight, predatorAt, windowOpen,
 } from '@game/kernel';
 
 /** The account id the one local player fights under. */
@@ -179,6 +179,11 @@ export class FightOn {
   private mirror(w: FightWorld, pub: PublicState, ms: number): void {
     const p = w.players[FIGHT_PLAYER]!;
     p.state.player.at = [pub.player.at[0], pub.player.at[1]];
+    if (p.state.player.worn.hand === BURNING_BRANCH && heldTorch(this.b, pub, ms)?.item !== BURNING_BRANCH) {
+      delete p.state.player.worn.hand;
+      delete p.state.player.torchLit;
+      delete p.state.player.branchUntil;
+    }
     for (const [id, f] of Object.entries(w.creatures)) {
       const h = hazardsOf(this.b).find((x) => x.id === id);
       if (!h) continue;

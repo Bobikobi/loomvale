@@ -38,7 +38,7 @@
  * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
  * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, TOWN_TORCH_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, KERNEL_VERSION, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, TOWN_TORCH_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 import { isBurntPlaces } from './patch';
 
 /**
@@ -228,6 +228,16 @@ export function readsAsKernel(version: unknown): version is string {
 }
 
 /**
+ * Select only the town torch rule for a replay. Both the phone's claimed version and the account's saved version
+ * can select the pre-town rule if they name the preceding release. Older breaks still use today's replay.
+ */
+export function torchReplayKernel(version: unknown): string {
+  return readsAsKernel(version) && !kernelBefore(version, BURNT_PLACES_KERNEL) && kernelBefore(version, TOWN_TORCH_KERNEL)
+    ? BURNT_PLACES_KERNEL
+    : KERNEL_VERSION;
+}
+
+/**
  * Whether going from kernel `saved` to kernel `running` crosses an entry of `REPLAY_BREAKS`: `saved` is before it and `running` has reached it.
  * A saved version that does not read counts as before (an old save has none, and `adaptState` treats it so); a running one is always read.
  */
@@ -289,8 +299,9 @@ function playLogged(bundle: Bundle, state: State, action: Action, tick: number):
  * ledger the log implies. The first refusal is the answer: an action the server accepted must play
  * again, so a log that stops replaying at row N is a finding about either the log or the rules.
  */
-export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAction[]): ReplayResult {
-  let state = newState(bundle, seed);
+export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAction[], savedKernel?: string): ReplayResult {
+  const kernel = torchReplayKernel(savedKernel);
+  let state = { ...newState(bundle, seed), kernel };
   const ledger: LedgerRow[] = [];
   let provedFrom: ProvedFrom | undefined;
   // the last adapt row that holds a state is where the proof restarts; the rows before it are not played
@@ -302,7 +313,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     if (!held) continue;
     // the row holds the state under the content of its own day; the rows after it play under the bundle in hand, which `step` insists the state
     // belongs to, so the held state is brought to it as every stored state is (a content release after the crossing must not fail an honest account)
-    const brought = adaptState(bundle, held);
+    const brought = adaptState(bundle, held, held.tick, kernel);
     if (!brought) return { ok: false, problem: `seq ${row.seq}: the crossing row's state cannot be brought to this content` };
     state = brought;
     from = index;
@@ -316,7 +327,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     if (opening) {
       if (index !== 0) return { ok: false, problem: `seq ${row.seq}: an opening is handed over only as the first row` };
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
-      state = { ...newState(bundle, opening.seed), ...(opening.sky === undefined ? {} : { sky: opening.sky }) };
+      state = { ...newState(bundle, opening.seed), kernel, ...(opening.sky === undefined ? {} : { sky: opening.sky }) };
       for (const one of opening.steps) {
         const result = playLogged(bundle, state, one.action, one.tick);
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
@@ -327,7 +338,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       continue;
     }
     if (isRecord(row.action) && row.action.kind === 'adapt') {
-      const adapted = adaptState(bundle, state);
+      const adapted = adaptState(bundle, state, state.tick, kernel);
       if (!adapted) return { ok: false, problem: `seq ${row.seq}: the adapt row's state cannot be brought to this content` };
       state = adapted;
       continue;
@@ -395,7 +406,8 @@ export interface Proof {
  * here; `provedFrom` says so, in words, and the gold those rows paid must still sum to the gold the row holds.
  */
 export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
-  const played = replayAccount(bundle, books.seed, books.log);
+  // Ordinary rows carry no kernel. Until the town upgrade checkpoint, the saved state is the evidence for this rule.
+  const played = replayAccount(bundle, books.seed, books.log, books.state.kernel);
   if (!played.ok) return { problems: [played.problem] };
   const { state, ledger, provedFrom } = played.replay;
   const problems: string[] = [];

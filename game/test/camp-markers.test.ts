@@ -1,6 +1,6 @@
 /** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { type Bundle, BURNING_BRANCH, campTile, isNight, newState } from '@game/kernel';
+import { type Bundle, BURNING_BRANCH, campTile, isNight, newState, step } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { campMarkers } from '../src/camp-markers';
@@ -208,13 +208,22 @@ test('a fire that takes wood offers the wood by day and the branch first after d
     ...b,
     map: { ...b.map, width: 5, height: 5, ground: Array.from({ length: 5 }, () => '.....'), slots: [], props: [fire] },
     camps: {}, npcs: {}, restores: {}, passages: {},
+    params: { ...b.params, bag_grid: { columns: 2, rows: 4 } },
   };
   const day = bundle.params.day_length_ms;
-  const offer = (tick: number) => {
+  const offer = (tick: number, full = false) => {
     const state = newState(bundle, 0);
     state.player.at = [2, 2];
     state.player.bag['core/log'] = 3;
     state.player.fires[fire.id] = { lit: tick, until: tick + 1000 };
+    if (full) {
+      state.player.race = 'core/human';
+      state.player.bag['core/log'] = 1;
+      state.player.bag['core/axe'] = 2;
+      state.player.worn.hand = 'core/axe';
+      expect(step(bundle, state, { t: 'feed', fire: fire.id, item: BURNING_BRANCH, at: state.player.at }, tick))
+        .toEqual({ ok: false, error: expect.stringMatching(/room|full/) });
+    }
     const session = { state, pos: state.player.at, facing: 'up', tick } satisfies Partial<GameSession>;
     const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: Partial<GameSession>): Target | undefined }, {
       b: bundle, stoneTarget() {}, doors: new Map(), npcAt: new Map(), nodeAt: new Map(), fireAt: new Map([['2,1', fire.id]]),
@@ -226,4 +235,5 @@ test('a fire that takes wood offers the wood by day and the branch first after d
   const noon = ticks.find((t) => !isNight(bundle, t))!, night = ticks.find((t) => isNight(bundle, t))!;
   expect(offer(noon)).toMatch(/^Feed the /);
   expect(offer(night)).toBe('Take a burning branch');
+  expect(offer(night, true)).toMatch(/^Feed the /);
 });

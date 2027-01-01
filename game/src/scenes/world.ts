@@ -14,6 +14,7 @@ import * as Phaser from 'phaser';
 import {
   type Action,
   type Bundle,
+  BURNING_BRANCH,
   type FightOutcome,
   FULL_POWER,
   type GameEvent,
@@ -4449,7 +4450,7 @@ export class WorldScene extends Phaser.Scene {
     this.placeFlame(time);
     // what was queued is finished though the torch has left the bag: its pictures would wait in memory otherwise
     if (this.torchWas || this.torchLeft) this.torchLeft = torchPump(TORCH_PUMP_MS);
-    const air = this.stones?.inAir() ?? NO_AIR;
+    const air = this.stones?.inAir(s.tick) ?? NO_AIR;
     if (s.state.player.torches || air.length || this.lyingTorches?.any) {
       (this.lyingTorches ??= new LyingTorches(this, DEPTH.dig, this.light, app.painted !== undefined))
         .frame(s.state, s.tick, time, this.night > 0.15 ? this.fireNightDepth() + 1 : undefined, this.torchLanded, air);
@@ -8684,6 +8685,7 @@ export class WorldScene extends Phaser.Scene {
   private throwNow(aim: KernelTile, kind: string, power: number, aimedAt?: number): void {
     const s = this.session;
     if (!s) return;
+    const until = kind === BURNING_BRANCH ? s.state.player.branchUntil : undefined;
     // the animal the flight at this power would strike, by the kernel's own flight and width; the action names it, the kernel decides (#923)
     const strike = preyOf(this.b, s.state, s.tick, kind, aim, power, this.gameStanding());
     const standsAt = strike?.stands ?? this.gameStanding().find((a) => a.spot === aimedAt)?.tile;
@@ -8715,7 +8717,7 @@ export class WorldScene extends Phaser.Scene {
       const release = !played ? 0 : found?.hand ? (found.hand.length - 1) * found.frame_ms : THROW_RELEASE_MS[verb];
       const ms = flightMs(thrown.ms, verb, release);
       this.grip = found?.hand ? { found, start: this.time.now } : undefined;
-      if (this.grip) layer.takeInHand(thrown.kind);
+      if (this.grip) layer.takeInHand(thrown.kind, 1, until);
       // the landing tile waits for the flight, which starts when the stone leaves the hand: held without an end until then
       const held = thrown.at ? layer.hold(key(thrown.at[0], thrown.at[1]), thrown.kind, this.time.now, release > 0 ? Infinity : thrown.ms) : undefined;
       const due = this.time.now + release;
@@ -8729,7 +8731,7 @@ export class WorldScene extends Phaser.Scene {
         const previous = torch && g && at ? this.handNow(g.found, release - g.found.frame_ms) : undefined;
         this.grip = undefined;
         layer.letGo();
-        const picture = { ...thrown, ms, size } as const;
+        const picture = { ...thrown, ms, size, ...(until === undefined ? {} : { until }) } as const;
         const leaving = at ? {
           ...picture,
           hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T },

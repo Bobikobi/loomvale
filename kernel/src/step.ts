@@ -42,7 +42,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { LYING_TORCHES, branchFire, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, branchFire, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -1406,8 +1406,7 @@ function takeBurningBranch(ctx: Ctx, until: number): void {
   const p = s.player;
   if (isTownTile(b, p.at)) refuse('Torches go out in town.');
   if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
-  const then = { ...s, player: { ...p, worn: { ...p.worn, hand: BURNING_BRANCH } } };
-  if (unplacedWith(b, then, {}) > unplacedWith(b, s, {})) refuseRoom(ctx, [p.worn.hand!]);
+  if (!hasRoomForBranch(b, s)) refuseRoom(ctx, p.worn.hand === undefined ? [] : [p.worn.hand]);
   if (p.worn.hand !== undefined) unwear(ctx, 'hand', false);
   p.worn.hand = BURNING_BRANCH;
   p.torchLit = BURNING_BRANCH;

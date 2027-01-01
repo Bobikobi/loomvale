@@ -7,7 +7,7 @@ import type { Bundle } from './bundle';
 import { isSafeGround, isTownTile } from './danger';
 import { mapFire, standingFires } from './fires';
 import { whyNoFireOn } from './own-fire';
-import { BURNING_BRANCH, type LyingTorch, OWN_FIRE, type PublicState, fireBurns, isTorchFire } from './state';
+import { BURNING_BRANCH, type LyingTorch, OWN_FIRE, type PublicState, fireBurns, isTorchFire, unplacedWith } from './state';
 import type { Tile } from './step';
 import { type Rect, campTile, inRect } from './world';
 
@@ -22,6 +22,13 @@ export function heldTorch(bundle: Bundle, state: PublicState, tick = state.tick)
   if (item === undefined || !isTorch(bundle, item)) return undefined;
   if (item === BURNING_BRANCH && (state.player.branchUntil ?? 0) <= tick) return undefined;
   return { item, lit: state.player.torchLit === item };
+}
+
+/** Whether putting a branch in the hand leaves room for the tools it displaces. */
+export function hasRoomForBranch(bundle: Bundle, state: PublicState): boolean {
+  const player = state.player;
+  const then = { ...state, player: { ...player, worn: { ...player.worn, hand: BURNING_BRANCH } } };
+  return unplacedWith(bundle, then, {}) <= unplacedWith(bundle, state, {});
 }
 
 /** Lying torches one player keeps burning at once: the oldest goes out when one more lands. Each is a light and three drawn things every frame. */
