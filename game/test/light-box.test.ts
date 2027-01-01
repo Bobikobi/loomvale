@@ -77,7 +77,7 @@ function pool(whole: boolean) {
   const fills: (Rect | undefined)[] = [];
   const crops: Rect[] = [];
   const frames = new Map<string, Rect>();
-  let stamped: (Rect | undefined)[] = [];
+  const stamped: (Rect | undefined)[] = [];
   const map = { resize: () => map, saveTexture: () => map, stamp: (_key: string, frame: string) => { stamped.push(frames.get(frame)); return map; }, render: () => map, fill: (_c: number, _a: number, ...r: number[]) => { fills.push(r.length ? (r as Rect) : undefined); return map; } };
   const img = { setVisible: () => img, setTexture: () => img, setScale: () => img, setPosition: () => img, setCrop: (...r: number[]) => { crops.push(r as Rect); return img; } };
   const scene = { renderer: { getMaxTextureSize: () => 16384 }, cameras: { main: { zoom: 8 } }, add: { renderTexture: () => map, image: () => img }, textures: { exists: () => false } };
