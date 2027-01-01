@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, FLY_STILL, flyInto, hourTint, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -19,6 +19,7 @@ import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, smokeShapes, smokeTexel, smokeTint, stepFireSmoke, WISP_COLUMNS, WISP_COUNT, WISP_HEIGHT, WISP_WIDTH, wispFrames, type FireSmoke } from './fire-smoke';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS } from './light';
+import type { Landing } from './rain';
 
 /** art px to a world px */
 const ART = 4;
@@ -32,6 +33,9 @@ const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 const RING_DEPTH = MARK_DEPTH;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 export const AIR_SOURCE_PAD = 64;
+
+/** Ash takes a small, low wisp of the existing smoke texture. */
+export const ASH_WISP: AirSpec = { ...SMOKE, life: [900, 1500], alpha: [0, 0.28, 0.16, 0], size: 0.4, grow: 1.6 };
 /**
  * The land is first asked on a lattice this many art px apart: where the four corners around a speck agree, so does what lies between them.
  * A cover narrower than this that falls between the corners is passed over.
@@ -77,8 +81,19 @@ export interface AirNow {
   wet?: number;
   wind?: WindAt;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
-  zones?: { meadow: AirZone; grove: AirZone };
+  zones?: { meadow: AirZone; grove: AirZone; bank?: AirZone };
+  /** where fireflies are born, given with motion off too */
+  flyZones?: AirNow['zones'];
+  walker?: { x: number; y: number };
+  indoors?: boolean;
+  /** the light on a flat patch of ground now, per channel (painted.ts groundLight): what a leaf in the air is seen by */
+  ground?: readonly [number, number, number];
 }
+
+/** a firefly is dark for most of its life, so this many live for each one the eye is meant to see */
+const FLY_LIVES = 34 / 8;
+/** tries at a birth in the time of one of ambient.ts's: a life is about 17 s and about half the places tried are covered or are no habitat, so fewer tries never fill the night */
+const FLY_BIRTHS = 9;
 
 const SMOKE_TEXTURE = 'fx-air-fire-smoke';
 const smokeSeed = Math.floor(Math.random() * 2 ** 32);
@@ -447,25 +462,33 @@ export class PaintedAir {
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
   private bodyZones: AirNow['zones'];
   private readonly bodyNow = newBodyNow();
+  private night = false;
+  /** the hour's light as a tint: a leaf or a butterfly gives no light of its own, so by night it is as dark as the ground under it */
+  private hour = 0xffffff;
   private readonly bitNow = { x: 0, y: 0, alpha: 0, scale: 1 };
   private readonly cover: CoverLookup;
 
   constructor(
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
-    covered: (x: number, y: number, ground: number) => boolean,
+    private readonly covered: (x: number, y: number, ground: number, known?: boolean) => boolean,
+    private readonly flyGround?: (x: number, y: number) => Landing | undefined,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
     bake(scene, FLY);
-    this.fly = { spec: FLY, flight: new AirFlight(FLY, amb.flies, this.rng), imgs: [] };
+    this.fly = { spec: FLY, flight: new AirFlight(FLY, { every: amb.flies.every / FLY_BIRTHS, cap: Math.ceil(amb.flies.cap * FLY_LIVES) }, this.flyRng), imgs: [] };
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({
       spec,
       flight: new AirFlight(spec, rate, this.rng),
       imgs: [],
       pick: () => {
         const at = this.bodyZones![spec.zone]!.pick(this.rng);
-        return spec === BUTTERFLY && (this.wind?.(at[0], at[1], this.windSample).strength ?? 0) >= 1 ? undefined : at;
+        const blows = this.wind?.(at[0], at[1], this.windSample).strength ?? 0;
+        if (spec === BUTTERFLY && blows >= 1) return undefined;
+        // a leaf on a quiet night is one more small thing drifting among the fireflies, and was taken for one: by night only a wind that grounds the flies brings a leaf down
+        if (spec === LEAF && this.night && blows < FLY_STILL) return undefined;
+        return at;
       },
     });
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
@@ -543,18 +566,61 @@ export class PaintedAir {
         .setPosition(now.x, now.y)
         .setScale(1 / ART)
         .setAlpha(alpha)
+        .setTint(this.hour)
         .setDepth(p.ground + 0.005)
         .setVisible(true);
     }
   }
 
-  step({ time, view, night, darkness, fireDark = darkness, sources, zones, wet = 0, wind }: AirNow): void {
+  private readonly flyRng = seeded(1307);
+  private readonly flyNow = { x: 0, y: 0, ground: 0, alpha: 0 };
+  private readonly flyWind = windSample();
+  private flyAt = 0;
+  private flyZones: AirNow['zones'];
+  private readonly pickFly = () => {
+    const { meadow, bank } = this.flyZones!;
+    const zone = this.flyRng() * (meadow.count + (bank?.count ?? 0)) < meadow.count ? meadow : bank!;
+    const at = zone.pick(this.flyRng);
+    const ground = this.flyGround?.(at[0], at[1]);
+    const habitat = ground === undefined || ground === 'drop' || (zone === bank && ground === 'dimple');
+    return habitat && (this.wind?.(at[0], at[1], this.windSample).strength ?? 0) < 1 && !this.covered(at[0], at[1], 0, true) ? at : undefined;
+  };
+
+  private drawFly(time: number, view: AirNow['view'], night: boolean, wet: number, walker?: AirNow['walker']): void {
+    const { flight, imgs } = this.fly;
+    const zones = this.flyZones;
+    flight.step(time, !!zones && night && wet < 0.5 && (zones.meadow.count > 0 || !!zones.bank?.count), this.pickFly);
+    if (!flight.slots.length) return;
+    const wind = this.wind?.(view.x + view.width / 2, view.y + view.height / 2, this.windSample);
+    const drift = this.flyWind;
+    const ease = 1 - Math.exp(-Math.max(0, time - this.flyAt) / 850);
+    this.flyAt = time;
+    drift.x += (2 * Math.max(-1, Math.min(1, wind?.x ?? 0)) - drift.x) * ease;
+    drift.y += (2 * Math.max(-1, Math.min(1, wind?.y ?? 0)) - drift.y) * ease;
+    drift.strength += ((wind?.strength ?? 0) - drift.strength) * ease;
+    for (let i = 0; i < flight.slots.length; i++) {
+      const p = flight.slots[i], out = this.flyNow;
+      let img = imgs[i];
+      if (p && night && zones) flyInto(out, p, time, drift, walker, flight.slots);
+      if (!p || !night || !zones || !out.alpha || wet >= 1 || out.x < view.x || out.y < view.y || out.x >= view.x + view.width || out.y >= view.y + view.height || this.cover.covered(out.x, out.y, out.ground)) {
+        img?.setVisible(false);
+        continue;
+      }
+      if (!img) {
+        img = imgs[i] = this.scene.add.image(0, 0, FLY.key).setBlendMode(Phaser.BlendModes.ADD).setDepth(LIT_DEPTH).setScale(1 / TEXELS);
+        img.vertexRoundMode = 'off';
+      }
+      img.setPosition(out.x, out.y).setAlpha(out.alpha * (1 - wet)).setVisible(true);
+    }
+  }
+
+  step({ time, view, night, darkness, fireDark = darkness, sources, zones, flyZones = zones, wet = 0, wind, walker, indoors, ground }: AirNow): void {
+    this.hour = ground ? hourTint(ground) : 0xffffff;
+    this.night = night;
     this.wind = wind;
     this.cover.step();
-    const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
-    // fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
-    const dry = wet < 0.5;
-    this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
+    this.flyZones = flyZones;
+    this.drawFly(time, view, night && !indoors, wet, walker);
     this.stepSources(time, view, fireDark, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
@@ -590,6 +656,7 @@ export class PaintedAir {
         // a wing-beat narrows the body to whole art px, never to a fraction of one
         .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
         .setAlpha(now.alpha * (spec.day ? 1 - wet : 1) * shelter)
+        .setTint(this.hour)
         .setDepth(piece.ground + 0.005)
         .setVisible(true);
     }
@@ -661,7 +728,7 @@ export class PaintedAir {
         img?.setVisible(false);
         continue;
       }
-      if (spec === EMBER || spec === CAMP_EMBER || spec === POP || spec === FLY) {
+      if (spec === EMBER || spec === CAMP_EMBER || spec === POP) {
         this.carry(piece, now, time, spec === POP ? 14 : 6);
       }
       if (!img) {

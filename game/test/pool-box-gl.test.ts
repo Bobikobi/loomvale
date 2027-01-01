@@ -199,7 +199,7 @@ const PLACES: { name: string; lights: Light[][] }[] = [
     lights: [0, 1, 2, 3].map((k) => {
       const [fx, fy] = at(10, 13);
       const [x, y] = at(11, 13, k * 11, k * 5);
-      return [{ kind: 'fire', x: fx, y: fy }, { kind: k % 2 ? 'torch' : 'lantern', x, y, held: true }] as Light[];
+      return [{ kind: 'fire', x: fx, y: fy }, { kind: 'torch', x, y, held: true }] as Light[];
     }),
   },
 ];
@@ -272,7 +272,7 @@ describe("the card's boxes are the processor's", () => {
     const c: BoxCard<CardBytes> = card.card();
     const out = target(SIZE, SIZE);
     for (const [s, x, y, off] of [[st, ...at(14, 10), 0], [st, 20, 15, 0], [st, st.w - 9, st.h - 30, 0], [undefined, ...at(14, 10), 0], [st, -5000, 40, 0], [st, ...at(14, 10), 8], [st, ...at(14, 10), -8]] as [Standing | undefined, number, number, number][]) {
-      const p = { ...inputs(s, { kind: 'lantern', x, y }, 0), off };
+      const p = { ...inputs(s, { kind: 'torch', x, y }, 0), off };
       const cpu: BoxTexels = { u32: new Uint32Array(N) };
       fillBoxAll(cpu, p);
       card.fill(out, c, p);
@@ -296,7 +296,7 @@ describe("the card's boxes are the processor's", () => {
     const c = card.card();
     const out = target(SIZE, SIZE);
     const seen = { wet: 0, piece: 0, shaded: 0, other: 0 };
-    for (const [x, y] of [at(8, 8), at(10, 8), at(9, 20)]) for (const kind of ['torch', 'lantern', 'moment'] as const) {
+    for (const [x, y] of [at(8, 8), at(10, 8), at(9, 20)]) for (const kind of ['torch', 'lamp', 'moment'] as const) {
       const l: Light = { kind, x, y, held: kind !== 'moment' };
       const p = inputs(st, l, 0);
       // the pieces' own shadows hardly reach the water here: one is laid across the middle of the box beside them
@@ -421,7 +421,7 @@ describe("the card's boxes are the processor's", () => {
     fillBoxAll(b.t, p);
     card.fill(target(SIZE, SIZE), b.card, p);
     // another light is filled from the next field over the same ground, then the first field's planes take a third
-    card.fill(target(SIZE, SIZE), card.card(), inputs({ ...land.st }, { kind: 'lantern', x, y }, 0));
+    card.fill(target(SIZE, SIZE), card.card(), inputs({ ...land.st }, { kind: 'torch', x, y }, 0));
     old.mask.fill(1);
     old.nx.fill(127);
     old.ny.fill(-127);
@@ -432,11 +432,11 @@ describe("the card's boxes are the processor's", () => {
     expect(differ(out.px, cpu.u32)).toBe('0 differ');
   });
 
-  /** Two lamps whose boxes overlap and her lantern between them, each filled once in `st`; `play` lays her patch as a walking frame does, her own light filled again from `now` first. */
+  /** Two lamps whose boxes overlap and her torch between them, each filled once in `st`; `play` lays her patch as a walking frame does, her own light filled again from `now` first. */
   const lamps = (st: Standing) => {
     const card = new BoxGl(memory(), SIZE, SHADE, [ux, uy]);
     const [x, y] = at(14, 10);
-    const lights = [{ kind: 'lamp', x, y }, { kind: 'lamp', x: x + 90, y: y + 30 }, { kind: 'lantern', x: x + 40, y: y + 20, held: true }] as Light[];
+    const lights = [{ kind: 'lamp', x, y }, { kind: 'lamp', x: x + 90, y: y + 30 }, { kind: 'torch', x: x + 40, y: y + 20, held: true }] as Light[];
     const boxes = lights.map((l) => ({ l, card: card.card(), at: [Math.round(l.x), Math.round(l.y)] as [number, number], t: { u32: new Uint32Array(N) } as BoxTexels }));
     const fill = (k: number, field: Standing): void => {
       const p = inputs(field, boxes[k]!.l, 0);

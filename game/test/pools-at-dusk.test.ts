@@ -1,8 +1,4 @@
-/**
- * A painted land's night pools are there because it is night, not because her lantern was lit (track #1204): until 22.12 only `lightLantern` made them, so a night spent in town,
- * where no lantern is ever lit, had no light on the ground under its lamps, its windows and its fires.
- */
-import { isNight } from '@game/kernel';
+import { type Tile, heldTorch, isNight, isSafe, isTownTile, stepRuleFor, walkableFor } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
@@ -12,12 +8,13 @@ import type { GameSession } from '../src/session-surface';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
-import { LampSound } from '../src/work-sounds';
+import { Session } from '../src/session';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
 vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+  const BlendModes = { ADD: 1, NORMAL: 0 };
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : k === 'BlendModes' ? BlendModes : any), apply: () => any });
+  return new Proxy({ default: any, BlendModes } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 vi.mock('../src/painted-pool', async (real) => ({
   ...(await real<object>()),
@@ -45,18 +42,18 @@ const day = bundle.params.day_length_ms;
 /** The first tick of a minute of the day (minuteOfDay, turned round; tick 0 is noon). */
 const tickOf = (minute: number): number => (Math.ceil((minute * day) / 1440) + Math.floor(day / 2)) % day;
 
-/** The scene as a fresh page has it in the town: one lamp in view, no lantern lit; `at` runs its light's step at a minute of the day. */
+/** The scene as a fresh page has it in the town: one lamp in view, only the fixed lights; `at` runs its light's step at a minute of the day. */
 function town() {
-  const w = Object.create(WorldScene.prototype) as Record<string, unknown> & { placeLantern(s: unknown): void };
+  const w = Object.create(WorldScene.prototype) as Record<string, unknown> & { placeNightPools(s: unknown): void };
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
-    b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 }, body: { x: 0, y: 0 }, digs: new Map(),
+    b: bundle, falling: false, player: { x: 200, y: 150 }, body: { x: 0, y: 0 }, digs: new Map(),
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), campRises: new Map(), campGlows: new Map(), campLights: new Map(), risingFires: new Set(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
-    poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), lamp: new LampSound(),
+    poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
   });
   const at = (minute: number): void => {
     w['night'] = nightAt(minute);
-    w.placeLantern({ tick: tickOf(minute), pos: [0, 0], state: { player: { camp: [], race: 'core/human' } } });
+    w.placeNightPools({ tick: tickOf(minute), pos: [0, 0], state: { player: { camp: [], race: 'core/human' } } });
   };
   return { w, at };
 }
@@ -103,11 +100,11 @@ test('painted casters test the reach of their drop before making a view', () => 
     dropOf: () => 300, castlessOf,
   }) as PaintedMount;
   const view = { x: -1, y: -1, right: 3000, bottom: 600 } as Phaser.Geom.Rectangle;
-  expect(mount.pieceCasters(view, [{ x: 1, y: 300, kind: 'lantern' }], 4).map((p) => p.spr)).toEqual([near]);
+  expect(mount.pieceCasters(view, [{ x: 1, y: 300, kind: 'torch' }], 4).map((p) => p.spr)).toEqual([near]);
   expect(castlessOf.mock.calls).toHaveLength(1);
 });
 
-test('a fresh page at 22:30 in the town, no lantern ever lit: the pools are there and the lamp lays its light', () => {
+test('a fresh page at 22:30 in town shows the fixed lamp’s pool', () => {
   const { w, at } = town();
   at(1350);
   expect(w['pool']).toBeDefined();
@@ -136,7 +133,7 @@ test('from 16:30 to 17:00 the lamps in reach are made ahead at the strength they
   expect(pool.ahead).toHaveLength(5);
 });
 
-test('every minute of the night, and every minute her lantern can burn, has the pools', () => {
+test('the pool is available at every minute of the night', () => {
   for (let m = 0; m < 1440; m++) if (nightAt(m) > 0 || isNight(bundle, tickOf(m))) expect(poolHour(m), `minute ${m}`).toBe(true);
 });
 
@@ -149,11 +146,78 @@ test('the day after a night gathers no bodies for the pools', () => {
   expect(made[0]!.lights).toEqual([]);
 });
 
-test('her lantern is only her own light: lighting it makes no pools', () => {
+function townExit(session: Session): [Tile, Tile] {
+  const open = walkableFor(bundle, true);
+  const step = stepRuleFor(bundle);
+  for (let y = 0; y < bundle.map.height; y++) {
+    for (let x = 0; x < bundle.map.width; x++) {
+      if (!isTownTile(bundle, [x, y]) || !open(x, y, session.state.player)) continue;
+      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
+        const outside: Tile = [x + dx, y + dy];
+        if (open(...outside, session.state.player) && step(x, y, ...outside) && !isSafe(bundle, session.state, outside, session.tick)) {
+          return [[x, y], outside];
+        }
+      }
+    }
+  }
+  throw new Error('No walkable step out of town');
+}
+
+test.each([
+  ['core/human', undefined],
+  ['core/elf', 0.129],
+  ['core/skeleton', undefined],
+] as const)('%s walks out of town after dark with no hand light and only the race’s own glow', (race, glow) => {
   const { w } = town();
-  Object.assign(w, { session: { state: { player: { race: 'core/human' } }, pos: [0, 0], tick: 0 }, torchHeld: false });
-  (w as unknown as { lightLantern(): void }).lightLantern();
-  expect(made).toHaveLength(0);
+  const session = Session.fresh(bundle, 0);
+  expect(session.act({ t: 'start', race, name: '' }).ok).toBe(true);
+  session.tick = tickOf(0);
+  expect(isNight(bundle, session.tick)).toBe(true);
+  const [inside, outside] = townExit(session);
+  expect(session.act({ t: 'move', at: inside }).ok).toBe(true);
+  session.pos = inside;
+  w.session = session;
+  w.night = nightAt(0);
+  w.placeNightPools(session);
+  expect(made[0]!.lights.map((light) => light.kind)).toEqual(['lamp']);
+
+  session.tick += 2_000;
+  session.report(outside);
+  expect(session.state.player.at).toEqual(outside);
+  session.pos = outside;
+  expect(isSafe(bundle, session.state, session.pos, session.tick)).toBe(false);
+  w.lamps = []; // the town lamp is out of view
+  w.placeNightPools(session);
+  expect(heldTorch(bundle, session.state)).toBeUndefined();
+  expect((w as unknown as WorldScene).torchLit).toBe(false);
+  expect(made[0]!.lights).toEqual([]);
+
+  const halo = {
+    setTint: vi.fn().mockReturnThis(), setBlendMode: vi.fn().mockReturnThis(), setAlpha: vi.fn().mockReturnThis(),
+    setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
+    setVisible: vi.fn().mockReturnThis(),
+  };
+  const haloCut = {
+    setTexture: vi.fn().mockReturnThis(), setFlipX: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(),
+    setPosition: vi.fn().mockReturnThis(), setScale: vi.fn().mockReturnThis(),
+  };
+  const player = { x: 200, y: 150, visible: true, texture: { key: race }, frame: { name: '0' }, scaleX: 1, scaleY: 1 };
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as { stepHalo(): void }, {
+    world: { player, textures: { exists: () => true } }, session, halo, haloCut, seeAmount: 0,
+    lit: { amb: [0.17, 0.19, 0.4], sun: [0, 0, 0], elev: 0 },
+    soleOf: () => [player.x, player.y], figScale: () => 1,
+  });
+  mount.stepHalo();
+  if (glow !== undefined) {
+    expect(halo.setBlendMode).toHaveBeenCalledWith(1);
+    expect(halo.setAlpha).toHaveBeenCalledWith(glow);
+    expect(halo.setVisible).toHaveBeenCalledWith(true);
+  } else if (race === 'core/skeleton') {
+    expect(halo.setBlendMode).toHaveBeenCalledWith(0);
+    expect(halo.setTint).toHaveBeenCalledWith(0);
+  } else {
+    expect(halo.setVisible).toHaveBeenCalledWith(false);
+  }
 });
 
 test('a full fire lights the ground while the camp-fire loop stands in for its own sprite, at the same place and share', () => {

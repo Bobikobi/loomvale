@@ -1,12 +1,12 @@
 /**
  * The GPU body light's parity check (gpu-body-light.ts against the CPU fill, pool-casters.ts bodyTexels): made-up bodies lit both ways, texel by texel. A figure under a held
- * lantern and a lamp, with her shade's keep, without and with the evening's grade; a lamp's post with its own light, a flame's pixels and its lit glass; a painted house with
+ * torch and a lamp, with her shade's keep, without and with the evening's grade; a lamp's post with its own light, a flame's pixels and its lit glass; a painted house with
  * a window's own light and its rim. The lights' boxes and her shadow's patch drawn on the card (box-parity.ts), at bar 0. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
  */
 import { runBoxParity } from './box-parity';
 import { type GradeRow, gradeAt, gradeTopOf } from './grade-shader';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
-import { CASTER_LIGHT, PAINTED_POOL } from './light';
+import { CASTER_LIGHT, PAINTED_POOL, heldLight } from './light';
 import { lightRows } from './painted-stand';
 import { lightRowsOf } from './painted-table';
 import { type CasterLight, type CasterView, type SheetMaps, bodyTexels, casterLut, coloursOf, lightBody, liftTable, rasterCaster, readyLights, hasRim, rimOf } from './pool-casters';
@@ -169,13 +169,14 @@ export function runParity(): ParityCase[] {
     const night = gradeAt(rows, 1350);
     const dawn = gradeAt(rows, 345);
     const morning = gradeAt(rows, 450);
-    // a figure 12 x 16 world px standing at (100, 120), lit by a held lantern at her feet and a lamp to her right
+    // a figure 12 x 16 world px standing at (100, 120), lit by the torch she holds and a lamp to her right
     const fig = sheet(48, 64, 1, {});
     const fv: CasterView = { bx: 94, by: 104, bw: 12, bh: 16, cutX: 0, cutY: 0, cutW: 48, cutH: 64, flipX: false, footY: 120 };
-    const held: CasterLight = { x: 100 * ART, y: 120 * ART, R: 160, held: true };
+    const hand = heldLight('down', 100, 120, ART);
+    const held: CasterLight = { ...hand, x: hand.x * ART, y: hand.y * ART, R: 160 };
     const lamp: CasterLight = { x: 118 * ART, y: 116 * ART, R: 220, held: false, high: 60 };
     const out: ParityCase[] = [];
-    out.push(one(gpu, 'figure, lantern and lamp', fig, fv, [held, lamp], {}));
+    out.push(one(gpu, 'figure, torch and lamp', fig, fv, [held, lamp], {}));
     out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
     out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
     out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));

@@ -401,9 +401,9 @@ export class WorldAir {
   }
 }
 
-/** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
-export function airZones(meadow: AirZone | undefined, grove: AirZone | undefined): AirNow['zones'] {
-  return meadow && grove ? { meadow, grove } : undefined;
+/** Grove, meadow and bank habitat in view, refreshed at the classic emit zones' cadence. */
+export function airZones(meadow: AirZone | undefined, grove: AirZone | undefined, bank?: AirZone): AirNow['zones'] {
+  return meadow && grove ? { meadow, grove, bank } : undefined;
 }
 
 /**

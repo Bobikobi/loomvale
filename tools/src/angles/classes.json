@@ -13,6 +13,9 @@
  },
  "sprites": {
   "core/props/campfire_lit": "flat-round",
+  "core/props/burnt_heap": "flat-ground",
+  "core/props/burnt_patch": "flat-ground",
+  "core/props/burnt_thin": "flat-ground",
   "core/props/campfire_unlit": "flat-round",
   "core/props/hazard_pit": "flat-round",
   "core/props/grass_tall": "upright-organic",

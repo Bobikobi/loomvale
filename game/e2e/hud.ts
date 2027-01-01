@@ -184,20 +184,6 @@ async function readThrough(page: Page, what: string): Promise<void> {
   throw new Error(`${what}: the boxes did not close`);
 }
 
-async function choose(page: Page, label: string): Promise<void> {
-  for (let i = 0; i < 40; i++) {
-    const d = await page.eval<{ options: string[] } | null>('__hud.dialog()');
-    if (d && d.options.some((o) => o.includes(label))) {
-      await page.tap('.dialog-options button', label);
-      return;
-    }
-    if (d && d.options.length > 0) throw new Error(`the box offers ${d.options.join(' | ')}, not "${label}"`);
-    if (d) await page.press('Enter');
-    await sleep(100);
-  }
-  throw new Error(`no box offered "${label}"`);
-}
-
 async function run(page: Page, url: string, phone: boolean): Promise<void> {
   await page.goto(`${url}?debug&rich=none${seedQuery('core/west-bank')}`);
   await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
@@ -226,7 +212,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (await page.eval<boolean>(`${meter}.hidden`)) throw new Error('health hid immediately on recovery');
   await page.waitFor(`${meter}.hidden`, 'health to hide after recovery');
 
-  // the first fire built: one action, the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
+  // the first fire built: the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
   await page.eval(`__game.session.state.player.bag['core/log'] = 2`);
   // the fire spot is the tile two off the camp's corner; she stands beside it and faces it, as the opening's walk does
   const spot = await page.eval<{ at: [number, number]; face: string } | null>(
@@ -234,14 +220,18 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   );
   if (!spot) throw new Error('no tile beside the fire spot');
   await page.eval(`__hud.moveTo(${spot.at[0]}, ${spot.at[1]}, ${JSON.stringify(spot.face)})`);
-  await page.waitFor(`__hud.prompt().includes('Build: ')`, 'the Build button by the camp', 5000);
-  await page.waitFor('__hud.toasts() === 0', 'the toasts of the opening to leave', 20_000);
+  for (const [label, logs] of [['Put here', 1], ['Put a log', 2]] as const) {
+    await page.waitFor(`__hud.prompt().includes('${label}')`, `the ${label} button by the camp`, 5000);
+    await page.press('Enter');
+    await page.waitFor(`__game.session.state.player.pile?.logs.length === ${logs}`, `log ${logs} in the ring`, 5000);
+  }
+  await page.waitFor(`__hud.prompt().includes('Light the fire')`, 'the lighting button by the ring', 5000);
+  await page.waitFor('__hud.toasts() === 0', 'the laying toasts to leave', 20_000);
   await page.eval('__hud.reset()');
   await page.press('Enter');
   // the build's 3 s are game time: a wait that runs out says how far the game's clock moved against the wall's
   const clock = `({ tick: __game.session.tick, wall: performance.now(), frames: __game.world.game.loop.frame })`;
   const before = await page.eval<Clock>(clock);
-  await choose(page, 'Build it');
   await page
     .waitFor(`!!__hud.dialog()`, 'the story of the first fire', 15_000)
     .catch(async (error: unknown) => {

@@ -78,7 +78,7 @@ export class BootScene extends Phaser.Scene {
     for (const key of (early?.keys() ?? []).filter((k) => !k.includes('@'))) {
       steps.push(async () => {
         const img = await early!.get(key)!;
-        if (!this.textures.exists(key)) this.textures.addImage(key, img);
+        if (img instanceof HTMLImageElement && !this.textures.exists(key)) this.textures.addImage(key, img);
       });
     }
     const next = (i: number): void => {

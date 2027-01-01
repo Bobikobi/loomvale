@@ -90,6 +90,8 @@ export interface StreamPort<Blob = unknown, Bitmap = unknown> {
   upload(key: string, bitmap: Bitmap, layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands';
   /** the next band of a texture `upload` began by bands: true once its last band is in and the scene shows it */
   band?(key: string): boolean;
+  /** A decoded picture evicted before it could be uploaded. */
+  discard?(bitmap: Bitmap): void;
   /** the texture (or a bitmap not uploaded yet) is let go, and what the scene built on it */
   drop(key: string, layer: StreamLayerMeta, unit: StreamUnitMeta, wasResident: boolean): void;
   /** the unit's first layers are all resident */
@@ -365,14 +367,16 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
     const { unit, layer } = this.layerOf.get(next.key)!;
     rec.state = 'decoding';
     this.decodingNow++;
-    const gen = rec.gen;
     const blob = rec.blob as Blob;
     rec.blob = undefined;
     this.port.decode(blob, layer, unit).then(
       (bitmap) => {
         this.decodingNow--;
         const r = this.keys.get(next.key);
-        if (!r || r.gen !== gen || r.state !== 'decoding') return;
+        if (r !== rec) {
+          this.port.discard?.(bitmap);
+          return;
+        }
         r.state = 'decoded';
         this.failures.delete(next.key);
         r.bitmap = bitmap;
@@ -380,7 +384,8 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
       (e: unknown) => {
         this.decodingNow--;
         const r = this.keys.get(next.key);
-        if (r && r.gen === gen) this.keys.delete(next.key);
+        if (r !== rec) return;
+        this.keys.delete(next.key);
         this.fail(next.key, e);
       },
     );
@@ -441,6 +446,7 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
       // a texture still laid by bands is made: the mount lets it go as a resident one
       const was = r.state === 'resident' || r.state === 'uploading';
       if (was) this.bytes -= layerBytes(l);
+      if (r.bitmap !== undefined) this.port.discard?.(r.bitmap);
       // the generation moves on, so a fetch or decode still in flight lands nowhere
       this.keys.set(key, { state: 'absent', gen: r.gen + 1 });
       this.port.drop(key, l, u, was);

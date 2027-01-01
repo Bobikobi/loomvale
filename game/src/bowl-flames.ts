@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { prepareFlameSheet } from './flame-sheets';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from './effects';
 import { FIRE_ANSWER_LOOK, hissOf } from './fire-answer';
 import { toward } from './rain-core';
@@ -80,6 +81,7 @@ function bakeWet(flame: Phaser.GameObjects.Sprite): boolean {
     }
   }
   sheet.refresh();
+  prepareFlameSheet(sheet);
   sheet.setFilter(1); // Phaser.Textures.FilterMode.NEAREST: this file takes Phaser's types only
   return true;
 }
@@ -100,6 +102,7 @@ export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.Game
   const at = BOWL_FLAMES[post.texture.key];
   const flame = at && make();
   if (!at || !flame) return undefined;
+  prepareFlameSheet(flame.texture);
   const whole = post.texture.get('__BASE');
   addWindow(post.texture, BARE, whole, at.rim, whole.cutHeight - at.rim);
   for (let n = 0; n < EFFECTS.campfire.frames; n++) addWindow(flame.texture, flameFrame(n), flame.texture.get(n), 0, CAMPFIRE_SPLIT.row);
