@@ -70,7 +70,7 @@ function renderRig() {
     textures: {
       exists: () => false,
       createCanvas: (key: string) => ({
-        setFilter() {}, refresh() {},
+        setFilter() {}, has: () => true, refresh() {},
         getContext: () => ({
           createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
           putImageData: (data: ImageData) => canvas.set(key, new Uint32Array(data.data.buffer).slice()),
