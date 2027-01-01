@@ -28,8 +28,8 @@ it('seats the first 0.15 s in the live moving flame and primes a burning save at
   expect(seen).toBeGreaterThan(20);
 });
 
-it('keeps older smoke on its course while a sustained gust turns low smoke', () => {
-  const turning = newFireSmoke(seeded(19)), steady = newFireSmoke(seeded(19));
+it.each([19, 3, 7])('keeps older smoke on its course while a sustained gust turns low smoke (seed %i)', seed => {
+  const turning = newFireSmoke(seeded(seed)), steady = newFireSmoke(seeded(seed));
   turning.lean = steady.lean = 1.65;
   for (let i = 0; i <= 42; i++) {
     if (i === 1) turning.lean = -1.65;

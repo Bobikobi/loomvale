@@ -188,11 +188,13 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
     // Neighbours leave the same root, then spread at different speeds and heights.
     const loose = smooth(flight / 0.87);
+    // As the wind opens the plume, shift the spread downstream of the hearth.
+    const windSpread = windy * loose * (0.42 + 1.32 * carry * sideways);
     const wander = loose * (29 * sideways * (1 - rising) + 0.16 * rise * Math.sin(angle + 2.2 * (1 - rising)));
     const seated = 1 - (1 - smooth((age - 0.08) / 0.18)) * (1 - smooth(s.coolAge / 180));
     const p = s.puffs[s.puffCount++]!;
     p.id = id;
-    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * carry * (1 + (0.31 + 1.32 * windy * loose) * sideways)
+    p.x = mix(s.rootX, sample(s, birth, X), seated) + carriedWind * (carry * (1 + 0.31 * sideways) + windSpread)
       + wander + sideways * seated;
     p.y = mix(s.rootY, sample(s, birth, Y), seated) - rise * (1 + loft * (0.29 + 0.54 * windy) * loose * seated);
     p.rx = rx;
