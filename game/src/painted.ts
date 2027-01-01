@@ -121,6 +121,7 @@ import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { canSendAway, sendAway } from './halo-away';
 import { piecePixels, type PiecePixels } from './piece-pixels';
+import { sharedTable } from './sheet-colours';
 import { bodyInReach, type CasterView, type ReachLight, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
@@ -4511,7 +4512,7 @@ export class PaintedMount {
       return undefined;
     }
     const { colour, normal, alpha, colours } = pixels;
-    const maps: SheetMaps = { normal, nw: w, nh: h, alpha, aw: w, ah: h, colours, full: true };
+    const maps: SheetMaps = { normal, nw: w, nh: h, alpha, aw: w, ah: h, colours: sharedTable(colours), full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, w, h, colour);
     if (glass) maps.glass = glass;
