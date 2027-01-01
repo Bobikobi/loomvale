@@ -244,7 +244,7 @@ export class RoomAir {
       if (!sheet.has(`cover${i}`)) sheet.add(`cover${i}`, 0, d.room[0] + x, d.room[1] + y, w, h);
       this.covers.push(scene.add.image(...this.unit([x, y]), sheetKey, `cover${i}`).setOrigin(0).setScale(1 / d.px).setDepth(COVER_DEPTH).setVisible(false));
     });
-    this.nightPictures = [...this.haze, ...this.specks.map((s) => s.image), ...this.covers];
+    this.nightPictures = [...this.haze, ...this.specks.map((s) => s.image)];
   }
 
   private unit([x, y]: Spot): [number, number] {
@@ -273,6 +273,18 @@ export class RoomAir {
     return sideShare((faces ? FACED : 1) * side * night * Math.min(1, 1.6 * most), BODY_WIDE * tall, frame);
   }
 
+  private sun = false;
+
+  daylight(sun: boolean): void {
+    if (sun === this.sun) return;
+    this.sun = sun;
+    this.coverFurniture(sun || this.night > 0);
+  }
+
+  private coverFurniture(visible: boolean): void {
+    for (const p of this.covers) if (p.visible !== visible) p.setVisible(visible);
+  }
+
   /** One frame. `night`: how far the night is laid while the flames are lit, 0 by day. Without motion everything hangs where it is. */
   step(time: number, night: number, motion: boolean, fire: boolean): void {
     const now = motion ? time : 0;
@@ -282,7 +294,10 @@ export class RoomAir {
     if (steamChanged) for (const puff of this.steam) puff.setVisible(steaming);
     if (night !== this.night) {
       const lit = night > 0;
-      if (lit !== this.night > 0) for (const p of this.nightPictures) p.setVisible(lit);
+      if (lit !== this.night > 0) {
+        for (const p of this.nightPictures) p.setVisible(lit);
+        this.coverFurniture(lit || this.sun);
+      }
       for (const t of this.things) t.it.floor.setAlpha(night * t.most);
       this.night = night;
     } else if (!steamChanged && (tick === this.tick || (night <= 0 && !steaming))) return;

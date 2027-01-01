@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, digMs, gatherMs, mulDiv, newState, payFor, step } from '@game/kernel';
+import { type Bundle, type State, campTile, digMs, gatherMs, mulDiv, newState, payFor, step } from '@game/kernel';
 import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, toolPace, wornAt } from '../src/text';
 import { loadBundle, loadCoreBundle } from '../../tools/test/helpers/world';
 
@@ -55,6 +55,23 @@ describe('tool benefits', () => {
 describe('the opening recut B', () => {
   // core alone: the opening is core's, and a creator's quest is a road of its own
   const bundle = loadCoreBundle();
+  test('First Fire counts the logs on its ring and asks for a light once both are there', () => {
+    const s = newState(bundle, 1);
+    const quest = 'core/first-fire';
+    const log = 'core/log';
+    const ring = campTile(bundle, 'fire')!;
+    const line = () => questSteps(bundle, s, quest)[0];
+    s.player.quests[quest] = 'active';
+    s.player.bag[log] = 1;
+    s.player.pile = { at: [ring[0] - 1, ring[1]], logs: [log] };
+    expect(line()?.text).toMatch(/^Log 1\/2/);
+    s.player.pile.at = ring;
+    expect(line()?.text).toMatch(/^Log 2\/2/);
+    delete s.player.bag[log];
+    s.player.pile.logs.push(log);
+    expect(line()).toEqual({ text: 'Light the fire', done: false });
+  });
+
   /** A fresh state past the town: the bridge, the fire and the walk to town are done. */
   const inTown = () => {
     const s = newState(bundle, 1);

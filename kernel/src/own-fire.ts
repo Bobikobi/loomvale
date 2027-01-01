@@ -5,7 +5,7 @@
 import type { Bundle } from './bundle';
 import { fireArea, isTownTile, watchedAt } from './danger';
 import { fireStandsOn } from './fires';
-import { groundKey, type LogPile, type PublicState } from './state';
+import { OWN_FIRE, fireBurns, groundKey, type LogPile, type PublicState } from './state';
 import { type Tile, walkableFor } from './step';
 import { lyingAt } from './stones';
 import { campTile, inRect } from './world';
@@ -70,8 +70,7 @@ export function noPileAt(bundle: Bundle, state: PublicState, tile: Tile, at: rea
   if (why) return why;
   // a heavy stone set down is kept apart from the things on the ground
   if (p.ground?.[groundKey(tile)] || lyingAt(bundle, state, tile).count > 0) return 'taken';
-  // a fire of theirs that is out is fed again (`feed`), not laid over
-  return p.own && p.own.at[0] === tile[0] && p.own.at[1] === tile[1] ? 'taken' : undefined;
+  return p.own && p.own.at[0] === tile[0] && p.own.at[1] === tile[1] && fireBurns(state, OWN_FIRE, state.tick) ? 'taken' : undefined;
 }
 
 /** How many more logs of this item the pile takes before it can be lit; 0 for a thing no fire is started with. */

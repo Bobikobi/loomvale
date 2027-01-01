@@ -38,7 +38,8 @@
  * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
  * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { isBurntPlaces } from './patch';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -214,11 +215,12 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting;
  * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none;
  * kernel 0.70.0: the broken arch opens by the player's own work, where it opened by itself;
- * kernel 0.72.0: a tool of grade 2 or 3 works faster, so its work ends and its spot is back earlier). A state saved before one of them, brought to a kernel that has
+ * kernel 0.72.0: a tool of grade 2 or 3 works faster, so its work ends and its spot is back earlier;
+ * kernel 0.75.0: a spent or replaced own fire leaves a tile and tick in the save). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -268,6 +270,7 @@ function checkpointOf(action: Record<string, unknown>, seed: Seed, tick: number,
   }
   if (held.tick !== tick) return 'the adapt row holds a state of another tick than its own';
   if (held.player.name !== '') return 'the adapt row holds a name, which only the log\'s own first action may carry';
+  if (!isBurntPlaces(held.player.burnt, tick)) return 'the adapt row holds invalid burnt places';
   return { ...(held as unknown as State), seed, player: { ...(held.player as unknown as State['player']), name: nameFromLog(before) } };
 }
 

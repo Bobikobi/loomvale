@@ -1,9 +1,12 @@
 /** What A offers of all that lies near her: a thing on any tile within a step comes before the card of who made the place (22.12: a trowel lay unoffered behind "Look at the Quiet glade"). */
-import type { PublicState } from '@game/kernel';
+import { campTile, hazardsOf, makeWalkable, newState, predatorAt, windowOpen, type PublicState, type Tile } from '@game/kernel';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
+import { FightOn } from '../src/fight-on';
 import { World3D } from '../src/play3d/world3d';
-import { WorldScene } from '../src/scenes/world';
+import { WorldScene, type Target } from '../src/scenes/world';
+import type { GameSession } from '../src/session-surface';
 import { forgetLocks, nodeLock } from '../src/text';
 
 vi.mock('phaser', () => {
@@ -18,9 +21,9 @@ const glade = b.map.slots.find((slot) => slot.id === 'core/west-glade')!;
 function offered(find?: [number, number]): string | undefined {
   const pos: [number, number] = [glade.x + 1, glade.y + 2];
   const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): { label: string } | undefined }, {
-    b, targetAt: (_s: object, x: number, y: number) => (find && x === pos[0] + find[0] && y === pos[1] + find[1] ? { label: 'Pick up', run() {}, tile: [x, y] } : undefined), kindleTarget: () => undefined,
+    b, targetAt: (_s: object, x: number, y: number) => (find && x === pos[0] + find[0] && y === pos[1] + find[1] ? { label: 'Pick up', run() {}, tile: [x, y] } : undefined),
   });
-  return world.target({ pos, facing: 'up', tick: 0, state: { player: { bag: {}, quests: {}, restored: [], visited: [] }, nodes: {} } })?.label;
+  return world.target({ pos, facing: 'up', tick: 0, state: { player: { bag: {}, worn: {}, quests: {}, restored: [], visited: [] }, nodes: {} } })?.label;
 }
 
 test.each([[[0, -1]], [[0, 0]], [[0, 1]], [[-1, 0]], [[1, 0]]] as [[number, number]][])('a thing at %j from her is offered, not the card', (find) => {
@@ -31,6 +34,159 @@ test('with nothing near, the card of the place is offered', () => {
   expect(offered()).toBe(`Look at the ${glade.label}`);
 });
 
+describe('the fire buttons', () => {
+  const log = 'core/log';
+  const ring = campTile(b, 'fire')!;
+  const sides: [Tile, GameSession['facing']][] = [
+    [[ring[0] - 1, ring[1]], 'right'], [[ring[0] + 1, ring[1]], 'left'],
+    [[ring[0], ring[1] - 1], 'down'], [[ring[0], ring[1] + 1], 'up'],
+  ];
+  const camp = { restored: [], camp: [] };
+  const walk = makeWalkable(b);
+  const stand = sides.find(([at]) => walk(at[0], at[1], camp))!;
+
+  function offer(logs: number, { atRing = false, pickup = false, faceAway = false } = {}): Target | undefined {
+    const state = newState(b, 1);
+    const [pos, faced] = atRing ? stand : ([[7, 6], 'right'] satisfies typeof stand);
+    const tile: Tile = atRing ? ring : [8, 6];
+    state.player.bag = { [log]: 2 - logs };
+    if (logs > 0) state.player.pile = { at: tile, logs: Array<string>(logs).fill(log) };
+    const green = '.'.repeat(b.map.width);
+    const bundle = atRing ? b : { ...b, instances: {}, npcs: {}, map: { ...b.map, ground: b.map.ground.map(() => green), levels: undefined, props: [], slots: [] } };
+    const empty = new Map();
+    const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): Target | undefined }, {
+      b: bundle, stoneTarget: () => undefined, doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty,
+      notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [], creditAt: () => undefined,
+      packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined },
+    });
+    const facing = faceAway ? (faced === 'up' || faced === 'down' ? 'left' : 'up') : faced;
+    return world.target({ pos, facing, tick: 0, state });
+  }
+
+  test('a nearby pickup comes before a new fire on free ground', () => {
+    expect(offer(0)?.label).toBe('Put here');
+    expect(offer(0, { pickup: true })?.label).toBe(`Pick up ${b.items[log]!.name}`);
+  });
+
+  test('the faced pile comes before a nearby pickup, and looking away returns the pickup', () => {
+    expect(offer(1, { pickup: true })?.label).toBe('Put a log');
+    expect(offer(2, { pickup: true })?.label).toBe('Light the fire');
+    expect(offer(2, { pickup: true, faceAway: true })?.label).toBe(`Pick up ${b.items[log]!.name}`);
+  });
+
+  test('the faced camp ring offers both logs and then the light', () => {
+    expect(offer(0, { atRing: true, pickup: true })?.label).toBe('Put here');
+    expect(offer(1, { atRing: true })?.label).toBe('Put a log');
+    expect(offer(2, { atRing: true })?.label).toBe('Light the fire');
+  });
+
+  function placement(pos: Tile, facing: GameSession['facing']) {
+    const state = newState(b, 1);
+    state.player.at = pos;
+    state.player.bag[log] = 1;
+    const session = { pos, facing, state, check: () => undefined };
+    const fireLogs = { showPrint: vi.fn(), clearPrint: vi.fn() };
+    const world = Object.assign(Object.create(WorldScene.prototype) as WorldScene, {
+      b, session, fireLogs, canControl: () => true, stoneTarget: () => undefined,
+      targetAt: () => undefined, creditAt: () => undefined, doors: new Map(), drawRings: () => undefined,
+    } as object);
+    const scene = world as unknown as { target(s: typeof session): Target | undefined; updatePrompt(s: typeof session): void };
+    world.startLayingFire(log);
+    return { world, scene, session, fireLogs };
+  }
+
+  test('the prompt and A give the strike priority while holding a log', () => {
+    const wolf = hazardsOf(b).find((h) => h.id === 'core/ruins-wolf')!;
+    let tick = 0;
+    while (!windowOpen(b, wolf, tick)) tick += 60_000;
+    const at = predatorAt(b, wolf, tick);
+    const { world, scene, session, fireLogs } = placement([at[0], at[1] + 1], 'up');
+    session.state.player.race = 'core/human';
+    session.state.player.chase = { hazard: wolf.id, since: tick, bites: 0 };
+    const fight = new FightOn(b);
+    fight.frame(session.state, tick);
+    const strike = vi.spyOn(fight, 'strike');
+    Object.assign(world, { fightOn: fight });
+    const setPrompt = vi.fn();
+    const fireAction = vi.fn();
+    const ui = app.ui;
+    app.ui = { setPrompt, fireAction } as unknown as typeof app.ui;
+    try {
+      scene.updatePrompt(session);
+      expect(setPrompt).toHaveBeenLastCalledWith('Strike');
+      expect(strike).not.toHaveBeenCalled();
+      world.interact();
+      expect(strike).toHaveReturnedWith(true);
+      expect(fireAction).not.toHaveBeenCalled();
+      expect(fireLogs.showPrint).not.toHaveBeenCalled();
+      session.facing = 'down';
+      scene.updatePrompt(session);
+      expect(setPrompt.mock.lastCall?.[0]).toMatch(/^Put here/);
+    } finally {
+      app.ui = ui;
+      fight.dispose();
+    }
+  });
+
+  test('arming a log at the ring does not let an account spend it after turning away', () => {
+    const { scene, session } = placement(stand[0], stand[1]);
+    session.state.player.quests['core/first-fire'] = 'active';
+    expect(scene.target(session)?.label).toBe('Put here');
+    session.facing = stand[1] === 'up' || stand[1] === 'down' ? 'right' : 'down';
+    const fireAction = vi.fn();
+    const toast = vi.fn();
+    const ui = app.ui;
+    app.ui = { fireAction, toast } as unknown as typeof app.ui;
+    try {
+      scene.target(session)?.run();
+      expect(toast).toHaveBeenCalled();
+      expect(fireAction).not.toHaveBeenCalled();
+    } finally {
+      app.ui = ui;
+    }
+  });
+
+  test('walking into a room clears the print and ends placement', () => {
+    const { world, scene, session, fireLogs } = placement(stand[0], stand[1]);
+    expect(scene.target(session)?.label).toBe('Put here');
+    const npc = 'test/room';
+    const room = { interact: vi.fn() };
+    Object.assign(world, {
+      rings: { hide: vi.fn() }, playerFrame: () => ({ key: 'test/frame' }), textures: { exists: () => true },
+      cameras: { main: { fadeOut: vi.fn(), once: (_event: string, done: () => void) => done(), setVisible: vi.fn() } },
+      labels: { style: {} }, scene: { launch: vi.fn(), get: () => room },
+    });
+    const ui = app.ui;
+    app.ui = { setPrompt: vi.fn() } as unknown as typeof app.ui;
+    try {
+      (world as unknown as { enter(npc: string): void }).enter(npc);
+      expect(world.room).toBe(room);
+      expect(fireLogs.clearPrint).toHaveBeenCalledOnce();
+      expect(world.cancelLayingFire()).toBe(false);
+    } finally {
+      app.ui = ui;
+    }
+  });
+
+  test('the print uses the ring and its painted offset when the placement snaps to the pile', () => {
+    const { world, scene, session, fireLogs } = placement([ring[0] - 1, ring[1]], 'down');
+    session.state.player.pile = { at: ring, logs: [log] };
+    const foot = [12, 8];
+    Object.assign(world, { fireRingFoot: (tile: Tile) => tile[0] === ring[0] && tile[1] === ring[1] ? foot : undefined });
+    expect(scene.target(session)?.tile).toEqual(ring);
+    expect(fireLogs.showPrint).toHaveBeenCalledWith(1, ring, false, foot);
+  });
+
+  test('an account loses placement mode and its print when the selected log leaves the bag', () => {
+    const { world, scene, session, fireLogs } = placement(stand[0], stand[1]);
+    expect(scene.target(session)?.label).toBe('Put here');
+    session.state = { ...session.state, player: { ...session.state.player, bag: {} } };
+    expect(scene.target(session)).toBeUndefined();
+    expect(fireLogs.clearPrint).toHaveBeenCalledOnce();
+    expect(world.cancelLayingFire()).toBe(false);
+  });
+});
+
 describe.each([['the pixel door', WorldScene], ['the 3D door', World3D]] as const)('a node above her level, in %s', (_name, door) => {
   const MUSHROOM = Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && i.source === 'core/forest-mushrooms')![0];
   const BERRY = Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && i.source === 'core/berry-bushes')![0];
@@ -39,15 +195,14 @@ describe.each([['the pixel door', WorldScene], ['the 3D door', World3D]] as cons
   const enough = b.professions[school]!.xp_levels[0]! * 1000;
   beforeEach(forgetLocks);
 
-  /** What is offered at 10,10, facing up, with these nodes round her; a fire is always there to be built. */
+  /** What is offered at 10,10, facing up, with these nodes round her. */
   function offers(near: [string, [number, number]][], xp = 0): string | undefined {
     const pos: [number, number] = [10, 10];
     const world = Object.assign(Object.create(door.prototype) as { target(s: object): { label: string } | undefined }, {
       b, stoneTarget() {}, ready: () => true, doors: new Map(), npcAt: new Map(), tops: new Map(), signs: new Map(), notes: new Map(), searches: new Map(), fireAt: new Map(), litBy: new Map(),
       empty: [], named: [], creditAt: () => undefined, nodeAt: new Map(near.map(([id, [x, y]]) => [`${pos[0] + x},${pos[1] + y}`, id])),
-      kindleTarget: () => ({ label: 'Build a fire', run() {}, tile: pos }),
     });
-    const player = { bag: {}, quests: {}, camp: [], restored: Object.keys(b.restores), visited: [], xp: { [school]: xp }, own: null };
+    const player = { bag: {}, worn: {}, quests: {}, camp: [], restored: Object.keys(b.restores), visited: [], xp: { [school]: xp }, own: null };
     return world.target({ pos, facing: 'up', tick: 0, state: { player, nodes: {}, wild: {} } })?.label;
   }
 
