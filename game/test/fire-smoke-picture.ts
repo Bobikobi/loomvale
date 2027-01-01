@@ -73,31 +73,42 @@ export function paintSmoke(picture: ReturnType<typeof smokePicture>, smoke: Fire
         const t = second ? e + f : f, u = second ? 1 - 2 * e : -1 + 2 * e;
         const age = mix(a.age, b.age, t), q = age / SMOKE_AGE;
         const shear = mix(a.ny, b.ny, t), ink = mix(a.ink, b.ink, t), feed = mix(a.feed, b.feed, t);
-        const v = mix(a.distance, b.distance, t) / 26 - 0.52 * time / 3.15;
+        const along = mix(a.distance, b.distance, t) / length;
+        const root = 1 - smooth(0.06, mix(0.38, 0.54, rain), age);
+        const birth = (time - age) / SMOKE_LOOP;
+        const turn = 2 * Math.PI * birth;
+        const beat = 111 * turn + 2 * Math.PI * 0.13 * Math.sin(49 * turn);
+        const roll = Math.sin(beat);
+        const leftRoll = Math.sin(beat + 1.6 + 1.06 * age);
+        const rightRoll = Math.sin(93 * turn - 0.96 * age + 0.6 * roll);
+        const v = -39 * birth + 0.11 * age;
         const shiftX = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2) - 0.5;
         const shiftY = sample(warp, WARP_SIZE, WARP_SIZE, 0.5 + u * 0.29, v, 2, 1) - 0.5;
         const grain = sample(sheet, SHEET_WIDTH, SHEET_HEIGHT, 0.5 + 0.47 * u, v + 0.07 * shiftY) - 0.5;
-        const side = 1 - Math.abs(u);
-        const edge = smooth(0, 0.47, side + 0.06 * shiftX + 0.10 * grain) * smooth(0, 0.16, side);
-        const root = 1 - smooth(0.06, mix(0.38, 0.54, rain), age);
-        const along = mix(a.distance, b.distance, t) / length;
-        const open = smooth(0.53, 0.86, along);
-        const phase = 6.2831853 * (0.56 * age - time / 3.15);
-        const roll = Math.sin(phase + 0.4 * shear);
-        const swell = Math.sin(phase + 1.5 + 0.55 * roll);
-        const billow = 1 + (1 - root) * (0.18 * roll + 0.045 * swell);
-        const left = mix(-0.20 + 0.10 * swell, -0.44 + 0.09 * swell, open) * (1 - root);
-        const right = mix(0.22 + 0.07 * roll, 0.43 + 0.10 * roll, open);
-        const leftEnd = 1 - smooth(0.59, 0.83 + 0.035 * swell, along);
-        const rightEnd = 1 - smooth(0.64, 0.94 + 0.02 * roll, along);
-        const veil = (1 - 0.58 * smooth(0.53, 0.99, q)) * (1 - smooth(0.64, 0.96, along));
-        const broad = lobe(u - left, billow * mix(0.84, 0.48, open)) * (0.93 + 0.29 * roll) * leftEnd;
-        const wisp = lobe(u - right, billow * mix(0.80, 0.47, open)) * (0.78 - 0.25 * roll) * rightEnd;
-        const join = (0.45 + 2.40 * rain) * root + 0.27 * (1 - root) * (1 - open);
-        const density = ink * edge * veil * (broad + wisp * (1 - 0.62 * root)
-          + join * lobe(u, 0.77 * billow));
-        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain) * -Math.expm1(-density) * mix(a.cover, b.cover, t);
-        const grey = 168 - 17 * dark + 8 * roll - 12 * feed + 78 * smoke.pigment;
+        const x = u + (0.08 * shiftX + 0.07 * grain) * (1 - root);
+        const curl = (1 - root) * smooth(0.10, 0.26, along);
+        const center = curl * 0.028 * (rightRoll - leftRoll);
+        const cross = x - center;
+        const lee = clamp(0.5 + 0.7 * Math.sign(cross) * shear);
+        const rim = 0.77 + 0.105 * curl * (cross < 0 ? leftRoll : rightRoll);
+        let body = (1 - smooth(mix(0.23, 0.08, lee), rim, Math.abs(cross))) * (1.32 + 0.18 * curl * roll);
+        const wake = smooth(0.39, 0.78, Math.abs(shear)) * smooth(0.16, 0.34, along)
+          * (1 - smooth(0.54, 0.75, along)) * smooth(-0.15, 0.82, Math.sin(beat - 1.2 + age));
+        body += 0.25 * wake * lobe(x - Math.sign(shear) * (0.69 + 0.09 * rightRoll), 0.36);
+        body = mix(body, (1.39 + 2.40 * rain) * lobe(x, 0.84), root);
+        const open = smooth(0.59, 0.73, along);
+        const gust = smooth(0.39, 0.78, Math.abs(shear));
+        const gap = 0.715 + 0.021 * gust + 0.017 * Math.sin(42 * turn + 0.8 * x);
+        const thinning = mix(0.10 + 0.39 * rain, 1, smooth(0.004, 0.132, Math.abs(along - gap)));
+        const left = lobe(x + 0.28 + 0.08 * leftRoll, 0.58)
+          * (0.47 + 0.19 * leftRoll) * (1 - smooth(0.77, 0.89, along));
+        const right = lobe(x - 0.32 - 0.08 * rightRoll, 0.58)
+          * (0.53 + 0.25 * gust + 0.20 * rightRoll) * (1 - smooth(0.795, 0.90, along));
+        const density = ink * mix(body, left + right, open) * smooth(0.0, 0.15, 1 - Math.abs(u));
+        const pulse = mix(1, 0.83 + 0.17 * roll, curl * (1 - open));
+        const opacity = mix(0.291 + 0.009 * feed, 0.18, rain) * -Math.expm1(-density)
+          * pulse * thinning * mix(a.cover, b.cover, t);
+        const grey = 168 - 17 * dark + 3.5 * roll - 12 * feed + 78 * smoke.pigment;
         const foot = 1 - smooth(0.04, 0.31, age);
         const red = clamp(grey + 14 * foot * smoke.glow - 5 * (1 - foot), 255);
         const green = clamp(grey + 5 * foot * smoke.glow - 2 * (1 - foot), 255);
@@ -251,6 +262,37 @@ export function plumePicture(scene: SmokeScene, hz: number, cap: number) {
     downwind: median(reaches), gaps: median(gaps), topRoot: median(widths), folds: median(folds),
     peakAlpha: Math.max(...rows.map(r => r.densest)),
     count, vertices, area, jump, frames: rows.length };
+}
+
+/** Read smoke along the strip at the captured scale, in fractions of its drawn length. */
+export function plumeSections(picture: ReturnType<typeof smokePicture>, smoke: FireSmoke) {
+  const { x, y, worldX, worldY, zoom, width, height, alpha } = picture;
+  const crown = smoke.nodes[smoke.nodeCount - 1]!;
+  let segment = 0;
+  return Array.from({ length: 101 }, (_, i) => {
+    const distance = crown.distance * i / 100;
+    while (segment < smoke.nodeCount - 2 && smoke.nodes[segment + 1]!.distance < distance) segment++;
+    const a = smoke.nodes[segment]!, b = smoke.nodes[segment + 1]!;
+    const t = (distance - a.distance) / (b.distance - a.distance);
+    const cx = mix(a.x, b.x, t), cy = mix(a.y, b.y, t);
+    const nx = mix(a.nx, b.nx, t), ny = mix(a.ny, b.ny, t);
+    const radius = mix(a.width, b.width, t);
+    const row = Array.from({ length: 41 }, (_, j) => {
+      const u = (j / 20 - 1) * radius;
+      const sx = x + zoom * (cx + u * nx - worldX) - 0.5;
+      const sy = y + zoom * (cy + u * ny - worldY) - 0.5;
+      const col = Math.floor(sx), line = Math.floor(sy);
+      if (col < 0 || line < 0 || col >= width - 1 || line >= height - 1) return 0;
+      const at = line * width + col;
+      return mix(mix(alpha[at]!, alpha[at + 1]!, sx - col),
+        mix(alpha[at + width]!, alpha[at + width + 1]!, sx - col), sy - line);
+    });
+    const peak = Math.max(...row);
+    const left = row.findIndex(value => value > 0.25 * peak);
+    const right = row.findLastIndex(value => value > 0.25 * peak);
+    return { distance, cx, cy, nx, ny, peak, center: row[20]!,
+      left: (left / 20 - 1) * radius, right: (right / 20 - 1) * radius };
+  });
 }
 
 /** Largest two-pixel loss of alpha along the final quarter of the centre line, including beyond the mesh. */

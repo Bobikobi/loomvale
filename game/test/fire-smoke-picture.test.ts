@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { SMOKE_FULL, SMOKE_LITE } from '../src/fire-smoke';
-import { centerCut, FIRE_WIDTH, paintSmoke, plumePicture, readPicture, smokePicture } from './fire-smoke-picture';
+import { centerCut, FIRE_WIDTH, median, paintSmoke, plumePicture, plumeSections, readPicture, smokePicture } from './fire-smoke-picture';
 import { recordedSmoke, RECORDED_FRAMES, SMOKE_ZOOM, type SmokeScene } from './fire-smoke-recording';
 
 const pictures = new Map<string, ReturnType<typeof plumePicture>>();
@@ -16,6 +16,78 @@ function picture(scene: SmokeScene, hz: number, cap = SMOKE_FULL) {
 const rates = [60, 120];
 const modes = [SMOKE_FULL, SMOKE_LITE];
 const fixtures = modes.flatMap(cap => rates.map(hz => [cap, hz] as const));
+
+it.each(['calm', 'wind'] as const)('carries puffs, separate edges and open patches in the %s recording', scene => {
+  const view = smokePicture({ width: 1240, height: 960, x: 280, y: 900, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
+  const replay = recordedSmoke(scene, SMOKE_FULL);
+  const contrast: number[] = [], spacingByFrame: number[] = [], curls: number[] = [], skew: number[] = [], patches: number[] = [];
+  for (let frame = 0; frame < RECORDED_FRAMES; frame++) {
+    const smoke = replay.step(frame);
+    if (frame < 150 || frame % 29) continue;
+    paintSmoke(view, smoke);
+    const sections = plumeSections(view, smoke);
+    const center = sections.slice(1, -1).map((s, i) =>
+      (sections[i]!.center + 2 * s.center + sections[i + 2]!.center) * 0.25);
+    let strongest = 0, strongestSpacing = 0, leftCurl = 0, rightCurl = 0, mostSkew = 0, open = 0;
+    // Compare successive extrema one visible width or so apart.
+    const turns = center.map((_, i) => i).slice(19, 65).filter(i =>
+      (center[i]! - center[i - 1]!) * (center[i + 1]! - center[i]!) < 0);
+    for (let i = 1; i < turns.length; i++) {
+      const j = turns[i - 1]!, k = turns[i]!;
+      const a = sections[j + 1]!, b = sections[k + 1]!;
+      const widths = 0.5 * (a.right - a.left + b.right - b.left);
+      const spacing = (b.distance - a.distance) / widths;
+      if (spacing >= 0.8 && spacing <= 2 && Math.max(center[j]!, center[k]!) >= 0.06) {
+        const strength = 1 - Math.min(center[j]!, center[k]!) / Math.max(center[j]!, center[k]!);
+        if (strength > strongest) {
+          strongest = strength;
+          strongestSpacing = spacing;
+        }
+      }
+    }
+    for (let i = 23; i <= 72; i++) {
+      const s = sections[i]!, wide = s.right - s.left;
+      if (s.peak < 0.05 || wide <= 0) continue;
+      const span = Math.max(4, Math.round(wide / sections[100]!.distance * 85));
+      const a = sections[i - span]!, b = sections[Math.min(100, i + span)]!;
+      if (!a || Math.min(a.peak, b.peak) < 0.025) continue;
+      const side = (p: typeof s, edge: 'left' | 'right') =>
+        (p.cx - s.cx + p[edge] * p.nx) * s.nx + (p.cy - s.cy + p[edge] * p.ny) * s.ny;
+      const left = ((side(a, 'left') + side(b, 'left')) * 0.5 - s.left) / wide;
+      const right = (s.right - (side(a, 'right') + side(b, 'right')) * 0.5) / wide;
+      mostSkew = Math.max(mostSkew, Math.max(left, right) - Math.max(0, Math.min(left, right)));
+      if (right < 0.65 * left) leftCurl = Math.max(leftCurl, left);
+      if (left < 0.65 * right) rightCurl = Math.max(rightCurl, right);
+    }
+    // An upper gap has visible smoke on both sides along the flight path.
+    let before = false, gap = false;
+    for (const s of sections.slice(60, 90)) {
+      if (s.peak >= 0.047) {
+        if (gap) open++;
+        before = true;
+        gap = false;
+      }
+      if (before && s.peak <= 0.024) gap = true;
+    }
+    contrast.push(strongest);
+    if (strongest >= 0.30 && strongest <= 0.55) spacingByFrame.push(strongestSpacing);
+    curls.push(Math.min(leftCurl, rightCurl));
+    skew.push(mostSkew);
+    patches.push(open);
+  }
+  spacingByFrame.sort((a, b) => a - b);
+  const first = spacingByFrame[Math.floor(spacingByFrame.length / 4)] ?? 0;
+  const last = spacingByFrame[Math.floor(3 * spacingByFrame.length / 4)] ?? 0;
+  const body = { contrast: median(contrast), spacing: last - first,
+    curl: median(curls), skew: median(skew), patches: median(patches) };
+  console.info({ scene, ...body });
+  expect.soft(body.contrast).toBeGreaterThanOrEqual(0.30);
+  expect.soft(body.contrast).toBeLessThanOrEqual(0.55);
+  expect.soft(body.spacing).toBeGreaterThanOrEqual(0.08);
+  expect.soft(body.curl).toBeGreaterThanOrEqual(0.12);
+  expect.soft(body.skew).toBeLessThanOrEqual(0.30);
+  expect(body.patches).toBeGreaterThanOrEqual(1);
+});
 
 it.each(modes)('dissolves without a cut end or narrow crease on the recorded fires with %i nodes', cap => {
   const view = smokePicture({ width: 1240, height: 960, x: 280, y: 900, zoom: SMOKE_ZOOM, worldX: 520, worldY: 192 });
