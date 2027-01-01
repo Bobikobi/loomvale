@@ -7301,7 +7301,8 @@ export class WorldScene extends Phaser.Scene {
     let count = 0;
     if (this.indexCovers && children.length >= 128 && children.length <= COVER_NEAR_LIMIT && Number.isFinite(py)) {
       const index = (this.coverIndex ??= new CoverNearIndex());
-      if (this.coverIndexAt !== this.gatherNo) {
+      // a picture made or taken away inside the gather moves the list's places: the index is made again
+      if (this.coverIndexAt !== this.gatherNo || this.coverIndexOf !== children.length) {
         index.reset();
         for (let i = children.length - 1; i >= 0; i--) {
           const g = children[i]!;
@@ -7310,6 +7311,7 @@ export class WorldScene extends Phaser.Scene {
           index.add(i, at.x, at.y);
         }
         this.coverIndexAt = this.gatherNo;
+        this.coverIndexOf = children.length;
         this.coverCounts.scanned += children.length;
       }
       index.seek(py);
@@ -7352,6 +7354,7 @@ export class WorldScene extends Phaser.Scene {
   private gatherNo = 0;
   private coverIndex: CoverNearIndex | undefined;
   private coverIndexAt = -1;
+  private coverIndexOf = -1;
   private indexCovers = false;
   private inGather = false;
   private oldCovers = false;
