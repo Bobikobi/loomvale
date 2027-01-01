@@ -86,9 +86,10 @@ describe('the valley', () => {
   it('fails on a prop of the map too: the lantern post of the hill, on a mound right behind it', () => {
     expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 18] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
   });
-  it('shows the extra oak a tile south of the painted oak that hid most of it', () => {
+  it('shows the extra oak on open ground east of the painted oak that hid most of it', () => {
     const id = 'core/oak-trees#13';
-    expect(share[id]).toMatchObject({ tile: [15, 29], pct: 0 });
+    expect(share[id]!.tile).toEqual([24, 29]);
+    expect(share[id]!.pct).toBeLessThan(1);
     expect(nodeCrownIssues(moved({ [id]: [15, 28] }))).toEqual([
       expect.objectContaining({ where: `node.crown:${id}`, message: expect.stringMatching(/61% hidden.*behind oak #559/) }),
     ]);

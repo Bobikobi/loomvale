@@ -8091,7 +8091,7 @@ export class WorldScene extends Phaser.Scene {
     if (img) {
       this.tweens.killTweensOf(img);
       setRel(img.setAngle(0), 1);
-      img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? this.kitOakFeet.get(w.node)?.[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
+      img.x = this.paintedNodes?.get(w.node)?.foot[0] ?? this.kitOakFeet?.get(w.node)?.[0] ?? (placedAt(this.b, w.node)!.x + 0.5) * T;
     }
     const own = this.paintedNodes?.get(w.node);
     if (own) {
@@ -8108,7 +8108,7 @@ export class WorldScene extends Phaser.Scene {
     const own = this.paintedNodes?.get(w.node);
     const ghosts = out && w.kind === 'fell' && img
       ? own ? app.painted?.fallingTree(...own.tile) : [kitSprite(this,
-        this.kitOakFeet.get(w.node)?.[0] ?? img.x, img.y, img.texture.key, img.frame.name)
+        this.kitOakFeet?.get(w.node)?.[0] ?? img.x, img.y, img.texture.key, img.frame.name)
         .setOrigin(img.originX, img.originY).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
       : undefined;
     this.endWork(w);
@@ -8131,7 +8131,7 @@ export class WorldScene extends Phaser.Scene {
     const inst = this.workSpot(w);
     if (!inst) return;
     const own = this.paintedNodes?.get(w.node);
-    const x = own?.foot[0] ?? this.kitOakFeet.get(w.node)?.[0] ?? (inst.x + 0.5) * T;
+    const x = own?.foot[0] ?? this.kitOakFeet?.get(w.node)?.[0] ?? (inst.x + 0.5) * T;
     const y = own ? own.foot[1] - 0.4 * T : (inst.y + 0.6) * T;
     const heard = this.heardAt(x, y, 'self');
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
@@ -8210,7 +8210,7 @@ export class WorldScene extends Phaser.Scene {
   private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string): void {
     const ghost = ghosts[0]!;
     const inst = placedAt(this.b, id)!;
-    const foot = this.paintedNodes?.get(id)?.foot ?? this.kitOakFeet.get(id);
+    const foot = this.paintedNodes?.get(id)?.foot ?? this.kitOakFeet?.get(id);
     const x = foot?.[0] ?? (inst.x + 0.5) * T;
     const y = foot?.[1] ?? (inst.y + 0.9) * T;
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops

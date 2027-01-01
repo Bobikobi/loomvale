@@ -75,9 +75,9 @@ Not covered: the painted plate and the trees and rocks baked into it, the worn s
 | core/props/tree_oak_b | upright-organic | node (3) | - | not measured | oak-root-kinds.json |
 | core/props/tree_oak_c | upright-organic | node (3) | - | not measured | oak-root-kinds.json |
 | core/props/tree_oak_d | upright-organic | node (1) | - | not measured | oak-root-kinds.json |
-| core/props/tree_oak_e | upright-organic | node (2) | - | not measured | oak-root-kinds.json |
+| core/props/tree_oak_e | upright-organic | node (3) | - | not measured | oak-root-kinds.json |
 | core/props/tree_oak_f | upright-organic | node (2) | - | not measured | oak-root-kinds.json |
-| core/props/tree_oak_g | upright-organic | node (3) | - | not measured | oak-root-kinds.json |
+| core/props/tree_oak_g | upright-organic | node (2) | - | not measured | oak-root-kinds.json |
 | core/props/young_tree | upright-organic | node stage (4) | - | not measured | valley-last-16px-plants.json |
 | core/props/broken_statue | upright-solid | prop (2) | - | not measured | props.json |
 | core/props/lantern_post | upright-solid | prop (1) | - | not measured | props.json |

@@ -53,9 +53,9 @@ test('the relocated oak stands south of the read terrace trunk ends', () => {
       met.push(`piece ${i} and ${oak.id}`);
     }
   }
-  expect(met).toEqual([]); // Moving the oak off 15,28 clears 559's trunk columns at that row.
+  expect(met).toEqual([]); // The oak off 15,28 clears 559's trunk columns at that row.
   const oak = oaks.find((s) => s.id === 'core/lone-oak-12')!;
-  expect(oak).toMatchObject({ x: 15, y: 29 });
+  expect(oak).toMatchObject({ x: 24, y: 29 });
   for (const i of [556, 558, 559]) {
     const [, , y] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
     for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeLessThan((oak.y - PAINTED_TOP_ROWS) * 64);

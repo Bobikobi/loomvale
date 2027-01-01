@@ -631,7 +631,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/oak-trees#10 | node | 29,9 | rich | gives core/log; core/base-kit:props/tree_oak_e | content/core/resources/oak-trees.json |
 | core/oak-trees#11 | node | 11,24 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#12 | node | 20,27 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
-| core/oak-trees#13 | node | 15,28 | rich | gives core/log; core/base-kit:props/tree_oak_g | content/core/resources/oak-trees.json |
+| core/oak-trees#13 | node | 24,29 | rich | gives core/log; core/base-kit:props/tree_oak_e | content/core/resources/oak-trees.json |
 | core/oak-trees#14 | node | 19,23 | rich | gives core/log; core/base-kit:props/tree_oak_f | content/core/resources/oak-trees.json |
 | core/oak-trees#15 | node | 21,29 | rich | gives core/log; core/base-kit:props/tree_oak_c | content/core/resources/oak-trees.json |
 | core/oak-trees#16 | node | 28,25 | rich | gives core/log; core/base-kit:props/tree_oak_g | content/core/resources/oak-trees.json |
