@@ -172,7 +172,7 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const expand = 7.9 * flight * (1 + 0.12 * windy);
     const radius = (SEAT * girth * (0.9 + 0.2 * shape) + expand * size) * (lite ? 1.13 : 1);
     // in still air a puff is drawn out upward, so the puffs of a column melt into one another
-    const ry = Math.min(MAX_RADIUS, radius * mix(1 + 0.7 * smooth(flight / 0.3), 1 - 0.27 * smooth(flight / 0.55), windy));
+    const ry = Math.min(MAX_RADIUS, radius * mix(1 + 0.7 * smooth(flight / 0.3) * (1 - 0.6 * smooth((flight - 0.7) / 1.4)), 1 - 0.27 * smooth(flight / 0.55), windy));
     // Wind holds the rising stem narrow before the puffs open into the body.
     const rx = Math.min(MAX_RADIUS, radius * (1 + windy * mix(-0.48, 0.44, smooth(flight / 0.82))));
     const progress = age / life;
@@ -187,8 +187,9 @@ export function stepFireSmoke(s: FireSmoke, time: number, tier: number): void {
     const details = hash(key ^ 0x35c24e79);
     const angle = (details & 1023) / 1024 * 2 * Math.PI;
     // spread evenly over the births in a row, not by chance: a chance run of puffs in one place reads as a ball
-    const sideways = (((id * 0.6180339887 + ((details >>> 10) & 255) / 1275) % 1) + 1) % 1 - 0.5;
-    const loft = (((id * 0.7548776662 + ((details >>> 18) & 255) / 1275) % 1) + 1) % 1 - 0.5;
+    // (wind tears the body apart anyway, so there chance stays)
+    const sideways = mix((id * 0.6180339887 + ((details >>> 10) & 255) / 1275) % 1, ((details >>> 10) & 255) / 255, windy) - 0.5;
+    const loft = mix((id * 0.7548776662 + ((details >>> 18) & 255) / 1275) % 1, ((details >>> 18) & 255) / 255, windy) - 0.5;
     const swept = flight / (1 + flight / 0.95);
     const carriedWind = mix(wind, sample(s, birth + 1000 * swept, WIND), 0.55);
     const carry = 1.63 * (1 - rising + 0.18 * Math.expm1(-flight / 0.18));
