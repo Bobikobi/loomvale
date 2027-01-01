@@ -145,6 +145,26 @@ function harness({ omitAltSide = false } = {}) {
 }
 
 describe('painted player rest', () => {
+  test('a work with no move of its own keeps the look the player stands in, and bends to one on the ground', () => {
+    const { world, s, draw } = harness();
+    const bar = { clear: () => bar, fillStyle: () => bar, fillRect: () => bar };
+    const at = Object.assign(world, { bar }) as unknown as { busyVerb: string; busyMs: number; busyFrom: number; busyBlows?: number };
+    const drawBusy = (WorldScene.prototype as unknown as { drawBusy(this: unknown, s: unknown): void }).drawBusy;
+    const played = vi.spyOn(world, 'playClip').mockReturnValue(true);
+    s.busy = true;
+    for (const [verb, bends] of [['light', true], ['craft', false]] as const) {
+      Object.assign(at, { busyVerb: verb, busyMs: 1000, busyFrom: 0, busyBlows: undefined });
+      draw.mockClear();
+      played.mockClear();
+      for (const t of [0, 200, 400]) {
+        s.tick = t;
+        drawBusy.call(world, s);
+      }
+      expect(played.mock.calls.map(([v]) => v)).toEqual(bends ? ['pickup', 'pickup', 'pickup'] : []);
+      expect(draw.mock.calls.some(([key]) => key === walk(base))).toBe(false);
+    }
+  });
+
   test('a deferred clip stops the current clip, restores the standing pose and warns once per verb in play', () => {
     const { world, draw, shown } = harness();
     vi.stubEnv('MODE', 'production');

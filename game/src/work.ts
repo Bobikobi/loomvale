@@ -49,7 +49,7 @@ export async function nextUnit(hands: WorkHands, action: Action, leaving: boolea
 }
 
 /** The actions a step ends: until the time is up the session can put everything back (`cancelWork`). A lift, a throw and a boat's passage are not work. */
-export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft', 'build', 'kindle', 'restore', 'dress']);
+export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft', 'build', 'kindle', 'light', 'restore', 'dress']);
 
 /** A stick already pushed counts on another axis from here: a thumb that wobbles has pressed nothing new. */
 const PUSH = 0.38;

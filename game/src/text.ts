@@ -1,5 +1,6 @@
 /** Words for numbers and events. Display only: the kernel never sees these. */
 import {
+  KINDLE_FROM,
   MINE_TOOLS,
   OWN_FIRE,
   type Attribute,
@@ -23,6 +24,7 @@ import {
   nightFalls,
   nodeVerb,
   offeredTo,
+  pileReady,
   questShut,
   powerCap,
   questSatisfied,
@@ -38,7 +40,7 @@ import {
   verbLevel,
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
-import { feedTooLate, fireName, tendLine } from './fires';
+import { feedTooLate, fireName, ringPile, tendLine } from './fires';
 import { isVacantPost } from './places';
 import { onWorkedWay } from './unfinished-way';
 
@@ -224,8 +226,11 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
   const p = s.player;
   // what a find step of the same quest asks for is never shown again as a count (the find shows its clue)
   const finds = new Set(q.steps.flatMap((st) => (st.kind === 'find' ? [st.item] : [])));
-  const need = (inputs: readonly { item: string; qty: number }[], then: string): string => {
-    const counts = inputs.filter((i) => !finds.has(i.item)).map((i) => `${itemName(b, i.item)} ${Math.min(i.qty, p.bag[i.item] ?? 0)}/${i.qty}`);
+  const need = (inputs: readonly { item: string; qty: number }[], then: string, laid: readonly string[] = []): string => {
+    const counts = inputs.filter((i) => !finds.has(i.item)).map((i) => {
+      const have = (p.bag[i.item] ?? 0) + laid.filter((item) => item === i.item).length;
+      return `${itemName(b, i.item)} ${Math.min(i.qty, have)}/${i.qty}`;
+    });
     return counts.length > 0 ? `${counts.join(', ')} - then ${then}` : `Then ${then}`;
   };
   return q.steps.map((st, i) => {
@@ -255,7 +260,10 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'build': {
         const c = b.camps[st.camp];
         const done = campBuilt(b, s, st.camp);
-        return { text: done ? `Build a ${c?.title ?? st.camp}` : need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}${st.where ? ` ${st.where}` : ''}`), done };
+        const pile = st.camp === KINDLE_FROM ? ringPile(b, s) : undefined;
+        if (done) return { text: `Build a ${c?.title ?? st.camp}`, done };
+        if (pile && pileReady(b, pile)) return { text: 'Light the fire', done };
+        return { text: need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}${st.where ? ` ${st.where}` : ''}`, pile?.logs), done };
       }
       case 'visit': {
         const slot = findSlot(b.map, st.slot);

@@ -33,8 +33,8 @@ const BUILD = [33, 16];
 const STAND = [34, 16];
 /**
  * Tiles to stand on, each facing a tile inside the bank wolf's watch that holds a fire (open, wild, in no slot, no node on it: the
- * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,23). Build a fire comes after every other thing within
- * a step (world.ts target), and a slot's nodes grow where they like inside it, so the first stand whose button reads Build a fire is
+ * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,23). When the bag's log is selected, the first stand
+ * whose placement prompt reads Wolf ground is
  * taken (GPU run of 28.11: from 15,23 a wild herb took A, from 16,22 a fallen log did).
  */
 const WOLF_STANDS: { at: [number, number]; facing: string }[] = [
@@ -328,10 +328,6 @@ class Tender {
     return this.page.eval<string>('__tend.prompt()');
   }
 
-  toasts(): Promise<string> {
-    return this.page.eval<string>('__tend.toasts()');
-  }
-
   warnings(): Promise<number> {
     return this.page.eval<number>('__tend.warnings()');
   }
@@ -352,30 +348,39 @@ class Tender {
     await this.page.eval(`__tend.walkTo(${at[0]}, ${at[1]}, ${facing ? JSON.stringify(facing) : 'null'})`);
   }
 
-  /** Press Build a fire where it sits, and read what the kernel says: a fire built, or its words as a toast. */
-  async build(): Promise<{ built: boolean; words: string }> {
-    await this.idle('the world before a build');
-    await this.page.waitFor(`__tend.prompt().includes('Build a fire')`, 'the Build a fire button', 5000);
+  async selectLog(): Promise<void> {
+    await this.page.press('KeyI');
+    await this.page.tap('.bagwin [data-item="core/log"]');
+    await this.page.tap('.item-plaque button', 'Lay a fire');
+    await this.page.waitFor(`__tend.prompt().includes('Put here')`, 'the placement prompt', 5000);
+  }
+
+  /** Put a log on a refused tile and read the kernel's line before putting it away. */
+  async refusedPlacement(line: string): Promise<void> {
     const logs = await this.logs();
-    const seen = await this.toasts();
     await this.page.press('Enter');
-    const outcome = await this.page.waitFor<string>(
-      `(() => {
-        if (__tend.logs() === ${logs - 2} && __tend.own()) return 'built';
-        if (__tend.logs() === ${logs} && __tend.toasts() !== ${JSON.stringify(seen)} && __tend.toasts().length > 0) return 'refused';
-        return '';
-      })()`,
-      'the fire to be built or refused',
-      5000,
-    );
-    if (outcome === 'built') {
-      await this.page.waitFor(`__tend.look() && __tend.look().burning`, 'the new flame to show', 5000);
-      return { built: true, words: await this.toasts() };
+    await this.page.waitFor(`__tend.toasts().includes(${JSON.stringify(line)})`, 'the refused log to have its toast', 5000);
+    if ((await this.logs()) !== logs) throw new Error('a refused placement took a log');
+    await this.page.press('Escape');
+    await this.page.waitFor(`!__tend.toasts().includes(${JSON.stringify(line)})`, 'the refusal to fade', 8000);
+  }
+
+  /** Keys and landscape A send the same three acts in the same order. */
+  async build(touch = false): Promise<void> {
+    await this.idle('the world before laying a fire');
+    for (const label of ['Put here', 'Put a log', 'Light the fire']) {
+      await this.page.waitFor(`__tend.prompt().endsWith(${JSON.stringify(label)})`, `the ${label} button`, 5000);
+      if (touch) await this.page.tap('.tbtn.a');
+      else await this.page.press('Enter');
     }
-    const words = await this.toasts();
-    if ((await this.logs()) !== logs) throw new Error('a refused build still took a log');
-    await this.page.waitFor(`!__tend.toasts().includes(${JSON.stringify(words.split(' | ')[0] ?? '')})`, 'the refusal to fade', 8000);
-    return { built: false, words };
+    await this.page.waitFor(`__tend.look() && __tend.look().burning`, 'the new flame to show', 8000);
+    const acts = await this.page.eval<object[]>(
+      `__game.session.tail.filter(({ a }) => ['lay', 'light'].includes(a.t)).slice(-3).map(({ a }) => a)`,
+    );
+    const lay = { t: 'lay', item: LOG, tile: BUILD, at: STAND };
+    if (JSON.stringify(acts) !== JSON.stringify([lay, lay, { t: 'light', at: STAND }])) {
+      throw new Error(`the fire buttons sent ${JSON.stringify(acts)}`);
+    }
   }
 
   /** One press of Feed on the fire of one's own: one log leaves the bag, or the fire is full. */
@@ -464,7 +469,7 @@ async function run(page: Page, url: string): Promise<void> {
   // ---- pass 1: a fire of one's own out in the wild meets the long night (no campfire stands in the town)
   await begin(page, me, 'Tess', 16);
   await page.waitFor(`__tend.tracker().includes('Keep the fire burning until dawn - light it before dusk')`, 'the journal to ask for a fire of one\'s own', 5000);
-  if ((await me.prompt()).includes('Build a fire')) throw new Error('Build a fire shows inside the town');
+  if ((await me.prompt()).includes('Put here')) throw new Error('Put here shows inside the town');
 
   // a build inside the bank wolf's round is refused and keeps the logs
   // begin() left the clock at 17:00 and time has run since, so this turns it over a whole day and a day summary is due
@@ -473,18 +478,18 @@ async function run(page: Page, url: string): Promise<void> {
   let stand: (typeof WOLF_STANDS)[number] | undefined;
   for (const w of WOLF_STANDS) {
     await me.place(w.at, w.facing);
-    const offered = await page.waitFor(`__tend.prompt().includes('Build a fire')`, 'Build a fire at a stand', 1500).then(() => true, () => false);
+    await me.selectLog();
+    const offered = (await me.prompt()).includes('Wolf ground');
     if (offered) {
       stand = w;
       break;
     }
+    await page.press('Escape');
   }
-  if (!stand) throw new Error(`no stand in the bank wolf's watch offers Build a fire: ${WOLF_STANDS.map((w) => w.at.join(',')).join(' ')}`);
+  if (!stand) throw new Error(`no stand in the bank wolf's watch gives the Wolf ground preview: ${WOLF_STANDS.map((w) => w.at.join(',')).join(' ')}`);
   console.log(`tending: the watch build stands on ${stand.at.join(',')} facing ${stand.facing}`);
   const watchLogs = await me.logs();
-  const watch = await me.build();
-  if (watch.built) throw new Error('a fire was built inside the wolf\'s round');
-  if (!watch.words.includes('A wolf watches this ground. Not here.')) throw new Error(`the watch refusal is "${watch.words}"`);
+  await me.refusedPlacement('A wolf watches this ground. Not here.');
   if ((await me.logs()) !== watchLogs) throw new Error('a build inside a round\'s watch took a log');
   await me.snap('wolf-watch-refused');
 
@@ -494,9 +499,8 @@ async function run(page: Page, url: string): Promise<void> {
   await me.walkTo(STAND, 'left');
   const town = await page.eval<number>(`__tend.townDistance(${BUILD[0]}, ${BUILD[1]})`);
   if (town < 6) throw new Error(`the fire stands ${town} tiles from the town, not six or more`);
-  const built = await me.build();
-  if (!built.built) throw new Error(`the wild ground refused a fire: ${built.words}`);
-  if ((await me.logs()) !== watchLogs - 2) throw new Error(`kindling took ${watchLogs - (await me.logs())} logs, not 2`);
+  await me.build(true);
+  if ((await me.logs()) !== watchLogs - 2) throw new Error(`laying took ${watchLogs - (await me.logs())} logs, not 2`);
   if (!(await me.page.eval<boolean>('__tend.sees()'))) throw new Error('the fire six tiles out of the town is not on the sideways phone screen');
   if ((await me.stage()) !== 'full') throw new Error(`the new fire is ${await me.stage()}, not full`);
   // the feed toasts fade before a stage is read: no old clock is caught in the capture
@@ -546,9 +550,8 @@ async function run(page: Page, url: string): Promise<void> {
   if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();
-  const chased = await me.build();
-  if (chased.built) throw new Error('a fire was built during a chase');
-  if (!chased.words.includes('Not with the wolf at your heels.')) throw new Error(`the chase refusal is "${chased.words}"`);
+  await me.selectLog();
+  await me.refusedPlacement('Not with the wolf at your heels.');
   if ((await me.logs()) !== chaseLogs) throw new Error('a build during a chase took a log');
   await me.snap('chase-refused');
   await me.walkTo(STAND);
@@ -581,7 +584,7 @@ async function run(page: Page, url: string): Promise<void> {
   await page.eval(`(() => { const t = __tend.maruSpot(); __tend.place(t[0], t[1]); })()`);
   await me.setHour(19);
   await me.walkTo(STAND, 'left');
-  if (!(await me.build()).built) throw new Error('the second fire was refused in the wild');
+  await me.build();
   const kept = await me.own();
 
   // the burn lives in the save: a reload finds the fire of one's own still burning
