@@ -230,7 +230,7 @@ interface CasterTex {
   tex?: Phaser.Textures.CanvasTexture;
   img?: ImageData;
   u32: Uint32Array;
-  /** the target the card lights it into (pool-body-gl.ts), made at its first fill there and kept by its place in the list (`targetOf`); `cut` is its frame BODY_FRAME */
+  /** the target the card lights it into (pool-body-gl.ts), made at its first fill there and kept by its place in the list (`bodyTargetOf`); `cut` is its frame BODY_FRAME */
   card?: Phaser.Textures.DynamicTexture;
   cut?: Phaser.Textures.Frame;
   /** what the map stamps: the canvas or the card's target, whichever was filled last */
@@ -776,7 +776,7 @@ export class PaintedPool {
   }
 
   /** The target the card lights the body at place `c` into, at least `w` x `h`: made at the place's first fill on the card, and again only when a body there is larger than it. */
-  private targetOf(c: number, ct: CasterTex, w: number, h: number): Phaser.Textures.DynamicTexture {
+  private bodyTargetOf(c: number, ct: CasterTex, w: number, h: number): Phaser.Textures.DynamicTexture {
     const had = ct.card;
     if (had && had.width >= w && had.height >= h) return had;
     const side = (n: number, was: number): number => Math.max(BODY_FLOOR, was, Math.ceil(n / BODY_STEP) * BODY_STEP);
@@ -1535,10 +1535,10 @@ export class PaintedPool {
         const dim = grey(Math.min(1, ct.turn ?? 1));
         const more = grey(Math.max(0, (ct.turn ?? 1) - 1));
         // a canvas is stamped whole (it fits its body); a target of the card by the body's rectangle in it
-        const cut = ct.key === ct.card?.key ? BODY_FRAME : undefined;
-        map.stamp(ct.key, cut, x, y, { scale: up, originX: 0, originY: 0, ...(dim === 0xffffff ? {} : { tint: dim }) });
+        const own = ct.key === ct.card?.key ? BODY_FRAME : undefined;
+        map.stamp(ct.key, own, x, y, { scale: up, originX: 0, originY: 0, ...(dim === 0xffffff ? {} : { tint: dim }) });
         // brighter than it was filled: the same texels once more over themselves, before any nearer body is laid
-        if (more) map.stamp(ct.key, cut, x, y, { scale: up, originX: 0, originY: 0, tint: more, blendMode: Phaser.BlendModes.ADD });
+        if (more) map.stamp(ct.key, own, x, y, { scale: up, originX: 0, originY: 0, tint: more, blendMode: Phaser.BlendModes.ADD });
         if (dim !== 0xffffff || more) this.counters.steadyTurned++;
         if (!rooms.length) continue;
         const by = laid.find((e) => e.ct === ct)?.cs.by;
@@ -1858,7 +1858,7 @@ export class PaintedPool {
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     const cw = Math.max(w, had?.w ?? 0) + 8;
     const ch = Math.max(h, had?.h ?? 0) + 8;
-    // what it is filled into is made by the road that fills it: the card's target at the body's first fill there (targetOf: it has its own size and stays with the place), the
+    // what it is filled into is made by the road that fills it: the card's target at the body's first fill there (bodyTargetOf: it has its own size and stays with the place), the
     // processor's canvas here and now when the card is not asked (so a body laid ahead of the first lit drawing has its canvas ahead of it too, as it always had), or at a body's
     // first fill by the processor under the lever (canvasOf)
     const made: CasterTex = { key, u32: NO_TEXELS, w: cw, h: ch, raster: had?.raster, place: had?.place, full: had?.full, card: had?.card, cut: had?.cut };
@@ -1895,7 +1895,7 @@ export class PaintedPool {
     try {
       // a sheet the card does not hold yet (one new sheet goes a drawing) or never will: the processor fills the body, before anything is made or taken out for the card
       if (!card.holds(cs.maps)) return false;
-      const target = this.targetOf(c, ct, r.w, r.h);
+      const target = this.bodyTargetOf(c, ct, r.w, r.h);
       const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
       // her shade's keep before the covers: the texels the covers take keep nothing the outline shows
       const keep = shades.length ? bodyKeep(r, ready.length, shades) : undefined;
