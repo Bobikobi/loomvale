@@ -7,8 +7,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
 import { joinTrees, parseTrees } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
-import { type LightRows, parseStands } from '../src/painted-stand';
-import { type CasterLight, type CasterRaster, lightBody, rasterCaster, type ReadyLight, readyLights } from '../src/pool-casters';
+import { type LightRows, lightRows, parseStands } from '../src/painted-stand';
+import { type CasterLight, type CasterRaster, lightBody, oneLevel, pieceLevel, rasterCaster, type ReadyLight, readyLights } from '../src/pool-casters';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -67,6 +67,20 @@ describe('a tree of several pieces under a torch', () => {
       expect(leaves.level).toBeCloseTo(oak.level, 5);
       expect(leaves.mean).toBeCloseTo(oak.mean, 5);
     }
+  });
+
+  // while she walks, a piece that waits for its turn keeps the texture it has, turned by the light over it: leaves left out of that would lag behind their crown
+  test('the leaves turn with a moving torch as their oak does, by the light over the oak\'s foot row', () => {
+    const [o, rows] = [objects.find((q) => q.i === 240)!, mount.lightRowsOf(objects.findIndex((q) => q.i === 240))!];
+    expect(rows.whole).toBe(82);
+    expect(oneLevel({ rows })).toBe(true);
+    const box = { x0: o.x0, x1: o.x0 + o.w, y0: o.y0, y1: o.y0 + o.h };
+    const torch = [{ x: 736, y: 800, R: 200 } as CasterLight];
+    expect(pieceLevel({ ...box, foot: o.fy, rows }, false, torch, [1])).toEqual(pieceLevel({ ...box, foot: 848 }, false, torch, [1]));
+    // a house with a yard before it stands on more rows than one
+    const yard = lightRows({ parts: [{ box: [0, 0, 3, 3], ground: 9 }] }, 5, 8, 8)!;
+    expect(yard.whole).toBeUndefined();
+    expect(oneLevel({ rows: yard })).toBe(false);
   });
 
   test('so are the leaves of the two other trees the trees file joins', () => {

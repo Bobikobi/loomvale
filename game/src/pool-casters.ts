@@ -127,7 +127,7 @@ export function casterShadeHeight(view: Pick<CasterView, 'groundX'>, foot: numbe
 }
 
 /** Where a piece's parts stand, as the reach test reads them (LightRows). */
-type Reach = Pick<LightRows, 'all' | 'reach'>;
+type Reach = Pick<LightRows, 'all' | 'reach' | 'whole'>;
 
 /** One caster on the land's art grid: its rectangle (art px of the land), its feet's row, its opaque pixels, their normals (right, up, toward the viewer) and their centre. */
 export interface CasterRaster {
@@ -413,6 +413,7 @@ const LEVEL_BEST = new Float64Array(LEVEL_AT.length ** 2);
  */
 export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[]): { mean: number; peak: number } {
   const n = LEVEL_AT.length;
+  const foot = b.foot + (b.rows?.whole ?? 0);
   LEVEL_BEST.fill(0);
   for (let k = 0; k < lights.length; k++) {
     const L = lights[k]!;
@@ -420,7 +421,7 @@ export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly Cas
     const gain = most[k]!;
     for (let i = 0; i < n; i++) {
       const y = b.y0 + LEVEL_AT[i]! * (b.y1 - b.y0);
-      const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
+      const ground = lying ? (y - L.y) / SQUASH : (foot - L.y) / SQUASH + (y - foot);
       if (Math.abs(ground) >= L.R) continue;
       for (let j = 0; j < n; j++) {
         const px = b.x0 + LEVEL_AT[j]! * (b.x1 - b.x0) - L.x;
@@ -439,6 +440,9 @@ export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly Cas
   }
   return { mean: sum / LEVEL_BEST.length, peak };
 }
+
+/** Whether one number (`pieceLevel`) holds for all of a piece, so the texture it has can be turned with the light while it waits: not where its parts stand on rows of their own, nor with a flame or lit glass. */
+export const oneLevel = (maps: Pick<SheetMaps, 'rows' | 'glow' | 'glass'>): boolean => (!maps.rows || maps.rows.whole !== undefined) && !maps.glow && !maps.glass;
 
 /** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
 export interface ReadyLight {

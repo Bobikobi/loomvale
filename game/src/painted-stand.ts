@@ -213,6 +213,8 @@ export interface LightRows {
   all: RowReach;
   /** which rows stand where, few enough to test each light against */
   reach: RowReach[];
+  /** a piece that stands whole on one other row (a crown cut from its tree): that row less the piece's one foot row */
+  whole?: number;
 }
 
 /** Picture rows made between two yields of lightRowSteps: a slice well under a millisecond on the widest piece. */
@@ -249,6 +251,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
   const d = new Int16Array(w * h);
   const body = new Uint8Array(w * h);
   let any = false;
+  let one = true;
   for (let y = 0; y < h; y++) {
     if (y && y % ROW_SLICE === 0) yield;
     for (let x = 0, k = y * w; x < w; x++, k++) {
@@ -256,6 +259,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
       d[k] = (row < 0 ? y : row) - foot;
       body[k] = row < 0 ? 0 : 1;
       if (d[k] !== 0) any = true;
+      if (d[k] !== d[0] || row < 0) one = false;
     }
     // the first box that holds a pixel wins (groundAt), so the boxes are laid last to first
     for (let q = parts.length - 1; q >= 0; q--) {
@@ -278,7 +282,7 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
   const least = (f: (r: RowReach) => number) => Math.min(...reach.map(f));
   const most = (f: (r: RowReach) => number) => Math.max(...reach.map(f));
   const all: RowReach = { x0: least((r) => r.x0), y0: least((r) => r.y0), x1: most((r) => r.x1), y1: most((r) => r.y1), g0: least((r) => r.g0), g1: most((r) => r.g1) };
-  return { d, body, bodies, all, reach };
+  return { d, body, bodies, all, reach, ...(one && { whole: d[0]! }) };
 }
 
 /** `lightRowSteps` run to its end. */
