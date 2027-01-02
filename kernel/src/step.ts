@@ -86,6 +86,7 @@ import {
   torchFireId,
   isTorchFire,
   BURNING_BRANCH,
+  TAKEN_AT_ONCE_KERNEL,
   TOWN_TORCH_KERNEL,
   kernelBefore,
   gradeShift,
@@ -957,6 +958,11 @@ function scrapKnownOrCarried(b: Bundle, s: State, itemId: string): boolean {
   return false;
 }
 
+/** Whether a hand-size thing is taken with no wait under this state's rules (a log from an older kernel plays with the wait it had). */
+function takenAtOnce(s: State): boolean {
+  return !kernelBefore(s.kernel, TAKEN_AT_ONCE_KERNEL);
+}
+
 function dig(ctx: Ctx, spotId: string, at: Tile): void {
   const { b, s } = ctx;
   const inst = b.instances[spotId];
@@ -1015,7 +1021,8 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
   s.nodes[spotId] = node;
-  busy(ctx, 'dig', ms);
+  // a find that only has to be picked up is in the hand at once; a dig keeps its work
+  if (d.tool || !takenAtOnce(s)) busy(ctx, 'dig', ms);
   gainXp(ctx, 'dig', d.active_ms);
   solveRiddles(ctx, { kind: 'dig', treasure: inst.source });
 }
@@ -3126,7 +3133,8 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
     }
   }
   ctx.events.push({ e: 'lift', kind, qty: lifted, at });
-  busy(ctx, 'lift', b.params.stones.lift_ms);
+  // one hand takes a small thing in passing; both arms and the back take the lift's own time
+  if (entry.class === 'arms' || !takenAtOnce(s)) busy(ctx, 'lift', b.params.stones.lift_ms);
 }
 
 function setDown(ctx: Ctx): void {

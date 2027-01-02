@@ -77,6 +77,8 @@ import {
   heldTorch,
   isTorch,
   isTownTile,
+  placeRoom,
+  weightRoom,
   type LyingTorch,
 } from '@game/kernel';
 import { app } from '../app';
@@ -85,6 +87,7 @@ import { BurntPlaces } from './burnt-places';
 import { FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
 import { facedPileOffer, fireLogAim, firePlacementPreview, firePlacementTile, firePointerTile, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
+import { TAKE_HAND, takenInPassing } from '../take-flight';
 import { type AirTorch, LyingTorches, TORCH_SHEET } from './lying-torches';
 import { burningBranchTargetAt, torchTargetAt } from '../torch-target';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
@@ -158,7 +161,7 @@ import { windSample, type WindAt, type WindWeatherAt } from '../wind-field';
 import { gpuName } from '../device';
 import { LONGEST_FRAME_MS, Session } from '../session';
 import { noteName } from '../note-name';
-import { shownOf, type GameSession } from '../session-surface';
+import { type ActResult, shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { StrikeWatch } from '../room-strike';
 import { type Outside, type Pane, type PanePoint, hazeOutside } from '../room-window';
@@ -1317,7 +1320,7 @@ export class WorldScene extends Phaser.Scene {
       if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
       const action = this.packTap(pointer.x, pointer.y);
       const pressed = action && this.packTap(pointer.downX, pointer.downY);
-      if (action && pressed?.pack === action.pack && pressed.index === action.index) void app.ui.hunt(action);
+      if (action && pressed?.pack === action.pack && pressed.index === action.index) this.takeFromPack(action);
     });
     this.fit();
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
@@ -3375,6 +3378,7 @@ export class WorldScene extends Phaser.Scene {
     this.aimLineGfx?.setVisible(false);
     this.stones?.destroy();
     this.stones = undefined;
+    this.torchComing = false;
     this.lyingTorches?.destroy();
     this.carcasses?.destroy();
     this.carcasses = undefined;
@@ -3761,12 +3765,14 @@ export class WorldScene extends Phaser.Scene {
     this.torchDress();
   }
 
+  /** A burning torch is on its way from the ground to her hand (`takeUp`): the one that flies is the one that is seen and gives the light. */
+  private torchComing = false;
   private get torchHeld(): boolean {
-    return this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick) !== undefined && !isTownTile(this.b, this.session.pos);
+    return !this.torchComing && this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick) !== undefined && !isTownTile(this.b, this.session.pos);
   }
   /** The torch in her hand burns: it has its flame, and its light at night. */
   get torchLit(): boolean {
-    return this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick)?.lit === true;
+    return !this.torchComing && this.session !== undefined && heldTorch(this.b, this.session.state, this.session.tick)?.lit === true;
   }
   /** Her torch sheets are queued as soon as she owns a torch, so none is made in the frame it first shows; the pump runs them a few steps a frame (held-torch.ts torchAhead). */
   private warmTorch(): void {
@@ -5352,9 +5358,9 @@ export class WorldScene extends Phaser.Scene {
     return !s.busy && this.canSteer(s);
   }
 
-  /** As `canControl`, for her feet alone: what is left of a jump's own time once she has landed does not hold them. */
+  /** As `canControl`, for her feet alone: what is left of a jump's own time once she has landed does not hold them, nor does the server's answer to a thing taken in passing. */
   private canStep(s: GameSession): boolean {
-    return (!s.busy || s.state.player.busyUntil === this.hopBusy) && this.canSteer(s);
+    return (!s.busy || s.state.player.busyUntil === this.hopBusy) && this.canSteer(s, s.taking === true);
   }
 
   /** Whether an action holds her where she stands: she is busy, and not only with what is left of a jump she has landed from. */
@@ -5363,8 +5369,8 @@ export class WorldScene extends Phaser.Scene {
     return s !== undefined && s.busy && s.state.player.busyUntil !== this.hopBusy;
   }
 
-  private canSteer(s: GameSession): boolean {
-    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.waiting && !app.ui.blocking && !this.peek.active;
+  private canSteer(s: GameSession, passing = false): boolean {
+    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && (!s.waiting || passing) && !app.ui.blocking && !this.peek.active;
   }
 
   /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, what takes the control from her is `away`. */
@@ -7518,6 +7524,7 @@ export class WorldScene extends Phaser.Scene {
     const resource = inst.kind === 'resource' ? resourceOf(this.b, nodeId) : undefined;
     const kind = resource ? resourceKind(resource) : treasureKind(this.b.treasures[inst.source]!);
     const action: Action = inst.kind === 'resource' ? { t: 'gather', node: nodeId, at: s.pos } : { t: 'dig', spot: nodeId, at: s.pos };
+    if (takenInPassing(this.b, action)) return this.takeFind(nodeId, action, onDone);
     const unit = s.state.nodes[nodeId]?.taken ?? 0;
     // an action on the server waits for its reply, so the work starts when the answer comes
     const res = await s.act(action);
@@ -7534,6 +7541,59 @@ export class WorldScene extends Phaser.Scene {
     this.auto = { node: nodeId, kind, action, start: s.tick, ms: busy.ms, hits: 0, unit, units, facing: s.facing, underfoot, pending: false, onDone: solved ? undefined : onDone };
     this.held.add(nodeId);
     this.beginUnit(this.auto, busy.tool);
+  }
+
+  /** A find that only has to be picked up: no work, it is in the hand at once. */
+  private async takeFind(id: string, action: Action, onDone?: () => void): Promise<void> {
+    const look = this.digs.get(id);
+    this.held.add(id);
+    const { finds } = this.b.treasures[this.b.instances[id]!.source]!;
+    const res = await this.takeUp(action, finds.length === 1 ? finds[0]!.item : undefined, look);
+    this.held.delete(id);
+    if (!res?.ok) return;
+    // its place is bare: what shows there from now on comes up by itself (refreshNodes)
+    look?.setAlpha(0);
+    if (!res.events.some((e) => e.e === 'riddle')) onDone?.();
+  }
+
+  /**
+   * Takes a lying thing in passing (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md): the body does nothing for it, a walk or a run goes on,
+   * and the thing flies from where it lies to the hand. `from` is its picture on the ground; `heap` names the kind when that picture is a heap one
+   * of many is taken from, and `torch` the burning torch that is taken up. A refusal is told in the kernel's words and the thing lies as it lay.
+   */
+  private async takeUp(action: Action, item: string | undefined, from: Phaser.GameObjects.Image | undefined, as: { heap?: string; torch?: string } = {}): Promise<ActResult | undefined> {
+    const s = this.session;
+    if (!s) return undefined;
+    // with no room for it nothing flies: the kernel says why
+    const fits = item === undefined || (placeRoom(this.b, s.state, item) > 0 && weightRoom(this.b, s.state, item) > 0);
+    const alpha = from?.alpha ?? 1;
+    let flight: ReturnType<StoneLayer['take']> | undefined;
+    if (from && fits) {
+      this.torchComing = as.torch !== undefined;
+      const done = this.torchComing ? () => this.torchInHand() : undefined;
+      flight = this.stoneLayer().take(from, this.player, this.headNow().tall * TAKE_HAND, this.time.now, { kind: as.heap, item, torch: this.torchComing, done });
+      if (this.torchComing) this.lyingTorches?.take(as.torch);
+      if (as.heap === undefined) from.setAlpha(0);
+    }
+    let res: ActResult | undefined;
+    try {
+      res = await s.act(action);
+    } finally {
+      if (res?.ok) flight?.landed();
+      else flight?.drop();
+      if (flight && as.torch !== undefined) this.lyingTorches?.take(undefined);
+      // what was taken is gone with its picture; what still lies there (refused, or one of more) shows again
+      if (from?.active) from.setAlpha(alpha);
+    }
+    if (!res.ok) app.ui.toast(res.error, 'bad');
+    return res;
+  }
+
+  /** The torch that flew is in her hand: from here her own sheet shows it, with its flame and its light. */
+  private torchInHand(): void {
+    this.torchComing = false;
+    this.torchShown = this.torchHeld;
+    this.torchDress();
   }
 
   /**
@@ -8056,7 +8116,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */
   private celebrate(events: GameEvent[]): void {
-    if (!this.falling) this.faceFrame();
+    // a walk goes on over what is taken in passing: it draws her itself
+    if (!this.falling && !this.body.moving) this.faceFrame();
     const laid = events.find((e) => e.e === 'pack');
     let i = 0;
     for (const e of events) {
@@ -8349,13 +8410,14 @@ export class WorldScene extends Phaser.Scene {
   private lifting = false;
 
   /**
-   * A on a tile where stones lie (or the spot's own stone): lift one, a small one into the bag, a large one over the head.
+   * A on a tile where stones lie (or the spot's own stone): lift one, a small one into the bag in passing, a large one over the head with the whole body.
    * The kernel answers by its own rules (strength, load, hands) and the refusal is told in its words.
    */
   liftStone(kind: string): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    this.lifting = kind === ARMS_STONE_KIND;
+    if (this.b.params.liftables[kind]?.class === 'hand') return void this.takeStone(s, kind);
+    this.lifting = true;
     void Promise.resolve(s.act({ t: 'lift', kind, at: s.pos })).then((r) => {
       if (!r.ok) {
         this.lifting = false;
@@ -8367,13 +8429,21 @@ export class WorldScene extends Phaser.Scene {
       // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
       this.redrawStones();
       // the figure plays the lift clip across the lift's own time (the kernel's `lift_ms`, the one number); the carry clip takes over once it is out
-      if (kind === ARMS_STONE_KIND) this.playClip('lift', this.b.params.stones.lift_ms, true);
-      else this.playClip('pickup', this.b.params.stones.lift_ms);
+      this.playClip('lift', this.b.params.stones.lift_ms, true);
       this.time.delayedCall(this.b.params.stones.lift_ms, () => {
         this.lifting = false;
         if (!this.body.moving) this.faceFrame();
       });
     });
+  }
+
+  /** A small stone, or another thing one hand takes, in passing. Its `gain` is heard by itself (ui/feedback.ts); here the stone leaves its ground. */
+  private async takeStone(s: GameSession, kind: string): Promise<void> {
+    const lying = this.stoneLayer().pictureAt(key(s.pos[0], s.pos[1]), kind);
+    const r = await this.takeUp({ t: 'lift', kind, at: s.pos }, kind, lying?.image, lying?.heap ? { heap: kind } : {});
+    if (!r?.ok) return;
+    sound.near('stone-wood', 'stone-stone', 'stone-ground');
+    this.redrawStones();
   }
 
   /** A while both hands hold the stone: set it down on the tile underfoot, on the pile there if there is one. */
@@ -8448,6 +8518,17 @@ export class WorldScene extends Phaser.Scene {
     const y = Math.floor(pointer.worldY / T);
     if (x < 0 || y < 0 || x >= this.b.map.width || y >= this.b.map.height) return undefined;
     return [x, y];
+  }
+
+  /** One of a fallen pack's things, in passing. */
+  private takeFromPack(action: Extract<Action, { t: 'takepackitem' }>): void {
+    void this.takeUp(action, undefined, this.packs?.pictureOf(action.pack, action.index));
+  }
+
+  /** What a torch on the ground or at a fire is offered (torch-target.ts): a burning one that lies there is taken up in passing, a fire's flame comes to the one in the hand. */
+  private takeTorch(action: Action): void {
+    if (action.t !== 'pickup') return void app.ui.hunt(action);
+    void this.takeUp(action, undefined, this.lyingTorches?.pictureOf(action.item), { torch: action.item });
   }
 
   private packTap(x: number, y: number): Extract<Action, { t: 'takepackitem' }> | undefined {
@@ -9064,18 +9145,18 @@ export class WorldScene extends Phaser.Scene {
     const tile: [number, number] = [x, y];
     // a torch in the hand takes its flame before a fire takes wood; one that burns on the ground is taken up before it is gone
     const torch = torchTargetAt(b, s.state, s.tick, s.pos, tile);
-    if (torch) return { label: torch.label, run: () => void app.ui.hunt(torch.action), tile };
+    if (torch) return { label: torch.label, run: () => this.takeTorch(torch.action), tile };
     // Lift from underfoot or push an object on a neighboring tile.
     const stone = this.stoneTarget(s, tile);
     if (stone) return stone;
     // a pile the player put down, under their feet
     const dropped = x === s.pos[0] && y === s.pos[1] ? pileAt(s.state, x, y) : undefined;
-    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => app.ui.pickUp(dropped), tile };
+    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => void this.takeUp({ t: 'pickup', item: dropped, at: s.pos }, dropped, this.piles?.pictureAt(k)), tile };
     // A recovers one of the finds when the pack's authoritative tile is in reach.
     const drop = !this.falling && !this.hop && !this.hopAsked && this.packs?.firstAt(tile, s.tick);
     if (drop) return {
       label: `Pick up ${b.items[drop.item]?.name ?? drop.item}`,
-      run: () => void app.ui.hunt(pickPackDrop(drop, s.pos)),
+      run: () => this.takeFromPack(pickPackDrop(drop, s.pos)),
       tile, ground: { x: drop.x * T, y: drop.y * T },
     };
     const hunt = huntingAt(b, s.state, s.tick, s.pos, tile);

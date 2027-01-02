@@ -26,9 +26,11 @@ vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const image = (): Record<string, unknown> => {
-    const i: Record<string, unknown> = { alive: true };
-    for (const m of ['setOrigin', 'setDepth', 'setScale', 'setPosition', 'setVisible', 'setAlpha']) i[m] = () => i;
-    i.destroy = () => { i.alive = false; };
+    const i: Record<string, unknown> = { alive: true, active: true, alpha: 1, x: 0, y: 0, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 16, rotation: 0, flipX: false, texture: { key: 'stone' }, frame: { name: 0 } };
+    for (const m of ['setOrigin', 'setDepth', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+    i.setPosition = (x: number, y: number) => Object.assign(i, { x, y });
+    i.setAlpha = (alpha: number) => Object.assign(i, { alpha });
+    i.destroy = () => { i.alive = false; i.active = false; };
     return i;
   };
   return { ...real, kitImage: () => image(), baseOf: () => 1 };
@@ -69,11 +71,21 @@ function scene(at: Tile) {
   // the shadow layer as the stone layer uses it: which pictures cast now
   const casting = new Set<unknown>();
   const cast = { add: (img: unknown) => casting.add(img), remove: (img: unknown) => casting.delete(img) };
-  const layer = new StoneLayer({} as never, base, 0, cast as never);
+  /** the shadows of what flies now */
+  const shades = new Set<unknown>();
+  const ellipse = () => {
+    const e: Record<string, unknown> = {};
+    for (const m of ['setPosition', 'setAlpha', 'setDepth']) e[m] = () => e;
+    e.destroy = () => shades.delete(e);
+    shades.add(e);
+    return e;
+  };
+  const layer = new StoneLayer({ add: { ellipse } } as never, base, 0, cast as never);
+  const near = { x: 12, y: 30, depth: 30 };
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'liftStone' | 'setDownStone'>, {
     b: base, session, stones: layer, room: null, falling: false, hop: null, hopAsked: false, lifting: false,
     canControl: () => true, playClip: vi.fn(), faceFrame, body: { moving: false },
-    time: { delayedCall: vi.fn() },
+    time: { now: 0, delayedCall: vi.fn() }, player: near, headNow: () => ({ over: 0, tall: 20 }), torchComing: false,
   });
   layer.refresh(session.state, session.tick);
   /** the loose stones the layer draws on `at` right now */
@@ -85,7 +97,7 @@ function scene(at: Tile) {
   const settle = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
   /** the pictures lying on the ground, and those of them that cast: always the same ones */
   const lying = (): unknown[] => [...(layer as unknown as { shown: Map<string, { images: unknown[] }> }).shown.values()].flatMap((v) => v.images);
-  return { world, session, drawn, settle, faceFrame, layer, casting, lying };
+  return { world, session, drawn, settle, faceFrame, layer, casting, lying, shades, near };
 }
 
 describe('the stone layer follows an accepted act at once', () => {
@@ -97,6 +109,48 @@ describe('the stone layer follows an accepted act at once', () => {
     world.liftStone(HAND_STONE_KIND);
     await settle();
     expect(drawn(), 'the frame after the lift is accepted').toBe(0);
+  });
+
+  test('a small stone flies to the hand with no body move and is gone when it is there; with nothing in the air a frame makes nothing', async () => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
+    const { world, layer, settle, shades, near } = scene([spot.x, spot.y]);
+    const taking = (layer as unknown as { taking: { image: { x: number; y: number; alive: boolean } }[] }).taking;
+    world.liftStone(HAND_STONE_KIND);
+    expect(taking).toHaveLength(1);
+    const { image } = taking[0]!;
+    await settle();
+    expect((world as unknown as { playClip: ReturnType<typeof vi.fn> }).playClip).not.toHaveBeenCalled();
+    layer.frame(70);
+    // she walked on meanwhile: the stone comes to where she is
+    near.x += 9;
+    layer.frame(139);
+    expect(image.x).toBeCloseTo(near.x, 0);
+    expect(image.y).toBeLessThan(near.y);
+    layer.frame(141);
+    expect([taking.length, shades.size, image.alive]).toEqual([0, 0, false]);
+    expect(layer.inAir(0)).toBe(layer.inAir(1));
+  });
+
+  test('a refused stone lies as it lay, and with no room for it nothing flies', async () => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
+    const { world, session, layer, settle, shades, drawn, lying } = scene([spot.x, spot.y]);
+    const toasts: string[] = [];
+    (app as { ui: unknown }).ui = { toast: (t: string) => toasts.push(t) };
+    const act = session.act;
+    session.act = async () => ({ ok: false, error: 'No.' }) as never;
+    world.liftStone(HAND_STONE_KIND);
+    expect(shades.size).toBe(1);
+    await settle();
+    expect([toasts, shades.size, drawn()]).toEqual([['No.'], 0, 1]);
+    expect(lying().every((i) => (i as { alpha: number }).alpha === 1)).toBe(true);
+    session.act = act;
+    const s = session.state as State;
+    session.state = { ...s, player: { ...s.player, bag: { ...s.player.bag, [HAND_STONE_KIND]: 5000 } } };
+    world.liftStone(HAND_STONE_KIND);
+    expect(shades.size, 'too heavy: it does not leave the ground').toBe(0);
+    await settle();
+    expect(toasts).toHaveLength(2);
+    expect((layer as unknown as { taking: unknown[] }).taking).toHaveLength(0);
   });
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {

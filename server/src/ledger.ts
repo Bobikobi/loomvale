@@ -38,7 +38,7 @@
  * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
  * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, KERNEL_VERSION, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOOL_SPEED_KERNEL, TOWN_TORCH_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { BURNT_PLACES_KERNEL, DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, KERNEL_VERSION, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TAKEN_AT_ONCE_KERNEL, TOOL_SPEED_KERNEL, TOWN_TORCH_KERNEL, WORKED_WAY_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 import { isBurntPlaces, isSavedLogLies } from './patch';
 
 /**
@@ -216,11 +216,12 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none;
  * kernel 0.70.0: the broken arch opens by the player's own work, where it opened by itself;
  * kernel 0.72.0: a tool of grade 2 or 3 works faster, so its work ends and its spot is back earlier;
- * kernel 0.75.0: a spent or replaced own fire leaves a tile and tick in the save; kernel 0.76.0: entering town puts out a torch). A state saved before one of them, brought to a kernel that has
+ * kernel 0.75.0: a spent or replaced own fire leaves a tile and tick in the save; kernel 0.76.0: entering town puts out a torch;
+ * kernel 0.79.0: a small stone and a find picked up by hand keep nobody busy, so a step may follow at once). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL, TOWN_TORCH_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL, WORKED_WAY_KERNEL, TOOL_SPEED_KERNEL, BURNT_PLACES_KERNEL, TOWN_TORCH_KERNEL, TAKEN_AT_ONCE_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -228,13 +229,13 @@ export function readsAsKernel(version: unknown): version is string {
 }
 
 /**
- * Select only the town torch rule for a replay. Both the phone's claimed version and the account's saved version
- * can select the pre-town rule if they name the preceding release. Older breaks still use today's replay.
+ * The kernel whose rules a log replays under, by the phone's claimed version or the account's saved one. The step keeps the older rule of two
+ * breaks, the town that puts a torch out and the thing that is taken at once, and reads it off the state's kernel: a version from before the
+ * town's rule plays as the kernel that preceded it, one from between the two plays as itself. Older breaks still use today's replay.
  */
-export function torchReplayKernel(version: unknown): string {
-  return readsAsKernel(version) && !kernelBefore(version, BURNT_PLACES_KERNEL) && kernelBefore(version, TOWN_TORCH_KERNEL)
-    ? BURNT_PLACES_KERNEL
-    : KERNEL_VERSION;
+export function replayKernel(version: unknown): string {
+  if (!readsAsKernel(version) || kernelBefore(version, BURNT_PLACES_KERNEL) || !kernelBefore(version, TAKEN_AT_ONCE_KERNEL)) return KERNEL_VERSION;
+  return kernelBefore(version, TOWN_TORCH_KERNEL) ? BURNT_PLACES_KERNEL : version;
 }
 
 /**
@@ -303,7 +304,7 @@ function playLogged(bundle: Bundle, state: State, action: Action, tick: number):
  * again, so a log that stops replaying at row N is a finding about either the log or the rules.
  */
 export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAction[], savedKernel?: string): ReplayResult {
-  const kernel = torchReplayKernel(savedKernel);
+  const kernel = replayKernel(savedKernel);
   let state = { ...newState(bundle, seed), kernel };
   const ledger: LedgerRow[] = [];
   let provedFrom: ProvedFrom | undefined;

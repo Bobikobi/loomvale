@@ -24,7 +24,7 @@
 import { ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, jumpRule, kernelBefore, newState, recordAction, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, paceOf, spendWalk, type PlayerRecord } from './api';
-import { crossesReplayBreak, goldRowsOf, readsAsKernel, torchReplayKernel, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, readsAsKernel, replayKernel, type LedgerRow } from './ledger';
 
 /**
  * The most game time an opening may claim, in ms. The ladder's opening runs ten minutes at the screen
@@ -150,7 +150,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
   const claimed = kernelOfCopy(upload);
   // Only a hop that kernel had goes at its old price.
   const oldHop = claimed !== undefined && kernelBefore(claimed, JUMP_PAYS_KERNEL) ? jumpRule(bundle) : undefined;
-  let state: State = { ...newState(bundle, upload.seed), kernel: torchReplayKernel(claimed), ...(sky === undefined ? {} : { sky }) };
+  let state: State = { ...newState(bundle, upload.seed), kernel: replayKernel(claimed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   const log: OpeningUpload['log'] = [];
   let movementAt = 0;

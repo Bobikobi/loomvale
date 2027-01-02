@@ -63,7 +63,6 @@ const node = (work: string): string => Object.entries(b.instances).find(([, i]) 
 /** Every action a key starts that holds her and has a clip, and the sheet it plays. */
 const WORK: Record<string, { press(w: Scene): unknown; sheet: RegExp }> = {
   'the lift of a large stone': { press: (w) => w.liftStone('core/large-stone'), sheet: /_lift_/ },
-  'a small stone picked up': { press: (w) => w.liftStone('core/stone'), sheet: /_pickup_/ },
   'a throw': { press: (w) => w.throwNow([14, 12], 'core/stone', 500), sheet: /_throw_/ },
   'a large stone pushed off': { press: (w) => w.throwNow([14, 12], 'core/large-stone', 500), sheet: /_push_/ },
   'a gather': { press: (w) => w.startWork(node('pickup')), sheet: /_pickup_/ },
@@ -163,6 +162,43 @@ describe('work pressed on the move shows its clip', () => {
       expect(w.figure.active, 'the clip is under way').toBe(true);
     }
     expect(w.body.moving, 'she stands at it').toBe(false);
+  });
+
+  /** What one hand takes from the ground in passing: the kernel gives no busy time for it, and the body does nothing. */
+  const TAKEN: Record<string, (w: Scene) => unknown> = {
+    'a small stone': (w) => w.liftStone('core/stone'),
+    'a find': (w) => w.startWork(Object.entries(b.instances).find(([, i]) => i.kind === 'treasure' && !b.treasures[i.source]!.tool)![0]),
+  };
+  const passing = Object.keys(TAKEN).flatMap((what) => (['walk', 'run'] as const).flatMap((gait) => (Object.keys(ANSWERS) as (keyof typeof ANSWERS)[]).map((answer) => [what, gait, answer] as const)));
+  test.each(passing)('%s taken from a %s, answered %s: every frame is a walked one and the way goes on as if nothing was taken', async (what, gait, answer) => {
+    const way = async (take: boolean): Promise<{ xs: number[]; drawn: string[] }> => {
+      const drawn: string[] = [];
+      const w = rig(drawn, ANSWERS[answer]);
+      Object.assign(w, { stoneLayer: () => ({ pictureAt: () => undefined }), digs: new Map(), torchComing: false });
+      Object.assign(w.session, { answer(this: { state: unknown }) { return { ok: true, state: this.state, events: [] }; } });
+      // the account's session says of such an act that her feet go on
+      Object.defineProperty(w.session, 'taking', { get(this: { waiting: boolean }) { return this.waiting; } });
+      const xs: number[] = [];
+      hold([1, 0], gait);
+      for (let i = 0; i < 60; i++) {
+        w.time.now += FRAME;
+        w.session.tick = Math.round(w.time.now);
+        for (const r of w.session.replies.splice(0)) {
+          if (r.at <= w.session.tick) r.give();
+          else w.session.replies.push(r);
+        }
+        if (take && i === 30) void TAKEN[what]!(w);
+        for (let k = 0; k < 5; k++) await Promise.resolve();
+        w.walk(w.session, FRAME);
+        w.drawClip(w.time.now);
+        xs.push(w.body.x);
+      }
+      return { xs, drawn: drawn.slice(-29) };
+    };
+    const [plain, taken] = [await way(false), await way(true)];
+    expect(taken.xs).toEqual(plain.xs);
+    expect(taken.xs.at(-1)!).toBeGreaterThan(taken.xs[30]!);
+    expect(new Set(taken.drawn)).toEqual(new Set(['walking']));
   });
 
   test('what is left of a jump she has landed from does not hold her: the walk takes the place of its landing', () => {

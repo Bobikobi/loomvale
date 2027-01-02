@@ -12,7 +12,7 @@ import {
   type Bundle,
   type GameEvent,
   KERNEL_VERSION,
-  ONE_SKY_KERNEL,
+  TAKEN_AT_ONCE_KERNEL,
   OPENING_LOG_MAX,
   type OpeningUpload,
   type Seed,
@@ -339,8 +339,9 @@ export class Session implements GameSession {
     const stoodAt = state.player.at.join();
     // read before the adapt stamps today's: the log below still names the tiles of this frame
     const frame = state.frame;
-    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
-    const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
+    // an older kernel asks for it too: from before the world had one sky its day keeps the weather it has (sky.ts), and from before a lying
+    // thing was taken at once it would go on waiting over each, since the step reads that rule off the state's kernel
+    const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, TAKEN_AT_ONCE_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
       const kept = adaptState(bundle, state, Math.max(file.tick, state.tick));

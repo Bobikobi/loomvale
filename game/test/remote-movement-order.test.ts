@@ -48,6 +48,7 @@ class GatedWire implements Wire {
 async function ready() {
   const local = Session.fresh(bundle);
   expect(local.act({ t: 'start', starter: 'core/forager', name: 'Tess' }).ok).toBe(true);
+  local.state.player.bag['core/stone'] = 2;
   const server = new FakeServer(bundle, local.state);
   const wire = new GatedWire(server);
   const remote = await RemoteSession.join(bundle, wire);
@@ -179,5 +180,51 @@ describe('actions do not cross a movement correction', () => {
     expect(remote.pos).toEqual(home);
     expect(remote.state.player.at).toEqual(home);
     expect(remote.waiting).toBe(false);
+  });
+});
+
+describe('a thing taken in passing while the server answers', () => {
+  test('her feet go on, and the server hears the take on its own tile and tick before the steps that followed it', async () => {
+    const { server, wire, remote, home, away } = await ready();
+    expect((await remote.act({ t: 'drop', item: 'core/stone', qty: 1, at: home })).ok).toBe(true);
+    remote.report(away);
+    remote.report(home);
+    const gate = wire.hold('request');
+    const flushing = remote.flushMoves();
+    await gate.entered;
+    server.calls.length = 0;
+    remote.advance(16);
+    const pressed = remote.tick;
+    const at: Tile = [...remote.pos];
+    const taken = remote.act({ t: 'pickup', item: 'core/stone', at });
+    expect([remote.waiting, remote.taking]).toEqual([true, true]);
+    remote.advance(200);
+    at[0] = away[0];
+    at[1] = away[1];
+    remote.report(away);
+    gate.release();
+    await flushing;
+    expect(await taken).toMatchObject({ ok: true });
+    expect([remote.waiting, remote.taking]).toEqual([false, false]);
+    await remote.flushMoves();
+    const heard = server.calls.filter((c) => c.path === '/action' || c.path === '/moves').map((c) => c.body as { tick?: number; action?: { at: Tile }; moves?: { at: Tile }[] });
+    const take = heard.findIndex((c) => c.action);
+    expect(heard[take]).toMatchObject({ tick: pressed, action: { at: home } });
+    expect(heard.slice(take + 1).flatMap((c) => c.moves!.map((m) => m.at))).toEqual([away]);
+    expect(server.state.player.at).toEqual(away);
+    expect(server.state.player.bag['core/stone']).toBe(2);
+  });
+
+  test('work holds them as before, and a refused take lets the steps go', async () => {
+    const { server, remote, home, away } = await ready();
+    const work = remote.act({ t: 'lift', kind: 'core/large-stone' });
+    expect([remote.waiting, remote.taking]).toEqual([true, false]);
+    expect((await work).ok).toBe(false);
+    const none = remote.act({ t: 'pickup', item: 'core/axe', at: home });
+    expect(remote.taking).toBe(true);
+    remote.report(away);
+    expect((await none).ok).toBe(false);
+    await remote.flushMoves();
+    expect(server.state.player.at).toEqual(away);
   });
 });

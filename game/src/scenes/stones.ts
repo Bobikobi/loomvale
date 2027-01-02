@@ -13,11 +13,15 @@ import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
 import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
+import { TAKE_MS, TAKE_RISE, takeAlpha, takeRise, takeShare } from '../take-flight';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
 const FLIGHT_SHADOW_DOWN = 1;
+/** a thing taken passes before the body that takes it, on the body's own place in the depth order */
+const TAKEN_OVER = 0.02;
+const MIDDLE = [0.5, 0.5] as const;
 
 interface Shown {
   sig: string;
@@ -42,6 +46,29 @@ interface Flying {
   onTouch: (tile: Tile, sank: boolean) => void;
 }
 
+/** Who takes a thing: her drawn body, read every frame, so the thing comes to the hand of one who walks on. */
+export type Taker = Pick<Phaser.GameObjects.Sprite, 'x' | 'y' | 'depth'>;
+
+/** A lying thing on its way to the hand that took it (take-flight.ts). */
+interface Taking {
+  image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
+  /** it burns: its flame and light go with it */
+  torch: boolean;
+  to: Taker;
+  /** the hand's height over the feet, world px */
+  reach: number;
+  /** the middle of the drawn thing as it lay, and the ground line under it */
+  x: number;
+  y: number;
+  ground: number;
+  turn: number;
+  start: number;
+  /** the act was taken: a burning thing stays at the hand until then, so its light never goes out between the ground and the hand */
+  landed: boolean;
+  done?: () => void;
+}
+
 /** The picture a loose stone is drawn from at a place (world units): on a painted land its copy in the painting's stone colours (painted-bark.ts), else its own. */
 const skinAt = (ref: string, x: number, y: number): string => app.painted?.skinOf(ref, x, y) ?? ref;
 
@@ -52,6 +79,7 @@ export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
   private readonly held: Held[] = [];
   private readonly flying: Flying[] = [];
+  private readonly taking: Taking[] = [];
   private last?: { state: PublicState; tick: number };
 
   constructor(
@@ -153,6 +181,61 @@ export class StoneLayer {
     return v ? v.images.length : 0;
   }
 
+  /** The picture of a `kind` that lies on a tile now, the one in front; `heap` when it is one picture of many stones, which stays as it is when one is taken. */
+  pictureAt(key: string, kind: string): { image: Phaser.GameObjects.Image; heap: boolean } | undefined {
+    const v = this.shown.get(key);
+    const i = v ? v.sig.split(',').lastIndexOf(kind) : -1;
+    const image = v?.images[Math.min(i, v.images.length - 1)];
+    return image && { image, heap: v!.images.length === 1 && i > 0 };
+  }
+
+  /**
+   * A lying thing goes to the hand of `to` in a short flight. It is drawn from the picture `from` it lay as, at the same size; `kind` draws one
+   * stone out of a heap instead. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
+   */
+  take(from: Phaser.GameObjects.Image, to: Taker, reach: number, now: number, what: { kind?: string; item?: string; torch?: boolean; done?: () => void } = {}): { landed(): void; drop(): void } {
+    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, from.texture.key, from.frame.name) : this.throwImage(what.kind);
+    if (what.kind === undefined) image.setOrigin(...(what.item === HAND_STONE_KIND ? STONE_CENTRE.small : MIDDLE)).setScale(from.scaleX, from.scaleY).setFlipX(from.flipX);
+    else image.setScale(baseOf(image) * SMALL_STONE_SCALE);
+    const shadow = this.scene.add.ellipse(0, 0, Math.max(4, Math.min(10, image.displayWidth / 2)), 3, INK, 0.35);
+    const f: Taking = {
+      image, shadow, torch: what.torch === true, to, reach, start: now, landed: false, done: what.done,
+      x: from.x + (image.originX - from.originX) * from.displayWidth,
+      y: from.y + (image.originY - from.originY) * from.displayHeight,
+      ground: from.y + (1 - from.originY) * from.displayHeight,
+      turn: from.rotation,
+    };
+    this.taking.push(f);
+    this.moveTaken(f, now);
+    return {
+      landed: () => { f.landed = true; },
+      drop: () => {
+        const i = this.taking.indexOf(f);
+        if (i >= 0) this.endTake(i);
+      },
+    };
+  }
+
+  /** One frame of a thing on its way to the hand; true once it is there. */
+  private moveTaken(f: Taking, now: number): boolean {
+    const t = (now - f.start) / TAKE_MS;
+    const way = takeShare(t);
+    const x = f.x + (f.to.x - f.x) * way;
+    const ground = f.ground + (f.to.y - f.ground) * way;
+    const alpha = f.torch ? 1 : takeAlpha(t);
+    f.image.setPosition(x, f.y + (f.to.y - f.reach - f.y) * way - TAKE_RISE * takeRise(t))
+      .setRotation(f.turn * (1 - way)).setAlpha(alpha).setDepth(Math.max(f.to.depth, f.ground) + TAKEN_OVER);
+    f.shadow.setPosition(x, ground + FLIGHT_SHADOW_DOWN).setAlpha(0.35 * (1 - 0.6 * way) * alpha).setDepth(Math.round(ground) + 1);
+    return t >= 1 && (f.landed || !f.torch);
+  }
+
+  private endTake(i: number): void {
+    const f = this.taking.splice(i, 1)[0]!;
+    f.image.destroy();
+    f.shadow.destroy();
+    f.done?.();
+  }
+
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
   private inHand?: { image: Phaser.GameObjects.Image; torch: boolean; until: number; footY: number; laid: boolean; behindBody: boolean };
 
@@ -204,10 +287,11 @@ export class StoneLayer {
     const h = this.inHand;
     // asked every frame: with none thrown nothing is made
     const heldFlame = h?.torch && h.laid && tick < h.until;
-    if (!heldFlame && !this.flying.some(isTorchFlight)) return NO_TORCH;
+    if (!heldFlame && !this.flying.some(isTorchFlight) && !this.taking.some(isTorchFlight)) return NO_TORCH;
     const out: AirTorch[] = [];
     if (heldFlame) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
     for (const f of this.flying) if (f.torch && tick < f.until) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
+    for (const f of this.taking) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: 1, depth: f.image.depth });
     return out;
   }
 
@@ -252,6 +336,7 @@ export class StoneLayer {
         this.flying.splice(i, 1);
       }
     }
+    for (let i = this.taking.length - 1; i >= 0; i--) if (this.moveTaken(this.taking[i]!, now)) this.endTake(i);
     let freed = false;
     for (let i = this.held.length - 1; i >= 0; i--) {
       if (this.held[i]!.until > now) continue;
@@ -275,6 +360,11 @@ export class StoneLayer {
       f.shadow.destroy();
     }
     this.flying.length = 0;
+    for (const f of this.taking) {
+      f.image.destroy();
+      f.shadow.destroy();
+    }
+    this.taking.length = 0;
     this.held.length = 0;
   }
 }
