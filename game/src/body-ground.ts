@@ -26,7 +26,7 @@ type Tile = readonly [number, number];
 
 /** The most steps of land between two tiles told one after the other: what the kernel always allows (`stepReach`). */
 const NEAR = 2;
-/** The longest way over land looked for from the tile told to the next one, in steps. */
+/** The longest way over land looked for during a report, in steps. */
 const FAR = 8;
 /** How much nearer another tile must be before she is told on it, art px: standing on the line between two does not swap them. */
 const KEEP = 8;
@@ -187,6 +187,35 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     sides.set(key(x, y), [...(sides.get(key(x, y)) ?? []), ...groups]);
     rings.set(key(x, y), [...(rings.get(key(x, y)) ?? []), ...groups.flat()]);
   }
+  const defaultSide = new Map([...sides].map(([id, groups]) => {
+    const by = comes.get(id);
+    return [id, (by && groups.find((side) => side.some((t) => same(t, by)))) ?? groups[0]] as const;
+  }));
+  const reports = (path: readonly Tile[]): Tile[] => path.filter((_, i) => (path.length - 1 - i) % NEAR === 0);
+  /** A drawn slope can leave a cut beside land whose map route goes round to a stair. Work out those longer reports here. */
+  const exits = new Map<number, Map<number, Tile[]>>();
+  for (const [x, y] of cut) {
+    const ring = rings.get(key(x, y));
+    if (!ring) continue;
+    for (const [dx, dy] of EIGHT) {
+      const to: Tile = [x + dx, y + dy];
+      const id = key(to[0], to[1]);
+      if (!land(to[0], to[1]) || rings.has(id)) continue;
+      const level = levelAt(b.map, to[0], to[1]);
+      for (const at of ring) {
+        if (levelAt(b.map, at[0], at[1]) === level) continue;
+        const from = key(at[0], at[1]);
+        const cached = exits.get(id);
+        if (cached?.has(from)) continue;
+        const path = way(at, to, 2 * FAR);
+        if (path && path.length > FAR) {
+          const by = cached ?? new Map<number, Tile[]>();
+          by.set(from, reports(path));
+          exits.set(id, by);
+        }
+      }
+    }
+  }
   // the ways in and out of each, by the tile on the other side
   const doors = new Map<number, Set<number>>();
   for (const [x, y] of ground) {
@@ -200,11 +229,9 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     doors.set(key(x, y), to);
   }
   // her box leans over the side of a tile that is another bank's ground, or beside a bridge's deck, and the drawn line keeps her middle out
-  const leant = new Set<number>();
   /** the tiles that are no ground of the list (the deck, or the bank beside it) her box leans from, by the tile it leans over */
   const leansFrom = new Map<number, Tile[]>();
   for (const [x, y, tx, ty] of names.lean ?? []) {
-    leant.add(key(x!, y!)).add(key(tx!, ty!));
     doors.get(key(x!, y!))?.add(key(tx!, ty!));
     doors.get(key(tx!, ty!))?.add(key(x!, y!));
     for (const [on, by] of [[[x!, y!], [tx!, ty!]], [[tx!, ty!], [x!, y!]]] as [Tile, Tile][]) if (!rings.has(key(by[0], by[1]))) leansFrom.set(key(on[0], on[1]), [...(leansFrom.get(key(on[0], on[1])) ?? []), by]);
@@ -231,7 +258,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       }
       front = next;
     }
-    return both[0];
+    return defaultSide.get(tile);
   };
   /** the named tiles of a way the player opens, and whether one is open now: then the map's own rule holds there */
   const onWays = new Set(ground.filter(([x, y]) => onWay(x, y)).map(([x, y]) => key(x, y)));
@@ -271,10 +298,16 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
         for (const t of ring) if (off(x, y, t) < off(x, y, to)) to = t;
         if (ring.some((t) => same(t, at)) && off(x, y, at) <= off(x, y, to) + KEEP) return [];
       }
-      // no two tiles told one after the other lie further apart than a report always reaches
-      // and with no way there her middle is a pixel over the side her box leans over: she stays told on her own bank
+      // No two tiles told one after the other lie further apart than a report always reaches.
+      const exit = exits.get(key(to[0], to[1]))?.get(key(at[0], at[1]));
+      if (exit) return exit.slice();
       const path = way(at, to, FAR);
-      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : ring && leant.has(key(tile[0], tile[1])) ? [] : [to];
+      if (path) return reports(path);
+      // A restored way is missing from the table of bare land.
+      if ((opened(to[0], to[1]) || opened(at[0], at[1])) &&
+          Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
+          step(at[0], at[1], to[0], to[1])) return [to];
+      return [];
     },
     lands: (x, y, discs) => {
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
