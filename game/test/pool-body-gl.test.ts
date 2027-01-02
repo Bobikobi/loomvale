@@ -145,6 +145,8 @@ describe("the bodies' card, a drawing's run", () => {
     expect(calls.filter((c) => c.what === 'drop').length).toBe(2);
     expect(card.sent.held).toBe(sheetCost(fig));
     expect(card.sent.sheetMost).toBe(sheetCost(fig));
+    // the longest a sheet took, packed and sent, is kept as a measure
+    expect(card.sent.sheetMs).toBeGreaterThanOrEqual(0);
   });
 
   it('sends one new sheet a drawing: the body of a second one waits for the next', () => {

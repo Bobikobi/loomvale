@@ -42,6 +42,8 @@ const MAP_KEY = 'fx-pool-map';
 const BOX_KEY = 'fx-pool-box';
 /** The targets the card lights the bodies into (pool-body-gl.ts): one a body, and the three all bodies share. */
 const BODY_KEY = 'fx-pool-body';
+/** The step a body's texture grows by under `hold=bodycard`, in texels a side. */
+const BODY_STEP = 32;
 const CASTER_KEY = 'fx-pool-caster';
 const CONTACT_KEY = 'fx-pool-contact';
 const HER_KEY = 'fx-pool-her';
@@ -460,7 +462,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, cardBodySheets: 0, cardBodySheetMost: 0, cardBodyHeld: 0, cardBodyDropped: 0, cardBodyNoPage: 0, cardBodyNoSize: 0, cardBodyWaits: 0, cardBodyLarge: 0, cardBodyFull: 0, bodyTargets: 0, bodyCanvases: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, cardBodySheets: 0, cardBodySheetMost: 0, cardBodySheetMs: 0, cardBodyHeld: 0, cardBodyDropped: 0, cardBodyNoPage: 0, cardBodyNoSize: 0, cardBodyWaits: 0, cardBodyLarge: 0, cardBodyFull: 0, bodyTargets: 0, bodyCanvases: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand; wood?: number }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -861,7 +863,7 @@ export class PaintedPool {
     }
     // what it sent, holds and left to the processor, as it stands after this drawing (a sheet goes at the ask, so also in a drawing with no body to draw)
     const { sent, refused } = card;
-    [c.cardBodyBytes, c.cardBodySheetBytes, c.cardBodyDraws, c.cardBodySheets, c.cardBodySheetMost, c.cardBodyHeld, c.cardBodyDropped] = [sent.bytes, sent.sheetBytes, sent.draws, sent.sheets, sent.sheetMost, sent.held, sent.dropped];
+    [c.cardBodyBytes, c.cardBodySheetBytes, c.cardBodyDraws, c.cardBodySheets, c.cardBodySheetMost, c.cardBodySheetMs, c.cardBodyHeld, c.cardBodyDropped] = [sent.bytes, sent.sheetBytes, sent.draws, sent.sheets, sent.sheetMost, sent.sheetMs, sent.held, sent.dropped];
     [c.cardBodyNoPage, c.cardBodyNoSize, c.cardBodyWaits, c.cardBodyLarge, c.cardBodyFull] = [refused.page, refused.size, refused.waits, refused.large, refused.full];
   }
 
@@ -1828,13 +1830,16 @@ export class PaintedPool {
     const key = `${CASTER_KEY}-${c}`;
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     if (had?.card) this.scene.textures.remove(had.card.key);
-    const cw = Math.max(w, had?.w ?? 0) + 8;
-    const ch = Math.max(h, had?.h ?? 0) + 8;
+    // under the lever a body's texture grows in steps of BODY_STEP: a target made again is a new framebuffer in a walking frame, and a walk's bodies outgrew their own by a few texels
+    // 25 times in 20 s with the canvas's margin of 8 (the processor's road keeps that margin as it is)
+    const onCard = this.bodyOnCard && !this.bodyGlOff;
+    const cw = onCard ? Math.ceil(Math.max(w, had?.w ?? 0) / BODY_STEP) * BODY_STEP : Math.max(w, had?.w ?? 0) + 8;
+    const ch = onCard ? Math.ceil(Math.max(h, had?.h ?? 0) / BODY_STEP) * BODY_STEP : Math.max(h, had?.h ?? 0) + 8;
     // what it is filled into is made by the road that fills it: the card's target at the body's first fill there (cardBody), the processor's canvas here and now when the card is not
     // asked (so a body laid ahead of the first lit drawing has its canvas ahead of it too, as it always had), or at a body's first fill by the processor under the lever (canvasOf)
     const made: CasterTex = { key, u32: NO_TEXELS, w: cw, h: ch, raster: had?.raster, place: had?.place, full: had?.full };
     this.casterTex[c] = made;
-    if (!this.bodyOnCard || this.bodyGlOff) this.canvasOf(c, made);
+    if (!onCard) this.canvasOf(c, made);
     return made;
   }
 

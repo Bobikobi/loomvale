@@ -574,10 +574,11 @@ export class BodyGl<T, Target> {
   private drawing = 0;
   private sheetAt = -1;
   /**
-   * What was sent and drawn (a measure): the page's bytes, the sheets' bytes and how many, the draws, the bodies; the most sheet bytes sent in one drawing, the sheet bytes the card
-   * holds now, and the sheets deleted to stay under the limit.
+   * What was sent and drawn (a measure): the page's bytes, the sheets' bytes and how many, the draws, the bodies; the most sheet bytes sent in one drawing and the longest a sheet
+   * took in milliseconds (its pictures packed and sent, which is the work of the drawing that first asks with it), the sheet bytes the card holds now, and the sheets deleted to
+   * stay under the limit.
    */
-  readonly sent = { bytes: 0, sheetBytes: 0, sheets: 0, draws: 0, bodies: 0, sheetMost: 0, held: 0, dropped: 0 };
+  readonly sent = { bytes: 0, sheetBytes: 0, sheets: 0, draws: 0, bodies: 0, sheetMost: 0, sheetMs: 0, held: 0, dropped: 0 };
   /**
    * The asks left to the processor, by why: the body does not fit the `page` or the shared targets; its pictures or its target are of a `size` the card does not take; its sheet
    * `waits` for a drawing in which no other sheet is sent; its sheet is too `large` to send in one drawing; every sheet the card holds is in use (`full`).
@@ -724,6 +725,7 @@ export class BodyGl<T, Target> {
       this.dropSheet(oldest);
       sent.dropped++;
     }
+    const t0 = performance.now();
     const sheet = this.d.picture(maps.aw, maps.ah);
     const normal = this.d.picture(maps.nw, maps.nh);
     const colour = maps.colours ? this.d.picture(maps.aw, maps.ah) : undefined;
@@ -737,6 +739,7 @@ export class BodyGl<T, Target> {
     sent.sheets++;
     sent.sheetBytes += bytes;
     if (bytes > sent.sheetMost) sent.sheetMost = bytes;
+    sent.sheetMs = Math.max(sent.sheetMs, performance.now() - t0);
     return s;
   }
 
