@@ -1472,16 +1472,16 @@
       "kind": "person",
       "height": 44,
       "r": 6,
-      "front": 127,
-      "why": "Elder Maru at his place, tile 12,7, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
-      "pts": [[730, 114], [742, 114]]
+      "front": 191,
+      "why": "Elder Maru at his place, tile 13,8 and 6 px west of its middle, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[788, 178], [800, 178]]
     },
     {
       "id": "town-rock-64",
       "kind": "bush",
       "height": 24,
       "r": 6,
-      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
+      "why": "The bush outside the town wall's west side, piece 64 (scene x693-740, y112-152). The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
       "pts": [[701, 133], [738, 133], [756, 158]]
     },
     {

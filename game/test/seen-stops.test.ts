@@ -10,7 +10,7 @@
  * picture is not measured. A tile that stops her further from anything is named in STOPS with what holds her there: a tile mended comes off the list, a new one is red.
  * The step between two open tiles that the map's levels refuse is held to the same bar, and named in STEPS: nothing is shut there, so a walk that looked at shut tiles alone went past it.
  */
-import { type Bundle, hazardsOf, makeWalkable, newState, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, hazardsOf, makeWalkable, newState, npcTile, stepRuleFor, windowOpen } from '@game/kernel';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { loadCoreBundle } from '../../tools/test/helpers/world';
@@ -18,6 +18,7 @@ import named from '../src/body-ground.json';
 import { type Names, bodyGroundOf, denShut } from '../src/body-ground';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
+import { besideOf } from '../src/townsfolk';
 import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree } from '../src/walking';
 import { SEEN, STEP, TOP, blocks, fixture, flood, inkNear, scene, seenFrom, valleyGround, valleyInk } from './helpers/valley-ground';
 
@@ -72,8 +73,17 @@ const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
 const unseen = (line: BlockLine, on = line.until ? drawn : stays): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y, on)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
 
 test('every foot of a drawn foot line lies within 8 px of something drawn', () => {
-  const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id)).map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));
+  const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id) && l.kind !== 'person').map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));
   expect(Object.keys(over).sort(), JSON.stringify(over)).toEqual(Object.keys(BARE_LINES).sort());
+});
+
+test('the line of a person, drawn by the kit and not by the painting, lies at the feet of a character of the map', () => {
+  const b = loadCoreBundle();
+  // a character's line is 14 px over the lower edge of its tile, under the middle of the figure as it is drawn; the picture starts one tile in and TOP rows down
+  const feet = Object.keys(b.npcs).map((id) => [npcTile(b, id)!, besideOf(b, id)] as const).map(([[x, y], dx]) => `${(x - 0.5) * 64 + dx},${(y + 1 - TOP) * 64 - 14}`);
+  const people = lines.filter((l) => l.kind === 'person');
+  expect(people.map((l) => l.id)).toEqual(['town-maru']);
+  for (const { id, pts } of people) expect(feet, id).toContain(`${(pts[0]![0] + pts.at(-1)![0]) / 2},${pts[0]![1]}`);
 });
 
 test('the list of what is not measured only shrinks', () => {

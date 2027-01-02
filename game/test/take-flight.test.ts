@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { Action, Bundle } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { TAKE_MS, takeAlpha, takeRise, takeShare, takenInPassing } from '../src/take-flight';
+import { handOver, TAKE_MS, takeAlpha, takeRise, takeShare, takenInPassing } from '../src/take-flight';
 
 let b: Bundle;
 beforeAll(() => { b = loadBundle(); });
@@ -19,6 +19,13 @@ describe('the flight', () => {
     for (let i = 1; i < at.length; i++) expect(takeShare(at[i]!)).toBeGreaterThan(takeShare(at[i - 1]!));
     expect([takeRise(0), takeRise(0.5), takeRise(1)]).toEqual([0, 1, 0]);
     expect([takeAlpha(0), takeAlpha(0.7), takeAlpha(1)]).toEqual([1, 1, 0]);
+  });
+
+  test('the hand is measured from her drawn soles, which lie under the point she stands by', () => {
+    // a body of 160 whose soles are 42 under the point: the hand is at her hip, not at her face
+    expect(handOver({ over: 118, tall: 160 })).toBeCloseTo(28.4, 1);
+    // a sheet that stands on the point itself
+    expect(handOver({ over: 160, tall: 160 })).toBeCloseTo(70.4, 1);
   });
 });
 

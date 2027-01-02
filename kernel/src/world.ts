@@ -243,11 +243,13 @@ function besideLand(map: MapDef, solid: Uint8Array, x: number, y: number): boole
   });
 }
 
-/** Tile an NPC stands on. */
+/** Tile an NPC stands on: the one their slot names (`tiles`), else the slot's middle. */
 export function npcTile(bundle: Bundle, npcId: string): [number, number] | undefined {
   const npc = bundle.npcs[npcId];
   const slot = npc && findSlot(bundle.map, npc.place.slot);
-  return slot ? centerOf(slot) : undefined;
+  if (!slot) return undefined;
+  const own = slot.tiles_for === undefined ? slot.tiles?.[0] : undefined;
+  return own ? [own.x, own.y] : centerOf(slot);
 }
 
 /** Tile a camp upgrade stands on, inside the first camp slot of the map. */

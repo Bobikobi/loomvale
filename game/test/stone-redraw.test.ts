@@ -90,7 +90,7 @@ function scene(at: Tile) {
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'liftStone' | 'setDownStone'>, {
     b: base, session, stones: layer, room: null, falling: false, hop: null, hopAsked: false, lifting: false,
     canControl: () => true, playClip: vi.fn(), faceFrame, body: { moving: false },
-    time: { now: 0, delayedCall: vi.fn() }, player: near, headNow: () => ({ over: 0, tall: 20 }), torchComing: false,
+    time: { now: 0, delayedCall: vi.fn() }, player: near, headNow: () => ({ over: 15, tall: 20 }), torchComing: false,
   });
   layer.refresh(session.state, session.tick);
   /** the loose stones the layer draws on `at` right now */
@@ -130,7 +130,8 @@ describe('the stone layer follows an accepted act at once', () => {
     near.x += 9;
     layer.frame(139);
     expect(image.x).toBeCloseTo(near.x, 0);
-    expect(image.y).toBeLessThan(near.y);
+    // her crown is 15 over the point she stands by and she is 20 tall, so her soles lie 5 under it: the hand, 0.44 of her height up, is 3.8 over it and not 8.8, which is her face
+    expect(image.y).toBeCloseTo(near.y - 3.8, 0);
     layer.frame(141);
     expect([taking.length, shades.size, image.alive]).toEqual([0, 0, false]);
     expect(layer.inAir(0)).toBe(layer.inAir(1));

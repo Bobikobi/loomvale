@@ -86,7 +86,7 @@ const LAYOUT = `(() => {
   const buttons = [...document.querySelectorAll('.touch .tbtn')].filter((b) => b.getBoundingClientRect().width > 0)
     .map((b) => ({ name: b.className.replace(' down', ''), ...box(b) }));
   const hud = [];
-  for (const el of document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter')) { const r = el.getBoundingClientRect(); if (r.height > 0) hud.push({ name: el.className, ...box(el) }); }
+  for (const el of document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter, .bar .bar-places')) { const r = el.getBoundingClientRect(); if (r.height > 0) hud.push({ name: el.className, ...box(el) }); }
   return { buttons, hud };
 })()`;
 

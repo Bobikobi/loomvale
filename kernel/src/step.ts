@@ -100,6 +100,7 @@ import {
   nightFalls,
   nodeVerb,
   powerCap,
+  QUICK_PLACES,
   professionLevel,
   hpCap,
   nodeCost,
@@ -114,6 +115,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type QuickPlaces,
   type SearchState,
 } from './state';
 import { holds } from './story';
@@ -127,8 +129,9 @@ export type Action =
   /**
    * Pick the race and begin: the seed draws the wake pocket. `starter` is the format 1 word, still
    * read so a logged game replays: it names the race and the pocket the old starter became.
+   * `places` begins the game with its quick places filling by themselves (kernel 0.80); a log without it replays as it played.
    */
-  | { t: 'start'; race?: string; starter?: string; name: string; look?: number }
+  | { t: 'start'; race?: string; starter?: string; name: string; look?: number; places?: true }
   | { t: 'carve'; name: string }
   /** work one unit of a node (the client asks again when the unit ends, until the player stops); `grade` is a field of format-1 logs, read and set aside */
   | { t: 'gather'; node: string; grade?: number; at: Tile; grow?: true }
@@ -175,6 +178,8 @@ export type Action =
   | { t: 'arrange'; from: Tile; to: Tile }
   /** repack the bag: the largest area first, then the taller, then by item id, each at the first free spot */
   | { t: 'sort' }
+  /** put a thing of the bag in a quick place, 0 to 7, or empty the place (null); a thing stands in one place, so one that had another leaves it, and what was here takes that one */
+  | { t: 'quick'; place: number; item: string | null }
   /** pick a dropped thing up again from the tile the player stands on; `qty` takes part of a pile (left out: all of it) */
   /** `item` is a thing of the pile here, or the fire id of a burning torch here or beside her (`torchFireId`) */
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
@@ -749,6 +754,8 @@ function act(ctx: Ctx, a: Action): void {
       return arrange(ctx, a.from, a.to);
     case 'sort':
       return sortBag(ctx);
+    case 'quick':
+      return placeQuick(ctx, a.place, a.item);
     case 'pickup':
       return pickUp(ctx, a.item, a.qty);
     case 'takepack':
@@ -857,6 +864,8 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
     const layer = w?.look === true ? s.player.looks : s.player.worn;
     if (w && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(layer).includes(stack.item)) wear(ctx, stack.item, undefined);
   }
+  // after the outfit: what is worn from the first morning takes no place
+  if (a.places) s.player.quick = emptyPlaces();
 }
 
 /** The tile a node or a dig spot is worked on. One the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`): a live one reaches it where it stands now. */
@@ -2967,6 +2976,34 @@ function sortBag(ctx: Ctx): void {
   s.player.layout = packed.layout;
 }
 
+const emptyPlaces = (): QuickPlaces => ({ at: Array.from({ length: QUICK_PLACES }, () => null), had: [] });
+
+/** Put a thing in a quick place, or empty it; no time passes. */
+function placeQuick(ctx: Ctx, place: number, item: string | null): void {
+  const p = ctx.s.player;
+  if (!Number.isSafeInteger(place) || place < 0 || place >= QUICK_PLACES) refuse('There is no such place.');
+  const quick = p.quick ?? emptyPlaces();
+  if (item === null) {
+    if (quick.at[place] === null) refuse('That place is empty.');
+    quick.at[place] = null;
+    return;
+  }
+  const from = quick.at.indexOf(item);
+  if (!Object.hasOwn(ctx.b.items, item) || (from < 0 && (p.bag[item] ?? 0) < 1)) refuse('You do not have that.');
+  if (from >= 0) quick.at[from] = quick.at[place]!;
+  quick.at[place] = item;
+  if (!quick.had.includes(item)) quick.had.push(item);
+  p.quick = quick;
+}
+
+/** A thing that came into the bag takes the first free quick place, once in a game for each id. */
+function fillQuick(p: State['player'], item: string): void {
+  const free = p.quick?.at.indexOf(null) ?? -1;
+  if (!p.quick || free < 0 || p.quick.had.includes(item)) return;
+  p.quick.at[free] = item;
+  p.quick.had.push(item);
+}
+
 /** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
 function drop(ctx: Ctx, itemId: string, qty: number): void {
   const p = ctx.s.player;
@@ -3288,6 +3325,7 @@ function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
     recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
   }
   ctx.events.push({ e: 'gain', item: itemId, qty });
+  fillQuick(s.player, itemId);
   if (!s.player.journal.includes(itemId)) {
     s.player.journal = [...s.player.journal, itemId].sort();
     ctx.events.push({ e: 'discover', item: itemId });

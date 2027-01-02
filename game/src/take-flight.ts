@@ -8,6 +8,8 @@ import { type Action, type Bundle } from '@game/kernel';
 export const TAKE_MS = 140;
 /** The hand over the feet, as a share of her height. */
 export const TAKE_HAND = 0.44;
+/** How far the hand is over the point she stands on the map by: her crown is `over` it and she is `tall`, and her drawn soles lie under it by the rest. */
+export const handOver = (at: { over: number; tall: number }): number => at.over - at.tall * (1 - TAKE_HAND);
 /** How far the way rises over the straight line between the two, world px. */
 export const TAKE_RISE = 4;
 /** The share of the flight from which the thing goes into the hand and is seen no more. */
