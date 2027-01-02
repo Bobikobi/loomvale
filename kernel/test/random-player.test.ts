@@ -27,6 +27,11 @@ describe('a player who plays at random', () => {
     expect(run.accepted).toBeGreaterThan(1000);
     expect(Object.values(run.state.player.quests)).toContain('done');
   });
+
+  // a longer walk: in 3000 steps this seed also feeds a full fire and comes to a reward with a full bag
+  test('seed 7 breaks no rule in 3000 steps', () => {
+    expect(play(bundle, 7, 3000).faults).toEqual([]);
+  });
 });
 
 describe('the animals round a player who plays at random', () => {
