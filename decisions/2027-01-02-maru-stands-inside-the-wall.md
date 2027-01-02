@@ -6,6 +6,7 @@
 - **Old logs:** the row `map.moved_people` has his tile of before; a step made beside it plays again, a live one is refused.
 - ❌ **Not 15,7:** he would cover the fruit crate and narrow the way to his own door, and his doorstep would be two tiles from him, where no task can be given indoors. **Not 14,8:** the shed's roof covers it.
 - **His way home** is one leg up to the door: two short turns for a few px read as a twitch.
+- **The opening** is 3.2 s shorter. The clothing route sets out a whole game hour later for it, so its pinned minutes move (docs/design/CLOTHING_BALANCE.md); its active minutes do not.
 - **Left as it was:** the tile next to him over the wall (12,8) is near enough to speak to him, as the doorstep was before.
 - **Retry when** the town's people get rounds of their own, or the shed or the lamp beside him is redrawn.
 - Model: Claude Opus 5.6. Follows 2026-12-21 "Maru stands one tile west of his door's step" and 2026-12-27 "The town wall is shut at its west corner".
