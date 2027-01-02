@@ -7078,7 +7078,6 @@ export class PaintedMount {
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
-    this.stepFolkEdge();
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
@@ -7120,8 +7119,9 @@ export class PaintedMount {
   /**
    * The town people's edge (the owner's pick of 07.12, hub card people-town-0712b: "each townsperson wears the figure's own edge"): the same eight flat copies and the same tint
    * rule as the figure's, in the ground under each one's own feet, behind them. Follows what the scene does to them (the breath's scale, the blink's frame, the fire's hiding).
+   * The scene calls it once their bodies are set and before the night pool reads them: an edge that came later made the pool lay a lit person twice at every breath.
    */
-  private stepFolkEdge(): void {
+  stepFolkEdge(): void {
     const w = this.world;
     const people = w.people ?? [];
     // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise

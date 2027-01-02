@@ -4474,6 +4474,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.worldAir.swayFog(time);
     this.animate(time, delta);
+    app.painted?.stepFolkEdge();
     this.worldAir.bakeNextCloud(this.session, this.cloudDay);
     if (this.stream) this.stream.update(this.player ? Math.floor(this.player.x / T) : 0, this.player ? Math.floor(this.player.y / T) : 0);
     const at = this.stream?.centre;
