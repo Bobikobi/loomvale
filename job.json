@@ -1,0 +1,37 @@
+{
+  "id": "fix-maru-inside-the-wall-20270102T125510-d9ad",
+  "kind": "test",
+  "ref": "fix/maru-inside-the-wall",
+  "sha": "9c4975153490b260daa2f2745ffdd50ed6c754dc",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [
+    "kernel/test/moved-people.test.ts",
+    "game/test/home-hours.test.ts",
+    "game/test/home-wait.test.ts",
+    "game/test/town-wall-corner.test.ts",
+    "tools/test/treasure-tiles.test.ts",
+    "game/test/height-walk.test.ts",
+    "game/test/seen-stops.test.ts",
+    "game/test/targets.test.ts",
+    "kernel/test/invariants.test.ts",
+    "kernel/test/height-walk.test.ts",
+    "tools/test/opening.test.ts",
+    "tools/test/slots.test.ts",
+    "tools/test/home-door-check.test.ts",
+    "tools/test/valley-inventory.test.ts",
+    "tools/test/first-night.test.ts",
+    "tools/test/play.test.ts",
+    "server/test/town-campfire-saves.test.ts",
+    "server/test/logs-cross-a-shift.test.ts",
+    "server/test/sim.test.ts",
+    "game/test/figure-place.test.ts",
+    "game/test/room-house.test.ts",
+    "kernel/test/search-home.test.ts",
+    "kernel/test/sleep-home.test.ts"
+  ],
+  "stage": "handover"
+}
