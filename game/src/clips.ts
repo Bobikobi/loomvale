@@ -346,8 +346,8 @@ export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame
 /** The walk drawing last shown, counted on from cycle to cycle (`pose`), the way walked then (art px), and the drawing and place its foot landed at. */
 export interface StepSeen { key: string; pose: number; walked: number; land?: { pose: number; walked: number; end: number } }
 
-/** Where in the way between two drawings the next one of a standing foot comes up: a little before the middle, so at 60 frames a second the fourth is followed by the lift and not held. */
-const STANCE_EARLY = 0.6;
+/** How much of a drawing early the next one of a standing foot comes up: enough that at 60 frames a second the fifth is followed by the lift and not held. */
+const STANCE_EARLY = 0.75;
 
 /**
  * The drawing of a walk whose sheet names its standing ones (`Stance`). By the distance alone a screen that shows nearly one drawing a frame holds every seventh for a second frame, and

@@ -11,13 +11,13 @@ import type { SheetKind } from './walking';
 
 export type Side = 'front' | 'side' | 'back' | 'downleft' | 'upleft';
 type Move = 'walk1' | 'walk2' | 'fell' | 'stand';
-/** `travel_mpx`: the ground a drawing covers, thousandths of an art px. `stance`: the drawings with a foot on the ground, the same in the three figures (clips.ts `stepPose`). */
+/** `travel_mpx`: the ground a drawing covers, thousandths of an art px. `stance`: the drawings with a foot on the ground, counted by the figure whose foot stands longest: the man's (clips.ts `stepPose`). */
 interface Sheet { frames: number; travel_mpx?: number; frame_ms?: number; stance?: Stance; sides: readonly Side[] }
 
 /** The sheets each of the three figures has. `walk1` is the brisk walk, `walk2` the calm one. `stand` is the standing drawing from the front and down-left; on the other sides it is the calm walk's first drawing, until the standing ones are accepted. */
 export const SHEETS: Readonly<Record<Move, Sheet>> = {
   walk1: { frames: 12, travel_mpx: 20000, sides: ['side', 'back'] },
-  walk2: { frames: 24, travel_mpx: 7179, stance: { lands: [0, 12], poses: 4 }, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
+  walk2: { frames: 24, travel_mpx: 7179, stance: { lands: [0, 12], poses: 5 }, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
   fell: { frames: 26, frame_ms: 20, sides: ['side', 'back', 'downleft', 'upleft'] },
   stand: { frames: 1, sides: ['front', 'side', 'back', 'downleft', 'upleft'] },
 };

@@ -38,22 +38,24 @@ function cellsOf(who: (typeof WHO)[number]): ReturnType<typeof readCells> {
 }
 
 /** The slide of a standing foot, art px, the median of a take, at every start: the least and the most. */
-function slides(who: (typeof WHO)[number], fps: number, mend: boolean): { least: number; most: number; worst: number } {
+function slides(who: (typeof WHO)[number], fps: number, mend: boolean): { least: number; most: number; worst: number; rode: number } {
   const cells = cellsOf(who);
   const { cell } = FIGURES[who];
   const reads = STARTS.map((from) => {
     const ways = waysOf(fps, from);
     const rows = shown(ways, mend).map((frame, i) => ({ tex: 'human_slow_walk_left', frame: String(frame), flip: false, x: (4000 - ways[i]!) / 4, y: 0, dw: cell / 12, ox: 0.5, bpx: 4000 - ways[i]!, bpy: 0, speed: PACE, moving: true, take: 0 }));
-    const { slid, step } = readSteps(rows, cells, 2);
-    return { median: slid.median * step, worst: slid.worst * step };
+    const { slid, held, step } = readSteps(rows, cells, 2);
+    return { median: slid.median * step, worst: slid.worst * step, rode: held.worst * step };
   });
-  return { least: Math.min(...reads.map((r) => r.median)), most: Math.max(...reads.map((r) => r.median)), worst: Math.max(...reads.map((r) => r.worst)) };
+  return { least: Math.min(...reads.map((r) => r.median)), most: Math.max(...reads.map((r) => r.median)), worst: Math.max(...reads.map((r) => r.worst)), rode: Math.max(...reads.map((r) => r.rode)) };
 }
 
 describe('the held drawing of the calm walk', () => {
-  it.each(WHO)('%s: the sheet has a foot on the ground in every drawing named as standing', (who) => {
-    const cells = cellsOf(who);
-    for (const land of stance!.lands) for (let i = 0; i < stance!.poses; i++) expect(cells[land + i]!.planted, `drawing ${land + i}`).toBe(true);
+  it.each(WHO)('%s: every drawing of the sheet with a foot on the ground is named as standing', (who) => {
+    const named = stance!.lands.flatMap((land) => Array.from({ length: stance!.poses }, (_, i) => land + i));
+    const planted = cellsOf(who).flatMap((c, i) => (c.planted ? [i] : []));
+    expect(planted.length).toBeGreaterThan(7);
+    for (const i of planted) expect(named, `drawing ${i}`).toContain(i);
   });
 
   it.each(WHO)('%s: by the way alone the slide hangs on where the walk began; now it does not, and is at the low end', (who) => {
@@ -65,6 +67,9 @@ describe('the held drawing of the calm walk', () => {
     // the drawings' own 22 sheet px over three frames of 2.05 art px: what no choice of drawing takes away
     expect(after.most).toBeLessThan(1.2);
     expect(after.worst).toBeLessThan(1.5);
+    // the body never rides on over a standing foot while one drawing stays up: with four drawings named it did over the man's fifth, 2.05 art px a step
+    expect(before.rode).toBeGreaterThan(2);
+    expect(after.rode).toBe(0);
   });
 
   it('holds a drawing with the foot in the air, never a standing one, at 60 frames a second', () => {
