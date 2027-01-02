@@ -26,6 +26,8 @@ const SEAT = 1.5;
 export const TORCH_SHEET = `${KIT}props/torch`;
 /** its flame: the hand's flame sheets are drawn at the figure's fit, this one at the land's own art px */
 export const TORCH_FLAME_SHEET = `${KIT}props/torch_flame_10`;
+/** A torch off the hand and its flame are the light itself: the night's pool never lists them as a body, or each step of the loop would lay the shadows of every light near it again. */
+export const isTorchLight = (sheet: string): boolean => sheet === TORCH_SHEET || sheet === TORCH_FLAME_SHEET;
 
 /** a lying torch's shadow: as long as the stick and low, world px */
 const SHADOW = [4.5, 1.5] as const;

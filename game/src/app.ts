@@ -21,6 +21,8 @@ export interface WorldView {
   readonly room?: { readonly sleeping: boolean } | undefined;
   /** the player's body in the fight that is on, for its breath on the bar; absent outside a fight and in a view that holds none */
   readonly fighter?: Readonly<FightPlayer> | undefined;
+  /** her torch is on its way to the town's hoop: a window waits for it */
+  readonly hangsTorch?: boolean;
   bind(session: GameSession): void;
   /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
   askFigure?(race: string, look: number): void;

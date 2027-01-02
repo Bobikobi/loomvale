@@ -71,8 +71,10 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
   let goldIn = 0;
   let goldOut = 0;
   const action = app.session?.tail?.at(-1)?.a.t;
+  const hungTorch = app.painted?.torchHoopOrigin() && events.some((e) => e.e === 'torch_hung');
   for (const e of chargedOnce(events)) {
     let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
+    if (e.e === 'torch_out' && hungTorch) cue = undefined;
     switch (e.e) {
       case 'gold':
         if (e.delta > 0) goldIn += e.delta;

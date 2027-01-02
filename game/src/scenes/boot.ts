@@ -3,6 +3,7 @@ import * as Phaser from 'phaser';
 import { app } from '../app';
 import { bootSprites, type ClipSprites } from '../clips';
 import { EFFECTS, EFFECT_IDS } from '../effects';
+import { TORCH_HOOP_CELL, TORCH_HOOP_SHEET } from './torch-hoops';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -21,6 +22,10 @@ export class BootScene extends Phaser.Scene {
       // a painted land's pictures and the kit's atlas sheets are already on their way (early-fetch.ts, kit-atlas.ts): they are added in create
       if (early?.has(ref) || atlas?.holds(info.url)) continue;
       this.loose(ref, info);
+    }
+    if (app.painted?.torchHoopOrigin()) {
+      const [frameWidth, frameHeight] = TORCH_HOOP_CELL;
+      this.load.spritesheet(TORCH_HOOP_SHEET, 'fx/torch-hoop.png', { frameWidth, frameHeight });
     }
     // the effects' sheets (effects.ts): one-shots and the camp fire's loop; a sheet that does not load plays nothing and the old look stays
     for (const id of EFFECT_IDS) this.load.spritesheet(EFFECTS[id].texture, EFFECTS[id].url, { frameWidth: EFFECTS[id].frame[0], frameHeight: EFFECTS[id].frame[1] });

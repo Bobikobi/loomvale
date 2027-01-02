@@ -13,6 +13,7 @@ import { tagAt, worldAt } from './world';
 /** The fires that went out leave burnt places (decisions/2026-12-31-a-fire-leaves-a-burnt-place.md). */
 export const BURNT_PLACES_KERNEL = '0.75.0';
 export const TOWN_TORCH_KERNEL = '0.76.0';
+export const TORCH_HOOP_KERNEL = '0.79.0';
 export const KERNEL_VERSION = '0.80.0';
 export const BURNING_BRANCH = 'core/burning-branch';
 
