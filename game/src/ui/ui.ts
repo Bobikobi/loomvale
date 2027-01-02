@@ -886,6 +886,8 @@ export class UI {
     if (!m || !s?.started || this.morningOpen || this.layers.length > 0 || this.titleOpen) return;
     // a night in a bed passes behind the dark first: the summary opens on the lit room
     if (app.world?.room?.sleeping) return;
+    // and a torch on its way to the town's hoop is seen to hang
+    if (app.world?.hangsTorch) return;
     if (!isSafe(app.bundle, s.state, s.state.player.at)) return;
     this.morning = undefined;
     this.morningOpen = true;

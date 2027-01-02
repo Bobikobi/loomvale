@@ -175,6 +175,7 @@ export function paintedKinds(repo = REPO_ROOT): string[] {
   const dir = join(repo, PAINTED_DIR);
   if (!existsSync(dir)) return [];
   const out = new Set<string>();
+  if (existsSync(join(repo, 'game', 'public', 'fx', 'torch-hoop.png'))) out.add('painted/torch-hoop');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.crowns.json'))) {
     const { pieces } = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { pieces: [string, ...unknown[]][] };
     for (const [name] of pieces) out.add(`painted/${name.replace(/ #\d+$/, '')}`);
