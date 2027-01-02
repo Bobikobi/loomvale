@@ -751,7 +751,7 @@ export class RoomScene extends Phaser.Scene {
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
     const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, this.zoom);
-    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, gait: this.gait, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, gait: this.gait, drawn: this.look, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
     if (!found) return false;
     const p = this.player;
     if (!this.body.moving && (p.texture.key !== found.key || p.flipX !== found.flip)) {
