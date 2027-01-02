@@ -9,7 +9,7 @@
     {
       "id": "core/torch",
       "name": "Torch",
-      "description": "A dry branch with reed bound round its head. It lights at any burning fire.",
+      "description": "Lights at any burning fire and goes back in the bag unlit. It burns for 100 seconds when thrown.",
       "kind": "tool",
       "rarity": "common",
       "class": "tool",

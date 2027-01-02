@@ -223,7 +223,7 @@ describe('the torch on the ground', () => {
         const behind = handHiddenAt(clip, elapsed);
         stones.moveInHand(x, y, 36, behind, bodyDepth);
         for (const over of [undefined, 9501]) {
-          torches.frame(s, s.tick, elapsed, over, () => false, stones.inAir());
+          torches.frame(s, s.tick, elapsed, over, () => false, stones.inAir(s.tick));
           const drawn = made.filter((o) => o.alive);
           missing += Number(drawn.length !== 2 || drawn.some((o) => !o.visible));
           if (behind) {

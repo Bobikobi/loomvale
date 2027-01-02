@@ -10,6 +10,7 @@
  */
 import * as Phaser from 'phaser';
 import { coloursOf, type SheetMaps } from './pool-casters';
+import { treePoint } from './painted-fall';
 
 /** the sheet's texture key, which the cast pass reads at the density of the picture it was cut from (painted.ts castDensity) */
 export const WOODS_KEY = 'painted:woods';
@@ -153,6 +154,9 @@ interface CrownShade {
   y: number;
   width: number;
   whole: number;
+  gone?: boolean;
+  size?: number;
+  foot?: readonly [number, number];
   of?: { piece: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; crowned: (key: string) => boolean; key: string; has: boolean };
 }
 
@@ -160,6 +164,7 @@ export class PaintedWoods {
   /** the trees, then the stones */
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
   private readonly shades: CrownShade[] = [];
+  private readonly plateShades = new Map<number, CrownShade>();
   private sun: CrownSun = CROWN_NOON;
   private ref: CrownSun = CROWN_NOON;
   private readonly feetOf: (WoodsTree | WoodsStone)[] = [];
@@ -228,8 +233,20 @@ export class PaintedWoods {
     if (!world) return;
     for (const i of this.load.data.shade.objects) {
       const o = objects[i];
-      if (o) this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9);
+      if (!o) continue;
+      this.plateShades.set(o.i, this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9));
     }
+  }
+
+  /** A tree of the plate falls or is grown again: the ellipse under its crown, if it has one, goes and comes back with it. */
+  plateShade(i: number, size: number, foot: readonly [number, number]): void {
+    const q = this.plateShades.get(i);
+    if (!q) return;
+    q.gone = size === 0;
+    q.size = size;
+    q.foot = foot;
+    if (size > 0) this.place(q);
+    q.im.setVisible(this.on && size > 0);
   }
 
   /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. `crowned` says of a drawing whether it has one: felled, the tree is a stump and then a young tree, and has no such shade until it stands grown again. */
@@ -256,7 +273,7 @@ export class PaintedWoods {
     this.ref = ref;
     for (const q of this.shades) {
       this.place(q);
-      q.im.setTint(tint).setVisible(visible);
+      q.im.setTint(tint).setVisible(visible && !q.gone);
     }
   }
 
@@ -337,7 +354,9 @@ export class PaintedWoods {
   }
 
   private place(q: CrownShade): void {
-    const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
+    const size = q.size ?? 1;
+    const [x, y] = q.foot && size !== 1 ? treePoint(q.x, q.y, ...q.foot, size) : [q.x, q.y];
+    const b = shadeBoxAt(x, y, q.width * size, this.sun, this.ref);
     q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
   }
 

@@ -49,7 +49,6 @@ export interface WorldView {
   dropWork(): void;
   /** Renderer settings for a world with its own frame loop. */
   applyGraphics?(effective: Effective): void;
-  lightLantern(): void;
   /** whether a rectangle of tiles is on the screen now; a view without it is read by distance */
   /** the camera comes down to a place and holds close on it (the returners' stone); a view without it stays where it is */
   stoneStop?(slotId: string): Promise<void>;

@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import { loadBundle } from '../../../tools/test/helpers/world';
 import { isRecordedOnly, RECORDED } from '../../src/audio/recorded';
 import { RECORDED_ONLY, SFX_IDS } from '../../src/audio/sfx';
-import { eatCue, hammerOf, LAMP_GAP_MS, LampSound, tookFire } from '../../src/work-sounds';
+import { eatCue, hammerOf, tookFire } from '../../src/work-sounds';
 
 const at = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const read = (path: string) => readFileSync(at(path), 'utf8');
@@ -63,23 +63,4 @@ test('a fire that was out takes, and a log on a burning one does not', () => {
   s.player.own.until = 121_000;
   expect(fireOf(s, OWN_FIRE)?.lit).toBe(1_000);
   expect(tookFire(b, s, OWN_FIRE, 121_000)).toBe(false);
-});
-
-test('her lamp sounds as it is lit and put out, not at load, not in a fall, and once in 20 s', () => {
-  const lamp = new LampSound();
-  // a game that opens in the night: the lamp is lit within its first frames, in silence
-  expect(lamp.turned(false, 0)).toBeUndefined();
-  expect(lamp.turned(true, 16)).toBeUndefined();
-  expect(lamp.turned(false, 1_000)).toBe('lamp-out');
-  expect(lamp.turned(true, 1_000 + LAMP_GAP_MS - 1)).toBeUndefined();
-  expect(lamp.turned(true, 60_000)).toBeUndefined();
-  expect(lamp.turned(false, 60_001)).toBe('lamp-out');
-  expect(lamp.turned(true, 90_000)).toBe('lamp-light');
-  // a window was open for a while, and dark fell just after it closed
-  expect(lamp.turned(false, 120_000)).toBe('lamp-out');
-  expect(lamp.turned(true, 150_000)).toBe('lamp-light');
-  // a fall forgets it: she comes to with the lamp put out, and that is no putting out
-  lamp.reset();
-  expect(lamp.turned(false, 200_001)).toBeUndefined();
-  expect(lamp.turned(true, 202_000)).toBe('lamp-light');
 });

@@ -54,8 +54,8 @@ function walk(dir: string, base = dir): string[] {
 
 /**
  * The files a page reads from a scene folder. A land cut into units (`scene.json` carries `tiles` of format 1) is read as the scene, its water's
- * means and its units (game/src/painted.ts `mountPainted` and the stream); the whole layers beside them are only read by a land laid
- * whole (`?whole`), so they stay out. An uncut land keeps its whole layers. The old trial drawings in figures/ are retired in both formats.
+ * means and its units (game/src/painted.ts `mountPainted` and the stream). An uncut land keeps its whole layers.
+ * The old trial drawings in figures/ are retired in both formats.
  */
 export function readSet(sceneDir: string): string[] {
   const scene = JSON.parse(readFileSync(join(sceneDir, 'scene.json'), 'utf8')) as { tiles?: { format?: number } };
@@ -303,7 +303,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends|trees)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -352,7 +352,7 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and what hangs over its still water (the bridge, a jetty's planks: game/painted/<scene>.overhangs.json, drawn round by hand)
     // and its trees the animals shelter at from the rain (game/painted/<scene>.shelter.json, written by `pnpm painted:shelter`)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter', 'trees']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];

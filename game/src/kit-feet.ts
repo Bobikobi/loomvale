@@ -2,7 +2,7 @@
 import { type Bundle, campTile, isKitFootProp } from '@game/kernel';
 import { T } from './config';
 import { FIRE_LOOKS, type FireLook } from './fires';
-import { nodeLook } from './growth';
+import { growthPose, growthStep, nodeLook } from './growth';
 import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
@@ -123,7 +123,7 @@ export function trunkRef(r: Bundle['resources'][string], standing: string, ref: 
  * Measure each used frame once and place its foot with the same origin and flip as its drawing. `footed`: the map's props that stop a body at their drawn foot on this land
  * although the map keeps their tile open (painted-rests.ts `feet`).
  */
-export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed: readonly string[] = []) {
+export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed: readonly string[] = [], onPainting: (id: string) => boolean = () => false) {
   const measured = new Map<string, Foot | undefined>();
   const measure = (ref: string) => {
     if (!measured.has(ref)) measured.set(ref, read(ref));
@@ -147,25 +147,33 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     const sill = { bottom: front - foot.below, left: x + (flip ? -hem.right : hem.left), right: x + (flip ? -hem.left : hem.right), gaps: flip ? [...hem.gaps].reverse() : hem.gaps };
     return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
+  const scaled = (foot: Foot, size: number): Foot => {
+    if (size === 1) return foot;
+    const left = Math.round(foot.hem.left * size);
+    const right = Math.round(foot.hem.right * size);
+    const gaps = Array.from({ length: right - left }, (_, i) => Math.round((foot.hem.gaps[Math.floor(i / size)] ?? 0) * size));
+    return { ...foot, left: foot.left * size, right: foot.right * size, below: foot.below * size, hem: { left, right, gaps } };
+  };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
-  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, look?: FireLook, trunkOf = ref) => {
+  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref, look?: FireLook, trunkOf = ref, size = 1) => {
     const trunk = measure(trunkOf);
     const foot = measureOver(ref, trunk);
     const cx = (x + w / 2) * ART_PX + (look?.dx ?? 0) * (ART_PX / T);
     const front = (y + h) * ART_PX + (look?.dy ?? 0) * (ART_PX / T);
     const flip = !look && mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y - firstRow(b.map));
-    return foot ? upright(foot, cx, front, 0, flip, 2, trunk ?? foot) : [];
+    return foot ? upright(scaled(foot, size), cx, front, 0, flip, 2, scaled(trunk ?? foot, size)) : [];
   };
   const props = b.map.props
     .filter((p) => isKitFootProp(p) || (p.id !== undefined && footed.includes(p.id)))
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h, p.sprite, FIRE_LOOKS[p.sprite]));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    if (!resource) return [];
+    // a tree of the painting stands on the painting's own trunk circle, grown or cut; one the painting has no piece for is a kit tree, with a kit tree's foot
+    if (!resource || (resource.painted && onPainting(id))) return [];
     const standing = drawingAt(b, id)!;
     const refs = [standing];
     const empty = emptyOf(resource, standing);
-    if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
+    if ((resource.solid || resource.painted) && empty) refs.push(empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => {
       const trunk = trunkRef(resource, standing, ref);
       const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite, undefined, trunk);
@@ -178,6 +186,8 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     }));
     return [{ id, resource, standing, stages }];
   });
+  const growing = new Map<string, { sprite: string; size: number; readyAt: number; feet: Disc[] }>();
+  const growthNodes = new Map(nodes.filter(({ resource }) => resource.growth_days !== undefined).map((node) => [node.id, node]));
   // the list is joined again only when the trunks, a node's foot or the camp's pieces changed: the walker takes the same list as the same feet, and it is not made anew every frame
   const stood: (Disc[] | undefined)[] = [];
   let over: readonly Disc[] | undefined;
@@ -192,12 +202,17 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     const [x, y] = (fire ? hearth.foot : undefined) ?? [(tile[0] + 0.5) * ART_PX, (tile[1] + 1) * ART_PX];
     return [[id, upright(foot, x, y, foot.deep ?? UPRIGHT_DEEP)]];
   }));
-  return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = NONE): readonly Disc[] => {
+  const feetAt = (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = NONE): readonly Disc[] => {
     let same = over === trunks;
     let i = 0;
     for (const { id, resource, standing, stages } of nodes) {
-      const look = nodeLook(resource, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
-      const foot = look.flat ? undefined : stages.get(look.sprite);
+      const node = s.state.nodes[id];
+      const left = (node?.readyAt ?? 0) - s.tick;
+      const cached = growing.get(id);
+      const growth = cached && left > 0 && cached.readyAt === node?.readyAt ? cached : undefined;
+      const pose = !growth && resource.growth_days !== undefined ? growthPose(resource, node, s.tick, standing, false) : undefined;
+      const look = growth || pose ? undefined : nodeLook(resource, left, standing);
+      const foot = growth?.feet ?? (pose ? stages.get(pose.previous) : look && !look.flat ? stages.get(look.sprite) : undefined);
       if (stood[i] !== foot) {
         stood[i] = foot;
         same = false;
@@ -222,4 +237,23 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
     for (const foot of stood) if (foot) joined.push(...foot);
     return (discs = joined);
   };
+  return Object.assign(feetAt, {
+    setGrowth(id: string, sprite: string | undefined, scale: number, readyAt: number | undefined): void {
+      if (!sprite || readyAt === undefined) {
+        growing.delete(id);
+        return;
+      }
+      const tree = growthNodes.get(id);
+      if (!tree) return;
+      const size = growthStep(scale);
+      const old = growing.get(id);
+      if (old?.sprite === sprite && old.size === size && old.readyAt === readyAt) return;
+      const inst = b.instances[id]!;
+      const trunk = trunkRef(tree.resource, tree.standing, sprite);
+      const rise = rowRise(id, (measure(trunk)?.below ?? 0) * size);
+      const feet = size === 0 ? [] : place(sprite, inst.x, inst.y, 1, 1, tree.resource.sprite, undefined, trunk, size)
+        .map((d) => ({ ...d, front: resourceRow(tree.resource.solid === true, d.front!, rise) }));
+      growing.set(id, { sprite, size, readyAt, feet });
+    },
+  });
 }

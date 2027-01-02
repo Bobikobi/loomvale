@@ -19,7 +19,7 @@ export interface Still {
   /** 0 none to 3 heavy (sky.ts CLOUD_BUCKETS) */
   cloud: number;
   /** the light of hers that burns */
-  light: 'none' | 'lantern' | 'torch';
+  light: 'none' | 'torch';
   /** her own fire on this tile, burning */
   fire?: [number, number];
   /** how many logs' worth of wood `fire` still has, a part of one too (0.3: nearly spent); left out, as much as a fire holds */
@@ -57,7 +57,7 @@ export interface Still {
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
-const LIGHTS = ['none', 'lantern', 'torch'];
+const LIGHTS = ['none', 'torch'];
 const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'logs', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'inside', 'film'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
@@ -143,10 +143,10 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
   });
 }
 
-/** What a page is loaded with for a scene. Scenes with the same words share a page; the hour, the place, the sky, the lantern and the fire change inside it. */
+/** What a page is loaded with for a scene. Scenes with the same words share a page. The hour, place, sky, torch and fire can change inside it. */
 export function pageQuery(s: Still): string {
   const holds = [...new Set(['clock', ...(s.moving ? [] : STILL_HOLDS), ...s.hold])].sort();
-  return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${s.light === 'torch' ? '&held=torch' : ''}${[...s.switches].sort().map((w) => `&${w}`).join('')}`;
+  return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${[...s.switches].sort().map((w) => `&${w}`).join('')}`;
 }
 
 /** The scenes by the page they share (who she is, where she wakes and the page's words), in the list's order. */

@@ -4,11 +4,12 @@
  */
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Action, type Bundle, newState, resourceKind, step, treasureKind } from '@game/kernel';
+import { type Action, type Bundle, BURNING_BRANCH, newState, resourceKind, step, treasureKind } from '@game/kernel';
 
 import { app } from '../src/app';
 import { sound } from '../src/audio';
 import { ClipPlayer, VERB_OF_AUTO } from '../src/clips';
+import { StoneLayer } from '../src/scenes/stones';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import * as charge from '../src/throw-charge';
@@ -183,4 +184,16 @@ describe('work pressed on the move shows its clip', () => {
     expect(w.figure.active, 'the landing is over').toBe(false);
     expect(drawn.at(-1)).toBe('walking');
   });
+});
+
+test.each(['throwing hand', 'flight'])('a branch in the %s loses its flame and light at the deadline', (where) => {
+  const until = 50_000;
+  const image = { x: 0, y: 0, rotation: 0, depth: 0, alpha: 1 };
+  const torch = { image, torch: true, until };
+  const layer = Object.assign(Object.create(StoneLayer.prototype) as { inAir(tick: number): readonly unknown[] }, {
+    inHand: where === 'throwing hand' ? { ...torch, laid: true, footY: 0 } : undefined,
+    flying: where === 'flight' ? [{ ...torch, shadow: { y: 0 }, throwEv: { kind: BURNING_BRANCH } }] : [],
+  });
+  expect(layer.inAir(until - 1)).toHaveLength(1);
+  expect(layer.inAir(until)).toHaveLength(0);
 });

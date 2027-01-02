@@ -419,6 +419,18 @@ export const ResourceBody = Type.Object(
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    growth_days: Type.Optional(Int(1, 365, 'Game days to full growth after a cut. respawn_ms still applies to historical gathers.')),
+    young_adult: Type.Optional(Type.Object(
+      {
+        from_permille: Int(1, 999, 'Earliest fellable share of the time to full growth, in thousandths.'),
+        yields: Type.Array(Int(1, 20, 'Logs the tree gives in this age band.'), {
+          minItems: 1,
+          maxItems: 4,
+          description: 'Logs for successive equal bands from first adulthood up to full growth. At full growth the normal yield applies.',
+        }),
+      },
+      { additionalProperties: false, description: 'Needs growth_days. Left out: the tree can only be felled at full growth.' },
+    )),
     find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
@@ -456,6 +468,12 @@ export const ResourceBody = Type.Object(
       Type.Boolean({
         description:
           'The node blocks the way, ready or not, as a tree does: a stump stays in the way until the tree is grown again. Left out: the player walks through it.',
+      }),
+    ),
+    painted: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'Each of these nodes is a tree the painted land already draws: the painting shows it grown and its own trunk stops the player, so `sprite` is only drawn where there is no painting. Cut, the painting takes the tree away and `sprite_empty` and `growth` stand there until it is grown. Every node needs its line in `game/painted/<scene>.trees.json`. No quest mark points at one while another node gives the same.',
       }),
     ),
     opens_after: Type.Optional(

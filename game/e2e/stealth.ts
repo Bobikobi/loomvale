@@ -271,12 +271,12 @@ async function run(page: Page, url: string): Promise<void> {
   // From the built camp to the reeds before dark: the bank wolf sleeps on its den by day, and the painted bank has no covered
   // road, so the approach is made while it sleeps (as the kernel flow, game/test/stealth-flow.test.ts). The deep reeds (10,32)
   // touch no tile of its ring (11,28 to 14,30): only their cover keeps the player out of its eyes. Then the night falls.
-  await page.eval('__stealth.moveTo(13, 18); __stealth.setHour(19)');
+  await page.eval('__stealth.moveTo(15, 20); __stealth.setHour(19)');
   await me.walkTo(10, 32, 'the deep reeds');
   if (!(await page.eval<boolean>('__stealth.cover(10, 32)'))) throw new Error('the deep reeds at 10,32 are not cover');
   await page.eval('__stealth.setHour(21)');
-  // dark out in the wild lights the torch and opens no box (ui.ts lightAtNight, G31)
-  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
+  // dark out in the wild opens no box and lights no torch (G31)
+  if (await page.eval<boolean>('__game.world.torchLit')) throw new Error('a torch lit by itself at dark');
   if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened when dark came');
   await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 30_000);
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the wolf began a chase on the approach');
@@ -357,7 +357,7 @@ async function run(page: Page, url: string): Promise<void> {
   const chasedAt = Date.now();
   await me.snap('chase');
 
-  await me.walkTo(13, 18, 'the safe camp');
+  await me.walkTo(15, 20, 'the safe camp');
   const wallMs = Date.now() - chasedAt;
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the chase did not end in the camp');
   const home = await page.eval<Health>('__stealth.health()');

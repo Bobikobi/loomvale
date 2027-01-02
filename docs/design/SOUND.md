@@ -188,7 +188,6 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 | Moment | Recording |
 |---|---|
-| Her lamp is lit, or put out: once in 20 s, never as a game opens nor in a fall | `lamp-light`, `lamp-out` |
 | A night in a bed; Maru's desk is searched; the map on a wall is read | `bed`, `drawer`, `papers` |
 | The map opens, in place of the window's `ui` | `map` |
 | A stem or a berry is taken | `gather` |

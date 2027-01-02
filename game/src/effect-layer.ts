@@ -9,6 +9,7 @@
  * Display only: nothing here reads back into the kernel.
  */
 import * as Phaser from 'phaser';
+import { prepareFlameSheet } from './flame-sheets';
 import {
   ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, campfireLogCut, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
@@ -200,7 +201,10 @@ export class EffectLayer {
     if (textures.exists(key)) return key;
     const [w, h] = sheetSize(def);
     const tex = textures.createCanvas(key, w, h * 2);
-    if (!tex) return def.texture;
+    if (!tex) {
+      prepareFlameSheet(textures.get(def.texture));
+      return def.texture;
+    }
     const ctx = tex.getContext();
     ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
     const [fw, fh] = def.frame;
@@ -226,6 +230,7 @@ export class EffectLayer {
     }
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     tex.refresh();
+    prepareFlameSheet(tex);
     return key;
   }
 

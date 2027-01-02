@@ -28,6 +28,8 @@ import { drawnSize } from './occluder-gate';
 import { readLayer } from './painted-plate';
 import { openPaintedScene, type ManifestFile } from './painted-store';
 import { readPng } from './pngcache';
+import { OAK_CUT, oakDrawingAt } from '../../game/src/painted-cuts-core';
+import { paintedOaks, OAK_SHEET } from './painted-oaks';
 import { CELL, SCENE, footOf } from './valley-overlap';
 
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
@@ -128,15 +130,26 @@ function kitDrawn(b: Bundle, repo: string, ref: string, [fx, fy]: readonly [numb
 /** Every node of the map that can be gathered and every find, the nodes a reaction makes appear too. Fishing spots lie on the water and are not drawn as a thing. One whose picture cannot be read is named in `unread`. */
 export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Standing[] {
   const out: Standing[] = [];
+  const oaks = paintedOaks(b, repo);
+  const oakSheet = oaks ? readPng(join(repo, OAK_SHEET)) : undefined;
   const add = (id: string, x: number, y: number, ref: string, lies?: true): void => {
     const foot = footOf(x, y);
+    const oak = ref === `core/base-kit:${OAK_CUT}` && oaks ? oakDrawingAt(oaks.drawings, x, y) : undefined;
+    const p = oak && oaks?.data.pieces[oak.cut];
+    if (oak && p && oakSheet) {
+      const flip = oak.flip;
+      out.push({ id, tile: [x, y], foot: foot[1], x: foot[0] - (flip ? p.w - p.fx : p.fx), y: foot[1] - p.h,
+        w: p.w, h: p.h, opaque: (x, y) => oakSheet.data[((p.sy + y) * oakSheet.width + p.sx + (flip ? p.w - 1 - x : x)) * 4 + 3]! >= OPAQUE });
+      return;
+    }
     const drawn = kitDrawn(b, repo, ref, foot);
     if (drawn) out.push({ id, tile: [x, y], foot: foot[1], ...drawn, ...(lies ? { lies } : {}) });
     else unread.push(`${id} (${ref})`);
   };
   for (const [id, n] of Object.entries(b.instances)) {
     const r = n.kind === 'resource' ? b.resources[n.source] : undefined;
-    if (r && !r.place.water) add(id, n.x, n.y, r.sprite);
+    // a tree of the painting is one of the plate's own pieces, among the covers already: the kit's oak is not drawn there, and a stump stands only while that piece is gone
+    if (r && !r.place.water && !r.painted) add(id, n.x, n.y, r.sprite);
     const t = n.kind === 'treasure' ? b.treasures[n.source] : undefined;
     if (!t) continue;
     // a dug find is a mound at the tile's foot, one picked up by hand lies about the middle of its tile (game/src/scenes/world.ts, buildNodes)

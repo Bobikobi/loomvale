@@ -5,6 +5,7 @@ import { ART_PX } from '../src/walking';
 import { cut, judged, land, level } from './helpers/two-heights';
 
 test('the valley has twenty-five open tiles a wall runs through, ten of them along the west meadow\'s bank', () => {
+  // The oak moved away from 15,28. This list follows the open ground cut by the wall.
   expect(cut.filter(([x]) => x > 8).map(String).sort()).toEqual(['13,28', '14,28', '15,28', '16,28', '17,28', '18,28', '24,27', '26,27', '36,11', '36,12', '36,13', '36,14', '37,14', '37,8', '38,15']);
   expect(cut.filter(([x]) => x <= 8).map(String).sort()).toEqual(['1,11', '2,10', '2,11', '3,10', '3,9', '4,9', '5,8', '6,7', '6,8', '7,7']);
 });

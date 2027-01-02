@@ -1,6 +1,6 @@
 /**
  * Proves the GPU body light (game/src/gpu-body-light.ts) lights a body as the CPU fill does (pool-casters.ts bodyTexels), in a real browser on its own GL (software GL
- * on CI): made-up bodies (a figure under a held lantern and a lamp, her shade kept, the 22:30 and 05:45 grades; a lamp's post with its own light, flame and glass; a
+ * on CI): made-up bodies (a figure under a held torch and a lamp, her shade kept, the 22:30 and 05:45 grades; a lamp's post with its own light, flame and glass; a
  * painted house with its window and rim) lit both ways by `window.__gpuParity()` (game/src/gpu-parity.ts). Bar per case: max diff at most 1 level, none over 2,
  * no texel only one side lit; the lights' boxes and her shadow's patch (pool-box-gl.ts) at 0 (DECISIONS 2026-12-18, the GPU body light).
  */

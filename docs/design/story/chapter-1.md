@@ -68,8 +68,8 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
   horizon above the mist, once only, at the dawn after the long night (below).
   It has no name and no line explains it. What it looks like is OPEN, for the
   owner's stills.
-- **The torch.** The player carries a torch, lit when dark comes outside a
-  safe place. Its light keeps nothing off (G34); it shows which eyes are real.
+- **The torch.** The player can take a torch and light it at a fire.
+  Its light shows which eyes are real. A safe place keeps the hunt off (G34).
   The standing lanterns (the hill lantern, the one by the town) stay props.
 - **Real or seen.** Real eyes catch the torch light: two points flare, with a
   glint shape and a soft sound, so colour is never the only signal (G29).
@@ -85,8 +85,8 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
 | 0:15-1 | The first work: the first tree felled with the pocket's axe: level 1, the jingle, the first point. | the pocket's own task | - |
 | 1-4 | The fire built across the river, with the felled tree's logs. A bell, "Follow the sound." The stone by the bridge: six worn names and an empty line; the player chooses a name, and nothing is cut. A hare near the wake: the thrown stone, for whoever tries (built). | `mastery` (`core/first-fire`) | Opens Q2 who were the six |
 | 4-6 | The town. Maru: "The mist comes down off the hills at dusk. Do not look too long into it." Whom to help first (built). | `discovery`, then `investigation` or `fetch_twist` | - |
-| ~6 | Dusk: the mist comes down. On the bridge the player crossed, the first silhouettes cross the other way, toward the valley's edge in their kind's direction, and fade. Dark comes: the torch is lit, and no box opens (G31). | a glimpse | Opens Q3 who are they. **First felt danger:** the countdown and the dark |
-| 7-10 | Night 1. More silhouettes. The coin riddle (built): once the coin is dug at the hill lantern, a silhouette kneels at the same spot and digs too; the riddle keeps its three clues (G7). At the camp's edge three silhouettes of your kind, each showing a way to hunt (the first hand, below). Wolf eyes beyond the fire: some flare in the torch light, some do not. A real one chases: run to the fire (G34). | `riddle` (`core/a-coin-for-maru`) | Q3 deepened. Opens Q4 which shapes are real |
+| ~6 | Dusk: the mist comes down. On the bridge the player crossed, the first silhouettes cross the other way, toward the valley's edge in their kind's direction, and fade. Dark comes and the walk goes on (G31). | a glimpse | Opens Q3 who are they. **First felt danger:** the countdown and the dark |
+| 7-10 | Night 1. More silhouettes. The coin riddle (built): once the coin is dug at the hill lantern, a silhouette kneels at the same spot and digs too; the riddle keeps its three clues (G7). At the camp's edge three silhouettes of your kind, each showing a way to hunt (the first hand, below). Wolf eyes beyond the fire: with a lit torch in hand, some flare and some do not. A real one chases: run to the fire (G34). | `riddle` (`core/a-coin-for-maru`) | Q3 deepened. Opens Q4 which shapes are real |
 | 10-13 | After dark the arch shows its way (built). At the threshold: "Far below, a bell rings once." A silhouette goes in ahead of the player and is gone. | `discovery` (`core/the-night-arch`) | Q3 deepened |
 | ~14 | Dawn: the mist lifts. The day summary (G16): "Seen: 4." and the door, "The mist comes back at dusk." Where the three silhouettes stood, three things lie in the grass. The player takes one. | the choice (G12) | Q4 paid in part: the flare, learned by watching |
 | 15-21 | **The first hunt.** In the thin mist at the valley's edge, a faint silhouette of your kind stalks something low and slow: it moves only while the animal's head is down, freezes when it lifts, and takes quiet steps (downwind comes when wind does: HUNTING.md question 6). The quest window says only "Follow the shape." The roe grazes, drinks and looks round at a noise (built). With the chosen hand: the first catch, dressed and cooked at the fire. | `skill` (proposed: `core/the-first-hunt`) | - |
@@ -256,8 +256,8 @@ perfectly.") stay unused.
   `mist.ts`; the long night every third night (bells, early mist, the stair).
 - **Silhouettes as content:** fold, race, place, hour, path, a clip in a
   blurred tint, and what each opens. Twelve to start, four a race; scripted.
-- **Seen wolves and the flare rule;** the torch in G31's place (GAME_RULES,
-  the owner's word of 05.12).
+- **Seen wolves and the flare rule;** the torch the player lights at a fire
+  (GAME_RULES G31).
 - **The three hands** as take tools (WEAPONS.md 5.4), the sling's and the
   spear's take, and the snare's daily check (DECISIONS 2026-11-22).
 - **The first hunt** as a quest, `skill`, after `core/the-night-arch`.

@@ -121,9 +121,10 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
  * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
  * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
- * itself, whatever stands on the way there but a wall (`high`); undefined when that lies on something drawn.
+ * itself, whatever stands on the way there but a wall (`high`); undefined when that lies on something drawn. The fallback also checks the footprint on a
+ * joined painted oak's tile, where the trunk is recorded as a painted disc.
  */
-export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
+export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile, checkMiddle = false): Point | undefined {
   const start = tileOf(from);
   const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
   // told two tiles from her body (body-ground.ts) the key can aim at a third: no jump goes so far
@@ -159,6 +160,7 @@ export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'disc
       if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || (!walled(to) && on(to)))) return to;
     }
   }
+  if (clear && checkMiddle && !boxFree(clear[0], clear[1], g.walk, near)) return undefined;
   return clear;
 }
 

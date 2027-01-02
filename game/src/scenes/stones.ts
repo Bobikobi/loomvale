@@ -34,6 +34,7 @@ interface Flying {
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
   torch: boolean;
+  until: number;
   throwEv: Throw;
   motion: ReturnType<typeof stoneMotion>;
   start: number;
@@ -153,19 +154,19 @@ export class StoneLayer {
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
-  private inHand?: { image: Phaser.GameObjects.Image; torch: boolean; footY: number; laid: boolean; behindBody: boolean };
+  private inHand?: { image: Phaser.GameObjects.Image; torch: boolean; until: number; footY: number; laid: boolean; behindBody: boolean };
 
   /**
    * Puts a stone in the figure's hand: drawn at `share` of its flying size, moved with `moveInHand` every frame until `letGo`
    * (the flight begins where it was let go). One at a time; a second takes the first's place.
    */
-  takeInHand(kind: string, share = 1): void {
+  takeInHand(kind: string, share = 1, until = Infinity): void {
     this.letGo();
     const image = this.throwImage(kind);
     const scale = baseOf(image) * (kind === ARMS_STONE_KIND ? STONE_SCALE.large : SMALL_STONE_SCALE) * share;
     image.setScale(scale);
     image.setVisible(false);
-    this.inHand = { image, torch: isTorch(this.b, kind), footY: 0, laid: false, behindBody: false };
+    this.inHand = { image, torch: isTorch(this.b, kind), until, footY: 0, laid: false, behindBody: false };
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
@@ -199,24 +200,25 @@ export class StoneLayer {
   }
 
   /** The burning torches in the throwing hand and in the air now: their flame and light go with them (lying-torches.ts). */
-  inAir(): readonly AirTorch[] {
+  inAir(tick: number): readonly AirTorch[] {
     const h = this.inHand;
     // asked every frame: with none thrown nothing is made
-    if (!(h?.torch && h.laid) && !this.flying.some(isTorchFlight)) return NO_TORCH;
+    const heldFlame = h?.torch && h.laid && tick < h.until;
+    if (!heldFlame && !this.flying.some(isTorchFlight)) return NO_TORCH;
     const out: AirTorch[] = [];
-    if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
-    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
+    if (heldFlame) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, behindBody: h.behindBody });
+    for (const f of this.flying) if (f.torch && tick < f.until) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y - FLIGHT_SHADOW_DOWN, share: f.image.alpha, depth: f.image.depth });
     return out;
   }
 
   /** Starts the flight of a thrown stone from the hand; `onTouch` is told once, where it first comes down (a puff, a splash). */
-  fly(throwEv: Throw & { kind: string }, now: number, onTouch: (tile: Tile, sank: boolean) => void): void {
+  fly(throwEv: Throw & { kind: string; until?: number }, now: number, onTouch: (tile: Tile, sank: boolean) => void): void {
     const torch = isTorch(this.b, throwEv.kind);
     const motion = stoneMotion(torch ? { ...throwEv, restTurn: LYING_TURN } : throwEv);
     const image = this.throwImage(throwEv.kind);
     image.setData('scale', baseOf(image) * (throwEv.size === 'large' ? STONE_SCALE.large : SMALL_STONE_SCALE));
     const shadow = this.scene.add.ellipse(0, 0, 8, 4, INK, 0.35);
-    this.flying.push({ image, shadow, torch, throwEv, motion, start: now, touched: false, onTouch });
+    this.flying.push({ image, shadow, torch, until: throwEv.until ?? Infinity, throwEv, motion, start: now, touched: false, onTouch });
     this.frame(now);
   }
 

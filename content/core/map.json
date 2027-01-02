@@ -282,6 +282,12 @@
         "x": 2,
         "y": 15,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "core/oak-trees#13",
+        "x": 15,
+        "y": 28,
+        "last_content": "0.1.23"
       }
     ],
     "moved_props": [
@@ -3605,8 +3611,8 @@
         "id": "core/lone-oak-12",
         "kind": "resource",
         "tag": "ruin",
-        "x": 15,
-        "y": 28,
+        "x": 24,
+        "y": 29,
         "w": 1,
         "h": 1
       },
@@ -3634,6 +3640,96 @@
         "tag": "grove",
         "x": 28,
         "y": 25,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-5",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 16,
+        "y": 17,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-8",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 13,
+        "y": 21,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-9",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 14,
+        "y": 22,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-11",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 19,
+        "y": 24,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-12",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 16,
+        "y": 24,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-13",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 18,
+        "y": 23,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-14",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 19,
+        "y": 26,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-0",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 15,
+        "y": 14,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-6",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 13,
+        "y": 18,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-7",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 12,
+        "y": 19,
         "w": 1,
         "h": 1
       },
@@ -3744,6 +3840,36 @@
         "w": 2,
         "h": 1,
         "description": "A stall on the town's north row."
+      },
+      {
+        "id": "core/painted-oak-81bfd716e447",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 34,
+        "y": 13,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 34,
+            "y": 13
+          }
+        ]
+      },
+      {
+        "id": "core/painted-oak-351912a3aad8",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 22,
+        "y": 23,
+        "w": 1,
+        "h": 1,
+        "tiles": [
+          {
+            "x": 22,
+            "y": 23
+          }
+        ]
       }
     ],
     "moved": {

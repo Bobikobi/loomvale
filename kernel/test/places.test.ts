@@ -20,6 +20,7 @@ import {
   placeName,
   placesAt,
   serialize,
+  slotsAt,
   step,
 } from '@game/kernel';
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
@@ -77,6 +78,17 @@ const move = (b: Bundle, s: State, at: Tile, tick: number) => ok(b, s, { t: 'mov
 const places = (events: GameEvent[]) => events.filter((e) => e.e === 'place');
 
 describe('the places of a tile', () => {
+  test('slots that cross the map edges only index tiles on their own rows', () => {
+    const base = world().map;
+    const right = { ...base.slots[0]!, x: base.width - 1, y: 1, w: 2, h: 1 };
+    const left = { ...base.slots[0]!, x: -1, y: 4, w: 2, h: 1 };
+    const map = { ...base, slots: [right, left] };
+    expect(slotsAt(map, base.width - 1, 1)).toEqual([right]);
+    expect(slotsAt(map, 0, 2)).toEqual([]);
+    expect(slotsAt(map, 0, 4)).toEqual([left]);
+    expect(slotsAt(map, base.width - 1, 3)).toEqual([]);
+  });
+
   test('a region under its regionOf id, then the named areas; an unnamed area is no place', () => {
     const b = world();
     expect(placesAt(b.map, IN[0], IN[1])).toEqual([meadowId(b)]);
