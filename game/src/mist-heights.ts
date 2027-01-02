@@ -18,6 +18,8 @@ export interface StandingPiece {
   /** a plant that is, or stands on the foot of, one TALL px high or more */
   tall: boolean;
   alpha: Uint8Array;
+  /** a picture that holds two trees stands twice, each time with only its own px: those inside `boxes` (piece px, inclusive), or those outside them */
+  part?: { boxes: readonly (readonly [number, number, number, number])[]; inside: boolean };
 }
 
 /** The kinds of the painted land that are plants (scene.json `kind`). A rock given a height looked cut out of the mist, so stones stay out. */
@@ -39,20 +41,36 @@ export type PlantBox = { x: number; y: number; w: number; h: number };
 /**
  * The ground row of each plant and whether it is tall, in the order given: a part of a tree stands on the tree's foot, not in the air. A plant TALL px high is a tree of its own and stands on its own
  * foot, however close the one in front is: a wood whose trees hung on one another stood whole on its lowest one.
+ * `under`: for a crown the painting's cut parted from its tree on a level row (painted-stand.ts CUT_CROWNS), the place in the list of the piece it was cut from. The two boxes only touch, so nothing
+ * above tells it from a tree behind: left on its own last row the crown lay in the full mist and the half under it stood out, a level line across the leaves.
  */
-export function groundLines(plants: readonly PlantBox[]): { foot: number; tall: boolean }[] {
+export function groundLines(plants: readonly PlantBox[], under: readonly (number | undefined)[] = []): { foot: number; tall: boolean }[] {
   const own = plants.map((p) => p.y + p.h);
   const over = (p: PlantBox, q: PlantBox): number => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
   const backed = plants.map((q, j) => q.h >= TALL && plants.some((r, k) => r.h >= TALL && own[k]! < own[j]! && own[k]! > q.y && over(q, r) > 0));
-  const foot = plants.map((p, i) => {
+  // a cut crown stands where the piece under it stands, which may itself hang on a lower one: the lower piece's ground is worked out first
+  const footOf = (i: number): number => {
+    const p = plants[i]!;
+    const tree = under[i];
+    if (tree !== undefined) return footOf(tree);
     if (p.h >= TALL) return own[i]!;
     let near = Infinity;
+    let on = own[i]!;
     plants.forEach((q, j) => {
-      if ((q.h > TRUNK || (backed[j] && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) near = Math.min(near, own[j]!);
+      if ((q.h > TRUNK || (backed[j] && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4 && own[j]! < near) {
+        near = own[j]!;
+        // a part that hangs on a cut crown goes with it to its tree's foot
+        on = under[j] === undefined ? near : footOf(j);
+      }
     });
-    return near < Infinity ? near : own[i]!;
-  });
+    return on;
+  };
+  const foot = plants.map((_, i) => footOf(i));
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
+}
+
+function within(boxes: readonly (readonly [number, number, number, number])[], x: number, y: number): boolean {
+  return boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 }
 
 /** The side of a tile, and how far past it the easing of the ground lines reads, scene px. */
@@ -171,7 +189,7 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
     }
     for (let y = Math.max(p.y, top); y < Math.min(p.y + p.h, top + side); y++) {
       for (let x = Math.max(p.x, left); x < Math.min(p.x + p.w, left + side); x++) {
-        if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128) continue;
+        if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128 || (p.part && within(p.part.boxes, x - p.x, y - p.y) !== p.part.inside)) continue;
         const i = (y - top) * side + x - left;
         who[i] = n;
         cut[i] = !p.plant ? 0 : x - p.x === s.rows[0][y - p.y] ? 1 : x - p.x === s.rows[1][y - p.y] ? 2 : 0;

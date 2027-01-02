@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, cutColumns, heightSteps, heightTile } from '../src/mist-heights';
+import { CUT_CROWNS, partedCrown } from '../src/painted-stand';
 
 const solid = (x: number, y: number, w: number, h: number, more: Partial<StandingPiece> = {}): StandingPiece => ({ x, y, w, h, foot: y + h, plant: true, tall: h >= 80, alpha: new Uint8Array(w * h).fill(255), ...more });
 const scratch = new HeightScratch();
@@ -7,6 +8,53 @@ const scratch = new HeightScratch();
 const at = (pieces: readonly StandingPiece[], x: number, y: number): number => heightTile(pieces, x - (x % TILE), y - (y % TILE), scratch)?.[(y % TILE) * TILE + (x % TILE)] ?? 0;
 
 describe('how high a tree stands out of the mist', () => {
+  it('a crown cut from its tree on a level row stands on the tree\'s foot once it is named, and moves nothing else', () => {
+    // a low crown over its tree (the lake's oak) and a tall crown over a tall tree, as the land has them
+    const wood = [{ x: 710, y: 1043, w: 101, h: 62 }, { x: 679, y: 1103, w: 99, h: 94 }, { x: 1753, y: 989, w: 120, h: 97 }, { x: 1773, y: 1054, w: 121, h: 93 }];
+    const today = groundLines(wood);
+    expect(today.map((g) => g.foot)).toEqual([1105, 1197, 1086, 1147]);
+    expect(groundLines(wood, [1, undefined, 3, undefined]).map((g) => g.foot)).toEqual([1197, 1197, 1147, 1147]);
+    expect(groundLines(wood, [1])[2]).toEqual(today[2]);
+    // a small part that hangs on a cut crown goes with it to the tree's foot
+    const part = { x: 1790, y: 1010, w: 40, h: 40 };
+    expect(groundLines([...wood, part])[4]!.foot).toBe(1086);
+    expect(groundLines([...wood, part], [1, undefined, 3])[4]!.foot).toBe(1147);
+  });
+
+  it('a cut crown stands where its under-piece stands, also when that one hangs on a lower piece', () => {
+    const crown = { x: 0, y: 700, w: 100, h: 82 };
+    const under = { x: 0, y: 782, w: 100, h: 73 };
+    const lower = { x: 0, y: 830, w: 100, h: 99 };
+    expect(groundLines([crown, under, lower], [1]).map((g) => g.foot)).toEqual([929, 929, 929]);
+  });
+
+  it('a picture that holds two trees stands twice, each with its own px: none lost, none read on the other\'s ground', () => {
+    const boxes = [[0, 0, 19, 99]] as const;
+    const whole = solid(10, 10, 40, 100);
+    const parts = [{ ...whole, part: { boxes, inside: true } }, { ...whole, part: { boxes, inside: false } }];
+    for (const x of [12, 29, 30, 48]) expect(at(parts, x, 60), `column ${x}`).toBe(at([whole], x, 60));
+    const apart = [{ ...whole, foot: 200, part: { boxes, inside: true } }, parts[1]!];
+    expect(at(apart, 12, 60)).toBeGreaterThan(at([whole], 12, 60));
+    expect(at(apart, 48, 60)).toBe(at([whole], 48, 60));
+  });
+
+  it('no cut crown is cut from itself, however far its chain goes, so the ground lines end', () => {
+    for (const id of Object.keys(CUT_CROWNS)) {
+      const seen = new Set<string>();
+      for (let at: string | undefined = id; at !== undefined; at = CUT_CROWNS[at]?.under) {
+        expect(seen.has(at), id).toBe(false);
+        seen.add(at);
+      }
+    }
+  });
+
+  it('the mist parts only a picture whose crown is read out for it: a part of a picture with no such reading is none', () => {
+    expect(partedCrown('a31e8ce5b926')).toEqual({ under: '9d08d6b4f419', boxes: CUT_CROWNS.a31e8ce5b926!.boxes });
+    expect(partedCrown('ecf026458109')).toEqual({ under: CUT_CROWNS.ecf026458109!.under });
+    expect(partedCrown('ea3be4bff697')).toBeUndefined();
+    expect(partedCrown(undefined)).toBeUndefined();
+  });
+
   it('a part cut from a tree stands on the tree\'s foot, a plant beside it on its own', () => {
     const tree = { x: 5, y: 60, w: 60, h: 100 };
     const leaves = { x: 0, y: 40, w: 50, h: 40 };
