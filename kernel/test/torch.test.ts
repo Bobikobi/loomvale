@@ -694,11 +694,17 @@ describe('the town stair hoop', () => {
       props: [hearth(1, 2), { id: 'core/valley-steps-17-6', sprite: 'core/base-kit:props/crossing_mark', x: 2, y: 3, w: 1, h: 1, solid: false, crossing: true }],
     });
   };
+  /** the torch in her hand and room in her bag to put it away */
+  const roomy = (b: Bundle): State => {
+    const s = holding(b);
+    delete s.player.bag[LOG];
+    return s;
+  };
   const take = (at: Tile = START): Action => ({ t: 'feed', fire: hoop, item: branch, at });
 
   test.each([2, 3, 4])('a step or its foot at row %i gives a 50 second branch or lights a crafted torch', (y) => {
     const b = layout();
-    const s = holding(b);
+    const s = roomy(b);
     const at: Tile = [2, y];
     const r = apply(b, s, take(at));
     expect(r.state.player.branchUntil).toBe(r.state.tick + 50_000);
@@ -711,7 +717,7 @@ describe('the town stair hoop', () => {
 
   test.each([TORCH, branch])('entering with %s has the same walk and timing with the hanging show', (item) => {
     const b = layout();
-    const s = item === TORCH ? lit(b) : apply(b, holding(b), take()).state;
+    const s = item === TORCH ? lit(b) : apply(b, roomy(b), take()).state;
     s.player.at = [2, 4];
     const without = { ...b, map: { ...b.map, props: [hearth(1, 2)] } };
     const path: Tile[] = [[2, 3], [2, 2], [2, 1], [2, 0]];
