@@ -9,6 +9,7 @@
  * tree (NIGHT_HISTORY, else `speed-history/history.jsonl` of the private record when it is checked out, else beside the night folders), and writes `history-report.md`.
  * A rise is more than 1 ms at p90 (the median of a night's counted runs, two at least), or a counter over the gate's own tolerance. A night without a verdict (load over 3, battery) is a
  * gap, never a zero and never a base. A changed scene definition (and for the counters a changed baseline row or recorder) starts a new series, and the report says so. It changes no bar.
+ * So does a change to what a held sky's page does beside a player's (feel-scenes.ts `HELD_SKY_SINCE`), for every scene that holds the sky.
  *
  * A build holds no commit id of its own: `pnpm remote` writes it as `sha` in result.json, one folder above the build. Any other build needs `--commit`, and nothing is read from the
  * checkout: that is the tool's commit, not the build's. A night with no id is kept as `unknown` and compared with nothing.
@@ -22,7 +23,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_KEYS, readBaseline, rose, TOLERANCE, type Row as CounterRow } from './counter-gate';
-import { SCENES, type SceneName } from './feel-scenes';
+import { HELD_SKY_SINCE, holdsSky, SCENES, type Scene, type SceneName } from './feel-scenes';
 import { numbers, timesVoid, type NightRow } from './night-rows';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -64,8 +65,25 @@ const code = (file: string): string => readFileSync(file, 'utf8').split('\n').ma
 
 export interface Definitions { ms: (scene: string) => string; count: (scene: string, frames: number) => string }
 
-export function definitions(baseline = readBaseline(), recorder = code(RECORDER)): Definitions {
-  const scene = (name: string): string => JSON.stringify(SCENES[name as SceneName] ?? name);
+/**
+ * The day a held sky last changed its work in the build a night measured, read from that build's own tree: a build from before the mark has none (null), whatever the tool's
+ * checkout holds, so an older build added after the mark stays in the old series. A night with no commit id, or one this clone does not hold, takes the tool's own day.
+ */
+export function heldSkySinceOf(commit: string, show: (path: string) => string = (path) => execFileSync('git', ['show', `${commit}:${path}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })): string | null {
+  if (!SHA.test(commit)) return HELD_SKY_SINCE;
+  try {
+    return /HELD_SKY_SINCE = '([^']+)'/.exec(show('tools/src/feel-scenes.ts'))?.[1] ?? null;
+  } catch {
+    return HELD_SKY_SINCE;
+  }
+}
+
+export function definitions(baseline = readBaseline(), recorder = code(RECORDER), heldSince: string | null = HELD_SKY_SINCE): Definitions {
+  // a scene that holds the sky also carries the day its page last changed beside a player's: a new day is a new series
+  const scene = (name: string): string => {
+    const s = SCENES[name as SceneName] as Scene | undefined;
+    return JSON.stringify(s ?? name) + (s && heldSince && holdsSky(s) ? `\nheld sky since ${heldSince}` : '');
+  };
   return {
     ms: (name) => hash(scene(name)),
     count: (name, frames) => hash([scene(name), JSON.stringify(baseline?.scenes[name] ?? null), recorder, String(frames)].join('\n')),
@@ -350,12 +368,13 @@ export function main(argv: readonly string[]): number {
   } catch {
     // a tool outside a checkout
   }
-  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, rigVersion, counters: !flags.has('--no-counters') }, definitions()));
+  // before the rows: the build's own tree is read for its held-sky mark, and the range of a rise for its pull requests
   try {
     run('git', ['fetch', '--quiet', 'origin', 'develop']);
   } catch {
-    // the range is read from what this clone already holds
+    // both are read from what this clone already holds
   }
+  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, rigVersion, counters: !flags.has('--no-counters') }, definitions(undefined, undefined, heldSkySinceOf(commit))));
   const notes = compare(history, night);
   const report = reportOf(night, notes, (base, head) => pullsBetween(base, head));
   writeFileSync(join(dir, 'history-report.md'), `${report.join('\n')}\n`);

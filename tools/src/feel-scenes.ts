@@ -33,6 +33,16 @@ export const RAIN_QUERY = '&sky=rain&cloud=0';
 /** The same clear sky with the middling day's clouds drifting over it (bucket 2 of sky.ts `CLOUD_BUCKETS`): what `--clouds` asks for, since under clouds the cast shadows' planes are cut again as they drift. */
 export const CLOUDY_QUERY = '&sky=clear&cloud=2';
 
+/**
+ * The day a held sky's page last changed what it does beside a player's page. The night history starts a new series at each new value (night-history.ts `definitions`) for every
+ * scene that holds the sky, so no number from before is set beside one from after. The history reads this line from the measured build's own tree (`heldSkySinceOf`): keep
+ * its form, one quoted day.
+ *   2027-01-02  the shadows' copies are made only when a shadow moved, as under the game's own sky (before: each game minute, and sent to the card where water was in view)
+ */
+export const HELD_SKY_SINCE = '2027-01-02';
+/** The scene names the sky, its clouds or its gloom in the address: the page holds them, and is not a player's (day-air.ts: the sky moves only when none is named). */
+export const holdsSky = (scene: Pick<Scene, 'query'>): boolean => /&(sky|cloud|gloom)=/.test(scene.query);
+
 /** A scene under drifting clouds: its own place, hour and route. Its log is named apart (`logName`), so it is not taken for a recording under the bare sky. */
 export function underClouds(scene: Scene): Scene {
   if (!scene.query.includes(SKY_QUERY)) throw new SceneFault(`the ${scene.name} scene does not hold the bare sky (${SKY_QUERY}), so it cannot be put under clouds`);
