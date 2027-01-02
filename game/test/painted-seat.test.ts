@@ -139,6 +139,48 @@ it.each(['plate', 'piece'] as const)('keeps a planted wall foot run and its flow
   expect(dropSeat.columns.map(c => c.material)).toEqual(Array(12).fill('earth'));
 });
 
+it('keeps the drawn edge of a built step on paving, and seats the rest of the house as any foot', async () => {
+  const [w, h] = [64, 10];
+  const stone = [180, 158, 147];
+  const grass = [146, 121, 44];
+  const timber = [124, 72, 36];
+  /** From the left: a boulder that runs off the picture, grass, a footing stone between tufts, grass, a step of 18, grass, timber. */
+  const colourOf = (x: number) => x < 12 ? stone : x < 16 ? grass : x < 20 ? stone : x < 24 ? grass : x < 42 ? stone : x < 48 ? grass : timber;
+  const step = Array.from({ length: 18 }, (_, i) => 24 + i);
+  const drawn = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // the bottom row of the step is its dark edge line; one column of it has no foot at all
+    const colour = y === h - 1 && step.includes(x) ? [45, 30, 22] : colourOf(x);
+    drawn.set([...colour, x === 33 ? 0 : 255], (y * w + x) * 4);
+  }
+  const unit = { key: 'unit', ground: 'ground', x: 0, y: 0, w: 104, h: 48 };
+  const plate = { width: unit.w, height: unit.h, data: new Uint8ClampedArray(unit.w * unit.h * 4) } as ImageData;
+  for (let p = 0; p < plate.data.length; p += 4) plate.data.set([170, 140, 95, 255], p);
+  const seated = async (kind: string) => {
+    const source: SeatSource = { id: 'front', kind, rest: 'standing', x: 20, y: 20, w, h, art: kind, sx: 0, sy: 0 };
+    const paved = { format: 1 as const, scene: 'test', cell: 200, rows: ['s'] };
+    const bake = new SeatBake({ units: [unit], kinds: paved, heather: [], sources: [source] });
+    vi.spyOn(bake as unknown as { read(): Promise<{ unit: typeof unit; ground: ImageData }> }, 'read').mockResolvedValue({ unit, ground: plate });
+    const art = { width: w, height: h, data: drawn.slice() } as ImageData;
+    bake.art(kind, art);
+    const seat = await bake.bounds(source) as Seat;
+    await bake.tint(kind, art);
+    return { seat, art: art.data };
+  };
+  const house = await seated('house');
+  const barrel = await seated('barrel');
+  const column = (art: Uint8ClampedArray, x: number) => Array.from({ length: h }, (_, y) => [...art.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)]);
+  expect(house.seat.columns.every((c) => c.material === 'paving')).toBe(true);
+  for (let x = 0; x < w; x++) {
+    if (x === 33) continue;
+    expect(column(barrel.art, x), `column ${x} takes a seat`).not.toEqual(column(drawn, x));
+    expect(column(house.art, x), `column ${x} of the house`).toEqual(column(step.includes(x) ? drawn : barrel.art, x));
+  }
+  // the contact shade and the soil under the step stay
+  expect(house.seat.shade).toEqual(barrel.seat.shade);
+  expect(house.seat.soil).toEqual(barrel.seat.soil);
+});
+
 it.each([
   ['a gap of 5 between two plants', 30, [0, 29], []],
   ['the last 5 past a plant', 18, [0], []],
