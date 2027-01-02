@@ -7918,7 +7918,8 @@ export class WorldScene extends Phaser.Scene {
     // None before the night: by day they would only keep the lamps' first step from being prepared (preparePools)
     if (this.night > 0 && this.lyingTorches?.any) lights.push(...this.lyingTorches.poolLights());
     const given = poolLightsUnder(painted.hold, lights);
-    if (this.valleyRests) {
+    // a night that fell behind the room is laid there until it stands: its first frame sends every sheet at once, too much for the way out
+    if (this.valleyRests && (!given.length || this.pool.laid)) {
       // no twin may stand for a person who goes while nobody looks; they are made again on the way out
       this.twinLifts?.clear();
       // no light has its hour: the pool is put out as ever, and what the lamps' first frame needs is still made ahead

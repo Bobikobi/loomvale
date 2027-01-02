@@ -545,6 +545,10 @@ export class PaintedPool {
     for (const o of this.steadyOwed.values()) if (o.dark) return true;
     return false;
   }
+  /** whether its map stands drawn: without it (a night's first frame, a piece still waiting its turn) the next update fills what it lacks */
+  get laid(): boolean {
+    return this.drawn !== '';
+  }
   /** the last `update` had a light to lay */
   private live = false;
   /** a proof rig's tally per body (its sheet): [fills, fill ms, contact calls, contact ms] */
