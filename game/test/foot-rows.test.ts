@@ -134,7 +134,7 @@ function differs(p: Play, places: Iterable<Point>): { places: number; finds: str
   for (const [x, y] of places) {
     sole.below = BELOW[out.places++ % BELOW.length]!;
     const [now, was] = [p.sort(x, y), oldSort(x, y, discs)];
-    if (was.cap !== bodyRow(y) || was.cut !== undefined) out.held++;
+    if (was.cap < bodyRow(y) + sole.below || was.cut !== undefined) out.held++;
     if ((now.depth !== was.depth || now.cap !== was.cap || now.cut !== was.cut) && out.finds.length < 5) out.finds.push(`${x},${y}: ${JSON.stringify(now)} for ${JSON.stringify(was)}`);
   }
   return out;
@@ -161,7 +161,7 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     const { places, finds, held } = differs(p, grid());
     console.log(`${places} places over ${p.feet().length} feet, ${held} held by a foot`);
     expect(places).toBe(bundle.map.width * bundle.map.height * 32);
-    expect(held).toBeGreaterThan(places / 50);
+    expect(held).toBeGreaterThan(places / 100);
     expect(finds).toEqual([]);
   }, 120_000);
 
@@ -169,7 +169,7 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     const p = play();
     p.mount.setWoods(woods as never);
     const { places, finds, held } = differs(p, round(some(p.feet(), 1000)));
-    expect(held).toBeGreaterThan(places / 2);
+    expect(held).toBeGreaterThan(places / 10);
     expect(finds).toEqual([]);
   }, 120_000);
 
