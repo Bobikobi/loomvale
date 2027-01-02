@@ -17,7 +17,7 @@ const load = { carries: 'core/large-stone', weight: STONE, might: 1 };
 
 const carry = (ms: number, change: Partial<ClipMeta> = {}): ClipMeta => ({
   body: 'figure-carry', view: 'front', load, elev_deg: CAMERA_DEG, art_px_scale: 1, studio: 'a test render', pace_ms_per_tile: ms, ground_speed_art_px_per_s: 64000 / ms,
-  poses: 10, cycle_ms: 828, facings: 4, heading_samples: [{ heading_deg: 180, facing_deg: 180 }], ...change,
+  poses: 10, cycle_ms: 828, steps_per_cycle: 2, facings: 4, heading_samples: [{ heading_deg: 180, facing_deg: 180 }], ...change,
 });
 const failed = (meta: ClipMeta): string[] => checkMeta(meta).filter((c) => !c.pass).map((c) => c.id);
 

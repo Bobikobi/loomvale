@@ -5,7 +5,7 @@
 import type { Bundle } from './bundle';
 import { fireArea, isTownTile, watchedAt } from './danger';
 import { fireStandsOn } from './fires';
-import { OWN_FIRE, fireBurns, groundKey, type LogPile, type PublicState } from './state';
+import { OWN_FIRE, fireBurns, groundKey, type LogLie, type LogPile, type PublicState } from './state';
 import { type Tile, walkableFor } from './step';
 import { lyingAt } from './stones';
 import { campTile, inRect } from './world';
@@ -82,4 +82,74 @@ export function logsWanted(bundle: Bundle, pile: LogPile | undefined, item: stri
 /** Whether every log a fire starts with is laid. */
 export function pileReady(bundle: Bundle, pile: LogPile): boolean {
   return bundle.camps[KINDLE_FROM]?.inputs.every((input) => logsWanted(bundle, pile, input.item) === 0) ?? false;
+}
+
+export const DEFAULT_LOG_LIES: readonly Readonly<LogLie>[] = [
+  { x: 0, y: 0, turn: 7 },
+  { x: 0, y: 0, turn: 1 },
+];
+
+export const LOG_LIE_OUTSIDE = 'The log must lie on this tile.';
+export const LOG_LIE_APART = 'Touch the other log.';
+
+export function isLogLie(value: unknown): value is LogLie {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3) return false;
+  const { x, y, turn } = value as LogLie;
+  return Number.isInteger(x) && x >= -8 && x < 8
+    && Number.isInteger(y) && y >= -8 && y < 8
+    && Number.isInteger(turn) && turn >= 0 && turn < 8;
+}
+
+const LOG_UNIT = 32;
+
+// At the laid scale the two cuts are strips with half-lengths 112/32 and 116/32, slope ±3/10 and full thickness 28/32, in sixteenths of a tile.
+function logBody({ x, y, turn }: LogLie) {
+  const half = turn <= 3 ? 116 : 112;
+  const slope = turn <= 3 ? 3 : -3;
+  const centre = x * LOG_UNIT;
+  return { left: centre - half, right: centre + half, slope, offset: y * LOG_UNIT * 10 - slope * centre };
+}
+
+/** The midpoint of the shared footprint, as integer numerators over one denominator in lie coordinates. */
+export function logMeeting(first: LogLie, second: LogLie): { x: number; y: number; denominator: number } | undefined {
+  const a = logBody(first), b = logBody(second);
+  const tilt = a.slope - b.slope;
+  const offset = a.offset - b.offset;
+  const thickness = 28 * 10;
+  const scale = Math.abs(tilt) || 1;
+  let left = Math.max(a.left, b.left) * scale;
+  let right = Math.min(a.right, b.right) * scale;
+  if (tilt !== 0) {
+    const crossing = tilt > 0 ? -offset : offset;
+    left = Math.max(left, crossing - thickness);
+    right = Math.min(right, crossing + thickness);
+  } else if (Math.abs(offset) > thickness) {
+    return undefined;
+  }
+  if (left > right) return undefined;
+
+  const x = left + right;
+  return {
+    x: x * 20,
+    y: (a.slope + b.slope) * x + 2 * scale * (a.offset + b.offset),
+    denominator: 40 * scale * LOG_UNIT,
+  };
+}
+
+export function logsTouch(first: LogLie, second: LogLie): boolean {
+  return logMeeting(first, second) !== undefined;
+}
+
+export function defaultLogLie(pile: LogPile | undefined): LogLie {
+  if (!pile) return DEFAULT_LOG_LIES[0]!;
+  const first = pile.lie?.[0] ?? DEFAULT_LOG_LIES[0]!;
+  return { x: first.x, y: first.y, turn: first.turn <= 3 ? 7 : 1 };
+}
+
+export function logLieError(pile: LogPile | undefined, lie: LogLie | undefined, ring: boolean): string | undefined {
+  if (lie !== undefined && !isLogLie(lie)) return LOG_LIE_OUTSIDE;
+  if (ring || !pile) return undefined;
+  const first = pile.lie?.[0] ?? DEFAULT_LOG_LIES[0]!;
+  const next = lie ?? defaultLogLie(pile);
+  if (!logsTouch(first, next)) return LOG_LIE_APART;
 }
