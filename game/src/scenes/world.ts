@@ -8907,6 +8907,8 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  get fighter() { return this.fightOn?.fighter; }
+
   cancelLayingFire(): boolean {
     if (!this.layingFire) return false;
     this.clearLogPrint();

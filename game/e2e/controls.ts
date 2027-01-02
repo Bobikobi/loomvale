@@ -99,7 +99,7 @@ const MEASURE = `(() => {
     if (!(boxes[name].w > 0 && boxes[name].h > 0)) return null;
   }
   const hud = [];
-  for (const el of document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter')) {
+  for (const el of document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter, .bar .bar-places')) {
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) hud.push({ name: el.className, ...box(el) });
   }
@@ -240,7 +240,7 @@ function checkMirror(left: Seen, right: Seen, label: string): string {
  * side the tracker makes room for the column that stands on the left (a ruling, see the pull request) and is named, not held.
  */
 const HUD_HOLDS = `(() => {
-  const read = () => [...document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter')].map((el) => { const r = el.getBoundingClientRect(); return { name: el.className, x: r.left, y: r.top, w: r.width, h: r.height }; }).filter((b) => b.w > 0 && b.h > 0);
+  const read = () => [...document.querySelectorAll('.top > .tracker, .hud .btn, .hud .chip, .hud .meter, .bar .bar-places')].map((el) => { const r = el.getBoundingClientRect(); return { name: el.className, x: r.left, y: r.top, w: r.width, h: r.height }; }).filter((b) => b.w > 0 && b.h > 0);
   const root = document.documentElement;
   const was = root.dataset.stickSide;
   root.dataset.stickSide = 'left';

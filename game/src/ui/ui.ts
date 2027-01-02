@@ -50,13 +50,14 @@ import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
+import { Bar, type SharedParts, barGlyph } from './bar';
 import { carveName } from './carve';
 import { standAside } from './clear-figure';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
-import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
+import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadTitle, loadView, paintLoad, turnedHeavy } from './load';
 import {
   openBag,
   openCraft,
@@ -125,11 +126,15 @@ interface HudParts {
   /** the load on the bag button: "14 / 24" and one coloured word (DECISIONS.md, 2026-10-23) */
   load: HTMLElement;
   log: HTMLButtonElement;
+  gold: HTMLElement;
+  /** what the bar takes from the top HUD on a wide screen (bar.ts) */
+  shared: SharedParts;
 }
 
 export class UI {
   readonly root: HTMLElement;
   private hud: HTMLElement;
+  private readonly bar: Bar;
   private slowWalkCue: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
@@ -224,7 +229,12 @@ export class UI {
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
     mountTouch(root, (on) => this.holdForTurn(on));
+    // over the touch controls, whose stick's half lies under the row of places
+    this.bar = new Bar(this, (show) => this.openFromBar(show));
+    root.append(this.bar.el);
     window.addEventListener('resize', () => {
+      if (this.hudParts) this.bar.layout(this.hudParts.shared);
+      if (app.session?.started) this.renderHud();
       this.clearTouchControls();
       if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
     });
@@ -253,6 +263,14 @@ export class UI {
     open();
   }
 
+  /** A window button of the bar, which stays in reach while a window is open: the new window takes its place, as with the keys. Under a dialogue or the title it does nothing. */
+  private openFromBar(show: () => void): void {
+    const top = this.layers.at(-1);
+    if (!app.session?.started || this.titleOpen || (top && !top.menu)) return;
+    if (top) this.pop(top);
+    this.panel(show);
+  }
+
   // ------------------------------------------------------------ layers
 
   push(layer: Layer): void {
@@ -272,6 +290,7 @@ export class UI {
     else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
+    if (app.session?.started) this.bar.renderBreath(app.session);
     this.setPrompt('');
     // the hold starts as the box opens: a toast already up keeps the rest of its time for after it
     if (layer.holdsToasts) this.runBand();
@@ -378,6 +397,8 @@ export class UI {
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
+      const place = placeOf(b);
+      if (place !== undefined) this.bar.fill(place, top.el);
       if (top.menu && (b === 'bag' || b === 'journal' || b === 'menu')) {
         this.pop(top);
         if (b === 'bag') this.panel(() => openBag(this));
@@ -389,6 +410,11 @@ export class UI {
     if (this.titleOpen) return true;
     const s = app.session;
     if (!s?.started) return true;
+    const place = placeOf(b);
+    if (place !== undefined) {
+      this.bar.press(place);
+      return true;
+    }
     // aboard, A sails on: the card's buttons answer the event
     if (s.state.player.aboard) {
       if (b === 'a') void this.sail();
@@ -537,6 +563,9 @@ export class UI {
     session.on('change', () => this.renderHud());
     session.on('updated', () => this.toast('The valley was updated.', 'info'));
     this.hud.hidden = false;
+    this.bar.begin();
+    this.hudParts ??= this.buildHud();
+    this.bar.layout(this.hudParts.shared);
     this.renderHud();
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
@@ -573,18 +602,23 @@ export class UI {
     }
     // a box or a panel on top holds the meter's time: it hides 3 s after the player can see it again
     if (this.blocking && now < this.healthUntil) this.healthUntil = now + HEALTH_HOLD_MS;
-    p.meter.hidden = !low && now >= this.healthUntil;
+    const whole = this.bar.form === 'bar';
+    // on the bar the meter always stands; over the world it shows when it has something to say
+    setHidden(p.meter, !whole && !low && now >= this.healthUntil);
     setClass(p.meter, sat === 0 ? 'meter empty' : low ? 'meter low' : 'meter');
-    p.bar.style.width = `${pct}%`;
-    setText(p.num, String(Math.ceil(sat / 1000)));
+    if (p.meter.dataset.pct !== String(pct)) {
+      p.meter.dataset.pct = String(pct);
+      p.bar.style.width = `${pct}%`;
+    }
+    setText(p.num, `${Math.ceil(sat / 1000)}${whole ? ` / ${Math.ceil(cap / 1000)}` : ''}`);
     setText(p.goldText, gold(st.player.gold));
-    p.boundChip.hidden = !(st.player.boundGold > 0);
+    setHidden(p.boundChip, !(st.player.boundGold > 0));
     setText(p.boundText, gold(st.player.boundGold));
     setTitle(p.clockChip, night ? 'Night' : 'Day');
     setClass(p.clockIcon, night ? 'moon' : 'sun');
     setText(p.clockText, clock(minuteOfDay(b, s.tick)));
     const dark = nightCountdown(b, st, s.pos, s.tick);
-    p.dark.hidden = !dark;
+    setHidden(p.dark, !dark);
     if (dark) {
       setClass(p.dark, dark.soon ? 'chip dark soon' : 'chip dark');
       setText(p.darkText, dark.text);
@@ -592,19 +626,21 @@ export class UI {
     this.warnFireLow(s);
     this.tellMorning();
     this.renderSea(s);
-    setClass(p.level, points > 0 ? 'chip glow' : 'chip');
+    setClass(p.level, `${whole ? 'bar-level' : 'chip'}${points > 0 ? ' glow' : ''}`);
     setTitle(p.level, points > 0 ? 'A skill point to spend: open the journal' : 'Character level');
-    setText(p.level, `Lv ${level}${points > 0 ? ' +' : ''}`);
+    setText(p.level, whole ? String(level) : `Lv ${level}${points > 0 ? ' +' : ''}`);
     this.renderLevelUpNotice(level, points);
-    p.bag.hidden = !unlocked.bag;
+    setHidden(p.bag, !unlocked.bag);
     const load = loadView(b, st);
     paintLoad(p.load, load);
+    setTitle(p.bag, loadTitle(load));
+    this.bar.render(s, load, p.bag);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
     if (filledUp(this.bagSeen, s, load)) {
-      flashFull(this.hud);
+      flashFull(p.bag);
       sound.sfx('bag');
     }
-    p.log.hidden = !unlocked.log;
+    setHidden(p.log, !unlocked.log);
     this.renderTracker(s);
     this.renderHudMap(s);
     this.placeToasts(s);
@@ -613,6 +649,12 @@ export class UI {
   private closeMinimap(): void {
     this.hudMap.hidden = true;
     this.mapButton?.setAttribute('aria-expanded', 'false');
+  }
+
+  /** The Map button: over an open window it opens the map in its place, as the other window buttons do. */
+  private mapFromBar(): void {
+    if (this.layers.length > 0) this.openFromBar(() => openMap(this));
+    else this.toggleMinimap();
   }
 
   private toggleMinimap(): void {
@@ -690,35 +732,26 @@ export class UI {
     const dark = h('span', { class: 'chip dark', title: 'Dark falls: be in town or by a burning camp', hidden: true }, h('i', { class: 'moon' }), darkText);
     const level = h('span', { class: 'chip', title: 'Character level' });
     const load = loadChip();
-    const bag = button([h('span', { class: 'load-label' }, 'Bag'), load], () => this.panel(() => openBag(this)), 'small hud-bag');
-    const log = button('Journal', () => this.panel(() => openJournal(this)), 'small hud-journal');
-    const mapButton = button('Map', () => this.toggleMinimap(), 'small');
+    const label = (text: string) => h('span', { class: 'bar-label' }, text);
+    const bag = button([barGlyph('bag'), h('span', { class: 'load-label' }, 'Bag'), load], () => this.openFromBar(() => openBag(this)));
+    const log = button([barGlyph('journal'), label('Journal')], () => this.openFromBar(() => openJournal(this)));
+    const menu = button([barGlyph('menu'), label('Menu')], () => this.openFromBar(() => openMenu(this)));
+    const mapButton = button([barGlyph('map'), label('Map')], () => this.mapFromBar());
+    // the key each wears on the bar (bar.css)
+    for (const [el, key] of [[bag, 'I'], [log, 'J'], [menu, 'M']] as const) el.dataset.key = key;
     mapButton.setAttribute('aria-controls', this.hudMap.id);
     mapButton.setAttribute('aria-expanded', 'false');
     this.mapButton = mapButton;
-    this.hud.replaceChildren(
-      h(
-        'div',
-        { class: 'hud-left' },
-        meter,
-        h(
-          'div',
-          { class: 'hud-row' },
-          h('button', {
-            class: 'chip gold hud-quest', type: 'button', title: 'Gold · Show current quest',
-            'aria-controls': this.tracker.id, 'aria-expanded': 'false', onclick: () => this.showTracker(),
-          }, h('i', { class: 'coin' }), goldText),
-          boundChip,
-          clockChip,
-          dark,
-          level,
-          this.slowWalkCue,
-        ),
-      ),
-      h('div', { class: 'hud-right' }, bag, log, button('Menu', () => this.panel(() => openMenu(this)), 'small hud-menu'),
-        h('div', { class: 'hud-map-anchor' }, mapButton, this.hudMap)),
-    );
-    return { meter, bar, num, goldText, boundChip, boundText, clockChip, clockIcon, clockText, dark, darkText, level, bag, load, log };
+    const goldButton = h('button', {
+      class: 'chip gold hud-quest', type: 'button', title: 'Gold · Show current quest',
+      'aria-controls': this.tracker.id, 'aria-expanded': 'false', onclick: () => this.showTracker(),
+    }, h('i', { class: 'coin' }), goldText);
+    const shared: SharedParts = {
+      meter, gold: goldButton, bound: boundChip, clock: clockChip, dark, cue: this.slowWalkCue, level, bag, log, menu, map: mapButton, chart: this.hudMap,
+      hudLeft: h('div', { class: 'hud-left' }), hudRow: h('div', { class: 'hud-row' }), hudRight: h('div', { class: 'hud-right' }), mapAnchor: h('div', { class: 'hud-map-anchor' }),
+    };
+    this.hud.replaceChildren(shared.hudLeft, shared.hudRight);
+    return { meter, bar, num, goldText, boundChip, boundText, clockChip, clockIcon, clockText, dark, darkText, level, bag, load, log, gold: goldButton, shared };
   }
 
   /**
@@ -794,7 +827,7 @@ export class UI {
   }
 
   private showTracker(): void {
-    const toggle = this.hud.querySelector('.hud-quest');
+    const toggle = this.hudParts?.gold;
     window.clearTimeout(this.trackerTimer);
     this.tracker.hidden = false;
     this.tracker.classList.remove('fading');
@@ -831,7 +864,7 @@ export class UI {
     const meter = this.hudParts?.meter;
     if (!meter) return;
     this.healthUntil = Math.max(this.healthUntil, performance.now() + Math.max(HEALTH_HOLD_MS, ms));
-    meter.hidden = false;
+    setHidden(meter, false);
     meter.dataset.hit = '';
     clearTimeout(this.meterHitTimer);
     this.meterHitTimer = setTimeout(() => delete meter.dataset.hit, ms);
@@ -898,7 +931,7 @@ export class UI {
 
   /** A toast joins the line (toasts.ts): two at most stand at once, a bad one goes ahead, and none is dropped. */
   private queueToast(t: Toast): void {
-    if (t.lines.some((l) => FULL_BAG.test(l))) flashFull(this.hud);
+    if (t.lines.some((l) => FULL_BAG.test(l))) flashFull(this.hudParts?.bag);
     const el = h('div', { class: `toast ${t.tone}` }, t.icon ? sprite(app.bundle, t.icon, 1) : null, h('span', { class: 'toast-text' }, t.lines.join('\n')));
     this.band.add(el, { urgent: urgent(t), read: readTime(t) });
   }
@@ -953,7 +986,7 @@ export class UI {
 
   private renderLevelUpNotice(level: number, points: number): void {
     if (points <= 0) this.levelUpProfession = undefined;
-    this.levelUpNotice.hidden = this.levelUpProfession === undefined;
+    setHidden(this.levelUpNotice, this.levelUpProfession === undefined);
     if (this.levelUpNotice.hidden) return;
     setText(this.levelUpText, points === 1 ? `Level ${level}. 1 skill point available.` : `Level ${level}. ${points} skill points available.`);
   }
@@ -1313,6 +1346,15 @@ export function lyingToolLines(b: typeof app.bundle, st: Parameters<typeof tools
 
 function setText(node: Text | HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
+}
+
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+/** The quick place a key names, 0 to 7. */
+function placeOf(b: Button): number | undefined {
+  return b.startsWith('place') ? Number(b.slice(5)) - 1 : undefined;
 }
 
 function setClass(el: HTMLElement, cls: string): void {

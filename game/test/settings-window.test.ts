@@ -151,6 +151,7 @@ function mockWindows(): { ui: UI; root: MiniElement } {
   const root = new MiniElement('div');
   const ui = Object.assign(Object.create(UI.prototype), {
     root, layers: [], waiting: new Map(), closeMinimap: vi.fn(), setPrompt: vi.fn(), renderHud: vi.fn(), runBandSoon: vi.fn(),
+    bar: { renderBreath: vi.fn() },
   }) as UI;
   app.bundle = {
     tag: 'test-bundle', map: { width: 1, height: 1, slots: [], ground: ['.'], legend: {}, props: [] },

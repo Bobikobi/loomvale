@@ -1,0 +1,587 @@
+/* The bar on the bottom edge (bar.ts, decisions/2027-01-02-the-bar-on-the-bottom-edge.md). `bar-on` on the body: the whole bar.
+   `row-on`: a phone's or a narrow window's row of places, with the other parts in the top HUD. */
+
+body.bar-on {
+  --bar-h: 96px;
+  --place: 72px;
+  --picture: 1;
+  --win: 72px;
+  --bar-gap: 7px;
+  /* over the bar and the chosen thing's name */
+  --prompt-lift: calc(var(--bar-h) + 42px);
+}
+
+@media (max-width: 1599px) {
+  body.bar-on {
+    --win: 62px;
+    --bar-gap: 5px;
+  }
+}
+
+@media (max-width: 1499px) {
+  body.bar-on {
+    --bar-h: 84px;
+    --place: 60px;
+    --picture: 0.75;
+    --win: 56px;
+  }
+}
+
+@media (max-width: 1365px) {
+  body.bar-on {
+    --win: 50px;
+    --bar-gap: 4px;
+  }
+}
+
+@media (max-width: 1199px) {
+  body.bar-on {
+    --win: 44px;
+  }
+}
+
+@media (max-width: 1119px) {
+  body.bar-on {
+    --bar-h: 68px;
+    --place: 44px;
+    --picture: 0.5;
+    --win: 40px;
+    --bar-gap: 2px;
+  }
+}
+
+/* ------------------------------------------------------------ what gives the bar its room */
+
+/* windows, boxes and their shade end over the bar */
+body.bar-on .layer,
+:root body.bar-on .panel-layer > .wm-shade {
+  bottom: var(--bar-h);
+}
+
+body.bar-on .panel.dock-window,
+body.bar-on .panel.skills {
+  bottom: var(--bar-h);
+  height: calc(100dvh - var(--window-bar) - var(--bar-h));
+}
+
+body.bar-on .panel.split-window {
+  --top-cell: calc(46vh - var(--bar-h) / 2);
+}
+
+body.bar-on .panel.split-window.bag {
+  --slot: clamp(46px, calc(11.5vh - 53px - var(--bar-h) / 8), 74px);
+}
+
+body.bar-on .panel.item-plaque {
+  max-height: calc(100dvh - var(--window-bar) - var(--bar-h) - 16px);
+}
+
+@media (min-width: 900px) and (max-height: 520px) {
+  body.bar-on .panel.map .map-chart {
+    max-height: calc(100dvh - var(--window-bar) - var(--bar-h) - 50px);
+  }
+}
+
+/* beside a dialogue a press is the dialogue's, as on the top HUD (style.css) */
+#ui:has(> .dialog-behind) > .bar,
+#ui:has(> .dialog-behind) > .bar * {
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ the bar */
+
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--bar-h);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 12px max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+  background: var(--ui-grain), linear-gradient(#2b2219, #17110c 60%, #0e0a07);
+  border-top: 2px solid var(--ui-black);
+  color: var(--ui-paper);
+  font-family: var(--font);
+  image-rendering: pixelated;
+}
+
+.bar-xp {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--ui-well);
+  border-bottom: 2px solid var(--ui-gold-3);
+  box-shadow: 0 -2px 0 var(--ui-gold-3);
+}
+
+.bar-xp i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(#a98be0, #6d4fb0);
+}
+
+/* twenty parts */
+.bar-xp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), rgb(0 0 0 / 60%) calc(5% - 2px) 5%);
+}
+
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.bar-level {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--ui-gold-4);
+  border-radius: 50%;
+  outline: 2px solid var(--ui-black);
+  background: #1a140e;
+  color: var(--ui-gold-7);
+  font: 26px / 1 var(--ui-display);
+}
+
+.bar-level.glow {
+  border-color: var(--ui-gold-7);
+  background: #6b5330;
+}
+
+.bar-bars {
+  flex: 0 1 250px;
+  display: grid;
+  gap: 5px;
+  min-width: 90px;
+}
+
+/* health and breath: the words on the fill */
+.bar .meter {
+  position: relative;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--ui-gold-3);
+  outline: 1px solid var(--ui-black);
+  background: #120d0a;
+  white-space: nowrap;
+  text-shadow: 1px 1px black, -1px 1px black;
+}
+
+.bar .meter-bar {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+}
+
+.bar .meter-bar i,
+.bar .meter.low .meter-bar i {
+  background: linear-gradient(#c8503f, #8c2c25);
+}
+
+.bar .meter[data-hit] .meter-bar i {
+  background: var(--ui-warn);
+}
+
+.bar .meter[data-hit],
+.bar .meter.low,
+.bar .meter.empty {
+  border-color: var(--ui-warn);
+}
+
+.bar .bar-breath .meter-bar i {
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(#58a9a0, #2c6a68);
+}
+
+.bar .meter-label,
+.bar .meter-num {
+  position: relative;
+}
+
+.bar-purse {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  font-size: 18px;
+}
+
+.bar-gold,
+.bar-clock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-gold-6);
+  font: inherit;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-gold.hud-quest {
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------ the places */
+
+.bar-places {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--place);
+  gap: 5px;
+}
+
+.bar-place {
+  position: relative;
+  height: var(--place);
+  padding: 0;
+  border: 2px solid var(--ui-gold-3);
+  outline: 1px solid var(--ui-black);
+  background: #17110c;
+  box-shadow: inset 2px 2px 0 rgb(0 0 0 / 55%);
+  color: var(--ui-gold-6);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bar-place.on {
+  z-index: 2;
+  border-color: var(--ui-gold-7);
+  background: #6b5330;
+  box-shadow: 0 0 0 2px var(--ui-gold-5), 0 0 14px 4px rgb(232 212 162 / 55%);
+}
+
+.bar-place:hover:not(.on),
+.bar-win:hover {
+  border-color: var(--ui-gold-5);
+}
+
+.bar-place:focus-visible,
+.bar-win:focus-visible,
+.bar-gold:focus-visible {
+  outline: 2px solid var(--ui-gold-7);
+}
+
+.bar-place .bar-key {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  min-width: 15px;
+  padding: 1px 2px;
+  background: rgb(0 0 0 / 70%);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.bar-picture {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  scale: var(--picture);
+  transform-origin: right bottom;
+  pointer-events: none;
+}
+
+.bar-place.none .bar-picture {
+  opacity: 0.35;
+}
+
+.bar-count {
+  position: absolute;
+  z-index: 2;
+  right: 3px;
+  bottom: 1px;
+  color: var(--ui-gold-7);
+  font-size: 18px;
+  line-height: 1;
+  text-shadow: -1px 0 black, 1px 0 black, 0 -1px black, 0 1px black;
+}
+
+/* a picture drawn smaller is smoothed: whole art pixels dropped out of it would break its lines */
+@media (max-width: 1499px) {
+  .bar-picture .sprite {
+    image-rendering: auto;
+  }
+}
+
+.bar-name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 16px);
+  transform: translateX(-50%);
+  color: var(--ui-gold-7);
+  font: 21px / 1 var(--ui-display);
+  white-space: nowrap;
+  text-shadow: 0 0 4px black, 1px 1px black, -1px 1px black, 1px -1px black, -1px -1px black;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ the windows */
+
+.bar-wins {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--win);
+  justify-content: end;
+  gap: var(--bar-gap);
+}
+
+.bar-win {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  height: var(--place);
+  padding: 0;
+  border: 2px solid var(--ui-gold-3);
+  outline: 1px solid var(--ui-black);
+  background: linear-gradient(#33291d, #1b140d);
+  color: var(--ui-gold-6);
+  font: 16px / 1 var(--font);
+  cursor: pointer;
+}
+
+.bar-win[data-key]::before {
+  content: attr(data-key);
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  color: var(--ui-paper-soft);
+}
+
+.bar-glyph,
+.bar-glyph svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.hud-bag .bar-glyph,
+.hud-bag .bar-glyph svg {
+  width: 40px;
+  height: 40px;
+}
+
+.bar-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid black;
+  background: #e5533f;
+}
+
+/* the top HUD's buttons are words alone */
+.hud .bar-glyph {
+  display: none;
+}
+
+/* the bag fills with colour from below: the cloth is the 11 units between its rim and its foot */
+.bar-fill {
+  fill: #b98a3c;
+  transform: translateY(calc((1 - var(--fill, 0)) * 11px));
+}
+
+.bar-win.full .bar-fill {
+  fill: #b4442f;
+}
+
+/* the count in the word's place; the pace is said only when it is heavy, and always in the title */
+.bar .load-label,
+.bar .load-chip:not([data-band='heavy']) .load-word {
+  display: none;
+}
+
+.bar .load-chip {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  margin: 0;
+  word-spacing: -3px;
+  color: var(--ui-gold-7);
+}
+
+.bar .load-word {
+  padding: 0;
+  border: 0;
+  background: none !important;
+  color: var(--ui-warn) !important;
+  line-height: 1;
+}
+
+/* the word takes a line of its own, and the drawing gives it up */
+.bar .hud-bag:has([data-band='heavy']) .bar-glyph,
+.bar .hud-bag:has([data-band='heavy']) .bar-glyph svg {
+  width: 24px;
+  height: 24px;
+}
+
+.bar-win.full .load-count {
+  color: #ff5b47;
+}
+
+.bar .load-full {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  margin: 0;
+}
+
+@media (max-width: 1499px) {
+  .hud-bag .bar-glyph,
+  .hud-bag .bar-glyph svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .bar-left {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .bar .bar-label {
+    display: none;
+  }
+}
+
+@media (max-width: 1119px) {
+  .bar-level {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bar .meter {
+    height: 22px;
+  }
+
+  .bar-bars {
+    gap: 3px;
+  }
+
+  .bar-purse {
+    gap: 5px;
+  }
+
+  .hud-bag .bar-glyph,
+  .hud-bag .bar-glyph svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bar .hud-bag:has([data-band='heavy']) .bar-glyph {
+    display: none;
+  }
+
+  /* the key letter and the picture share 40 px: the title says the key */
+  .bar-win[data-key]::before {
+    content: none;
+  }
+}
+
+/* ------------------------------------------------------------ the row of places */
+
+body.row-on {
+  --prompt-lift: 90px;
+}
+
+/* upright, the touch controls take the whole foot of the screen */
+.touch-on.row-on {
+  --prompt-lift: 168px;
+}
+
+.touch-on.landscape.row-on {
+  --prompt-lift: 90px;
+}
+
+.bar.row {
+  left: 50%;
+  right: auto;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  display: block;
+  height: auto;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 0;
+  background: none;
+  --place: 42px;
+  --picture: 0.5;
+}
+
+.bar.row .bar-xp,
+.bar.row .bar-left,
+.bar.row .bar-wins,
+.touch-on:not(.landscape) .bar.row,
+#ui:has(> .layer) > .bar.row {
+  display: none;
+}
+
+.bar.row .bar-places {
+  gap: 3px;
+  padding: 4px;
+  border: 2px solid var(--ui-gold-3);
+  outline: 2px solid var(--ui-black);
+  background: rgb(14 11 9 / 78%);
+}
+
+.bar.row .bar-place.on {
+  width: 52px;
+  height: 52px;
+  margin: -5px;
+}
+
+/* a smaller phone: the row stays clear of the round buttons */
+@media (max-width: 800px) {
+  .bar.row {
+    --place: 32px;
+    --picture: 0.375;
+  }
+
+  .bar.row .bar-place.on {
+    width: 40px;
+    height: 40px;
+    margin: -4px;
+  }
+}
+
+.bar.row .bar-picture .sprite {
+  image-rendering: auto;
+}
+
+.bar.row .bar-name {
+  bottom: calc(100% + 10px);
+  font-size: 16px;
+}
+
+@media (max-width: 420px) {
+  .bar.row {
+    display: none;
+  }
+
+  body.row-on {
+    --prompt-lift: 14px;
+  }
+}

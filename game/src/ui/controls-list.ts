@@ -10,10 +10,12 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ['Turn log', `${TURN_LOG_KEY} while placing a log - the Turn log button on a phone`],
   ['Close a window', 'Esc, X or Backspace - the B button on a phone'],
   ['Throw a stone', 'Hold X or Backspace and let go, Esc to keep it - the B button on a phone'],
+  ['Places on the bar', '1, 2, 3, 4, 5, 6, 7 or 8, also on the number pad - tap one on a phone. Food is eaten on a second press'],
+  ['Fill a place', 'Drag a thing there from the bag, or press its number over the thing - drag it off or right click to empty it'],
   ['Bag', 'I'],
   ['Journal', 'J'],
   ['Level-up notice', 'P opens it while it shows'],
-  ['Show current quest', 'Select the gold counter in the top left'],
+  ['Show current quest', 'Select the gold counter'],
   ['Menu', 'M, or Esc with no window open'],
 ];
 

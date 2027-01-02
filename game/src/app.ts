@@ -1,5 +1,5 @@
 /** The pieces every module reaches for, wired together once in main.ts. */
-import type { Bundle } from '@game/kernel';
+import type { Bundle, FightPlayer } from '@game/kernel';
 import type * as Phaser from 'phaser';
 import type { Heard, SoundApi } from './audio';
 import type { Controls } from './input';
@@ -19,6 +19,8 @@ import type { Box } from './signature';
 export interface WorldView {
   /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
   readonly room?: { readonly sleeping: boolean } | undefined;
+  /** the player's body in the fight that is on, for its breath on the bar; absent outside a fight and in a view that holds none */
+  readonly fighter?: Readonly<FightPlayer> | undefined;
   bind(session: GameSession): void;
   /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
   askFigure?(race: string, look: number): void;

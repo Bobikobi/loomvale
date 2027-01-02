@@ -66,7 +66,7 @@ import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { cardArrived, cardLeaving } from './window-motion';
-import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
+import { bagwinBag, BAG_ITEM, BAR_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
 interface Panel {
@@ -365,7 +365,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void, gear =
     const left = box.left >= w + 18 ? box.left - w - 10 : Math.max(8, Math.min(innerWidth - w - 8, r.left - w - 8));
     el.style.left = `${left}px`;
     // level with the thing it reads, and wholly on the screen
-    el.style.top = `${Math.max(box.top + 4, Math.min(innerHeight - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2))}px`;
+    el.style.top = `${Math.max(box.top + 4, Math.min((p.layer.el.clientHeight || innerHeight) - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2))}px`;
   };
   const leave = () => {
     if (!pinned) closing = window.setTimeout(clear, 180);
@@ -488,7 +488,10 @@ export function openBag(ui: UI): void {
       pick: (e, id) => { selected = id; detail.show(e.currentTarget as HTMLElement, id, true); },
       preview: detail.show,
       leave: detail.leave,
-      dragstart: (e, id) => { if (e.dataTransfer && b.items[id]?.wear) e.dataTransfer.setData(BAG_ITEM, id); },
+      dragstart: (e, id) => {
+        e.dataTransfer?.setData(BAR_ITEM, id);
+        if (b.items[id]?.wear) e.dataTransfer?.setData(BAG_ITEM, id);
+      },
       unwear: (slot) => void change({ t: 'unwear', slot: slot as WearSlot, look }),
       check: (action) => s.check(action),
       act: change,
