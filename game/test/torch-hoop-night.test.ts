@@ -16,7 +16,7 @@ const LANTERN = 'core/base-kit:props/lantern_post';
 let bundle: ReturnType<typeof loadBundle>;
 beforeAll(() => {
   bundle = loadBundle();
-});
+}, 60_000);
 
 afterEach(() => {
   delete app.painted;

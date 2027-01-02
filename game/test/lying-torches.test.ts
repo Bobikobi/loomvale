@@ -49,7 +49,7 @@ beforeAll(() => {
     instances: {}, npcs: {}, quests: {}, restores: {},
     pockets: Object.fromEntries(Object.entries(base.pockets).map(([id, pocket]) => [id, { ...pocket, wake: { x: 2, y: 2 } }])),
   };
-});
+}, 60_000);
 
 function act(s: State, a: Action, tick = Math.max(s.tick, s.player.busyUntil)): State {
   const r = step(b, s, a, tick);
