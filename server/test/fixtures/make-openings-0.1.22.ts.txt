@@ -1,0 +1,132 @@
+// Plays openings on the real v0.1.22: its kernel (0.53.0) and its content, as a guest's phone plays them (`LocalPhone`), and
+// writes what each phone holds afterwards: the seed, the opening log and the state text. Run in a worktree at the tag v0.1.22.
+// Made-up seeds and name; no player's data.
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+
+import { KERNEL_VERSION, LEGACY_STARTERS, makeStepRule, makeWalkable, wakePocket, widenSeed, type Action, type GameEvent, type Tile } from '../kernel/src/index';
+import { LocalPhone, STARTS, playOpening, type Start } from '../server/test/support/phone';
+import { bfsInside, loadBundle } from '../tools/test/helpers/world';
+
+const bundle = loadBundle();
+const first = (source: string): string => Object.keys(bundle.instances).filter((id) => bundle.instances[id]!.source === source).sort()[0]!;
+const runs: Record<string, { what: string; seed: unknown; log: unknown[]; state: string; at?: Tile[] }> = {};
+
+/** The shortest four-way walk under the rules of the painted valley, the game's own land (`makeWalkable(bundle, true)`: a prop's tile is open). */
+const open = makeWalkable(bundle, true);
+const rule = makeStepRule(bundle);
+async function painted(phone: LocalPhone, goal: (tile: Tile) => boolean): Promise<void> {
+  const { width, height } = bundle.map;
+  const from = phone.state.player.at;
+  const before = new Map<number, number>([[from[1] * width + from[0], -1]]);
+  for (const key of before.keys()) {
+    const x = key % width;
+    const y = (key - x) / width;
+    if (goal([x, y])) {
+      const path: Tile[] = [];
+      for (let k = key; k !== -1; k = before.get(k)!) path.unshift([k % width, Math.floor(k / width)]);
+      return phone.walk(path);
+    }
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+      const [nx, ny] = [x + dx, y + dy];
+      const next = ny * width + nx;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height || before.has(next) || !open(nx, ny, phone.state.player) || !rule(x, y, nx, ny)) continue;
+      before.set(next, key);
+    }
+  }
+  throw new Error('no way there');
+}
+const toTile = (phone: LocalPhone, [x, y]: Tile): Promise<void> => painted(phone, (t) => t[0] === x && t[1] === y);
+async function visitTown(phone: LocalPhone): Promise<void> {
+  const square = bundle.map.slots.find((s) => s.id === 'core/town-square')!;
+  await phone.walk(bfsInside(bundle, phone.state.player, phone.state.player.at, square)!);
+  await phone.act({ t: 'visit', slot: square.id, at: phone.state.player.at });
+}
+/** The game sends a race, the seed draws the wake pocket, and its tools are picked up by hand; `playOpening` still names the old starters. */
+class RacePhone extends LocalPhone {
+  protected override async sendAction(action: Action, tick: number): Promise<GameEvent[]> {
+    if (action.t !== 'start') return super.sendAction(action, tick);
+    const { race, pocket } = LEGACY_STARTERS[action.starter!]!;
+    const events = await super.sendAction({ t: 'start', race, name: 'Tess' }, tick);
+    for (const [id, inst] of Object.entries(bundle.instances)) {
+      const find = inst.kind === 'treasure' ? bundle.treasures[inst.source]! : undefined;
+      if (find?.pocket === pocket && find.tool === undefined) await this.dig(id);
+    }
+    return events;
+  }
+}
+/** The first seed from `from` on whose world wakes this start in its own pocket. */
+function seedFor(start: Start, from: number): number {
+  for (let seed = from; ; seed++) if (wakePocket(bundle, widenSeed(seed)) === LEGACY_STARTERS[start.starter]!.pocket) return seed;
+}
+async function make(name: string, what: string, start: Start, seed: number, play: (phone: LocalPhone, at: Tile[]) => Promise<void>): Promise<void> {
+  const phone = new RacePhone(bundle, widenSeed(seedFor(start, seed)));
+  const at: Tile[] = [];
+  await playOpening(phone, start);
+  await play(phone, at);
+  runs[name] = { what, ...phone.upload(), ...(at.length ? { at } : {}) };
+  console.log(name, phone.log.length, 'steps', phone.state.tick, 'ms', JSON.stringify(at), JSON.stringify(phone.state.player.quests));
+}
+
+async function logs(phone: LocalPhone, qty: number): Promise<void> {
+  const oaks = Object.keys(bundle.instances).filter((id) => bundle.instances[id]!.source === 'core/oak-trees').sort();
+  for (const oak of oaks.slice(1)) {
+    if ((phone.state.player.bag['core/log'] ?? 0) >= qty) return;
+    await phone.gather(oak);
+  }
+}
+
+/** Maru's two tasks from the square to the key, each talk from the tile `stand`. */
+async function maru(phone: LocalPhone, at: Tile[], stand: Tile): Promise<void> {
+  const toMaru = async (t: 'accept' | 'turnin', quest: string): Promise<void> => {
+    await toTile(phone, stand);
+    at.push([...phone.state.player.at] as Tile);
+    await phone.act({ t, quest, at: phone.state.player.at });
+  };
+  await visitTown(phone);
+  await toMaru('accept', 'core/three-fruits');
+  await phone.gather(first('core/bell-bushes'));
+  await toMaru('turnin', 'core/three-fruits');
+  await toMaru('accept', 'core/a-coin-for-maru');
+  await phone.dig(first('core/lantern-foot'));
+  await toMaru('turnin', 'core/a-coin-for-maru');
+  if (phone.state.player.bag['core/maru-house-key'] !== 1) throw new Error('no key');
+}
+
+await make('plain', 'the standard opening, never near Maru', STARTS[0], 2026, async () => {});
+await make('maru', "the opening and Maru's two tasks to his key, every talk from 12,3, the open tile south-west of him", STARTS[0], 2026, (phone, at) => maru(phone, at, [12, 3]));
+await make('maru-beside', "Maru's two tasks to his key, every talk from 12,2, the tile straight west of him", STARTS[0], 2026, (phone, at) => maru(phone, at, [12, 2]));
+await make('old-side', 'the opening, then a walk that ends on 12,2, no word with Maru', STARTS[0], 2026, (phone) => toTile(phone, [12, 2]));
+await make('camp-fire', 'the opening, then a fire of their own on 5,12, lit from 4,12', STARTS[0], 2026, async (phone) => {
+  await logs(phone, 2);
+  await toTile(phone, [4, 12]);
+  await phone.act({ t: 'kindle', at: [4, 12], fire: [5, 12] });
+});
+await make('own-flame', 'the opening, a fire of their own, and six seconds stood on it', STARTS[0], 2026, async (phone) => {
+  await logs(phone, 2);
+  const [x, y] = phone.state.player.at;
+  let lit: Tile | undefined;
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+    try { await phone.act({ t: 'kindle', at: [x, y], fire: [x + dx, y + dy] }); lit = [x + dx, y + dy]; break; } catch { /* a refused step is not logged */ }
+  }
+  if (!lit) throw new Error('no fire');
+  await phone.walk([[x, y], lit]);
+  await phone.act({ t: 'move', at: lit }, phone.state.tick + 6000);
+  await phone.walk([lit, [x, y]]);
+});
+await make('ring', "the opening, then a log fed to the town's ring of stones", STARTS[1], 2027, async (phone) => {
+  await logs(phone, 1);
+  await phone.walkNear(bundle.map.props.find((p) => p.id === 'core/elder-hearth')!);
+  await phone.act({ t: 'feed', fire: 'core/elder-hearth', item: 'core/log', at: phone.state.player.at });
+});
+
+const commit = execSync('git rev-parse --short=9 HEAD').toString().trim();
+const lines = Object.entries(runs).map(([name, run]) => `  ${JSON.stringify(name)}: ${JSON.stringify(run)}`);
+writeFileSync(process.argv[2]!, `{
+ "madeBy": "kernel ${KERNEL_VERSION} and the content of v0.1.22 (${bundle.tag}), commit ${commit}, run by make-openings-0.1.22.ts; the seeds and the name are made up, no player's data",
+ "content": "${bundle.tag}",
+ "runs": {
+${lines.join(',\n')}
+ }
+}
+`);
