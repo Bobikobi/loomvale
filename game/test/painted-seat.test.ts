@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SeatBake, type SeatSource } from '../src/painted-seat-bake';
 import pieces from '../painted/valley-v1.pieces.json';
 import heights from '../painted/valley-v1.heights.json';
-import { footprintOfSeat, makeSeat, seatMaterial, tintSeat, type SeatGround, type SeatPose } from '../src/painted-seat';
+import { footprintOfSeat, makeSeat, seatMaterial, tintSeat, type Seat, type SeatGround, type SeatPose } from '../src/painted-seat';
 
 const ground = (material: ReturnType<SeatGround['material']>): SeatGround => ({
   material: () => material,
@@ -56,4 +57,53 @@ describe('painted ground seats', () => {
       }
     }
   });
+});
+
+it.each([false, true])('tints source pixels at three times the draw resolution (turned: %s)', async (turned) => {
+  class Pixels {
+    readonly data: Uint8ClampedArray;
+    readonly width: number;
+    readonly height: number;
+    constructor(data: number | Uint8ClampedArray, width: number, height?: number) {
+      this.width = typeof data === 'number' ? data : width;
+      this.height = height ?? width;
+      this.data = typeof data === 'number' ? new Uint8ClampedArray(data * width * 4) : data;
+    }
+  }
+  vi.stubGlobal('ImageData', Pixels);
+  vi.stubGlobal('createImageBitmap', (image: Pixels) => Promise.resolve(image));
+  try {
+    const bake = new SeatBake({ units: [], heather: [], sources: [] });
+    const turn = turned ? { left: 8, top: 0, w: 8, h: 8, cos: 0, sin: 1 } : undefined;
+    const source: SeatSource = { ...rock, x: 0, y: 0, art: 'rock', sx: 0, sy: 0, flip: turned, turn };
+    const seat = makeSeat(source, footprintOfSeat(source, () => 255), ground('paving'))!;
+    vi.spyOn(bake as unknown as { seat(source: SeatSource): Promise<Seat> }, 'seat').mockResolvedValue(seat);
+    const image = new Pixels(24, 24);
+    for (let i = 0; i < image.data.length; i += 4) {
+      image.data.set([65 + i / 4 % 43, 100 + i / 4 % 59, 80 + i / 4 % 67, i % 28 === 0 ? 127 : 255], i);
+    }
+    bake.art(source.art, image as ImageData);
+    const variant = await bake.variant(source);
+    expect(variant).toBeDefined();
+    const result = (variant!.pair[1] as unknown as Pixels).data;
+    let tinted = 0, untouched = 0;
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      const col = Math.floor(turned ? (23 - y) / 3 : x / 3);
+      const row = Math.floor(turned ? (23 - x) / 3 : y / 3);
+      const at = (y * 24 + x) * 4;
+      const own = image.data.slice(at, at + 4);
+      const drawn = new Uint8ClampedArray(8 * 8 * 4);
+      const pixel = (row * 8 + col) * 4;
+      drawn.set(own, pixel);
+      tintSeat(drawn, 8, 0, 0, seat);
+      const expected = drawn.subarray(pixel, pixel + 4);
+      if (expected.some((channel, c) => channel !== own[c])) tinted++;
+      else untouched++;
+      expect(result.subarray(at, at + 4), `source pixel ${x},${y}`).toEqual(expected);
+    }
+    expect(tinted).toBeGreaterThan(0);
+    expect(untouched).toBeGreaterThan(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

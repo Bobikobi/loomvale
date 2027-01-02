@@ -930,6 +930,19 @@ function bucketFilter(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): 
   return [(W - w) / 2, (H - h) / 2];
 }
 
+interface SpriteSeatPlacement {
+  texture: string;
+  frame: string | number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  originX: number;
+  originY: number;
+  flip: boolean;
+  rotation: number;
+}
+
 /** Another picture of the same size on a sprite: its origin and size stay (setTexture would set the frame's own pivot again). */
 function wear(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, key: string, frame: string | number): void {
   sprite.texture = sprite.scene.sys.textures.get(key);
@@ -1448,17 +1461,14 @@ export class PaintedMount {
   private readonly seatGroundPending = new Set<string>();
   private readonly seatsOfPiece = new Map<number, SeatSource>();
   private readonly seatsSuppressed = new Set<number>();
-  private readonly seatsOfSprite = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { id: string; at?: string }>();
+  private readonly seatsOfSprite = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { id: string; at?: string; pose?: SpriteSeatPlacement }>();
   private readonly seatArt = new Map<string, Promise<void>>();
   private readonly seatSprites = new Map<string, { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; key: string; frame: string | number; placement: string }>();
   private readonly seatSkins = new Set<string>();
   private readonly seatPictures = new Map<number, (pair?: [ImageBitmap, ImageBitmap]) => void>();
   private seatSequence = 0;
 
-  private bakesSeats(): boolean {
-    return !!this.tiles && !this.bakeFailed && !this.hold.has('noseat') && !this.hold.has('noshadeworker')
-      && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
-  }
+  private seatsEnabled = false;
 
   private seatUrl(file: string): string {
     return new URL(`${this.base}/${file}`, document.baseURI).href;
@@ -1498,7 +1508,9 @@ export class PaintedMount {
   }
 
   private initSeats(): void {
-    if (!this.bakesSeats()) return;
+    this.seatsEnabled = !!this.tiles && !this.bakeFailed && !this.hold.has('noseat') && !this.hold.has('noshadeworker')
+      && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
+    if (!this.seatsEnabled) return;
     this.seatsOfPiece.clear();
     this.seatsSuppressed.clear();
     for (const [i, o] of this.scene.objects.entries()) {
@@ -1566,23 +1578,24 @@ export class PaintedMount {
   }
 
   pieceHasSeat(i: number): boolean {
-    if (!this.bakesSeats()) return false;
+    if (!this.seatsEnabled) return false;
     if (!this.standsWhole(i)) return false;
     return this.seatsOfPiece.has(i) || this.seatsSuppressed.has(i);
   }
 
   spriteHasSeat(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
-    return this.bakesSeats() && (sprite.name === 'woods-tree' || sprite.name === 'woods-stone' || this.seatsOfSprite.get(sprite)?.at !== undefined);
+    return this.seatsEnabled && (sprite.name === 'woods-tree' || sprite.name === 'woods-stone' || this.seatsOfSprite.get(sprite)?.at !== undefined);
   }
 
   /** Placement and removal come from the world state transitions, including picking up a loose thing. */
   seatSprite(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, on = true, forget = false): void {
-    if (!this.bakesSeats() || !this.baseMode) return;
+    if (!this.baseMode || (this.world && !this.seatsEnabled)) return;
     let entry = this.seatsOfSprite.get(sprite);
     if (!on) {
       this.seatWaiting.delete(sprite);
       if (entry && (entry.at !== undefined || forget)) {
         entry.at = undefined;
+        entry.pose = undefined;
         this.seatSprites.delete(entry.id);
         if (!forget && sprite.active && sprite.texture) {
           const key = unseatedKey(sprite.texture.key);
@@ -1596,18 +1609,22 @@ export class PaintedMount {
       this.seatWaiting.set(sprite, on);
       return;
     }
-    const key = unseatedKey(sprite.texture.key);
-    const frame = key !== sprite.texture.key ? this.world.textures.get(key).get(sprite.frame.name) : sprite.frame;
-    const picture = frame.source.image as CanvasImageSource;
+    const texture = sprite.texture.key;
+    const frameName = sprite.frame.name;
+    const { x: spriteX, y: spriteY, originX, originY, flipX, rotation } = sprite;
     const width = Math.abs(sprite.displayWidth) * ART;
     const height = Math.abs(sprite.displayHeight) * ART;
+    const last = entry?.pose;
+    if (entry?.at !== undefined && last?.texture === texture && last.frame === frameName
+      && last.x === spriteX && last.y === spriteY && last.width === width && last.height === height
+      && last.originX === originX && last.originY === originY && last.flip === flipX && last.rotation === rotation) return;
     const w = Math.round(width), h = Math.round(height);
-    if (!picture || !w || !h || sprite.texture.key === '__MISSING') return;
-    const ax = (sprite.x - this.x0 * T) * ART, ay = (sprite.y - this.y0 * T) * ART;
-    const ox = width * sprite.originX, oy = height * sprite.originY;
-    const cos = Math.cos(sprite.rotation), sin = Math.sin(sprite.rotation);
+    if (!w || !h || texture === '__MISSING') return;
+    const ax = (spriteX - this.x0 * T) * ART, ay = (spriteY - this.y0 * T) * ART;
+    const ox = width * originX, oy = height * originY;
+    const cos = Math.cos(rotation), sin = Math.sin(rotation);
     const left = ax - ox * cos + oy * sin, top = ay - ox * sin - oy * cos;
-    const turn = sprite.rotation ? { left, top, cos, sin, w: width, h: height } : undefined;
+    const turn = rotation ? { left, top, cos, sin, w: width, h: height } : undefined;
     let pose = { x: Math.round(left), y: Math.round(top), w, h };
     if (turn) {
       const dx = width * cos, dy = -height * sin, ex = width * sin, ey = height * cos;
@@ -1616,24 +1633,35 @@ export class PaintedMount {
       pose = { x, y, w: Math.ceil(left + Math.max(0, dx) + Math.max(0, dy)) - x, h: Math.ceil(top + Math.max(0, ex) + Math.max(0, ey)) - y };
     }
     if (!meetsSeat(pose, { x: 0, y: 0, w: this.scene.width, h: this.scene.height })) return;
+    const key = unseatedKey(texture);
+    const frame = key !== texture ? this.world.textures.get(key).get(frameName) : sprite.frame;
+    const picture = frame.source.image as CanvasImageSource;
+    if (!picture) return;
+    const art = `sprite:${key}:${frame.name}`;
+    const at = `${art}:${pose.x},${pose.y},${pose.w},${pose.h},${Number(flipX)},${rotation}`;
+    const placement = { texture, frame: frameName, x: spriteX, y: spriteY, width, height, originX, originY, flip: flipX, rotation };
+    if (entry?.at === at) {
+      entry.pose = placement;
+      return;
+    }
+    if (key !== texture) wear(sprite, key, frame.name);
+    placement.texture = sprite.texture.key;
     const kind = familyOf(this.bundle, key).split('/').at(-1) ?? key;
     const rest = sprite.getData('lain') as SeatPose['rest'] | undefined;
-    const art = `sprite:${key}:${frame.name}`;
-    const at = `${art}:${pose.x},${pose.y},${pose.w},${pose.h},${Number(sprite.flipX)},${sprite.rotation}`;
-    if (entry?.at === at) return;
-    if (key !== sprite.texture.key) wear(sprite, key, frame.name);
     if (!entry) {
       entry = { id: `sprite:${++this.seatSequence}` };
       this.seatsOfSprite.set(sprite, entry);
       sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.seatSprite(sprite, false, true));
     }
     entry.at = at;
+    entry.pose = placement;
     const { id } = entry;
+    this.seatSprites.delete(id);
     const worker = this.bakeWorker;
     const source: SeatSource = {
       ...pose, id, art, kind, sx: 0, sy: 0, sw: frame.cutWidth, sh: frame.cutHeight,
-      flip: sprite.flipX, rest: rest ?? seatRest(kind), movable: true, turn,
-      kitTint: ('anims' in sprite && sprite.anims.isPlaying)
+      flip: flipX, rest: rest ?? seatRest(kind), movable: true, turn,
+      kitTint: rest || sprite.getData('seatGroundOnly') || ('anims' in sprite && sprite.anims.isPlaying)
         || (this.bundle.sprites[key]?.normal && (frame.cutWidth !== frame.source.width || frame.cutHeight !== frame.source.height)) ? undefined : at,
     };
     let loaded = this.seatArt.get(art);
@@ -1679,6 +1707,8 @@ export class PaintedMount {
       if (frame !== '__BASE' && !texture.has(String(frame))) texture.add(frame, 0, 0, 0, texture.source[0]!.width, texture.source[0]!.height);
     }
     wear(sprite, name, frame);
+    const pose = this.seatsOfSprite.get(sprite)?.pose;
+    if (pose) pose.texture = sprite.texture.key;
   }
 
   private readonly seatWaiting = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, boolean>();
@@ -1720,6 +1750,7 @@ export class PaintedMount {
   private bakeEnded(failed: unknown): void {
     if (failed !== undefined) {
       this.bakeFailed = true;
+      this.seatsEnabled = false;
       this.groundReply?.(null);
       for (const done of this.seatPictures.values()) done();
       this.seatPictures.clear();
@@ -2440,6 +2471,7 @@ export class PaintedMount {
     this.buildStand(y, cull);
     const early = this.early;
     w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.seatsEnabled = false;
       this.bakeWorker?.terminate();
       this.bakeWorker = undefined;
       this.groundReply?.(null);
@@ -5662,7 +5694,7 @@ export class PaintedMount {
       this.showTree(t, had ?? ref);
       return undefined;
     }
-    if (this.bakesSeats()) {
+    if (this.seatsEnabled) {
       this.stumps.delete(t);
       return undefined;
     }
@@ -8784,7 +8816,7 @@ export class PaintedMount {
   /** The key a kit piece is drawn from at a place on this land: the painting's own thing (painted-cuts.ts), else its colours on the kit's (painted-bark.ts), else the ref itself. */
   skinOf(ref: string, x: number, y: number): string {
     const barked = this.cuts?.skin(ref, x, y) ?? this.bark?.skin(ref, x, y) ?? ref;
-    return this.bakesSeats() ? barked : this.stoneSkin(barked, x, y)?.key ?? barked;
+    return this.seatsEnabled ? barked : this.stoneSkin(barked, x, y)?.key ?? barked;
   }
 
   /** The cell the mount put the figure on. */
