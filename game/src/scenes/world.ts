@@ -3466,7 +3466,7 @@ export class WorldScene extends Phaser.Scene {
           if (event.e === 'torch_hung' && this.torchHoops && app.painted) {
             const hand = heldLight(session.facing, ...app.painted.standingSole(this.player), 4, session.state.player.race);
             const head = this.torchFlame?.visible ? this.torchFlame : { x: hand.x, y: hand.y - hand.hand.high };
-            this.torchHoops.hang(event.hoop, this.time.now, head, hand.y, this.player.depth + 0.001,
+            this.torchHoops.hang(event.hoop, event.item !== BURNING_BRANCH, this.time.now, head, hand.y, this.player.depth + 0.001,
               RICH.motion && document.documentElement.dataset.motion !== 'reduced');
             this.torchFlame?.setVisible(false);
           }
@@ -3872,6 +3872,7 @@ export class WorldScene extends Phaser.Scene {
       if (own !== this.player.texture.key) this.player.setTexture(own, this.player.frame.name);
       return;
     }
+    this.torchHoops?.reclaim();
     const normals = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const copy = torchCopy(this.textures, this.b.sprites, normals, this.player.texture.key);
     if (copy) this.player.setTexture(copy, this.player.frame.name);

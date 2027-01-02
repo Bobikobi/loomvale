@@ -34,6 +34,8 @@ export class TorchHoops {
   private readonly flame: Sprite;
   private flight?: { hoop: Hoop; start: number; x: number; y: number; ground: number; depth: number };
   flightLight?: PoolLight;
+  /** the hoop her own crafted torch hangs in: it stays hers, and is back in her hand once she is out of the town */
+  private hers?: string;
 
   constructor(scene: Phaser.Scene, [ox, oy]: readonly [number, number], noCast: Set<Phaser.GameObjects.GameObject>, addLamp: (l: Lamp) => void) {
     for (const { id } of TORCH_HOOPS) {
@@ -57,20 +59,31 @@ export class TorchHoops {
 
   reset(): void {
     for (const { cell } of this.shown.values()) cell.setFrame(0);
+    this.hers = undefined;
     this.clearFlight();
   }
 
   take(id: string): void {
     const hoop = this.shown.get(id);
     if (!hoop) return;
+    if (this.flight?.hoop === hoop) this.clearFlight();
     hoop.cell.setFrame(1);
     sound.sfx('pickup');
   }
 
-  hang(id: string, time: number, head: { x: number; y: number }, ground: number, depth: number, motion: boolean): void {
+  /** Her own torch is in her hand again, so it hangs no more. */
+  reclaim(): void {
+    if (this.hers === undefined) return;
+    const id = this.hers;
+    this.hers = undefined;
+    this.take(id);
+  }
+
+  hang(id: string, own: boolean, time: number, head: { x: number; y: number }, ground: number, depth: number, motion: boolean): void {
     const hoop = this.shown.get(id);
     if (!hoop) return;
     if (this.flight) this.land(this.flight.hoop);
+    this.hers = own ? id : undefined;
     if (!motion) {
       this.land(hoop);
       return;
