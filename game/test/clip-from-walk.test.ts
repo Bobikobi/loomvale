@@ -104,7 +104,7 @@ function rig(drawn: string[], late: number): Scene {
   return Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, body, doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: 0, delayedCall: nothing }, held: new Set(), releases: [], figure: new ClipPlayer(), textures: { exists: () => true },
     room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, auto: null, fellAfterHop: null, lift: 0, lockedTold: '', look: 'right',
-    canWalk: () => true, gameStanding: () => [], stoneLayer: () => ({ takeInHand: nothing, hold: nothing }), stones: { takeInHand: nothing, hold: nothing },
+    canWalk: () => true, gameStanding: () => [], stoneLayer: () => ({ keep: nothing, takeInHand: nothing, hold: nothing }), stones: { takeInHand: nothing, hold: nothing },
     puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, redrawStones: nothing,
     showPlayer: (key: string) => { drawn.push(key); }, faceFrame: () => { drawn.push('standing'); }, walkFrame: () => { drawn.push('walking'); }, workFrame: () => { drawn.push('arm'); },
   }) as unknown as Scene;

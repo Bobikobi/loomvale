@@ -53,7 +53,7 @@ function standing(at: Tile): State {
 }
 
 /** The scene's `liftStone` and `setDownStone` over the real kernel and the real stone layer; the act's answer comes as a promise, as the session's does. */
-function scene(at: Tile) {
+function scene(at: Tile, clip?: { frames: number; frame_ms: number }) {
   const faceFrame = vi.fn();
   const session = {
     state: standing(at) as PublicState,
@@ -72,8 +72,8 @@ function scene(at: Tile) {
   const layer = new StoneLayer({} as never, base, 0, cast as never);
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'liftStone' | 'setDownStone'>, {
     b: base, session, stones: layer, room: null, falling: false, hop: null, hopAsked: false, lifting: false,
-    canControl: () => true, playClip: vi.fn(), faceFrame, body: { moving: false },
-    time: { delayedCall: vi.fn() },
+    canControl: () => true, playClip: vi.fn(() => clip !== undefined), figure: { current: clip }, faceFrame, body: { moving: false },
+    time: { now: 1000, delayedCall: vi.fn() },
   });
   layer.refresh(session.state, session.tick);
   /** the loose stones the layer draws on `at` right now */
@@ -97,6 +97,21 @@ describe('the stone layer follows an accepted act at once', () => {
     world.liftStone(HAND_STONE_KIND);
     await settle();
     expect(drawn(), 'the frame after the lift is accepted').toBe(0);
+  });
+
+  test.each([[45, 22, 440], [9, 110, 440], [30, 20, 267]])('a small stone lies on its tile until the hand of a pick-up of %i drawings of %i ms is down, and is drawn once', async (frames, frame_ms, touch) => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND) ?? stoneSpots(base)[0]!;
+    const { world, session, layer, drawn, settle, casting, lying } = scene([spot.x, spot.y], { frames, frame_ms });
+    const before = drawn();
+    world.liftStone(HAND_STONE_KIND);
+    await settle();
+    expect(drawn(), 'as the body begins to bend').toBe(before);
+    layer.frame(1000 + touch - 1);
+    layer.refresh(session.state, session.tick); // the world's own timer
+    expect(drawn(), 'just before the touch').toBe(before);
+    layer.frame(1000 + touch);
+    expect(drawn(), 'at the touch').toBe(before - 1);
+    expect([...casting].sort(), 'its shade goes with it').toEqual(lying().sort());
   });
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {

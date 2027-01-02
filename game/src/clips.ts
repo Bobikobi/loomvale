@@ -342,6 +342,11 @@ export function runFrame(walked: number, cycle: number, frames: number): number 
   return Math.floor(Math.max(0, walked) / (cycle / frames)) % frames;
 }
 
+/** The share of the `pickup` clip at which the hand is at its lowest: every sheet of it is drawn down, touch, up, with the touch here. */
+export const PICKUP_TOUCH = 4 / 9;
+/** How long after a `pickup` clip begins its hand meets the thing on the ground, never later than the act that plays it (`lasts`). */
+export const touchMs = (clip: Pick<Found, 'frames' | 'frame_ms'>, lasts: number): number => Math.min(lasts, Math.round(clip.frames * clip.frame_ms * PICKUP_TOUCH));
+
 /** The verb a work kind plays (kernel/src/work.ts `WorkKind`): a tree is felled, a stone quarried, a spot dug, a river fished, the rest picked up. */
 export const VERB_OF_AUTO: Readonly<Record<WorkKind, ClipVerb>> = { fell: 'fell', mine: 'quarry', dig: 'dig', fish: 'fish', pick: 'pickup' };
 

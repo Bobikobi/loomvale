@@ -213,7 +213,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS, fishScare } from '../fishing';
 import { hintDistance, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, besideNow, besideStand, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, touchMs, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, besideNow, besideStand, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame, SWING_MS, WIND_UP } from '../work';
 import { FIGHT_NEAR, hammerOf } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
@@ -8847,7 +8847,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
     this.lifting = kind === ARMS_STONE_KIND;
-    void Promise.resolve(s.act({ t: 'lift', kind, at: s.pos })).then((r) => {
+    const at = s.pos;
+    void Promise.resolve(s.act({ t: 'lift', kind, at })).then((r) => {
       if (!r.ok) {
         this.lifting = false;
         app.ui.toast(r.error, 'bad');
@@ -8855,11 +8856,15 @@ export class WorldScene extends Phaser.Scene {
       }
       sound.sfx('pickup');
       sound.near('stone-wood', 'stone-stone', 'stone-ground');
-      // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
-      this.redrawStones();
       // the figure plays the lift clip across the lift's own time (the kernel's `lift_ms`, the one number); the carry clip takes over once it is out
       if (kind === ARMS_STONE_KIND) this.playClip('lift', this.b.params.stones.lift_ms, true);
-      else this.playClip('pickup', this.b.params.stones.lift_ms);
+      else if (this.playClip('pickup', this.b.params.stones.lift_ms)) {
+        // a small stone lies where it is until the hand is down on it
+        const clip = this.figure.current;
+        if (clip) this.stoneLayer().keep(`${at[0]},${at[1]}`, kind, this.time.now, touchMs(clip, this.b.params.stones.lift_ms));
+      }
+      // a large stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
+      this.redrawStones();
       this.time.delayedCall(this.b.params.stones.lift_ms, () => {
         this.lifting = false;
         if (!this.body.moving) this.faceFrame();

@@ -51,6 +51,8 @@ const isTorchFlight = (f: { torch: boolean }): boolean => f.torch;
 export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
   private readonly held: Held[] = [];
+  /** Stones already in the bag that are still drawn on their tile, until the hand meets them (`keep`). */
+  private readonly kept: Held[] = [];
   private readonly flying: Flying[] = [];
   private last?: { state: PublicState; tick: number };
 
@@ -82,10 +84,11 @@ export class StoneLayer {
     this.last = { state, tick };
     const view = settled(this.b, state, tick);
     const want = new Map<string, string[]>();
-    for (const k of this.tiles(view)) {
+    for (const k of new Set([...this.tiles(view), ...this.kept.map((h) => h.key)])) {
       const [x, y] = k.split(',').map(Number) as [number, number];
       const { placed, spot } = lyingAt(this.b, view, [x, y]);
       if (spot) placed[spot] = (placed[spot] ?? 0) + 1;
+      for (const h of this.kept) if (h.key === k) placed[h.kind] = (placed[h.kind] ?? 0) + 1;
       for (const h of this.held) if (h.key === k) placed[h.kind] = Math.max(0, (placed[h.kind] ?? 0) - 1);
       const kinds = Object.keys(placed).sort((a, b) => Number(a === HAND_STONE_KIND) - Number(b === HAND_STONE_KIND) || (a < b ? -1 : a > b ? 1 : 0));
       const pile = kinds.flatMap((kind) => Array<string>(Math.min(placed[kind]!, 5)).fill(kind));
@@ -135,6 +138,11 @@ export class StoneLayer {
     this.held.push(h);
     if (this.last) this.refresh(this.last.state, this.last.tick);
     return h;
+  }
+
+  /** Goes on drawing one stone of `kind` on the tile `key` for `ms` after the state has taken it: it lies there until the hand that bends for it is down. The next `refresh` shows it. */
+  keep(key: string, kind: string, now: number, ms: number): void {
+    this.kept.push({ key, kind, until: now + ms });
   }
 
   /** Whether something of `kind` is still on its way to the tile `key`. */
@@ -253,10 +261,12 @@ export class StoneLayer {
       }
     }
     let freed = false;
-    for (let i = this.held.length - 1; i >= 0; i--) {
-      if (this.held[i]!.until > now) continue;
-      this.held.splice(i, 1);
-      freed = true;
+    for (const waiting of [this.held, this.kept]) {
+      for (let i = waiting.length - 1; i >= 0; i--) {
+        if (waiting[i]!.until > now) continue;
+        waiting.splice(i, 1);
+        freed = true;
+      }
     }
     if (freed && this.last) this.refresh(this.last.state, this.last.tick);
   }
@@ -276,5 +286,6 @@ export class StoneLayer {
     }
     this.flying.length = 0;
     this.held.length = 0;
+    this.kept.length = 0;
   }
 }
