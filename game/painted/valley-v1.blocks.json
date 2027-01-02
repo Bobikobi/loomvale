@@ -1507,6 +1507,14 @@
       "pts": [[824, 347], [854, 349]]
     },
     {
+      "id": "hall-north-ledge",
+      "kind": "ruin ledge",
+      "height": 14,
+      "ground": true,
+      "why": "The low ledge between the platform and the south hall's paving (scene x761-1140, y1482-1526), from the broken stones at its west end to the pier beside the stair, and up along the pier to the stair's head. At x822 it goes up to the oak's foot: the ground between the oak and the ledge is a dead end. It lies 20 px over the drawn foot: from above her soles stop at the ledge's upper edge, from below they come up to its foot.",
+      "pts": [[764, 1505], [781, 1500], [806, 1490], [822, 1484], [822, 1466], [822, 1484], [1136, 1484], [1136, 1448]]
+    },
+    {
       "id": "water-1",
       "kind": "water",
       "height": 0,
