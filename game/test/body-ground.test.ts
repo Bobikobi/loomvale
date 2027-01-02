@@ -173,6 +173,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     [166, 770, [2, 10], [2, 12]],
     [1314, 705, [19, 9], [20, 11]],
     [1259, 705, [20, 9], [19, 11]],
+    [512.4, 705.9, [7, 11], [8, 11]],
   ] as const)('a report at body %i,%i follows the land from %j to %j', (x, y, from, tile) => {
     const reports = ground.told(x, y, from);
     let at = from as readonly [number, number];

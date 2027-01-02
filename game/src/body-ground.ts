@@ -303,10 +303,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       if (exit) return exit.slice();
       const path = way(at, to, FAR);
       if (path) return reports(path);
-      // A restored way is missing from the table of bare land.
-      if ((opened(to[0], to[1]) || opened(at[0], at[1])) &&
-          Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
-          step(at[0], at[1], to[0], to[1])) return [to];
+      // The table omits whole restoration slots, including any walkable bank within them.
+      if (Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
+          (onWay(to[0], to[1]) || onWay(at[0], at[1])) &&
+          step(at[0], at[1], to[0], to[1]) && walkable(to[0], to[1], view?.() ?? bare)) return [to];
       return [];
     },
     lands: (x, y, discs) => {
