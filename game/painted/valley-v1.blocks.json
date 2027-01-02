@@ -1277,7 +1277,6 @@
       "height": 35,
       "r": 6,
       "front": 226,
-      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
       "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
     },
@@ -1286,7 +1285,6 @@
       "kind": "town wall",
       "height": 35,
       "r": 7.5,
-      "jump": false,
       "why": "The outer half of the town wall's upright west side (drawn x746-757, y0-178): from the meadow her soles stand beside the stones, and the wall does not cover her.",
       "pts": [[746.75, 2], [746.75, 166]]
     },
@@ -1327,7 +1325,6 @@
       "kind": "town wall",
       "height": 35,
       "r": 6,
-      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the west stair to the arch's stair (scene x1099-1388, y265-331), its end posts with it.",
       "pts": [[1107, 262], [1107, 310], [1134, 312], [1161, 301], [1188, 295], [1215, 285], [1247, 286], [1315, 286], [1378, 296], [1378, 258]]
     },
@@ -1336,7 +1333,6 @@
       "kind": "town wall",
       "height": 35,
       "r": 6,
-      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
       "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
     },
@@ -1345,7 +1341,6 @@
       "kind": "town wall",
       "height": 35,
       "r": 7.5,
-      "jump": false,
       "why": "The outer half of the town wall's upright east side (drawn x1675-1691, y2-205): from outside her soles stand beside the stones, and the wall does not cover her.",
       "pts": [[1689.25, 2], [1689.25, 108], [1687, 114], [1687, 190]]
     },
@@ -1544,7 +1539,7 @@
     {
       "id": "water-4",
       "kind": "water",
-      "height": 24,
+      "height": 0,
       "closed": true,
       "r": 8,
       "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
