@@ -5,7 +5,7 @@ import { RICH } from '../config';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS } from '../held-torch';
 import { baseOf, kitSprite } from '../kitart';
 import { type Lamp, paintedLamps } from '../light';
-import { stripDepth } from '../painted-occlude';
+import { footDepth } from '../painted-occlude';
 import type { PoolLight } from '../painted-pool';
 import { flameFoot, TORCH_FLAME_SHEET, torchImage } from './lying-torches';
 
@@ -30,6 +30,9 @@ interface Hoop {
   flame: Sprite;
 }
 
+/** As an actor whose foot is on the strip's own row, and a hair more: in front of it, and never cut by it at night (painted-occlude.ts `query`). */
+export const hoopDepth = (originY: number, foot: number): number => footDepth(originY, foot, ART) + 0.0001;
+
 export class TorchHoops {
   private readonly shown = new Map<string, Hoop>();
   /** the flames that always burn, for the copies over the night's pool (world.ts) */
@@ -44,7 +47,7 @@ export class TorchHoops {
   constructor(scene: Phaser.Scene, [ox, oy]: readonly [number, number], noCast: Set<Phaser.GameObjects.GameObject>, addLamp: (l: Lamp) => void) {
     for (const { id } of TORCH_HOOPS) {
       const [x, y, foot] = TORCH_HOOP_PLACES[id];
-      const depth = stripDepth(oy, foot, ART) + 0.0001;
+      const depth = hoopDepth(oy, foot);
       const cell = scene.add.sprite(ox + x / ART, oy + y / ART, TORCH_HOOP_SHEET, 0)
         .setOrigin(0).setScale(1 / ART).setDepth(depth).setLighting(true).setVisible(false);
       const flame = kitSprite(scene, ox + (x + HEAD[0]) / ART, oy + (y + HEAD[1]) / ART, TORCH_FLAME_SHEET, 0)
@@ -60,6 +63,11 @@ export class TorchHoops {
     this.flame = kitSprite(scene, 0, 0, TORCH_FLAME_SHEET, 0).setOrigin(0.5, 1).setLighting(false).setVisible(false);
     noCast.add(this.stick);
     noCast.add(this.flame);
+  }
+
+  /** her torch is on its way to a hoop */
+  get hanging(): boolean {
+    return this.flight !== undefined;
   }
 
   reset(): void {

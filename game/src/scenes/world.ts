@@ -7916,6 +7916,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Her torch flies to the town's hoop: a window waits for it. */
+  get hangsTorch(): boolean {
+    return this.torchHoops?.hanging ?? false;
+  }
+
   /** A small loop that burns in one place (a stone bowl's, the town hoop's): by night its copy stands over the pool. */
   private standingFlame(flame: Phaser.GameObjects.Sprite, night: boolean): void {
     let over = this.flamesOver.get(flame);
