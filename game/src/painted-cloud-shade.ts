@@ -181,6 +181,16 @@ export class CloudShade {
       return;
     }
     this.off = driftStep(this.home, drift[0], drift[1]);
+    const active = this.active;
+    const x = active ? Math.round(this.off[0] * 2) : 0;
+    const y = active ? Math.round(this.off[1] * 2) : 0;
+    const depth = active ? 1 + Math.round(this.strength * 20) : 0;
+    if (x !== this.liftX || y !== this.liftY || depth !== this.liftDepth) {
+      this.liftX = x;
+      this.liftY = y;
+      this.liftDepth = depth;
+      this.liftRevision++;
+    }
     const cells = strength > 0 && this.on ? shadeCells(this.rect, this.off) : [];
     for (let k = 0; k < Math.max(cells.length, this.images.length); k++) {
       const cell = cells[k];
@@ -196,6 +206,10 @@ export class CloudShade {
 
   /** False under an overcast sky or on a clear day: no patch is drawn and none lifts a shadow (one even light). */
   private on = true;
+  liftRevision = 0;
+  private liftX = 0;
+  private liftY = 0;
+  private liftDepth = 0;
   /** The sun's cloud strength at the last step (shadeStrength of the hour), 0 to 1. */
   private strength = 0;
   /** The patch's alpha at each baked pixel, kept for the point reads and the lift (read from the texture, so a second mount reads what the first baked). */

@@ -89,6 +89,8 @@ import { discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGroun
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
 import { CHUNK as THREAD_CHUNK, setRealGrass, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
+import { crownFrame, crownShare, cutCrownTint, mountCrown, setCrownShare, type CrownSprite } from './painted-crown-light';
+import { crownMesh, installCrownLight, setCrownFrame } from './painted-crown-shader';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
 import { type Pane, type PanePoint, panePoints } from './room-window';
@@ -101,7 +103,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
-import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare, type FootPiece } from './painted-foot-shade';
 import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedLamps, poolAt, type Lamp } from './light';
@@ -170,6 +172,8 @@ const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
 const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|still|water|wall-shade|halo)/;
 /** The kit's trees with a crown of leaves, by family (nodedrawing.ts familyOf): the ones with a crown's soft shade on the ground under them. A picked fig keeps its crown; a stump, a sapling and a young tree have none. */
 const CROWNED = /props\/(?:tree_oak|fig_tree|fig_tree_empty)$/;
+const KIT_CROWN = /props\/(?:tree_oak|fig_tree(?:_empty)?|young_tree|sapling|bush_(?:berry|empty))$/;
+type CrownFoot = FootPiece & { sprite: CrownSprite; id?: string; solid: (r: number, c: number) => boolean };
 /** the mist's noise tile, texels a side */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -1075,6 +1079,16 @@ export class PaintedMount {
   /** how much of each piece's foot lies in another piece's shadow (shadeObjects), which piece is the wood's mass, and the cast sun of the minute asked for last (castSun) */
   private shadeShare?: ShadeShare;
   private shadeMass?: boolean[];
+  private crownQuad?: ReturnType<typeof installCrownLight>;
+  private crownOn = false;
+  private crownStrength = 0;
+  private crownCloud = 0;
+  private crownMinute = -1;
+  private crownVersion = -1;
+  private readonly crownFeet = new Map<CrownSprite, CrownFoot>();
+  private crownFoot?: FootShade;
+  private crownExtra: CrownFoot[] = [];
+  private crownShade?: Uint8Array;
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
@@ -1875,6 +1889,14 @@ export class PaintedMount {
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
+    this.crownQuad = installCrownLight(w.game);
+    this.crownOn = !!this.crownQuad;
+    this.crownFeet.clear();
+    this.crownFoot = undefined;
+    this.crownShade = undefined;
+    this.crownExtra = [];
+    this.crownMinute = -1;
+    this.crownVersion = -1;
     // The foot-row measuring lever also owns the main camera's bit for pieces.
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = this.offview = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
@@ -1948,7 +1970,15 @@ export class PaintedMount {
     }
     if (this.woodsLoad) {
       this.woods = new PaintedWoods(this.woodsLoad, ART);
-      this.woods.build(w, x, y, (sprite) => cull.addDraw(sprite));
+      const woods = this.woods;
+      woods.build(w, x, y, (sprite) => cull.addDraw(sprite), this.crownOn);
+      if (this.crownOn) {
+        for (const sprite of woods.sprites) {
+          if (sprite.name !== 'woods-tree') continue;
+          const [width, height] = woods.sizeOf(sprite);
+          this.addCrownFoot(sprite, width, height, (r, c) => woods.alphaAt(sprite, r, c) >= 128, String(sprite.frame.name));
+        }
+      }
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id)) {
@@ -2001,6 +2031,7 @@ export class PaintedMount {
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
+      this.mountPlateCrown(spr, o);
       cull.add(spr, paintedPieceBounds(spr, o, ART));
       if (lean) {
         const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
@@ -2074,6 +2105,7 @@ export class PaintedMount {
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
+      this.mountPlateCrown(spr, o);
       cull.add(spr, paintedPieceBounds(spr, o, ART));
     }
     this.buildStand(y, cull);
@@ -2810,6 +2842,7 @@ export class PaintedMount {
       const f = source.frame;
       const ghost = w.add.sprite(x, y, source.texture.key, f.name)
         .setScale(source.scaleX, source.scaleY).setData('base', source.scaleY).setAngle(source.angle).setDepth(source.depth).setLighting(true).setTint(source.tintTopLeft);
+      cutCrownTint(ghost, source);
       ghost.setOrigin((trunkX - o.x0 + (f.width - o.w) / 2) / f.width, (tree.trunk.fy + 1 - o.y0) / o.h);
       w.noCast.add(ghost);
       ghost.once(Phaser.GameObjects.Events.DESTROY, () => w.noCast.delete(ghost));
@@ -4207,6 +4240,10 @@ export class PaintedMount {
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
       const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
+      if (this.crownOn && this.crownQuad) {
+        crownMesh(this.crownQuad, mesh, at[b]!.y, bush.h, high);
+        m.mesh.tint2 = l.spr.tint2TopLeft & 255;
+      }
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
@@ -4921,6 +4958,7 @@ export class PaintedMount {
     // A work blow can translate the trunk two pixels and turn it three degrees.
     const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
     this.offview?.addDraw(node, swing);
+    if (node.lighting) this.mountKitCrown(node);
   }
 
   /**
@@ -4944,6 +4982,7 @@ export class PaintedMount {
       if (!this.cuts?.dress(o) && !trees.has(o)) this.bark?.dress(o);
       if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
+      this.mountKitCrown(o, family);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
@@ -5828,6 +5867,10 @@ export class PaintedMount {
     if (!force && minute === this.litMinute && (this.movingSky || graded === this.litGraded)) {
       // the minutes round this one, one a frame after a jump of the clock or a new piece; the tints are laid again once all are in
       if (this.lit && this.shadeShare?.next()) this.shadeObjects(this.lit);
+      else if (this.lit && this.crownStrength && (this.crownVersion !== this.piecesVersion || !this.crownFoot)) {
+        this.readCrownShade(this.lit);
+        this.tintCrowns();
+      }
       return;
     }
     this.litMinute = minute;
@@ -5841,6 +5884,11 @@ export class PaintedMount {
     const l = stormLit(this.skyLit(minute, this.storm), this.storm);
     if (this.moonLift > 0) l.amb = l.amb.map((channel) => channel * (1 + this.moonLift)) as typeof l.amb;
     this.lit = l;
+    if (this.crownQuad) {
+      const frame = crownFrame(this.castSun(minute), minute, l.elev, this.sunWeather, this.hold.has('nogold'));
+      this.crownStrength = frame[2];
+      setCrownFrame(this.crownQuad, frame);
+    }
     const w = this.world;
     // the standard's shaded side keeps more light than a plain lamp leaves it (a fir at 17:30: right half 47 against 45 here): the evening
     // moves a share of the sun into the ambient, in the sun's own colour, so the lit half stays, the shaded half rises and the warmth holds;
@@ -5916,7 +5964,13 @@ export class PaintedMount {
   /** How much of another piece's shadow lies on each piece's foot (painted-foot-shade.ts ShadeShare), as a tint that takes that share of the sun away. */
   private shadeObjects(l: Lit): void {
     const objs = this.scene.objects;
-    if (!this.hasAlpha()) return;
+    if (!this.hasAlpha()) {
+      if (this.crownStrength) {
+        this.readCrownShade(l);
+        this.tintCrowns();
+      }
+      return;
+    }
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
     const mass = (this.shadeMass ??= objs.map((o) => this.massOf(o)));
     let shaded: Float32Array | undefined;
@@ -5948,6 +6002,97 @@ export class PaintedMount {
         // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
         this.meshes.get(spr)?.setTint(rgb);
       }
+    });
+    if (this.crownStrength) {
+      this.readCrownShade(l);
+      this.tintCrowns();
+    }
+  }
+
+  private mountPlateCrown(sprite: Phaser.GameObjects.Sprite, o: PaintedObject): void {
+    if (!this.crownOn || !LEAFY.has(o.kind)) return;
+    const pad = this.leanFor(o) ? castPad(o.kind, o.h) : 0;
+    mountCrown(sprite, o.w + 2 * pad, o.h, o.w, o.kind === 'bush' ? o.h : o.h * 0.74);
+  }
+
+  private mountKitCrown(sprite: CrownSprite, family = familyOf(this.bundle, sprite.texture.key)): void {
+    if (!this.crownOn) return;
+    if (!KIT_CROWN.test(family)) {
+      if (this.crownFeet.delete(sprite)) {
+        this.crownFoot = undefined;
+        sprite.setTint2(0, 0, 0, 0);
+      }
+      return;
+    }
+    const { frame, flipX } = sprite;
+    const { cutWidth: w, cutHeight: h } = frame;
+    if (!w || !h) return;
+    mountCrown(sprite, w, h, w, family.includes('/bush_') ? h : h * 0.74);
+    let mask = this.masks.soon(frame);
+    this.addCrownFoot(sprite, w, h, (r, c) => {
+      mask ??= this.masks.soon(frame);
+      return !!mask?.d[r * w + (flipX ? w - 1 - c : c)];
+    });
+  }
+
+  private addCrownFoot(sprite: CrownSprite, width: number, height: number, solid: CrownFoot['solid'], id?: string): void {
+    const fx = Math.round((sprite.x - this.x0 * T) * ART);
+    const fy = Math.round((sprite.y - this.y0 * T) * ART) - 1;
+    const w = Math.max(1, Math.round(width * Math.abs(sprite.scaleX) * ART));
+    const h = Math.max(1, Math.round(height * Math.abs(sprite.scaleY) * ART));
+    this.crownFeet.set(sprite, {
+      sprite, id, fx, fy, w, h, x0: fx - Math.round(sprite.originX * w),
+      solid: (r, c) => solid(Math.floor(r * height / h), Math.floor(c * width / w)),
+    });
+    this.crownFoot = undefined;
+  }
+
+  /** The plate's shade table still owns its own pairs. Read the standing woods and kit against it and one another. */
+  private readCrownShade(l: Lit): void {
+    if (this.crownFoot && this.crownMinute === this.litMinute && this.crownVersion === this.piecesVersion) return;
+    const objs = this.scene.objects;
+    if (!this.crownFoot) {
+      this.crownExtra = [...this.crownFeet.values()];
+      this.crownFoot = new FootShade([...objs, ...this.crownExtra], FOOT_POINTS.points, FOOT_POINTS.across, objs.length);
+    }
+    this.crownMinute = this.litMinute;
+    this.crownVersion = this.piecesVersion;
+    if (this.hold.has('shadow') || this.crownExtra.length === 0) {
+      this.crownShade = undefined;
+      return;
+    }
+    const mass = [...(this.shadeMass ??= objs.map((o) => this.massOf(o))), ...this.crownExtra.map(() => false)];
+    this.crownShade = this.crownFoot.at(l, mass, (j, r, c) => {
+      const extra = this.crownExtra[j - objs.length];
+      if (extra) return (!extra.id || !this.cleared.has(extra.id)) && extra.solid(r, c);
+      const o = objs[j]!;
+      return !this.felled.has(o.i) && !this.isCleared(o.i) && this.alphaAt(o, r, c) >= 128;
+    });
+  }
+
+  private tintCrowns(): void {
+    const cloud = this.hold.has('nosun') ? undefined : this.cloudShade;
+    this.crownCloud = cloud?.liftRevision ?? 0;
+    const objs = this.scene.objects;
+    const shaded = this.hold.has('shadow') ? undefined : this.shadeShare?.shown;
+    for (let i = 0; i < objs.length; i++) {
+      const sprite = this.sprites[i];
+      if (!sprite || !LEAFY.has(objs[i]!.kind)) continue;
+      const o = objs[i]!;
+      const shade = (shaded?.[i] ?? 0) || (this.crownShade?.[i] ?? 0) ||
+        (!this.shadeMass?.[i] && (o.kind === 'bush' || o.h < 48) ? this.coverShadeOf(o.fx, o.fy) : 0);
+      const share = crownShare(shade, cloud?.depthAt(sprite.x, sprite.y) ?? 0);
+      const before = sprite.tint2TopLeft & 255;
+      setCrownShare(sprite, share);
+      const value = sprite.tint2TopLeft & 255;
+      if (before === value) continue;
+      this.stand?.crownShare(o.i, share);
+      const mesh = this.meshes.get(sprite);
+      if (mesh) mesh.mesh.tint2 = value;
+    }
+    this.crownExtra.forEach(({ sprite }, i) => {
+      const share = crownShare(this.crownShade?.[objs.length + i] ?? 0, cloud?.depthAt(sprite.x, sprite.y) ?? 0);
+      setCrownShare(sprite, share);
     });
   }
 
@@ -6210,6 +6355,7 @@ export class PaintedMount {
     this.stepCover(delta);
     this.stepGrass(delta);
     this.cloudShade?.step(this.windDrift, this.lit?.elev ?? 0);
+    if (this.crownStrength && !this.hold.has('nosun') && (this.cloudShade?.liftRevision ?? 0) !== this.crownCloud) this.tintCrowns();
     this.stepShine();
     this.woods?.stepCrowns(delta);
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
@@ -8139,6 +8285,7 @@ export class PaintedMount {
     // which pieces shade and which hours they are read at hang on the levers: worked out anew
     this.shadeMass = undefined;
     this.shadeShare = undefined;
+    this.crownMinute = -1;
     this.litMinute = -1;
   }
 

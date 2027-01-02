@@ -4,6 +4,7 @@
  * the walls plate (painted-occlude.ts stripDepth: foot depth with a hair off, so a tie goes to the body). Baked ground has no rectangle, so it never covers anybody.
  * The drawing order does the rest, for her, an animal or another piece alike; nothing is cut while anybody moves. The picture with nobody near is the sprite's own.
  */
+import { cutCrownTint, setCrownShare } from './painted-crown-light';
 import Phaser from 'phaser';
 
 import { stripDepth } from './painted-occlude';
@@ -131,6 +132,13 @@ export class PaintedStand {
     }
   }
 
+  crownShare(i: number, share: number): void {
+    const e = this.entries.get(i);
+    if (!e) return;
+    for (const im of e.imgs) setCrownShare(im, share);
+    if (e.flat) for (const im of e.flat) setCrownShare(im, share);
+  }
+
   /**
    * Whether piece `i` is being seen through (painted.ts stepSeeStand). Its sprite then sinks under the ground and its baked ground is drawn as rectangles of its own,
    * under her and never thinned: what shows through a thinned rectangle is what lies behind the piece, as with a whole piece.
@@ -162,6 +170,7 @@ export class PaintedStand {
     const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
     // 'rectOf': a row of a piece, not a thing of its own; a scan of the scene's objects leaves it out and reads the sprite (the ring's covers, the grass's footings)
     im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true).setData('rectOf', spr);
+    cutCrownTint(im, spr, r.x / o.w, r.y / o.h, (r.x + r.w) / o.w, (r.y + r.h) / o.h);
     if (e.skirt) im.setData('skirt', true);
     this.world.noCast.add(im);
     this.made(im, spr);

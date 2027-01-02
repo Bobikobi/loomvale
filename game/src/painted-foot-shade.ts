@@ -20,6 +20,8 @@ export class FootShade {
   /** the pieces by their foot's row */
   private readonly order: Int32Array;
   private readonly row: Float64Array;
+  private readonly extraOrder: Int32Array;
+  private readonly extraRow: Float64Array;
   /** each piece's points, `points` columns a piece from the left */
   private readonly cols: Float64Array;
   private readonly all: number;
@@ -28,7 +30,7 @@ export class FootShade {
   pairs = 0;
   reads = 0;
 
-  constructor(private readonly pieces: readonly FootPiece[], readonly points = 1, across: number = FOOT_POINTS.across) {
+  constructor(private readonly pieces: readonly FootPiece[], readonly points = 1, across: number = FOOT_POINTS.across, private readonly extraFrom = 0) {
     const n = pieces.length;
     this.cols = new Float64Array(n * points);
     pieces.forEach((q, i) => {
@@ -38,15 +40,17 @@ export class FootShade {
     this.all = (1 << points) - 1;
     this.order = Int32Array.from(pieces.keys()).sort((a, b) => pieces[a]!.fy - pieces[b]!.fy);
     this.row = Float64Array.from(this.order, (i) => pieces[i]!.fy);
+    this.extraOrder = extraFrom ? this.order.filter((i) => i >= extraFrom) : this.order;
+    this.extraRow = extraFrom ? Float64Array.from(this.extraOrder, (i) => pieces[i]!.fy) : this.row;
     this.out = new Uint8Array(n);
   }
 
   /**
    * A bit for every point in shade at the hour's shear, the leftmost the lowest: 0 for a piece in the light. `mass` pieces neither shade nor are shaded; `solid` reads piece j's silhouette at a
-   * row and a column. The array is this object's own, written over by the next call.
+   * row and a column. A supplemental read skips pairs already covered by the plate. The array is this object's own, written over by the next call.
    */
   at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean): Uint8Array {
-    const { pieces, order, row, cols, points, all, out } = this;
+    const { pieces, extraFrom, cols, points, all, out } = this;
     out.fill(0);
     this.pairs = 0;
     this.reads = 0;
@@ -56,8 +60,11 @@ export class FootShade {
       const sh = Math.max(1, Math.trunc(q.h * l.sq));
       const run = Math.trunc(sh * l.sl * 1.9);
       const py = q.fy - sh + 1 + Math.trunc(q.h * 0.03);
-      const end = q.x0 + q.w + run + 2;
-      for (let k = this.from(py); k < order.length && row[k]! < py + sh; k++) {
+      const start = extraFrom ? q.x0 + Math.min(0, run) : q.x0;
+      const end = q.x0 + q.w + (extraFrom ? Math.max(0, run) : run) + 2;
+      const order = j < extraFrom ? this.extraOrder : this.order;
+      const row = j < extraFrom ? this.extraRow : this.row;
+      for (let k = this.from(row, py); k < order.length && row[k]! < py + sh; k++) {
         const i = order[k]!;
         this.pairs++;
         if (i === j || out[i] === all || mass[i]) continue;
@@ -66,7 +73,7 @@ export class FootShade {
         if (sy < 0 || sy >= q.h) continue;
         for (let p = 0; p < points; p++) {
           const x = cols[i * points + p]!;
-          if (out[i]! & (1 << p) || x < q.x0 || x >= end) continue;
+          if (out[i]! & (1 << p) || x < start || x >= end) continue;
           const sx = Math.floor(x - q.x0 + (run * yy) / sh - run);
           if (sx < 0 || sx >= q.w) continue;
           this.reads++;
@@ -78,12 +85,12 @@ export class FootShade {
   }
 
   /** The first place in the sorted feet at or under a row. */
-  private from(y: number): number {
+  private from(row: Float64Array, y: number): number {
     let lo = 0;
-    let hi = this.row.length;
+    let hi = row.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.row[mid]! < y) lo = mid + 1;
+      if (row[mid]! < y) lo = mid + 1;
       else hi = mid;
     }
     return lo;

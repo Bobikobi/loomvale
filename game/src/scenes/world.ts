@@ -222,6 +222,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
+import { cutCrownTint } from '../painted-crown-light';
 import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
 import { FALL_BRANCH, FALL_BRANCH_ENDS, FALL_FADE, FALL_HIT, FALL_LEAVES, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
 import { baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
@@ -4325,14 +4326,15 @@ export class WorldScene extends Phaser.Scene {
       }
       const changed = img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame));
       if (changed) retex(img, ref, frame);
-      if (stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip)) {
+      const stageChanged = stage && (changed || img.originX !== stage.x || img.originY !== stage.y || img.flipX !== stage.flip);
+      if (stageChanged) {
         img.setOrigin(stage.x, stage.y).setFlipX(stage.flip);
       }
       if (!stage && own) {
         const { bottom, h } = standingRows(img.texture);
         img.setOrigin(0.5, (bottom + 1) / h);
       }
-      if (changed) app.painted?.trackNodeDraw(img);
+      if (changed || stageChanged) app.painted?.trackNodeDraw(img);
       const rise = rowRise(id, this.kitBelow.get(trunkRef(r, standing, look.sprite)) ?? 0);
       img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rise * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
@@ -8166,6 +8168,11 @@ export class WorldScene extends Phaser.Scene {
         this.kitOakFeet?.get(w.node)?.[0] ?? img.x, img.y, img.texture.key, img.frame.name)
         .setOrigin(img.originX, img.originY).setDepth(img.depth).setAngle(img.angle).setFlipX(CUT_KEY.test(sheetKeyOf(img.texture.key)) && img.flipX)]
       : undefined;
+    if (img && !own && ghosts && app.painted && img.lighting) {
+      const ghost = ghosts[0]!;
+      ghost.setLighting(true).setFlipX(img.flipX).setTint(img.tintTopLeft);
+      cutCrownTint(ghost, img);
+    }
     this.endWork(w);
     this.refreshNodes();
     // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
@@ -8176,7 +8183,10 @@ export class WorldScene extends Phaser.Scene {
       ghosts = ghosts.filter((ghost) => {
         const rows = rowsOverCut(ghost.y - ghost.originY * ghost.displayHeight, ghost.scaleY, ghost.frame.height, cut);
         if (rows === 0) ghost.destroy();
-        else if (rows !== undefined) ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
+        else if (rows !== undefined) {
+          cutCrownTint(ghost, ghost, 0, 0, 1, rows / ghost.frame.height);
+          ghost.setCrop(0, 0, ghost.frame.width, rows).setData('rows', rows);
+        }
         return rows !== 0;
       });
     }
