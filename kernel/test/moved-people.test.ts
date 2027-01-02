@@ -1,6 +1,6 @@
 /**
  * The characters a map moved (map.moved_people): a logged step beside a tile they stood on then plays again, a live one is refused, and the rows change no state.
- * The rows are made here: a map that moves nobody carries none.
+ * Most rows are made here, eight tiles off; the last test reads the shipped row of Maru, who came inside the town wall (DECISIONS 2027-01-02).
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
@@ -66,5 +66,19 @@ describe('a step beside a character where they stood before a map moved them', (
 
   test('a new state holds nothing of the rows', () => {
     expect(hashOf(newState(rows, SEED))).toBe(hashOf(newState(bare, SEED)));
+  });
+
+  test('the shipped map: a task taken from Maru where he stood outside the wall plays again, and is refused live', () => {
+    const map = loadBundle();
+    expect(map.map.moved_people).toEqual([{ npc: 'core/elder', x: 12, y: 7, last_content: '0.1.23' }]);
+    expect(npcTile(map, 'core/elder')).toEqual([13, 8]);
+    const take = (at: Tile): Action => ({ t: 'accept', quest: 'core/three-fruits', at });
+    for (const at of [[11, 7], [11, 8], [12, 6]] as Tile[]) {
+      expect(from(map, at, take, true).ok, `${at} replayed`).toBe(true);
+      expect(from(map, at, take, false), `${at} live`).toEqual(FAR);
+    }
+    // his door's step was beside him and still is: an old log and a new one read the same there
+    for (const replay of [true, false]) expect(from(map, [13, 7], take, replay).ok).toBe(true);
+    for (const at of [[14, 7], [14, 8]] as Tile[]) expect(from(map, at, take, false).ok, `${at} live`).toBe(true);
   });
 });

@@ -1178,8 +1178,20 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       if ([...Object.keys(b.resources), ...Object.keys(b.treasures)].some((id) => id.startsWith(creator))) err(`${at}_for`, `no node or treasure called "${mine}" fills "${slot.id}"`);
       return;
     }
+    // a character's slot names the one tile they stand on: nobody walks through them, so it may be shut ground, but somebody has to be able to come up to them
+    const person = Object.entries(b.npcs).find(([, o]) => o.place.slot === slot.id)?.[0];
+    if (person && fill.length === 0) {
+      if (slot.tiles.length !== 1) err(at, `names ${slot.tiles.length} tiles for "${person}": a character stands on one`);
+      const p = slot.tiles[0]!;
+      if (!inRect(p.x, p.y, slot)) return err(`${at}.0`, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
+      const beside = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [p.x + dx, p.y + dy] as const)).filter(([x, y]) => (x !== p.x || y !== p.y) && x >= 0 && y >= 0 && x < m.width && y < m.height);
+      if (beside.every(([x, y]) => shut[y * m.width + x])) err(`${at}.0`, `nobody can come up to "${person}" on ${p.x},${p.y}: every tile round it is shut`);
+      const held = Object.entries(b.instances).find(([, o]) => o.x === p.x && o.y === p.y);
+      if (held) err(`${at}.0`, `the tile ${p.x},${p.y} already holds ${held[0]}`);
+      return;
+    }
     const t = fill[0];
-    if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
+    if (!t) return err(at, `"${slot.id}" names tiles, and no node, treasure or character fills it`);
     if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
     if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
     slot.tiles.forEach((p, i) => {

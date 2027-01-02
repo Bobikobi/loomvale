@@ -138,7 +138,7 @@ window.__tend = (() => {
     maruSpot() {
       const s = g().session, w = g().world, b = g().bundle;
       const slot = b.map.slots.find((x) => x.id === b.npcs['core/elder'].place.slot);
-      const m = [slot.x + Math.floor(slot.w / 2), slot.y + Math.floor(slot.h / 2)];
+      const m = slot.tiles ? [slot.tiles[0].x, slot.tiles[0].y] : [slot.x + Math.floor(slot.w / 2), slot.y + Math.floor(slot.h / 2)];
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const t = [m[0] + dx, m[1] + dy];
         if ((dx || dy) && w.canWalk(s, t[0], t[1])) return t;

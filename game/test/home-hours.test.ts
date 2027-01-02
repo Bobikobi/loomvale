@@ -200,32 +200,46 @@ describe("the lamp in his window", () => {
 
 describe('the way to his door', () => {
   const T = 16;
-  const way = () => {
-    const [x, y] = npcTile(b, MARU)!;
-    const [dx, dy] = b.npcs[MARU]!.home!.door;
-    return wayIn([(x + 0.5) * T, (y + 1) * T], (dx + 0.5) * T, (dy + 1) * T);
-  };
+  const reach = T * 0.6;
+  /** a place a tile to the side of the door's step */
+  const aside = wayIn([200, 128], 216, 112);
 
-  test('goes east along the step, then north to the sill; the way out is the same from the other end', () => {
-    const w = way();
-    expect(wayAt(w, 0)).toMatchObject({ x: w[0]![0], y: w[0]![1], view: 'left', flip: true, done: false });
-    expect(wayAt(w, T + 4)).toMatchObject({ x: w[1]![0], y: w[1]![1] - 4, view: 'back', flip: false, done: false });
-    expect(wayAt(w, 2 * T)).toMatchObject({ x: w[2]![0], y: w[2]![1], view: 'back', done: true });
+  test('from a place to the side: east along the step, then north to the sill; the way out is the same from the other end', () => {
+    const w = aside;
+    expect(wayAt(w, 0)).toMatchObject({ x: 200, y: 128, view: 'left', flip: true, done: false });
+    expect(wayAt(w, T + 4)).toMatchObject({ x: 216, y: 124, view: 'back', flip: false, done: false });
+    expect(wayAt(w, 2 * T)).toMatchObject({ x: 216, y: 112, view: 'back', done: true });
     const out = [...w].reverse();
     expect(wayAt(out, 4)).toMatchObject({ view: 'front', flip: false });
     expect(wayAt(out, T + 4)).toMatchObject({ view: 'left', flip: false });
-    expect(wayAt(out, 999)).toMatchObject({ x: w[0]![0], y: w[0]![1], done: true });
+    expect(wayAt(out, 999)).toMatchObject({ x: 200, y: 128, done: true });
   });
 
   test('a body on the step is in the way, one a tile south or behind him is not', () => {
-    const w = way();
-    const reach = T * 0.6;
-    const [sx, sy] = w[1]!;
-    expect(onWay(w, [sx, sy], reach)).toBe(true);
-    expect(onWay(w, [sx, sy + T], reach)).toBe(false);
-    expect(onWay(w, [w[0]![0] - T, w[0]![1]], reach)).toBe(false);
+    const w = aside;
+    expect(onWay(w, [216, 128], reach)).toBe(true);
+    expect(onWay(w, [216, 128 + T], reach)).toBe(false);
+    expect(onWay(w, [200 - T, 128], reach)).toBe(false);
     // once he is past the step, she stands behind him
-    expect(onWay(w, [w[0]![0], w[0]![1]], reach, T + 4)).toBe(false);
+    expect(onWay(w, [200, 128], reach, T + 4)).toBe(false);
+  });
+
+  test('from Maru\'s place below his door he walks up in one leg, seen from behind, with no turn to the side', () => {
+    const [x, y] = npcTile(b, MARU)!;
+    const [dx, dy] = b.npcs[MARU]!.home!.door;
+    expect([x, y]).toEqual([dx, dy + 2]);
+    const place = [(x + 0.5) * T, (y + 1) * T] as const;
+    // the drawn door's middle lies a few px beside the tile's
+    for (const off of [-2, 0, 2]) {
+      const w = wayIn(place, (dx + 0.5) * T + off, (dy + 1) * T);
+      expect(w).toHaveLength(2);
+      for (let walked = 0; walked < 2 * T; walked += 2) expect(wayAt(w, walked)).toMatchObject({ view: 'back', flip: false });
+      expect(wayAt(w, 99)).toMatchObject({ x: place[0] + off, y: (dy + 1) * T, view: 'back', done: true });
+      for (let walked = 0; walked < 2 * T; walked += 2) expect(wayAt([...w].reverse(), walked)).toMatchObject({ view: 'front', flip: false });
+      // she stands on the step: he waits; she stands before the notice board, beside it: he goes
+      expect(onWay(w, [place[0], (dy + 1.5) * T], reach)).toBe(true);
+      expect(onWay(w, [place[0] + T, (dy + 1.5) * T], reach)).toBe(false);
+    }
   });
 });
 

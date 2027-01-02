@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { layoutInstances } from '@game/kernel';
+import { layoutInstances, npcTile } from '@game/kernel';
 import { runCheck } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
 
@@ -57,7 +57,24 @@ describe('the tiles a slot names', () => {
   it('are refused on a tile where another node stands, and in a slot nothing fills', () => {
     // the hill lantern's one-tile slot laid over the hall's second spot
     expect(said(good, (slot) => Object.assign(slot('core/lantern-foot'), { x: 27, y: 22 }))).toEqual([expect.stringContaining('27,22 already holds core/lantern-foot#0')]);
-    expect(said(good, (slot) => Object.assign(slot('core/tangle-heart'), { tiles: [{ x: 25, y: 23 }] }))).toEqual([expect.stringContaining('no node or treasure fills it')]);
+    expect(said(good, (slot) => Object.assign(slot('core/tangle-heart'), { tiles: [{ x: 25, y: 23 }] }))).toEqual([expect.stringContaining('no node, treasure or character fills it')]);
+  });
+  it('name the one tile a character stands on, which may be shut, with open ground beside it', () => {
+    const b = runCheck().assembled.bundle!;
+    const { tiles } = b.map.slots.find((o) => o.id === 'core/elder-house')!;
+    expect(npcTile(b, 'core/elder')).toEqual([tiles![0]!.x, tiles![0]!.y]);
+    const bare = structuredClone(b);
+    delete bare.map.slots.find((o) => o.id === 'core/elder-house')!.tiles;
+    expect(npcTile(bare, 'core/elder'), 'without one, the middle of the slot').toEqual([12, 7]);
+    const at = (...named: [number, number][]): string[] => said(good, (slot) => { slot('core/elder-house').tiles = named.map(([x, y]) => ({ x, y })); });
+    expect(at([13, 8])).toEqual([]);
+    expect(at([13, 8], [13, 7])).toEqual([expect.stringContaining('names 2 tiles for "core/elder"')]);
+    expect(at([14, 8])).toEqual([expect.stringContaining('lies outside the slot "core/elder-house"')]);
+    // the whole of the slot's surroundings shut: nobody could speak to them
+    const json = JSON.parse(shipped);
+    json.map.ground = (json.map.ground as string[]).map((row, y) => (y >= 7 && y <= 9 ? `${row.slice(0, 12)}^^^${row.slice(15)}` : row));
+    writeFileSync(FILE, JSON.stringify(json, null, 2));
+    expect(runCheck(root).issues.filter((i) => /^map\.slots\.\d+\.tiles/.test(i.where)).map((i) => i.message)).toEqual([expect.stringContaining('nobody can come up to "core/elder" on 13,8')]);
   });
   it("hold for the extension's node they are named for, and for no other", () => {
     const { bundle: b } = runCheck().assembled;
