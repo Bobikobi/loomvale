@@ -40,13 +40,13 @@ async function mountTrial(): Promise<void> {
   // the private preview (`?preview`): the valley as it starts, a way out of its east lane, and the painted block beyond it; the light at the device's hour
   const preview = new URLSearchParams(query).has('preview');
   const { mountPainted, PREVIEW_QUERY } = await import('./painted');
-  const mount = await mountPainted(app.bundle, preview ? `${query}&${PREVIEW_QUERY.slice(1)}` : paintedQuery(new URLSearchParams(query).has('small') ? `${query}&figedge=0` : query));
+  // off by default: the human as one of the small figures (small-figure.ts), with no added dark line
+  const small = (new URLSearchParams(query).get('small') ?? '0') !== '0';
+  const asked = small ? `${query}&figedge=0` : query;
+  const mount = await mountPainted(app.bundle, preview ? `${asked}&${PREVIEW_QUERY.slice(1)}` : paintedQuery(asked));
   app.painted = mount;
   app.bundle = mount.bundle;
-  // off by default: the human as one of the small figures (small-figure.ts), with no added dark line
-  if (new URLSearchParams(query).has('small')) {
-    (await import('./small-figure')).putSmall(app.bundle, query);
-  }
+  if (small) (await import('./small-figure')).putSmall(app.bundle, query);
   performance.mark('boot:read');
 }
 const perf = startPerf(query, settingsStorage());
