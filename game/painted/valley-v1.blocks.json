@@ -1515,15 +1515,6 @@
       "pts": [[764, 1505], [781, 1500], [806, 1490], [822, 1484], [822, 1466], [822, 1484], [1136, 1484], [1136, 1448]]
     },
     {
-      "id": "trial-sealed-bank",
-      "kind": "heap",
-      "height": 35,
-      "r": 6,
-      "jump": false,
-      "why": "TRIAL FAULT: a wall that seals a piece of ledge.",
-      "pts": [[8, 288], [126, 288], [126, 344], [8, 344], [8, 288]]
-    },
-    {
       "id": "water-1",
       "kind": "water",
       "height": 0,
@@ -1553,7 +1544,7 @@
     {
       "id": "water-4",
       "kind": "water",
-      "height": 0,
+      "height": 24,
       "closed": true,
       "r": 8,
       "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
