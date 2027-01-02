@@ -77,7 +77,7 @@ test('every foot of a drawn foot line lies within 8 px of something drawn', () =
 });
 
 test('the line of a person, drawn by the kit and not by the painting, lies at the feet of a character of the map', () => {
-  const b = loadCoreBundle();
+  const b = valleyCore();
   // a character's line is 14 px over the lower edge of its tile, under the middle of the figure as it is drawn; the picture starts one tile in and TOP rows down
   const feet = Object.keys(b.npcs).map((id) => [npcTile(b, id)!, besideOf(b, id)] as const).map(([[x, y], dx]) => `${(x - 0.5) * 64 + dx},${(y + 1 - TOP) * 64 - 14}`);
   const people = lines.filter((l) => l.kind === 'person');
