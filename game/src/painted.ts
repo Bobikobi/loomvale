@@ -5788,6 +5788,10 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
+  torchHoopOrigin(): readonly [number, number] | undefined {
+    return this.scene.id === 'valley-v1' && drawn(true, this.hold, 'walls') ? this.origin : undefined;
+  }
+
   /** The painted houses' chimney tops in world px, each with its house's ground row and the house (its emitters' 'chimney' rows; a land with none has none). */
   private chimneys(): { x: number; y: number; ground: number; house: string }[] {
     const [ox, oy] = this.origin;
@@ -7072,9 +7076,9 @@ export class PaintedMount {
   /**
    * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * At night the scene also calls it just before the night pool reads the bodies: an edge that came only after the update made the pool lay a lit figure twice at every breath.
    */
-  private stepEdge(): void {
-    this.stepFolkEdge();
+  stepEdge(): void {
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
@@ -7116,8 +7120,9 @@ export class PaintedMount {
   /**
    * The town people's edge (the owner's pick of 07.12, hub card people-town-0712b: "each townsperson wears the figure's own edge"): the same eight flat copies and the same tint
    * rule as the figure's, in the ground under each one's own feet, behind them. Follows what the scene does to them (the breath's scale, the blink's frame, the fire's hiding).
+   * The scene calls it once their bodies are set and before the night pool reads them: an edge that came later made the pool lay a lit person twice at every breath.
    */
-  private stepFolkEdge(): void {
+  stepFolkEdge(): void {
     const w = this.world;
     const people = w.people ?? [];
     // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise
