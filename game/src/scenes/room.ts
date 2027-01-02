@@ -865,7 +865,6 @@ export class RoomScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     if (this.heldAt !== undefined && (this.world.valleyReady || performance.now() - this.heldAt >= LEAVE_HOLD_MS)) return this.stepOut();
-    if (!this.sys.settings.visible) return;
     const s = app.session;
     if (!s) return;
     this.liveHost(time);
