@@ -147,17 +147,16 @@ function cardCanvas(scene: Phaser.Scene, key: string, w: number, h: number): Pha
 }
 
 /**
- * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image, so it is sent once. A canvas texture
- * would read it back as it is added and send it again on refresh.
+ * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image. A canvas texture would read it back as
+ * it is added and send it again on refresh. Its filter is not set here: the game runs without antialias, so the engine sets nearest as it makes the texture, and a second
+ * `setFilter` sends the whole picture once more (cover-upload.ts has the same rule for a canvas).
  */
 function cardPicture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {
   const el = document.createElement('canvas');
   el.width = w;
   el.height = h;
   paint(el.getContext('2d')!);
-  const tex = scene.textures.addImage(key, el as unknown as HTMLImageElement);
-  if (!tex) throw new Error(`cast: the texture ${key} exists`);
-  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  if (!scene.textures.addImage(key, el as unknown as HTMLImageElement)) throw new Error(`cast: the texture ${key} exists`);
 }
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
@@ -509,7 +508,10 @@ export class CastLayer {
     const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
-      if (moved[name] || p.keys.length !== draws[name].length) {
+      // a plane with no shadow now and none at its last paint is empty, on its canvas and on the card (the paint that took its last shadow off cleared and sent it, and the clouds' lift
+      // only cuts): a new sun, canvas or blur and a drifted cloud change nothing on it, so it is not painted, lifted or sent again. Nothing draws it either: it has no cells.
+      if (!draws[name].length && !p.keys.length) p.painted = head;
+      else if (moved[name] || p.keys.length !== draws[name].length) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
         p.painted = head;
         p.keys.length = 0;
