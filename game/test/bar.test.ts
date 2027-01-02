@@ -153,7 +153,8 @@ describe('the HUD\'s parts', () => {
 
   it('a window button opens its window, over the world and in place of an open one, and does nothing under a dialogue', async () => {
     const { ui, bar } = await game(1920);
-    const open = () => page.root.querySelectorAll('.panel').map((p) => p.getAttribute('aria-label'));
+    // the bag's item card is a panel too, hidden until a thing is pointed at
+    const open = () => page.root.querySelectorAll('.panel').filter((p) => !p.hidden).map((p) => p.getAttribute('aria-label'));
     const press = (label: string) => bar.querySelectorAll('.bar-win').find((w) => w.querySelector('.bar-label')?.textContent === label)!.click();
     bar.querySelector('.hud-bag')!.click();
     expect(open()).toEqual(['Gear']);
