@@ -30,7 +30,7 @@ export const CLUMP_MIN_PIXELS = 12;
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
 
-/** a small tree's crown sways in clumps too: pieces of these sides (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height; a crown is taller than a bush and its top goes further (`lean`, art px) */
+/** a small tree's crown sways in clumps too: pieces at least `from` high, as wide as a bush of two clumps, and no side over `to` (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height; a crown is taller than a bush and its top goes further (`lean`, art px) */
 export const CROWN = { from: 40, to: 110, leaf: 0.7, hold: 0.25, bare: 0.5, lean: 2.1 } as const;
 
 /** whether a pixel is leaf green */
