@@ -1,6 +1,6 @@
 import {
   type Action, type Bundle, type LogLie, type NoFire, type PublicState, type Tile,
-  KINDLE_FROM, LOG_LIE_APART, LOG_LIE_OUTSIDE, NO_FIRE, logLieError, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
+  KINDLE_FROM, OWN_FIRE, fireBurns, LOG_LIE_APART, LOG_LIE_OUTSIDE, NO_FIRE, logLieError, isFireRing, logsWanted, near, noPileAt, ownFireTakesWood, pileReady,
 } from '@game/kernel';
 import { turnedLog } from './effects';
 import { LOG_FOOT, spare } from './fires';
@@ -77,19 +77,26 @@ export function fireLogsAvailable(b: Bundle, state: PublicState, tile: Tile, ite
   return isFireRing(b, tile) ? state.player.bag[item] ?? 0 : spare(b, state, item);
 }
 
-type Asker = Pick<GameSession, 'check' | 'state' | 'pos'>;
-interface Asked { state: PublicState; item: string; tx: number; ty: number; ax: number; ay: number; error?: string }
+type Asker = Pick<GameSession, 'check' | 'state' | 'pos'> & Partial<Pick<GameSession, 'tick'>>;
+interface Asked { state: PublicState; item: string; tx: number; ty: number; ax: number; ay: number; busy: boolean; burns: boolean; error?: string }
 /** The last answer of each session about a tile. A check is a whole step on a copy of the state, so the log that follows her feet must not ask for one at every place it lies. */
 const asked = new WeakMap<Asker, Asked>();
 
-/** Why no log may go on this tile, however it would lie: asked once for a state, a tile and an item. */
+/**
+ * Why no log may go on this tile, however it would lie: asked once for a state, a tile and an item.
+ * Two answers change by the clock alone, with the state as it was: her hands come free, and her own fire burns out.
+ */
 function tileError(b: Bundle, s: Asker, item: string, tile: Tile): string | undefined {
   const { state, pos: [ax, ay] } = s;
   const [tx, ty] = tile;
+  const tick = s.tick ?? state.tick;
+  const busy = tick < state.player.busyUntil;
+  const burns = fireBurns(state, OWN_FIRE, tick);
   const last = asked.get(s);
-  if (last?.state === state && last.item === item && last.tx === tx && last.ty === ty && last.ax === ax && last.ay === ay) return last.error;
+  if (last?.state === state && last.item === item && last.tx === tx && last.ty === ty && last.ax === ax && last.ay === ay
+    && last.busy === busy && last.burns === burns) return last.error;
   const error = askTile(b, s, item, tile);
-  asked.set(s, { state, item, tx, ty, ax, ay, error });
+  asked.set(s, { state, item, tx, ty, ax, ay, busy, burns, error });
   return error;
 }
 

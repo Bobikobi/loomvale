@@ -95,7 +95,10 @@ describe('placing a fire', () => {
   test('a log that follows her feet inside one tile asks the kernel once, and a changed state asks again', () => {
     const w = meadow();
     const check = vi.fn((): string | undefined => undefined);
-    const session = { state: started(beside, w, noon), pos: beside, check };
+    const state = started(beside, w, noon);
+    // more than the open campfire asks for, so a log is free to lie here
+    state.player.bag[LOG] = 5;
+    const session = { state, pos: beside, check };
     for (let x = -8; x < 8; x++) expect(firePlacementError(w, session, LOG, field, { x, y: 0, turn: 1 })).toBeUndefined();
     expect(check).toHaveBeenCalledOnce();
     expect(check).toHaveBeenCalledWith(layLog(session, LOG, field));
@@ -105,9 +108,26 @@ describe('placing a fire', () => {
     expect(check).toHaveBeenCalledTimes(2);
   });
 
+  test('hands that come free and a fire that burns out ask again with the state as it was', () => {
+    const w = meadow();
+    const state = started(beside, w, noon);
+    state.player.bag[LOG] = 5;
+    state.player.busyUntil = noon + 100;
+    state.player.own = { at: [10, 6], until: noon + 200 } as NonNullable<State['player']['own']>;
+    const check = vi.fn((): string | undefined => undefined);
+    const session = { state, pos: beside, check, tick: noon };
+    const ask = (tick: number) => {
+      session.tick = tick;
+      firePlacementError(w, session, LOG, field, { x: 0, y: 0, turn: 1 });
+      return check.mock.calls.length;
+    };
+    expect([noon, noon + 50, noon + 100, noon + 150, noon + 200, noon + 250].map(ask)).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+
   test('a log aimed beside the pile’s tile is asked closer, and one clear of the first is asked to touch it', () => {
     const w = meadow();
     const state = started(beside, w, noon);
+    state.player.bag[LOG] = 5;
     state.player.pile = { at: field, logs: [LOG], lie: [{ x: -7, y: 0, turn: 1 }] };
     const session = { state, pos: beside, check: () => undefined };
     const word = (x: number, y: number) => firePlacementWord(firePlacementError(w, session, LOG, field, { x, y, turn: 1 })!);
