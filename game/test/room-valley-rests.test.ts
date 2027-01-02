@@ -19,7 +19,7 @@ const day = bundle.params.day_length_ms;
 const tickOf = (minute: number): number => (Math.ceil((minute * day) / 1440) + Math.floor(day / 2)) % day;
 
 type Valley = { room?: unknown; wakeOwed: number; readonly valleyRests: boolean; readonly valleyReady: boolean; placeNightPools(s: unknown): void };
-function valley(pool: { darkOwed: boolean; laid: boolean; update: ReturnType<typeof vi.fn>; prepare: ReturnType<typeof vi.fn> }, visible = false) {
+function valley(pool: { darkOwed: boolean; mapStands: boolean; update: ReturnType<typeof vi.fn>; prepare: ReturnType<typeof vi.fn> }, visible = false) {
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   const w = Object.create(WorldScene.prototype) as Valley;
   Object.assign(w, {
@@ -33,7 +33,7 @@ function valley(pool: { darkOwed: boolean; laid: boolean; update: ReturnType<typ
   };
   return { w, at };
 }
-const poolOf = () => ({ darkOwed: false, laid: true, update: vi.fn(), prepare: vi.fn(() => false) });
+const poolOf = () => ({ darkOwed: false, mapStands: true, update: vi.fn(), prepare: vi.fn(() => false) });
 
 let light: boolean;
 beforeEach(() => {
@@ -78,13 +78,13 @@ test('the night pool is not laid behind a room, and is again on the way out', ()
 });
 
 test('a night that fell behind the room is laid there until its map stands, then rests', () => {
-  const pool = { ...poolOf(), laid: false };
+  const pool = { ...poolOf(), mapStands: false };
   const { w, at } = valley(pool);
   w.room = { goingOut: false };
   at(1320);
   expect(pool.update).toHaveBeenCalledTimes(1);
   expect(pool.update.mock.calls[0]![1]).not.toHaveLength(0);
-  pool.laid = true;
+  pool.mapStands = true;
   at(1320);
   expect(pool.update).toHaveBeenCalledTimes(1);
 });

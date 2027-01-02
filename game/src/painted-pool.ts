@@ -546,7 +546,7 @@ export class PaintedPool {
     return false;
   }
   /** whether its map stands drawn: without it (a night's first frame, a piece still waiting its turn) the next update fills what it lacks */
-  get laid(): boolean {
+  get mapStands(): boolean {
     return this.drawn !== '';
   }
   /** the last `update` had a light to lay */
