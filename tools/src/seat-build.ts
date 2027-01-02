@@ -2,6 +2,12 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
+import type { Bundle } from '@game/kernel';
+import { recolour, shiftTrunk, trunkShift } from '../../game/src/painted-bark-core';
+import { joinTrees, parseTrees } from '../../game/src/painted-fall';
+import { barkSetOf } from '../../game/src/painted-bark-placement';
+import { valleyKitSeats, type KitSeatPlacement } from '../../game/src/painted-kit-seats';
+import { packShelves } from './kit/atlas';
 import type { PaintedScene } from '../../game/src/painted';
 import { SeatBake, type SeatPictures, type SeatUnit } from '../../game/src/painted-seat-bake';
 import { pieceSeat, woodsSeats, type BuiltSeats } from '../../game/src/painted-seat-land';
@@ -35,9 +41,8 @@ function overlay(dst: ImageData, src: ImageData, sx: number, sy: number, w: numb
   }
 }
 
-export async function valleySeatPictures(land: string, grass: string, save: (file: string, picture: ImageData) => Promise<void>): Promise<BuiltSeats> {
+export async function readValleySeatInputs(land: string) {
   const json = async <T>(file: string): Promise<T> => JSON.parse(await readFile(join(land, file), 'utf8')) as T;
-  grass = resolve(grass);
   const scene = await json<PaintedScene>('scene.json');
   const tiles = scene.tiles;
   if (!tiles) throw new Error('The valley has no streamed ground for seats');
@@ -49,6 +54,38 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
     json<WoodsData>('woods.json'),
     json<CutsData>('cuts.json'),
   ]);
+  const raw = JSON.parse(await readFile(new URL('../../game/src/generated/bundle.json', import.meta.url), 'utf8')) as Bundle;
+  const trees = joinTrees(parseTrees(await json('trees.json'), scene.id), ids, scene.objects);
+  return { json, raw, scene, tiles, ids, rests, heights, kinds, woods, cuts, trees };
+}
+
+export async function readKitSeatArt(land: string, sceneId: string, placements: readonly KitSeatPlacement[]) {
+  const bark = barkSetOf(sceneId);
+  const kitArt = new Map<string, ImageData>();
+  const sheets = new Map<string, Promise<ImageData>>();
+  for (const { source, frame } of placements) {
+    if (kitArt.has(source.art)) continue;
+    const file = frame.file === 'cuts.png' ? join(land, frame.file) : resolve(land, '../..', frame.file);
+    let pending = sheets.get(file);
+    if (!pending) {
+      pending = readSeatPixels(file);
+      sheets.set(file, pending);
+    }
+    const picture = image(frame.w, frame.h);
+    const { x, y, w, h } = frame.box;
+    overlay(picture, await pending, x, y, w, h, frame.left, 0);
+    const copy = frame.bark;
+    kitArt.set(source.art, copy
+      ? image(frame.w, frame.h, new Uint8ClampedArray(shiftTrunk(recolour(picture.data, frame.w, frame.h, copy.name, bark!),
+        trunkShift(copy.kind, copy.v), bark!.ramps.wood)))
+      : picture);
+  }
+  return kitArt;
+}
+
+export function valleySeatGround({ scene, tiles, ids, rests, heights, woods }: Awaited<ReturnType<typeof readValleySeatInputs>>,
+  land: string, grass: string) {
+  grass = resolve(grass);
   const pieces = scene.objects.map((object, i) => pieceSeat(object, i, tiles, ids, rests, heights));
   const byObject = new Map(scene.objects.map((object, i) => [object.i, pieces[i]]));
   const grove = woodsSeats(woods);
@@ -63,7 +100,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
       mask: mask ? join(grass, `grass-${unit.ux}-${unit.uy}.png`) : undefined,
     };
   });
-  const read = (file: string) => readSeatPixels(resolve(land, file));
+  const read = async (file: string) => readSeatPixels(resolve(land, file));
   const pictures: SeatPictures = {
     read,
     async plate(unit) {
@@ -75,6 +112,18 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
       return base;
     },
   };
+  return { sources, grove, byObject, units, pictures };
+}
+
+export async function valleySeatPictures(land: string, grass: string, save: (file: string, picture: ImageData) => Promise<void>): Promise<BuiltSeats> {
+  const inputs = await readValleySeatInputs(land);
+  const { json, raw, scene, tiles, rests, kinds, cuts, trees } = inputs;
+  const kitPlacements = valleyKitSeats(raw, scene, cuts, rests, trees);
+  const kitArt = await readKitSeatArt(land, scene.id, kitPlacements.built);
+  const { sources: plateSources, grove, byObject, units, pictures: bare } = valleySeatGround(inputs, land, grass);
+  const sources = [...plateSources, ...kitPlacements.built.map(({ source }) => source)];
+  const read = bare.read;
+  const pictures: SeatPictures = { ...bare, async read(file) { return kitArt.get(file) ?? read(file); } };
   const bake = new SeatBake({ units, kinds, sources, heather: [] }, pictures);
   const files: Record<string, string> = {};
   const bounds: BuiltSeats['bounds'] = Object.fromEntries((await Promise.all(sources.filter((source) => !source.off).map(async (source) => {
@@ -124,7 +173,37 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   }
   await bake.tint('woods.png', woodland);
   await publish('woods.png', woodland);
-  return { files, bounds };
+  const kit: NonNullable<BuiltSeats['kit']> = {};
+  const kitSheet = 'seats/kit.png';
+  const colours = new Map(kitArt);
+  const skins = new Map<string, string>();
+  for (const { source } of kitPlacements.built) {
+    if (!source.kitTint || source.keepFrame) continue;
+    const tint = await bake.kitColour(source, kitArt.get(source.art)!);
+    if (!tint) continue;
+    const key = `${source.art}:${tint.skin}`;
+    colours.set(key, tint.picture);
+    skins.set(source.id, tint.skin);
+  }
+  const packed = packShelves([...colours].map(([id, picture]) => ({ id, w: picture.width, h: picture.height })), 4096);
+  if (packed.left.length || packed.sheets.length !== 1) throw new Error('The valley kit seats exceed their sheet');
+  const sheet = image(packed.sheets[0]!.w, packed.sheets[0]!.h);
+  for (const [key, picture] of colours) {
+    const { x, y, w, h } = packed.rects.get(key)!;
+    overlay(sheet, picture, 0, 0, w, h, x, y);
+  }
+  for (const { source, waitingForBark } of kitPlacements.built) {
+    const { x, y, w, h } = packed.rects.get(source.art)!;
+    const skin = skins.get(source.id);
+    const rect = skin && packed.rects.get(`${source.art}:${skin}`);
+    kit[source.id] = {
+      source: { ...source, picture: { file: kitSheet, x, y, w, h } },
+      tint: skin && rect ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h, skin } : undefined,
+      waitingForBark,
+    };
+  }
+  await save(kitSheet, sheet);
+  return { files, bounds, kit, kitSheet };
 }
 
 export async function writeSeatPixels(file: string, picture: ImageData): Promise<void> {
@@ -157,7 +236,8 @@ export async function buildValleySeats(publicDir: string): Promise<void> {
     const before = await Promise.all(Object.keys(index.files).map((file) => stat(join(land, file))));
     const patches = await Promise.all(Object.keys(index.files).filter((file) => /^tiles\/ground-/.test(file))
       .map((file) => stat(join(grass, file.slice('tiles/'.length)))));
-    const after = await Promise.all(Object.values(index.files).map((file) => stat(join(staging, file.slice('seats/'.length)))));
+    const files = [...Object.values(index.files), ...(index.kitSheet ? [index.kitSheet] : [])];
+    const after = await Promise.all(files.map((file) => stat(join(staging, file.slice('seats/'.length)))));
     const bytes = (list: typeof before) => list.reduce((sum, file) => sum + file.size, 0);
     await rm(join(land, 'seats'), { recursive: true, force: true });
     await rename(staging, join(land, 'seats'));

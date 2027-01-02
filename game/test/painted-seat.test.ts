@@ -197,10 +197,11 @@ it('keeps the bowl post on its own texture for both motion settings and still se
   const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
   const post = world.slice(world.indexOf('const bowl = burnBowl'), world.indexOf('// the buildings the player uses light'));
   expect(post).toMatch(/if \(bowl\) \{[^}]*img\.setData\('seatKeepFrame', true\)/s);
-  expect(post).toContain('if (!pivot && !look) app.painted?.seatSprite(img)');
-  expect(painted).toContain("keepFrame: sprite.getData('seatKeepFrame')");
+  expect(post).toContain('if (!pivot && !placed.tuft)');
+  expect(post).toContain('if (!app.painted?.hasBuiltKitSeat(placed.id)) app.painted?.seatSprite(img)');
+  expect(painted).toContain("const keepFrame = !!sprite.getData('seatKeepFrame')");
   const worker = readFileSync(new URL('../src/grass-bake-worker.ts', import.meta.url), 'utf8');
-  expect(worker).toMatch(/if \(!seats \|\| !source\.kitTint \|\| source\.keepFrame/);
+  expect(worker).toMatch(/if \(!seats \|\| !source\.kitTint \|\| seats\.isBuilt\(source\) \|\| source\.keepFrame/);
 });
 
 it('reads the dressed bark again when an already seated prop changes texture', () => {
@@ -209,7 +210,7 @@ it('reads the dressed bark again when an already seated prop changes texture', (
 });
 
 it('releases old tinted textures on a placement change or destroy, after their last wearer', () => {
-  const seat = painted.slice(painted.indexOf('  seatSprite('), painted.indexOf('  private seatVariant('));
+  const seat = painted.slice(painted.indexOf('  seatSprite('), painted.indexOf('  private wearBuiltKitSeat('));
   expect(seat).toContain('this.seatSprite(sprite, false, true)');
   expect(seat.match(/this\.releaseSeatSkin\(entry\);/g)).toHaveLength(2);
   const release = painted.slice(painted.indexOf('  private releaseSeatSkin('), painted.indexOf('  private readonly seatWaiting'));

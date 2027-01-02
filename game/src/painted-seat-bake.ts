@@ -24,6 +24,9 @@ export interface SeatSource extends SeatPose {
   off?: boolean;
   movable?: boolean;
   kitTint?: string;
+  placement?: string;
+  /** A stand-alone frame packed by the build, read only when a repair overlaps it. */
+  picture?: SeatBox & { file: string };
   /** The live sprite swaps frames and needs its original texture. */
   keepFrame?: boolean;
 }
@@ -52,10 +55,10 @@ export interface SeatChange {
   forget?: boolean;
 }
 
-function sameSource(a: SeatSource, b: SeatSource): boolean {
+export function sameSource(a: SeatSource, b: SeatSource): boolean {
   return a.art === b.art && a.kind === b.kind && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
     && a.sx === b.sx && a.sy === b.sy && a.sw === b.sw && a.sh === b.sh && !!a.flip === !!b.flip
-    && a.rest === b.rest && !!a.movable === !!b.movable && a.kitTint === b.kitTint && !!a.keepFrame === !!b.keepFrame
+    && a.rest === b.rest && !!a.movable === !!b.movable && a.kitTint === b.kitTint && a.placement === b.placement && !!a.keepFrame === !!b.keepFrame
     && JSON.stringify(a.tintAt) === JSON.stringify(b.tintAt)
     && JSON.stringify(a.turn) === JSON.stringify(b.turn) && JSON.stringify(a.footLine) === JSON.stringify(b.footLine);
 }
@@ -272,6 +275,10 @@ export class SeatBake {
     this.atlases.clear();
   }
 
+  isBuilt(source: SeatSource): boolean {
+    return !!source.picture && !this.changed.has(source.id);
+  }
+
   hasChange({ id, off, source, forget }: SeatChange): boolean {
     const old = this.sources.get(id);
     if (forget) return !!old;
@@ -379,7 +386,12 @@ export class SeatBake {
     if (!pixels) {
       let pending = this.atlases.get(source.art);
       if (!pending) {
-        pending = this.pictures.read(source.art);
+        const packed = source.picture;
+        if (packed) {
+          let sheet = this.atlases.get(packed.file);
+          if (!sheet) this.atlases.set(packed.file, sheet = this.pictures.read(packed.file));
+          pending = sheet.then((image) => cropPixels(image, { x: 0, y: 0, w: image.width, h: image.height }, packed));
+        } else pending = this.pictures.read(source.art);
         this.atlases.set(source.art, pending);
       }
       pixels = await pending;
@@ -488,12 +500,17 @@ export class SeatBake {
 
   async variant(source: SeatSource): Promise<SeatSkin | undefined> {
     const art = this.silhouettes.get(source.art);
-    const seat = art && await this.seat(source);
-    if (!art || !seat?.columns.some((c) => c.material !== 'grass')) return undefined;
+    const tinted = art && await this.kitColour(source, art);
+    return tinted ? { skin: tinted.skin, pair: await seatBitmaps(new ImageData(new Uint8ClampedArray(tinted.picture.data), tinted.picture.width, tinted.picture.height)) } : undefined;
+  }
+
+  async kitColour(source: SeatSource, art: ImageData): Promise<{ skin: string; picture: ImageData } | undefined> {
+    const seat = await this.seat(source);
+    if (!seat?.columns.some((c) => c.material !== 'grass')) return undefined;
     const { turn } = source;
     const columns = new Array<Seat['columns'][number]>(source.w);
     for (const column of seat.columns) columns[column.column] = column;
-    const picture = new ImageData(new Uint8ClampedArray(art.data), art.width, art.height);
+    const picture = { width: art.width, height: art.height, colorSpace: art.colorSpace, data: new Uint8ClampedArray(art.data) };
     let hash = 2166136261;
     let differs = false;
     for (let y = 0; y < art.height; y++) for (let x = 0; x < art.width; x++) {
@@ -509,7 +526,7 @@ export class SeatBake {
         hash = Math.imul(hash ^ picture.data[p + c]!, 16777619);
       }
     }
-    return differs ? { skin: (hash >>> 0).toString(16), pair: await seatBitmaps(picture) } : undefined;
+    return differs ? { skin: (hash >>> 0).toString(16), picture } : undefined;
   }
 
   async bounds(source: SeatSource | undefined): Promise<SeatBox | undefined> {

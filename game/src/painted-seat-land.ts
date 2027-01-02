@@ -15,9 +15,17 @@ export function seatRest(kind: string): SeatPose['rest'] {
   return 'standing';
 }
 
+export interface BuiltKitSeat {
+  source: SeatSource;
+  tint?: SeatBox & { skin: string };
+  waitingForBark?: string;
+}
+
 export interface BuiltSeats {
   files: Readonly<Record<string, string>>;
   bounds: Readonly<Record<string, SeatBox>>;
+  kit?: Record<string, BuiltKitSeat>;
+  kitSheet?: string;
 }
 
 export function pieceSeat(o: PaintedObject, index: number, tiles: PaintedTiles, ids: Pieces | undefined,

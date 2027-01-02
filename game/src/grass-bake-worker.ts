@@ -303,7 +303,8 @@ async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['
   const { id } = change;
   const old = seats.sources.get(id);
   const touched = (source: SeatSource): boolean => [...seatedUnits.values()].some(({ unit }) => meetsSeat(unit, source, SEAT_REACH));
-  const was = old && !old.off && touched(old) ? await seats.bounds(old) : undefined;
+  const was = old && !old.off && touched(old)
+    ? seats.isBuilt(old) ? seats.land.built?.[id] : await seats.bounds(old) : undefined;
   seats.change(change);
   const current = seats.sources.get(id);
   const now = current && !current.off && touched(current) ? await seats.bounds(current) : undefined;
@@ -319,7 +320,7 @@ async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['
 }
 
 async function seatVariant(source: SeatSource, unit: SeatUnit): Promise<void> {
-  if (!seats || !source.kitTint || source.keepFrame || source.off || seatedSkins.has(source.id) || skippedUnits.has(unit.key)) return;
+  if (!seats || !source.kitTint || seats.isBuilt(source) || source.keepFrame || source.off || seatedSkins.has(source.id) || skippedUnits.has(unit.key)) return;
   const variant = await seats.variant(source);
   if (skippedUnits.has(unit.key)) {
     variant?.pair.forEach((bitmap) => bitmap.close());
@@ -330,8 +331,9 @@ async function seatVariant(source: SeatSource, unit: SeatUnit): Promise<void> {
 }
 
 async function seatVariants(unit: SeatUnit): Promise<void> {
-  for (const source of seats?.sources.values() ?? []) {
-    if (source.kitTint && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source, unit);
+  if (!seats) return;
+  for (const source of seats.sources.values()) {
+    if (source.kitTint && !seats.isBuilt(source) && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source, unit);
   }
 }
 

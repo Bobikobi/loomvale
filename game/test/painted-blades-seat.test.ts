@@ -76,7 +76,7 @@ function spriteSeatRig(value?: string) {
     world: { textures: {} }, bakeWorker: { postMessage }, x0: 0, y0: 0,
     scene: { width: 120, height: 120 }, bundle: { sprites: {}, resources: {} }, seatSequence: 0,
     seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(),
-    seatArt: new Map(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
+    seatArt: new Map(), seatUpdates: new Set(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
   }) as unknown as PaintedMount;
   const getData = vi.fn((key: string) => key === value ? 'round' : undefined);
   const sprite = {
@@ -87,6 +87,36 @@ function spriteSeatRig(value?: string) {
   };
   return { mount, sprite, getData, has, postMessage, image: sprite as unknown as Parameters<PaintedMount['seatSprite']>[0] };
 }
+
+test('a matching built kit pose skips the worker and a moved pose keeps the content id', async () => {
+  const { mount, sprite, image, getData, postMessage } = spriteSeatRig();
+  const id = 'sprite:resource:map-rock#0';
+  getData.mockImplementation((key) => key === 'seatId' ? id : undefined);
+  mount.builtSeats = {
+    files: {}, bounds: {},
+    kit: { [id]: { source: {
+      id, kind: 'rock', art: 'sprite:rock:__BASE', x: 40, y: 40, w: 20, h: 20, sx: 0, sy: 0, sw: 20, sh: 20,
+      flip: false, movable: true, rest: 'round', keepFrame: false,
+      placement: 'sprite:rock:__BASE:40,40,20,20,0,0,0,0,round,1,0',
+      kitTint: 'sprite:rock:__BASE:40,40,20,20,0,0,0,0,round,1,0',
+    } } },
+  };
+  const bitmap = vi.fn(async () => ({}));
+  vi.stubGlobal('createImageBitmap', bitmap);
+  try {
+    mount.seatSprite(image);
+    expect(bitmap).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
+    sprite.x++;
+    mount.seatSprite(image);
+    await Promise.resolve();
+    await Promise.resolve();
+    const changes = postMessage.mock.calls.flatMap(([msg]) => 'seatChange' in msg ? [msg.seatChange] : []);
+    expect(changes).toMatchObject([{ id, off: false, source: { id, x: 44 } }]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 test('caster seat queries reuse the availability checked at setup', () => {
   const { mount, has } = spriteSeatRig();
@@ -115,11 +145,12 @@ test('stationary sprite refreshes skip reading the source and building placement
     await Promise.resolve();
     await Promise.resolve();
     const calls = textureKeyReads();
+    const dataReads = getData.mock.calls.length;
     expect(calls).toBe(1);
     mount.seatSprite(image);
     mount.seatSprite(image);
     expect(textureKeyReads()).toBe(calls);
-    expect(getData).toHaveBeenCalledTimes(2);
+    expect(getData).toHaveBeenCalledTimes(dataReads);
     const outside = { ...sprite, x: 300 } as unknown as typeof image;
     mount.seatSprite(outside);
     expect(textureKeyReads()).toBe(calls);

@@ -2,13 +2,28 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { readSeatPixels, valleySeatPictures, writeSeatPixels } from '../../tools/src/seat-build';
+import { readKitSeatArt, readSeatPixels, readValleySeatInputs, valleySeatGround, valleySeatPictures, writeSeatPixels } from '../../tools/src/seat-build';
 import { describe, expect, it, vi } from 'vitest';
+import { growthPose } from '../src/growth';
+import { drawingAt } from '../src/nodedrawing';
+import { valleyKitSeats } from '../src/painted-kit-seats';
+import { meetsSeat, type SeatBox } from '../src/painted-seat';
 import { SeatBake, type SeatSource, type SeatUnit } from '../src/painted-seat-bake';
 
 const unit: SeatUnit = { key: 'ground', ground: 'bare', x: 0, y: 0, w: 80, h: 60 };
 const oak: SeatSource = { id: 'oak', kind: 'oak', rest: 'rooted', art: 'oak', sx: 0, sy: 0, x: 22, y: 20, w: 8, h: 12, movable: true };
 const pixels = (w: number, h: number): ImageData => new ImageData(new Uint8ClampedArray(w * h * 4).fill(180), w, h);
+const stubImageData = () => vi.stubGlobal('ImageData', class {
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
+  readonly colorSpace = 'srgb';
+  constructor(data: Uint8ClampedArray | number, width: number, height?: number) {
+    this.width = typeof data === 'number' ? data : width;
+    this.height = height ?? width;
+    this.data = typeof data === 'number' ? new Uint8ClampedArray(data * width * 4) : data;
+  }
+});
 
 describe('built seats', () => {
   it('ignores 170 unchanged placements in the worker before any pixels are requested', async () => {
@@ -35,16 +50,7 @@ describe('built seats', () => {
   });
 
   it('repairs eight overlapping felled feet on bare pixels before ground is published', async () => {
-    vi.stubGlobal('ImageData', class {
-      readonly data: Uint8ClampedArray;
-      readonly width: number;
-      readonly height: number;
-      constructor(data: Uint8ClampedArray | number, width: number, height?: number) {
-        this.width = typeof data === 'number' ? data : width;
-        this.height = height ?? width;
-        this.data = typeof data === 'number' ? new Uint8ClampedArray(data * width * 4) : data;
-      }
-    });
+    stubImageData();
     try {
       const plate = vi.fn(async () => pixels(unit.w, unit.h));
       const next = { ...unit, key: 'next', ground: 'next', x: unit.w };
@@ -79,10 +85,135 @@ const land = join(publicDir, 'painted/valley-v1');
 const grass = join(publicDir, 'real-grass/valley-v1');
 const valleyAvailable = existsSync(join(land, 'woods.png')) && existsSync(join(grass, 'ground-0-0.webp'));
 
+it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs only eight saved oak sites', async () => {
+  const inputs = await readValleySeatInputs(land);
+  const { raw, scene, cuts, rests, trees, kinds } = inputs;
+  const { sources, units, pictures } = valleySeatGround(inputs, land, grass);
+  const rendered = new Map<string, ImageData>();
+  const manifest = await valleySeatPictures(land, grass, async (file, picture) => { rendered.set(file, picture); });
+  const fresh = valleyKitSeats(raw, scene, cuts, rests, trees);
+  const baseline = {
+    units, kinds, sources: [...sources, ...Object.values(manifest.kit ?? {}).map(({ source }) => source)],
+    heather: [], built: manifest.bounds,
+  };
+  const worker = { onmessage: (_event: MessageEvent) => undefined as void, postMessage: vi.fn() };
+  const send = (data: unknown) => worker.onmessage(new MessageEvent('message', { data }));
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  vi.resetModules();
+  vi.stubGlobal('self', worker);
+  stubImageData();
+  try {
+    const { SeatBake: WorkerBake } = await import('../src/painted-seat-bake');
+    const change = vi.spyOn(WorkerBake.prototype, 'change');
+    const bounds = vi.spyOn(WorkerBake.prototype, 'bounds');
+    const hasChange = vi.spyOn(WorkerBake.prototype, 'hasChange');
+    const footprint = vi.spyOn(WorkerBake.prototype as unknown as {
+      sourceFoot(source: SeatSource): Promise<unknown>;
+    }, 'sourceFoot');
+    await import('../src/grass-bake-worker');
+    const registrations = fresh.built.map(({ source }) => source);
+    expect(registrations.length).toBeGreaterThan(8);
+    send({ seatLand: baseline });
+    for (const source of registrations) send({ seatChange: { id: source.id, source, off: false } });
+    await flush();
+    expect(change.mock.calls.map(([{ id }]) => id)).toEqual([]);
+    expect(bounds).not.toHaveBeenCalled();
+    expect(footprint).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+
+    const live = fresh.live.flatMap(({ first }) => first ? [first] : []);
+    const repairPictures = { ...pictures, read: async (file: string) => rendered.get(file) ?? pictures.read(file) };
+    const builtUnit = (unit: SeatUnit) => {
+      const before = rendered.get(manifest.files[unit.ground]!)!;
+      return { before, after: new ImageData(new Uint8ClampedArray(before.data), before.width, before.height) };
+    };
+    for (const { source } of live) send({ seatChange: { id: source.id, source, off: false } });
+    await flush();
+    expect(change.mock.calls.map(([{ id }]) => id)).toEqual(live.map(({ source }) => source.id));
+    const freshBake = hasChange.mock.instances[0] as SeatBake;
+    Object.assign(freshBake, { pictures: repairPictures });
+    for (const [key, picture] of await readKitSeatArt(land, scene.id, live)) freshBake.art(key, picture);
+    const liveRepairs: number[] = [];
+    for (const unit of units) liveRepairs.push(await freshBake.repair(unit, builtUnit(unit).after));
+    const madeSeats = async () => (await Promise.all(footprint.mock.results.map(({ value }) => value))).filter(Boolean).length;
+    expect(liveRepairs.some(Boolean)).toBe(true);
+    expect(await madeSeats()).toBeGreaterThanOrEqual(live.length);
+
+    const oaks = Object.entries(raw.instances).filter(([id, inst]) => raw.resources[inst.source]?.growth
+      && registrations.some((source) => source.id === `sprite:resource:${id}`));
+    const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+    const cluster = oaks.map(([, centre]) => {
+      const near = [...oaks].sort(([, a], [, b]) => distance(a, centre) - distance(b, centre)).slice(0, 8);
+      return { near, radius: distance(near[7]![1], centre) };
+    }).sort((a, b) => a.radius - b.radius)[0]!.near;
+    const tick = 1000;
+    const nodeLooks = new Map(cluster.map(([id, inst]) => {
+      const r = raw.resources[inst.source]!;
+      const node = { draws: 1, regrowFrom: tick, readyAt: tick + r.growth_days! * raw.params.day_length_ms };
+      return [id, growthPose(r, node, tick, drawingAt(raw, id)!, false)!.sprite];
+    }));
+    const saved = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks });
+    const felled = new Set(cluster.map(([id]) => `sprite:resource:${id}`));
+    const stumps = saved.built.filter(({ source }) => felled.has(source.id));
+    expect(stumps).toHaveLength(8);
+    expect(stumps.every(({ source }) => source.kind.includes('stump'))).toBe(true);
+
+    // Keep the real worker's state and handler. Supply the exported pictures directly in Node.
+    send({ seatLand: baseline });
+    change.mockClear();
+    hasChange.mockClear();
+    footprint.mockClear();
+    for (const { source } of saved.built) send({ seatChange: { id: source.id, source, off: false } });
+    await flush();
+    expect(new Set(change.mock.calls.map(([{ id }]) => id))).toEqual(felled);
+    expect(change).toHaveBeenCalledTimes(8);
+    const bake = hasChange.mock.instances[0] as SeatBake;
+    const art = await readKitSeatArt(land, scene.id, stumps);
+    Object.assign(bake, { pictures: repairPictures });
+    for (const [key, picture] of art) bake.art(key, picture);
+    const affected: SeatBox[] = [...felled].map((id) => manifest.bounds[id]!);
+    for (const { source } of stumps) {
+      const box = await bake.bounds(source);
+      if (box) affected.push(box);
+    }
+    const repairCounts: number[] = [];
+    const repaired = [];
+    for (const unit of units) {
+      const pair = builtUnit(unit);
+      repairCounts.push(await bake.repair(unit, pair.after));
+      repaired.push({ unit, ...pair });
+    }
+    expect(footprint.mock.calls.filter(([source]) => felled.has(source.id))).toHaveLength(felled.size);
+    expect(await madeSeats()).toBeGreaterThanOrEqual(felled.size);
+    let neighbours = 0;
+    for (const { unit, before, after } of repaired) {
+      const real = await pictures.plate(unit);
+      await bake.shade(unit, real);
+      expect(Buffer.from(after.data).equals(Buffer.from(real.data))).toBe(true);
+      for (const [id, box] of Object.entries(manifest.bounds)) {
+        if (felled.has(id) || affected.some((changed) => meetsSeat(changed, box))) continue;
+        if (box.x < unit.x || box.y < unit.y || box.x + box.w > unit.x + unit.w || box.y + box.h > unit.y + unit.h) continue;
+        neighbours++;
+        for (let y = box.y; y < box.y + box.h; y++) {
+          const at = ((y - unit.y) * unit.w + box.x - unit.x) * 4;
+          expect(Buffer.from(after.data.subarray(at, at + box.w * 4)).equals(Buffer.from(before.data.subarray(at, at + box.w * 4)))).toBe(true);
+        }
+      }
+    }
+    // The closest cluster crosses stream seams. Each repair stays inside its unit.
+    expect(repairCounts.map(Boolean)).toEqual(units.map((u) => affected.some((box) => meetsSeat(u, box))));
+    expect(neighbours).toBeGreaterThan(0);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+}, 60_000);
+
 it.runIf(valleyAvailable)('preserves every valley ground and colour sheet byte for byte', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'valley-seats-'));
   try {
     const built = await valleySeatPictures(land, grass, (file, picture) => writeSeatPixels(join(folder, file), picture));
+    expect(Object.keys(built.kit ?? {})).not.toHaveLength(0);
     expect(Object.keys(built.files).sort()).toEqual([
       'tiles/ground-0-0.webp', 'tiles/ground-0-1.webp', 'tiles/ground-1-0.webp', 'tiles/ground-1-1.webp',
       'tiles/objects-0-0.webp', 'tiles/objects-0-1.webp', 'tiles/objects-1-0.webp', 'tiles/objects-1-1.webp',

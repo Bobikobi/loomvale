@@ -152,7 +152,8 @@ import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type 
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
-import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { appearPictures, mirroredAt } from '../plantlook';
+import { firePlacement, propPlacement, resourceInHours, resourcePlacement } from '../kit-placement';
 import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
@@ -1916,7 +1917,7 @@ export class WorldScene extends Phaser.Scene {
     const still: Standing[] = [];
     this.signBoards.clear();
     this.impactProps.clear();
-    for (const p of this.b.map.props) {
+    for (const [index, p] of this.b.map.props.entries()) {
       const material = p.solid && !p.hazard ? propImpactSurface(p.sprite) : undefined;
       if (material) {
         for (let y = p.y; y < p.y + p.h; y++) {
@@ -1925,9 +1926,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const unit = unitOf(p.sprite);
       if (!unit) continue;
-      const bottom = (p.y + p.h) * T;
-      const cx = (p.x + p.w / 2) * T;
-      const name = baseName(p.sprite);
+      const placed = propPlacement(this.b.map, p, index);
+      const { cx, bottom, name } = placed;
       if (p.hazard) {
         // a hazard steps through no cycle: its frame and its showing follow the hour (shadeFor)
         const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(propDepth(name, p.solid, bottom, DEPTH.flat));
@@ -1966,15 +1966,12 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (p.fire === true && p.id !== undefined) {
-        this.buildFire(p.id, p, cx, bottom);
+        this.buildFire(p.id, p, cx, bottom, placed.id);
       } else if (!app.painted?.paints(p.id)) {
         // (a prop the painting holds keeps its tile, its words and its id below; only the drawing and its light are the picture's)
-        const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? plantLook(p.x, p.y - firstRow(this.b.map)) : undefined;
-        // a tuft stands a little off its tile's foot, and sorts by where it is drawn
-        const foot = look ? bottom + look.dy : bottom;
-        const img = this.standing(p.sprite, look ? cx + look.dx : cx, foot, hash(p.x, p.y - firstRow(this.b.map)));
-        if (look) img.setFlipX(look.flip).setAngle(look.angle);
-        else img.setFlipX(mirroredAt(name, p.x, p.y - firstRow(this.b.map)));
+        const foot = placed.y;
+        const img = this.standing(placed.ref, placed.x, foot, hash(p.x, placed.row))
+          .setOrigin(placed.originX, placed.originY).setFlipX(placed.flip).setAngle(placed.angle);
         const pivot = this.b.sprites[p.sprite]?.sign_pivot;
         img.setDepth(propDepth(name, p.solid, foot, DEPTH.flat));
         if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`, p); // the post under it is a prop of its own, and holds the solid tile
@@ -1982,14 +1979,17 @@ export class WorldScene extends Phaser.Scene {
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
-        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
+        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, placed.row), RICH.motion);
         if (bowl) {
           // The post swaps between its cropped and whole frames when motion changes.
           img.setData('seatKeepFrame', true);
           this.bowls.push(bowl);
         }
         if (!pivot && !bowl) still.push(img);
-        if (!pivot && !look) app.painted?.seatSprite(img);
+        if (!pivot && !placed.tuft) {
+          img.setData('seatId', placed.id);
+          if (!app.painted?.hasBuiltKitSeat(placed.id)) app.painted?.seatSprite(img);
+        }
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -2037,13 +2037,13 @@ export class WorldScene extends Phaser.Scene {
    * A fire the player feeds by hand: always a sprite, so refreshFires() can swap the cold
    * hearth for the burning one; its flames and glow wait for the kernel's burn.
    */
-  private buildFire(id: string, p: { w: number; solid: boolean; sprite: string }, cx: number, bottom: number): void {
+  private buildFire(id: string, p: { w: number; solid: boolean; sprite: string }, cx: number, bottom: number, seatId: string): void {
     const depth = propDepth(baseName(p.sprite), p.solid, bottom, DEPTH.flat);
-    const look = FIRE_LOOKS[p.sprite];
-    const foot = bottom + (look?.dy ?? 0);
+    const { x, y: foot, look } = firePlacement(p.sprite, cx, bottom);
     const at = look ? propDepth(baseName(p.sprite), p.solid, foot, DEPTH.flat) : depth;
-    const spr = kitSprite(this, cx + (look?.dx ?? 0), foot, p.sprite, 0).setOrigin(0.5, 1).setDepth(at);
+    const spr = kitSprite(this, x, foot, p.sprite, 0).setOrigin(0.5, 1).setDepth(at);
     this.fires.set(id, this.fireAtTile(spr, p.sprite, at, id));
+    spr.setData('seatId', seatId);
     app.painted?.seatSprite(spr);
   }
 
@@ -2828,17 +2828,19 @@ export class WorldScene extends Phaser.Scene {
       if (inst.kind === 'resource') {
         const r = this.b.resources[inst.source];
         if (!r) continue;
-        const standing = drawingAt(this.b, id)!;
         const foot = r.painted ? app.painted?.treeFoot(inst.x, inst.y) : undefined;
         if (foot) {
           this.paintedNodes.set(id, { tile: [inst.x, inst.y], foot });
           this.nodeAt.set(key(inst.x, inst.y), id);
           continue;
         }
+        const placed = resourcePlacement(this.b, id, (x, y) => app.painted?.kitOakCenter(this.textures, x, y) ?? x);
+        if (!placed) continue;
+        const { ref: standing, x } = placed;
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
-        const x = r.growth ? app.painted?.kitOakCenter(this.textures, cx, bottom) ?? cx : cx;
-        if (x !== cx) this.kitOakFeet.set(id, [x, bottom]);
-        const spr = kitSprite(this, x, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
+        if (x !== placed.cx) this.kitOakFeet.set(id, [x, placed.y]);
+        const spr = kitSprite(this, x, placed.y, standing).setOrigin(placed.originX, placed.originY)
+          .setDepth(placed.y).setFlipX(placed.flip).setData('seatId', placed.id);
         this.nodes.set(id, spr);
         if (r.growth) this.fellTrees.add(spr);
         const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
@@ -4459,7 +4461,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.paintedNodes.has(id)) continue;
       const ready = this.ready(s, id);
       const r = this.b.resources[this.b.instances[id]!.source]!;
-      const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
+      const inHours = resourceInHours(r.hours, hour);
       // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
       const standing = drawingAt(this.b, id) ?? r.sprite;
       const node = s.state.nodes[id];
