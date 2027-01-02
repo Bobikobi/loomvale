@@ -7891,18 +7891,8 @@ export class WorldScene extends Phaser.Scene {
     const burn = night ? 1 : pooled && this.fireAnswers ? this.stormLamps : 0;
     for (const f of this.fires.values()) this.flameCopy(f, f.stage, burn, (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)));
     // a stone bowl's fire, as the camp's: the post itself stays the pool's body, and the loop never is one
-    for (const { flame } of this.bowls) {
-      let over = this.flamesOver.get(flame);
-      const dark = night && flame.visible;
-      if (flame.lighting !== dark) flame.setLighting(dark);
-      if (!dark || !this.fireInView(flame.x, flame.y, T * 2)) {
-        over?.hide();
-        continue;
-      }
-      if (!over) this.flamesOver.set(flame, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
-      over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
-    }
+    for (const { flame } of this.bowls) this.standingFlame(flame, night);
+    if (this.torchHoops) for (const flame of this.torchHoops.flames) this.standingFlame(flame, night);
     // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
     // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
     const view = this.cameras.main.worldView;
@@ -7924,6 +7914,20 @@ export class WorldScene extends Phaser.Scene {
       if (!over) this.flamesOver.set(art, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(art, this.coversOf(art, art.getBounds()), POOL_ART);
     }
+  }
+
+  /** A small loop that burns in one place (a stone bowl's, the town hoop's): by night its copy stands over the pool. */
+  private standingFlame(flame: Phaser.GameObjects.Sprite, night: boolean): void {
+    let over = this.flamesOver.get(flame);
+    const dark = night && flame.visible;
+    if (flame.lighting !== dark) flame.setLighting(dark);
+    if (!dark || !this.fireInView(flame.x, flame.y, T * 2)) {
+      over?.hide();
+      return;
+    }
+    if (!over) this.flamesOver.set(flame, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+    // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
+    over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
   }
 
   /** A burning loop's copy over the night's pool, `share` clear, or none (`inView` false, or the loop is not up). */

@@ -16,10 +16,11 @@ const HANG_MS = 250;
 const HEAD = [20.5, 13] as const;
 const MIDDLE = [13.5, 22] as const;
 
-// Top left of each cell and the foot of its wall strip, in the valley's painted pixels.
-const PLACES = {
-  'core/torch-hoop-south': [994, 279, 318],
-  'core/torch-hoop-ruins': [1360, 279, 318],
+// Top left of each cell, and the lowest foot of the wall's strips behind it (painted/valley-v1.occluders.json), in the valley's painted pixels:
+// a strip with a lower foot than the hoop's is drawn over it, as the stair's post was over its flame.
+export const TORCH_HOOP_PLACES = {
+  'core/torch-hoop-south': [994, 279, 323],
+  'core/torch-hoop-ruins': [1360, 279, 320],
 } as const;
 
 type Sprite = Phaser.GameObjects.Sprite;
@@ -31,6 +32,8 @@ interface Hoop {
 
 export class TorchHoops {
   private readonly shown = new Map<string, Hoop>();
+  /** the flames that always burn, for the copies over the night's pool (world.ts) */
+  readonly flames: readonly Sprite[];
   private readonly stick: Phaser.GameObjects.Image;
   private readonly flame: Sprite;
   private flight?: { hoop: Hoop; start: number; x: number; y: number; ground: number; depth: number };
@@ -40,7 +43,7 @@ export class TorchHoops {
 
   constructor(scene: Phaser.Scene, [ox, oy]: readonly [number, number], noCast: Set<Phaser.GameObjects.GameObject>, addLamp: (l: Lamp) => void) {
     for (const { id } of TORCH_HOOPS) {
-      const [x, y, foot] = PLACES[id];
+      const [x, y, foot] = TORCH_HOOP_PLACES[id];
       const depth = stripDepth(oy, foot, ART) + 0.0001;
       const cell = scene.add.sprite(ox + x / ART, oy + y / ART, TORCH_HOOP_SHEET, 0)
         .setOrigin(0).setScale(1 / ART).setDepth(depth).setLighting(true).setVisible(false);
@@ -52,6 +55,7 @@ export class TorchHoops {
       const [lamp] = paintedLamps([[x + HEAD[0], y + HEAD[1], foot]], ox, oy);
       addLamp({ ...lamp!, kind: 'hoop' });
     }
+    this.flames = [...this.shown.values()].map((h) => h.flame);
     this.stick = torchImage(scene).setVisible(false);
     this.flame = kitSprite(scene, 0, 0, TORCH_FLAME_SHEET, 0).setOrigin(0.5, 1).setLighting(false).setVisible(false);
     noCast.add(this.stick);
