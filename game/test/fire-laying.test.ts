@@ -1,8 +1,10 @@
 import { type Action, type Bundle, type State, type Tile, campTile, groundKey, makeWalkable, migrateState, newState, NO_FIRE, serialize, step } from '@game/kernel';
 import { describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { facedPileOffer, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
+import { facedPileOffer, fireLogAim, firePlacementError, firePlacementWord, firstFireLog, layLog, pileLogToTake } from '../src/fire-laying';
 import { T } from '../src/config';
+import { campfireLogCut } from '../src/effects';
+import { logCentre } from '../src/fires';
 import { type DrawLaid, FireLogs } from '../src/scenes/piles';
 
 vi.mock('../src/kitart', () => ({
@@ -63,7 +65,7 @@ describe('placing a fire', () => {
     const account = { state, pos: beside, check: () => undefined };
     expect(facedPileOffer(w, account, field)).toBeUndefined();
     expect(firePlacementError(w, account, LOG, field)).toBeDefined();
-    state.player.bag[LOG] = 3;
+    account.state = { ...state, player: { ...state.player, bag: { ...state.player.bag, [LOG]: 3 } } };
     expect(facedPileOffer(w, account, field)?.action.t).toBe('lay');
     expect(firePlacementError(w, account, LOG, field)).toBeUndefined();
   });
@@ -88,6 +90,49 @@ describe('placing a fire', () => {
     expect(firePlacementWord(error!)).toBe(word);
     expect(step(w, state, layLog(session, LOG, tile), tick)).toEqual({ ok: false, error: NO_FIRE[key] });
     expect(serialize(state)).toBe(before);
+  });
+
+  test('a log that follows her feet inside one tile asks the kernel once, and a changed state asks again', () => {
+    const w = meadow();
+    const check = vi.fn((): string | undefined => undefined);
+    const state = started(beside, w, noon);
+    // more than the open campfire asks for, so a log is free to lie here
+    state.player.bag[LOG] = 5;
+    const session = { state, pos: beside, check };
+    for (let x = -8; x < 8; x++) expect(firePlacementError(w, session, LOG, field, { x, y: 0, turn: 1 })).toBeUndefined();
+    expect(check).toHaveBeenCalledOnce();
+    expect(check).toHaveBeenCalledWith(layLog(session, LOG, field));
+    session.state = { ...session.state, player: { ...session.state.player, bag: {} } };
+    check.mockReturnValue('You do not have any.');
+    expect(firePlacementError(w, session, LOG, field, { x: 0, y: 0, turn: 1 })).toBe('You do not have any.');
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  test('hands that come free and a fire that burns out ask again with the state as it was', () => {
+    const w = meadow();
+    const state = started(beside, w, noon);
+    state.player.bag[LOG] = 5;
+    state.player.busyUntil = noon + 100;
+    state.player.own = { at: [10, 6], until: noon + 200 } as NonNullable<State['player']['own']>;
+    const check = vi.fn((): string | undefined => undefined);
+    const session = { state, pos: beside, check, tick: noon };
+    const ask = (tick: number) => {
+      session.tick = tick;
+      firePlacementError(w, session, LOG, field, { x: 0, y: 0, turn: 1 });
+      return check.mock.calls.length;
+    };
+    expect([noon, noon + 50, noon + 100, noon + 150, noon + 200, noon + 250].map(ask)).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+
+  test('a log aimed beside the pile’s tile is asked closer, and one clear of the first is asked to touch it', () => {
+    const w = meadow();
+    const state = started(beside, w, noon);
+    state.player.bag[LOG] = 5;
+    state.player.pile = { at: field, logs: [LOG], lie: [{ x: -7, y: 0, turn: 1 }] };
+    const session = { state, pos: beside, check: () => undefined };
+    const word = (x: number, y: number) => firePlacementWord(firePlacementError(w, session, LOG, field, { x, y, turn: 1 })!);
+    expect(word(9, 0)).toBe('Closer to the log');
+    expect(word(7, -7)).toBe('Touch the log');
   });
 
   test('while the first fire is asked for, its two logs are offered in the ring and nowhere else', () => {
@@ -159,20 +204,36 @@ describe('placing a fire', () => {
     const logs = new FireLogs(draw, 1);
     logs.refresh(fromSave.player.pile);
     logs.refresh(structuredClone(fromSave.player.pile));
-    const spot = [(field[0] + 0.5) * T, (field[1] + 1) * T - 1] as const;
-    expect(draw.mock.calls).toEqual([[1, ...spot, 1, false]]);
+    const spot = logCentre(field, { x: 0, y: 0, turn: 7 }, T);
+    expect(draw.mock.calls).toEqual([[1, ...spot, 1, false, 7]]);
     const finished = step(w, fromSave, action, noon);
     if (!finished.ok) throw new Error(finished.error);
     logs.refresh(finished.state.player.pile);
-    expect(draw).toHaveBeenLastCalledWith(2, ...spot, 1, false);
+    expect(draw).toHaveBeenLastCalledWith(1, ...spot, 1.001, false, 1);
   });
 
-  test('the print shows the second log across the first', () => {
+  test('body and pointer poses are free within the tile, and turning keeps the centre', () => {
+    const state = started(beside, meadow(), noon);
+    const body = [7.5 * T, 6.25 * T] as const;
+    expect(fireLogAim(state, beside, field, body, [1, 0], 0)).toEqual({ tile: field, lie: { x: -3, y: -4, turn: 7 }, mouse: false });
+    const point = logCentre(field, { x: 2, y: 3, turn: 0 }, T);
+    expect(fireLogAim(state, beside, field, body, [1, 0], 1, point)).toEqual({ tile: field, lie: { x: 2, y: 3, turn: 1 }, mouse: true });
+  });
+
+  test('each turn changes the drawn log and the next turn returns to the original pose', () => {
+    const state = started(beside, meadow(), noon);
+    const body = [7.5 * T, 6.25 * T] as const;
+    const cuts = [0, 1, 2].map((turns) => campfireLogCut(fireLogAim(state, beside, field, body, [1, 0], turns).lie.turn));
+    expect(cuts[1]).not.toEqual(cuts[0]);
+    expect(cuts[2]).toEqual(cuts[0]);
+  });
+
+  test('open ground prints only the next log and the ring prints its cross', () => {
     const draw = vi.fn<DrawLaid>(() => undefined);
     const logs = new FireLogs(draw, 1);
     logs.showPrint(0, field, false);
     logs.showPrint(1, field, false, [12, 8]);
     expect(draw.mock.calls.map(([n]) => n)).toEqual([1, 2]);
-    expect(draw).toHaveBeenLastCalledWith(2, 12, 8, 0.99, true);
+    expect(draw).toHaveBeenLastCalledWith(2, 12, 8, 0.99, true, undefined);
   });
 });

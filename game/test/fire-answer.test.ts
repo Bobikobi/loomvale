@@ -10,7 +10,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire
 import { SMOKE_DRY_MS, SMOKE_MAX_PUFFS, SMOKE_PACE, SMOKE_RAIN_MS } from '../src/fire-smoke';
 import { FIRE_CATCH_MS, FIRE_OUT_MS, fireTint, newFireRise, setFireWood, stepFireRise } from '../src/fire-rise';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from '../src/effects';
-import { fireSpot, type FireStage } from '../src/fires';
+import { fireSpot, logCentre, type FireStage } from '../src/fires';
 import { newSparkPlace } from '../src/fire-sparks';
 import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { PaintedMount } from '../src/painted';
@@ -246,6 +246,8 @@ function paintedFire() {
   world.effects = {
     has: () => true, scale: 0.25,
     campfireSheet: (cold: boolean) => cold ? `${EFFECTS.campfire.texture}-cold` : EFFECTS.campfire.texture,
+    laidLogs: (_n: number, x: number, y: number, depth: number, fit: number, turn: number, burnt = false) =>
+      image(x, y, `log-${turn}${burnt ? '-burnt' : ''}`).setDepth(depth).setScale(0.25 * fit),
     make: vi.fn((_id: string, x: number, y: number) => {
       const sprite = image(x, y, EFFECTS.campfire.texture);
       list.push(sprite);
@@ -268,36 +270,57 @@ function paintedFire() {
 }
 
 describe('a map fire’s pictures', () => {
+  it('stands the flame, light and smoke over the crossing of offset logs', () => {
+    const { world, fire, session } = paintedFire();
+    RICH.motion = false;
+    session.tick = 100;
+    world.fires = new Map([[OWN_FIRE, fire]]);
+    const at = [1, 2] as const;
+    const lie = [{ x: 0, y: 1, turn: 7 }, { x: 0, y: 0, turn: 1 }];
+    Object.assign(session.state.player, { own: { at, lie, lit: 0, until: 1000, log: 1000 } });
+    world.refreshFires(session);
+    const [x, y] = logCentre(at, { x: 5 / 3, y: 0.5, turn: 1 }, T);
+    expect(fire.pv.x).toBeCloseTo(x);
+    expect(fire.pv.y).toBeCloseTo(y);
+    expect(fire.pv.depth).toBeGreaterThan(Math.max(...fire.handWood.images.map((log: { depth: number }) => log.depth)));
+    expect(fire.nightLight.x).toBeCloseTo(x);
+    expect(fire.nightLight.y).toBeCloseTo(y - 51 / 64);
+    expect(fire.air[0].x).toBeCloseTo(x);
+    expect(fire.air[0].ground).toBeCloseTo(y + 3 * 51 / 64);
+  });
+
   it.each([0, 1])('keeps the kindled logs at the same size and foot through burnout, darkness %s', (night) => {
     const { world, fire, session } = paintedFire();
     RICH.motion = false;
     world.night = night;
     session.tick = 100;
     world.fires = new Map([[OWN_FIRE, fire]]);
-    Object.assign(session.state.player, { own: { at: [1, 2], lit: 0, until: 1000, log: 1000 } });
+    const at = [1, 2] as const;
+    const lie = [{ x: -2, y: 1, turn: 7 }, { x: 4, y: 2, turn: 1 }];
+    Object.assign(session.state.player, { own: { at, lie, lit: 0, until: 1000, log: 1000 } });
     world.refreshFires(session);
-    const logs = fire.logs;
-    expect(logs.visible).toBe(true);
-    const outline = [logs.x, logs.y, logs.scaleX, logs.scaleY];
+    const logs = fire.handWood.images as ReturnType<typeof image>[];
+    const outline = () => logs.map(({ x, y, scaleX, scaleY, texture, visible }) => [x, y, scaleX, scaleY, texture.key, visible]);
+    const lit = outline();
+    expect(lit.map((log) => log.slice(0, 2))).toEqual(lie.map((pose) => logCentre(at, pose, T)));
+    expect(fire.pv.x).toBe(fireSpot(at, T, lie).x);
 
     session.tick = 900;
     world.refreshFires(session);
     expect(fire.stage).toBe('embers');
-    expect(logs.visible).toBe(true);
-    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
+    expect(outline()).toEqual(lit);
 
     session.tick = 1000;
     world.refreshFires(session);
     expect(fire.stage).toBe('out');
-    expect(fire.logs).toBe(logs);
-    expect(logs.visible).toBe(true);
-    expect([logs.x, logs.y, logs.scaleX, logs.scaleY]).toEqual(outline);
-    expect(logs.texture.key).toBe(`${EFFECTS.campfire.texture}-cold`);
+    const burnt = fire.handWood.images as ReturnType<typeof image>[];
+    expect(burnt.map(({ x, y, scaleX, scaleY }) => [x, y, scaleX, scaleY])).toEqual(lit.map((log) => log.slice(0, 4)));
+    expect(burnt.map((log) => log.texture.key)).toEqual(['log-7-burnt', 'log-1-burnt']);
     expect(fire.spr.visible).toBe(false);
 
     Object.assign(session.state.player, { own: null });
     world.refreshFires(session);
-    expect(logs.visible).toBe(false);
+    expect(burnt.every((log) => !log.visible)).toBe(true);
   });
 
   it.each([
