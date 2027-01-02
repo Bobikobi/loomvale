@@ -8,7 +8,7 @@
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
  *
  * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
- * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with the scene's own sky and no cloud (a clear sky, `&sky=clear&cloud=0`, or the rain scene's `&sky=rain&cloud=0`, `setMinute`), so two builds are measured in
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with the scene's own sky and no cloud (a clear sky, `&sky=clear&cloud=0`, or the rain scene's `&sky=rain&cloud=0`, `setMinute`; `town-noon-sky` alone names neither and takes the first day's own sky), so two builds are measured in
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
@@ -40,7 +40,7 @@ import { B6_CLOCKS, B6_READ, type GpuTimer } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { recordEntry } from './feel-entry';
 import { type Line, parseLine } from './slow-line';
-import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
+import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, setHourJs, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 export interface RouteEvent {
@@ -57,7 +57,7 @@ export const LOAD_WAIT_MS = 10 * 60_000;
 export const LEG_MS = SCENES['town-noon'].leg_ms;
 /** The warm-up before the leg, ms: untimed, the page runs its first seconds of the place. */
 export const WARMUP_MS = 8_000;
-/** The seed, the hour and the sky every run is held at: two builds are measured in the same light. */
+/** The seed, the hour and the sky a run is held at (every scene but `town-noon-sky`, which has the day's own): two builds are measured in the same light. */
 export const SEED_QUERY = SKY_QUERY;
 export const MINUTE = SCENES['town-noon'].minute;
 /** The most of the leg's samples that may stand on blocked ground in the chosen turning of the route. */
@@ -562,7 +562,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       }
       if (there !== 'ok') throw new FeelRunError(`setup: the walk to the ${scene.name} place (tile ${tile.join(',')}) ended ${there}`);
     }
-    await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+    await page.eval(setHourJs(scene));
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await settleScene(page, scene);
     await closeBoxes(page);

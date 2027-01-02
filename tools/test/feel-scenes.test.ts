@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
 import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, parseArgs as parseFeelArgs, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, FIRE_STAND, logName, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, FIRE_STAND, logName, parseScenes, placeTile, sceneOf, setHourJs, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
 
@@ -38,7 +38,7 @@ describe('the scene table', () => {
   });
 
   test('one scene is a player\'s day: town-noon\'s ground, route and hour with neither the sky nor the clouds held, and it refuses a page that holds them', () => {
-    const { name: _n, about: _a, query, expects, ...sky } = SCENES['town-noon-sky'];
+    const { name: _n, about: _a, query, expects, first_day, ...sky } = SCENES['town-noon-sky'];
     const { name: _n2, about: _a2, query: held, expects: none, ...noon } = SCENES['town-noon'];
     expect(sky).toEqual(noon);
     expect(none).toEqual([]);
@@ -46,7 +46,12 @@ describe('the scene table', () => {
     // day-air.ts holds the sky when the address names the sky, the clouds or the gloom: this one names none of them
     expect(query).toBe('');
     expect(query).not.toMatch(/sky=|cloud=|gloom=/);
-    expect(expects.map((e) => e.js)).toEqual(['window.__painted.movingSky === true']);
+    expect(expects.map((e) => e.js)).toEqual(['window.__painted.movingSky === true', "!window.__painted.hold.has('cloud') && !window.__painted.hold.has('wind')"]);
+    // its clouds and wind are the day's, so its hour is set on the first day whatever the setup took; a held scene's sky is the same on every day
+    expect(first_day).toBe(true);
+    expect(setHourJs(SCENES['town-noon-sky'])).toBe('(window.__painted.setMinuteFirstDay(780), 1)');
+    expect(setHourJs(SCENES['town-noon'])).toBe('(window.__painted.setMinute(780), 1)');
+    expect(SCENE_NAMES.filter((n) => (SCENES[n] as Scene).first_day)).toEqual(['town-noon-sky']);
     expect(expects[0]!.what).toMatch(/own sky/);
     expect(logName(SCENES['town-noon-sky'])).toBe('town-noon-sky');
   });

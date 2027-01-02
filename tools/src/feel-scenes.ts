@@ -27,12 +27,15 @@ export const SCENE_NAMES = ['town-noon', 'town-noon-sky', 'town-night', 'town-du
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
-/** The seed's sky and cloud every scene is held at: two builds are measured in the same weather. */
+/** The seed's sky and cloud every scene but `town-noon-sky` is held at: two builds are measured in the same weather. */
 export const SKY_QUERY = '&sky=clear&cloud=0';
 /** The rain day's sky, its clouds off (the rain scene's: the grey light, the streaks and the marks, nothing drifting). */
 export const RAIN_QUERY = '&sky=rain&cloud=0';
 /** The same clear sky with the middling day's clouds drifting over it (bucket 2 of sky.ts `CLOUD_BUCKETS`): what `--clouds` asks for, since under clouds the cast shadows' planes are cut again as they drift. */
 export const CLOUDY_QUERY = '&sky=clear&cloud=2';
+
+/** In the page: the scene's hour set, on the first day for a scene that asks it (`first_day`). */
+export const setHourJs = (scene: Pick<Scene, 'minute' | 'first_day'>): string => `(window.__painted.${scene.first_day ? 'setMinuteFirstDay' : 'setMinute'}(${scene.minute}), 1)`;
 
 /**
  * Neither the sky nor the clouds named: the day's own sky, which moves as it does for a player (day-air.ts holds it only when the address names one). A page that holds its sky
@@ -76,6 +79,11 @@ export interface Scene {
   fire?: boolean;
   /** Whether this scene starts with a lit torch. */
   torch: boolean;
+  /**
+   * The hour is set on the valley's first day, whatever the clock read before. A scene under the day's own sky needs it: its clouds and wind are the day's, and `setMinute` lands
+   * on the first day or the second by how long the setup took. A held scene leaves it out (its sky is the address's, the same on every day).
+   */
+  first_day?: true;
   /** what must hold in the page before the leg, each named for the refusal */
   expects: readonly Expect[];
   /** a measuring scene that stands a crowd on the place before the leg (tools/src/future-load.ts), run by `settleScene` before the expects are read: never part of the live game */
@@ -114,7 +122,11 @@ export function startsAround(radius = 4): [number, number][] {
 /** The hour is night: the world's own darkness over 0.15, the level the night's flames and pool wake at. */
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
 /** The day's own sky moves: the page holds neither the sky nor the clouds (the field is private in painted.ts and read at run time, like the rain's). */
-const OWN_SKY: Expect[] = [{ what: 'the day\'s own sky (the page holds its sky or its clouds: this would be town-noon under another name)', js: `window.__painted.movingSky === true` }];
+const OWN_SKY: Expect[] = [
+  { what: 'the day\'s own sky (the page holds its sky or its clouds: this would be town-noon under another name)', js: `window.__painted.movingSky === true` },
+  // a recorder that holds the moving layers (counter:gate holds the wind and the clouds) makes no cloud shade at all: its counts would carry this scene's name and no drifting cloud
+  { what: 'the clouds and the wind free to move (this recorder holds them: the scene is for the timed runs, not for a frozen count)', js: `!window.__painted.hold.has('cloud') && !window.__painted.hold.has('wind')` },
+];
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours. */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
 /** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
@@ -166,6 +178,7 @@ export const SCENES: Record<SceneName, Scene> = {
     about: 'the town square at noon under the day\'s own sky: town-noon\'s ground, route and hour with the clouds drifting, the page a player has by day',
     minute: 780,
     query: OWN_SKY_QUERY,
+    first_day: true,
     place: { kind: 'square' },
     route: 'band',
     leg_ms: 20_000,

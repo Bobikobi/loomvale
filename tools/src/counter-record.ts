@@ -26,7 +26,7 @@ import { ART_PX } from '../../game/e2e/walk';
 import type { FeelLog } from './clip-gate-feel';
 import { buildLog, FeelRunError, RECORDER, type Capture } from './feel-record';
 import { futureLoadSetup } from './future-load';
-import { placeTile, sceneOf, SceneFault, type Scene } from './feel-scenes';
+import { placeTile, sceneOf, SceneFault, setHourJs, type Scene } from './feel-scenes';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from './stepped-clock';
 
 /** The fewest frames a fixed-frame recording may ask for: a p90 of fewer is a guess. */
@@ -231,7 +231,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       await page.eval(placeScript(at));
       lap('place', await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`));
       lap('land', await landIn(page, at, scene.name));
-      await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+      await page.eval(setHourJs(scene));
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.torch) await page.eval(torchFixture(true));
       if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
