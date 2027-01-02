@@ -291,8 +291,6 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(leansFrom.get(key(x, y)) ?? [])].some((t) => same(t, at)),
     den: (x, y) => dens.get(key(x, y)),
     open: (walk, x, y, from) => {
-      // TRIAL FAULT: on the west bank her body is held by the map's shut tiles, not by what is drawn on them
-      if (x >= 4 && x < 11 && y >= 6 && y < 13) return walk(x, y, from);
       const into = opened(x, y) ? undefined : doors.get(key(x, y));
       const deck = over.get(key(x, y));
       if (into) return into.has(key(from[0], from[1])) && (!open2.has(key(x, y)) || walk(x, y, [x, y])) && (!deck || walk(deck[0], deck[1], deck));
