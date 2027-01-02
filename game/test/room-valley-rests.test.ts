@@ -23,7 +23,7 @@ function valley(pool: { darkOwed: boolean; update: ReturnType<typeof vi.fn>; pre
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   const w = Object.create(WorldScene.prototype) as Valley;
   Object.assign(w, {
-    b: bundle, falling: false, torchLit: false, player: { x: 200, y: 150 }, body: { x: 200 * 4, y: 150 * 4 }, digs: new Map(), halos: { open: () => 0 }, stormLamps: 0, stormAhead: false, lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [],
+    b: bundle, falling: false, player: { x: 200, y: 150 }, body: { x: 200 * 4, y: 150 * 4 }, digs: new Map(), halos: { open: () => 0 }, stormLamps: 0, stormAhead: false, lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [],
     cameras: { main: { worldView: view, zoom: 4, visible } }, time: { now: 0 }, poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), pool, prepareIn: 0, wakeOwed: 0,
     twinLifts: new Map([[{}, 1.2]]),
   });

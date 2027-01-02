@@ -405,8 +405,6 @@ interface WorldShape extends Phaser.Scene {
   readonly room: unknown;
   /** whether a room hides the valley, so its shadows and night pool stand still (world.ts) */
   readonly valleyRests?: boolean;
-  /** whether a room hides the valley, so its shadows and night pool stand still (world.ts) */
-  readonly valleyRests?: boolean;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castless?: readonly import('./cast').CastBox[] };
