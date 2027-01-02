@@ -2,7 +2,8 @@ import type { GroundKinds } from './painted-kinds';
 import type { ContactPoint } from '../../tools/src/seat/footprint';
 import { plantsOf, type PaintedPlant } from './painted-grass-edge';
 import { leanRow } from './painted-wind';
-import { footprintOfSeat, makeSeat, meetsSeat, seatMaterial, seatOverlap, SEAT_REACH, shadeSeats, stampSeat, tintSeat, tintSeatPixel, type Seat, type SeatBox, type SeatGround, type SeatMaterial, type SeatPose } from './painted-seat';
+import { footprintOfSeat, makeSeat, meetsSeat, seatMaterial, seatOverlap, SEAT_REACH, shadeSeats, stampSeat, tintSeat, tintSeatPixel, type Seat, type SeatBox, type SeatGround, type SeatPose } from './painted-seat';
+import { MATERIALS, SeatSlot, writeSlot, type BareSeats } from './painted-seat-sheet';
 
 export interface SeatUnit extends SeatBox {
   key: string;
@@ -38,6 +39,8 @@ export interface SeatLand {
   sources: readonly SeatSource[];
   /** Exact footprint rectangles of the seats in the published plates. */
   built?: Readonly<Record<string, SeatBox>>;
+  /** The bare ground under each of them that can change. */
+  bare?: BareSeats;
 }
 
 export interface SeatWindFrame {
@@ -221,8 +224,6 @@ export function seatGround(land: Pick<SeatLand, 'kinds'>, reads: readonly UnitRe
   };
 }
 
-const MATERIALS: readonly SeatMaterial[] = ['grass', 'earth', 'sand', 'paving', 'water'];
-
 const leafGreen = (r: number, g: number, b: number): boolean => g >= r + 8 && g >= b + 12;
 
 /** How far along the foot a painted plant reaches from its nearest leaf: its petals are no green. */
@@ -261,6 +262,7 @@ export class SeatBake {
   private readonly reads = new Map<string, Promise<UnitRead>>();
   private readonly atlases = new Map<string, Promise<ImageData>>();
   private readonly heather: (x: number, y: number) => boolean;
+  private sheet?: Promise<ImageData | undefined>;
 
   constructor(readonly land: SeatLand, private readonly pictures: SeatPictures = browserPictures) {
     for (const source of land.sources) {
@@ -273,6 +275,69 @@ export class SeatBake {
   idle(): void {
     this.reads.clear();
     this.atlases.clear();
+  }
+
+  /** The sheet of bare ground, asked for once and kept: without it a repair reads the whole grounds. */
+  openSheet(): Promise<ImageData | undefined> {
+    const { bare, built, heather } = this.land;
+    return this.sheet ??= bare && built && !heather.length
+      ? this.pictures.read(bare.file).catch((error: unknown) => {
+        console.warn(`painted: the sheet of bare ground did not load (${String(error)})`);
+        return undefined;
+      })
+      : Promise.resolve(undefined);
+  }
+
+  private async slot(id: string): Promise<SeatSlot | undefined> {
+    const at = this.land.bare?.at[id];
+    const sheet = at && await this.openSheet();
+    return sheet && new SeatSlot(sheet, at);
+  }
+
+  /** The build's side of the sheet. */
+  async writeSlot(source: SeatSource, box: SeatBox, sheet: ImageData, sx: number, sy: number): Promise<void> {
+    const reads = await Promise.all(this.land.units.filter((u) => meetsSeat(box, u, 3)).map((u) => this.read(u)));
+    const shades = [new Uint8Array(box.w * box.h), new Uint8Array(box.w * box.h)] as const;
+    for (const other of this.sources.values()) {
+      const own = other.id === source.id;
+      if (!own && (other.off || !meetsSeat(box, other, SEAT_REACH))) continue;
+      const seat = await this.seat(other);
+      if (seat) stampSeat(box, shades[Number(own)]!, seat);
+    }
+    writeSlot(sheet, sx, sy, box, seatGround(this.land, reads, this.heather), ...shades);
+  }
+
+  /** The seated ground of a rectangle from the sheet alone: for one changed seat whose slot holds it, with no other changed seat over it. */
+  private async fromSlot(id: string, rect: SeatBox): Promise<ImageData | undefined> {
+    const slot = await this.slot(id);
+    if (!slot?.covers(rect)) return undefined;
+    const source = this.sources.get(id);
+    const stands = !!source && !source.off;
+    const asBuilt = stands && this.isBaseline(source);
+    const shade = slot.shade(rect, asBuilt);
+    const seat = stands && !asBuilt && await this.seat(source);
+    if (seat) stampSeat(rect, shade, seat);
+    const image = slot.bare(rect);
+    shadeSeats(image.data, shade);
+    return image;
+  }
+
+  /** The same for a seat that changes while its ground is laid. */
+  async patch(id: string, rect: SeatBox): Promise<ImageData | undefined> {
+    if (!this.land.bare?.at[id]) return undefined;
+    for (const other of this.changed) {
+      if (other === id) continue;
+      const before = this.land.built?.[other];
+      const after = this.sources.get(other);
+      if (before && meetsSeat(rect, before) || after && !after.off && meetsSeat(rect, after, SEAT_REACH)) return undefined;
+    }
+    return this.fromSlot(id, rect);
+  }
+
+  /** The drawing the build laid, whether or not it stood there. */
+  private isBaseline(source: SeatSource): boolean {
+    const base = this.baseline.get(source.id);
+    return !!base && sameSource(base, source);
   }
 
   isBuilt(source: SeatSource): boolean {
@@ -306,7 +371,7 @@ export class SeatBake {
   /** Restore each changed footprint before applying all seats that overlap it. */
   async repair(unit: SeatUnit, image: ImageData): Promise<number> {
     if (!this.land.built || !this.changed.size) return 0;
-    const repairs: SeatBox[] = [];
+    const repairs: { rect: SeatBox; ids: Set<string> }[] = [];
     for (const id of this.changed) {
       const before = this.land.built[id];
       const source = this.sources.get(id);
@@ -315,8 +380,9 @@ export class SeatBake {
         const rect = box && seatOverlap(unit, box);
         if (!rect) continue;
         let { x, y, w, h } = rect;
+        const ids = new Set([id]);
         for (let i = 0; i < repairs.length;) {
-          const other = repairs[i]!;
+          const { rect: other, ids: others } = repairs[i]!;
           if (!meetsSeat({ x, y, w, h }, other)) {
             i++;
             continue;
@@ -327,19 +393,23 @@ export class SeatBake {
           y = Math.min(y, other.y);
           w = right - x;
           h = bottom - y;
+          for (const other of others) ids.add(other);
           repairs.splice(i, 1);
           i = 0;
         }
-        repairs.push({ x, y, w, h });
+        repairs.push({ rect: { x, y, w, h }, ids });
       }
     }
-    for (const rect of repairs) {
-      const bare = await this.bare(unit, rect);
-      await this.shade(rect, bare);
+    for (const { rect, ids } of repairs) {
+      let seated = ids.size === 1 ? await this.fromSlot([...ids][0]!, rect) : undefined;
+      if (!seated) {
+        seated = await this.bare(unit, rect);
+        await this.shade(rect, seated);
+      }
       for (let row = 0; row < rect.h; row++) {
         const start = row * rect.w * 4;
         const target = ((rect.y - unit.y + row) * image.width + rect.x - unit.x) * 4;
-        image.data.set(bare.data.subarray(start, start + rect.w * 4), target);
+        image.data.set(seated.data.subarray(start, start + rect.w * 4), target);
       }
     }
     return repairs.length;
@@ -425,8 +495,10 @@ export class SeatBake {
       x: source.x + feet[0]![0], y: source.y + top,
       w: feet.at(-1)![0] - feet[0]![0] + 1, h: Math.max(...rows) - top + 1,
     };
-    const reads = await Promise.all(this.land.units.filter((u) => meetsSeat(footBox, u, SEAT_REACH + 3)).map((u) => this.read(u)));
-    const ground = seatGround(this.land, reads, this.heather);
+    const slot = await this.slot(source.id);
+    const reached = { x: footBox.x - SEAT_REACH, y: footBox.y - SEAT_REACH, w: footBox.w + 2 * SEAT_REACH, h: footBox.h + 2 * SEAT_REACH };
+    const ground = slot?.covers(reached) ? slot.ground
+      : seatGround(this.land, await Promise.all(this.land.units.filter((u) => meetsSeat(footBox, u, SEAT_REACH + 3)).map((u) => this.read(u))), this.heather);
     // Ground-only loose objects already keep their picture. Keep their existing joint and soil profile.
     if (source.movable && source.art.startsWith('sprite:') && !source.kitTint && source.rest !== 'rooted') {
       return makeSeat(source, feet, ground);
@@ -530,7 +602,9 @@ export class SeatBake {
   }
 
   async bounds(source: SeatSource | undefined): Promise<SeatBox | undefined> {
-    return source && this.seat(source);
+    if (!source) return undefined;
+    const known = this.isBaseline(source) && (this.land.built?.[source.id] ?? (await this.slot(source.id))?.box);
+    return known || this.seat(source);
   }
 
   kept(unit: SeatUnit, id: string): ImageData | undefined {

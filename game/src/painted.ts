@@ -88,7 +88,7 @@ import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-e
 import { GrassSilence } from './grass-silence';
 import { awaitGrassGround, discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
 import { sameSource, type SeatLand, type SeatReply, type SeatRequest, type SeatSource, type SeatUnit, type SeatWindFrame } from './painted-seat-bake';
-import { pieceSeat, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
+import { movingPieces, pieceSeat, woodsSeats, type BuiltSeats, type BuiltKitSeat } from './painted-seat-land';
 import { kitSeatGeometry, kitSeatSource, type KitSeatPose } from './painted-kit-seats';
 import { meetsSeat, seatEligible, unseatedKey, type SeatPose } from './painted-seat';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
@@ -1517,17 +1517,14 @@ export class PaintedMount {
     }
     const woods = this.woodsLoad?.data;
     const sources: SeatSource[] = [...this.seatsOfPiece.values()];
-    const movable = new Set([
-      ...this.rests?.hearth?.pieces ?? [],
-      ...(this.blocksWhole?.lines ?? []).flatMap((line) => line.until ? line.pieces ?? [] : []),
-      ...[...this.paintedTrees.values()].flatMap((tree) => tree.parts.map((p) => pieceOf(this.pictureIds, p.i))),
-    ]);
+    const movable = movingPieces(this.pictureIds, this.rests, this.blocksWhole, this.paintedTrees.values());
     for (const source of sources) source.movable = movable.has(source.id);
     if (woods) sources.push(...woodsSeats(woods));
     for (const source of sources) source.art = this.seatUrl(source.art);
     sources.push(...Object.values(this.builtSeats?.kit ?? {}).map((seat) => this.builtKitSource(seat)));
     const units = this.groundUnits();
-    this.seatLand = { units, kinds: this.ground, sources, heather: this.plantList.filter((p) => p.class_ === 'heather'), built: this.builtSeats?.bounds };
+    this.seatLand = { units, kinds: this.ground, sources, heather: this.plantList.filter((p) => p.class_ === 'heather'), built: this.builtSeats?.bounds,
+      bare: this.builtSeats?.bare && { ...this.builtSeats.bare, file: this.seatUrl(this.builtSeats.bare.file) } };
     try {
       this.grassWorker().postMessage({ seatLand: this.seatLand } satisfies SeatRequest);
       for (const [piece, source] of this.seatsOfPiece) {

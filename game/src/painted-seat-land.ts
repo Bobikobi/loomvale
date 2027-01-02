@@ -1,6 +1,9 @@
 /** The valley's source placements, shared by the player and the build. */
 import type { PaintedObject, PaintedTiles } from './painted';
 import type { SeatSource } from './painted-seat-bake';
+import type { BareSeats } from './painted-seat-sheet';
+import type { BlocksFile } from './painted-blocks';
+import type { PaintedTree } from './painted-fall';
 import type { WoodsData } from './painted-woods';
 import { pieceOf, type Pieces } from './painted-pieces';
 import { heightOf, type Heights } from './painted-heights';
@@ -26,6 +29,17 @@ export interface BuiltSeats {
   bounds: Readonly<Record<string, SeatBox>>;
   kit?: Record<string, BuiltKitSeat>;
   kitSheet?: string;
+  /** The bare ground of every seat that can change (painted-seat-sheet.ts). */
+  bare?: BareSeats;
+}
+
+/** The painted pieces that come or go while the land stands: the hearth's, what is broken out of a way, a tree that is felled. */
+export function movingPieces(ids: Pieces | undefined, rests: Rests | undefined, blocks: BlocksFile | undefined, trees: Iterable<PaintedTree>): Set<string> {
+  return new Set([
+    ...rests?.hearth?.pieces ?? [],
+    ...(blocks?.lines ?? []).flatMap((line) => line.until ? line.pieces ?? [] : []),
+    ...[...trees].flatMap((tree) => tree.parts.flatMap((p) => pieceOf(ids, p.i) ?? [])),
+  ]);
 }
 
 export function pieceSeat(o: PaintedObject, index: number, tiles: PaintedTiles, ids: Pieces | undefined,

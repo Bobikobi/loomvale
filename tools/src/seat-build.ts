@@ -9,9 +9,12 @@ import { barkSetOf } from '../../game/src/painted-bark-placement';
 import { valleyKitSeats, type KitSeatPlacement } from '../../game/src/painted-kit-seats';
 import { packShelves } from './kit/atlas';
 import type { PaintedScene } from '../../game/src/painted';
-import { SeatBake, type SeatPictures, type SeatUnit } from '../../game/src/painted-seat-bake';
-import { pieceSeat, woodsSeats, type BuiltSeats } from '../../game/src/painted-seat-land';
+import { SeatBake, type SeatPictures, type SeatSource, type SeatUnit } from '../../game/src/painted-seat-bake';
+import { movingPieces, pieceSeat, woodsSeats, type BuiltSeats } from '../../game/src/painted-seat-land';
 import { plateSwaps, type CutsData } from '../../game/src/painted-cuts-core';
+import { slotHeight, type BareSeats } from '../../game/src/painted-seat-sheet';
+import type { SeatBox } from '../../game/src/painted-seat';
+import type { BlocksFile } from '../../game/src/painted-blocks';
 import { parseGround } from '../../game/src/painted-kinds';
 import { parseHeights } from '../../game/src/painted-heights';
 import { parsePieces } from '../../game/src/painted-pieces';
@@ -46,17 +49,18 @@ export async function readValleySeatInputs(land: string) {
   const scene = await json<PaintedScene>('scene.json');
   const tiles = scene.tiles;
   if (!tiles) throw new Error('The valley has no streamed ground for seats');
-  const [ids, rests, heights, kinds, woods, cuts] = await Promise.all([
+  const [ids, rests, heights, kinds, woods, cuts, blocks] = await Promise.all([
     json('pieces.json').then((raw) => parsePieces(raw, scene.id)),
     json('rests.json').then((raw) => parseRests(raw, scene.id)),
     json('heights.json').then((raw) => parseHeights(raw, scene.id)),
     json('ground.json').then((raw) => parseGround(raw, scene.id)),
     json<WoodsData>('woods.json'),
     json<CutsData>('cuts.json'),
+    json<BlocksFile>('blocks.json'),
   ]);
   const raw = JSON.parse(await readFile(new URL('../../game/src/generated/bundle.json', import.meta.url), 'utf8')) as Bundle;
   const trees = joinTrees(parseTrees(await json('trees.json'), scene.id), ids, scene.objects);
-  return { json, raw, scene, tiles, ids, rests, heights, kinds, woods, cuts, trees };
+  return { json, raw, scene, tiles, ids, rests, heights, kinds, woods, cuts, blocks, trees };
 }
 
 export async function readKitSeatArt(land: string, sceneId: string, placements: readonly KitSeatPlacement[]) {
@@ -83,10 +87,11 @@ export async function readKitSeatArt(land: string, sceneId: string, placements: 
   return kitArt;
 }
 
-export function valleySeatGround({ scene, tiles, ids, rests, heights, woods }: Awaited<ReturnType<typeof readValleySeatInputs>>,
+export function valleySeatGround({ scene, tiles, ids, rests, heights, woods, blocks, trees }: Awaited<ReturnType<typeof readValleySeatInputs>>,
   land: string, grass: string) {
   grass = resolve(grass);
   const pieces = scene.objects.map((object, i) => pieceSeat(object, i, tiles, ids, rests, heights));
+  const moving = movingPieces(ids, rests, blocks, trees.values());
   const byObject = new Map(scene.objects.map((object, i) => [object.i, pieces[i]]));
   const grove = woodsSeats(woods);
   const sources = [...pieces.flatMap((piece) => piece ? [piece] : []), ...grove];
@@ -112,7 +117,7 @@ export function valleySeatGround({ scene, tiles, ids, rests, heights, woods }: A
       return base;
     },
   };
-  return { sources, grove, byObject, units, pictures };
+  return { sources, grove, byObject, units, pictures, moving };
 }
 
 export async function valleySeatPictures(land: string, grass: string, save: (file: string, picture: ImageData) => Promise<void>): Promise<BuiltSeats> {
@@ -120,10 +125,12 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   const { json, raw, scene, tiles, rests, kinds, cuts, trees } = inputs;
   const kitPlacements = valleyKitSeats(raw, scene, cuts, rests, trees);
   const kitArt = await readKitSeatArt(land, scene.id, kitPlacements);
-  const { sources: plateSources, grove, byObject, units, pictures: bare } = valleySeatGround(inputs, land, grass);
+  const looks = kitPlacements.flatMap(({ source, looks }) => (looks ?? []).map((look, i) => ({ ...look, source: { ...look.source, id: `${source.id}?${i}` } })));
+  const lookArt = await readKitSeatArt(land, scene.id, looks);
+  const { sources: plateSources, grove, byObject, units, pictures: bare, moving } = valleySeatGround(inputs, land, grass);
   const sources = [...plateSources, ...kitPlacements.map(({ source }) => source)];
   const read = bare.read;
-  const pictures: SeatPictures = { ...bare, async read(file) { return kitArt.get(file) ?? read(file); } };
+  const pictures: SeatPictures = { ...bare, async read(file) { return kitArt.get(file) ?? lookArt.get(file) ?? read(file); } };
   const bake = new SeatBake({ units, kinds, sources, heather: [] }, pictures);
   const files: Record<string, string> = {};
   const bounds: BuiltSeats['bounds'] = Object.fromEntries((await Promise.all(sources.filter((source) => !source.off).map(async (source) => {
@@ -135,6 +142,17 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
     await save(out, picture);
     files[file] = out;
   };
+  const slots: { source: SeatSource; box: SeatBox }[] = [];
+  const changing = [
+    ...plateSources.filter(({ id }) => moving.has(id.replace(/^woods:/, ''))).map((source) => ({ source, drawn: [source] })),
+    ...kitPlacements.flatMap(({ source, looks: own }) => own ? [{ source, drawn: [source, ...looks.flatMap((look) => look.source.id.startsWith(`${source.id}?`) ? [look.source] : [])] }] : []),
+  ];
+  for (const { source, drawn } of changing) {
+    const boxes = (await Promise.all(drawn.map((look) => bake.bounds(look)))).flatMap((box) => box ?? []);
+    if (!boxes.length) continue;
+    const x = Math.min(...boxes.map((box) => box.x)), y = Math.min(...boxes.map((box) => box.y));
+    slots.push({ source, box: { x, y, w: Math.max(...boxes.map((box) => box.x + box.w)) - x, h: Math.max(...boxes.map((box) => box.y + box.h)) - y } });
+  }
   const swaps = plateSwaps(cuts, scene.objects);
   const windSheets: Promise<void>[] = [];
   const cutSheet = await read('cuts.png');
@@ -174,6 +192,18 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   }
   await bake.tint('woods.png', woodland);
   await publish('woods.png', woodland);
+  const room = packShelves(slots.map(({ source, box }) => ({ id: source.id, w: box.w, h: slotHeight(box) })), 1024);
+  if (room.left.length || room.sheets.length !== 1) throw new Error('The ground under the seats that change exceeds its sheet');
+  const ground = image(room.sheets[0]!.w, room.sheets[0]!.h);
+  for (let i = 3; i < ground.data.length; i += 4) ground.data[i] = 255;
+  const at: Record<string, BareSeats['at'][string]> = {};
+  for (const { source, box } of slots) {
+    const { x, y } = room.rects.get(source.id)!;
+    await bake.writeSlot(source, box, ground, x, y);
+    at[source.id] = [box.x, box.y, box.w, box.h, x, y];
+  }
+  const bareSheet: BareSeats = { file: 'seats/bare.webp', at };
+  await save(bareSheet.file, ground);
   const kit: NonNullable<BuiltSeats['kit']> = {};
   const kitSheet = 'seats/kit.png';
   const colours = new Map(kitArt);
@@ -204,16 +234,16 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
     };
   }
   await Promise.all([save(kitSheet, sheet), ...windSheets]);
-  return { files, bounds, kit, kitSheet };
+  return { files, bounds, kit, kitSheet, bare: bareSheet };
 }
 
-/** A wind sheet at the full effort is a third of the size with the same pixels, for 10 to 18 s of packing; the other pictures gain little by it. */
-const isWindSheet = (file: string): boolean => /(^|\/)w-[^/]*-c\.webp$/.test(file);
+/** The small sheet of bare ground is soon packed. A wind sheet at the full effort is a third of the size with the same pixels, for 10 to 18 s of packing; the other pictures gain little by it. */
+const packedHard = (file: string): boolean => /(^|\/)(w-[^/]*-c|bare)\.webp$/.test(file);
 
 export async function writeSeatPixels(file: string, picture: ImageData): Promise<void> {
   const encode = sharp(picture.data, { raw: { width: picture.width, height: picture.height, channels: 4 } });
   await mkdir(dirname(file), { recursive: true });
-  if (file.endsWith('.webp')) await encode.webp({ lossless: true, exact: true, ...(isWindSheet(file) && { effort: 6, quality: 100 }) }).toFile(file);
+  if (file.endsWith('.webp')) await encode.webp({ lossless: true, exact: true, ...(packedHard(file) && { effort: 6, quality: 100 }) }).toFile(file);
   else await encode.png().toFile(file);
   const decoded = await readSeatPixels(file);
   if (!Buffer.from(decoded.data).equals(Buffer.from(picture.data))) throw new Error(`Lossless seat encoding failed for ${file}`);
@@ -240,12 +270,18 @@ export async function buildValleySeats(publicDir: string): Promise<void> {
     const before = await Promise.all(Object.keys(index.files).map((file) => stat(join(land, file))));
     const patches = await Promise.all(Object.keys(index.files).filter((file) => /^tiles\/ground-/.test(file))
       .map((file) => stat(join(grass, file.slice('tiles/'.length)))));
-    const files = [...Object.values(index.files), ...(index.kitSheet ? [index.kitSheet] : [])];
+    const files = [...Object.values(index.files), ...(index.kitSheet ? [index.kitSheet] : []), ...(index.bare ? [index.bare.file] : [])];
     const after = await Promise.all(files.map((file) => stat(join(staging, file.slice('seats/'.length)))));
     const bytes = (list: typeof before) => list.reduce((sum, file) => sum + file.size, 0);
     await rm(join(land, 'seats'), { recursive: true, force: true });
     await rename(staging, join(land, 'seats'));
     console.log(`Seats: ${after.length} pictures, ${bytes(before) + bytes(patches)} → ${bytes(after) + bytes(patches) + Buffer.byteLength(manifest)} served bytes, ${((performance.now() - start) / 1000).toFixed(2)} s`);
+    if (index.bare) {
+      const file = join(land, index.bare.file);
+      const { width, height } = await sharp(file).metadata();
+      const slots = Object.values(index.bare.at);
+      console.log(`Seats: bare ground under ${slots.length} that can change, ${slots.reduce((sum, [, , w, h]) => sum + w * h, 0)} px of ground, ${width}x${height}: ${width * height * 4} bytes of memory, ${(await stat(file)).size} to download`);
+    }
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

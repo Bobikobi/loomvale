@@ -3,7 +3,7 @@ import { frameRect, hourOf, stoneSpots, type Bundle } from '@game/kernel';
 import { BOWL_FLAMES } from './bowl-flames';
 import { T } from './config';
 import { firePlacement, propPlacement, resourceInHours, resourcePlacement, stonePlacements } from './kit-placement';
-import { familyOf } from './nodedrawing';
+import { emptyOf, familyOf } from './nodedrawing';
 import { barkPlacement, barkSetOf, type BarkCopy } from './painted-bark-placement';
 import { CUT_DENSITY, OAK_CUT, placedCutFrame, placedCuts, type CutsData } from './painted-cuts-core';
 import type { PaintedScene } from './painted';
@@ -70,6 +70,8 @@ export interface KitSeatPlacement {
   frame: KitFrame;
   /** A live grown tree can still be waiting for its bark copy. */
   waitingForBark?: string;
+  /** The other looks it takes as the land stands: none for a thing that is only carried off. Undefined: it stays as it is. */
+  looks?: KitSeatPlacement[];
 }
 
 /** Every kit thing that stands in the valley as a game starts, in the look it starts with: the seats the build lays. Left out is a picture whose frames run by themselves. */
@@ -80,8 +82,8 @@ export function valleyKitSeats(raw: Bundle, scene: PaintedScene, cuts: CutsData,
   const art = placedCuts(bundle, cuts, x0, y0, T * ART);
   const bark = barkSetOf(scene.id);
   const built: KitSeatPlacement[] = [];
-  const place = (seat: KitSeatPlacement | undefined): void => {
-    if (seat) built.push(seat);
+  const place = (seat: KitSeatPlacement | undefined, looks?: readonly (KitSeatPlacement | undefined)[]): void => {
+    if (seat) built.push({ ...seat, looks: looks?.filter((look) => look !== undefined) });
   };
   const bounds = { x: 0, y: 0, w: scene.width, h: scene.height };
 
@@ -128,8 +130,10 @@ export function valleyKitSeats(raw: Bundle, scene: PaintedScene, cuts: CutsData,
     if (placed.tuft) continue;
     const bowl = BOWL_FLAMES[p.sprite];
     if (p.fire || bowl) {
-      place(project(p.fire ? { ...placed, ...firePlacement(p.sprite, placed.cx, placed.bottom) } : placed,
-        { dress: false, frame: info.frames > 1 ? 0 : undefined, keepFrame: !!bowl, rim: bowl?.rim }));
+      const fire = p.fire ? firePlacement(p.sprite, placed.cx, placed.bottom) : undefined;
+      const lit = fire?.look?.base;
+      place(project({ ...placed, ...fire }, { dress: false, frame: info.frames > 1 ? 0 : undefined, keepFrame: !!bowl, rim: bowl?.rim }),
+        lit ? [project({ ...placed, ...fire, ref: lit }, { dress: false })] : undefined);
     } else if (info.frames === 1) place(project(placed));
   }
   for (const id of Object.keys(bundle.instances)) {
@@ -144,10 +148,15 @@ export function valleyKitSeats(raw: Bundle, scene: PaintedScene, cuts: CutsData,
     const open = resourceInHours(r.hours, hour);
     const sheet = r.sprite_hours && !open && (bundle.sprites[r.sprite_hours]?.frames ?? 1) > 1 ? r.sprite_hours : undefined;
     const ref = sheet || look;
-    place(project({ ...placed, ref }, { resource: true, grows: !!r.growth, frame: (bundle.sprites[ref]?.frames ?? 1) > 1 ? 0 : undefined }));
+    const stand = (ref: string, frame?: number) => project({ ...placed, ref }, { resource: true, grows: !!r.growth, frame });
+    const empty = emptyOf(r, placed.ref);
+    // a plant that closes with the hour opens frame by frame, and is the drawing itself once it is open
+    const opening = r.hours && r.sprite_hours ? Array.from({ length: (bundle.sprites[r.sprite_hours]?.frames ?? 1) - 1 }, (_, k) => stand(r.sprite_hours!, k)) : [];
+    const looks = [...(empty ? [stand(empty)] : []), ...(opening.length ? [stand(placed.ref), ...opening] : [])];
+    place(stand(ref, (bundle.sprites[ref]?.frames ?? 1) > 1 ? 0 : undefined), looks.length ? looks : undefined);
   }
   for (const { x, y, kind } of stoneSpots(bundle)) {
-    for (const stone of stonePlacements(bundle, x, y, [kind])) place(project(stone, { scale: stone.scale }));
+    for (const stone of stonePlacements(bundle, x, y, [kind])) place(project(stone, { scale: stone.scale }), []);
   }
   return built;
 }

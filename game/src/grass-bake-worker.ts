@@ -286,13 +286,15 @@ async function patchSeat(id: string, box: SeatBox): Promise<void> {
     const rect = seatOverlap(unit, box);
     if (!rect) continue;
     const { x, y } = rect;
-    let image = seats.kept(unit, id);
+    let image = grass ? undefined : await seats.patch(id, rect);
+    const ready = !!image;
+    image ??= seats.kept(unit, id);
     if (!image) {
       image = await seats.bare(unit, rect);
       if (grass) layGrassShade(image, grass, unit.w, x - unit.x, y - unit.y);
       seats.keep(unit, id, new ImageData(new Uint8ClampedArray(image.data), image.width, image.height));
     }
-    await seats.shade(rect, image);
+    if (!ready) await seats.shade(rect, image);
     const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
     seatReply({ seatPatch: { unit: key, x: x - unit.x, y: unit.h - (y - unit.y) - rect.h, bitmap } });
   }
@@ -341,6 +343,7 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
   const data = e.data;
   if ('seatLand' in data) {
     seats = new SeatBake(data.seatLand);
+    void seats.openSheet();
     seatedUnits.clear();
     seatedSkins.clear();
     skippedUnits.clear();

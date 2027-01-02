@@ -10,8 +10,8 @@ import { growthPose } from '../src/growth';
 import { stoneSeatId } from '../src/kit-placement';
 import { drawingAt } from '../src/nodedrawing';
 import { valleyKitSeats } from '../src/painted-kit-seats';
-import { meetsSeat, SEAT_REACH, type SeatBox } from '../src/painted-seat';
-import { SeatBake, type SeatSource, type SeatUnit } from '../src/painted-seat-bake';
+import { meetsSeat, seatOverlap, SEAT_REACH, type SeatBox } from '../src/painted-seat';
+import { SeatBake, type SeatChange, type SeatLand, type SeatSource, type SeatUnit } from '../src/painted-seat-bake';
 
 const unit: SeatUnit = { key: 'ground', ground: 'bare', x: 0, y: 0, w: 80, h: 60 };
 const oak: SeatSource = { id: 'oak', kind: 'oak', rest: 'rooted', art: 'oak', sx: 0, sy: 0, x: 22, y: 20, w: 8, h: 12, movable: true };
@@ -88,17 +88,24 @@ const land = join(publicDir, 'painted/valley-v1');
 const grass = join(publicDir, 'real-grass/valley-v1');
 const valleyAvailable = existsSync(join(land, 'woods.png')) && existsSync(join(grass, 'ground-0-0.webp'));
 
-it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs only eight saved oak sites', async () => {
+async function buildValley() {
   const inputs = await readValleySeatInputs(land);
   const { raw, scene, cuts, rests, trees, kinds } = inputs;
   const { sources, units, pictures } = valleySeatGround(inputs, land, grass);
   const rendered = new Map<string, ImageData>();
   const manifest = await valleySeatPictures(land, grass, async (file, picture) => { rendered.set(file, picture); });
   const fresh = valleyKitSeats(raw, scene, cuts, rests, trees);
-  const baseline = {
+  const baseline: SeatLand = {
     units, kinds, sources: [...sources, ...Object.values(manifest.kit ?? {}).map(({ source }) => source)],
-    heather: [], built: manifest.bounds,
+    heather: [], built: manifest.bounds, bare: manifest.bare,
   };
+  return { inputs, units, pictures, rendered, manifest, fresh, baseline };
+}
+let valley: ReturnType<typeof buildValley> | undefined;
+const builtValley = () => valley ??= buildValley();
+
+it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs only eight saved oak sites', async () => {
+  const { inputs: { raw, scene, cuts, rests, trees }, units, pictures, rendered, manifest, fresh, baseline } = await builtValley();
   const worker = { onmessage: (_event: MessageEvent) => undefined as void, postMessage: vi.fn() };
   const send = (data: unknown) => worker.onmessage(new MessageEvent('message', { data }));
   const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -168,7 +175,8 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     expect(change).toHaveBeenCalledTimes(8);
     const bake = hasChange.mock.instances[0] as SeatBake;
     const art = await readKitSeatArt(land, scene.id, stumps);
-    Object.assign(bake, { pictures: repairPictures });
+    Object.assign(bake, { pictures: repairPictures, sheet: Promise.resolve(rendered.get(manifest.bare!.file)) });
+    const fromSheet = vi.spyOn(bake as unknown as { fromSlot(id: string, rect: SeatBox): Promise<unknown> }, 'fromSlot');
     for (const [key, picture] of art) bake.art(key, picture);
     const affected: SeatBox[] = [...felled].map((id) => manifest.bounds[id]!);
     for (const { source } of stumps) {
@@ -182,6 +190,9 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
       repairCounts.push(await bake.repair(unit, pair.after));
       repaired.push({ unit, ...pair });
     }
+    const sheetRepairs = (await Promise.all(fromSheet.mock.results.map(({ value }) => value))).filter(Boolean).length;
+    expect(sheetRepairs).toBeGreaterThan(0);
+    console.info('Eight felled oaks', { rectangles: repairCounts, fromTheSheet: sheetRepairs });
     expect(footprint.mock.calls.filter(([source]) => felled.has(source.id))).toHaveLength(felled.size);
     expect(await madeSeats()).toBeGreaterThanOrEqual(felled.size);
     let neighbours = 0;
@@ -220,12 +231,12 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
       const readings = new Map(await Promise.all(units.filter((unit) => unit.mask).map(async ({ mask }) => [mask!, await pictures.read(mask!)] as const)));
       const plates = new Map(await Promise.all(units.filter((unit) => unit !== part).map(async (unit) => [unit.key, await pictures.plate(unit)] as const)));
       const reads: number[] = [];
-      const repairs: number[] = [];
-      for (let run = 0; run < 5; run++) {
+      const repairs: Record<'sheet' | 'whole', number[]> = { sheet: [], whole: [] };
+      for (let run = 0; run < 5; run++) for (const way of ['whole', 'sheet'] as const) {
         const readStart = performance.now();
         plates.set(part.key, await pictures.plate(part));
-        reads.push(performance.now() - readStart);
-        const sample = new SeatBake(baseline, {
+        if (way === 'whole') reads.push(performance.now() - readStart);
+        const sample = new SeatBake(way === 'sheet' ? baseline : { ...baseline, bare: undefined }, {
           plate: async (unit) => plates.get(unit.key)!,
           read: async (file) => readings.get(file) ?? repairPictures.read(file),
         });
@@ -235,17 +246,110 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
         const { after } = builtUnit(part);
         const start = performance.now();
         const rects = await sample.repair(part, after);
-        repairs.push(performance.now() - start);
+        repairs[way].push(performance.now() - start);
         expect(rects).toBeGreaterThan(0);
       }
       const median = (times: number[]) => [...times].sort((a, b) => a - b)[2]!;
-      console.info('Saved part timing in ms', { part: part.key, felled: changes.length, reads, repairs, readMedian: median(reads), repairMedian: median(repairs) });
+      console.info('Saved part timing in ms', { part: part.key, felled: changes.length, reads, repairs, readMedian: median(reads), sheetMedian: median(repairs.sheet), wholeMedian: median(repairs.whole) });
     }
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
 }, 120_000);
+
+it.runIf(valleyAvailable)('repairs a changed seat from the small sheet as it does from the whole grounds, pixel for pixel', async () => {
+  const { inputs: { scene }, units, pictures, rendered, manifest, fresh, baseline } = await builtValley();
+  stubImageData();
+  try {
+    const { file, at } = manifest.bare!;
+    const sheetOnly = new SeatBake(baseline, {
+      plate: async (unit) => { throw new Error(`a repair read the whole ground ${unit.key}`); },
+      read: async (asked) => {
+        if (asked !== file) throw new Error(`a repair read ${asked}`);
+        return rendered.get(asked)!;
+      },
+    });
+    // the grounds and the sheets are decoded once for the whole test
+    const decoded = new Map<string, Promise<ImageData>>();
+    const once = (key: string, read: () => Promise<ImageData>) => {
+      if (!decoded.has(key)) decoded.set(key, read());
+      return decoded.get(key)!;
+    };
+    const wholePictures = {
+      plate: (unit: SeatUnit) => once(unit.key, () => pictures.plate(unit)),
+      read: (asked: string) => once(asked, async () => rendered.get(asked) ?? pictures.read(asked)),
+    };
+    const whole = new SeatBake({ ...baseline, bare: undefined }, wholePictures);
+    const looks = fresh.flatMap(({ looks }) => looks ?? []);
+    for (const [key, picture] of await readKitSeatArt(land, scene.id, looks)) for (const bake of [sheetOnly, whole]) bake.art(key, picture);
+    const grounds = units.map((unit) => ({ unit, ground: rendered.get(manifest.files[unit.ground]!)! }));
+    const copy = (image: ImageData) => new ImageData(new Uint8ClampedArray(image.data), image.width, image.height);
+    const same = (a: ImageData, b: ImageData) => Buffer.from(a.data.buffer).equals(Buffer.from(b.data.buffer));
+    let repairs = 0;
+    let atBorder = 0;
+    const compare = async (change: SeatChange, name: string) => {
+      const before = baseline.sources.find(({ id }) => id === change.id)!;
+      for (const bake of [sheetOnly, whole]) expect(bake.change(change), name).toBe(true);
+      const touched = grounds.filter(({ unit }) => whole.needsRepair(unit));
+      expect(touched.length, name).toBeGreaterThan(0);
+      let laid = 0;
+      for (const { unit, ground } of touched) {
+        const [bySheet, byGround] = [copy(ground), copy(ground)];
+        const rects = await whole.repair(unit, byGround);
+        expect(await sheetOnly.repair(unit, bySheet), name).toBe(rects);
+        expect(same(bySheet, byGround), `${name} on ${unit.key}`).toBe(true);
+        laid += Number(rects > 0);
+      }
+      repairs += laid;
+      atBorder += Number(laid > 1);
+      // the same seat changing while its ground is laid, and changing back
+      const boxes = [manifest.bounds[change.id], await whole.bounds(whole.sources.get(change.id))];
+      for (const back of [false, true]) {
+        if (back) for (const bake of [sheetOnly, whole]) bake.change({ id: change.id, off: !!before.off, source: before });
+        for (const box of boxes) {
+          for (const { unit } of grounds) {
+            const rect = box && seatOverlap(unit, box);
+            if (!rect) continue;
+            const expected = await whole.bare(unit, rect);
+            await whole.shade(rect, expected);
+            const patch = await sheetOnly.patch(change.id, rect);
+            expect(patch && same(patch, expected), `${name}, laid${back ? ' back' : ''} on ${unit.key}`).toBe(true);
+          }
+        }
+      }
+      expect(units.some((unit) => sheetOnly.needsRepair(unit) || whole.needsRepair(unit)), name).toBe(false);
+    };
+    for (const id of Object.keys(at)) {
+      const source = baseline.sources.find((source) => source.id === id)!;
+      await compare({ id, off: !source.off }, source.off ? `${id} lit` : `${id} taken away`);
+    }
+    for (const { source } of looks) await compare({ id: source.id, off: false, source }, `${source.id} as ${source.art}`);
+    expect(Object.keys(at).filter((id) => /^sprite:stone:/.test(id))).not.toHaveLength(0);
+    expect(looks.some(({ source }) => source.kind.includes('stump'))).toBe(true);
+    expect(atBorder, 'seats that lie on two parts').toBeGreaterThan(0);
+
+    // where two changed seats overlap the sheet steps back, and the picture is today's
+    const slots = Object.keys(at).filter((id) => manifest.bounds[id]);
+    const pair = slots.flatMap((a, i) => slots.slice(i + 1).filter((b) => meetsSeat(manifest.bounds[a]!, manifest.bounds[b]!)).map((b) => [a, b] as const))[0]!;
+    expect(pair).toBeDefined();
+    const both = new SeatBake(baseline, wholePictures);
+    for (const id of pair) for (const bake of [both, whole]) bake.change({ id, off: true });
+    expect(await both.patch(pair[0], manifest.bounds[pair[0]]!)).toBeUndefined();
+    for (const { unit, ground } of grounds.filter(({ unit }) => whole.needsRepair(unit))) {
+      const [bySheet, byGround] = [copy(ground), copy(ground)];
+      await whole.repair(unit, byGround);
+      await both.repair(unit, bySheet);
+      expect(same(bySheet, byGround)).toBe(true);
+    }
+    const overlaps = slots.filter((a) => slots.some((b) => a !== b && meetsSeat(manifest.bounds[a]!, manifest.bounds[b]!)));
+    const px = Object.values(at).reduce((sum, [, , w, h]) => sum + w * h, 0);
+    const { width, height } = rendered.get(file)!;
+    console.info('Bare ground sheet', { seats: Object.keys(at).length, looks: looks.length, px, memory: width * height * 4, repairs, atBorder, overlaps });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}, 240_000);
 
 it.runIf(valleyAvailable)('preserves every valley ground and colour sheet byte for byte', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'valley-seats-'));
@@ -267,7 +371,7 @@ it.runIf(valleyAvailable)('preserves every valley ground and colour sheet byte f
       'tiles/w-0-0-tall-c.webp', 'tiles/w-0-1-tall-c.webp', 'tiles/w-1-0-tall-c.webp', 'tiles/w-1-1-tall-c.webp',
       'woods.png',
     ]);
-    expect(written.sort()).toEqual([...Object.values(built.files), built.kitSheet].sort());
+    expect(written.sort()).toEqual([...Object.values(built.files), built.kitSheet, built.bare?.file].sort());
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
