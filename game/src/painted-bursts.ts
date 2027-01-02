@@ -24,7 +24,9 @@ export interface BitSpec extends FlightSpec {
   spin: number;
 }
 
-export type BurstLook = { kind: 'medium'; spec: AirSpec } | { kind: 'body'; spec: BitSpec };
+/** Shade in the ground's own colour at night. A step stays flat on its birth row. */
+export type BurstMedium = AirSpec & { nightGround?: 'step' | 'flight' };
+export type BurstLook = { kind: 'medium'; spec: BurstMedium } | { kind: 'body'; spec: BitSpec };
 
 const PAPER = RAMPS[0]![5]!;
 const GREY_PALE = RAMPS[0]![4]!;
@@ -54,17 +56,18 @@ export function flightOf(style: BurstStyle): Pick<FlightSpec, 'life' | 'vx' | 'v
 
 /** a puff of dry ground: soft, opening and gone; pale over the ground it came from */
 const PUFF_GLOW: AirSpec['glow'] = { across: 7, core: 0.3, ink: [CREAM, SAND], add: false, lobes: true };
-const puff = (style: BurstStyle, size: number): AirSpec => ({
+const puff = (style: BurstStyle, size: number): BurstMedium => ({
   ...flightOf(style), key: 'fx-air-puff', glow: PUFF_GLOW, alpha: [0.75, 0.45, 0], lit: false, size, grow: 2, spread: [1, 0.5],
   // it hangs low over the ground and does not fall back: a puff thrown at the bits' speed would stand as high as her knees
   life: style === 'step' ? [320, 520] : [380, 640], ay: 0, ...(style === 'step' ? {} : { vy: [-8, -1] }), dusk: { tint: SAND, alpha: 0.6 },
+  nightGround: style === 'step' ? 'step' : 'flight',
 });
 /** the dust of stone and of a heavy thing coming down: greyer than the path's */
-const dust = (style: BurstStyle): AirSpec => ({
+const dust = (style: BurstStyle): BurstMedium => ({
   ...puff(style, 1.3), key: 'fx-air-stone-dust', glow: { ...PUFF_GLOW, ink: [PAPER, GREY_PALE] }, alpha: [0.6, 0.4, 0], life: [420, 760], dusk: { tint: GREY_PALE, alpha: 0.6 },
 });
 /** what a blow knocks off a stone: low, thin and in the stone's own greys, so it never reads as smoke */
-const rockDust = (style: BurstStyle): AirSpec => ({
+const rockDust = (style: BurstStyle): BurstMedium => ({
   ...dust(style), key: 'fx-air-rock-dust', glow: { ...PUFF_GLOW, across: 5, ink: [GREY, GREY_DEEP] }, alpha: [0.5, 0.3, 0], grow: 1.6, life: [260, 480], dusk: { tint: GREY, alpha: 0.5 },
 });
 /** a point of light laid over the ground and not added to it, so it holds by day as at night */
@@ -89,17 +92,17 @@ const motes = (style: BurstStyle): AirSpec => ({
 const LIT_GLOW: AirSpec['glow'] = { ...SPARK_GLOW, core: 0.6, ink: [GOLD, GOLD_DEEP], heart: { across: 1.5, ink: PAPER } };
 const litSpark = (style: BurstStyle): AirSpec => ({ ...spark('rise'), ...flightOf(style), key: 'fx-air-lit-spark', glow: LIT_GLOW, tints: undefined });
 const litMotes = (style: BurstStyle): AirSpec => ({ ...motes('rise'), ...flightOf(style), key: 'fx-air-lit-mote', glow: { ...LIT_GLOW, across: 3.5, heart: { across: 1.1, ink: PAPER } }, tints: undefined });
-const drops = (style: BurstStyle): AirSpec => ({
-  ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5],
+const drops = (style: BurstStyle): BurstMedium => ({
+  ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5], nightGround: 'flight',
 });
 /**
  * A ring on the water: one soft line, twice as wide as high as the camera sees a flat ring, opening and fading where it was born. Two spreads: a thing
  * that breaks the water (a catch, a sunk stone, a float) and a fish that only touches it, slower. With motion off the ring keeps its size and fades.
  * It is brightest as it is born and well short of the paper's white even then: brighter, the first small oval reads as a drawn outline.
  */
-const RING: AirSpec = {
+const RING: BurstMedium = {
   key: 'fx-air-ring', glow: { across: 44, core: 0.3, ink: [PAPER, WATER_PALE], add: false, ring: SQUASH }, life: [900, 900], vx: [0, 0], vy: [0, 0], lift: [0, 0],
-  alpha: [0.6, 0.5, 0.28, 0], lit: false, size: 0.2, grow: 5, dusk: { tint: WATER, alpha: 0.6 },
+  alpha: [0.6, 0.5, 0.28, 0], lit: false, size: 0.2, grow: 5, dusk: { tint: WATER, alpha: 0.6 }, nightGround: 'flight',
 };
 export const WATER_RINGS = {
   splash: RING,
@@ -107,18 +110,23 @@ export const WATER_RINGS = {
   /** an animal's muzzle comes down to drink: small and faint, one each time it begins to drink */
   drink: { ...RING, size: 0.1, grow: 3.4, alpha: [0.5, 0.4, 0.2, 0] },
   still: { ...RING, life: [1200, 1200], size: 0.5, grow: 1, alpha: [0.6, 0.6, 0.6, 0] },
-} as const satisfies Readonly<Record<string, AirSpec>>;
+} as const satisfies Readonly<Record<string, BurstMedium>>;
 export type WaterRing = keyof typeof WATER_RINGS;
 /** how long after a ring the next one of the same splash starts, ms */
 export const WATER_RING_GAP_MS = 220;
 
-const smoke = (): AirSpec => ({ ...SMOKE, life: [1100, 2000], vy: [-14, -7], alpha: [0.2, 0.6, 0.35, 0], spread: [2.5, 1], size: 0.9 });
+const smoke = (): BurstMedium => ({ ...SMOKE, life: [1100, 2000], vy: [-14, -7], alpha: [0.2, 0.6, 0.35, 0], spread: [2.5, 1], size: 0.9, nightGround: 'flight' });
 
 const bit = (key: BitSpec['key'], ref: string, cell: BitSpec['cell'], cuts: BitSpec['cuts'], spin: number) => (style: BurstStyle): BitSpec => ({
   ...flightOf(style), key, ref: `${KIT}${ref}`, cell, cuts, spin, alpha: [1, 1, 1, 0], spread: [1.5, 0.5], life: [480, 820],
 });
 /** the grove's own falling leaf (air-core.ts `LEAF`), kicked up instead of falling */
 const leaf = (style: BurstStyle): BitSpec => ({ ...bit(LEAF.key, 'air_leaf', LEAF.cell, [[0, 0, 8, 8], [8, 0, 8, 8], [16, 0, 8, 8]], 4)(style), ay: 22, life: [600, 1000] });
+/** At night the leaf's centre disappears against the path while its ink reads as a ring. Kick only the solid interior. */
+const stepLeaf = (): BitSpec => ({
+  ...leaf('step'), key: 'fx-air-step-leaf', cell: [3, 2], cuts: [[2, 3, 3, 2], [10, 3, 3, 2], [18, 3, 3, 2]],
+  shapes: [['xxx', '.xx'], ['.xx', 'xxx'], ['xxx', 'xx.']],
+});
 // cut from inside the sprites, clear of their ink edge: at this size the edge is most of a bit, and it reads as a dark fleck
 const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], [8, 26, 3, 2]], 8);
 /** the sandstone crumbs a foot sends off a ruin's floor */
@@ -145,10 +153,11 @@ const LOOKS: Readonly<Record<BurstTexture, (style: BurstStyle) => BurstLook>> = 
 const made = new Map<string, BurstLook>();
 
 /** What a burst is on a painted land: one object for each texture and flight, kept, so its pool is found by the pair. */
-export function burstLook(texture: BurstTexture, style: BurstStyle): BurstLook {
-  const id = `${texture}|${style}`;
+export function burstLook(texture: BurstTexture, style: BurstStyle, night = false): BurstLook {
+  const nightLeaf = night && texture === 'fx-leaf' && style === 'step';
+  const id = nightLeaf ? 'fx-leaf|step|night' : `${texture}|${style}`;
   let look = made.get(id);
-  if (!look) made.set(id, (look = LOOKS[texture](style)));
+  if (!look) made.set(id, (look = nightLeaf ? { kind: 'body', spec: stepLeaf() } : LOOKS[texture](style)));
   return look;
 }
 

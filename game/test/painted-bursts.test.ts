@@ -8,7 +8,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { readPng } from '../../tools/src/pngcache';
 
 vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  const blends = { NORMAL: 0, ADD: 1, MULTIPLY: 2 };
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : k === 'BlendModes' ? blends : any), apply: () => any });
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
@@ -25,7 +26,7 @@ const TEXTURES: BurstTexture[] = ['fx-dust', 'fx-spark', 'fx-chip', 'fx-leaf', '
 const STYLES = Object.keys(BURST_FLIGHT) as BurstStyle[];
 const BODIES: BurstTexture[] = ['fx-chip', 'fx-leaf', 'fx-dirt', 'fx-grit'];
 
-interface Img { wears: string; x: number; y: number; visible: boolean; alpha: number; depth: number }
+interface Img { wears: string; x: number; y: number; visible: boolean; alpha: number; depth: number; blendMode: number; scale: number; tint: number }
 
 function page() {
   const images: Img[] = [];
@@ -38,8 +39,8 @@ function page() {
     add: {
       particles,
       image: (_x: number, _y: number, wears: string) => {
-        const img: Record<string, unknown> = { wears, visible: true, x: 0, y: 0, alpha: 1, depth: 0, width: 8 };
-        for (const [name, field] of [['setVisible', 'visible'], ['setAlpha', 'alpha'], ['setDepth', 'depth'], ['setAngle', 'angle'], ['setFrame', 'frame'], ['setScale', 'scale'], ['setTint', 'tint'], ['setBlendMode', 'blend']] as const) {
+        const img: Record<string, unknown> = { wears, visible: true, x: 0, y: 0, alpha: 1, depth: 0, width: 8, blendMode: 0 };
+        for (const [name, field] of [['setVisible', 'visible'], ['setAlpha', 'alpha'], ['setDepth', 'depth'], ['setAngle', 'angle'], ['setFrame', 'frame'], ['setScale', 'scale'], ['setTint', 'tint'], ['setBlendMode', 'blendMode']] as const) {
           img[name] = (v: unknown) => ((img[field] = v), img);
         }
         img.setPosition = (x: number, y: number) => ((img.x = x), (img.y = y), img);
@@ -52,12 +53,12 @@ function page() {
   const layer = new EffectLayer(scene as never, 9800, 16);
   layer.thrower = (texture, style, x, y, ground, n) => air.throwBits(texture, style, x, y, ground, n);
   layer.ringer = (kind, x, y, n) => air.throwRings(kind, x, y, n);
-  const step = (ms: number) => {
+  const step = (ms: number, darkness = 0) => {
     scene.time.now += ms;
     // rain rests the ambient air, so every image is a thrown one
-    air.step({ time: scene.time.now, view: scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 1 });
+    air.step({ time: scene.time.now, view: scene.cameras.main.worldView, night: darkness > 0.15, darkness, sources: [], wet: 1 });
   };
-  return { images, particles, layer, step };
+  return { air, images, particles, layer, step };
 }
 
 describe('a burst on a painted land', () => {
@@ -100,6 +101,67 @@ describe('a burst on a painted land', () => {
       else expect(o.depth).toBeGreaterThan(56);
     }
   });
+
+  test.each([['fx-puff', 'step'], ['fx-dust', 'ground'], ['fx-dust', 'fan'], ['fx-drop', 'fan'], ['fx-smoke', 'rise']] as const)(
+    '%s/%s stays at or below the ground channels under the same night pool',
+    (texture, style) => {
+      const p = page();
+      p.layer.burst(texture, 50, 40, 2, style, 0, 49);
+      p.step(0, 1);
+      for (const img of p.images) {
+        expect(img.blendMode).toBe(2);
+        // Premultiplied multiply, then the pool's positive gain, per channel.
+        for (const [ground, ink, gain] of [[0.24, 0.85, 3], [0.15, 0.67, 2], [0.07, 0.31, 1.4]] as const) {
+          const mixed = ground * (img.alpha * ink + 1 - img.alpha);
+          expect(Math.min(1, mixed * gain)).toBeLessThanOrEqual(Math.min(1, ground * gain));
+        }
+      }
+      expect(p.images).toHaveLength(2);
+    },
+  );
+
+  test('a night puff stays on each stair tread where it was born', () => {
+    const p = page();
+    p.layer.burst('fx-puff', 50, 39, 2, 'step', 0, 40);
+    p.step(90, 1);
+    const firstTread = p.images.map((i) => i.x);
+    p.layer.burst('fx-puff', 50, 47, 2, 'step', 0, 48);
+    p.step(90, 1);
+    expect(p.images.slice(0, 2).map((i) => i.x)).toEqual(firstTread);
+    expect(p.images.map((i) => i.y)).toEqual([40, 40, 48, 48]);
+    expect(p.images.map((i) => i.depth)).toEqual([39.995, 39.995, 47.995, 47.995]);
+  });
+
+  test('daylight restores the same puff drawing even in a reused night slot', () => {
+    const day = page();
+    const dusk = page();
+    for (const p of [day, dusk]) p.layer.burst('fx-puff', 50, 39, 2, 'step', 0, 40);
+    day.step(100);
+    dusk.step(0, 1);
+    dusk.step(100);
+    expect(dusk.images).toMatchObject(day.images.map(({ wears, x, y, visible, alpha, depth, blendMode, scale, tint }) =>
+      ({ wears, x, y, visible, alpha, depth, blendMode, scale, tint })));
+    expect(day.images).toHaveLength(2);
+    expect(day.images.every((i) => i.blendMode === 0 && i.y < 40)).toBe(true);
+  });
+
+  test('a leaf kicked onto the path at night uses a cut without its dark outline', () => {
+    const p = page();
+    const day = page();
+    p.step(0, 1);
+    for (const scene of [p, day]) scene.layer.burst('fx-leaf', 50, 39, 1, 'step', 0, 40);
+    p.step(20, 1);
+    day.step(20);
+    expect(p.images.map((i) => i.wears)).toEqual(['fx-air-step-leaf']);
+    expect(day.images.map((i) => i.wears)).toEqual(['fx-air-leaf']);
+  });
+
+  test('a water ring keeps its outline without adding light to the water at night', () => {
+    const p = page();
+    p.air.throwRings('drink', 50, 40, 1);
+    p.step(100, 1);
+    expect(p.images.map((i) => i.blendMode)).toEqual([2]);
+  });
 });
 
 describe('the looks', () => {
@@ -116,14 +178,18 @@ describe('the looks', () => {
   });
 
   test('every cut of a body lies inside its cell and holds a drawn piece of its kit sprite', () => {
-    for (const [t, style] of BODIES.flatMap((b) => STYLES.map((st) => [b, st] as const))) {
-      const look = burstLook(t, style);
+    const day = BODIES.flatMap((b) => STYLES.map((st) => [b, st, false] as const));
+    for (const [t, style, night] of [...day, ['fx-leaf', 'step', true] as const]) {
+      const look = burstLook(t, style, night);
       if (look.kind !== 'body') throw new Error(t);
       const whole = look.spec.key === 'fx-air-leaf'; // a drawing with its own edge, thrown one at a time
       const png = readPng(join(__dirname, '../../content/kit/core', `${look.spec.ref.split(':')[1]}.png`));
       for (const [n, [x, y, w, h]] of look.spec.cuts.entries()) {
         const shape = look.spec.shapes?.[n];
         if (shape) expect([shape.length, ...shape.map((r) => r.length)], `${t} ${n}`).toEqual([h, ...shape.map(() => w)]);
+        if (night || (t === 'fx-grit' && style === 'step')) {
+          expect(shape?.every((row) => /^\.*x+\.*$/.test(row)), `${t} ${n} has a solid interior`).toBe(true);
+        }
         expect(w <= look.spec.cell[0] && h <= look.spec.cell[1] && x + w <= png.width && y + h <= png.height, t).toBe(true);
         let solid = 0;
         let ink = 0;

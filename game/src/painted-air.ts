@@ -9,7 +9,7 @@ import * as Phaser from 'phaser';
 import { app } from './app';
 import { AirFlight, BUTTERFLY, CAMP_EMBER, bodyInto, duskShade, EMBER, FLY, FLY_STILL, flyInto, hourTint, LEAF, newBodyNow, POP, pieceAt, pieceInto, SMOKE, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { windSample, type WindAt } from './wind-field';
-import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
+import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type BurstMedium, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
@@ -129,7 +129,7 @@ interface BodyKind {
 }
 
 interface Kind {
-  spec: AirSpec;
+  spec: BurstMedium;
   flight: AirFlight;
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
@@ -452,10 +452,11 @@ export class PaintedAir {
 
   /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
   throwBits(texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number): boolean {
-    const id = `${texture}|${style}`;
+    const nightLeaf = this.night && texture === 'fx-leaf' && style === 'step';
+    const id = nightLeaf ? 'fx-leaf|step|night' : `${texture}|${style}`;
     let t = this.thrown.get(id);
     if (!t) {
-      const look = burstLook(texture, style);
+      const look = burstLook(texture, style, nightLeaf);
       const flight = new AirFlight(look.spec, { every: 0, cap: 0 }, this.throwRng);
       if (look.kind === 'medium') {
         bake(this.scene, look.spec);
@@ -669,6 +670,10 @@ export class PaintedAir {
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
     const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
+    const groundShade = spec.nightGround !== undefined && (darkness ?? 0) > 0.15;
+    const atFeet = groundShade && spec.nightGround === 'step';
+    // Multiply the ground already drawn here, then let the existing night pool light that same pixel.
+    const blend = groundShade ? Phaser.BlendModes.MULTIPLY : Phaser.BlendModes.NORMAL;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -688,11 +693,12 @@ export class PaintedAir {
       }
       if (piece.tint !== undefined) img.setTint(piece.tint);
       else if (dusk) img.setTint(dusk.tint);
+      if (spec.nightGround && img.blendMode !== blend) img.setBlendMode(blend);
       img
-        .setPosition(now.x, now.y)
-        .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), now.scale / TEXELS)
+        .setPosition(atFeet ? piece.x : now.x, atFeet ? piece.ground : now.y)
+        .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), (now.scale / TEXELS) * (atFeet ? 0.5 : 1))
         .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
-        .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : piece.ground + (spec.lit ? 0.02 : 0.005))
+        .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : piece.ground + (spec.lit ? 0.02 : atFeet ? -0.005 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
   }
