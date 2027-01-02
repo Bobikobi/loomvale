@@ -1,4 +1,5 @@
 import type { GroundKinds } from './painted-kinds';
+import type { ContactPoint } from '../../tools/src/seat/footprint';
 import { plantsOf, type PaintedPlant } from './painted-grass-edge';
 import { leanRow } from './painted-wind';
 import { footprintOfSeat, makeSeat, meetsSeat, seatMaterial, seatOverlap, SEAT_REACH, shadeSeats, stampSeat, tintSeat, tintSeatPixel, type Seat, type SeatBox, type SeatGround, type SeatMaterial, type SeatPose } from './painted-seat';
@@ -185,6 +186,26 @@ export function seatGround(land: Pick<SeatLand, 'kinds'>, reads: readonly UnitRe
 
 const MATERIALS: readonly SeatMaterial[] = ['grass', 'earth', 'sand', 'paving', 'water'];
 
+const leafGreen = (r: number, g: number, b: number): boolean => g >= r + 8 && g >= b + 12;
+
+/** How far along the foot a painted plant reaches from its nearest leaf: its petals are no green. */
+const PLANT_REACH = 12;
+
+/** Where plants are painted at the foot, in the plate under it or in the piece itself, it stands as in grass. */
+function plantedGround(source: SeatSource, feet: readonly ContactPoint[], ground: SeatGround, paintedLeaf: (column: number, row: number) => boolean): SeatGround {
+  const soil = feet.filter(([column, row]) => {
+    const material = ground.material(source.x + column, source.y + row + 1);
+    return material === 'earth' || material === 'sand';
+  });
+  const leaves = soil.filter(([column, row]) => [0, 1, 2].some((d) => leafGreen(...ground.rgb(source.x + column, source.y + row + d + 1)) || paintedLeaf(column, row - d)));
+  const planted = new Map<number, number>();
+  for (const [column, row] of soil) {
+    if (leaves.some(([x]) => Math.abs(x - column) <= PLANT_REACH)) planted.set(source.x + column, source.y + row + 1);
+  }
+  if (!planted.size) return ground;
+  return { rgb: ground.rgb, material: (x, y) => (planted.get(x) === y ? 'grass' : ground.material(x, y)) };
+}
+
 export class SeatBake {
   readonly sources = new Map<string, SeatSource>();
   private readonly silhouettes = new Map<string, ImageData>();
@@ -258,22 +279,33 @@ export class SeatBake {
     const sw = source.sw ?? source.w;
     const sh = source.sh ?? source.h;
     const turn = source.turn;
-    const feet = footprintOfSeat(source, (x, y) => {
+    const pixelAt = (x: number, y: number): number => {
       let u = x / source.w, v = y / source.h;
       if (turn) {
         const dx = source.x + x + 0.5 - turn.left, dy = source.y + y + 0.5 - turn.top;
         u = (dx * turn.cos + dy * turn.sin) / turn.w;
         v = (dy * turn.cos - dx * turn.sin) / turn.h;
       }
-      if (u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) return -4;
       const col = Math.floor(u * sw);
       const px = source.sx + (source.flip ? sw - col - 1 : col);
       const py = source.sy + Math.floor(v * sh);
-      return px < width && py < height ? data[(py * width + px) * 4 + 3]! : 0;
-    });
+      return px < width && py < height ? (py * width + px) * 4 : -4;
+    };
+    const feet = footprintOfSeat(source, (x, y) => data[pixelAt(x, y) + 3] ?? 0);
     if (!feet.length) return undefined;
     const reads = await Promise.all(this.land.units.filter((u) => meetsSeat(source, u, SEAT_REACH + 3)).map((u) => this.read(u)));
-    return makeSeat(source, feet, seatGround(this.land, reads, this.heather));
+    const ground = seatGround(this.land, reads, this.heather);
+    // Ground-only loose objects already keep their picture. Keep their existing joint and soil profile.
+    if (source.movable && source.art.startsWith('sprite:') && !source.kitTint && source.rest !== 'rooted') {
+      return makeSeat(source, feet, ground);
+    }
+    const planted = plantedGround(source, feet, ground, (column, row) => {
+      const p = pixelAt(column, row);
+      const green = data[p + 1]!;
+      return data[p + 3]! >= 128 && green >= 75 && leafGreen(data[p]!, green, data[p + 2]!);
+    });
+    return makeSeat(source, feet, planted);
   }
 
   private seat(source: SeatSource): Promise<Seat | undefined> {
