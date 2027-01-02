@@ -10,6 +10,7 @@
  * inequality holds in integers, and then checked again independently.
  * Waiting (respawn) is never paid: it does not appear in the cost.
  */
+import { resourceGrowthMs } from './resource-growth';
 import type { Bundle, Params } from './bundle';
 import { dressMs } from './hunt';
 import { idiv, mulDiv, mulDivUp } from './num';
@@ -83,7 +84,8 @@ export function activitiesOf(content: ContentForValues): Activity[] {
     const r = content.resources[id]!;
     const effort = effortTier('gather', tierOf([r.output]));
     const w = params.effort_permille[effort];
-    const capacity = r.respawn_ms > 0 ? { count: r.count, respawn_ms: r.respawn_ms } : undefined;
+    const refill = resourceGrowthMs(params, r);
+    const capacity = refill > 0 ? { count: r.count, respawn_ms: refill } : undefined;
     out.push({
       id,
       verb: 'gather',

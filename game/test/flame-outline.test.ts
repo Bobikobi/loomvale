@@ -16,7 +16,7 @@ const stills = flameStills, wood = sheetWood;
 const seed = 329;
 const still = { wind: 0, rain: 0, flare: 0, strength: 1, burnt: 0 };
 type Weather = Partial<typeof still>;
-interface Step { pixels: Uint8ClampedArray; drawing: number; time: number }
+interface Step { pixels: Uint8ClampedArray; drawing: number; time: number; tall: number }
 
 /** The steps of one fire over `seconds`, its heat and its wood from its own life. */
 function take(seconds: number, weather: Weather = {}, from = seed): Step[] {
@@ -27,7 +27,7 @@ function take(seconds: number, weather: Weather = {}, from = seed): Step[] {
   for (let time = 1000; time < 1000 + seconds * 1000; time += 1000 / 60) {
     life.step(time, air.wind, air.rain, air.flare, air.strength);
     air.heat = life.heat;
-    outline.step(time, air, wood, life.frame, (pixels) => steps.push({ pixels: pixels.slice(), drawing: life.frame, time }));
+    outline.step(time, air, wood, life.frame, (pixels) => steps.push({ pixels: pixels.slice(), drawing: life.frame, time, tall: outline.seenTall }));
   }
   return steps;
 }
@@ -386,4 +386,109 @@ it('stands as high as its light is strong: over a burn, in the rain and with a f
     expect(rain[k]).toBeLessThan(dry[k]);
     expect(fed[k]).toBeGreaterThan(dry[k]);
   }
+});
+
+it('holds the foot while a gust moves the tip', () => {
+  const left = new FlameOutline(seed), right = new FlameOutline(seed);
+  for (const [outline, wind] of [[left, -1.25], [right, 1.25]] as const) {
+    const air = { ...still, wind, heat: 0.5, wild: 1 };
+    outline.draw(1000, air, wood, 0);
+    outline.draw(1800, air, wood, 0);
+  }
+  const rowMiddle = (outline: FlameOutline, y: number) => {
+    const xs = Array.from({ length: width }, (_, x) => x).filter(x => lit(outline.bytes, x, y));
+    return (xs[0]! + xs.at(-1)!) / 2;
+  };
+  for (let up = 1; up <= Math.floor(Math.min(left.seenTall, right.seenTall) / 4); up++) {
+    expect.soft(Math.abs(rowMiddle(left, logs - up) - rowMiddle(right, logs - up))).toBeLessThan(1);
+  }
+  expect(Math.abs(right.seenX - left.seenX)).toBeGreaterThanOrEqual(5);
+});
+
+it('keeps windblown tongues joined to the flame and colours their tips red or hotter', () => {
+  let loose = 0, purple = 0;
+  const rim = FLAME_COLOURS[0];
+  for (const wind of [-2.5, -1.25, 1.25, 2.5]) {
+    for (const { pixels, tall } of take(8, { wind })) {
+      const joined = new Uint8Array(width * logs);
+      const queue: number[] = [];
+      for (let x = 0; x < width; x++) if (lit(pixels, x, logs - 1)) {
+        const i = (logs - 1) * width + x;
+        joined[i] = 1;
+        queue.push(i);
+      }
+      for (let i = 0; i < queue.length; i++) {
+        const y = Math.floor(queue[i]! / width), x = queue[i]! % width;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(logs - 1, y + 1); yy++) {
+          for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx++) {
+            const next = yy * width + xx;
+            if (joined[next] || !lit(pixels, xx, yy)) continue;
+            joined[next] = 1;
+            queue.push(next);
+          }
+        }
+      }
+      for (let y = logs - tall; y < logs - 2; y++) for (let x = 0; x < width; x++) {
+        if (!lit(pixels, x, y)) continue;
+        const at = (y * width + x) * 4;
+        if (!joined[y * width + x]) loose++;
+        if (y < logs - tall / 2 && ((pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]!) === rim) purple++;
+      }
+    }
+  }
+  expect.soft(loose).toBe(0);
+  expect.soft(purple).toBe(0);
+});
+
+it('keeps at least four fifths of its height from one storm drawing to the next', () => {
+  let shortest = 1;
+  for (const wind of [-2.5, 2.5]) {
+    const steps = take(12, { wind });
+    for (let i = 1; i < steps.length; i++) {
+      shortest = Math.min(shortest, steps[i]!.tall / steps[i - 1]!.tall);
+    }
+  }
+  console.info({ stormHeightRetained: shortest });
+  expect(shortest).toBeGreaterThanOrEqual(0.8);
+});
+
+it('breaks long outline runs without adding single-step pixels', () => {
+  let long = 0, runs = 0, blink = 0, ink = 0;
+  for (const weather of Object.values(WEATHERS)) {
+    const steps = take(12, weather);
+    for (let i = 1; i < steps.length - 1; i++) {
+      const { pixels, tall } = steps[i]!;
+      const upperEnd = logs - Math.ceil(tall / 2);
+      for (const [dx, dy] of [[1, 0], [0, 1]] as const) for (const side of [-1, 1]) {
+        const edge = (x: number, y: number) => y >= 0 && y <= upperEnd && lit(pixels, x, y)
+          && !lit(pixels, x + side * dy, y + side * dx);
+        for (let y = logs - tall; y <= upperEnd; y++) for (let x = 0; x < width; x++) {
+          if (!edge(x, y) || edge(x - dx, y - dy)) continue;
+          runs++;
+          if (edge(x + dx, y + dy) && edge(x + 2 * dx, y + 2 * dy) && edge(x + 3 * dx, y + 3 * dy)) long++;
+        }
+      }
+      for (let y = logs - tall; y <= upperEnd; y++) for (let x = 0; x < width; x++) {
+        if (!lit(pixels, x, y)) continue;
+        ink++;
+        if (!lit(steps[i - 1]!.pixels, x, y) && !lit(steps[i + 1]!.pixels, x, y)) blink++;
+      }
+    }
+  }
+  console.info({ longRuns: long / runs, blink: blink / ink });
+  // The same seeds, weather and outline sampler on the previous renderer.
+  expect.soft(long / runs).toBeLessThan(0.03963869510867374);
+  expect.soft(blink / ink).toBeLessThanOrEqual(0.009039866461445077);
+});
+
+it('times two thousand draws of the open flame', () => {
+  const outline = new FlameOutline(seed);
+  const air = { ...still, heat: 0.5, wild: 1 };
+  for (let i = 0; i < 200; i++) outline.draw(i * 74, air, wood, i);
+  const start = performance.now();
+  for (let i = 200; i < 2200; i++) {
+    air.wind = 2 * Math.sin(i / 23);
+    outline.draw(i * 74, air, wood, i);
+  }
+  console.info({ draws: 2000, totalMs: performance.now() - start });
 });

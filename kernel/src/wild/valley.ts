@@ -63,6 +63,8 @@ export interface WildWorld {
    * tree stands in the open meadow too, so where it is given an animal shelters from the rain on these tiles alone, whatever the map calls them. Absent for a map whose every grove tile is a tree.
    */
   crowns?: number[];
+  /** When supplied, only these crowns can hold a bird. */
+  birdCrowns?: number[];
   /** Tiles (y * width + x) with a roof the caller's land draws, for a bird to sit on. Absent for a land that names none: no bird goes up to one. */
   roofs?: number[];
   /** whether the rain is one to shelter from (`SHELTER_RAIN`), and the game ms since when it is so; absent until it first is */
@@ -119,7 +121,7 @@ export function wildReach(kind: WildKind): number {
 }
 
 /** The world as it is before anything was stepped: an animal at each spot whose kind has a `behaviour`, standing at its anchor. */
-export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readonly number[], crowns?: readonly number[], roofs?: readonly number[]): WildWorld {
+export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readonly number[], crowns?: readonly number[], roofs?: readonly number[], birdCrowns?: readonly number[]): WildWorld {
   const animals: WildAnimal[] = [];
   for (const [spot, s] of (bundle.map.creatures?.spots ?? []).entries()) {
     if (!wildKindOf(bundle, s.kind)) continue;
@@ -129,7 +131,21 @@ export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readon
       c: { id: spot + 1, anchor: anchorId(s.kind, s.x, s.y), at, face: [0, 1], state: 'IDLE', since: 0, count: 0, left: 2, credit: 0, grade: 1, draws: 0 },
     });
   }
-  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}), ...(dry?.length ? { dry: [...dry] } : {}), ...(crowns ? { crowns: [...crowns] } : {}), ...(roofs?.length ? { roofs: [...roofs] } : {}) };
+  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}), ...(dry?.length ? { dry: [...dry] } : {}), ...(crowns ? { crowns: [...crowns] } : {}), ...(roofs?.length ? { roofs: [...roofs] } : {}), ...(birdCrowns ? { birdCrowns: [...birdCrowns] } : {}) };
+}
+
+export function wildTreeSeats(bundle: Bundle, world: WildWorld, crowns: number[], birdCrowns?: number[]): void {
+  world.crowns = crowns;
+  world.birdCrowns = birdCrowns;
+  for (const a of world.animals) {
+    const c = a.c;
+    if (!c.cover || c.roof) continue;
+    const seats = wildKindOf(bundle, a.kind)?.shelters === 'up' ? birdCrowns ?? crowns : crowns;
+    if (seats.includes(c.cover[1] * bundle.map.width + c.cover[0])) continue;
+    delete c.cover;
+    delete c.way;
+    c.under = false;
+  }
 }
 
 /** Whether an animal is on the map to be seen: stepped, not gone to ground, not at its night's rest (day kinds leave the map at night). */
@@ -199,10 +215,11 @@ function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
 /** The tree tiles free for an animal: every tree the land draws, the map's grove for a land that names none, less those another that shelters the same way has. */
 function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal): (x: number, y: number) => boolean {
   const { map } = bundle;
+  const crowns = kind.shelters === 'up' ? world.birdCrowns ?? world.crowns : world.crowns;
   // worked out only when it looks for a tree, which one that has its own does not
   let had: Tile[] | undefined;
   return (x, y) => {
-    if (world.crowns ? !world.crowns.includes(y * map.width + x) : tagAt(map, x, y) !== 'grove') return false;
+    if (crowns ? !crowns.includes(y * map.width + x) : tagAt(map, x, y) !== 'grove') return false;
     had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
     return !had.some((t) => t[0] === x && t[1] === y);
   };

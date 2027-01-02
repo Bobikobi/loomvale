@@ -37,6 +37,32 @@ export function inRect(x: number, y: number, r: Rect): boolean {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
+const tileSlots = new WeakMap<MapDef, Map<number, Slot[]>>();
+const NO_SLOTS: readonly Slot[] = [];
+
+/** Slots covering a map tile, in content order. Placement slots add no scan to a step elsewhere. */
+export function slotsAt(map: MapDef, x: number, y: number): readonly Slot[] {
+  if (x < 0 || x >= map.width || y < 0 || y >= map.height) return NO_SLOTS;
+  let index = tileSlots.get(map);
+  if (!index) {
+    index = new Map();
+    for (const slot of map.slots) {
+      const right = Math.min(map.width, slot.x + slot.w);
+      const bottom = Math.min(map.height, slot.y + slot.h);
+      for (let row = Math.max(0, slot.y); row < bottom; row++) {
+        for (let col = Math.max(0, slot.x); col < right; col++) {
+          const key = row * map.width + col;
+          let list = index.get(key);
+          if (!list) index.set(key, (list = []));
+          list.push(slot);
+        }
+      }
+    }
+    tileSlots.set(map, index);
+  }
+  return index.get(y * map.width + x) ?? NO_SLOTS;
+}
+
 /** True when tile (x, y) touches the rectangle or is inside it (8 neighbours). */
 export function near(at: readonly [number, number], r: Rect): boolean {
   const [x, y] = at;
@@ -109,7 +135,7 @@ export function worldAt(map: MapDef, x: number, y: number): string {
 export function placesAt(map: MapDef, x: number, y: number): string[] {
   const region = regionAt(map, x, y);
   const out = region === undefined ? [] : [`${map.id}/${region.id}`];
-  for (const slot of map.slots) if (slot.kind === 'area' && slot.label !== undefined && inRect(x, y, slot)) out.push(slot.id);
+  for (const slot of slotsAt(map, x, y)) if (slot.kind === 'area' && slot.label !== undefined) out.push(slot.id);
   return out;
 }
 

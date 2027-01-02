@@ -6,7 +6,7 @@
 import {
   type Action, type Bundle, type PublicState, type Rect, type Tile,
   awakeHuntTick, campTile, carcassGone, findSlot, hourOf, isNight, npcTile, packsAt,
-  FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
+  FULL_POWER, nodeYield, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
 import { homeNow } from './home-hours';
@@ -150,18 +150,35 @@ function litAnswer(b: Bundle, s: PublicState, tick: number, st: RiddleStep): Tar
   return slot && lit(slot) ? slotTarget(b, a.slot) : [];
 }
 
-/** The resource nodes that give the item and can be worked now (a regrowing node is only ground). A tree of the painting is named only when nothing else gives it: a first quest keeps the tree it was laid for. */
+type Supply = { id: string; x: number; y: number; resource: Bundle['resources'][string] };
+const supplies = new WeakMap<Bundle, Map<string, [Supply[], Supply[], Supply[]]>>();
+
+/** Prefer the map's original sources for a quest. The added valley trees are the last available source. */
 function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Target[] {
-  const out: Target[] = [];
-  const painted: Target[] = [];
-  for (const [id, inst] of Object.entries(b.instances)) {
-    if (inst.kind !== 'resource') continue;
-    const r = b.resources[inst.source];
-    if (!r || r.output !== item) continue;
-    if ((s.nodes[id]?.readyAt ?? 0) > tick) continue;
-    (r.painted ? painted : out).push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
+  let byItem = supplies.get(b);
+  if (!byItem) {
+    byItem = new Map();
+    for (const [id, inst] of Object.entries(b.instances)) {
+      const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
+      if (!r) continue;
+      let groups = byItem.get(r.output);
+      if (!groups) byItem.set(r.output, (groups = [[], [], []]));
+      const [ordinary, original, extra] = groups;
+      const list = !r.painted ? ordinary : inst.source.startsWith('core/painted-valley-') ? extra : original;
+      list.push({ id, x: inst.x, y: inst.y, resource: r });
+    }
+    supplies.set(b, byItem);
   }
-  return out.length ? out : painted;
+  const out: Target[] = [];
+  const groups = byItem.get(item);
+  if (!groups) return out;
+  for (const group of groups) {
+    for (const { id, x, y, resource } of group) {
+      if (nodeYield(resource, s.nodes[id], tick)) out.push({ x, y, h: heightOf(b, resource.sprite, 16) });
+    }
+    if (out.length) break;
+  }
+  return out;
 }
 
 function nearest(s: PublicState, targets: Target[]): Target[] {

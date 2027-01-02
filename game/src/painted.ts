@@ -33,6 +33,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, standingBlocks } from './painted-blocks';
 import type { Hearth } from './kit-feet';
+import { growthStep } from './growth';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { firstRow } from './map-shift';
@@ -40,7 +41,7 @@ import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
 import { FootRows, ROWS_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
+import { crownTiles, dryTiles, openWater, waterAtMuzzle, type Crown } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
@@ -50,7 +51,7 @@ import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { oakFootOf } from './painted-cuts-core';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
-import { fallenCover, joinShapes, joinTrees, meets as paintedMeets, parseTrees, restampBox, tileKey, type Box as PaintedFallBox, type PaintedTree, type Shape } from './painted-fall';
+import { fallenCover, growthShape, joinShapes, joinTrees, meets as paintedMeets, parseTrees, restampBox, tileKey, treePoint, type Box as PaintedFallBox, type PaintedTree, type Shape } from './painted-fall';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { app } from './app';
@@ -79,7 +80,7 @@ import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { TILE_PX, leanNow, leanSignal, leanStep, type Wind } from './wind';
-import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
+import { FIGURE_ART, WIND_DEPTH, WindDrift, WindField, WindGrid, windAtHeight, windSample, type WindSample, type WindWeather, type WindWeatherAt } from './wind-field';
 import { WindTexture } from './wind-texture';
 import { groundLightOf, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, warmthOf } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
@@ -391,6 +392,7 @@ interface WorldShape extends Phaser.Scene {
   readonly fireDark: number;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(into?: AirSource[]): AirSource[];
+  fireSmokeTime(time: number): number;
   /** the one layer the moments play through (world.ts); absent on a scene without it */
   effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
@@ -419,7 +421,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; rest: import('./cast').Rest } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; growthScale?: number; growthAt?: [number, number]; rest: import('./cast').Rest } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -928,6 +930,12 @@ function bucketFilter(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): 
   return [(W - w) / 2, (H - h) / 2];
 }
 
+/** Another picture of the same size on a sprite: its origin and size stay (setTexture would set the frame's own pivot again). */
+function wear(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, key: string, frame: string | number): void {
+  sprite.texture = sprite.scene.sys.textures.get(key);
+  sprite.setFrame(frame, false, false);
+}
+
 export class PaintedMount {
   readonly bundle: Bundle;
   readonly scene: PaintedScene;
@@ -1040,6 +1048,10 @@ export class PaintedMount {
     return this.at((x - this.x0 * T) * ART, (y - this.y0 * T) * ART, out);
   }
 
+  fireWindAtHeight(x: number, y: number, height: number): number {
+    return windAtHeight(this.wind, (x - this.x0 * T) * ART, (y - this.y0 * T) * ART, height, this.windWeather.direction, this.windSample);
+  }
+
   /** How hard it blows on the player. With the drawn wind held (reduced motion) the weather's own strength: the sound of a gale stays. */
   gustAtPlayer(): number {
     if (!RICH.motion || this.hold.has('wind')) return this.windWeather.strength;
@@ -1078,6 +1090,7 @@ export class PaintedMount {
   private rows: LightRow[] = [];
   /** how much of each piece's foot lies in another piece's shadow (shadeObjects), which piece is the wood's mass, and the cast sun of the minute asked for last (castSun) */
   private shadeShare?: ShadeShare;
+  private footGrowth?: Map<number, (Shape & { fx: number; fy: number }) | null>;
   private shadeMass?: boolean[];
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
@@ -1273,7 +1286,7 @@ export class PaintedMount {
   /** where each piece meets the ground, column by column (painted-heights.ts): read for the pieces that lie, so each covers her by its foot line and not by one row */
   private heights?: Heights;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
-  private pictureIds?: Pieces;
+  private readonly pictureIds?: Pieces;
   /** the pieces cut from the painting along a square side, by scene number (see-cut-side.ts) */
   private cutSides: ReadonlyMap<number, readonly CutSide[]> = new Map();
   private emitters?: Emitters;
@@ -1317,10 +1330,16 @@ export class PaintedMount {
       const woods = this.woodsLoad?.data;
       this.discs = this.feetKept(this.blocksFile, [this.scene, () => this.scene.feet ?? []], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
     }
-    return this.discs;
+    if (!this.alteredTrees.size) return this.discs;
+    return this.growthDiscs ??= this.discs.flatMap((disc) => {
+      const tree = this.treeByFoot.get(tileKey(disc.x - this.x0 * ART_PX, disc.y - this.y0 * ART_PX + FOOT_DRAWN));
+      const size = tree && this.alteredTrees.get(tree)?.cover;
+      return size === undefined ? [disc] : size > 0 ? [{ ...disc, r: disc.r * size }] : [];
+    });
   }
 
   private discs?: Disc[];
+  private growthDiscs?: Disc[];
   /** makes `discs`, keeping the disc of every foot that stays from one list to the next */
   private feetKept?: ReturnType<typeof landDiscs>;
 
@@ -1344,7 +1363,7 @@ export class PaintedMount {
     this.blocksFile = file;
     this.heapPieces = new Set(file?.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines)
       ? file.lines.flatMap((line) => line.kind === 'heap' ? line.pieces ?? [] : []) : []);
-    this.discs = undefined;
+    this.discs = this.growthDiscs = undefined;
     this.blockRings = closedRings(file);
     this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
   }
@@ -1474,7 +1493,7 @@ export class PaintedMount {
       id, kind, x: o.x0, y: o.y0, w: o.w, h: o.h, art: this.seatUrl(picture.file), sx: at[1], sy: at[2],
       rest: rest !== 'standing' ? rest : seatRest(kind),
       footLine: footLine?.length ? footLine : undefined,
-      off: this.isCleared(o.i) || !hearthAlpha(this.rests, this.pictureIds, o.i, this.fireStands),
+      off: this.isCleared(o.i) || !this.standsWhole(o.i) || !hearthAlpha(this.rests, this.pictureIds, o.i, this.fireStands),
     };
   }
 
@@ -1540,8 +1559,15 @@ export class PaintedMount {
     this.bakeWorker?.postMessage({ seatChange: { id: source.id, off: !on } } satisfies SeatRequest);
   }
 
+  /** False for a piece of a tree that is felled or still growing: the seat is cut for the full foot. */
+  private standsWhole(i: number): boolean {
+    const tree = this.treeByPiece.get(i);
+    return !tree || (this.alteredTrees.get(tree)?.size ?? 1) === 1;
+  }
+
   pieceHasSeat(i: number): boolean {
     if (!this.bakesSeats()) return false;
+    if (!this.standsWhole(i)) return false;
     return this.seatsOfPiece.has(i) || this.seatsSuppressed.has(i);
   }
 
@@ -1560,7 +1586,7 @@ export class PaintedMount {
         this.seatSprites.delete(entry.id);
         if (!forget && sprite.active && sprite.texture) {
           const key = unseatedKey(sprite.texture.key);
-          if (key !== sprite.texture.key) sprite.setTexture(key, sprite.frame.name, false, false);
+          if (key !== sprite.texture.key) wear(sprite, key, sprite.frame.name);
         }
         this.bakeWorker?.postMessage({ seatChange: { id: entry.id, off: true, forget } } satisfies SeatRequest);
       }
@@ -1595,7 +1621,7 @@ export class PaintedMount {
     const art = `sprite:${key}:${frame.name}`;
     const at = `${art}:${pose.x},${pose.y},${pose.w},${pose.h},${Number(sprite.flipX)},${sprite.rotation}`;
     if (entry?.at === at) return;
-    if (key !== sprite.texture.key) sprite.setTexture(key, frame.name, false, false);
+    if (key !== sprite.texture.key) wear(sprite, key, frame.name);
     if (!entry) {
       entry = { id: `sprite:${++this.seatSequence}` };
       this.seatsOfSprite.set(sprite, entry);
@@ -1652,7 +1678,7 @@ export class PaintedMount {
       const texture = textures.get(name);
       if (frame !== '__BASE' && !texture.has(String(frame))) texture.add(frame, 0, 0, 0, texture.source[0]!.width, texture.source[0]!.height);
     }
-    sprite.setTexture(name, frame, false, false);
+    wear(sprite, name, frame);
   }
 
   private readonly seatWaiting = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, boolean>();
@@ -1992,7 +2018,7 @@ export class PaintedMount {
   /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
   setWoods(load: WoodsLoad | undefined): void {
     this.woodsLoad = load;
-    this.discs = undefined;
+    this.discs = this.growthDiscs = undefined;
   }
 
   get coversGround(): boolean {
@@ -2056,7 +2082,8 @@ export class PaintedMount {
   /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
   private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
   constructor(raw: Bundle, scene: PaintedScene, base: string, hold: Set<string>, tileMeans: [number, number, number], stage: number,
-    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
+    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles,
+    pieces?: unknown, trees?: unknown) {
     this.tiles = tiles;
     this.figZoom = presence.figZoom ?? 0;
     this.link = presence.link ?? false;
@@ -2067,6 +2094,20 @@ export class PaintedMount {
     this.circleLook = presence.circle ?? circleOf('');
     this.seeThrough = presence.seeThrough;
     this.scene = scene;
+    this.pictureIds = parsePieces(pieces, scene.id);
+    this.cutSides = cutSidesOf(this.pictureIds);
+    if (pieces && !this.pictureIds) console.warn(`painted: ${scene.id}'s pieces file was refused, no painted lamps or panes`);
+    const treesFile = parseTrees(trees, scene.id);
+    if (trees && !treesFile) console.warn(`painted: ${scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
+    this.paintedTrees = this.baseMode ? joinTrees(treesFile, this.pictureIds, scene.objects) : new Map();
+    const joined = [...this.paintedTrees.values()];
+    for (const tree of joined) {
+      this.treeByFoot.set(tileKey(tree.trunk.fx, tree.trunk.fy), tree);
+      for (const o of tree.parts) this.treeByPiece.set(o.i, tree);
+    }
+    this.fallNeeds = new Set(joined.length ? scene.objects.filter((p) => joined.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
+    const lost = this.baseMode ? (treesFile?.trees.length ?? 0) - joined.length : 0;
+    if (lost) console.warn(`painted: ${lost} trees of ${scene.id}'s file name a piece this land has not`);
     this.tileMeans = tileMeans;
     this.waterStage = stage;
     this.base = base;
@@ -2671,7 +2712,7 @@ export class PaintedMount {
       if (!tex.has(name)) tex.add(name, 0, at[1], at[2], o.w, o.h);
       const spr = this.sprites[i];
       if (spr) {
-        const visible = !this.felled.has(i);
+        const visible = !this.isCleared(i);
         spr.setTexture(key, name).setVisible(visible);
         this.meshes.get(spr)?.setVisible(visible);
       }
@@ -2899,14 +2940,12 @@ export class PaintedMount {
     this.notStone = notStoneOf(data, this.pictureIds, this.scene.id);
   }
 
-  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
-  setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
-    this.pictureIds = parsePieces(pieces, this.scene.id);
-    this.cutSides = cutSidesOf(this.pictureIds);
+  /** The land's emitters and openings files, once read. */
+  setEmitters(emitters: unknown, openings?: unknown): void {
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.chimneyRising = undefined;
     this.openings = parseOpenings(openings, this.scene.id);
-    if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
+    if ((emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s emitters or openings file was refused, no painted lamps or panes`);
     // the rests name pieces by id: one this land lacks, or every one with no pieces file, stands, and a fire ring so missed is not used (hearthSpot)
     const lost = lostRests(this.rests, this.pictureIds).length;
     if (lost) console.warn(`painted: ${this.scene.id}'s rests name ${lost} pieces ${this.pictureIds ? 'that this land lacks' : 'with no pieces file to find them by'}: they stand`);
@@ -3045,19 +3084,14 @@ export class PaintedMount {
     this.standingStale = true;
   }
 
-  /** Which pieces of the painting are the tree of which node, by the node's tile (painted-fall.ts); a land without the file, or shown elsewhere than at its own place, has none. */
-  setTrees(raw: unknown): void {
-    const treesFile = parseTrees(raw, this.scene.id);
-    if (raw && !treesFile) console.warn(`painted: ${this.scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
-    this.paintedTrees = this.baseMode ? joinTrees(treesFile, this.pictureIds, this.scene.objects) : new Map();
-    const all = [...this.paintedTrees.values()];
-    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
-    const lost = this.baseMode ? (treesFile?.trees.length ?? 0) - this.paintedTrees.size : 0;
-    if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file name a piece this land has not`);
-  }
-  private paintedTrees: ReadonlyMap<string, PaintedTree<PaintedObject>> = new Map();
+  /** Tree joins are fixed at mount construction, so a fallen tree keeps the same parts until it regrows. */
+  private readonly paintedTrees: ReadonlyMap<string, PaintedTree<PaintedObject>>;
   /** the pieces of the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
   private readonly felled = new Set<number>();
+  private readonly alteredTrees = new Map<PaintedTree<PaintedObject>, { size: number; cover: number; birds: boolean }>();
+  private readonly treeByPiece = new Map<number, PaintedTree<PaintedObject>>();
+  private readonly treeByFoot = new Map<string, PaintedTree<PaintedObject>>();
+  private shelterStanding?: (tree: PaintedTree<PaintedObject>, cover: number, birds: boolean) => void;
   private fallBoxes: PaintedFallBox[] = [];
   /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
   private coverWhole?: CoverMasks;
@@ -3066,7 +3100,7 @@ export class PaintedMount {
   /** a felled tree is still in the forest floor's masks, because a crown near it has not been read yet: they are worked out again when one of `fallNeeds` arrives */
   private fallWaits = false;
   /** the trees that can fall and every crown their part of the forest floor is worked out from, by object number; their alpha is kept when their unit goes */
-  private fallNeeds: ReadonlySet<number> = new Set();
+  private readonly fallNeeds: ReadonlySet<number>;
   private readonly fallAlpha = new Map<number, Uint8Array>();
   private fallCoverJob?: Generator<void, CoverMasks, void>;
 
@@ -3094,17 +3128,80 @@ export class PaintedMount {
     return o && [this.x0 * T + this.trunkX(o) / ART, this.y0 * T + (o.fy + 1) / ART];
   }
 
-  /** How high the tree of a tile is drawn, in world units. */
+  /** The full height of the tree of a tile, in world units. */
   treeHeight(tx: number, ty: number): number | undefined {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
-    return tree && tree.box.h / ART;
+    return tree && (tree.trunk.fy + 1 - tree.box.y0) / ART;
+  }
+
+  /** Shelter follows the drawn piece, even when the seat is on a tile beside the trunk. */
+  treeShelter(width: number, onChange: () => void): { crowns: Map<number, Crown>; birds: Map<number, Crown>; cuttable: Set<number> } {
+    const links = new Map<number, PaintedTree<PaintedObject>>();
+    const crowns = crownTiles(this.shelter, this.scene.id, this.scene.cell, this.x0, this.y0, width, (piece, tile) => {
+      const tree = this.treeByPiece.get(Number(piece?.split('#')[1]));
+      if (tree) links.set(tile, tree);
+      else links.delete(tile);
+    });
+    const birds = new Map(crowns);
+    const seats = new Map<PaintedTree<PaintedObject>, { tile: number; crown: Crown }[]>();
+    for (const [tile, tree] of links) {
+      const list = seats.get(tree) ?? [];
+      list.push({ tile, crown: crowns.get(tile)! });
+      seats.set(tree, list);
+    }
+    // Some fellable trunks were added after the shelter file. Give those trees a seat at their foot when it is free.
+    for (const [key, tree] of this.paintedTrees) {
+      if (seats.has(tree)) continue;
+      const [tx, ty] = key.split(',').map(Number) as [number, number];
+      const tile = ty * width + tx;
+      if (crowns.has(tile)) continue;
+      const { box, trunk } = tree;
+      const crown: Crown = {
+        x: this.x0 + (box.x0 + box.w / 2) / ART_PX,
+        y: this.y0 + (box.y0 + box.h / 4) / ART_PX,
+        foot: this.y0 + (trunk.fy + 1) / ART_PX,
+        lean: [this.x0 + trunk.fx / ART_PX - tx - 0.5, this.y0 + (trunk.fy + 1) / ART_PX - ty - 1],
+      };
+      links.set(tile, tree);
+      crowns.set(tile, crown);
+      birds.set(tile, crown);
+      seats.set(tree, [{ tile, crown }]);
+    }
+    const update = (tree: PaintedTree<PaintedObject>, cover: number, oldEnough: boolean): void => {
+      const fx = this.x0 + tree.trunk.fx / ART_PX;
+      const fy = this.y0 + (tree.trunk.fy + 1) / ART_PX;
+      for (const { tile, crown } of seats.get(tree) ?? []) {
+        if (cover === 0) {
+          crowns.delete(tile);
+          birds.delete(tile);
+          continue;
+        }
+        const [x, y] = treePoint(crown.x, crown.y, fx, fy, cover);
+        const [cx, cy] = [tile % width + 0.5, Math.floor(tile / width) + 1];
+        const lean = crown.lean ?? [0, 0];
+        const [sx, sy] = treePoint(cx + lean[0], cy + lean[1], fx, fy, cover);
+        const seat: Crown = cover === 1 ? crown : { x, y, foot: fy, lean: [sx - cx, sy - cy] };
+        crowns.set(tile, seat);
+        if (oldEnough) birds.set(tile, seat);
+        else birds.delete(tile);
+      }
+    };
+    for (const [tree, { cover, birds: oldEnough }] of this.alteredTrees) update(tree, cover, oldEnough);
+    this.shelterStanding = (tree, cover, oldEnough) => {
+      if (!seats.has(tree)) return;
+      update(tree, cover, oldEnough);
+      onChange();
+    };
+    return { crowns, birds, cuttable: new Set(links.keys()) };
   }
 
   /** The pieces under axe blows move together about the drawn foot. */
   poseTree(tx: number, ty: number, dx: number, angle: number): boolean {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
-    if (!tree || tree.parts.length === 1) return false;
+    if (!tree) return false;
     const [x, y] = this.treeFoot(tx, ty)!;
+    const size = this.alteredTrees.get(tree)?.size ?? 1;
+    const shadowSize = growthStep(size);
     const trunkX = this.trunkX(tree.trunk);
     const rad = (angle * Math.PI) / 180;
     const c = Math.cos(rad);
@@ -3114,36 +3211,76 @@ export class PaintedMount {
       if (!spr) continue;
       const ox = (o.x0 + o.w / 2 - trunkX) / ART;
       const oy = (o.y0 + o.h - tree.trunk.fy - 1) / ART;
-      spr.setPosition(x + dx + ox * c - oy * s, y + ox * s + oy * c).setAngle(angle);
+      const rx = ox * c - oy * s;
+      const ry = ox * s + oy * c;
+      spr.setPosition(x + dx + rx * size, y + ry * size).setAngle(angle);
+      if (size !== 1) {
+        const caster = this.world.cast?.of(spr);
+        if (caster) {
+          caster.growthScale = shadowSize;
+          const at = caster.growthAt ??= [0, 0];
+          at[0] = x + dx + rx * shadowSize;
+          at[1] = y + ry * shadowSize;
+        }
+      }
     }
     return true;
   }
 
-  /** Hide or restore the tree's picture, shadow and crown shade, and patch the light masks over its box. */
-  fell(tx: number, ty: number, down: boolean): void {
+  /** Pose only the joined pieces. The slower fields are invalidated only at a named age. */
+  growTree(tx: number, ty: number, size: number, cover: number, birds: boolean): void {
     const tree = this.paintedTrees.get(tileKey(tx, ty));
-    if (!tree || this.felled.has(tree.trunk.i) === down) return;
-    for (const o of tree.parts) {
-      if (down) this.felled.add(o.i);
-      else this.felled.delete(o.i);
-      const seat = this.seatsOfPiece.get(o.i);
-      if (seat) this.seatVisible(seat, !this.isCleared(o.i));
-      const spr = this.sprites[this.spriteObj.indexOf(o)];
-      if (spr) {
-        const a = this.isCleared(o.i) ? 0 : 1;
-        const visible = !down && spr.texture.key !== '__DEFAULT';
-        spr.setAlpha(a).setVisible(visible);
-        const mesh = this.meshes.get(spr);
-        mesh?.setAlpha(a);
-        mesh?.setVisible(visible);
+    if (!tree) return;
+    const previous = this.alteredTrees.get(tree);
+    const oldSize = previous?.size ?? 1;
+    const oldCover = previous?.cover ?? 1;
+    if (oldSize === size && oldCover === cover && (previous?.birds ?? true) === birds) return;
+    if (size === 1 && cover === 1 && birds) this.alteredTrees.delete(tree);
+    else this.alteredTrees.set(tree, { size, cover, birds });
+    if (oldSize !== size) {
+      for (const o of tree.parts) {
+        if (size === 0) this.felled.add(o.i);
+        else this.felled.delete(o.i);
+        // a young tree stands on its own small contact until it is whole
+        const seat = this.seatsOfPiece.get(o.i);
+        if (seat) this.seatVisible(seat, this.standsWhole(o.i) && !this.isCleared(o.i));
+        const spr = this.sprites[this.spriteObj.indexOf(o)];
+        if (!spr) continue;
+        if (size > 0) spr.setScale(size / ART);
+        if (size === 0 || size === 1) {
+          const caster = this.world.cast?.of(spr);
+          if (caster) caster.growthScale = caster.growthAt = undefined;
+        }
+        if ((oldSize === 0) !== (size === 0)) {
+          const a = this.isCleared(o.i) ? 0 : 1;
+          const visible = size > 0 && spr.texture.key !== '__DEFAULT';
+          spr.setAlpha(a).setVisible(visible);
+          const mesh = this.meshes.get(spr);
+          mesh?.setAlpha(a);
+          mesh?.setVisible(visible);
+        }
       }
-      this.woods?.plateShade(o.i, !down);
+      if (size > 0) this.poseTree(tx, ty, 0, 0);
+      if (this.woods) {
+        const foot = this.treeFoot(tx, ty)!;
+        for (const o of tree.parts) this.woods.plateShade(o.i, size, foot);
+      }
     }
-    this.piecesVersion++;
-    this.litMinute = -1;
-    this.fallBoxes.push(tree.box);
-    this.standingStale = true;
-    this.fallCoverStale = true;
+    if (oldCover !== cover || (previous?.birds ?? true) !== birds) {
+      this.growthDiscs = undefined;
+      this.footGrowth = undefined;
+      this.shelterStanding?.(tree, cover, birds);
+      this.piecesVersion++;
+      this.litMinute = -1;
+      this.fallBoxes.push(tree.box);
+      this.standingStale = true;
+      this.fallCoverStale = true;
+    }
+  }
+
+  treeSize(tx: number, ty: number): number {
+    const tree = this.paintedTrees.get(tileKey(tx, ty));
+    return (tree && this.alteredTrees.get(tree)?.size) ?? 1;
   }
 
   /** A copy of the painted tree for the shared fall animation, turning about the painted trunk's foot. */
@@ -3174,6 +3311,12 @@ export class PaintedMount {
     return alpha && { x0: o.x0, y0: o.y0, w: o.w, h: o.h, alpha };
   }
 
+  private standingShape(o: PaintedObject, shape: Shape): Shape {
+    const tree = this.treeByPiece.get(o.i);
+    const size = tree && this.alteredTrees.get(tree)?.cover;
+    return tree && size !== undefined && size > 0 ? growthShape(shape, tree, size) : shape;
+  }
+
   /** A crown that the forest floor's shade round tree `o` is read from (fallenCover's box). */
   private crownNear(o: PaintedFallBox, p: PaintedObject): boolean {
     const by = 2 * (COVER.span + 8 * COVER.half) + 8;
@@ -3186,7 +3329,7 @@ export class PaintedMount {
     for (const p of this.scene.objects) {
       if (!paintedMeets(o, p) || this.isCleared(p.i) || (this.tiles && !this.pieceAlpha.has(p.i))) continue;
       const s = this.shapeOfPiece(p);
-      if (s) out.push(s);
+      if (s) out.push(this.standingShape(p, s));
     }
     return out;
   }
@@ -3196,10 +3339,12 @@ export class PaintedMount {
   private *gatherFallen(whole: CoverMasks): Generator<void, CoverMasks, void> {
     const read = new Map<number, Shape | undefined>();
     const fallen: Shape[] = [];
+    const growing: Shape[] = [];
     const near = new Map<number, Shape>();
+    const replaced = new Set<number>();
     this.fallWaits = false;
-    for (const tree of this.paintedTrees.values()) {
-      if (!this.felled.has(tree.trunk.i)) continue;
+    for (const [tree, { cover }] of this.alteredTrees) {
+      if (cover === 1) continue;
       const own = tree.parts.filter((o) => CANOPY.has(o.kind));
       const crowns = this.scene.objects.filter((p) => !tree.parts.includes(p) && this.crownNear(tree.box, p));
       for (const o of [...own, ...crowns]) {
@@ -3214,10 +3359,13 @@ export class PaintedMount {
       // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
       if (shapes.includes(undefined) || crowns.some((p) => !read.get(p.i))) continue;
       fallen.push(joinShapes(shapes as Shape[]));
-      for (const p of crowns) if (!this.isCleared(p.i)) near.set(p.i, read.get(p.i)!);
+      for (const o of own) replaced.add(o.i);
+      if (cover > 0) for (const shape of shapes as Shape[]) growing.push(growthShape(shape, tree, cover));
+      for (const p of crowns) if (!this.isCleared(p.i) || this.felled.has(p.i)) near.set(p.i, read.get(p.i)!);
       yield;
     }
-    return yield* fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
+    for (const i of replaced) near.delete(i);
+    return yield* fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()], growing);
   }
 
   private stepFallCover(): boolean {
@@ -3263,7 +3411,7 @@ export class PaintedMount {
       const { i } = this.spriteObj[k]!;
       const a = this.isCleared(i) ? 0 : hearthAlpha(this.rests, this.pictureIds, i, this.fireStands);
       const seat = this.seatsOfPiece.get(i);
-      if (seat) this.seatVisible(seat, a !== 0);
+      if (seat) this.seatVisible(seat, a !== 0 && this.standsWhole(i));
       spr.setAlpha(a);
       this.meshes.get(spr)?.setAlpha(a);
     });
@@ -3724,7 +3872,7 @@ export class PaintedMount {
     this.coverM = m;
     this.coverWhole = m;
     this.coverNext = undefined;
-    this.fallCoverStale = this.felled.size > 0;
+    this.fallCoverStale = this.alteredTrees.size > 0;
     const w = this.world;
     const key = 'painted:cover-shade';
     if (w.textures.exists(key)) w.textures.remove(key);
@@ -4500,7 +4648,9 @@ export class PaintedMount {
     const wk = `${u.ux},${u.uy}`;
     const tiles = this.tiles!;
     const textures = this.world.textures;
-    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
+    // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
+    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+      tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
       const c = document.createElement('canvas');
@@ -4878,7 +5028,7 @@ export class PaintedMount {
     const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
     if (this.realGrass && (layer.name === 'ground' || layer.name === 'ground-n')) return this.grassGround(b, layer, unit);
     if (layer.name === 'ground' && this.seatLand && !this.bakeFailed) {
-      const index = tiles!.units.indexOf(unit);
+      const index = tiles!.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
       if (!this.bakes() || !tiles!.grass?.mask[index]) {
         const seatUnit = layerKey(unit, 'ground');
         return this.groundPicture({ base: b, w: layer.w, h: layer.h, normal: false, readMask: false, bands: false, seatUnit }, unit);
@@ -5028,6 +5178,8 @@ export class PaintedMount {
       const a = new Uint8Array(o.w * o.h);
       for (let r = 0; r < o.h; r++) for (let q = 0; q < o.w; q++) a[r * o.w + q] = alpha![(at[2] + r) * sheetW + at[1] + q] ?? 0;
       this.pieceAlpha.set(o.i, a);
+      const tree = this.treeByPiece.get(o.i);
+      if (tree && this.alteredTrees.has(tree)) this.footGrowth = undefined;
       this.piecesVersion++;
       this.mist?.piece(o, a);
       arrived.push(o);
@@ -5197,15 +5349,17 @@ export class PaintedMount {
       const spr = this.sprites[k]!;
       const o = this.spriteObj[k];
       if (!o || !spr.visible || spr.alpha <= 0 || spr.texture.key === '__DEFAULT' || GROUND_COVER.has(o.kind) || isMassPiece(o, this.scene)) continue;
-      const bx = ox + o.x0 / ART;
-      const by = oy + o.y0 / ART;
-      const bw = o.w / ART;
-      const bh = o.h / ART;
+      const scale = (this.treeByPiece.get(o.i) && spr.scaleX) || 1 / ART;
+      const bw = o.w * scale;
+      const bh = o.h * scale;
+      const bx = scale === 1 / ART ? ox + o.x0 / ART : spr.x - bw / 2;
+      const by = scale === 1 / ART ? oy + o.y0 / ART : spr.y - bh;
       if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
-      const drop = this.dropOf(o.i, o.h);
+      const drop = this.dropOf(o.i, o.h) * (scale * ART);
+      const footY = by + (o.fy + 1 - o.y0) * scale;
       if (!bodyInReach(bx, by, bw, bh + drop, lights, art)) continue;
       // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
-      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth, drop });
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth, drop });
     }
     return out;
   }
@@ -5309,10 +5463,19 @@ export class PaintedMount {
     this.applyLight(true);
   }
 
+  /** A stump or sapling made after the mount takes the mist as the pieces the mount lit do. */
+  mistNode(node: Phaser.GameObjects.Sprite): void {
+    this.mistKit.push(node);
+  }
+
   trackNodeDraw(node: Phaser.GameObjects.Sprite): void {
     // A work blow can translate the trunk two pixels and turn it three degrees.
     const swing = 2 + Math.hypot(node.displayWidth, node.displayHeight) * (Math.PI / 60);
     this.offview?.addDraw(node, swing);
+  }
+
+  untrackNodeDraw(node: Phaser.GameObjects.Sprite): void {
+    this.offview?.remove(node);
   }
 
   /**
@@ -5386,6 +5549,14 @@ export class PaintedMount {
       }
       if (this.bark.had(drawing, img.x, img.y) !== drawing) this.uncoloured.add(tree);
       if (tree.stump) this.stumps.add(tree);
+    }
+    // a tree of the painting has no picture while it stands: its stump and its sapling are cut here, so that no fall waits for them
+    for (const [id, inst] of Object.entries(this.bundle.instances)) {
+      if (inst.kind !== 'resource') continue;
+      const r = this.bundle.resources[inst.source];
+      const foot = r?.painted ? this.treeFoot(inst.x, inst.y) : undefined;
+      if (!r || !foot) continue;
+      for (const ref of [emptyOf(r, drawingAt(this.bundle, id) ?? r.sprite), r.growth?.[0]]) if (ref) this.oakStage(ref, ...foot, [inst.x, inst.y]);
     }
     return images;
   }
@@ -5609,11 +5780,11 @@ export class PaintedMount {
 
   /**
    * The key a node is drawn from (world.ts refreshNodes): `skinOf`, but for a tree to fell nothing is made here. One without its copy keeps the kit's own picture until its turn, off the screen,
-   * and the frame in which it falls makes no picture. A sapling or a young tree that comes up on the screen is made at once, as every other piece is.
+   * and the frame in which it falls makes no picture. Timed growth uses existing textures and still retires queued copies from earlier stages.
    */
-  nodeSkin(id: string, ref: string, x: number, y: number): string {
+  nodeSkin(id: string, ref: string, x: number, y: number, cachedOnly = false): string {
     const t = this.trees.get(id);
-    if (!t || !this.bark) return this.skinOf(ref, x, y);
+    if (!t || !this.bark) return cachedOnly ? ref : this.skinOf(ref, x, y);
     const turned = t.ref !== ref;
     if (turned) {
       const dropped = this.treeCopy?.t === t && !(ref === t.stump && this.treeCopy.stump);
@@ -5627,9 +5798,10 @@ export class PaintedMount {
       if (dropped) this.releaseTreeSources();
       this.treeTurned = true;
     }
-    if (ref === t.stump && turned) this.readyStump(id);
+    if (ref === t.stump && turned && !cachedOnly) this.readyStump(id);
     const key = this.bark.had(ref, x, y);
     if (key !== undefined) return (this.onStone(x, y) === true && this.seated.get(`stone:${key}`)?.key) || key;
+    if (cachedOnly) return ref;
     const v = this.world.cameras.main.worldView;
     if (ref !== t.grown && ref !== t.stump && meets(t.box, { l: v.x, t: v.y, r: v.right, b: v.bottom })) return this.skinOf(ref, x, y);
     this.uncoloured.add(t);
@@ -5897,17 +6069,21 @@ export class PaintedMount {
       // a streamed land's pieces carry their alpha from their unit's arrival: one that has none yet is skipped whole (the lookup was per pixel, over every piece of every unit)
       const a = this.tiles ? this.pieceAlpha.get(o.i) : undefined;
       if ((this.tiles && !a) || this.isCleared(o.i)) continue;
+      const tree = this.treeByPiece.get(o.i);
+      const original = tree && this.alteredTrees.has(tree) ? this.shapeOfPiece(o) : undefined;
+      const scaled = original && this.standingShape(o, original);
+      const box = scaled ?? o;
       let x0 = width;
       let y0 = height;
       let x1 = -1;
       let y1 = -1;
-      for (let r = 0; r < o.h; r++) {
-        const gy = o.y0 + r;
+      for (let r = 0; r < box.h; r++) {
+        const gy = box.y0 + r;
         if (gy < 0 || gy >= height) continue;
-        for (let c = 0; c < o.w; c++) {
-          const gx = o.x0 + c;
+        for (let c = 0; c < box.w; c++) {
+          const gx = box.x0 + c;
           if (gx < 0 || gx >= width) continue;
-          if ((a ? a[r * o.w + c]! : this.alphaAt(o, r, c)) < 128) continue;
+          if ((scaled ? scaled.alpha[r * box.w + c]! : a ? a[r * box.w + c]! : this.alphaAt(o, r, c)) < 128) continue;
           const i = gy * width + gx;
           if (mask[i]) continue;
           mask[i] = 1;
@@ -5918,7 +6094,7 @@ export class PaintedMount {
         }
       }
       if (track && x1 > 0) this.standingDirty.push({ x0, y0, x1, y1 });
-      n += o.w * o.h;
+      n += box.w * box.h;
       if (n >= 8_000) {
         n = 0;
         yield;
@@ -6321,8 +6497,28 @@ export class PaintedMount {
     if (!this.hold.has('shadow')) {
       if (!this.shadeShare) {
         const foot = new FootShade(objs, FOOT_POINTS.points);
-        const solid = (j: number, r: number, c: number): boolean => (this.felled.size === 0 || !this.felled.has(objs[j]!.i)) && this.alphaAt(objs[j]!, r, c) >= 128;
-        this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid));
+        const solid = (j: number, r: number, c: number): boolean => {
+          const grown = this.footGrowth?.get(j);
+          if (grown === null) return false;
+          return (grown ? grown.alpha[r * grown.w + c]! : this.alphaAt(objs[j]!, r, c)) >= 128;
+        };
+        this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid, this.footGrowth));
+      }
+      if (this.alteredTrees.size && !this.footGrowth) {
+        this.footGrowth = new Map();
+        for (const [tree, { cover }] of this.alteredTrees) {
+          for (const o of tree.parts) {
+            const j = objs.indexOf(o);
+            if (j < 0) continue;
+            if (cover === 0) this.footGrowth.set(j, null);
+            else {
+              const shape = this.shapeOfPiece(o);
+              if (!shape) continue;
+              const [fx, fy] = treePoint(o.fx, o.fy + 1, tree.trunk.fx, tree.trunk.fy + 1, cover);
+              this.footGrowth.set(j, { ...growthShape(shape, tree, cover), fx, fy: fy - 1 });
+            }
+          }
+        }
       }
       this.shadeShare.set(((this.litMinute % 1440) + 1440) % 1440, this.piecesVersion);
       shaded = this.shadeShare.shown;
@@ -6576,6 +6772,8 @@ export class PaintedMount {
     if ((!this.tiles || this.mistKit.length > 0 || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
+      // what was destroyed has just left the mist's map
+      for (let i = this.mistKit.length - 1; i >= 0; i--) if (!this.mistKit[i]!.scene) this.mistKit.splice(i, 1);
     }
     return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower
   }
@@ -6867,6 +7065,7 @@ export class PaintedMount {
     }
     this.airOf().step({
       time,
+      smokeTime: w.fireSmokeTime(time),
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
@@ -8756,17 +8955,15 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const woods = readWoods(base, q.has('nowoods'));
   const cuts = readCuts(base, q.has('nocuts'));
   const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
-  // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
-  const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
-  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
+  const tiles = scene.tiles?.format === 1 ? scene.tiles : undefined;
+  const mount = new PaintedMount(raw, scene, base, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
   mount.setHeights(await heights);
   mount.setBlocks(await blocks);
-  mount.setEmitters(await pieces, await emitters, await openings);
-  mount.setTrees(await trees);
+  mount.setEmitters(await emitters, await openings);
   mount.setNotStone(await notStone);
   mount.setStand(await stand);
   mount.setGround(await ground);

@@ -19,6 +19,7 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
+import { nodeYield, resourceGrowthMs, TOO_YOUNG } from './resource-growth';
 import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, TreasureDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
@@ -42,7 +43,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { LYING_TORCHES, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, branchFire, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -83,6 +84,9 @@ import {
   fireOf,
   torchFireId,
   isTorchFire,
+  BURNING_BRANCH,
+  TOWN_TORCH_KERNEL,
+  kernelBefore,
   gradeShift,
   hourOf,
   isNight,
@@ -124,7 +128,7 @@ export type Action =
   | { t: 'start'; race?: string; starter?: string; name: string; look?: number }
   | { t: 'carve'; name: string }
   /** work one unit of a node (the client asks again when the unit ends, until the player stops); `grade` is a field of format-1 logs, read and set aside */
-  | { t: 'gather'; node: string; grade?: number; at: Tile }
+  | { t: 'gather'; node: string; grade?: number; at: Tile; grow?: true }
   /** dig a spot; `grade` likewise */
   | { t: 'dig'; spot: string; grade?: number; at: Tile }
   /** look inside a searchable (docs/design/SEARCH.md): its contents are drawn once a day and kept */
@@ -527,6 +531,15 @@ function namesNothing(a: Action): boolean {
   return Object.entries(a).some(([field, v]) => field !== 'name' && typeof v === 'string' && v in Object.prototype);
 }
 
+/** Stamp a live gather with the growth rule it played. */
+export function recordAction(bundle: Bundle, action: Action): Action {
+  if (action.t !== 'gather') return action;
+  if (resourceOf(bundle, action.node)?.growth_days !== undefined) return action.grow ? action : { ...action, grow: true };
+  if (action.grow === undefined) return action;
+  const { grow: _, ...gather } = action;
+  return gather;
+}
+
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
@@ -556,7 +569,9 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     firesOut(ctx, state.tick);
     // the valley's day turns at its dawn, before the action: the tally of the day that ended closes, and the nodes worked out are counted
     if (ctx.s.player.race !== '') for (const d of rollDay(bundle, ctx.s, state.tick)) ctx.events.push({ e: 'dawn', day: d.day, renewed: d.renewed });
+    expireBranch(ctx);
     apply(ctx, action, options);
+    douseInTown(ctx);
     autoQuests(ctx);
     expeditions(ctx);
     trimFinds(ctx.s.player);
@@ -589,7 +604,7 @@ export function replay(
   const events: GameEvent[] = [];
   for (let i = 0; i < log.length; i++) {
     const entry = log[i]!;
-    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs });
+    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs, replay: true });
     if (!r.ok) return { state, events, error: r.error, at: i };
     state = r.state;
     events.push(...r.events);
@@ -663,7 +678,7 @@ function act(ctx: Ctx, a: Action): void {
   if (ctx.s.player.fight != null && (a.t === 'craft' || a.t === 'kindle' || a.t === 'lay' || a.t === 'light' || a.t === 'restore')) refuse('Not during a fight.');
   switch (a.t) {
     case 'gather':
-      return gather(ctx, a.node, a.at);
+      return gather(ctx, a.node, a.at, !ctx.replay || a.grow === true);
     case 'dig':
       // a logged dig from format 1 may name a spot by its old source id
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
@@ -860,7 +875,7 @@ function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Ti
   return { x, y, w: 1, h: 1 };
 }
 
-function gather(ctx: Ctx, nodeId: string, at: Tile): void {
+function gather(ctx: Ctx, nodeId: string, at: Tile, useGrowth: boolean): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
   const inst = placedAt(b, nodeId);
@@ -874,7 +889,9 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   // the waits on its respawn are read before the gather changes the node
   const wait = waitPermille(b, s, nodeId, ctx.tick);
   const node = s.nodes[nodeId] ?? { readyAt: 0, draws: 0 };
-  if (ctx.tick < node.readyAt) refuse('It has not grown back yet.');
+  const growing = useGrowth && r.growth_days !== undefined && (!node.taken || node.harvestYield !== undefined);
+  const stock = growing ? nodeYield(r, node, ctx.tick) : ctx.tick >= node.readyAt ? r.yield : 0;
+  if (stock === 0) refuse(growing && node.regrowFrom !== undefined ? TOO_YOUNG : 'It has not grown back yet.');
   if (r.hours && !inHours(hourOf(b, ctx.tick), r.hours)) {
     refuse(`It can only be gathered between ${r.hours[0]}:00 and ${r.hours[1]}:00.`);
   }
@@ -886,20 +903,28 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
-  // the node's whole time, split into one share per unit: worked to the end it costs what it always did (D2)
+  // the node's whole time, split into one share per unit of a full one: worked to the end it costs what it always did (D2), and a young tree's few logs cost only their own
   const total = gatherMs(b, s, r, tool ?? helper);
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
   if (r.find) sideFind(ctx, nodeId, node, r.find);
-  const last = done + 1 >= r.yield;
+  const last = done + 1 >= stock;
   if (last) {
     // the node is worked out: the tool wears once for the whole node, and the respawn starts
     if (tool) wearTool(ctx, tool);
     if (helper) wearTool(ctx, helper);
-    node.readyAt = ctx.tick + ms + mulDiv(r.respawn_ms, wait, 1000);
+    const from = ctx.tick + ms;
+    const span = growing ? resourceGrowthMs(b.params, r) : r.respawn_ms;
+    node.readyAt = from + mulDiv(span, wait, 1000);
+    if (growing) node.regrowFrom = from;
+    else delete node.regrowFrom;
     delete node.taken;
-  } else node.taken = done + 1;
+    delete node.harvestYield;
+  } else {
+    node.taken = done + 1;
+    if (growing) node.harvestYield = stock;
+  }
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
@@ -1228,6 +1253,13 @@ function treat(ctx: Ctx, npcId: string, at: Tile): void {
 
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s, tick } = ctx;
+  if (itemId === BURNING_BRANCH && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTorch(b, itemId)) {
+    const fire = branchFire(b, s, fireId, tick);
+    if (!fire) refuse('There is no fire there to take a branch from.');
+    checkAt(ctx, at, fire.rect);
+    if (!fire.burns) refuse('The fire is out.');
+    return takeBurningBranch(ctx, tick + 50_000);
+  }
   if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
   // Old logs could feed a cold fire at any age. Keep those actions playable.
@@ -1380,11 +1412,27 @@ function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   if (!fire) refuse('There is no fire there.');
   checkAt(ctx, at, fire.rect);
   const held = heldTorch(b, s);
+  if (!kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, at)) refuse('Torches go out in town.');
   if (held?.item !== itemId) refuse('Take the torch in your hand first.');
   if (held.lit) refuse('The torch burns already.');
   if (!fire.burns) refuse('The fire is out.');
   s.player.torchLit = itemId;
   ctx.events.push({ e: 'torch_lit', item: itemId });
+}
+
+/** Transfer a flame directly into the hand. The old tool needs room in the bag. */
+function takeBurningBranch(ctx: Ctx, until: number): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  if (isTownTile(b, p.at)) refuse('Torches go out in town.');
+  if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
+  if (!hasRoomForBranch(b, s)) refuseRoom(ctx, p.worn.hand === undefined ? [] : [p.worn.hand]);
+  if (p.worn.hand !== undefined) unwear(ctx, 'hand', false);
+  p.worn.hand = BURNING_BRANCH;
+  p.torchLit = BURNING_BRANCH;
+  p.branchUntil = until;
+  ctx.events.push({ e: 'wear', item: BURNING_BRANCH, slot: 'hand', look: false });
+  ctx.events.push({ e: 'torch_lit', item: BURNING_BRANCH });
 }
 
 /** The torch leaves the hand burning: it lies where the flight ends for `torch.burn_ms`, and water puts it out for good. */
@@ -1397,15 +1445,21 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
   if (rest && rest[0] === p.at[0] && rest[1] === p.at[1]) refuse('There is no room to throw it there.');
   const why = rest && whyNoTorchOn(b, s, rest);
   if (why) refuse(why);
+  const until = kind === BURNING_BRANCH ? p.branchUntil! : tick + b.params.torch!.burn_ms;
   delete p.torchLit;
-  const told = ctx.events.length;
-  removeItem(ctx, kind, 1, true);
-  // the hand is empty because the torch flew: `stone_thrown` tells it, and nobody took anything off
-  ctx.events = [...ctx.events.slice(0, told), ...ctx.events.slice(told).filter((ev) => ev.e !== 'unwear')];
+  // The hand is empty because the torch flew; stone_thrown tells it.
+  if (kind === BURNING_BRANCH) {
+    delete p.worn.hand;
+    delete p.branchUntil;
+  } else {
+    const told = ctx.events.length;
+    removeItem(ctx, kind, 1, true);
+    ctx.events = [...ctx.events.slice(0, told), ...ctx.events.slice(told).filter((ev) => ev.e !== 'unwear')];
+  }
   if (rest) {
     const [dx, dy] = gridOrigin(b.map);
     const id = torchFireId([rest[0] - dx, rest[1] - dy], tick);
-    (p.torches ??= []).push({ id, item: kind, at: [rest[0], rest[1]], lit: tick, until: tick + b.params.torch!.burn_ms });
+    (p.torches ??= []).push({ id, item: kind, at: [rest[0], rest[1]], lit: tick, until });
     // time ends some first; of what still burns only the newest stay
     p.torches = lyingTorches(s, tick).slice(-LYING_TORCHES);
   }
@@ -1421,6 +1475,12 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
   const torch = torchesInReach(s, p.at, ctx.tick).find((t) => t.id === fireId);
   if (!torch) refuse('There is nothing like that here.');
   if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
+  if (!kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, p.at)) refuse('Torches go out in town.');
+  if (torch.item === BURNING_BRANCH) {
+    takeBurningBranch(ctx, torch.until);
+    p.torches = p.torches!.filter((other) => other !== torch);
+    return;
+  }
   // the bag as it is once the torch is in the hand: the torch takes no cell there, and what the hand held needs its own
   const then = { ...s, player: { ...p, worn: { ...p.worn, hand: torch.item } } };
   if (unplacedWith(b, then, { [torch.item]: 1 }) > unplacedWith(b, s, {})) refuseRoom(ctx, [torch.item]);
@@ -1440,13 +1500,33 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
  */
 function settleTorches(ctx: Ctx): void {
   const p = ctx.s.player;
-  if (p.torchLit !== undefined && (ctx.fell || p.worn.hand !== p.torchLit)) {
-    ctx.events.push({ e: 'torch_out', item: p.torchLit });
-    delete p.torchLit;
-  }
+  if (ctx.fell || p.worn.hand !== p.torchLit) putTorchOut(ctx);
+  else douseInTown(ctx);
   if (!p.torches) return;
   p.torches = lyingTorches(ctx.s, ctx.tick);
   if (p.torches.length === 0) delete p.torches;
+}
+
+function expireBranch(ctx: Ctx): void {
+  const until = ctx.s.player.branchUntil;
+  if (until !== undefined && until <= ctx.tick) putTorchOut(ctx);
+}
+
+function putTorchOut(ctx: Ctx): void {
+  const p = ctx.s.player;
+  const item = p.torchLit;
+  if (item === undefined) return;
+  if (item === BURNING_BRANCH) {
+    if (p.worn.hand === item) unwear(ctx, 'hand', false);
+    delete p.branchUntil;
+  }
+  delete p.torchLit;
+  ctx.events.push({ e: 'torch_out', item });
+}
+
+function douseInTown(ctx: Ctx): void {
+  const { b, s } = ctx;
+  if (s.player.torchLit !== undefined && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, s.player.at)) putTorchOut(ctx);
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -1625,6 +1705,7 @@ function sell(ctx: Ctx, npcId: string, itemId: string, qty: number, at: Tile): v
   checkQty(qty);
   const shop = shopOf(ctx, npcId, at);
   if (!shop.buys) refuse('This trader does not buy anything.');
+  if (itemId === BURNING_BRANCH) refuse('The trader does not want that.');
   if ((s.player.bag[itemId] ?? 0) < qty) refuse('You do not have that many.');
   // no good of the hunt carries a price (HUNTING section 9): it is made into something, never sold raw
   if (huntGoods(b).has(itemId)) refuse('Nobody buys that raw: make something of it.');
@@ -2305,6 +2386,7 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   if (fallIfDown(ctx)) return true;
   p.at = [at[0], at[1]];
   p.movedAt = tick;
+  douseInTown(ctx);
   gradeEvents(ctx, before);
   if (isSafe(b, s, at)) {
     if (ctx.walkOut === undefined) reachSafety(ctx);
@@ -3306,6 +3388,7 @@ export function fightHurt(bundle: Bundle, state: State, amount: number, foe: str
   const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false };
   ageBurntPlaces(bundle, ctx.s, tick);
   ctx.s.tick = tick;
+  expireBranch(ctx);
   hurt(ctx, amount, 'foe', foe);
   fallIfDown(ctx);
   // a fall in a fight ends no step, so the torch of who fell goes out here
@@ -3321,6 +3404,8 @@ export function fightBell(bundle: Bundle, state: State, tick: number): { state: 
   ctx.s = structuredClone(state);
   ageBurntPlaces(bundle, ctx.s, tick);
   ctx.s.tick = tick;
+  expireBranch(ctx);
   expeditions(ctx);
+  douseInTown(ctx);
   return { state: ctx.s, events: ctx.events };
 }

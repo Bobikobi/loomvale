@@ -74,7 +74,7 @@ export function joinTrees<O extends TreePiece>(file: TreesFile | undefined, piec
   }
   for (const t of file.trees) {
     const trunk = byId.get(t.piece);
-    if (trunk?.kind !== 'oak') continue;
+    if (trunk?.kind !== 'oak' && trunk?.kind !== 'pine') continue;
     const parts = [trunk, ...(t.parts ?? []).map((id) => byId.get(id))];
     if (parts.every((o) => o !== undefined)) out.set(tileKey(t.x, t.y), { trunk, parts, box: boxOf(parts) });
   }
@@ -84,6 +84,32 @@ export function joinTrees<O extends TreePiece>(file: TreesFile | undefined, piec
 /** A piece's opaque pixels where it lies: its box in scene px and its alpha, row by row. */
 export interface Shape extends Box {
   alpha: ArrayLike<number>;
+}
+
+/** Scale only this piece's alpha about the trunk's foot, taking samples at art-pixel centres. */
+export function growthShape(shape: Shape, tree: PaintedTree, size: number): Shape {
+  if (size === 1) return shape;
+  const { fx, fy } = tree.trunk;
+  const foot = fy + 1;
+  const x0 = Math.ceil(fx + (shape.x0 - fx) * size - 0.5);
+  const y0 = Math.ceil(foot + (shape.y0 - foot) * size - 0.5);
+  const w = Math.ceil(fx + (shape.x0 + shape.w - fx) * size - 0.5) - x0;
+  const h = Math.ceil(foot + (shape.y0 + shape.h - foot) * size - 0.5) - y0;
+  const alpha = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const sy = Math.floor(foot + (y0 + y + 0.5 - foot) / size) - shape.y0;
+    const row = Math.max(0, Math.min(shape.h - 1, sy)) * shape.w;
+    for (let x = 0; x < w; x++) {
+      const sx = Math.floor(fx + (x0 + x + 0.5 - fx) / size) - shape.x0;
+      alpha[y * w + x] = shape.alpha[row + Math.max(0, Math.min(shape.w - 1, sx))]!;
+    }
+  }
+  return { x0, y0, w, h, alpha };
+}
+
+/** Scale a point about the painted foot. Used for both the parts of a tree and its authored seats. */
+export function treePoint(x: number, y: number, fx: number, fy: number, size: number): [number, number] {
+  return [fx + (x - fx) * size, fy + (y - fy) * size];
 }
 
 const SOLID = 128;
@@ -147,7 +173,7 @@ export function restampBox(mask: Uint8Array, W: number, H: number, tree: Box, sh
  * exporter's reading is kept everywhere else. `standing` is every canopy piece that stands now. It yields after each crown and all through the two readings of each tree's box, less than a millisecond apart (painted-cover.ts `STEP_CELLS`), so the caller fills its own share of a frame; the result is a new object, never
  * `whole` written into, because the figure goes on reading the old masks until the new shade is laid.
  */
-export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: readonly Shape[], standing: readonly Shape[]): Generator<void, CoverMasks, void> {
+export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: readonly Shape[], standing: readonly Shape[], growing: readonly Shape[] = []): Generator<void, CoverMasks, void> {
   if (!fallen.length) return whole;
   const { cfg } = whole;
   const k = cfg.half;
@@ -168,10 +194,12 @@ export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: re
       stampInto(cover, box, [s]);
       yield;
     }
+    const original = growing.length ? cover.slice() : cover;
+    if (growing.length) stampInto(cover, box, growing);
     const without = yield* coverMaskSteps(cover, box.w, box.h, cfg);
     yield;
-    stampInto(cover, box, fallen);
-    const withThem = yield* coverMaskSteps(cover, box.w, box.h, cfg);
+    stampInto(original, box, fallen);
+    const withThem = yield* coverMaskSteps(original, box.w, box.h, cfg);
     for (let cy = iy0 / k; cy < Math.ceil(iy1 / k); cy++) {
       for (let cx = ix0 / k; cx < Math.ceil(ix1 / k); cx++) {
         const from = (cy - y0 / k) * without.w + cx - x0 / k;

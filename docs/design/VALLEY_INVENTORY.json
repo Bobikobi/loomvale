@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "752 rows (724 with art, 28 n/a): 1 16px, 318 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "760 rows (732 with art, 28 n/a): 1 16px, 326 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 318,
+    "rich": 326,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -76,7 +76,7 @@
     },
     "node": {
       "16px": 0,
-      "rich": 66,
+      "rich": 68,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 20,
+      "rich": 26,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -177,6 +177,7 @@
     ]
   },
   "unsourced_items": [
+    "core/burning-branch",
     "core/frame-pack",
     "core/herb-pouch",
     "core/light-cloak",
@@ -6210,6 +6211,26 @@
       "sheet": "content/kit/core/props/tree_oak.png"
     },
     {
+      "id": "core/painted-valley-oaks-middle#0",
+      "kind": "node",
+      "where": "22,23",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-valley-oaks-middle.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-small#0",
+      "kind": "node",
+      "where": "34,13",
+      "state": "rich",
+      "frames": null,
+      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "source": "content/core/resources/painted-valley-oaks-small.json",
+      "sheet": "content/kit/core/props/tree_oak.png"
+    },
+    {
       "id": "core/reed-bank#0",
       "kind": "node",
       "where": "4,31",
@@ -6547,6 +6568,66 @@
       "frames": null,
       "note": "core/base-kit:props/young_tree",
       "source": "content/core/resources/painted-oaks.json",
+      "sheet": "content/kit/core/props/young_tree.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-middle:empty",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump",
+      "source": "content/core/resources/painted-valley-oaks-middle.json",
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-middle:growth 1",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sapling",
+      "source": "content/core/resources/painted-valley-oaks-middle.json",
+      "sheet": "content/kit/core/props/sapling.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-middle:growth 2",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/young_tree",
+      "source": "content/core/resources/painted-valley-oaks-middle.json",
+      "sheet": "content/kit/core/props/young_tree.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-small:empty",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/oak_stump",
+      "source": "content/core/resources/painted-valley-oaks-small.json",
+      "sheet": "content/kit/core/props/oak_stump.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-small:growth 1",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sapling",
+      "source": "content/core/resources/painted-valley-oaks-small.json",
+      "sheet": "content/kit/core/props/sapling.png"
+    },
+    {
+      "id": "core/painted-valley-oaks-small:growth 2",
+      "kind": "node stage",
+      "where": "1 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/young_tree",
+      "source": "content/core/resources/painted-valley-oaks-small.json",
       "sheet": "content/kit/core/props/young_tree.png"
     },
     {

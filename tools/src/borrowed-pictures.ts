@@ -20,6 +20,7 @@ const BASE = 'core/base-kit:items/';
 
 /** One picture that shows each of several items. A new name here says that somebody looked. */
 export const SHOWS: Readonly<Record<string, { items: readonly string[]; why: string }>> = {
+  [`${BASE}torch`]: { items: ['core/torch', 'core/burning-branch'], why: 'a branch held as a torch (decisions/2027-01-01-a-flame-from-any-fire.md)' },
   [`${BASE}raw-meat`]: { items: ['core/hare-meat', 'core/roe-meat', 'core/wolf-meat'], why: 'raw meat on the bone (DECISIONS 2026-12-19, wave 1)' },
   [`${BASE}hare-hide`]: { items: ['core/hare-hide', 'core/roe-hide', 'core/wolf-hide', 'core/hare-fur'], why: "a hide with its fur, for the hides and the fur of the three animals (DECISIONS 2026-12-19, wave 1)" },
   [`${BASE}long-bone`]: { items: ['core/hare-bone', 'core/roe-bone'], why: 'a long bone (DECISIONS 2026-12-19, wave 2)' },
