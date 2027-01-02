@@ -2556,12 +2556,27 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
+/** A tile a slot of the map names, and how far beside its middle a character is drawn. */
+const SlotTile = Type.Object(
+  {
+    ...Tile('').properties,
+    dx: Type.Optional(
+      Type.Integer({
+        minimum: -16,
+        maximum: 16,
+        description: "For a character's tile alone: how far beside the tile's middle they are drawn, in art px (64 a tile), less than 0 to the west. For a place with something drawn close on one side. Only the picture moves: they are spoken to on their tile. Left out: the middle.",
+      }),
+    ),
+  },
+  { additionalProperties: false, description: 'A tile inside the slot, in map tiles.' },
+);
+
 /** A slot of a whole map, which may name the tiles its nodes or dig spots stand on: they depend on the map's picture, so they live beside it and not in the resource or the treasure. */
 const MapSlot = Type.Object(
   {
     ...Slot.properties,
     tiles: Type.Optional(
-      Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+      Type.Array(SlotTile, {
         minItems: 1,
         maxItems: 8,
         description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves. A character's slot may name one: the tile they stand on, which may be shut ground. Left out, they stand in the slot's middle.",

@@ -1473,8 +1473,8 @@
       "height": 44,
       "r": 6,
       "front": 191,
-      "why": "Elder Maru at his place, tile 13,8, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
-      "pts": [[794, 178], [806, 178]]
+      "why": "Elder Maru at his place, tile 13,8 and 6 px west of its middle, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[788, 178], [800, 178]]
     },
     {
       "id": "town-rock-64",

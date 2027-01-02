@@ -17,6 +17,7 @@ import { wayIn } from '../src/home-hours';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, insidePolygon, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
+import { besideOf } from '../src/townsfolk';
 import { ART_PX, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 
 const b: Bundle = loadBundle();
@@ -145,7 +146,7 @@ describe('the town wall at its west corner', () => {
 
   test('Maru, his way home and whoever speaks to him in the town are on one side of the wall', () => {
     const [x, y] = npcTile(b, 'core/elder')!;
-    const feet = [(x + 0.5) * ART_PX, (y + 1) * ART_PX] as const;
+    const feet = [(x + 0.5) * ART_PX + besideOf(b, 'core/elder'), (y + 1) * ART_PX] as const;
     const { door } = b.npcs['core/elder']!.home!;
     expect(inTown(feet)).toBe(true);
     const way = wayIn(feet, (door[0] + 0.5) * ART_PX, (door[1] + 1) * ART_PX);
@@ -358,7 +359,7 @@ describe('the town wall at its west corner', () => {
   test('nobody walks into Maru: his tile is her body\'s ground, and his feet hold her on every side, a sole\'s width off his figure', () => {
     // his place as it is drawn: a figure 26 px wide, its soles at the tile's lower edge
     const at = npcTile(b, 'core/elder')!;
-    const [cx, sole] = [(at[0] + 0.5) * ART_PX, (at[1] + 1) * ART_PX];
+    const [cx, sole] = [(at[0] + 0.5) * ART_PX + besideOf(b, 'core/elder'), (at[1] + 1) * ART_PX];
     const inHim = (x: number, y: number): boolean => Math.abs(x - cx) < 13 && Math.abs(y + SOLE_DRAWN - sole) < 8;
     const learnt = new Walker() as unknown as { outline: unknown };
     const reached: string[] = [];

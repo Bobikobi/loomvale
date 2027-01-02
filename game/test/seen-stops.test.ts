@@ -18,6 +18,7 @@ import named from '../src/body-ground.json';
 import { type Names, bodyGroundOf, denShut } from '../src/body-ground';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
+import { besideOf } from '../src/townsfolk';
 import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, Walker, boxFree } from '../src/walking';
 import { SEEN, STEP, TOP, blocks, fixture, flood, inkNear, scene, seenFrom, valleyGround, valleyInk } from './helpers/valley-ground';
 
@@ -78,8 +79,8 @@ test('every foot of a drawn foot line lies within 8 px of something drawn', () =
 
 test('the line of a person, drawn by the kit and not by the painting, lies at the feet of a character of the map', () => {
   const b = loadCoreBundle();
-  // a character's line is 14 px over the lower edge of its tile, in its middle; the picture starts one tile in and TOP rows down
-  const feet = Object.keys(b.npcs).map((id) => npcTile(b, id)!).map(([x, y]) => `${(x - 0.5) * 64},${(y + 1 - TOP) * 64 - 14}`);
+  // a character's line is 14 px over the lower edge of its tile, under the middle of the figure as it is drawn; the picture starts one tile in and TOP rows down
+  const feet = Object.keys(b.npcs).map((id) => [npcTile(b, id)!, besideOf(b, id)] as const).map(([[x, y], dx]) => `${(x - 0.5) * 64 + dx},${(y + 1 - TOP) * 64 - 14}`);
   const people = lines.filter((l) => l.kind === 'person');
   expect(people.map((l) => l.id)).toEqual(['town-maru']);
   for (const { id, pts } of people) expect(feet, id).toContain(`${(pts[0]![0] + pts.at(-1)![0]) / 2},${pts[0]![1]}`);

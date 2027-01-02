@@ -13,7 +13,7 @@ cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
 cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
 const FILE = join(root, 'core', 'map.json');
 const shipped = readFileSync(FILE, 'utf8');
-interface Slot { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number }[]; tiles_for?: string }
+interface Slot { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number; dx?: number }[]; tiles_for?: string }
 
 /** What the check says of the hall's spots standing on these tiles, with anything else done to the map's slots first. */
 function said(tiles: [number, number][], change: (slot: (id: string) => Slot) => void = () => {}): string[] {
@@ -70,6 +70,8 @@ describe('the tiles a slot names', () => {
     expect(at([13, 8])).toEqual([]);
     expect(at([13, 8], [13, 7])).toEqual([expect.stringContaining('names 2 tiles for "core/elder"')]);
     expect(at([14, 8])).toEqual([expect.stringContaining('lies outside the slot "core/elder-house"')]);
+    // beside the middle of the tile is for a figure; a node is laid on its tile
+    expect(said(good, (slot) => { slot('core/ruins-hall').tiles = good.map(([x, y], i) => ({ x, y, ...(i === 0 ? { dx: 4 } : {}) })); })).toEqual([expect.stringContaining('only a character is drawn beside')]);
     // the whole of the slot's surroundings shut: nobody could speak to them
     const json = JSON.parse(shipped);
     json.map.ground = (json.map.ground as string[]).map((row, y) => (y >= 7 && y <= 9 ? `${row.slice(0, 12)}^^^${row.slice(15)}` : row));

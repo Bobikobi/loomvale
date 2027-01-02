@@ -1190,6 +1190,7 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       if (held) err(`${at}.0`, `the tile ${p.x},${p.y} already holds ${held[0]}`);
       return;
     }
+    slot.tiles.forEach((p, i) => { if (p.dx !== undefined) err(`${at}.${i}.dx`, 'only a character is drawn beside the middle of their tile'); });
     const t = fill[0];
     if (!t) return err(at, `"${slot.id}" names tiles, and no node, treasure or character fills it`);
     if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);

@@ -9,7 +9,7 @@ import { LAMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wa
 import { houseShare } from '../src/light';
 import { questTargets } from '../src/targets';
 import { doorOpensFor } from '../src/room-doors';
-import type { Sheets } from '../src/townsfolk';
+import { type Sheets, besideOf } from '../src/townsfolk';
 import * as steps from '../src/audio/steps';
 import { WALK_PACE } from '../src/townwalk';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -228,13 +228,13 @@ describe('the way to his door', () => {
     const [x, y] = npcTile(b, MARU)!;
     const [dx, dy] = b.npcs[MARU]!.home!.door;
     expect([x, y]).toEqual([dx, dy + 2]);
-    const place = [(x + 0.5) * T, (y + 1) * T] as const;
+    const place = [(x + 0.5) * T + (besideOf(b, MARU) * T) / 64, (y + 1) * T] as const;
     // the drawn door's middle lies a few px beside the tile's
     for (const off of [-2, 0, 2]) {
       const w = wayIn(place, (dx + 0.5) * T + off, (dy + 1) * T);
       expect(w).toHaveLength(2);
       for (let walked = 0; walked < 2 * T; walked += 2) expect(wayAt(w, walked)).toMatchObject({ view: 'back', flip: false });
-      expect(wayAt(w, 99)).toMatchObject({ x: place[0] + off, y: (dy + 1) * T, view: 'back', done: true });
+      expect(wayAt(w, 99)).toMatchObject({ x: (dx + 0.5) * T + off, y: (dy + 1) * T, view: 'back', done: true });
       for (let walked = 0; walked < 2 * T; walked += 2) expect(wayAt([...w].reverse(), walked)).toMatchObject({ view: 'front', flip: false });
       // she stands on the step: he waits; she stands before the notice board, beside it: he goes
       expect(onWay(w, [place[0], (dy + 1.5) * T], reach)).toBe(true);
