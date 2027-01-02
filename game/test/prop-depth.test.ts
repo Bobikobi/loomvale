@@ -255,7 +255,7 @@ test('felling removes just that tree’s shelter, including a seat on the next t
   const mount = Object.assign(Object.create(PaintedMount.prototype), {
     scene: { id: 'valley-v1', cell: 64 }, shelter, x0: 1, y0: 6,
     paintedTrees: new Map([['33,10', tree]]), treeByPiece: new Map([[110, tree]]), treeByFoot: new Map([['2123,320', tree]]), discs: [foot],
-    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], sprites: [], spriteObj: [], woods: { plateShade },
+    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], sprites: [], spriteObj: [], seatsOfPiece: new Map(), woods: { plateShade },
   }) as PaintedMount;
   const changed = vi.fn();
   const { crowns, birds, cuttable } = mount.treeShelter(41, changed);

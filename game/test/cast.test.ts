@@ -504,6 +504,16 @@ describe('a night pool\'s soft sun leaves the contact to the pool (#1204 contact
     expect(hard.z!.some((z) => bandOf(z) === 0)).toBe(true);
   });
 
+  test('the baked seat replaces the old joint across every rest', () => {
+    for (const rest of ['standing', 'rooted', 'round', 'lying', 'embedded'] as const) {
+      expect(shadowOf(post, level, rest).contact).toHaveLength(1);
+      const seated = shadowOf(post, { ...level, seated: true }, rest);
+      expect(seated.contact).toEqual([]);
+      expect(seated.z!.some((z) => bandOf(z) === 0)).toBe(false);
+      if (rest === 'standing' || rest === 'rooted' || rest === 'round') expect(seated.spans.length).toBeGreaterThan(0);
+    }
+  });
+
   test('with it no row lies in the contact band and none of the contact rows is cast', () => {
     const soft = shadowOf(post, { ...level, soft: true });
     expect(soft.spans.length).toBeGreaterThan(0);

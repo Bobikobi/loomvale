@@ -24,7 +24,7 @@ vi.mock('phaser', () => {
     has: () => true,
   });
 });
-vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, spriteFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/ui/panels', async (original) => ({ ...await original<typeof import('../src/ui/panels')>(), openBag: vi.fn() }));
 
 let base: Bundle | undefined;

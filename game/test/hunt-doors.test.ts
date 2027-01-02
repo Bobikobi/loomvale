@@ -35,7 +35,7 @@ vi.mock('phaser', () => {
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
 vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), standingRows: () => ({ top: 0, bottom: 15, h: 16 }) }));
-vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, spriteFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
 vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
 

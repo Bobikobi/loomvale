@@ -321,7 +321,7 @@ test('a house front, a stall and a post of the painting take the lamp whole; a p
   const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
   expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
   const painted = {
-    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsHeap: (i: number) => kinds[i] === 'rock', pieceIsBuilt: (i: number) => built.includes(kinds[i]!), pieceIsRooted: (i: number) => PaintedMount.prototype.pieceIsRooted.call(land as never, i),
+    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceHasSeat: () => false, pieceIsHeap: (i: number) => kinds[i] === 'rock', pieceIsBuilt: (i: number) => built.includes(kinds[i]!), pieceIsRooted: (i: number) => PaintedMount.prototype.pieceIsRooted.call(land as never, i),
     pieceCasters: () => kinds.map((_, i) => ({ spr: { depth: i }, i, view: { bx: 200, by: 140, bw: 20, bh: 20 }, coverFrom: 0, drop: 0 })),
   };
   app.painted = painted as never;

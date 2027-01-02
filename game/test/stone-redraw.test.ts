@@ -9,6 +9,7 @@ import { type Action, type Bundle, type PublicState, type State, type Tile, newS
 import { loadBundle } from '../../tools/test/helpers/world';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../src/stone-art';
 import { app } from '../src/app';
+import { stoneSeatId } from '../src/kit-placement';
 import { StoneLayer } from '../src/scenes/stones';
 import { WorldScene } from '../src/scenes/world';
 
@@ -28,6 +29,7 @@ vi.mock('../src/kitart', async (original) => {
   const image = (): Record<string, unknown> => {
     const i: Record<string, unknown> = { alive: true };
     for (const m of ['setOrigin', 'setDepth', 'setScale', 'setPosition', 'setVisible', 'setAlpha']) i[m] = () => i;
+    i.setData = (key: string, value: unknown) => Object.assign(i, { data: { ...i.data as object, [key]: value } });
     i.destroy = () => { i.alive = false; };
     return i;
   };
@@ -146,5 +148,30 @@ describe('the stone layer follows an accepted act at once', () => {
     layer.frame(501);
     expect(casting.size).toBe(all);
     expect(lying()).toHaveLength(all);
+  });
+
+  test('a stone keeps one seat id for its tile when it is made again, and a spot without its stone gives its seat up', () => {
+    const at: Tile = [20, 20];
+    const { session } = scene(at);
+    const seated: string[] = [];
+    const taken: string[] = [];
+    const layer = new StoneLayer({} as never, base, 0, undefined,
+      (img) => seated.push((img as unknown as { data: { seatId: string } }).data.seatId), (id) => taken.push(id));
+    layer.refresh(session.state, session.tick);
+    const first = seated.splice(0);
+    const spots = stoneSpots(base).map(({ x, y }) => stoneSeatId(x, y));
+    expect(new Set(first).size).toBe(first.length);
+    expect(first).toEqual(expect.arrayContaining(spots));
+    expect(taken).toEqual([]);
+    layer.destroy();
+    layer.refresh(session.state, session.tick);
+    expect(seated).toEqual(first);
+    const { x, y, kind } = stoneSpots(base)[0]!;
+    const lifted = step(base, { ...session.state, player: { ...session.state.player, at: [x, y] } } as State, { t: 'lift', kind, at: [x, y] }, session.tick);
+    expect(lifted.ok, lifted.ok ? '' : lifted.error).toBe(true);
+    if (!lifted.ok) return;
+    const reloaded = new StoneLayer({} as never, base, 0, undefined, undefined, (id) => taken.push(id));
+    reloaded.refresh(lifted.state, session.tick);
+    expect(taken).toEqual([stoneSeatId(x, y)]);
   });
 });

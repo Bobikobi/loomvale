@@ -68,6 +68,8 @@ export interface Sun {
   soft?: boolean;
   /** the feet are hidden (deep grass): no contact band is laid, and every other row keeps its own band */
   bare?: boolean;
+  /** This object already has a joint baked into the painted ground. */
+  seated?: boolean;
   /** the shadow a figure throws from the torch in its own hand (her-shadow.ts herSuns): its footprint is an oval that ends at the soles, so no square corner of it lies before the feet (pool-casters.ts herShade) */
   heel?: boolean;
 }
@@ -470,7 +472,7 @@ export function maskOfAlpha(alpha: Uint8Array, w: number, h: number): Mask {
  */
 export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow {
   if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h, z: [] };
-  if (rest === 'embedded') return { spans: [], minX: 0, maxX: -1, height: 0, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: [] };
+  if (rest === 'embedded') return { spans: [], minX: 0, maxX: -1, height: 0, contact: sun.seated ? [] : mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: [] };
   if (rest === 'lying') return lyingShadowOf(mask, sun, FALLOFF.lie);
   if (rest === 'round') return roundShadowOf(mask, sun);
   const spans: ShadowSpan[] = [];
@@ -489,7 +491,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
     if (!row || row.length === 0) continue;
     const z = mask.feet - y;
     // a soft sun leaves the contact band to the pool's contact, and its rows lie a band softer
-    if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
+    if ((soft || sun.bare || sun.seated) && z <= FALLOFF.bands[0].to) continue;
     const zb = soft ? z + FALLOFF.bands[1].to : z;
     const dy = roundHalf(z * sun.sy);
     const dx = roundHalf(z * sun.sx);
@@ -512,7 +514,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
           while (x <= b && roots.foot[x] === f) x++;
           const z = f - y;
           // as over the roots: a soft or a bare sun leaves the contact band out, and nothing more
-          if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
+          if ((soft || sun.bare || sun.seated) && z <= FALLOFF.bands[0].to) continue;
           const sx = start + roundHalf(z * sun.sx);
           for (let k = k0; k <= k1; k++) {
             const dy = f - mask.feet + roundHalf(z * sun.sy) + k;
@@ -526,7 +528,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
       }
     }
   }
-  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: sun.seated ? [] : mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /** The row where a tree's trunk starts to spread into its roots (ROOTS) and the lowest solid row of each column. */
@@ -572,18 +574,18 @@ function roundShadowOf(mask: Mask, sun: Sun): Shadow {
         const f = foot[start]!;
         while (x <= b && foot[x] === f) x++;
         const z = f - y;
-        if (soft && z <= FALLOFF.bands[0].to) continue;
+        if ((soft || sun.seated) && z <= FALLOFF.bands[0].to) continue;
         for (let k = k0; k <= k1; k++) lay(start + roundHalf(z * sun.sx), f - mask.feet + roundHalf(z * sun.sy) + k, x - start, soft ? z + FALLOFF.bands[1].to : z);
       }
     }
   }
-  const seam = soft ? 0 : Math.round(tall * ROUND.seam);
+  const seam = soft || sun.seated ? 0 : Math.round(tall * ROUND.seam);
   for (let x = 0; x < mask.w; x++) {
     const f = bottom[x]!;
     if (f < line) continue;
     for (let k = 1; k <= seam; k++) lay(x, f - mask.feet + k, 1, k === 1 ? 0 : FALLOFF.bands[0].to + 1);
   }
-  return { spans, minX: spans.length > 0 ? minX : 0, maxX: spans.length > 0 ? maxX : -1, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX: spans.length > 0 ? maxX : -1, height, contact: sun.seated ? [] : mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /**
@@ -632,6 +634,10 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
       }
       const start = gx;
       const band = bandOf(z);
+      if (sun.seated && band === 0) {
+        gx++;
+        continue;
+      }
       let zMin = z;
       while (gx < gw) {
         const zz = zAt[gy * gw + gx]!;
@@ -647,7 +653,7 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
       height = Math.max(height, y + 1);
     }
   }
-  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: sun.seated ? [] : mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /**

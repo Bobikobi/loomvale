@@ -6,49 +6,16 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { SHADOW, type Rest } from './cast';
+import { SHADOW } from './cast';
 import { ART_PX } from './walking';
 import { T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { baseScale, kitImage } from './kitart';
 import { keepSilhouette } from './halo-pictures';
-import { FIND_LIES } from './mist';
+import { lainPicture, lainPose, PRESSED, SHADE } from './lain-pose';
 import { NIGHT_LAYERS } from './light';
 import { groundFit } from './painted-scale';
 
-interface Pose {
-  /** degrees clockwise */
-  tilt: number;
-  /** drawn as in a mirror, before the turn */
-  mirror?: boolean;
-  /** how it meets the ground (cast.ts Rest) */
-  rest: Rest;
-  /** art px a sheet px, where a find's size today (contact.ts GROUND_FIND) is not the one to lie at */
-  factor?: number;
-  /** a contact shade of its own, where the common one is hardly seen */
-  shade?: typeof SHADE;
-  /** it catches a near torch on its upper edge */
-  edge?: true;
-}
-
-/** the contact shade: its strongest alpha, its blur (art px) and how far south of the thing it lies (art px) */
-const SHADE: { alpha: number; sigma: number; down: number } = { alpha: 0.6, sigma: 1.5, down: 1 };
-const DEEP = { alpha: 0.85, sigma: 1.5, down: 2.5 };
-
-/**
- * A walking staff of 1.5 m is 43 art px long (today 27). The axe keeps today's 28 (0.9 m is 26) and lies on its side, its haft 18 degrees off level, the blade toward the
- * viewer and the head to the east, out of the mist that lies over the west of its tile at the start.
- * The trowel (27 long, 0.3 m is
- * 9, at most 17) keeps the size it has in the hand.
- */
-const POSES: Readonly<Record<string, Pose>> = {
-  'items/walking-staff': { tilt: FIND_LIES.tilt, rest: 'lying', factor: 0.5, edge: true },
-  'items/axe': { tilt: 72, mirror: true, rest: 'lying', shade: DEEP },
-  'items/trowel': { tilt: FIND_LIES.tilt, rest: 'lying' },
-};
-
-/** art px: how far round the thing the grass is pressed */
-const PRESSED = 3;
 /** The lit edge: its width in texels, its warm colour, its strongest alpha, and the tiles within which the torch is near (full, then gone). */
 const EDGE = { wide: 2, ink: [226, 134, 36], alpha: 0.85, near: 1.3, gone: 2 } as const;
 
@@ -109,12 +76,9 @@ export interface Lain {
   shade: Phaser.GameObjects.Image;
 }
 
-/** Whether a thing's picture has a way to lie: every start's own tool must, or it lies half-buried with no star to find it by. */
-export const hasPose = (ref: string): boolean => ref.slice(ref.indexOf(':') + 1) in POSES;
-
 /** The thing and its contact shade, or undefined off a painted land, where the thing has no pose here or its pixels cannot be read (then it lies as it does today). */
 export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, depth: number): Lain | undefined {
-  const pose = POSES[ref.slice(ref.indexOf(':') + 1)];
+  const pose = lainPose(ref);
   const sprites = app.bundle?.sprites as Record<string, { w: number; h: number; density: number }> | undefined;
   if (!app.painted || !pose || !sprites?.[ref]) return undefined;
   const key = `lain:${ref}`;
@@ -129,31 +93,8 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, 
     if (!read) return undefined;
     read.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, fw, fh, 0, 0, fw, fh);
     const src = read.getImageData(0, 0, fw, fh).data;
-    // one texel of the baked picture is one screen pixel at the game's zoom, so it is as sharp as the kit's own drawn at this size
+    const { data, solid, size, cells, density } = lainPicture(pose, src, fw, fh, baseScale(ref) * groundFit(ref));
     const n = PAINTED_SCREEN_PX_PER_ART_PX;
-    const density = (n * ART_PX) / T;
-    const scale = pose.factor === undefined ? baseScale(ref) * groundFit(ref) * density : pose.factor * n;
-    const room = PRESSED + 3 * Math.ceil((pose.shade ?? SHADE).sigma) + 2;
-    // a whole, even number of art px, so its corner lies on the art grid
-    const cells = 2 * Math.ceil((Math.hypot(fw, fh) * scale) / n / 2 + room);
-    const size = cells * n;
-    const [cos, sin] = [Math.cos((pose.tilt * Math.PI) / 180), Math.sin((pose.tilt * Math.PI) / 180)];
-    const data = new Uint8ClampedArray(size * size * 4);
-    const solid = new Uint8Array(size * size);
-    for (let j = 0; j < size; j++) {
-      for (let i = 0; i < size; i++) {
-        const [dx, dy] = [(i + 0.5 - size / 2) / scale, (j + 0.5 - size / 2) / scale];
-        const across = Math.floor(dx * cos + dy * sin + fw / 2);
-        const u = pose.mirror ? fw - 1 - across : across;
-        const v = Math.floor(-dx * sin + dy * cos + fh / 2);
-        if (u < 0 || v < 0 || u >= fw || v >= fh) continue;
-        const at = (v * fw + u) * 4;
-        if (src[at + 3]! < 128) continue;
-        const to = j * size + i;
-        solid[to] = 1;
-        for (let c = 0; c < 4; c++) data[to * 4 + c] = src[at + c]!;
-      }
-    }
     const low = new Uint8Array(cells * cells);
     for (let k = 0; k < low.length; k++) {
       const [cx, cy] = [k % cells, Math.floor(k / cells)];
