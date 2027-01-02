@@ -128,6 +128,7 @@ export interface BladesHost {
   people?(): readonly Phaser.GameObjects.Sprite[];
   /** the tool in her hand now: the thread grass keeps off it */
   tool?(): Phaser.GameObjects.Sprite | undefined;
+  seated?(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean;
 }
 
 type World = Phaser.Scene & {
@@ -770,7 +771,7 @@ export class PaintedBlades {
       const o = this.placedOf(a);
       if (o) out.push(o);
       if (lying) {
-        if (!this.seats.has(a)) this.seat(a);
+        if (!this.seats.has(a) && !this.host.seated?.(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
         if (e) this.logFeet.set(a, e.feet);
@@ -778,7 +779,7 @@ export class PaintedBlades {
     }
     for (const [a, im] of this.seats) {
       if (a.active) {
-        im.setVisible(this.on && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
+        im.setVisible(this.on && !this.host.seated?.(a) && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
         continue;
       }
       this.dropSeat(im);

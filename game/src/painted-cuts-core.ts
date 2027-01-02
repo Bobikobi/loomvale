@@ -5,6 +5,8 @@
  * the foot, the work and every rule stay the kit's.
  */
 import type { Bundle } from '@game/kernel';
+import { T } from './config';
+import { firstRow } from './map-shift';
 import { drawingAt, familyOf, pickDrawings, TWIN_TILES2, type Place, type Spot } from './nodedrawing';
 
 export const OAK_CUT = 'props/tree_oak';
@@ -102,6 +104,58 @@ interface OakDrawing { cut: number; flip: boolean }
 export const oakDrawingAt = (picks: ReadonlyMap<string, OakDrawing>, x: number, y: number): OakDrawing | undefined =>
   picks.get(spotKey(OAK_CUT, x, y));
 const apart2 = (p: Spot, q: Spot): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+
+/** Drawings and foot shifts used by both the valley build and its live textures. */
+export function placedCuts(bundle: Bundle, data: CutsData, x0: number, y0: number, art: number) {
+  const spots = cutSpots(bundle, data);
+  const oaks = oakDrawings(data, spots, x0, y0, art);
+  const picks = cutPicks(data, spots, x0, y0, art, firstRow(bundle.map), oaks);
+  const stumpPicks = new Map<string, ReturnType<typeof oakStumpOf>>();
+  const oakAt = (x: number, y: number) => oakDrawingAt(oaks, Math.floor(x / T), Math.ceil(y / T) - 1);
+  return {
+    oakAt,
+    oakCenter(x: number, y: number): number {
+      const drawing = oakAt(x, y);
+      if (!drawing) return x;
+      const shift = oakCutFoot(data, data.pieces[drawing.cut]!)?.[0] ?? 0;
+      return x + (drawing.flip ? -shift : shift) * T / art;
+    },
+    oakStage(key: string, x: number, y: number, piece?: string) {
+      const drawing = piece === undefined ? oakAt(x, y) : undefined;
+      const foot = drawing ? oakCutFoot(data, data.pieces[drawing.cut]!) : oakFootOf(data, piece);
+      const family = familyOf(bundle, key);
+      const kind = cutKindOf(data, family);
+      if (!foot || !kind) return undefined;
+      const flip = drawing?.flip ?? false;
+      if (kind === 'props/oak_stump') {
+        const at = `${piece ?? drawing?.cut}:${flip}`;
+        if (!stumpPicks.has(at)) stumpPicks.set(at, oakStumpOf(data, flip ? [-foot[0], foot[2], foot[1]] : foot, flip));
+        const fit = stumpPicks.get(at);
+        const info = fit && bundle.sprites[fit.stump.ref];
+        if (!fit || !info) return undefined;
+        const { stump } = fit;
+        return { ref: stump.ref, flip: fit.flip, x: fit.flip ? 1 - stump.x / info.w : stump.x / info.w, y: stump.y / info.h };
+      }
+      if (kind !== OAK_CUT && data.kinds[kind]?.stageOf !== OAK_CUT) return undefined;
+      const index = drawing
+        ? cutAt(data, picks, kind, Math.floor(x / T), Math.ceil(y / T) - 1)
+        : data.pieces.findIndex((p) => p.kind === kind);
+      if (index === undefined || index < 0) return undefined;
+      return { ref: `cut${index}:${family}`, cut: { family, index }, flip, x: 0.5, y: 1 };
+    },
+    skin(key: string, x: number, y: number) {
+      const family = familyOf(bundle, key);
+      const kind = cutKindOf(data, family);
+      const index = kind === undefined ? undefined : cutAt(data, picks, kind, Math.floor(x / T), Math.ceil(y / T) - 1);
+      return index === undefined ? undefined : { family, index };
+    },
+  };
+}
+
+export function placedCutFrame(data: CutsData, index: number) {
+  const p = data.pieces[index]!;
+  return cutFrame(p, data.kinds[p.kind]!.pad, oakCutFoot(data, p)?.[0]);
+}
 
 /** The two facings are distinct for the twin rule. Even a reversed copy keeps away from its source's immediate neighbours. */
 export function oakDrawings(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number): Map<string, OakDrawing> {

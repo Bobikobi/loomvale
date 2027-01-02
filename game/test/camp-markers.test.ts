@@ -104,7 +104,7 @@ describe('the camp fire in a ring the land paints whole', () => {
     const mark = pic();
     const camp: string[] = [];
     const stepsAside: boolean[] = [];
-    app.painted = { placesRestored() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
+    app.painted = { placesRestored() {}, seatSprite() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
     const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
       b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark }]] : []), campFireAir: new Map(), campCycles: new Map(), embers: new Map(),
       campLit: new Set(), campGlows: new Map(), campLights: new Map(),

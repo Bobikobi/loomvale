@@ -357,6 +357,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
       tiles: {},
       shadeShare: { set: () => undefined, shown: [1] },
       alteredTrees: new Map(),
+      seatsOfPiece: new Map(),
       massOf: () => false,
       alphaAt: () => 255,
       meshes: new Map([[spr, m]]),

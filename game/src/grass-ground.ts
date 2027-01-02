@@ -8,6 +8,9 @@ export interface GrassGroundInput {
   normal: boolean;
   readMask: boolean;
   bands: boolean;
+  seatUnit?: string;
+  /** The base is the build's own, its seats laid: the worker mends only what changed since. */
+  seated?: boolean;
 }
 
 export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
@@ -15,13 +18,24 @@ export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
   cuts?: ImageBitmap[];
 };
 export type GrassStage = <T>(work: () => T | Promise<T>) => Promise<T>;
-export type GrassGroundRequest = { groundPicture: GrassGroundInput };
-export type GrassGroundReply = { picture: GrassGroundPair | null };
+export type GrassGroundRequest = { request: number; groundPicture: GrassGroundInput };
+export type GrassGroundReply = { request: number; picture: GrassGroundPair | null };
+
+/** The time counts from the sending: a job before it in the worker's line may wait for a file that never comes, and every later ground with it. */
+export function awaitGrassGround(request: number, maxMs: number, done: (picture: GrassGroundPair | null) => void) {
+  const finish = (picture: GrassGroundPair | null): void => {
+    clearTimeout(timer);
+    done(picture);
+  };
+  const timer = setTimeout(() => finish(null), maxMs);
+  return { request, stop: () => finish(null), receive: (reply: GrassGroundReply): void => finish(reply.picture) };
+}
 
 export const GRASS_BAND_ROWS = 256;
 export const grassBandHeight = (h: number): number => Math.ceil(h / Math.ceil(h / GRASS_BAND_ROWS));
 
-export async function prepareGrassGround(input: GrassGroundInput, offscreen: boolean, stage: GrassStage = async (work) => work()): Promise<GrassGroundPair> {
+export async function prepareGrassGround(input: GrassGroundInput, offscreen: boolean, stage: GrassStage = async (work) => work(),
+  seat?: (source: ImageBitmapSource) => Promise<ImageBitmapSource>): Promise<GrassGroundPair> {
   const { base, patch, mask, w, h, normal, readMask, bands } = input;
   const context = (bitmap: ImageBitmap) => {
     const { width, height } = bitmap;
@@ -53,6 +67,7 @@ export async function prepareGrassGround(input: GrassGroundInput, offscreen: boo
       } finally { bare.close(); }
     } finally { cover.close(); }
   }
+  if (seat) source = await seat(source);
   const made: ImageBitmap[] = [];
   try {
     const flipped = await stage(() => createImageBitmap(source, 0, 0, w, h, { imageOrientation: 'flipY' }));
