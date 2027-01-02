@@ -167,7 +167,8 @@ export function isAction(value: unknown): value is Action {
   switch (value.t) {
     case 'start':
       // a race (DECISIONS.md, 2026-10-22), or a format 1 starter id: a logged opening from before the races replays as it played
-      return hasOnlyKeys(value, ['t', 'race', 'starter', 'name', 'look'])
+      return hasOnlyKeys(value, ['t', 'race', 'starter', 'name', 'look', 'places'])
+        && (value.places === undefined || value.places === true)
         && (typeof value.race === 'string') !== (typeof value.starter === 'string')
         && (value.race === undefined || typeof value.race === 'string')
         && (value.starter === undefined || typeof value.starter === 'string')
@@ -282,6 +283,8 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
     case 'sort':
       return hasOnlyKeys(value, ['t']);
+    case 'quick':
+      return hasOnlyKeys(value, ['t', 'place', 'item']) && Number.isSafeInteger(value.place) && (value.item === null || typeof value.item === 'string');
     case 'dress':
       return hasOnlyKeys(value, ['t', 'carcass', 'at']) && Number.isSafeInteger(value.carcass) && isTile(value.at);
     case 'board':

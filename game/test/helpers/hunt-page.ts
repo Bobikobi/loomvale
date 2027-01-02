@@ -70,6 +70,7 @@ export class PageElement extends PageNode {
   get type(): string { return this.attributes.type ?? 'text'; }
   scrollTop = 0;
   innerHTML = '';
+  inert = false;
   offsetWidth = 0;
   offsetHeight = 0;
   clientWidth = 0;

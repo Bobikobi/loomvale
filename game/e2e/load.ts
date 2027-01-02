@@ -94,7 +94,7 @@ window.__load = (() => {
     return weight();
   };
   const chip = () => {
-    const c = document.querySelector('.hud [data-load]');
+    const c = document.querySelector('.hud-bag [data-load]');
     if (!c) return null;
     const r = c.getBoundingClientRect();
     return {
@@ -376,7 +376,7 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   log(`a satchel on the back: "${c.count} ${c.word}"`);
   await capture(page, viewport, '02-load-steady');
   if (CAPTURE && !viewport.mobile) {
-    await page.eval(`document.querySelector('.hud [data-load]').closest('button').click()`);
+    await page.eval(`document.querySelector('.hud-bag [data-load]').closest('button').click()`);
     await page.waitFor(`!!document.querySelector('.bw-bag')`, 'the bag panel');
     await capture(page, viewport, '03-bag-with-satchel');
     await page.press('Escape');
@@ -423,12 +423,12 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
     }).observe(document.body, { childList: true, subtree: true });
   })()`);
   await page.eval(`window.__game.ui.toast('Your bag is full.', 'bad')`);
-  await page.waitFor(`!!document.querySelector('.hud [data-full]')`, 'the full-bag alert');
+  await page.waitFor(`!!document.querySelector('.hud-bag [data-full]')`, 'the full-bag alert');
   try {
-    await page.waitFor(`!document.querySelector('.hud [data-full]')`, 'the full-bag alert to go', 8000);
+    await page.waitFor(`!document.querySelector('.hud-bag [data-full]')`, 'the full-bag alert to go', 8000);
   } catch (e) {
     const probe = await page.eval<{ now: number; raised: number[]; removed: number[]; here: boolean }>(
-      `({ now: Date.now() - window.__fullProbe.t0, raised: window.__fullProbe.raised, removed: window.__fullProbe.removed, here: !!document.querySelector('.hud [data-full]') })`,
+      `({ now: Date.now() - window.__fullProbe.t0, raised: window.__fullProbe.raised, removed: window.__fullProbe.removed, here: !!document.querySelector('.hud-bag [data-full]') })`,
     );
     const last = probe.raised.at(-1);
     // (a) more than one raise, or a last raise young at the timeout: the alert was raised again. (b) one raise and a removal late by more than the timer's 3.2 s: the timer ran late (or is still waiting).

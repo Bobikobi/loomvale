@@ -11,6 +11,8 @@
  *
  * Where it sits in the skill tree: nowhere a player grows in; it changes only how two people are drawn.
  */
+import type { Bundle } from '@game/kernel';
+
 import { seed } from './feel';
 
 export type Person = 'maru' | 'pell';
@@ -35,6 +37,12 @@ export const sheetPath = (person: Person, move: string, view: View): string => `
 /** The person an NPC's sprite ref names, or undefined for anyone not alive in this way. */
 export function personOf(spriteRef: string): PersonSpec | undefined {
   return PEOPLE[spriteRef.slice(spriteRef.indexOf(':') + 1)];
+}
+
+/** How far beside the middle of their tile a character is drawn, art px (64 a tile): what their slot names with the tile (`dx`), for a place with something drawn close on one side. */
+export function besideOf(b: Bundle, id: string): number {
+  const slot = b.map.slots.find((s) => s.id === b.npcs[id]?.place.slot);
+  return slot?.tiles_for === undefined ? slot?.tiles?.[0]?.dx ?? 0 : 0;
 }
 
 /** ms a frame of any of their sheets shows: the cut of every one of them is made at 120 ms a frame (`wm.sh`, townsfolk lane). */

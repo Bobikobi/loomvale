@@ -92,9 +92,7 @@ export function filledUp(memory: { of?: unknown; used?: number; full?: boolean }
  * A full bag says so with a small alert by the bag button that blinks a few times over its first
  * seconds (the owner's answer of 23.10), besides the one toast. `data-full` is the hook the e2e reads.
  */
-export function flashFull(hud: HTMLElement): void {
-  const chip = hud.querySelector<HTMLElement>('[data-load]');
-  const host = chip?.closest('button');
+export function flashFull(host: HTMLElement | undefined): void {
   if (!host) return;
   host.querySelector('.load-full')?.remove();
   const alert = document.createElement('span');

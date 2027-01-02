@@ -45,6 +45,8 @@ export const phoneView = (): boolean => window.innerWidth < 900;
 export const BAG_MOVE = 'application/x-loomvale-bag-move';
 /** What a drag of a bag thing to an outfit slot carries, and what a drag of a worn thing to the bag carries. */
 export const BAG_ITEM = 'application/x-loomvale-item';
+/** What a drag of any bag thing to a place on the bar carries (bar.ts). */
+export const BAR_ITEM = 'application/x-loomvale-bar-item';
 export const WORN_SLOT = 'application/x-loomvale-worn-slot';
 
 type Box = ContentBox;
@@ -363,6 +365,8 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
     const label = where === 'Hand' ? item.name : where;
     return h('div', { class: 'bw-hwrap' }, h('button', {
       class: `bw-item bw-hunged r-${item.rarity}`, type: 'button', 'data-item': id, 'data-held': where, title: `${item.name} (${where.toLowerCase()})`, 'aria-label': `${item.name}, ${where.toLowerCase()}`,
+      draggable: 'true',
+      ondragstart: (ev: DragEvent) => o.dragstart(ev, id),
       onclick: (ev: MouseEvent) => o.pick(ev, id),
       onpointerenter: (ev: PointerEvent) => { if (ev.pointerType === 'mouse' && ev.buttons === 0) o.preview(ev.currentTarget as HTMLElement, id); },
       onpointerleave: o.leave,
@@ -376,6 +380,8 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
     sprites.push({ el: spr, ref: item.sprite, w: 0, h: 0, hung: true });
     hungBox.append(h('div', { class: 'bw-hwrap' }, h('button', {
       class: `bw-item bw-hunged r-${item.rarity}`, type: 'button', 'data-item': id, 'data-held': 'Over', title: `${item.name} (no cell)`, 'aria-label': `${item.name}, ${n}, no cell`,
+      draggable: 'true',
+      ondragstart: (ev: DragEvent) => o.dragstart(ev, id),
       onclick: (ev: MouseEvent) => o.pick(ev, id),
       onpointerenter: (ev: PointerEvent) => { if (ev.pointerType === 'mouse' && ev.buttons === 0) o.preview(ev.currentTarget as HTMLElement, id); },
       onpointerleave: o.leave,

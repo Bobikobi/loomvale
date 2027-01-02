@@ -225,7 +225,7 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
     }
   };
 
-  ask({ t: 'start', race: races[seed % races.length]!, name: seed % 2 ? '' : 'Walker' }, 0);
+  ask({ t: 'start', race: races[seed % races.length]!, name: seed % 2 ? '' : 'Walker', places: true }, 0);
 
   while (!done()) {
     const s = out.state;
@@ -350,7 +350,7 @@ function onTheSpot(bundle: Bundle, s: State, random: () => number): Want | undef
       return from === undefined ? undefined : here(() => ({ t: 'arrange', from: [from[0], from[1]], to: [int(grid[0]), int(grid[1])] }));
     }
     case 8:
-      return here(() => ({ t: 'sort' }));
+      return random() < 0.5 ? here(() => ({ t: 'sort' })) : here(() => ({ t: 'quick', place: int(8), item: item ?? null }));
     case 9:
       return here(() => ({ t: 'spend', attr: pick(ATTRIBUTES)! }));
     case 10:
@@ -671,6 +671,7 @@ export function odd(bundle: Bundle, s: State, random: () => number): Action {
     { t: 'equip', node: id, slot: qty, at },
     { t: 'unequip', slot: qty, at },
     { t: 'arrange', from: at, to: [qty, qty] },
+    { t: 'quick', place: qty, item: id },
     { t: 'move', at: [at[0] + int(40) - 20, at[1] + int(40) - 20] },
     { t: 'jump', at: [at[0] + int(5) - 2, at[1] + int(5) - 2] },
   ];

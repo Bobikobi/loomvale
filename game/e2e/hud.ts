@@ -197,20 +197,22 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
     if (!row.one || !row.inside) throw new Error(`the chips do not sit on one line inside the screen: ${JSON.stringify(row)}`);
   }
 
-  const meter = `document.querySelector('.hud .meter')`;
+  const meter = `document.querySelector('.meter:not(.bar-breath)')`;
   const tracker = `document.querySelector('.tracker')`;
-  if (!(await page.eval<boolean>(`${meter}.hidden`))) throw new Error('full health is visible at the wake');
+  // a phone's meter shows when it has something to say; on the bar it always stands
+  const atRest = phone ? `${meter}.hidden` : `!${meter}.hidden && !!${meter}.closest('.bar')`;
+  if (!(await page.eval<boolean>(atRest))) throw new Error(phone ? 'full health is visible at the wake' : 'health is not on the bar at the wake');
   await page.eval('__game.ui.meterHit(250)');
   await page.waitFor(`!${meter}.hidden`, 'health to show on a hit');
-  await page.waitFor(`${meter}.hidden && ${tracker}.hidden`, 'the hit and the starting quest to fade', 10_000);
+  await page.waitFor(`${atRest} && ${tracker}.hidden`, 'the hit and the starting quest to fade', 10_000);
   await page.tap('.hud-quest');
   await page.waitFor(`!${tracker}.hidden && ${tracker}.querySelector('.tracker-title')?.textContent.trim().length > 0`, 'the gold counter to recall the quest');
   const hp = await page.eval<number>('__game.session.state.player.hp');
   await page.eval(`__game.session.state.player.hp = Math.floor(${hp} * __game.bundle.params.hp_low_pct / 100); __game.ui.renderHud()`);
   await page.waitFor(`!${meter}.hidden && ${meter}.classList.contains('low')`, 'health to show at the low threshold');
   await page.eval(`__game.session.state.player.hp = ${hp}; __game.ui.renderHud()`);
-  if (await page.eval<boolean>(`${meter}.hidden`)) throw new Error('health hid immediately on recovery');
-  await page.waitFor(`${meter}.hidden`, 'health to hide after recovery');
+  if (phone && (await page.eval<boolean>(`${meter}.hidden`))) throw new Error('health hid immediately on recovery');
+  await page.waitFor(atRest, 'health to hide after recovery');
 
   // the first fire built: the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
   await page.eval(`__game.session.state.player.bag['core/log'] = 2`);
