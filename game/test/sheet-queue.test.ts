@@ -244,7 +244,7 @@ describe('on a slow line the ground comes before her work and fight', () => {
   /** A land whose first view is still to come; `stands` says it is there. */
   const coming = () => {
     let then: (() => void) | undefined;
-    app.painted = new Proxy({}, { get: (_t, k) => (k === 'untilLit' ? (f: () => void) => ((then = f), true) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
+    app.painted = new Proxy({}, { get: (_t, k) => (k === 'untilLit' ? (_at: unknown, f: () => void) => ((then = f), true) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
     return { stands: () => then!() };
   };
   const firstOnes = ['run', 'jump', 'hit', 'sneak'];

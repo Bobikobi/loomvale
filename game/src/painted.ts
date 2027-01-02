@@ -4453,18 +4453,23 @@ export class PaintedMount {
     const st = this.stream;
     if (!st || !(st.standingLit() || (!this.hold.has('nonear4c') && st.nearLit())) || this.litMinute < 0) return false;
     const now = performance.now();
-    if (this.litSince === undefined) {
-      this.litSince = now;
-      this.onLit?.();
+    this.litSince ??= now;
+    if (this.onLit) {
+      this.onLit();
       this.onLit = undefined;
     }
     return now - this.litSince >= SETTLE_MS;
   }
 
   private onLit?: () => void;
-  /** Whether a streamed land's first view is still to come; `then` is called once as it stands, in place of the last one that waited. False where there is none to wait for: `then` is not called. */
-  untilLit(then: () => void): boolean {
-    if (!this.tiles || this.litSince !== undefined) return false;
+  /**
+   * Whether the first view of a game that begins at `at` (tiles) is still to come on a streamed land; `then` is called once as it stands, in place of the last one that waited.
+   * It is asked of the unit she stands in, not of the land: the title's own view may stand while a saved game's place is still on its way.
+   * False where there is none to wait for: `then` is not called.
+   */
+  untilLit(at: readonly [number, number], then: () => void): boolean {
+    const unit = this.stream?.unitAt([(at[0] - this.x0 + 0.5) * 64, (at[1] - this.y0 + 0.5) * 64]);
+    if (!this.tiles || (this.litSince !== undefined && (!unit || this.stream!.isLit(unit)))) return false;
     this.onLit = then;
     return true;
   }
@@ -9153,8 +9158,10 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seat
   const ratio = (typeof window === 'undefined' ? undefined : window.devicePixelRatio) || 1;
   const [cw, ch] = typeof window === 'undefined' ? [844, 390] : [window.innerWidth, window.innerHeight];
   const shown = ratio / (mount.artPx(ch, ratio) || mount.zoom() / ART);
+  // the edges the camera is held at: the scene's own, and the whole map's where the preview lays the two side by side (PaintedMount.frame)
   const { width, height } = mount.bundle.map;
-  const view = viewOn([px, py], cw * shown, ch * shown, { x: -mount.x0 * 64, y: -mount.y0 * 64, w: width * 64, h: height * 64 });
+  const edges = mount.link ? { x: -mount.x0 * 64, y: -mount.y0 * 64, w: width * 64, h: height * 64 } : { x: 0, y: 0, w: mount.scene.width, h: mount.scene.height };
+  const view = viewOn([px, py], cw * shown, ch * shown, edges);
   return firstLayers(tiles.units, [px, py], view, { w: cw + 2 * STREAM.pad, h: ch + 2 * STREAM.pad }).map(({ unit, layer }) => {
     const selected = seats?.files[layer.file] ?? layer.file;
     return { key: earlyUnitKey(layerKey(unit, layer.name), layer.file, selected), url: `${base}/${selected}`, of: `${unit.ux},${unit.uy}` };

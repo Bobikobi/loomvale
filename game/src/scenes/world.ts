@@ -4039,7 +4039,7 @@ export class WorldScene extends Phaser.Scene {
       sheets.keep(all);
       const turn = clipsInTurn(clips);
       // on a slow line what she cannot need yet would take the line from the ground under her
-      if (app.painted?.untilLit(() => sheets.freeRest()) === true) sheets.holdRest();
+      if (this.session && app.painted?.untilLit(this.session.pos, () => sheets.freeRest()) === true) sheets.holdRest();
       else sheets.freeRest();
       // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
       sheets.ask(turn.first, RANK.pressed);

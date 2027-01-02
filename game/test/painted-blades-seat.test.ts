@@ -487,3 +487,31 @@ test.each([
     vi.unstubAllGlobals();
   }
 });
+
+test('the first view is waited for where she stands: the title\'s own view may stand while a saved game\'s place is still to come', async () => {
+  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})) });
+  try {
+    const mount = await ready;
+    const lit = new Set(['0,0']);
+    const unit = (x: number) => ({ ux: x < 1280 ? 0 : 1, uy: 0 });
+    let stands = true;
+    Object.assign(mount, { litMinute: 480, stream: { unitAt: ([x]: [number, number]) => unit(x), isLit: (u: { ux: number; uy: number }) => lit.has(`${u.ux},${u.uy}`), standingLit: () => stands, nearLit: () => false } });
+    const settled = () => (mount as unknown as { settled(): boolean }).settled();
+    const then = vi.fn();
+    expect(mount.untilLit([6, 12], then), 'nothing stands yet').toBe(true);
+    settled();
+    settled();
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(mount.untilLit([6, 12], then), 'her unit stands already').toBe(false);
+    expect(mount.untilLit([26, 8], then), 'a save in the unit to the east').toBe(true);
+    stands = false;
+    settled();
+    expect(then).toHaveBeenCalledTimes(1);
+    stands = true;
+    settled();
+    expect(then).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});

@@ -27,22 +27,42 @@ describe('the early fetch of a painted land (V5b)', () => {
     expect(await r.early.get('a')).toBe('img:a.png');
   });
 
-  test('what somebody comes for goes ahead of what nobody asked for, in the order they came, and is still fetched once', async () => {
+  test('a unit somebody comes for goes ahead with its other parts, the last come for first, and each is still fetched once', async () => {
     const r = rig();
-    r.early.want(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => ({ key: k, url: `${k}.png` })));
-    // she walks the other way: the stream comes for e, then d, and again for e
-    const e = r.early.get('e')!;
-    r.early.get('d');
-    expect(r.early.get('e')).toBe(e);
-    const order = ['a', 'b'];
+    r.early.want(['a1', 'a2', 'a3', 'b1', 'b2', 'c1', 'c2'].map((k) => ({ key: k, url: `${k}.png`, of: k[0]! })));
+    // the title's view came for b; her saved game stands on c, and its second part is come for after
+    void r.early.get('b1');
+    const c = r.early.get('c1')!;
+    void r.early.get('c2');
+    expect(r.early.get('c1')).toBe(c);
+    const order = ['a1', 'a2'];
     while (r.pending.length) {
       r.pending.shift()!.done();
       await r.flush();
-      const next = r.pending.at(-1)?.url[0];
+      const next = r.pending.at(-1)?.url.slice(0, 2);
       if (next && !order.includes(next)) order.push(next);
     }
-    expect(order).toEqual(['a', 'b', 'e', 'd', 'c', 'f']);
-    expect(await e).toBe('img:e.png');
+    expect(order).toEqual(['a1', 'a2', 'c1', 'c2', 'b1', 'b2', 'a3']);
+    expect(await c).toBe('img:c1.png');
+  });
+
+  test('a part that failed is asked for again with its unit: the unit\'s waiting parts go ahead with it', async () => {
+    const r = rig(1);
+    r.early.want(['a1', 'b1', 'c1', 'c2'].map((k) => ({ key: k, url: `${k}.png`, of: k[0]! })));
+    r.early.get('a1')!.catch(() => undefined);
+    void r.early.get('c1');
+    r.pending.shift()!.done();
+    await r.flush();
+    r.pending.shift()!.fail();
+    await r.early.get('c1')!.catch(() => undefined);
+    await r.flush();
+    // c2 came as c1 failed; b1 waits still, and c1 goes before it
+    void r.early.get('c1');
+    for (const file of ['c2.png', 'c1.png', 'b1.png']) {
+      expect(r.pending.map((p) => p.url)).toEqual([file]);
+      r.pending.shift()!.done();
+      await r.flush();
+    }
   });
 
   test('a picture that failed is fetched again the next time it is asked for, and still counts as a key', async () => {
@@ -132,7 +152,7 @@ describe('the early fetch of a painted land (V5b)', () => {
     }, () => t);
     for (let turn = 0; turn < 60; turn++) {
       const player = at(turn);
-      for (let i = 0; i < 6; i++) { t += 16; stream.tick({ player, view: viewOn(player, view.w, view.h, { x: -64, y: -384, w: 2624, h: 2240 }) }); await r.flush(); }
+      for (let i = 0; i < 6; i++) { t += 16; stream.tick({ player, view: viewOn(player, view.w, view.h, { x: 0, y: 0, w: 2483, h: 1792 }) }); await r.flush(); }
       seen();
       r.pending.shift()?.done();
       await r.flush();
@@ -155,10 +175,10 @@ describe('the early fetch of a painted land (V5b)', () => {
   });
 
   test('the view is held at the land\'s edges as the camera is, so a start by the edge counts the unit the camera really shows', () => {
-    const bounds = { x: -64, y: -384, w: 2624, h: 2240 };
+    const bounds = { x: 0, y: 0, w: 2483, h: 1792 };
     expect(viewOn([352, 416], 640, 360, bounds)).toEqual({ x: 32, y: 236, w: 640, h: 360 });
-    expect(viewOn([0, 416], 1400, 360, bounds)).toMatchObject({ x: -64 });
-    expect(viewOn([2400, 1800], 640, 360, bounds)).toMatchObject({ x: 1920, y: 1496 });
+    expect(viewOn([0, 416], 1400, 360, bounds)).toMatchObject({ x: 0 });
+    expect(viewOn([2400, 1700], 640, 360, bounds)).toMatchObject({ x: 1843, y: 1432 });
     // a wide window by the west edge: held there, the camera shows the unit to the east, which a box round her feet does not reach
     const first = (v: { x: number; y: number; w: number; h: number }) => firstLayers(valley, [0, 100], v, { w: 4000, h: 3000 })[3]!.unit;
     expect(first(viewOn([0, 100], 1400, 360, bounds))).toMatchObject({ ux: 1, uy: 0 });
