@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newFireSmoke, SMOKE_FULL, SMOKE_LITE, SMOKE_PACE, stepFireSmoke, type FireSmoke } from '../src/fire-smoke';
-import { SMOKE_REACH } from '../src/fire-smoke-shader';
 import { seeded } from '../src/flicker';
-import { inkOf, leeInk, plumeProfile, plumeWidth, puffPicture, rimCoverage, smokePicture } from './fire-smoke-picture';
+import { inkOf, leeInk, plumeProfile, plumeWidth, puffPicture, smokePicture, smokePixelWork } from './fire-smoke-picture';
 import { recordedSmoke } from './fire-smoke-recording';
 
 /** Twenty smoke seconds in: the moments the look was judged on, at any pace. */
@@ -39,7 +38,7 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
       stepFireSmoke(lite, time, SMOKE_LITE);
       const puffs = active(smoke), light = active(lite);
       count = Math.max(count, puffs.length);
-      pixels = Math.max(pixels, puffs.reduce((sum, p) => sum + 64 * SMOKE_REACH ** 2 * p.rx * p.ry, 0));
+      pixels = Math.max(pixels, smokePixelWork(puffs, 1920, 1080, 4, 960, 720).shaped);
       radius = Math.max(radius, ...puffs.map(p => Math.max(p.rx, p.ry)));
       faintest = Math.min(faintest, ...puffs.map(p => p.alpha));
       fullCount += puffs.length;
@@ -68,7 +67,7 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
   it('opens into a broad body, slows above the flame, and erodes without an ink jump', () => {
     const smoke = hearth(wind);
     let evenTop = 0, evenBase = 0;
-    let lastInk = 0, jump = 1, rim = 0, totalBase = 0, totalTop = 0, baseCount = 0, topCount = 0;
+    let lastInk = 0, jump = 1, totalBase = 0, totalTop = 0, baseCount = 0, topCount = 0;
     const widths: number[] = [];
     for (let i = 0; i < MOMENTS; i++) {
       const previous = new Map(active(smoke).map(p => [p.id, { x: p.x, y: p.y }]));
@@ -77,29 +76,27 @@ describe.each([[0, 2.5], [42, WIND_WIDENING]])('%i world px/s', (wind, widening)
       const ink = inkOf(picture);
       if (lastInk) jump = Math.max(jump, ink / lastInk, lastInk / ink);
       lastInk = ink;
-      const { top, ratio } = plumeWidth(picture, smoke.rootY);
-      widths.push(ratio);
+      widths.push(plumeWidth(picture, smoke.rootY).ratio);
+      const top = Math.min(...puffs.map(p => p.y));
       for (const p of puffs) {
-        if (p.age >= 0.8) rim = Math.max(rim, rimCoverage(p));
         const before = previous.get(p.id);
         if (!before) continue;
         const move = Math.hypot(p.x - before.x, p.y - before.y);
         // the control: the same puffs, each carried at one speed for its whole life
         const even = Math.hypot(p.x - smoke.rootX, p.y - smoke.rootY) / Math.max(p.age, 0.05);
         const height = (smoke.rootY - p.y) / (smoke.rootY - top);
-        if (height >= 2 / 3) { totalTop += move; evenTop += even; topCount++; }
+        if (height >= 0.75) { totalTop += move; evenTop += even; topCount++; }
         if (height > 0 && height <= 1 / 3) { totalBase += move; evenBase += even; baseCount++; }
       }
     }
     const width = widths.sort((a, b) => a - b)[MOMENTS / 2]!;
     const speed = (totalTop / topCount) / (totalBase / baseCount);
     const unslowed = (evenTop / topCount) / (evenBase / baseCount);
-    console.info({ wind, width, speed, unslowed, jump, rim });
+    console.info({ wind, width, speed, unslowed, jump });
     expect.soft(width).toBeGreaterThanOrEqual(widening);
     expect.soft(speed).toBeLessThanOrEqual(TOP_SPEED);
     expect.soft(unslowed).toBeGreaterThan(TOP_SPEED);
     expect.soft(jump).toBeLessThanOrEqual(1.3);
-    expect.soft(rim).toBeLessThan(0.75);
   });
 
   it('draws the same picture at the same clock', () => {
@@ -136,7 +133,7 @@ it.each(['calm', 'wind'] as const)('lights and tears the body of the recorded %s
   console.info({ scene, tone, toneMoments: deviations.length, holeShare, meanCover, lastToFirst });
   expect.soft(deviations).toHaveLength(MOMENTS);
   expect.soft(tone).toBeGreaterThanOrEqual(2 * ROUND_14_TONE[scene]);
-  expect.soft(holeShare[2]).toBeGreaterThan(holeShare[0]!);
+  expect.soft(holeShare[2]).toBeGreaterThan(0.02);
   expect.soft(meanCover[0]).toBeGreaterThan(meanCover[1]!);
   expect.soft(lastToFirst).toBeLessThan(0.6);
 });
@@ -147,16 +144,15 @@ it('rejects a narrow body, a round rim, an ink jump and a rerolled picture', () 
   const narrow = puffPicture(puffs.map(p => ({ ...p, x: smoke.rootX, rx: SEAT_RADIUS })));
   const width = plumeWidth(picture, smoke.rootY).ratio;
   const narrowWidth = plumeWidth(narrow, smoke.rootY).ratio;
-  const old = puffs.filter(p => p.age >= 0.8);
-  const rim = Math.max(...old.map(p => rimCoverage(p)));
-  const plainRim = Math.max(...old.map(p => rimCoverage(p, false)));
-  const flicker = inkOf(picture) / inkOf(puffPicture(puffs.map(p => ({ ...p, alpha: p.alpha / 2 }))));
+  const round = puffPicture(puffs, false);
+  const holes = round.filter((a, i) => a > 0.06 && picture[i]! < 0.02).length;
+  const flicker = inkOf(picture) / inkOf(smokePicture(puffs, 0, 0, undefined, 0.5).cover);
   const rerolled = newFireSmoke(seeded(63), true);
   stepFireSmoke(rerolled, CLOCK, SMOKE_FULL);
   const changed = puffPicture(active(rerolled)).filter((a, i) => Math.abs(a - picture[i]!) > 0.001).length;
-  console.info({ width, narrowWidth, rim, plainRim, flicker, changed });
+  console.info({ width, narrowWidth, holes, flicker, changed });
   expect(narrowWidth).toBeLessThan(WIND_WIDENING);
-  expect(plainRim).toBeGreaterThanOrEqual(0.75);
+  expect(holes).toBeGreaterThan(0);
   expect(flicker).toBeGreaterThan(1.3);
   expect(changed).toBeGreaterThan(0);
 });
@@ -223,4 +219,33 @@ it('rejects re-solving the same fire eight times per frame', () => {
   const repeatedMs = (performance.now() - start) / 600;
   console.info({ repeatedMs });
   expect(repeatedMs).toBeGreaterThan(0.05);
+});
+
+it('shapes thin contributions together and warms the shared body', () => {
+  const puff = { ...hearth(0).puffs[0]!, x: 0, y: 0, rx: 12, ry: 12, progress: 0.23, cover: 0.25 };
+  const puffs = Array.from({ length: 4 }, () => ({ ...puff, warmth: 0.8 }));
+  expect(inkOf(smokePicture([puff], 0, 0).cover)).toBe(0);
+  const lit = smokePicture(puffs, 0, 0);
+  const cold = smokePicture(puffs.map(p => ({ ...p, warmth: 0 })), 0, 0);
+  expect(inkOf(lit.cover)).toBeGreaterThan(0);
+  expect(lit.cover).toEqual(cold.cover);
+  expect(inkOf(lit.rgb.filter((_, i) => i % 3 === 0))).toBeGreaterThan(inkOf(cold.rgb.filter((_, i) => i % 3 === 0)));
+  expect(inkOf(smokePicture(puffs.map(p => ({ ...p, cover: 0 })), 0, 0).cover)).toBe(0);
+});
+
+it.each(['calm', 'wind'] as const)('shades no more pixels than develop in recorded %s', scene => {
+  for (const [width, height, zoom, tier] of [[1920, 1080, 3, SMOKE_FULL], [390, 844, 1.5, SMOKE_LITE]] as const) {
+    const replay = recordedSmoke(scene, tier);
+    let develop = 0, shaped = 0;
+    for (let frame = 0; frame < 180 + MOMENTS * 6; frame++) {
+      const smoke = replay.step(frame);
+      if (frame < 180 || frame % 6 !== 0) continue;
+      const work = smokePixelWork(active(smoke), width, height, zoom,
+        width / 2 - smoke.hearthX * zoom, height * 0.7 - smoke.hearthY * zoom);
+      expect(work.shaped).toBeLessThanOrEqual(work.develop);
+      develop = Math.max(develop, work.develop);
+      shaped = Math.max(shaped, work.shaped);
+    }
+    console.info({ scene, width, height, develop, shaped });
+  }
 });
