@@ -2686,7 +2686,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The loose stones, made the first time something asks for them; they always cast through the scene's shadow layer (none on Low). */
   private stoneLayer(): StoneLayer {
-    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast, (img) => app.painted?.seatSprite(img)));
+    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast, (img) => app.painted?.seatSprite(img), (id) => app.painted?.takeUpSeat(id)));
   }
 
   /**

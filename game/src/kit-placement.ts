@@ -5,6 +5,7 @@ import { FIRE_LOOKS } from './fires';
 import { firstRow } from './map-shift';
 import { drawingAt } from './nodedrawing';
 import { mirroredAt, plantLook, TUFTS } from './plantlook';
+import { ARMS_STONE_KIND, HAND_STONE_KIND, pileLayout, STONE_SCALE } from './stone-art';
 
 export function propPlacement(map: Bundle['map'], p: Bundle['map']['props'][number], index: number) {
   const cx = (p.x + p.w / 2) * T;
@@ -33,6 +34,24 @@ export function resourcePlacement(bundle: Bundle, id: string, oakCenter?: (x: nu
     id: `sprite:resource:${id}`, ref, resource, cx, x, y, row, originX: 0.5, originY: 1, angle: 0,
     flip: mirroredAt(resource.sprite.split('/').at(-1) ?? resource.sprite, inst.x, row),
   };
+}
+
+/** One seat for a tile and a place in its pile: a picture that is made again keeps it. */
+export const stoneSeatId = (x: number, y: number, i = 0): string => `sprite:stone:${x},${y}#${i}`;
+
+/** The pictures of the stones on a tile, back to front. */
+export function stonePlacements(bundle: Bundle, x: number, y: number, kinds: readonly string[]) {
+  const others = kinds.filter((kind) => kind !== HAND_STONE_KIND).length;
+  return pileLayout(kinds.length, others).map((slot, i) => {
+    const kind = kinds[i % kinds.length]!;
+    const heap = slot.picture === 'heap';
+    return {
+      id: stoneSeatId(x, y, i), heap,
+      ref: heap ? 'core/base-kit:props/rock_stones' : bundle.params.liftables[kind]!.sprite,
+      x: (x + 0.5 + slot.dx) * T, y: (y + 1 - slot.dy) * T - 2, originX: 0.5, originY: 1, flip: false, angle: 0,
+      scale: slot.size === 'large' && kind !== ARMS_STONE_KIND ? slot.scale / STONE_SCALE.large : slot.scale,
+    };
+  });
 }
 
 export function firePlacement(ref: string, cx: number, bottom: number) {

@@ -4,7 +4,7 @@ import { app } from '../src/app';
 import { mountPainted, PaintedMount } from '../src/painted';
 import { PaintedBlades } from '../src/painted-blades';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
-import type { SeatRequest } from '../src/painted-seat-bake';
+import { SeatBake, type SeatRequest } from '../src/painted-seat-bake';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : stub), apply: () => stub });
@@ -168,7 +168,7 @@ function spriteSeatRig(value?: string) {
     world: { textures: {} }, bakeWorker: { postMessage }, x0: 0, y0: 0,
     scene: { width: 120, height: 120 }, bundle: { sprites: {}, resources: {} }, seatSequence: 0,
     seatsOfSprite: new WeakMap(), seatWaiting: new Map(), seatSprites: new Map(),
-    seatArt: new Map(), seatUpdates: new Set(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
+    seatArt: new Map(), seatUpdates: new Set(), seatsTakenUp: new Set(), seatsOfPiece: new Map([[1, {}]]), treeByPiece: new Map(),
   }) as unknown as PaintedMount;
   const getData = vi.fn((key: string): string | undefined => key === value ? 'round' : undefined);
   const sprite = {
@@ -208,6 +208,54 @@ test('a matching built kit pose skips the worker and a moved pose keeps the cont
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test('a built thing made again after its picture was destroyed tells the worker to lay its seat back', () => {
+  const { mount, sprite, postMessage } = spriteSeatRig();
+  const id = 'sprite:stone:1,2#0';
+  const placement = 'sprite:rock:__BASE:40,40,20,20,0,0,0,0,round,1,0';
+  const source = {
+    id, kind: 'rock', art: 'sprite:rock:__BASE', x: 40, y: 40, w: 20, h: 20, sx: 0, sy: 0, sw: 20, sh: 20,
+    flip: false, movable: true, rest: 'round' as const, keepFrame: false, placement, kitTint: placement,
+  };
+  const other = 'sprite:stone:9,9#0';
+  mount.builtSeats = { files: {}, bounds: {}, kit: { [id]: { source }, [other]: { source: { ...source, id: other } } } };
+  const made = () => {
+    let gone = (): void => undefined;
+    const picture = {
+      ...sprite, getData: (key: string) => key === 'seatId' ? id : undefined,
+      once: (_event: string, run: () => void) => { gone = run; },
+    };
+    return { image: picture as unknown as Parameters<PaintedMount['seatSprite']>[0], destroy: () => gone() };
+  };
+  const bake = new SeatBake({ units: [], heather: [], sources: [source, { ...source, id: other }] });
+  const changes = () => postMessage.mock.calls.splice(0).flatMap(([msg]) => 'seatChange' in msg ? [msg.seatChange] : []);
+  const standing = () => {
+    const sent = changes();
+    for (const change of sent) bake.change(change);
+    return sent.length;
+  };
+  const whole = { key: 'all', ground: '', x: 0, y: 0, w: 120, h: 120 };
+
+  const first = made();
+  mount.seatSprite(first.image);
+  expect(standing(), 'the build laid it').toBe(0);
+  first.destroy();
+  expect(standing()).toBe(1);
+  expect(bake.needsRepair(whole)).toBe(true);
+  const twin = made();
+  mount.seatSprite(twin.image);
+  expect(standing(), 'the twin sends its source').toBe(1);
+  expect(bake.needsRepair(whole), 'nothing is left to repair').toBe(false);
+  mount.seatSprite(twin.image);
+  expect(standing(), 'and sends it once').toBe(0);
+
+  mount.takeUpSeat(other);
+  mount.takeUpSeat(other);
+  expect(standing(), 'a spot with no stone takes its seat up once').toBe(1);
+  expect(bake.needsRepair(whole)).toBe(true);
+  mount.takeUpSeat('sprite:stone:5,5#0');
+  expect(standing(), 'a spot the build laid nothing on').toBe(0);
 });
 
 test('caster seat queries reuse the availability checked at setup', () => {

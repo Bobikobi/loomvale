@@ -119,9 +119,9 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   const inputs = await readValleySeatInputs(land);
   const { json, raw, scene, tiles, rests, kinds, cuts, trees } = inputs;
   const kitPlacements = valleyKitSeats(raw, scene, cuts, rests, trees);
-  const kitArt = await readKitSeatArt(land, scene.id, kitPlacements.built);
+  const kitArt = await readKitSeatArt(land, scene.id, kitPlacements);
   const { sources: plateSources, grove, byObject, units, pictures: bare } = valleySeatGround(inputs, land, grass);
-  const sources = [...plateSources, ...kitPlacements.built.map(({ source }) => source)];
+  const sources = [...plateSources, ...kitPlacements.map(({ source }) => source)];
   const read = bare.read;
   const pictures: SeatPictures = { ...bare, async read(file) { return kitArt.get(file) ?? read(file); } };
   const bake = new SeatBake({ units, kinds, sources, heather: [] }, pictures);
@@ -178,7 +178,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   const kitSheet = 'seats/kit.png';
   const colours = new Map(kitArt);
   const skins = new Map<string, string>();
-  for (const { source } of kitPlacements.built) {
+  for (const { source } of kitPlacements) {
     if (!source.kitTint || source.keepFrame) continue;
     const tint = await bake.kitColour(source, kitArt.get(source.art)!);
     if (!tint) continue;
@@ -193,7 +193,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
     const { x, y, w, h } = packed.rects.get(key)!;
     overlay(sheet, picture, 0, 0, w, h, x, y);
   }
-  for (const { source, waitingForBark } of kitPlacements.built) {
+  for (const { source, waitingForBark } of kitPlacements) {
     const { x, y, w, h } = packed.rects.get(source.art)!;
     const skin = skins.get(source.id);
     const rect = skin && packed.rects.get(`${source.art}:${skin}`);

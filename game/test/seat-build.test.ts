@@ -3,8 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { readKitSeatArt, readSeatPixels, readValleySeatInputs, valleySeatGround, valleySeatPictures, writeSeatPixels } from '../../tools/src/seat-build';
+import { stoneSpots } from '@game/kernel';
 import { describe, expect, it, vi } from 'vitest';
+import { BOWL_FLAMES } from '../src/bowl-flames';
 import { growthPose } from '../src/growth';
+import { stoneSeatId } from '../src/kit-placement';
 import { drawingAt } from '../src/nodedrawing';
 import { valleyKitSeats } from '../src/painted-kit-seats';
 import { meetsSeat, SEAT_REACH, type SeatBox } from '../src/painted-seat';
@@ -111,8 +114,13 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
       sourceFoot(source: SeatSource): Promise<unknown>;
     }, 'sourceFoot');
     await import('../src/grass-bake-worker');
-    const registrations = fresh.built.map(({ source }) => source);
-    expect(registrations.length).toBeGreaterThan(8);
+    const registrations = fresh.map(({ source }) => source);
+    // what a fresh game once sent after the build: the fires and bowls, what keeps hours, the loose stones
+    const ids = new Set(registrations.map(({ id }) => id));
+    const fires = raw.map.props.flatMap((p, i) => !p.hazard && (p.fire || BOWL_FLAMES[p.sprite]) ? [`sprite:prop:${p.id ?? p.sprite}#${i}`] : []);
+    const hours = Object.entries(raw.instances).flatMap(([id, inst]) => raw.resources[inst.source]?.hours ? [`sprite:resource:${id}`] : []);
+    expect([fires, hours].map((list) => list.filter((id) => ids.has(id)).length)).toEqual([4, 17]);
+    expect(stoneSpots(raw).filter(({ x, y }) => !ids.has(stoneSeatId(x, y)))).toEqual([]);
     send({ seatLand: baseline });
     for (const source of registrations) send({ seatChange: { id: source.id, source, off: false } });
     await flush();
@@ -123,22 +131,12 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     expect(footprint).not.toHaveBeenCalled();
     expect(worker.postMessage).not.toHaveBeenCalled();
 
-    const live = fresh.live.flatMap(({ first }) => first ? [first] : []);
     const repairPictures = { ...pictures, read: async (file: string) => rendered.get(file) ?? pictures.read(file) };
     const builtUnit = (unit: SeatUnit) => {
       const before = rendered.get(manifest.files[unit.ground]!)!;
       return { before, after: new ImageData(new Uint8ClampedArray(before.data), before.width, before.height) };
     };
-    for (const { source } of live) send({ seatChange: { id: source.id, source, off: false } });
-    await flush();
-    expect(change.mock.calls.map(([{ id }]) => id)).toEqual(live.map(({ source }) => source.id));
-    Object.assign(freshBake, { pictures: repairPictures });
-    for (const [key, picture] of await readKitSeatArt(land, scene.id, live)) freshBake.art(key, picture);
-    const liveRepairs: number[] = [];
-    for (const unit of units) liveRepairs.push(await freshBake.repair(unit, builtUnit(unit).after));
     const madeSeats = async () => (await Promise.all(footprint.mock.results.map(({ value }) => value))).filter(Boolean).length;
-    expect(liveRepairs.some(Boolean)).toBe(true);
-    expect(await madeSeats()).toBeGreaterThanOrEqual(live.length);
 
     const oaks = Object.entries(raw.instances).filter(([id, inst]) => raw.resources[inst.source]?.growth
       && registrations.some((source) => source.id === `sprite:resource:${id}`));
@@ -155,7 +153,7 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     }));
     const saved = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks: felledLooks(cluster) });
     const felled = new Set(cluster.map(([id]) => `sprite:resource:${id}`));
-    const stumps = saved.built.filter(({ source }) => felled.has(source.id));
+    const stumps = saved.filter(({ source }) => felled.has(source.id));
     expect(stumps).toHaveLength(8);
     expect(stumps.every(({ source }) => source.kind.includes('stump'))).toBe(true);
 
@@ -164,7 +162,7 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     change.mockClear();
     hasChange.mockClear();
     footprint.mockClear();
-    for (const { source } of saved.built) send({ seatChange: { id: source.id, source, off: false } });
+    for (const { source } of saved) send({ seatChange: { id: source.id, source, off: false } });
     await flush();
     expect(new Set(change.mock.calls.map(([{ id }]) => id))).toEqual(felled);
     expect(change).toHaveBeenCalledTimes(8);
@@ -205,26 +203,10 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     expect(repairCounts.map(Boolean)).toEqual(units.map((u) => affected.some((box) => meetsSeat(u, box))));
     expect(neighbours).toBeGreaterThan(0);
 
-    send({ seatLand: baseline });
-    change.mockClear();
-    hasChange.mockClear();
-    footprint.mockClear();
-    const savedLive = saved.live.flatMap(({ first }) => first ? [first] : []);
-    for (const { source } of [...saved.built, ...savedLive]) send({ seatChange: { id: source.id, source, off: false } });
-    await flush();
-    expect(savedLive).toHaveLength(21);
-    expect(change.mock.calls.map(([{ id }]) => id).sort()).toEqual([...felled, ...savedLive.map(({ source }) => source.id)].sort());
-    const combined = hasChange.mock.instances[0] as SeatBake;
-    Object.assign(combined, { pictures: repairPictures });
-    for (const [key, picture] of [...art, ...await readKitSeatArt(land, scene.id, savedLive)]) combined.art(key, picture);
-    const combinedRepairs = [];
-    for (const unit of units) combinedRepairs.push(await combined.repair(unit, builtUnit(unit).after));
-    console.info('Saved valley with live seats', { jobs: change.mock.calls.length, footprints: await madeSeats(), rectangles: combinedRepairs });
-
     if (process.env.SEAT_REPAIR_TIMING === '1') {
       const ids = new Set(oaks.map(([id]) => `sprite:resource:${id}`));
       const allFelled = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks: felledLooks(oaks) });
-      const byUnit = new Map(units.map((part) => [part, allFelled.built.filter(({ source }) => {
+      const byUnit = new Map(units.map((part) => [part, allFelled.filter(({ source }) => {
         const before = manifest.bounds[source.id];
         if (!ids.has(source.id) || !before) return false;
         const affectedParts = units.filter((unit) => meetsSeat(unit, before) || meetsSeat(unit, source, SEAT_REACH));

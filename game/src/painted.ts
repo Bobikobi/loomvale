@@ -1476,6 +1476,8 @@ export class PaintedMount {
   private readonly seatUpdates = new Set<Promise<void>>();
   private readonly seatSprites = new Map<string, { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; key: string; frame: string | number; placement: string }>();
   private readonly seatSkins = new Map<string, number>();
+  /** the built seats the worker was told to take up: a picture made again for one of them (a scene started again, a pile of stones) tells it to lay the seat back */
+  private readonly seatsTakenUp = new Set<string>();
   private readonly seatPictures = new Map<number, (pair?: [ImageBitmap, ImageBitmap]) => void>();
   private seatSequence = 0;
 
@@ -1561,6 +1563,13 @@ export class PaintedMount {
     return this.seatsEnabled && (sprite.name === 'woods-tree' || sprite.name === 'woods-stone' || this.seatsOfSprite.get(sprite)?.at !== undefined);
   }
 
+  /** Takes up a built seat nothing stands on: a saved game may have carried its stone off before this page was opened. */
+  takeUpSeat(id: string): void {
+    if (!this.seatsEnabled || !this.world || !this.bakeWorker || this.seatsTakenUp.has(id) || !this.hasBuiltKitSeat(id)) return;
+    this.seatsTakenUp.add(id);
+    this.bakeWorker.postMessage({ seatChange: { id, off: true } } satisfies SeatRequest);
+  }
+
   /** Placement and removal come from the world state transitions, including picking up a loose thing. */
   seatSprite(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, on = true, forget = false): void {
     if (!this.baseMode || (this.world && !this.seatsEnabled)) return;
@@ -1572,7 +1581,7 @@ export class PaintedMount {
     const stable = entry?.id ?? (sprite.getData('seatId') as string | undefined);
     const built = stable ? this.builtSeats?.kit?.[stable] : undefined;
     if (!entry && built) {
-      entry = { id: built.source.id, at: built.source.placement, built: true };
+      entry = this.seatsTakenUp.has(built.source.id) ? { id: built.source.id } : { id: built.source.id, at: built.source.placement, built: true };
       this.seatsOfSprite.set(sprite, entry);
       sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.seatSprite(sprite, false, true));
     }
@@ -1588,6 +1597,7 @@ export class PaintedMount {
           if (key !== sprite.texture.key) wear(sprite, key, sprite.frame.name);
         }
         this.releaseSeatSkin(entry);
+        if (built) this.seatsTakenUp.add(entry.id);
         this.bakeWorker?.postMessage({ seatChange: { id: entry.id, off: true, forget } } satisfies SeatRequest);
       }
       return;
@@ -1624,6 +1634,7 @@ export class PaintedMount {
     if (built && entry && sameSource(source, built.source)) {
       if (!entry.built) {
         worker.postMessage({ seatChange: { id, off: false, source: this.builtKitSource(built) } } satisfies SeatRequest);
+        this.seatsTakenUp.delete(id);
         this.seatSprites.delete(id);
       }
       entry.at = source.placement;
@@ -1667,6 +1678,7 @@ export class PaintedMount {
       if (entry.at !== at || worker !== this.bakeWorker) return;
       if (source.kitTint && !source.keepFrame) this.seatSprites.set(id, { sprite, key, frame: frame.name, placement: at });
       worker.postMessage({ seatChange: { id, off: false, source } } satisfies SeatRequest);
+      this.seatsTakenUp.delete(id);
     }).catch((error: unknown) => {
       if (entry.at === at) entry.at = undefined;
       this.seatArt.delete(art);
