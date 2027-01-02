@@ -155,7 +155,7 @@ describe('the HUD\'s parts', () => {
     const { ui, bar } = await game(1920);
     const open = () => page.root.querySelectorAll('.panel').map((p) => p.getAttribute('aria-label'));
     const press = (label: string) => bar.querySelectorAll('.bar-win').find((w) => w.querySelector('.bar-label')?.textContent === label)!.click();
-    press('Bag');
+    bar.querySelector('.hud-bag')!.click();
     expect(open()).toEqual(['Gear']);
     press('Menu');
     expect(open()).toHaveLength(1);
