@@ -6,10 +6,7 @@ import { PaintedMount, type Lit } from '../src/painted';
 import { leafShadeTint } from '../src/painted-table.js';
 
 // painted.ts is driven below with plain objects in place of a scene: Phaser itself is not loaded
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 /** Issue #1310, the mesh: a bush drawn as clumps of rows is the drawn bush at rest, and what the sprite shows (tint, alpha, visibility, depth) the mesh shows too. */
 function lcg(seed: number): () => number {

@@ -3,10 +3,7 @@ import { PaintedMount } from '../src/painted';
 import { OccIndex } from '../src/painted-occlude';
 import { sheetAlpha } from '../src/sheet-alpha';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 function sprite(key: string, x: number) {
   const source = { image: { key, width: 16, height: 20 } };

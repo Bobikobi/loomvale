@@ -17,6 +17,12 @@ import { config } from '../loop/helpers';
 const NOW = new Date('2026-10-10T12:00:00Z');
 const REPO = 'mist/vale';
 
+let offlineDoc: ReturnType<typeof buildHubData> | undefined;
+const offlineHub = () => (offlineDoc ??= buildHubData({ client: null, now: NOW, previews: false, repository: REPO }));
+
+let githubDoc: ReturnType<typeof buildHubData> | undefined;
+const githubHub = () => (githubDoc ??= buildHubData({ client: new FakeGitHub(), now: NOW, previews: true, repository: REPO }));
+
 describe('buildHubData', () => {
   it('builds a valid document without GitHub, with the GitHub sections empty', async () => {
     const doc = await buildHubData({ client: null, now: NOW, previews: true, repository: REPO });
@@ -28,7 +34,7 @@ describe('buildHubData', () => {
   });
 
   it('takes the board from content/board.json and the records from the content', async () => {
-    const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO });
+    const doc = await offlineHub();
     const core = doc.creators.find((c) => c.handle === 'core')!;
     const board = JSON.parse(readFileSync(join(import.meta.dirname, '../../../content/board.json'), 'utf8')) as { board: Record<string, { records: number }> };
     expect(core.records).toBe(board.board['core']!.records);
@@ -39,7 +45,7 @@ describe('buildHubData', () => {
   });
 
   it('reads requests, proposals, votes, reviewers and the summary the way the loop does', async () => {
-    const doc = await buildHubData({ client: new FakeGitHub(), now: NOW, previews: true, repository: REPO });
+    const doc = await githubHub();
     expect(validateHubData(doc)).toEqual([]);
     expect(doc.sources.github).toEqual({ fetched_at: NOW.toISOString() });
 
@@ -86,7 +92,7 @@ describe('buildHubData', () => {
   });
 
   it('carries the task pool: free or taken until a day, and never the holder\'s name', async () => {
-    const doc = await buildHubData({ client: new FakeGitHub(), now: NOW, previews: true, repository: REPO });
+    const doc = await githubHub();
     expect(validateHubData(doc)).toEqual([]);
     expect(doc.tasks).toEqual([
       { number: 77, title: 'Draw the well 77', url: 'https://github.test/issues/77', state: 'taken', until: '2026-10-16T12:00:00.000Z' },
@@ -108,7 +114,7 @@ describe('buildHubData', () => {
   });
 
   it('builds the pool empty without GitHub, and keeps the rest when the pool alone cannot be read', async () => {
-    expect((await buildHubData({ client: null, now: NOW, previews: false, repository: REPO })).tasks).toEqual([]);
+    expect((await offlineHub()).tasks).toEqual([]);
     const broken = new FakeGitHub();
     const list = broken.list.bind(broken);
     broken.list = async <T>(path: string): Promise<T[]> => {
@@ -123,7 +129,7 @@ describe('buildHubData', () => {
   });
 
   it('builds the feed empty without GitHub', async () => {
-    const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO });
+    const doc = await offlineHub();
     expect(doc.feed).toEqual([]);
     expect(Array.isArray(doc.gaps)).toBe(true);
   });
@@ -318,7 +324,7 @@ describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
   });
 
   it('leaves usage null without a reader', async () => {
-    const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO });
+    const doc = await offlineHub();
     expect([doc.usage, doc.sources.usage]).toEqual([null, null]);
   });
 
@@ -339,7 +345,7 @@ describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
 
 describe('buildHubData accounts, the players counter (DECISIONS.md, 2026-10-31)', () => {
   it('leaves the count null without a reader, so the hub says unknown', async () => {
-    const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO });
+    const doc = await offlineHub();
     expect([doc.accounts, doc.sources.accounts]).toEqual([null, null]);
   });
 

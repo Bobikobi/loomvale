@@ -14,10 +14,7 @@ import { parseRests, restOf } from '../src/painted-rests';
 import { FEET_TIE } from '../src/prop-depth';
 
 // painted.ts extends Phaser classes at load; none of them runs here
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const ART = 4;
 /** her body's reach to each side, art px (painted.ts LOW_REACH) */

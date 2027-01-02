@@ -5,7 +5,7 @@
 import { makeWalkable } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 import { Walker, canEnter } from '../src/walking';
-import { type GroundOptions, blocks, flood, inkNear, names, seenFrom, valleyGround, valleyInk } from './helpers/valley-ground';
+import { type GroundOptions, blocks, inkNear, names, seenFrom, spawnFlood, valleyGround, valleyInk } from './helpers/valley-ground';
 import { type Fault, type Kind, type Way, sweep, tileOf, wayName } from './helpers/walk-sweep';
 
 const FULL = process.env.SWEEP_FULL === '1';
@@ -31,7 +31,7 @@ interface Walked extends GroundOptions { box?: readonly [number, number, number,
 function walked({ box, ways, without, all, apart = APART, ...ground }: Walked = {}): ReturnType<typeof sweep> {
   const valley = valleyGround(ground);
   const starts: [number, number][] = [];
-  flood(valley, [valley.b.map.spawn.x * 64 + 32, valley.b.map.spawn.y * 64 + 32])!.each((x, y) => {
+  spawnFlood(valley).each((x, y) => {
     if (x % apart === 16 && y % apart === 16 && (!box || (x >= box[0] && y >= box[1] && x < box[2] && y < box[3]))) starts.push([x, y]);
   });
   return sweep(valley, { starts, seen: seenFrom(inkNear(valleyInk(new Set(without))), valley.by), ways, share: all || FULL ? undefined : { seed: SEED, apart } });

@@ -13,16 +13,7 @@ import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-poo
 import { coloursOf } from '../src/pool-casters';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, {
-    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
-    apply: () => stub,
-  });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
-    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
-    has: () => true,
-  });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
 /** The two posts that flank the arch, each with its own picture (a stone fire bowl each since the twins work of 22.12). */

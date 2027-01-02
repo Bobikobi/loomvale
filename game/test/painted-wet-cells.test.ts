@@ -2,10 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { WetCells, type WetPart } from '../src/painted-wet-cells';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const quad = () => {
   const q = { visible: false, at: [0, 0], size: [0, 0], setVisible: (v: boolean) => ((q.visible = v), q), setPosition: (x: number, y: number) => ((q.at = [x, y]), q), setSize: (w: number, h: number) => ((q.size = [w, h]), q), setTextures: () => q };

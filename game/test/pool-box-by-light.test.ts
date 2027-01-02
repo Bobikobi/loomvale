@@ -13,10 +13,7 @@ import type { Standing } from '../src/standing';
 import { PLACED, TYPED_PANES } from './valley-lamps';
 
 const shares = vi.hoisted(() => ({ laid: 0 }));
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/pool-box', async (real) => {
   const m = await real<typeof import('../src/pool-box')>();
   return { ...m, layShare: (...a: Parameters<typeof m.layShare>) => (shares.laid++, m.layShare(...a)) };

@@ -11,10 +11,7 @@ import type { GameSession } from '../src/session-surface';
 import { ART_PX } from '../src/walking';
 import { forgetLocks, nodeLock } from '../src/text';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const b = loadBundle();
 const glade = b.map.slots.find((slot) => slot.id === 'core/west-glade')!;
@@ -63,7 +60,7 @@ describe('the fire buttons', () => {
       fireLogs: { showPrint: vi.fn(), clearPrint: vi.fn() },
       b: bundle, stoneTarget: () => undefined, doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty,
       notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [], creditAt: () => undefined,
-      packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined, tap: () => undefined },
+      packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined, pick: () => undefined },
     });
     return { world, tile, session: { pos, facing, tick: 0, state, check: () => undefined as string | undefined } };
   }

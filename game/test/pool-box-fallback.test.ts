@@ -8,10 +8,7 @@ import { momentPool } from '../src/moment-light';
 import { PaintedPool, type PoolLight } from '../src/painted-pool';
 import type { BoxInputs } from '../src/pool-box';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 type Img = { data: Uint8ClampedArray; width: number; height: number };
 

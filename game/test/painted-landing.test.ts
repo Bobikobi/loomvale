@@ -10,7 +10,7 @@ import { inflateSync } from 'node:zlib';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
+import { type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, chainOf, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
@@ -20,15 +20,11 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { blocks, painted as readPainted, valleyScene } from './helpers/valley-files';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
-const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as {
-  feet: [number, number, number][];
-  objects: { kind: string; x0: number; y0: number; w: number; h: number }[];
-  /** the objects' sheets: where each piece is packed, `[unit, x, y]`, and each unit's alpha, one byte a px */
-  tiles: { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] };
-};
+const scene = valleyScene();
+const base = loadBundle();
 const O = 1; // the painted valley's map is the content's own, one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 const closed = blocks.lines.filter((l) => l.closed);
@@ -36,21 +32,20 @@ const rings = closedRings(blocks);
 const lineFeet = trunkDiscsOf(blockFeet(blocks), O, OY);
 /** the map's props the painted land gives a foot although their tile is open (the arch's two posts) */
 const postFeet = (): readonly Disc[] => {
-  const whole = loadBundle();
-  const footed = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.rests.json'), 'utf8')) as { feet: string[] }).feet;
-  const props = whole.map.props.filter((p) => p.id !== undefined && footed.includes(p.id));
+  const footed = readPainted<{ feet: string[] }>('rests').feet;
+  const props = base.map.props.filter((p) => p.id !== undefined && footed.includes(p.id));
   if (props.length !== footed.length) throw new Error('a footed prop is not on the map');
-  const begun = step(whole, newState(whole, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  const begun = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!begun.ok) throw new Error(begun.error);
   const read = (ref: string) => {
-    const info = whole.sprites[ref]!;
+    const info = base.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
     const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
     const frame = new Uint8Array(info.w * info.h * 4);
     for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
     return footOf(frame, info.w, info.h, 4 / info.density);
   };
-  return kitFeetOf({ ...whole, instances: {}, camps: {}, map: { ...whole.map, props } }, read, {}, footed)({ state: begun.state, tick: 0 });
+  return kitFeetOf({ ...base, instances: {}, camps: {}, map: { ...base.map, props } }, read, {}, footed)({ state: begun.state, tick: 0 });
 };
 const posts = postFeet();
 const land: Disc[] = [...landDiscs(O, OY)(blocks, [scene, () => scene.feet]), ...posts];
@@ -97,7 +92,6 @@ const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   [31, 18, 'scarecrow-ring'],
 ];
 
-let base: Bundle;
 let state: State;
 let walkable: ReturnType<typeof makeWalkable>;
 let stands: (x: number, y: number) => boolean;
@@ -105,7 +99,6 @@ let open: Open;
 /** every tile the map lets her stand on whose middle is in a block */
 let blocked: Tile[];
 beforeAll(() => {
-  base = loadBundle();
   const r = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!r.ok) throw new Error(r.error);
   state = r.state;

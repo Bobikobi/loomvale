@@ -7,10 +7,7 @@ import { letsHaloThrough } from '../src/ground-halo';
 import { PaintedMount } from '../src/painted';
 import bundle from '../src/generated/bundle.json';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const points = Array.from({ length: 15 }, (_, k): [number, number] => [k, 0]);
 

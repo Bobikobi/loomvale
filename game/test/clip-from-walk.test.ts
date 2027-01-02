@@ -18,16 +18,7 @@ import { TurnPace, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('../src/throw-charge', async (original) => { const real = await original<typeof charge>(); return { ...real, preyOf: vi.fn(real.preyOf) }; });
-vi.mock('phaser', () => {
-  const stub: unknown = new Proxy(class {}, {
-    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
-    apply: () => stub,
-  });
-  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
-    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
-    has: () => true,
-  });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/sound', async (original) => ({ ...await original<object>(), sound: new Proxy({}, { get: () => () => undefined }) }));
 

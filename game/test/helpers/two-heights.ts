@@ -33,12 +33,34 @@ const AT_THE_STAIRS_FOOT = { tile: '18,28', y: 1846 };
 
 /** the ground round a tile she can come from, in nine parts so that each stays far from the time limit: the part's first corner, in tiles from the tile's own */
 const PARTS = [-2.5, -0.5, 1.5].flatMap((dx) => [-2.5, -0.5, 1.5].map((dy) => [dx, dy] as const));
+// Adjacent target tiles use the same launch grid. Keep the recent launches, including blocked starts.
+const launches = new Map<string, ReadonlyMap<string, Place[]>>();
+const RECENT_LAUNCHES = 8192;
+
+function landingsFrom(x: number, y: number): ReadonlyMap<string, Place[]> {
+  const key = `${x},${y}`;
+  const known = launches.get(key);
+  if (known) return known;
+  const byTile = new Map<string, Place[]>();
+  if (land.free(x, y)) {
+    for (const told of land.toldAt(x, y)) for (const { to } of land.jumps(x, y, told)) {
+      const tile = tileAt(...to).join();
+      const places = byTile.get(tile);
+      if (places) places.push(to);
+      else byTile.set(tile, [to]);
+    }
+  }
+  launches.set(key, byTile);
+  if (launches.size > RECENT_LAUNCHES) launches.delete(launches.keys().next().value!);
+  return byTile;
+}
+
 /** every place of a grid in one part, with every jump that comes down on the tile */
 function landingsOn(tile: Tile, [dx, dy]: readonly [number, number]): Place[] {
   const found = new Map<string, Place>();
+  const target = tile.join();
   for (let x = (tile[0] + dx) * ART_PX; x < (tile[0] + dx + 2) * ART_PX; x += 8) for (let y = (tile[1] + dy) * ART_PX; y < (tile[1] + dy + 2) * ART_PX; y += 8) {
-    if (!land.free(x, y)) continue;
-    for (const told of land.toldAt(x, y)) for (const { to: at } of land.jumps(x, y, told)) if (tileAt(...at).join() === tile.join()) found.set(at.map(Math.round).join(), at);
+    for (const at of landingsFrom(x, y).get(target) ?? []) found.set(at.map(Math.round).join(), at);
   }
   return [...found.values()];
 }
@@ -111,9 +133,17 @@ export function judged(tiles: readonly Tile[]): void {
       if (!AT_THE_STAIRS.includes(`${x},${y}`)) expect(down.filter((at) => !foot(at))).toEqual([]);
     });
 
+    const escapes = new Map<string, boolean>();
     test.each(PARTS)('whoever comes down on it by a jump out of the part at %f,%f comes away again', (dx, dy) => {
       const all = landingsOn([x, y], [dx, dy]);
-      const caught = all.filter((at) => !comesAway(at, [x, y]));
+      const caught = all.filter((at) => {
+        const key = at.join();
+        const known = escapes.get(key);
+        if (known !== undefined) return !known;
+        const away = comesAway(at, [x, y]);
+        escapes.set(key, away);
+        return !away;
+      });
       console.log(`${x},${y}: ${all.length} landings, ${caught.length} caught`);
       expect(caught).toEqual([]);
     });

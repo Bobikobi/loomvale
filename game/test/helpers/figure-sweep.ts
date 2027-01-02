@@ -7,7 +7,7 @@
  */
 import { FOOT_DRAWN, FOOT_RADIUS } from '../../src/walking';
 import type { FigureLand, Point, Shade, Thing } from './figure-land';
-import { STEP, TOP, type ValleyGround, flood, scene, soleAt } from './valley-ground';
+import { STEP, TOP, type ValleyGround, scene, soleAt, spawnFlood } from './valley-ground';
 import { tileAt, valleyLand } from './valley-jumps';
 
 const GREEN = /^(oak|pine|snag|dead-tree|tree)$/;
@@ -171,9 +171,24 @@ const JUMP = { up: 18, frames: 8 };
 /** The shade a low sun lays beside a body: this far to each side and this far up from its soles, art px. */
 const SHADE = { far: 96, tall: 20 };
 
+const treadMasks = new WeakMap<ReturnType<typeof spawnFlood>, Uint8Array>();
+
+function treadOf(walk: ReturnType<typeof spawnFlood>): Uint8Array {
+  const previous = treadMasks.get(walk);
+  if (previous) return previous;
+  // where somebody treads on the plate, by the drawn foot
+  const tread = new Uint8Array(scene.width * scene.height);
+  walk.each((x, y) => {
+    const [sx, sy] = [x - 64, y + FOOT_DRAWN - TOP * 64];
+    for (let r = sy - 2; r < sy + 2; r++) for (let c = sx - 2; c < sx + 2; c++) if (c >= 0 && r >= 0 && c < scene.width && r < scene.height) tread[r * scene.width + c] = 1;
+  });
+  treadMasks.set(walk, tread);
+  return tread;
+}
+
 export function placed(ground: ValleyGround, land: FigureLand, { seed, box }: PlaceOptions = {}): Placed {
   const home: Point = [ground.b.map.spawn.x * 64 + 32, ground.b.map.spawn.y * 64 + 32];
-  const walk = flood(ground, home)!;
+  const walk = spawnFlood(ground);
   const inside = (x: number, y: number): boolean => !box || (x >= box[0] && y >= box[1] && x < box[2] && y < box[3]);
   const mine = (x: number, y: number, of: number): boolean => inside(x, y) && (seed === undefined || (Math.imul((x >> 2) * 73856093 ^ (y >> 2) * 19349663 ^ seed, 0x9e3779b1) >>> 16) % of === 0);
   const worst = new Map<string, Fault>();
@@ -197,12 +212,7 @@ export function placed(ground: ValleyGround, land: FigureLand, { seed, box }: Pl
     }
   }
 
-  // where somebody treads on the plate, by the drawn foot
-  const tread = new Uint8Array(scene.width * scene.height);
-  walk.each((x, y) => {
-    const [sx, sy] = [x - 64, y + FOOT_DRAWN - TOP * 64];
-    for (let r = sy - 2; r < sy + 2; r++) for (let c = sx - 2; c < sx + 2; c++) if (c >= 0 && r >= 0 && c < scene.width && r < scene.height) tread[r * scene.width + c] = 1;
-  });
+  const tread = treadOf(walk);
   const trod: Reached = (x, y) => tread[y * scene.width + x] === 1;
   const wallBy = ([sx, sy]: Point): boolean => { for (let dy = -24; dy <= 8; dy += 8) for (let dx = -SHADE.far; dx <= SHADE.far; dx += 12) if (land.wall(sx + dx, sy + dy)) return true; return false; };
   const column = ([sx, sy]: Point): string => `${Math.floor(sx / 64)},${Math.floor(sy / 64)}`;

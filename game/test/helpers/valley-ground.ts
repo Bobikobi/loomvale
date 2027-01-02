@@ -5,8 +5,7 @@
  * Two kinds of px: the painting's own (`scene`), and the world's art px the body walks in, one tile right and `TOP` tiles down of it.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 
 import { type Bundle, type PublicState, makeWalkable, newState, step } from '@game/kernel';
@@ -23,26 +22,18 @@ import { PAINTED_TOP_ROWS } from '../../src/map-shift';
 import { type BlocksFile, landDiscs, standingBlocks } from '../../src/painted-blocks';
 import { type Disc, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../../src/walking';
 
-const GAME = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const LAND = join(GAME, 'public', 'painted', 'valley-v1');
-export const fixture = <T>(name: string): T => JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', name), 'utf8')) as T;
-export const painted = <T>(name: string): T => JSON.parse(readFileSync(join(GAME, 'painted', `valley-v1.${name}.json`), 'utf8')) as T;
+import { GAME, LAND, blocks, fixture, painted, valleyScene } from './valley-files';
 
-export const blocks = painted<BlocksFile>('blocks');
+export { LAND, blocks, fixture, painted } from './valley-files';
+export const scene = valleyScene();
 export const names: Names = named;
 /** The tiles the world has over the painting and at its left. */
 export const TOP = 1 + PAINTED_TOP_ROWS;
-export const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as {
-  width: number;
-  height: number;
-  feet: [number, number, number][];
-  objects: { i: number; kind: string; x0: number; y0: number; w: number; h: number; fx: number; fy: number }[];
-  tiles: { units: { x: number; y: number; w: number; h: number; alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] };
-};
 
 /** A thing of the land's own sheet, laid beside what the painting holds (painted-woods.ts). */
 interface Laid { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number; r: number }
 const woods = painted<{ stones: Laid[]; trees: Laid[] }>('woods');
+const footed = painted<{ feet: string[] }>('rests').feet;
 
 /** Masks of the painting's size, 1 where something is drawn. */
 export interface Ink {
@@ -56,8 +47,11 @@ export interface Ink {
   stays: Uint8Array;
 }
 
+let fullInk: Ink | undefined;
+
 /** What is drawn on the painting. `without`: stones left off it, by id. */
 export function valleyInk(without: ReadonlySet<string> = new Set()): Ink {
+  if (!without.size && fullInk) return fullInk;
   const drawn = new Uint8Array(scene.width * scene.height);
   const leaves = new Uint8Array(scene.width * scene.height);
   const sheets = scene.tiles.units.map((u) => ({ wide: u.layers.find((l) => l.name === 'objects')!.w, alpha: inflateSync(readFileSync(join(LAND, u.alpha))) }));
@@ -85,7 +79,9 @@ export function valleyInk(without: ReadonlySet<string> = new Set()): Ink {
     if (!going.has(s.id)) lay(s, stays);
   }
   for (const t of woods.trees) lay(t, leaves);
-  return { drawn, leaves, plate, stays };
+  const ink = { drawn, leaves, plate, stays };
+  if (!without.size) fullInk = ink;
+  return ink;
 }
 
 /** What her body walks on. */
@@ -114,14 +110,29 @@ export interface GroundOptions {
   walker?: new () => Walker;
 }
 
+let core: Bundle | undefined;
+export const valleyCore = (): Bundle => (core ??= loadCoreBundle());
+
+type CollisionGround = Omit<ValleyGround, 'walker'>;
+let homeGround: CollisionGround | undefined;
+
 /** A newcomer's valley by day, the old bridge restored and the arch shut. Core content alone: a creator's townsperson is drawn, so a stop at them is seen, and a pinned list does not grow with them. */
 export function valleyGround({ blocks: file = blocks, names: tiles = names, land: rule, wide = true, walker: Body = Walker }: GroundOptions = {}): ValleyGround {
-  const b = loadCoreBundle();
+  const ground = file === blocks && tiles === names && !rule && wide
+    ? (homeGround ??= buildGround(file, tiles, wide))
+    : buildGround(file, tiles, wide, rule);
+  return { ...ground, walker: walkerOn(ground.discs, Body) };
+}
+
+function buildGround(file: BlocksFile, tiles: Names, wide: boolean, rule?: GroundOptions['land']): CollisionGround {
+  const b = valleyCore();
   const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!started.ok) throw new Error(started.error);
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
   const walkable = makeWalkable(b, true);
-  const land: Open = rule?.(b, walkable, state) ?? ((x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true));
+  const nodes = new Map<string, string>();
+  const at = { tick: 0, pos: [23, 16] as [number, number], state };
+  const land: Open = rule?.(b, walkable, state) ?? ((x, y, from) => canEnter(b, walkable, nodes, at, x, y, from, true));
   const body = bodyGroundOf(b, walkable, tiles);
   const open: Open = wide ? (x, y, from) => body.open(land, x, y, from) : land;
   const footIn = (ref: string): Foot => {
@@ -133,7 +144,7 @@ export function valleyGround({ blocks: file = blocks, names: tiles = names, land
     return footOf(data, info.w, info.h, 4 / info.density!)!;
   };
   const trees = woods.trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, TOP)(standingBlocks(file, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
+  const discs = kitFeetOf(b, footIn, {}, footed)({ tick: 0, state } as never, landDiscs(1, TOP)(standingBlocks(file, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
   const near = new Map<number, Disc[]>();
   const cell = (tx: number, ty: number): number => ty * 1000 + tx;
   for (const d of discs) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
@@ -143,20 +154,23 @@ export function valleyGround({ blocks: file = blocks, names: tiles = names, land
     else near.set(k, [d]);
   }
   const by = (x: number, y: number): readonly Disc[] => near.get(cell(Math.floor(x / 64), Math.floor(y / 64))) ?? [];
-  let first: { outline: unknown } | undefined;
   return {
     b, state, walkable, body, open, discs, by,
     free: (x, y) => boxFree(x, y, open, by(x, y)),
-    walker: (x, y) => {
-      const w = new Body();
-      if (!first) {
-        // a walker that has an outline of the land's feet makes it here
-        w.learn?.(discs);
-        first = w as unknown as { outline: unknown };
-      } else if (first.outline) (w as unknown as { outline: unknown }).outline = first.outline;
-      [w.x, w.y] = [x, y];
-      return w;
-    },
+  };
+}
+
+function walkerOn(discs: readonly Disc[], Body: new () => Walker): ValleyGround['walker'] {
+  let first: { outline: unknown } | undefined;
+  return (x, y) => {
+    const w = new Body();
+    if (!first) {
+      // a walker that has an outline of the land's feet makes it here
+      w.learn?.(discs);
+      first = w as unknown as { outline: unknown };
+    } else if (first.outline) (w as unknown as { outline: unknown }).outline = first.outline;
+    [w.x, w.y] = [x, y];
+    return w;
   };
 }
 
@@ -170,6 +184,7 @@ export function flood({ b, free }: Pick<ValleyGround, 'b' | 'free'>, from: reado
   const visit = (k: number): void => {
     if (k < 0 || k >= W * H || seen[k]) return;
     const [x, y] = [(k % W) * STEP, Math.floor(k / W) * STEP];
+    seen[k] = 2; // examined and rejected unless the point is accepted below
     if ((box && (x < box[0] || y < box[1] || x >= box[2] || y >= box[3])) || !free(x, y)) return;
     seen[k] = 1;
     order.push(k);
@@ -183,6 +198,18 @@ export function flood({ b, free }: Pick<ValleyGround, 'b' | 'free'>, from: reado
   };
 }
 
+const homeWalks = new WeakMap<ValleyGround['free'], NonNullable<ReturnType<typeof flood>>>();
+
+/** The same unbounded walk from spawn for all probes of this collision ground. */
+export function spawnFlood(ground: ValleyGround): NonNullable<ReturnType<typeof flood>> {
+  const previous = homeWalks.get(ground.free);
+  if (previous) return previous;
+  const { x, y } = ground.b.map.spawn;
+  const walk = flood(ground, [x * 64 + 32, y * 64 + 32])!;
+  homeWalks.set(ground.free, walk);
+  return walk;
+}
+
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 export const SEEN = 16;
 /**
@@ -193,10 +220,16 @@ const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.wid
 /** Her lowest sole in the painting's px, for a body at a place in the world's. */
 export const soleAt = (x: number, y: number): [number, number] => [x - 64, y + SOLE_DRAWN - 64 * TOP];
 
+function readShoreInk() {
+  const water = fixture<WaterAlpha>('valley-shore-alpha.json');
+  return { water, wet: wetMask(water) };
+}
+
+let shoreInk: ReturnType<typeof readShoreInk> | undefined;
+
 /** Whether something is drawn within `SEEN` px of the sole of a body at a place (world art px): a cut thing, a wall, a crown, the drawn water or the painting's end. */
 export function inkNear({ drawn, leaves }: Ink): (x: number, y: number) => boolean {
-  const water = fixture<WaterAlpha>('valley-shore-alpha.json');
-  const wet = wetMask(water);
+  const { water, wet } = (shoreInk ??= readShoreInk());
   const ink = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < scene.width && y < scene.height &&
     (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
   return (x, y) => {

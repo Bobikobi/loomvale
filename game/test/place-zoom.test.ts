@@ -10,10 +10,7 @@ import { loadBundle } from '../../tools/test/helpers/world.js';
 import { WorldScene } from '../src/scenes/world';
 import { cameraZoom } from '../src/view';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 interface Zoomed {
   cam: { zoom: number };

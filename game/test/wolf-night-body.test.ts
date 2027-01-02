@@ -12,10 +12,7 @@ import { NormalMaps } from '../src/normal-maps';
 import type { PoolCaster, PoolLight } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const WOLF = 'core/base-kit:creatures/wolf_bite_left';
 const TORCH: PoolLight = { x: 200, y: 200, kind: 'torch', seed: 1, share: 1 };

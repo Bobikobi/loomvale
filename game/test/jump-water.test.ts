@@ -2,23 +2,20 @@
  * A jump clears the valley's streams with the water's drawn edge in the way (painted-blocks.ts, `flat`), at a walk, a run and from standing: the edge stops a sole on a walk and is
  * flown over in a jump over water, as the water is. Every stream one tile wide is tried from both banks, so there is a way back from each.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, test } from 'vitest';
 
 import { flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
-import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
+import { blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import type { Facing } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, segmentFree, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
-const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { feet: [number, number, number][] };
+import { blocks, valleyScene } from './helpers/valley-files';
+
+const scene = valleyScene();
+
 const O = 1; // one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the land's own list, as the scene has it: the water's edge is marked flat in it */
@@ -102,6 +99,38 @@ const CLEAR: Record<string, readonly [stand: number, walk: number, run: number]>
   '2,24': [33, 33, 33], '11,26': [21, 15, 15], '10,27': [17, 9, 9], '12,27': [15, 15, 14], '11,28': [12, 11, 11],
 };
 
+type Place = readonly [number, number];
+const banks = new Map<string, Place[]>();
+
+function bankStarts(x: number, y: number): Place[] {
+  const key = `${x},${y}`;
+  const previous = banks.get(key);
+  if (previous) return previous;
+  const starts: Place[] = [];
+  for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
+    const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
+    if (free(...from)) starts.push(from);
+  }
+  banks.set(key, starts);
+  return starts;
+}
+
+interface ShoreStart { x: number; y: number; by: Disc[] }
+let shore: ShoreStart[] | undefined;
+
+function shoreStarts(): ShoreStart[] {
+  if (shore) return shore;
+  const starts: ShoreStart[] = [];
+  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
+    if (!free(x, y)) continue;
+    const by = near(x, y);
+    // with no water's edge about, nothing can have changed
+    if (by.some((d) => d.flat)) starts.push({ x, y, by });
+  }
+  shore = starts;
+  return starts;
+}
+
 test('there are five streams one tile wide, each with two banks', () => {
   expect(BANKS.length).toBe(10);
 });
@@ -110,9 +139,7 @@ describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
   test.each(BANKS)('clears the stream from %i,%i to the %s, and she is not shut in where she lands', (x, y, _, dx, dy) => {
     const over = (at: (x: number, y: number) => Disc[]): (readonly [number, number])[] => {
       const found: (readonly [number, number])[] = [];
-      for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
-        const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
-        if (!free(...from)) continue;
+      for (const from of bankStarts(x, y)) {
         const f = planFlight(groundOf(at(...from)), from, [dx, dy], PACES[gait], air);
         if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) found.push(f.to);
       }
@@ -125,16 +152,13 @@ describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
 });
 
 test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s, and she is not shut in where she lands', (x, y, facing, dx, dy) => {
-  let tried = 0;
+  const starts = bankStarts(x, y);
   const now: (readonly [number, number])[] = [];
-  for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
-    const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
-    if (!free(...from)) continue;
-    tried++;
+  for (const from of starts) {
     const to = hops(...from, [facing, dx, dy] as (typeof FACING)[number]);
     if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) now.push(to);
   }
-  const said = `${now.length} of ${tried} places clear it; the far tile's middle is ${inBlock(mid(x + 2 * dx), mid(y + 2 * dy)) ? 'drawn on' : 'clear'}`;
+  const said = `${now.length} of ${starts.length} places clear it; the far tile's middle is ${inBlock(mid(x + 2 * dx), mid(y + 2 * dy)) ? 'drawn on' : 'clear'}`;
   expect(now.length, said).toBeGreaterThanOrEqual(CLEAR[`${x},${y}`]![0]);
   expect(now.filter((to) => inBlock(...to) || !getsOut(to)), said).toEqual([]);
 });
@@ -147,11 +171,7 @@ test.each(['walk', 'run'] as const)('over the whole valley, eight ways at a %s: 
   const wet: string[] = [];
   const through: string[] = [];
   const stuck: string[] = [];
-  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
-    if (!free(x, y)) continue;
-    const by = near(x, y);
-    // with no water's edge about, nothing can have changed
-    if (!by.some((d) => d.flat)) continue;
+  for (const { x, y, by } of shoreStarts()) {
     for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
       presses++;
       const now = planFlight(groundOf(by), [x, y], way, PACES[gait], air);

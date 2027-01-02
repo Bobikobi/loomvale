@@ -7,10 +7,7 @@ import { PaintedMount } from '../src/painted';
 import { layerKey } from '../src/painted-stream';
 import { WET_KIT, wetPiece, type WetNow, type WetUnit } from '../src/painted-wet';
 
-vi.mock('phaser', () => {
-  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
-});
+vi.mock('phaser', async () => (await import('./helpers/phaser')).phaserStub());
 
 const UNITS = [0, 1].map((ux) => ({ ux, uy: 0, x: ux * 1280, y: 0, w: 1280, h: 896, layers: [] }));
 const [WEST, EAST] = UNITS.map((u) => layerKey(u, 'ground')) as [string, string];
