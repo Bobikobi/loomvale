@@ -54,22 +54,20 @@ const CUT: Record<string, Fate> = {
   'fx-bang': shown('the alarm over a hunting wolf: `markOver` sets it each frame'),
   'fx-wolf-eye1': shown('the drawn wolf\'s red point: `placePredators` sets it each frame'),
   'fx-wolf-**': shown('the same point, by view and by whether the wolf sees the player'),
-  'senses-glint': shown('a tool\'s star off a painted land; the glints of `Senses` stay cut'),
-  'senses-mote': shown('a tool\'s star on a painted land: `placeToolStars` sets it each frame'),
+  'senses-glint': hidden('the glints of `Senses` stay cut'),
   // no object of the world scene's own list wears it
   'fx-pool-box': apart('a canvas the pool draws from'),
   'fx-pool-caster': apart('a canvas the pool draws from'),
   'fx-pool-contact': apart('a canvas the pool draws from'),
   'fx-pool-her': apart('a canvas the pool draws from'),
   'fx-room-contact': apart('in the room\'s own scene, under the figure\'s feet'),
-  'fx-dark': apart('inside the container of the dark outside the lantern'),
   'fx-mist': apart('inside the veil, which the painted page hides as a whole; the painted fog stands for it'),
   'fx-slotfog': apart('inside the veil, as the mist'),
   'fx-bank-high': apart('inside the veil, as the mist'),
   'fx-bank-thin': apart('inside the veil, as the mist'),
   'fx-bank-low': apart('inside the veil, as the mist'),
   // the painted page draws its own in their place
-  'fx-mote': hidden('the painted air\'s MOTE and DUST, and its bursts (painted-bursts.ts)'),
+  'fx-mote': hidden('the classic door\'s air gives way to the painted air, which draws its own bursts (painted-bursts.ts)'),
   'fx-fly': hidden('the painted air\'s FLY'),
   'fx-smoke': hidden('the painted air\'s SMOKE, and its bursts (painted-bursts.ts)'),
   'fx-butterfly': hidden('the painted air\'s BUTTERFLY'),
@@ -80,7 +78,7 @@ const CUT: Record<string, Fate> = {
   'fx-flame': hidden('the flame loop `fx-pvfx-campfire`'),
   'fx-firelight': hidden('the night pool lights the ground of every fire'),
   'fx-smoke-mark': hidden('the chimney marker is not placed on a painted land (#1656)'),
-  'fx-spark': hidden('the painted air\'s EMBER, POP and GLINT, and its bursts (painted-bursts.ts)'),
+  'fx-spark': hidden('the painted air\'s EMBER and POP, and its bursts (painted-bursts.ts)'),
   // 16 px bits with no painted twin
   'fx-dust': hidden('the painted air throws it (painted-bursts.ts): a smooth grey dust'),
   'fx-leaf': hidden('the painted air throws it (painted-bursts.ts): the leaf in art px'),
@@ -96,8 +94,6 @@ const CUT: Record<string, Fate> = {
   'fx-wolf-seen': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'fx-wolf-eye': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'senses-glow': hidden(PIXEL_AIR),
-  'fx-pack-halo': hidden('switched off in the game (`setHalos` has no caller); it must be kept by hand the day it is switched on'),
-  'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so
   // 16 px drawings, not particles: they would show as squares, but the ruling on the air does not name them and nothing stands in their place

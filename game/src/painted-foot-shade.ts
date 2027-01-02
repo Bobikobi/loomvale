@@ -45,14 +45,16 @@ export class FootShade {
    * A bit for every point in shade at the hour's shear, the leftmost the lowest: 0 for a piece in the light. `mass` pieces neither shade nor are shaded; `solid` reads piece j's silhouette at a
    * row and a column. The array is this object's own, written over by the next call.
    */
-  at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean): Uint8Array {
+  at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean, growing?: ReadonlyMap<number, FootPiece | null>): Uint8Array {
     const { pieces, order, row, cols, points, all, out } = this;
     out.fill(0);
     this.pairs = 0;
     this.reads = 0;
     for (let j = 0; j < pieces.length; j++) {
       if (mass[j]) continue;
-      const q = pieces[j]!;
+      const posed = growing?.get(j);
+      if (posed === null) continue;
+      const q = posed ?? pieces[j]!;
       const sh = Math.max(1, Math.trunc(q.h * l.sq));
       const run = Math.trunc(sh * l.sl * 1.9);
       const py = q.fy - sh + 1 + Math.trunc(q.h * 0.03);
@@ -88,22 +90,6 @@ export class FootShade {
     }
     return lo;
   }
-}
-
-/** Whether one point of the ground (art px) lies in a piece's shadow: FootShade's own shear for a point that belongs to no piece, on the west side too, where a shadow lies in the morning. One pass over the pieces, for something asked now and then, not each frame. */
-export function pointInShade(pieces: readonly FootPiece[], l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean, x: number, y: number): boolean {
-  const yy0 = Math.floor(y);
-  for (let j = 0; j < pieces.length; j++) {
-    const q = pieces[j]!;
-    if (mass[j]) continue;
-    const sh = Math.max(1, Math.trunc(q.h * l.sq));
-    const yy = yy0 - (q.fy - sh + 1 + Math.trunc(q.h * 0.03));
-    if (yy < 0 || yy >= sh) continue;
-    const run = Math.trunc(sh * l.sl * 1.9);
-    const sx = Math.floor(x - q.x0 + (run * yy) / sh - run);
-    if (sx >= 0 && sx < q.w && solid(j, Math.floor((yy * q.h) / sh), sx)) return true;
-  }
-  return false;
 }
 
 /** The game minutes a piece's shade is the mean of, the minute itself in the middle: a point that goes dark moves it by a ninth of a fifth. The day's 1,440 divide by it, so a minute's place in the ring is its rest. */

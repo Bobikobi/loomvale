@@ -29,8 +29,6 @@ export const RECORDED = {
   /** the wolf has seen her: one take, a large dog over its food */
   growl: { file: 'sounds/growl.mp3', gain: 0.2456, pace: 0.06, takes: [[0.1, 2.07]] },
   /** her lamp: a flint and the wick that takes */
-  'lamp-light': { file: 'sounds/lamp-light.mp3', gain: 0.1922, pace: 0.05, takes: [[0.1, 0.75], [0.95, 1.17], [2.25, 0.85], [3.2, 0.85], [4.15, 0.85]] },
-  'lamp-out': { file: 'sounds/lamp-out.mp3', gain: 0.042, pace: 0.05, takes: [[0.1, 0.5], [0.7, 0.5], [1.3, 0.5]] },
   bed: { file: 'sounds/bed.mp3', gain: 0.0644, pace: 0.06, swell: 0.1, takes: [[0.1, 1.2], [1.4, 1.05]] },
   /** Maru's desk */
   drawer: { file: 'sounds/drawer.mp3', gain: 0.0869, pace: 0.06, swell: 0.1, takes: [[0.1, 0.75], [0.95, 0.6]] },
@@ -60,6 +58,10 @@ export const RECORDED = {
   douse: { file: 'sounds/fire-out.mp3', gain: 0.1475, pace: 0.1, swell: 0.15, takes: [[0.1, 1.1]] },
   pick: { file: 'sounds/pick.mp3', gain: 0.133, pace: 0.05, takes: [[0.1, 0.4], [0.6, 0.4], [1.1, 0.4]] },
   'stone-split': { file: 'sounds/stone-split.mp3', gain: 0.1581, pace: 0.06, swell: 0.1, takes: [[0.1, 0.85], [1.05, 0.8]] },
+  /** a thrown stone comes down on wood, on stone, on soft ground: a large one's level, unvaried in pace and level as the owner heard them (28.12); a small one's is in throw-charge.ts */
+  'stone-wood': { file: 'sounds/stone-wood.mp3', gain: 0.2535, pace: 0, takes: [[0.1, 0.32], [0.55, 0.35], [1, 0.35], [1.45, 0.4]] },
+  'stone-stone': { file: 'sounds/stone-stone.mp3', gain: 0.3002, pace: 0, takes: [[0.1, 0.32], [0.55, 0.32], [1, 0.32], [1.45, 0.32]] },
+  'stone-ground': { file: 'sounds/stone-ground.mp3', gain: 0.3034, pace: 0, takes: [[0.1, 0.4], [0.6, 0.35], [1.05, 0.32], [1.5, 0.32]] },
   /** the map unfolds */
   map: { file: 'sounds/map.mp3', gain: 0.102, pace: 0.05, takes: [[0.1, 0.45], [0.65, 0.3], [1.05, 0.35]] },
   'tool-break': { file: 'sounds/tool-break.mp3', gain: 0.05, pace: 0.06, swell: 0.1, takes: [[0.1, 0.5], [0.7, 0.45]] },
@@ -77,6 +79,10 @@ export const RECORDED = {
   snap: { file: 'sounds/bite.mp3', gain: 0.1562, pace: 0.1, swell: 0.15, takes: [[0.1, 0.4]] },
   /** the bag is full: a leather bag, then a packed backpack */
   bag: { file: 'sounds/bag.mp3', gain: 0.75, pace: 0.05, takes: [[0.1, 1.513], [1.75, 1.589], [3.45, 1.705], [5.3, 1.513], [6.95, 1.749], [8.8, 1.589]] },
+  /** a piece of clothing goes on or comes off */
+  cloth: { file: 'sounds/cloth.mp3', gain: 0.2013, pace: 0.05, takes: [[0.1, 1.2], [1.45, 1.199], [2.75, 1.135]] },
+  /** a house door: three that shut, and two long creaks of a slow old door that come seldom */
+  latch: { file: 'sounds/latch.mp3', gain: 0.2677, pace: 0.04, seldom: 2, takes: [[0.1, 0.7], [0.9, 0.89], [1.9, 0.854], [2.9, 3.179], [6.2, 3.974]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);

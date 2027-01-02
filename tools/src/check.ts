@@ -29,7 +29,7 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
-import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { MANY_POSES_PER_S_MAX, checkDrawings, mayShowMany } from './clip-gate-many';
 import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
@@ -40,6 +40,7 @@ import { accentsOf, allowedColors, rampProblems } from './kit/ramps';
 import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
+import { ROOT_KINDS, rootKindProblem } from './kit/root-kinds';
 import { scaleProblems } from './kit/scale';
 import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
@@ -54,7 +55,7 @@ import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
-import { checkInk } from './ink-check';
+import { checkInk, checkOwnEdge } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
@@ -73,6 +74,7 @@ import { checkPlay, rewardItems, itemSources } from './play';
 import { checkDeadProps } from './deadprops';
 import { borrowedIssues } from './borrowed-pictures';
 import { twinIssues } from './twins';
+import { checkPaintedFalls } from './painted-falls';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
@@ -144,7 +146,7 @@ export function runCheck(root?: string): CheckResult {
     // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
     issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
-    issues.push(...checkInk(assembled));
+    issues.push(...checkInk(assembled), ...checkOwnEdge(assembled));
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
@@ -219,7 +221,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo), ...shelterIssues(result.assembled.bundle, repo));
     // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
-    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle), ...checkPaintedFalls(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
@@ -583,6 +585,12 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
   const wornCaps = p.wear_effect_max_pct;
   for (let i = 1; i < wornCaps.length; i++) {
     if (wornCaps[i]! < wornCaps[i - 1]!) err(PARAMS_FILE, `params.wear_effect_max_pct.${i}`, 'the cap on a worn effect never falls with the tier');
+  }
+  // a better tool is never a slower one (COLLECTING.md 3)
+  for (const key of ['tool_speed_permille', 'helper_speed_permille'] as const) {
+    p[key].forEach((v, i) => {
+      if (i > 0 && v < p[key][i - 1]!) err(PARAMS_FILE, `params.${key}.${i}`, 'the speed a tool adds never falls with its tier');
+    });
   }
   // the wear requirement starts at level 1 and the attribute bonus cap never falls (PROGRESSION 5.6; CLOTHING 7.4, 7.5)
   const reqLevels = p.wear_req_level;
@@ -1035,6 +1043,13 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     }
   }
   if (entries[b.params.hunt.throw_item]?.class !== 'hand') err(PARAMS_FILE, 'params.hunt.throw_item', 'the hunt throw item must name a hand liftable');
+  const torch = b.params.torch;
+  if (torch && entries[torch.flies_as]?.class !== 'hand') err(PARAMS_FILE, 'params.torch.flies_as', 'a thrown torch flies as a hand liftable');
+  for (const [id, item] of Object.entries(b.items)) {
+    if (item.tool?.kind !== 'torch') continue;
+    if (!torch) err(item.file, `items.${id}.tool.kind`, 'a torch needs the numbers of `params.torch`');
+    if (item.wear?.slot !== 'hand') err(item.file, `items.${id}.wear`, 'a torch is held: give it "wear" with the slot "hand"');
+  }
   if (c.pile_max > c.area_cap) err(PARAMS_FILE, 'params.stones.pile_max', 'a pile never holds more than an area does: pile_max <= area_cap');
   // The original stones keep their specific range, roll and starting-might balance.
   const small = entries['core/stone'];
@@ -1388,7 +1403,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
 export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
 
 /**
- * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk, or a slow walk from the side, that `pnpm clip:gate` would let past 30 drawings a second: the same
  * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
  * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
  */
@@ -1397,9 +1412,9 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
   if (s.clip.hold_ms === undefined) {
     if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
-    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk or a side slow walk of close drawings may show more, and it names its hold_ms`;
   }
-  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (!mayShowMany(s.clip.verb === 'jog' ? 'figure-walk' : `figure-${s.clip.verb}`, s.clip.view === 'left' ? 'side' : s.clip.view)) return `only a front walk (jog or slow_walk) or a side slow_walk may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
   if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
   if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
   const joints = jointsFileOf(abs);
@@ -1466,8 +1481,14 @@ export function checkKits(a: Assembled): Issue[] {
       if (strideIssue) issues.push({ file: kitFile, where, message: strideIssue, level: 'error' });
       const rich = richProblem(kitId, name, s);
       if (rich) issues.push({ file: kitFile, where, message: rich, level: 'error' });
+      // A tree on other roots is the first drawing's size as long as its crown and trunk are that drawing's (tools/src/kit/root-kinds.ts); if not, it is judged on its own
+      const firstOf = kitId === 'core/base-kit' ? kit.sprites[ROOT_KINDS[name]?.first ?? ''] : undefined;
+      const pair = firstOf && [firstOf.file, s.file].map((f) => join(kit.dir, f));
+      const rooted = pair?.every((f) => existsSync(f)) ? { problem: rootKindProblem(name, readPng(pair[0]!), readPng(pair[1]!)) } : undefined;
+      if (rooted?.problem) issues.push({ file: kitFile, where, message: rooted.problem, level: 'error' });
+      const sized = rooted !== undefined && rooted.problem === undefined;
       // A declared height in characters is held to its kind's floor (NATURE section 1, STYLE 1b).
-      for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
+      if (!sized || s.scale === undefined) for (const message of scaleProblems(name, s.scale, s.clip !== undefined)) issues.push({ file: kitFile, where: `art.scale.${kitId}:${name}`, message, level: 'warning' });
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) {
         issues.push({ file: kitFile, where, message: `missing file ${kit.rel}/${s.file}`, level: 'error' });

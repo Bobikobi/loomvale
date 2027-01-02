@@ -1,9 +1,11 @@
-/** The hanging board's response to the shared wind, in seconds and radians. */
-import { leanSignalAt, type Wind } from './wind';
+/** The hanging board's response to wind and impacts, in seconds and radians. */
+import { windSample, type WindReader } from './wind-field';
 
 // OPEN proposals for the owner to judge on a clip.
 export const SIGN_SWING = {
   maxAngle: 5 * Math.PI / 180, // proposal: 5° each way
+  hitSpeed: 0.6, // radians/s added by a stone: about 4° at the first swing, as a strong gust gives
+  maxHitSpeed: 0.7, // radians/s after stacked hits
   driveAngle: 4 * Math.PI / 180, // proposal: 4° per unit of local wind
   period: 1.7, // proposal: 1.7–2.0 s undamped period, by seed
   periodSpread: 0.3,
@@ -37,8 +39,10 @@ export function signTuning(seed: number): SignTuning {
   };
 }
 
-export function signWind(x: number, y: number, time: number, wind: Wind, tuning: SignTuning): number {
-  return leanSignalAt(x, y, time - tuning.lag, wind);
+const sample = windSample();
+
+export function signWind(x: number, y: number, wind: WindReader): number {
+  return wind.at(x, y, sample).x;
 }
 
 /** A frame after a pause keeps its pose and starts a fresh crest history. */

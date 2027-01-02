@@ -1,148 +1,101 @@
 import { describe, expect, it } from 'vitest';
-import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, flameGrown, loopGrown, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
-import type { FireStage } from '../src/fires';
+import { FIRE_CATCH_MS, FIRE_FULL, FIRE_OUT_MS, fireLevels, loopGrown, newFireRise, pieceShare, setFireWood, stepFireRise, stepPieces } from '../src/fire-rise';
 
-const stages: FireStage[] = ['out', 'embers', 'low', 'steady', 'full'];
 const frame = 1000 / 60;
-
-// The fallback disc's alpha, the painted pool's share (proportional to glow), the flame's size, the loop's fit, its flame's height and the drawn flame's by night.
+/** the wood in the middle of what was once a stage: embers, low, steady, full */
+const woods = [0.125, 0.375, 0.625, 1];
 const lights = ['nightLight', 'glow', 'size', 'fit', 'loop', 'tall'] as const;
+const levels = (wood: number) => fireLevels(wood);
 
-describe('the rise of a fire stage', () => {
-  it('changes each light by at most a twelfth of the rise per frame at 60 Hz', () => {
-    for (const [i, from] of stages.entries()) {
-      for (const to of stages.slice(i + 1)) {
-        const rise = newFireRise();
-        setFireStage(rise, from, 0, true);
-        setFireStage(rise, to, 0);
-
-        for (const key of lights) {
-          // a fire just lit takes its logs at their size (tested below)
-          if (key === 'fit' && from === 'out') continue;
-          // and its light and flame start at the embers' levels
-          const start = FIRE_STAGE_LOOK[from === 'out' ? 'embers' : from][key];
-          const end = FIRE_STAGE_LOOK[to][key];
-          let previous = start;
-          const check = () => {
-            const current = rise.shown[key];
-            expect(current - previous, `${from} to ${to}, ${key}`).toBeLessThanOrEqual((end - start) / 12);
-            expect(current).toBeGreaterThanOrEqual(previous);
-            previous = current;
-          };
-          check();
-          for (let time = frame; time < FIRE_STAGE_RISE_MS; time += frame) {
-            stepFireRise(rise, time);
-            check();
-          }
-          stepFireRise(rise, FIRE_STAGE_RISE_MS);
-          check();
-          expect(previous).toBe(end);
-          // Sample each channel on its own run.
-          setFireStage(rise, from, FIRE_STAGE_RISE_MS, true);
-          setFireStage(rise, to, 0);
-        }
-      }
-    }
-  });
-
-  it('ends at the same levels as before at every stage', () => {
-    // the values the scene set at once before the rise: the disc's alpha and the glow
-    const before = { out: [0, 0, 0, 0.9], embers: [0.28, 0.12, 0.36, 0.9], low: [0.52, 0.22, 0.62, 0.9], steady: [0.75, 0.32, 0.88, 0.9], full: [0.9, 0.45, 1, 1] } as const;
-    for (const stage of stages) {
+describe('a fire catches', () => {
+  it('without a jump: each light moves by at most a hundredth of its way a frame, and never back', () => {
+    for (const [i, from] of [0, ...woods].entries()) for (const to of woods.slice(i)) for (const key of lights) {
+      // a fire just lit takes its logs at their size (tested below)
+      if (key === 'fit' && from === 0) continue;
       const rise = newFireRise();
-      setFireStage(rise, stage, 0);
-      stepFireRise(rise, FIRE_STAGE_RISE_MS);
-      expect([rise.shown.nightLight, rise.shown.glow, rise.shown.size, rise.shown.fit], stage).toEqual(before[stage]);
-      expect(flameGrown(rise), stage).toBe(1);
-      // the loop shows from steady up
-      if (stage === 'steady' || stage === 'full') expect([rise.shown.loop, loopGrown(rise)], stage).toEqual([before[stage][3] === 1 ? 1 : 0.9, 1]);
-    }
-  });
-
-  it('shows a fire burning at load at its level, with no rise', () => {
-    const rise = newFireRise();
-    setFireStage(rise, 'steady', 100, true);
-    expect(rise.shown).toEqual(FIRE_STAGE_LOOK.steady);
-    expect(rise.rising).toBe(false);
-  });
-
-  it('writes nothing once settled, and takes a lower stage at once', () => {
-    const rise = newFireRise();
-    setFireStage(rise, 'full', 0);
-    stepFireRise(rise, FIRE_STAGE_RISE_MS);
-    Object.freeze(rise.shown);
-    expect(stepFireRise(rise, FIRE_STAGE_RISE_MS + frame)).toBe(false);
-    const lower = newFireRise();
-    setFireStage(lower, 'full', 0, true);
-    setFireStage(lower, 'low', 500);
-    expect(lower.shown).toEqual(FIRE_STAGE_LOOK.low);
-    expect(lower.rising).toBe(false);
-  });
-
-  // the lantern out with it: the light at its level at once; else the light rises from the embers' level
-  it.each([true, false])('a fire lit from cold starts at the embers\' flame, never from nothing (the lantern goes out with it: %s)', (lanternOut) => {
-    for (const stage of stages.slice(1)) {
-      const rise = newFireRise();
-      setFireStage(rise, stage, 0, false, lanternOut);
-      const to = FIRE_STAGE_LOOK[stage];
-      const { embers } = FIRE_STAGE_LOOK;
-      expect(rise.shown, stage).toEqual({ ...embers, fit: to.fit, lit: 0, ...(lanternOut && { nightLight: to.nightLight, glow: to.glow }) });
-      let last = { ...rise.shown };
-      for (let time = 0; time <= FIRE_STAGE_RISE_MS + frame; time += frame) {
+      setFireWood(rise, from, 0, true);
+      setFireWood(rise, to, 0);
+      const start = levels(from || woods[0]!)[key], end = levels(to)[key];
+      expect(rise.shown[key], `${from} to ${to}, ${key}`).toBeCloseTo(start);
+      let last = rise.shown[key];
+      for (let time = frame; time < FIRE_CATCH_MS + frame; time += frame) {
         stepFireRise(rise, time);
-        for (const key of [...lights, 'lit'] as const) expect(rise.shown[key], `${stage} ${key} at ${time.toFixed(0)}`).toBeGreaterThanOrEqual(last[key]);
-        for (const night of [false, true]) expect(flameGrown(rise, night)).toBeGreaterThanOrEqual(0.36);
-        expect(loopGrown(rise)).toBeGreaterThanOrEqual(0.36);
-        last = { ...rise.shown };
+        expect(rise.shown[key] - last).toBeLessThanOrEqual((end - start) / 100 + 1e-9);
+        expect(rise.shown[key]).toBeGreaterThanOrEqual(last - 1e-9);
+        last = rise.shown[key];
       }
-      expect(rise.shown, stage).toEqual(to);
+      expect(last).toBeCloseTo(end);
+      expect(rise.rising).toBe(false);
     }
   });
 
-  it('a log on a burning fire raises its light from where it is, lantern or not', () => {
+  it('from cold it starts at a low flame on fresh logs', () => {
     const rise = newFireRise();
-    setFireStage(rise, 'low', 0, true);
-    setFireStage(rise, 'full', 0, false, true);
-    expect(rise.shown).toEqual(FIRE_STAGE_LOOK.low);
+    setFireWood(rise, 1, 0, false);
+    const first = levels(0.125);
+    expect(rise.shown).toEqual({ ...first, fit: 1, burnt: 0, lit: 0 });
+    expect(loopGrown(rise)).toBe(0.36);
   });
 
-  it('goes on from what is shown when the stage changes in the middle of a rise, and the same stage does not restart it', () => {
+  it('a log on a burning fire raises its light from where it is and one more on the way goes on from what is shown', () => {
     const rise = newFireRise();
-    setFireStage(rise, 'low', 0);
-    stepFireRise(rise, FIRE_STAGE_RISE_MS / 2);
+    setFireWood(rise, 0.375, 0, true);
+    setFireWood(rise, 0.7, 0);
+    expect(rise.shown.glow).toBeCloseTo(levels(0.375).glow);
+    stepFireRise(rise, FIRE_CATCH_MS / 2);
     const half = { ...rise.shown };
-    setFireStage(rise, 'low', FIRE_STAGE_RISE_MS / 2);
-    expect(rise.since).toBe(0);
-    setFireStage(rise, 'full', FIRE_STAGE_RISE_MS / 2);
-    expect(rise.shown).toEqual(half);
-    stepFireRise(rise, FIRE_STAGE_RISE_MS / 2 + frame);
-    expect(rise.shown.glow).toBeGreaterThan(half.glow);
-    expect(rise.shown.glow - half.glow).toBeLessThan(0.45 / 12);
+    setFireWood(rise, 0.699, FIRE_CATCH_MS / 2);
+    expect(rise.since, 'burning on is no new change').toBe(0);
+    setFireWood(rise, 1.7, FIRE_CATCH_MS / 2);
+    for (const key of lights) expect(rise.shown[key]).toBeCloseTo(half[key]);
   });
+});
 
-  it('starts a step up by night from the drawn flame\'s height on screen', () => {
-    for (const [from, to] of [['low', 'steady'], ['low', 'full'], ['steady', 'full']] as const) {
-      const rise = newFireRise();
-      setFireStage(rise, from, 0, true);
-      setFireStage(rise, to, 0);
-      const target = FIRE_STAGE_LOOK[to].tall;
-      expect(target * flameGrown(rise, true), `${from} to ${to}`).toBeCloseTo(FIRE_STAGE_LOOK[from].tall);
-      stepFireRise(rise, FIRE_STAGE_RISE_MS);
-      expect(flameGrown(rise, true)).toBe(1);
-    }
-    // the heights the scene drew by night before the rise
-    expect(stages.map((s) => FIRE_STAGE_LOOK[s].tall)).toEqual([0, 0.36, 0.62, 0.72, 0.85]);
-  });
-
-  it('grows a flame from the embers\' at lighting, its logs at their size, and from the lower stage\'s size on a step up', () => {
+describe('a fire burns down', () => {
+  it('along its wood, with no change of its own to follow', () => {
     const rise = newFireRise();
-    setFireStage(rise, 'out', 0, true);
-    setFireStage(rise, 'full', 0);
-    expect([rise.shown.fit, flameGrown(rise), loopGrown(rise)]).toEqual([1, 0.36, 0.36]);
-    setFireStage(rise, 'low', 0, true);
-    setFireStage(rise, 'steady', 0);
-    expect(flameGrown(rise)).toBeCloseTo(0.62 / 0.88);
-    stepFireRise(rise, FIRE_STAGE_RISE_MS);
-    expect(flameGrown(rise)).toBe(1);
+    setFireWood(rise, 1, 0, true);
+    for (let wood = 0.999; wood > 0; wood -= 0.0025) {
+      setFireWood(rise, wood, 0);
+      expect(rise.rising).toBe(false);
+      expect(rise.shown).toEqual(levels(wood));
+    }
+  });
+
+  it('is shown at its level at load, and loses its last glow after its wood', () => {
+    const rise = newFireRise();
+    setFireWood(rise, 0.001, 100, true);
+    expect(rise.shown).toEqual(levels(0.001));
+    setFireWood(rise, 0, 200);
+    expect(rise.shown.glow).toBeGreaterThan(0);
+    stepFireRise(rise, 200 + FIRE_OUT_MS);
+    expect(rise.shown).toEqual(levels(0));
+    expect(rise.shown).toMatchObject({ glow: 0, loop: 0, burnt: 1 });
+    Object.freeze(rise.shown);
+    expect(stepFireRise(rise, 200 + FIRE_OUT_MS + frame)).toBe(false);
+  });
+});
+
+describe('what is lit again for a fire', () => {
+  it('steps in twentieths, about fifteen times over the last log', () => {
+    const seen = new Set<number>();
+    for (let wood = 1; wood > 0; wood -= 0.001) seen.add(pieceShare(levels(wood).glow));
+    expect([...seen].every((v) => Math.abs(v * 20 - Math.round(v * 20)) < 1e-9)).toBe(true);
+    expect(seen.size).toBeGreaterThan(12);
+    expect(seen.size).toBeLessThanOrEqual(20);
+    expect([pieceShare(0), pieceShare(FIRE_FULL.glow), pieceShare(0.001)]).toEqual([0, 1, 0.05]);
+  });
+
+  it('waits for its turn to step, but lights up and goes dark at once', () => {
+    const rise = newFireRise();
+    setFireWood(rise, 1, 0, true);
+    expect(stepPieces(rise, false)).toBe(true);
+    setFireWood(rise, 0.5, 0, true);
+    expect(stepPieces(rise, false)).toBe(false);
+    expect(rise.pieces).toBe(1);
+    expect(stepPieces(rise, true)).toBe(true);
+    setFireWood(rise, 0, 0, true);
+    expect(stepPieces(rise, false)).toBe(true);
+    expect(rise.pieces).toBe(0);
   });
 });

@@ -60,6 +60,8 @@ export interface Found {
   holdMs?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
+  /** The frames in which the body hides the hand, and what it holds with it. */
+  handHidden?: readonly number[];
   /** The lean and layer that go with each `hand` point in a work clip. */
   handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
@@ -129,26 +131,25 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hold_ms, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hold_ms, hand, hand_hidden, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hold_ms === undefined ? {} : { holdMs: hold_ms }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hold_ms === undefined ? {} : { holdMs: hold_ms }), ...(hand ? { hand } : {}), ...(hand_hidden ? { handHidden: hand_hidden } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
- * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows, gliding in a straight line to
- * the next frame's point, so what the hand holds moves with it and not in steps. Past the last point it stays on it. Nothing when the
- * clip names no hand (or it is not begun).
+ * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows. The drawing stands still for the whole of a frame, so what the hand
+ * holds stands with it: gliding toward the next point took a torch off a hand still hanging down. Past the last point it stays on it. Nothing when the clip names no hand (or
+ * it is not begun).
  */
 export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number): readonly [number, number] | undefined {
   const pts = found.hand;
   if (!pts || pts.length === 0 || !(found.frame_ms > 0) || !(elapsed >= 0)) return undefined;
-  const at = elapsed / found.frame_ms;
-  const i = Math.floor(at);
-  if (i >= pts.length - 1) return pts[pts.length - 1]!;
-  const a = pts[i]!;
-  const b = pts[i + 1]!;
-  const u = at - i;
-  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  return pts[Math.min(pts.length - 1, Math.floor(elapsed / found.frame_ms))]!;
+}
+
+/** Whether the body hides the hand in the frame that shows `elapsed` ms into the clip. */
+export function handHiddenAt(found: Pick<Found, 'handHidden' | 'frame_ms'>, elapsed: number): boolean {
+  return found.handHidden?.includes(Math.floor(elapsed / found.frame_ms)) ?? false;
 }
 
 export interface ToolHand {
@@ -210,7 +211,8 @@ export function toolPlacement(
   at.y = body.y + (hand.point[1] - body.originY * h) * Math.abs(body.scaleY);
   at.mirror = body.flipX ? -1 : 1;
   at.angle = (hand.angle - restAngle) * at.mirror;
-  at.depth = body.depth + (hand.layer === 'front' ? 0.001 : -0.001);
+  // in front it is over the grass that covers the feet too (painted-threads.ts overFeet, 0.001)
+  at.depth = body.depth + (hand.layer === 'front' ? 0.0015 : -0.001);
   return at;
 }
 
@@ -567,12 +569,35 @@ export function loopFrame(elapsed: number, c: Pick<Found, 'frames' | 'frame_ms' 
 export { loopFrame as creatureFrame };
 
 /**
- * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
- * above or below it, nothing otherwise (a tie, or the wolf standing on the player, included): only the side view of the bite is drawn, so
- * the code lunge plays then.
+ * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is at least as far beside
+ * it as above or below it, so on an exact diagonal it bites in the side view, the one its heading shows there (predator.ts `fourWay` gives a
+ * tie to the side too). Nothing when the player is more above or below, or the wolf stands on them: only the side view of the bite is
+ * drawn, so the code lunge plays then.
  */
 export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
-  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+  return dx !== 0 && Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+}
+
+/**
+ * Whether a hunting wolf bites from beside the player: `dy` is its feet minus theirs in world px. It comes to their side from up to a
+ * tile off their row, a diagonal's whole tile included when the side sheet plays there (`sheet`), and once beside (`was`) it stays while it is
+ * less than a tile off, and through a leap it has begun there (`leaps`) up to a tile and a half: a step of theirs on the diagonal's edge does not take it off their row with
+ * the jaws already on their way.
+ */
+export function besideNow(dy: number, tile: number, sheet: boolean, was: boolean, leaps = false): boolean {
+  if (was && leaps) return Math.abs(dy) <= tile * 1.5;
+  return sheet ? Math.abs(dy) <= tile : was && Math.abs(dy) < tile;
+}
+
+/**
+ * The push that brings a wolf beside the player to its contact place (`dx`, `dy`: its feet minus theirs), world px: on the side it is on, `rest` from their middle and on the
+ * row of their drawn soles (`soles` px under their point), so from all four diagonals it ends where it ends from that side. It is drawn in over the last 8 px of a tile and a half, never nearer than `rest`.
+ */
+export function besideStand(dx: number, dy: number, rest: number, tile: number, heading: readonly [number, number], soles: number): [number, number] {
+  const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+  const near = Math.min(1, Math.max(0, (tile * 1.5 - Math.abs(dx)) / 8));
+  const f = Math.max(rest, Math.abs(dx) - Math.max(0, tile - rest) * near);
+  return [sign * f - dx, (soles - dy) * near];
 }
 
 /** How long a creature's drawn root motion takes to ease out, in ms, once the creature backs off from where the leap landed. */

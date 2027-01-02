@@ -4,7 +4,7 @@
  * or a hunt runs (P-5b). The 2D scene and the 3D door both walk by them. Pure apart from the GameSession it is handed, so the walk
  * can be played on the real map without a renderer (game/test/stealth-flow.test.ts).
  */
-import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, nodeYield, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
 
 import { FIGURE_ART_H, FOOT_DIAMETER_PER_HEIGHT } from './contact';
 import { DIRS, type Dir } from './input';
@@ -37,10 +37,11 @@ export function canEnter(
   return kitFeet || !nodeStands(b, nodeAt, s, x, y);
 }
 
-/** A ready node closes a tile to the pixel walk and to its jump landings; on painted ground (`kitFeet`) it is a foot inside the tile. */
+/** A ready node, or a tree old enough to fell, closes a tile to the pixel walk and to its jump landings; on painted ground (`kitFeet`) it is a foot inside the tile. */
 function nodeStands(b: Bundle, nodeAt: ReadonlyMap<string, string>, s: Pick<GameSession, 'tick' | 'state'>, x: number, y: number): boolean {
   const node = nodeAt.get(`${x},${y}`);
-  return !!node && b.instances[node]?.kind === 'resource' && (s.state.nodes[node]?.readyAt ?? 0) <= s.tick;
+  const inst = node ? b.instances[node] : undefined;
+  return inst?.kind === 'resource' && nodeYield(b.resources[inst.source]!, s.state.nodes[node!], s.tick) > 0;
 }
 
 /** The eight ways a throw can go, by the drawn facing: the four axes and the four diagonals between them. */
@@ -184,6 +185,8 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** Impact material when the drawing names one. */
+  material?: 'wood' | 'stone';
   /** On the first circle of a small plant's foot: the x of its last one, in the same row. A walk that would meet that foot leans aside a little before (`leanAside`). */
   lean?: number;
   /** the row the piece it belongs to sorts by, art px (its tile's lower edge, for a tree to fell its drawn foot), for a kit piece; a painted thing has it where its line names one, and a painted trunk at its drawn foot (painted-blocks.ts `front`, `trunkRow`) */
@@ -1953,13 +1956,20 @@ export function poseSheet(sprites: Readonly<Record<string, SheetKind>>, base: st
  * drawing for this race and view (`chars/human_down` -> `chars/human_reed-walker_down`), the set's sheet; otherwise the
  * stem as it is, the bare figure. Sets are read in id order, so two complete sets always give the same sheet.
  */
+let setsQuery: string | undefined;
+let setsOn = false;
+
 /**
  * Whether `?sets=1` asks for the clothing sets drawn whole on the 35-degree figure (default: off). The set sheets are
  * the new figure and the race sheets are still the old art, so in the public game a worn set would swap the look.
  * On when the race art on the 35-degree figure lands.
  */
 export function setSheetsOn(query: string): boolean {
-  return new URLSearchParams(query).get('sets') === '1';
+  if (query !== setsQuery) {
+    setsQuery = query;
+    setsOn = new URLSearchParams(query).get('sets') === '1';
+  }
+  return setsOn;
 }
 
 export function wornSetSheet(bundle: Bundle, state: PublicState, stem: string, has: (key: string) => boolean, query: string): string {

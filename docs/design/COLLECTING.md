@@ -65,9 +65,9 @@ QUARRYING 4.2 designed side finds for stone. This page takes that design and cha
 
 ## 3. Tools
 
-**Today.** A grade adds 150 permille of speed, written into the code twice (`gather` and `dig`). On an oak that is 3.00 s, then 2.61 s, then 2.31 s. The game draws 6 blows for all three, because a log never takes fewer than 2 blows (`swingsFor`, `game/src/work.ts`). A gain of 0.39 s in the same 6 blows is not felt.
+**Before kernel 0.72.0.** A grade added 150 permille of speed, written into the code twice (`gather` and `dig`). On an oak that is 3.00 s, then 2.61 s, then 2.31 s. The game draws 6 blows for all three, because a log never takes fewer than 2 blows (`swingsFor`, `game/src/work.ts`). A gain of 0.39 s in the same 6 blows is not felt.
 
-**Proposed.** Two params: `tool_speed_permille` [0, 300, 500] for a tool the work asks for, and `helper_speed_permille` [150, 300, 500] for a pick or hammer on stone, which bare hands also break. `swingsFor` may go down to one blow a unit.
+**Built in kernel 0.72.0 (slice 2).** Two params: `tool_speed_permille` [0, 300, 500] for a tool the work asks for, and `helper_speed_permille` [150, 300, 500] for a pick or hammer on stone, which bare hands also break. `swingsFor` may go down to one blow a unit.
 
 | The same work | Hands | Grade 1 | Grade 2, today's rule | Grade 2, new | Grade 3, today's rule | Grade 3, new |
 |---|---|---|---|---|---|---|
@@ -107,7 +107,7 @@ One new line on each. **The rule writes it from the content** (`useLine`, `sourc
 
 | Item | The missing line |
 |---|---|
-| Log | Burn it, or split it into 2 branches. Build: Campfire, Storage chest. |
+| Log | Lay two logs one at a time with **Put here** and **Put a log**, then **Light the fire**. Feed a fire, split a log into 2 branches, or build a storage chest. |
 | Herb | Make: Bellberry broth, Dried herbs. |
 | Sunleaf | Make: Dried herbs, Sunleaf mushrooms. |
 | Berry | Eat: +4 health. Make: Berry mash, Dyed cord. |

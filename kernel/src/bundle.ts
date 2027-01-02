@@ -154,6 +154,10 @@ export interface Params {
   find_chance_max_bp: number;
   /** a character's first side find comes by this many units taken from nodes that hold one; defaults to 150 for older content */
   first_find_acts: number;
+  /** what a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1 (the last entry holds above); defaults to [0, 300, 500] for older content */
+  tool_speed_permille: number[];
+  /** the same for a pick or a hammer on a mined node, which bare hands also break; defaults to [150, 300, 500] for older content */
+  helper_speed_permille: number[];
   /** the health bar's base top, in whole points (stamina adds to it) */
   hp_cap: number;
   day_length_ms: number;
@@ -214,6 +218,8 @@ export interface Params {
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
   jump: { up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;
+  /** The torch (DECISIONS.md, 2026-11-12): how long a thrown one burns where it fell, and the hand liftable whose flight it takes. Absent in older content: no item is a torch. */
+  torch?: { burn_ms: number; flies_as: string };
   /** Shared loose-object caps and timings (DECISIONS.md, 2026-11-22). */
   stones: { area_tiles: number; area_cap: number; return_ms: number; pile_max: number; lift_ms: number; throw_ms: number; throw_min_power: number; throw_charge_ms: number; throw_hold_ms: number };
   /**

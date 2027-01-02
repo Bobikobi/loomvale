@@ -23,6 +23,10 @@ export interface WorldView {
   /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
   askFigure?(race: string, look: number): void;
   interact(): void;
+  /** Put a log in hand for the placement prompt. */
+  startLayingFire?(item: string): void;
+  cancelLayingFire?(): boolean;
+  turnLog?(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
   /** act, jump or throw pressed while the player's hands are busy: kept for a moment and played when they are free (kept-press.ts); true when it was kept */
@@ -40,10 +44,11 @@ export interface WorldView {
   /** the player's figure in the page's pixels, for what must not stand over it; a view without it is not asked */
   figureOnPage?(): Box | undefined;
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
+  /** work that opens a place (`restore.work`); a view without it takes one thing a press (`confirmRestore`) */
+  startClearing?(restoreId: string): void | Promise<void>;
   dropWork(): void;
   /** Renderer settings for a world with its own frame loop. */
   applyGraphics?(effective: Effective): void;
-  lightLantern(): void;
   /** whether a rectangle of tiles is on the screen now; a view without it is read by distance */
   /** the camera comes down to a place and holds close on it (the returners' stone); a view without it stays where it is */
   stoneStop?(slotId: string): Promise<void>;

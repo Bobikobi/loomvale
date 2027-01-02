@@ -274,7 +274,8 @@ describe('the outline at the waterline', () => {
     expect(STILL_FS).toContain(`bool rim = fd.a >= 0.5 ? fd.b * 255.0 / 4.0 < ${RIM.toFixed(1)}`);
     expect(STILL_FS).toContain('if (rim) {');
     expect(STILL_FS).toContain('float wk = bspline(kx, ff.x) * bspline(ky, ff.y);');
-    expect(STILL_FS).toContain('if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+    // half the coverage, but for the stone of what hangs over the water, where the plate's own pixels end it (water-overhang.ts)
+    expect(STILL_FS).toContain('if (cov < 0.5 && (cov < 0.05 || texture2D(uBody, uvA).b < 0.5)) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
     expect(STILL_FS).toContain('} else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
   });
 
@@ -338,4 +339,28 @@ describe('the outline at the waterline', () => {
     expect(STILL_FS).toContain('(3.0 * t * t * t - 6.0 * t * t + 4.0) / 6.0');
     expect(STILL_FS).toContain('(-3.0 * t * t * t + 3.0 * t * t + 3.0 * t + 1.0) / 6.0');
   });
+});
+
+test('the dashes and the ripples on still water move by whole rows, so a wind that blows across them does not make them flicker', () => {
+  // the rows are picked by a hash: a row number that carries a fraction of the drift is another number every frame
+  const fract = (v: number) => v - Math.floor(v);
+  const hash = (x: number, y: number) => {
+    const p = [fract(x * 0.1031), fract(y * 0.1031), fract(x * 0.1031)] as const;
+    const d = p[0] * (p[1] + 33.33) + p[1] * (p[2] + 33.33) + p[2] * (p[0] + 33.33);
+    return fract((p[0] + d + p[1] + d) * (p[2] + d));
+  };
+  const turned = (row: (y: number, drift: number) => number) => {
+    let n = 0;
+    for (let y = 0; y < 200; y++) for (let f = 1; f < 60; f++) {
+      const before = row(y, (f - 1) * 0.01), now = row(y, f * 0.01); // under one row of drift in all
+      if (hash(before, 41.3) < 0.15 !== hash(now, 41.3) < 0.15) n++;
+    }
+    return n;
+  };
+  expect(turned((y, drift) => y - drift)).toBeGreaterThan(1000); // what flickered
+  const body = /vec2 carried\(vec2 a, vec2 d\) \{ return vec2\(a\.x - d\.x, (.+)\); \}/.exec(STILL_FS)?.[1];
+  expect(body).toBe('a.y - floor(d.y)');
+  expect(turned((y, drift) => y - Math.floor(drift))).toBe(0);
+  expect(STILL_FS).toMatch(/vec2 dq = carried\(a, drift \* /);
+  expect(STILL_FS).toMatch(/ripple\(carried\(a, drift \* /);
 });

@@ -300,6 +300,10 @@
                   {
                     "const": "rod",
                     "type": "string"
+                  },
+                  {
+                    "const": "torch",
+                    "type": "string"
                   }
                 ]
               },
@@ -1253,7 +1257,7 @@
                     "hold_ms": {
                       "minimum": 12,
                       "maximum": 32,
-                      "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                      "description": "The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
                       "type": "integer"
                     },
                     "anchor": {
@@ -1303,6 +1307,18 @@
                         "additionalItems": false,
                         "minItems": 2,
                         "maxItems": 2
+                      }
+                    },
+                    "hand_hidden": {
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "uniqueItems": true,
+                      "description": "The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.",
+                      "type": "array",
+                      "items": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "type": "integer"
                       }
                     },
                     "hand_tool": {

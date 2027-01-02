@@ -15,11 +15,13 @@ import { frameRgba } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
-import { leanSignalAt, type Wind } from './wind';
+import { WindGrid, windSample, type WindReader } from './wind-field';
 import {
   LEAN,
   NE,
   ORIGIN,
+  PLACED,
+  STANDS_KIT,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
@@ -54,7 +56,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import type { Body, PaintedThreads } from './painted-threads';
+import type { Body, PaintedThreads, ThreadFrame } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -116,12 +118,16 @@ export interface BladesHost {
   meadow(x: number, y: number): boolean;
   /** how much of the sun a shadow takes at a scene px, 0 (full sun) to 1 */
   shade(x: number, y: number): number;
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1 */
+  wet?(x: number, y: number): number;
   /** the wind now */
-  wind(): Wind;
+  wind(): WindReader;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
   headOf?(textureKey: string): readonly [number, number] | undefined;
   /** the other people of the land: the thread grass keeps off what stands behind them */
   people?(): readonly Phaser.GameObjects.Sprite[];
+  /** the tool in her hand now: the thread grass keeps off it */
+  tool?(): Phaser.GameObjects.Sprite | undefined;
 }
 
 type World = Phaser.Scene & {
@@ -163,7 +169,6 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -174,8 +179,6 @@ function grassHeightAt(ax: number, ay: number): number {
   return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
-const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
@@ -225,6 +228,8 @@ export class PaintedBlades {
 
   /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
   private threads?: PaintedThreads;
+  private readonly toolRect = new Phaser.Geom.Rectangle();
+  private readonly toolAt = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
@@ -300,27 +305,41 @@ export class PaintedBlades {
     const world = this.world;
     if (!world) return false;
     const f = o.frame;
-    let m = this.maskOf(f);
-    if (!m || this.seats.has(o)) return false;
-    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
-    const from = under?.from ?? 0;
-    const whole = m.h;
-    if (under) {
-      const d = m.d.slice(from * m.w);
-      for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
-      m = { w: m.w, h: m.h - from, d };
-    }
-    const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
+    const had = this.seats.get(o);
+    if (had?.getData('of') === f.texture.key) return false;
+    // Bark tones share a silhouette. Keep stone's faded footprint separate from earth's.
+    const footprint = f.texture.key.replace(/^(stone:)?bark\d+:/, '$1');
+    const key = `${SEAT_KEY}:${footprint}|${f.name}`;
     const fresh = !world.textures.exists(key);
     if (fresh && !mayBake) return false;
-    if (fresh) this.makeSeat(world, key, m);
-    const h = m.h + SEAT.pad;
+    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
+    const from = under?.from ?? 0;
+    const whole = f.cutHeight;
+    if (fresh) {
+      let m = this.maskOf(f);
+      if (!m) return false;
+      if (under) {
+        const d = m.d.slice(from * m.w);
+        for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
+        m = { w: m.w, h: m.h - from, d };
+      }
+      this.makeSeat(world, key, m);
+    }
+    // an oak that is felled, or grown again, stands in another drawing: the shade of the one before goes
+    if (had) this.dropSeat(had);
+    const h = whole - from + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
-    // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
+    // a tree's seat shows only while the tree stands in that drawing: the sapling that follows a stump has none
     im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);
     return fresh;
+  }
+
+  /** A shade that goes leaves the scene's list of what casts nothing too, or every felling would keep one more picture there. */
+  private dropSeat(im: Phaser.GameObjects.Image): void {
+    this.world?.noCast.delete(im);
+    im.destroy();
   }
 
   /** Whether a thing has its shade. */
@@ -495,7 +514,7 @@ export class PaintedBlades {
     spr.name = 'blade';
     world.noCast.add(spr);
     const shade = this.host.shade(spec.ax, spec.ay);
-    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    const v = this.grey(shade, spec.ax, spec.ay);
     spr.setTint((v << 16) | (v << 8) | v);
     return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
   }
@@ -745,9 +764,12 @@ export class PaintedBlades {
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const lying = this.lying(a);
+      // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
+      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
-      if (this.lying(a)) {
+      if (lying) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
@@ -759,7 +781,7 @@ export class PaintedBlades {
         im.setVisible(this.on && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
         continue;
       }
-      im.destroy();
+      this.dropSeat(im);
       this.seats.delete(a);
     }
     for (const [a, set] of this.logBlades) {
@@ -844,13 +866,18 @@ export class PaintedBlades {
     return t;
   }
 
+  /** A blade's grey (0 to 255) under this much shadow, on ground as wet as it is at a scene px. */
+  private grey(shade: number, x: number, y: number): number {
+    return Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)) * (1 - (this.host.wet?.(x, y) ?? 0)));
+  }
+
   /** How much of the sun is on each blade's foot: from the engine's shadows, twice a second at most. */
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
     for (const b of [...this.live, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
-      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
+      const k = this.grey(b.shade, b.fx, b.fy);
       b.spr.setTint((k << 16) | (k << 8) | k);
     }
   }
@@ -860,7 +887,6 @@ export class PaintedBlades {
     const world = this.world;
     if (!world || !this.pools || !this.sheet) return;
     if (!this.sown) this.manage();
-    const t = time / 1000;
     const dt = Math.min(0.1, delta / 1000);
     const step = time !== this.lastTime;
     this.lastTime = time;
@@ -898,7 +924,7 @@ export class PaintedBlades {
         b.spr.setVisible(true);
       }
       b.spr.setDepth(depth + b.spec.tie);
-      this.sway(b, pushers, t, dt, wind);
+      this.sway(b, pushers, dt, wind);
     }
     for (const [a, set] of this.logBlades) {
       const show = this.rule && this.on && a.active && a.visible && a.alpha > 0.02;
@@ -909,10 +935,23 @@ export class PaintedBlades {
         }
         if (!show) continue;
         b.spr.setDepth(a.depth + 0.002 + b.spec.tie);
-        this.sway(b, [ft], t, dt, wind);
+        this.sway(b, [ft], dt, wind);
       }
     }
     if (this.sown) this.threadsStep(time, ft, near);
+  }
+
+  /** The box of the tool in her hand, art px: one object, written again each picture. */
+  private toolBox(): ThreadFrame['tool'] {
+    const tool = this.host.tool?.();
+    if (!tool) return undefined;
+    const b = tool.getBounds(this.toolRect);
+    const at = this.toolAt;
+    at.x0 = (b.x - this.x) * this.art;
+    at.y0 = (b.y - this.y) * this.art;
+    at.x1 = (b.right - this.x) * this.art;
+    at.y1 = (b.bottom - this.y) * this.art;
+    return at;
   }
 
   /** What the threads need to know of the walker, the creatures, the people and the logs. */
@@ -931,6 +970,7 @@ export class PaintedBlades {
     this.threads!.step({
       time,
       figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      tool: this.toolBox(),
       bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
       movers,
       logs: [...this.logFeet],
@@ -939,7 +979,9 @@ export class PaintedBlades {
   }
 
   /** A blade's lean now: the gust, plus the bend away from whoever walks there, which comes and goes by its own time. */
-  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], t: number, dt: number, wind: Wind): void {
+  private readonly windSample = windSample();
+
+  private sway(b: Blade, bodies: readonly { ax: number; ay: number }[], dt: number, wind: WindReader): void {
     let target = 0;
     for (const body of bodies) {
       const dx = b.fx - body.ax;
@@ -949,7 +991,13 @@ export class PaintedBlades {
     }
     b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
     if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
-    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(LEAN * leanSignalAt(b.fx, b.fy, t, wind) + b.push)));
+    const sample = wind.at(b.fx, b.fy, this.windSample);
+    if (wind instanceof WindGrid) {
+      wind.field.poseSample(b.fx, b.fy, b.gh, LEAN, b.fx * .381 + b.fy * .618, sample);
+      const sy = sample.strength / Math.max(1, b.gh) / this.art;
+      if (b.spr.scaleY !== sy) b.spr.setScale(1 / this.art, sy);
+    }
+    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(sample.x + b.push)));
     if (k !== b.shown) {
       b.shown = k;
       b.key = this.bladeTex(b, k);

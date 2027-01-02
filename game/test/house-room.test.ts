@@ -239,7 +239,7 @@ describe('the shaft of sun in a room', () => {
   const picture = (frame: string) => {
     const it = { frame, visible: true, alpha: 1, depth: 0, blend: 0, moved: 0, x: 0, y: 0 };
     const self: Record<string, unknown> = Object.assign(it, {
-      setOrigin: () => self, setScale: () => self, setTint: () => self, setFrame: () => self,
+      setOrigin: () => self, setScale: () => self, setRotation: () => self, setTint: () => self, setFrame: () => self,
       setDepth: (v: number) => { it.depth = v; return self; }, setBlendMode: (v: number) => { it.blend = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; },
       setVisible: (v: boolean) => { it.visible = v; return self; }, setPosition: (x: number, y: number) => { it.moved++; it.x = x; it.y = y; return self; },
     });
@@ -248,10 +248,10 @@ describe('the shaft of sun in a room', () => {
   const build = (sheet: string) => {
     const made: ReturnType<typeof picture>[] = [];
     const d = JSON.parse(readFileSync(join(dir, `${sheet}.json`), 'utf8')) as RoomSheet;
-    const scene = { textures: { get: () => ({ has: () => true }) }, add: { image: (_x: number, _y: number, _key: string, frame: string) => { const p = picture(frame); made.push(p); return p; } } };
+    const scene = { textures: { get: () => ({ has: () => true }), exists: () => false, createCanvas: (_k: string, w: number, h: number) => ({ getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() { /* kept nowhere */ } }), refresh() { /* no card */ } }) }, add: { image: (_x: number, _y: number, key: string, frame = key) => { const p = picture(frame); made.push(p); return p; } } };
     return { made, room: new HouseRoom(scene as unknown as Phaser.Scene, d, 1), of: (frame: string) => made.filter((p) => p.frame === frame) };
   };
-  const look = (sun: number, drops = 0): WindowLook => ({ glass: 0xffffff, veil: 0, veilTint: 0, drops, dropTint: 0, sun });
+  const look = (sun: number, drops = 0): WindowLook => ({ glass: 0xffffff, veil: 0, veilTint: 0, drops, dropTint: 0, mist: 0, mistTint: 0, sun });
 
   test('is as strong as the sun, with its dust beside it in depth, over the room and under the night', () => {
     const { room, of } = build('pell-shop');

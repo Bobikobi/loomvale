@@ -7,7 +7,7 @@ import { litAt } from './painted-table';
 /**
  * The valley's mist (public #1307; the owner's pick of 22.12.2026, decisions/2026-12-22-valley-mist-level-3.md): it lies over the whole land and only a circle round her stays clear.
  * Three mists over each other, back to front, over a haze that grows with the distance from her: a low one along the ground, a bank at mid height and a high veil. Each has its own way, pace, size
- * and tone, so they slide past each other and the depth is felt. All three are drawn in the lit fog's place by one quad in one program (painted-mist.ts); their noise is worked out before it at a
+ * and tone, so they slide past each other and the depth is felt. All three are drawn by one quad in one program (painted-mist.ts); their noise is worked out before it at a
  * quarter of the screen's side, in one small pass (MIST_FIELD, painted-mist-field.ts).
  *
  * What shapes a mist goes into ONE field before it is cut, never as a factor after the cut: its noise in units of its own spread (so a cut is a share of the land, the same everywhere and at every
@@ -103,8 +103,7 @@ export function mistForce(day: number, by: MistForce = MIST_DAY, night: MistForc
  * what ends it, and the world's opening that goes with it, are not built yet: this is the one place that says a land wears it.
  */
 const MIST_LANDS: ReadonlySet<string> = new Set(['valley-v1']);
-/** `hold=nomist` puts the lit fog back, for a measure of one against the other. */
-export const mistOver = (land: string, hold: ReadonlySet<string>): boolean => MIST_LANDS.has(land) && !hold.has('nomist');
+export const mistOver = (land: string): boolean => MIST_LANDS.has(land);
 
 /** How far from her a thing on the ground is clear of the mist, tiles: half way up the hole's edge. */
 export const MIST_CLEAR = (MIST.hole.from + MIST.hole.to) / 2;
@@ -192,24 +191,26 @@ const n = (v: number, d = 6): string => {
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
 /** One noise of one mist at the point `q`: the point less its drift, flattened, turned, in texels. `bend` is added after the flattening. A noise's cell is a texel, 64 texels a size. */
-const place = (l: MistSheet, i: 0 | 1 | 2, wind: { x: number; y: number }, texels: number, bend = ''): string => {
+const place = (l: MistSheet, i: 0 | 1 | 2, texels: number, bend = ''): string => {
   const o = MIST.noises[i];
-  const way = Math.atan2(wind.y, wind.x) + rad(l.turn + o.turn);
-  const v = l.speed * o.pace;
+  const turn = rad(l.turn + o.turn);
+  // Drift is supplied in scene px. Each sheet takes its own share of the air's travel.
+  const v = l.speed * o.pace / (2.5 * 0.594 * 16);
+  const dc = n(Math.cos(turn) * v), ds = n(Math.sin(turn) * v);
   const a = rad(o.grain + l.grain);
   const k = texels / 4 / (l.size * o.size);
   const c = Math.cos(a) * k;
   const s = Math.sin(a) * k;
-  return `mat2(${n(c, 8)}, ${n(s, 8)}, ${n(-s, 8)}, ${n(c, 8)}) * (vec2(q.x - ${n(Math.cos(way) * v)} * uTime, (q.y - ${n(Math.sin(way) * v)} * uTime) * ${n(l.flat)})${bend}) + vec2(${n(17.3 * i + l.off[0])}, ${n(41.7 * i + l.off[1])})`;
+  return `mat2(${n(c, 8)}, ${n(s, 8)}, ${n(-s, 8)}, ${n(c, 8)}) * ((q - mat2(${dc}, ${ds}, -(${ds}), ${dc}) * uDrift) * vec2(1.0, ${n(l.flat)})${bend}) + vec2(${n(17.3 * i + l.off[0])}, ${n(41.7 * i + l.off[1])})`;
 };
 
 /** One mist's field at the point `q` in GLSL, into `raw`, in units of its own spread: three noises, the small ones bending the large one. */
-const rawOf = (l: MistSheet, wind: { x: number; y: number }, texels: number): string => {
+const rawOf = (l: MistSheet, texels: number): string => {
   const [big, mid, small] = MIST.noises;
-  return `float n3 = noiseN(vec3(0.0, 0.0, 1.0), ${place(l, 2, wind, texels)});
-    float n2 = noiseN(vec3(0.0, 1.0, 0.0), ${place(l, 1, wind, texels)});
+  return `float n3 = noiseN(vec3(0.0, 0.0, 1.0), ${place(l, 2, texels)});
+    float n2 = noiseN(vec3(0.0, 1.0, 0.0), ${place(l, 1, texels)});
     vec2 bend = vec2((n2 - 0.435) * 3.0 + n3 - 0.467, (n3 - 0.467) * 2.0 - (n2 - 0.435) * 1.5) * ${n(l.warp)};
-    float n1 = noiseN(vec3(1.0, 0.0, 0.0), ${place(l, 0, wind, texels, ' + bend')});
+    float n1 = noiseN(vec3(1.0, 0.0, 0.0), ${place(l, 0, texels, ' + bend')});
     float raw = (${n(big.share)} * n1 + ${n(mid.share)} * n2 + ${n(small.share)} * n3 - ${n(l.mean)}) / ${n(l.spread)};`;
 };
 
@@ -247,19 +248,19 @@ export const MIST_REACH = Math.ceil(255 * Math.max(...MIST.sheets.map((l) => l.d
 export const fieldKept = (hold: ReadonlySet<string>): boolean => !hold.has('fullmist');
 
 /** The program that works the three fields out into their target, `uBox` the land it covers (x, y of its top left and its size, scene px, y down). */
-export const mistFieldShader = (wind: { x: number; y: number }, texels: number): string => `
+export const mistFieldShader = (texels: number): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D uNoise;
 uniform vec4 uBox;
-uniform float uTime;
+uniform vec2 uDrift;
 varying vec2 outTexCoord;
 ${noiseGlsl(texels)}
 void main () {
   vec2 q = uBox.xy + vec2(outTexCoord.x, 1.0 - outTexCoord.y) * uBox.zw;
   vec3 all;
   ${MIST.sheets.map((l, i) => `{
-    ${rawOf(l, wind, texels)}
+    ${rawOf(l, texels)}
     all.${'xyz'[i]} = raw;
   }`).join('\n  ')}
   gl_FragColor = vec4(clamp((all - ${n(MIST_FIELD.from)}) / ${n(MIST_FIELD.to - MIST_FIELD.from)}, 0.0, 1.0), 1.0);
@@ -270,11 +271,11 @@ const KEPT_READ = `vec3 field = fieldAt(p);
   if (high > 0.0) field = vec3(${MIST.sheets.map((l, i) => `fieldAt(vec2(p.x, p.y + ${n(l.down)} * high)).${'xyz'[i]}`).join(', ')});`;
 
 /**
- * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
+ * The mist's fragment shader. `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
  * between its cells by where in the texel it is read. `kept`: the three fields come from their target (mistFieldShader), one read over open ground and four over a tree, with one of the trees' heights;
- * without it their noise is worked out here, nine reads and that one. The lit fog's mask, wall field and ground plate are not read.
+ * without it their noise is worked out here, nine reads and that one.
  */
-export const mistShader = (wind: { x: number; y: number }, texels: number, kept: boolean): string => `
+export const mistShader = (texels: number, kept: boolean): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D ${kept ? 'uField' : 'uNoise'};
@@ -282,7 +283,7 @@ uniform sampler2D uHigh; // the height over the ground of a tree's pixel, scene 
 uniform vec2 uSize;
 uniform vec4 uUnit;
 uniform vec2 uWalker;
-${kept ? 'uniform vec4 uBox; // the land the fields cover: x, y of its top left and its size, scene px' : 'uniform float uTime;'}
+${kept ? 'uniform vec4 uBox; // the land the fields cover: x, y of its top left and its size, scene px' : 'uniform vec2 uDrift;'}
 uniform float uShow;
 uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise out of it
 uniform vec3 uForce; // how thick the hour has it (mistForce)
@@ -308,7 +309,7 @@ void main () {
   float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
   float t = a * ${n(MIST.haze.tone)};
   ${kept ? KEPT_READ : ''}
-  ${MIST.sheets.map((l, i) => sheet(l, kept ? `float raw = field.${'xyz'[i]};` : rawOf(l, wind, texels))).join('\n  ')}
+  ${MIST.sheets.map((l, i) => sheet(l, kept ? `float raw = field.${'xyz'[i]};` : rawOf(l, texels))).join('\n  ')}
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
   gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
 }`;

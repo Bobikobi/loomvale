@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_LIGHT_KINDS,
   PAINTED_POOL,
@@ -82,17 +82,6 @@ describe('what the shade and the dapple are worth', () => {
     expect(warmth(20, 20)).toBe(1);
     expect(warmth(20.5, 20)).toBe(1);
     expect(warmth(22, 20)).toBe(0);
-  });
-});
-
-describe('the lantern pool', () => {
-  test('the hole is the pool plus its edge, both sides', () => {
-    expect(HOLE).toBe(2 * (LIGHT_POOL.r + LIGHT_POOL.edge + 1));
-  });
-
-  test('the pool keeps the numbers it was decided with', () => {
-    expect(LIGHT_POOL).toEqual({ r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 });
-    expect(NIGHT).toEqual({ from: 21, to: 4, fade: 2 });
   });
 });
 
@@ -180,7 +169,7 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 
-  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire from 16:30', () => {
+  test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire rises from nothing at 16:30', () => {
     expect(poolAt(12 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 59, 'lamp')).toBe(0);
     expect(poolAt(17 * 60, 'lamp')).toBe(0.5);
@@ -190,7 +179,9 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(poolAt(6 * 60, 'lamp')).toBe(0.75);
     expect(poolAt(7 * 60, 'lamp')).toBe(0);
     expect(poolAt(16 * 60 + 29, 'fire')).toBe(0);
-    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(16 * 60 + 30, 'fire')).toBe(0);
+    expect(poolAt(17 * 60 + 30, 'fire')).toBe(0.5);
+    expect(poolAt(7 * 60 + 30 - 1, 'fire')).toBeLessThan(0.01);
     expect(poolAt(18 * 60 + 30, 'fire')).toBe(1);
   });
 
@@ -265,7 +256,8 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
     const from = src.indexOf('private buildCasters(): void {');
     const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
-    expect(calls).toHaveLength(2);
+    // the kit's things, one of them lying on the ground (no person), and the figure
+    expect(calls).toHaveLength(3);
     for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
   });
 
@@ -461,13 +453,13 @@ describe('the lantern on a painted land: light, not paint', () => {
     expect(nightAt(m)).toBe(0);
     for (const kind of ['lamp', 'window', 'fire'] as const) expect(lightDepth({ kind, share: poolAt(m, 'lamp') }, nightAt(m))).toBe(poolAt(m, 'lamp'));
     expect(poolAt(m, 'lamp')).toBeGreaterThan(0.5);
-    expect(lightDepth({ kind: 'lantern', held: true }, nightAt(m))).toBe(0);
+    expect(lightDepth({ kind: 'torch', held: true }, nightAt(m))).toBe(0);
     expect(lightDepth({ kind: 'torch', held: true }, 0.4)).toBe(0.4);
     // a light that carries no hours of its own (no share: a painted torch, a dev light) follows the night, so none shows by day
     expect(lightDepth({ kind: 'torch' }, 0.4)).toBe(0.4);
     expect(lightDepth({ kind: 'lamp' }, 0)).toBe(0);
     expect(lightDepth({ kind: 'fire', share: 0.5 }, 0)).toBe(0.5);
-    expect(lightDepth({ kind: 'lantern', held: true, share: 0.5 }, 0.5)).toBe(0.25);
+    expect(lightDepth({ kind: 'torch', held: true, share: 0.5 }, 0.5)).toBe(0.25);
     // by day the gates are shut: a lamp's share is none from 07:00 to 17:00, a fire's from 07:30 to 16:30
     expect(poolAt(12 * 60, 'lamp')).toBe(0);
     expect(poolAt(12 * 60, 'fire')).toBe(0);
@@ -491,7 +483,7 @@ describe('the lantern on a painted land: light, not paint', () => {
     expect(poolGain([1, 1, 1], 1, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual([0, 0, 0]);
     // the bound is the street lights' (a lamp, a window): a fire's and a torch's night stays as it shipped
     expect(['lamp', 'window'].every((k) => noonBound(k as 'lamp'))).toBe(true);
-    expect(['fire', 'torch', 'lantern'].some((k) => noonBound(k as 'lamp'))).toBe(false);
+    expect(['fire', 'torch'].some((k) => noonBound(k as 'lamp'))).toBe(false);
   });
   test('at 20:00 a street lamp lays its whole pool and its core stays under the ground\'s noon light on every channel (#1609, the stills of 21.12)', () => {
     // the town's flat ground at 20:00 is already the night's (the evening's grade, not the ground, is still on), the lamp's gate is full from 19:00
@@ -548,44 +540,22 @@ describe('the water follows the world table through the ground light (13.11 roun
 });
 
 describe('the table of light kinds (order 3, F1 and F3)', () => {
-  test('the torch is a row of the one table, redder than the lantern, and the lantern is the pool\'s own colour', () => {
-    expect(PAINTED_LIGHTS.lantern.lamp).toEqual(PAINTED_POOL.lamp);
-    const rb = (k: 'lantern' | 'torch' | 'lamp') => PAINTED_LIGHTS[k].lamp[0] / PAINTED_LIGHTS[k].lamp[2];
-    expect(rb('torch')).toBeGreaterThan(rb('lantern'));
-    // the ground's red over blue under the torch against the lantern's, at the night's flat ground light: at least 1.10 (F1)
-    const base = PAINTED_POOL.nominalBase;
-    const rob = (k: 'lantern' | 'torch') => {
-      const g = poolGain(base, PAINTED_LIGHTS[k].strength, PAINTED_LIGHTS[k].lamp);
-      return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
-    };
-    expect(rob('torch') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
-  });
-
   test('the torch she holds is redder than the painted torch row, and the painted row keeps the colour it shipped', () => {
     // a painted torch emitter (the row, and the light layer's torch) is as it was before the held torch: blue 0.1 (the owner decides whether it takes 0.04 too)
     expect(PAINTED_LIGHTS.torch.lamp).toEqual([0.95, 0.46, 0.1]);
     expect(lampOf('torch', false)).toBe(PAINTED_LIGHTS.torch.lamp);
     expect(lampOf('torch')).toBe(PAINTED_LIGHTS.torch.lamp);
-    // only a held torch takes the redder colour; a held lantern and every other light keep their rows
     expect(lampOf('torch', true)).toEqual([0.95, 0.46, 0.04]);
-    expect(lampOf('lantern', true)).toBe(PAINTED_LIGHTS.lantern.lamp);
     for (const k of ['lamp', 'fire', 'window'] as const) expect(lampOf(k, true)).toBe(PAINTED_LIGHTS[k].lamp);
-    // the held torch's ground reads at least 1.5 times redder than the lantern's (F1 of the held torch)
     const base = PAINTED_POOL.nominalBase;
     const rob = (lamp: readonly number[], strength: number) => {
       const g = poolGain(base, strength, lamp);
       return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
     };
-    expect(rob(lampOf('torch', true), PAINTED_LIGHTS.torch.strength) / rob(PAINTED_LIGHTS.lantern.lamp, PAINTED_LIGHTS.lantern.strength)).toBeGreaterThanOrEqual(1.1);
+    expect(rob(lampOf('torch', true), PAINTED_LIGHTS.torch.strength)).toBeGreaterThan(rob(lampOf('torch'), PAINTED_LIGHTS.torch.strength));
   });
 
-  test('a fire lights warmer than the lantern and at least as strong as a torch, and needs no bigger box than the table had (#1204)', () => {
-    const base = PAINTED_POOL.nominalBase;
-    const rob = (k: 'lantern' | 'fire') => {
-      const g = poolGain(base, PAINTED_LIGHTS[k].strength, PAINTED_LIGHTS[k].lamp);
-      return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
-    };
-    expect(rob('fire') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
+  test('a fire is at least as strong as a torch and fits in its light box', () => {
     expect(PAINTED_LIGHTS.fire.strength).toBeGreaterThanOrEqual(PAINTED_LIGHTS.torch.strength);
     // the pool's boxes are as big as the biggest reach of the table: a fire must not grow every light's box (and its fill)
     const reach = (r: { reach: number; flicker: { radius: number } }) => r.reach * (1 + r.flicker.radius);
@@ -593,7 +563,7 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
   });
 
   test('switching the kind sends the table\'s numbers to the light (F3)', () => {
-    for (const k of ['lantern', 'torch', 'lamp', 'fire'] as const) {
+    for (const k of ['torch', 'lamp', 'fire'] as const) {
       const row = PAINTED_LIGHTS[k];
       const now = lightNow(row, 0);
       expect(now.radius).toBe(Math.round(poolRadiusArt() * row.reach));
@@ -603,7 +573,7 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
   });
 
   test('a steady kind never flickers; a flame is deterministic from the clock and stays within its levels', () => {
-    for (let ms = 0; ms < 5000; ms += 37) expect(flameLevel(PAINTED_LIGHTS.lantern, ms)).toBe(0);
+    for (let ms = 0; ms < 5000; ms += 37) expect(flameLevel(PAINTED_LIGHTS.lamp, ms)).toBe(0);
     const seen = new Set<number>();
     for (let ms = 0; ms < 20000; ms += 40) {
       const a = flameLevel(PAINTED_LIGHTS.torch, ms, 3);
@@ -737,11 +707,9 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
-  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
-    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
-    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
-    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
-    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
+  test('the painted mist quad takes that depth', () => {
+    const src = readFileSync(join(__dirname, '../src/painted-mist.ts'), 'utf8');
+    expect(src).toContain('setDepth(paintedFogDepth())');
   });
 });
 

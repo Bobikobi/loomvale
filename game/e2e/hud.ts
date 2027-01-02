@@ -184,20 +184,6 @@ async function readThrough(page: Page, what: string): Promise<void> {
   throw new Error(`${what}: the boxes did not close`);
 }
 
-async function choose(page: Page, label: string): Promise<void> {
-  for (let i = 0; i < 40; i++) {
-    const d = await page.eval<{ options: string[] } | null>('__hud.dialog()');
-    if (d && d.options.some((o) => o.includes(label))) {
-      await page.tap('.dialog-options button', label);
-      return;
-    }
-    if (d && d.options.length > 0) throw new Error(`the box offers ${d.options.join(' | ')}, not "${label}"`);
-    if (d) await page.press('Enter');
-    await sleep(100);
-  }
-  throw new Error(`no box offered "${label}"`);
-}
-
 async function run(page: Page, url: string, phone: boolean): Promise<void> {
   await page.goto(`${url}?debug&rich=none${seedQuery('core/west-bank')}`);
   await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
@@ -226,7 +212,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (await page.eval<boolean>(`${meter}.hidden`)) throw new Error('health hid immediately on recovery');
   await page.waitFor(`${meter}.hidden`, 'health to hide after recovery');
 
-  // the first fire built: one action, the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
+  // the first fire built: the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
   await page.eval(`__game.session.state.player.bag['core/log'] = 2`);
   // the fire spot is the tile two off the camp's corner; she stands beside it and faces it, as the opening's walk does
   const spot = await page.eval<{ at: [number, number]; face: string } | null>(
@@ -234,14 +220,18 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   );
   if (!spot) throw new Error('no tile beside the fire spot');
   await page.eval(`__hud.moveTo(${spot.at[0]}, ${spot.at[1]}, ${JSON.stringify(spot.face)})`);
-  await page.waitFor(`__hud.prompt().includes('Build: ')`, 'the Build button by the camp', 5000);
-  await page.waitFor('__hud.toasts() === 0', 'the toasts of the opening to leave', 20_000);
+  for (const [label, logs] of [['Put here', 1], ['Put a log', 2]] as const) {
+    await page.waitFor(`__hud.prompt().includes('${label}')`, `the ${label} button by the camp`, 5000);
+    await page.press('Enter');
+    await page.waitFor(`__game.session.state.player.pile?.logs.length === ${logs}`, `log ${logs} in the ring`, 5000);
+  }
+  await page.waitFor(`__hud.prompt().includes('Light the fire')`, 'the lighting button by the ring', 5000);
+  await page.waitFor('__hud.toasts() === 0', 'the laying toasts to leave', 20_000);
   await page.eval('__hud.reset()');
   await page.press('Enter');
   // the build's 3 s are game time: a wait that runs out says how far the game's clock moved against the wall's
   const clock = `({ tick: __game.session.tick, wall: performance.now(), frames: __game.world.game.loop.frame })`;
   const before = await page.eval<Clock>(clock);
-  await choose(page, 'Build it');
   await page
     .waitFor(`!!__hud.dialog()`, 'the story of the first fire', 15_000)
     .catch(async (error: unknown) => {
@@ -285,6 +275,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (after.overBox > 0) throw new Error(`${after.overBox} pickup toasts stood on a box`);
 
   if (phone) await headerlessWindowsClose(page);
+  await tabsKeepTheWorldBack(page);
   await levelWindowFits(page, phone);
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
 }
@@ -335,6 +326,102 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
     if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
   }
+}
+
+/** What a window of the strip lets through of the world's light at rest, and how: a docked one dims the canvas, a centred one shades all round itself. */
+const LIGHT_AT_REST: Record<string, { canvas: string; shade: number }> = {
+  Gear: { canvas: 'brightness(0.45) saturate(0.4)', shade: 0 },
+  Journal: { canvas: 'brightness(0.45) saturate(0.4)', shade: 0 },
+  Map: { canvas: 'none', shade: 0.82 },
+  Settings: { canvas: 'none', shade: 0.82 },
+  // it covers the whole screen: nothing of the world is left to shade
+  Skills: { canvas: 'none', shade: 0 },
+  Menu: { canvas: 'none', shade: 0.82 },
+};
+
+/**
+ * From tab to tab the world stays back: how much of its light comes through, round the window and where the window comes in, is read at every 10 ms of the
+ * change, the page's animations held and set by hand, and it never passes what the two windows let through at rest. At rest each window has its own strength.
+ * The new window stands whole from the first moment. The film of 27.12 showed full daylight for 100 ms at each change, the next one a picture with no window.
+ */
+async function tabsKeepTheWorldBack(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  await page.waitFor(`!!document.querySelector('#ui .window-menu .window-entry')`, 'the window strip', 10_000);
+  await sleep(500);
+  // the first window has come to rest: below, a fade of the opening still running would be set back to its start, full daylight, and read as the change's
+  await page.waitFor(
+    `getComputedStyle(document.querySelector('#game canvas')).filter === '${LIGHT_AT_REST.Gear!.canvas}' && !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)`,
+    'the first window to come to rest', 15_000);
+  // by the strip, then by a key, then by the menu's own list
+  const ways = ['Journal', 'Map', 'Settings', 'Gear', 'Skills', 'Journal', 'Skills', 'Map', 'Gear', 'Settings', 'Journal'].map((tab) => [tab, 'strip']);
+  ways.push(['Menu', 'menu'], ['Gear', 'bag'], ['Journal', 'journal'], ['Menu', 'menu'], ['Map', 'list'], ['Journal', 'journal'], ['Skills', 'strip'], ['Gear', 'bag']);
+  for (const [tab, way] of ways as [string, string][]) {
+    const seen = await page.eval<{ before: number; after: number; most: number; at: number; least: number; leastAt: number }>(`(async () => {
+      const castBy = (box) => / 0px 0px 0px \\d{3,}/.test(getComputedStyle(box).boxShadow) ? 0.82 : 0;
+      const opacity = (e) => Number(getComputedStyle(e).opacity);
+      // the share of the world's light that comes through round the window, and in the place the window takes
+      const light = () => {
+        const dim = /brightness\\(([\\d.]+)\\)/.exec(getComputedStyle(document.querySelector('#game canvas')).filter);
+        const through = dim ? Number(dim[1]) : 1;
+        const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
+        if (!box) return [through, through];
+        const r = box.getBoundingClientRect();
+        const full = r.width >= innerWidth - 1 && r.height >= innerHeight - 80;
+        let round = through * (1 - opacity(box) * (full ? 1 : castBy(box)));
+        let inside = through * (1 - opacity(box));
+        for (const s of document.querySelectorAll('#ui > .panel-layer > .wm-shade')) {
+          const left = 1 - 0.82 * opacity(s);
+          round *= left;
+          if (s.classList.contains('wm-shade-out')) inside *= left;
+        }
+        return [round, full ? round : inside];
+      };
+      const [before] = light();
+      const way = ${JSON.stringify(way)};
+      if (way === 'strip' || way === 'list') {
+        const entry = [...document.querySelectorAll(way === 'strip' ? '#ui .window-menu:not([hidden]) .window-entry' : '#ui .menu-list button')].find((b) => b.textContent === ${JSON.stringify(tab)});
+        if (!entry || entry.disabled) throw new Error('no entry ${tab}');
+        entry.click();
+      } else __game.ui.handle(way);
+      await Promise.resolve();
+      light();
+      const moving = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+      for (const a of moving) a.pause();
+      let most = 0, at = 0, after = 0, least = 1, leastAt = 0;
+      for (let t = 0; t <= 400; t += 10) {
+        for (const a of moving) a.currentTime = t;
+        const now = light();
+        after = now[0];
+        const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
+        const there = box && box.getBoundingClientRect().width > 0 ? opacity(box) : 0;
+        if (there < least) { least = there; leastAt = t; }
+        if (Math.max(...now) > most) { most = Math.max(...now); at = t; }
+      }
+      for (const a of moving) a.finish();
+      return { before, after, most, at, least, leastAt };
+    })()`);
+    const share = (v: number): string => `${(100 * v).toFixed(0)}%`;
+    if (seen.most > Math.max(seen.before, seen.after) + 0.01) {
+      throw new Error(`to ${tab} by ${way}: ${share(seen.most)} of the world's light comes through ${seen.at} ms into the change, ${share(seen.before)} before it and ${share(seen.after)} after`);
+    }
+    if (seen.least < 1) throw new Error(`to ${tab} by ${way}: the new window stands at ${share(seen.least)} ${seen.leastAt} ms into the change, and the old one is gone`);
+    // taken off by a timer, which a slow machine runs late
+    await page.waitFor(`document.querySelectorAll('.wm-shade').length === 0`, `the shade of the change to ${tab} to go`, 10_000);
+    await sleep(400);
+    const rest = await page.eval<{ canvas: string; shade: number; left: number }>(`(() => {
+      const box = [...document.querySelectorAll('#ui > .panel-layer > .ui-window')].pop();
+      const cast = / ([\\d.]+)\\) 0px 0px 0px \\d{3,}/.exec(getComputedStyle(box).boxShadow);
+      return { canvas: getComputedStyle(document.querySelector('#game canvas')).filter, shade: cast ? Number(cast[1]) : 0, left: document.querySelectorAll('.wm-shade').length };
+    })()`);
+    const own = LIGHT_AT_REST[tab]!;
+    if (rest.canvas !== own.canvas || Math.abs(rest.shade - own.shade) > 0.005 || rest.left > 0) {
+      throw new Error(`${tab} at rest: the canvas wears ${rest.canvas} and the window's shade is ${rest.shade}, not ${own.canvas} and ${own.shade}; ${rest.left} shades of the change are left`);
+    }
+  }
+  console.log('hud: the world stays back from tab to tab, and each window holds it back as much as it always did');
+  await page.eval('__game.ui.closeAll()');
+  // the window fades out first, and a timer takes it off
+  await page.waitFor(`getComputedStyle(document.querySelector('#game canvas')).filter === 'none'`, 'the world to stand in its own light with the last window closed', 10_000);
 }
 
 /** The laptops whose first level window hid its sixth row and its button below the fold. */

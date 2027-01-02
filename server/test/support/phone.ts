@@ -24,6 +24,7 @@ import {
   campTile,
   newState,
   npcTile,
+  recordAction,
   salePrice,
   serialize,
   step,
@@ -123,7 +124,7 @@ abstract class Player {
   }
 
   async act(action: Action, tick = Math.max(this.state.tick, this.state.player.busyUntil)): Promise<GameEvent[]> {
-    return this.sendAction(action, tick);
+    return this.sendAction(recordAction(this.bundle, action), tick);
   }
 
   /** A node worked to its end: one request a unit, each the moment the last unit ended, as the client repeats it (QUARRYING 10). */

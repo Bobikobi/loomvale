@@ -9,8 +9,9 @@
  */
 import type * as Phaser from 'phaser';
 
+import { CoverAlphaAhead, type CoverTextures, type NearCover } from './cover-alpha-ahead';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
-import { keepAlpha, WHOLE_PX } from './sheet-alpha';
+import { alphaKnown, alphaOfRgba, keepAlpha, sheetAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -106,6 +107,7 @@ export const IN_VIEW_MS = 4;
 
 export class NormalMaps {
   private readonly asked = new Set<string>();
+  private readonly fetching = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
   private readonly textures: Phaser.Textures.TextureManager;
   private readonly sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>;
@@ -135,11 +137,26 @@ export class NormalMaps {
   private readonly reading = new Map<string, Generator<void>>();
   /** a map was given to the card since the last `pump` */
   private gave = false;
+  private lentOn = -1;
 
   /** Wants the maps of these sheets before any of them shows, in this order; `pump` does the work. A later call puts its own list in the place of what still waits. */
   ahead(keys: Iterable<string>): void {
     this.waiting = [...new Set([...keys].map(sheetKeyOf))].filter((key) => this.has(key) && !this.asked.has(key) && !offered.has(key));
     for (const key of this.waiting) this.wanted.add(key);
+  }
+
+  /** Wants these sheets' maps too, after everything that waits already. A sheet that a later `ahead` took off the list is put on it again. */
+  also(keys: Iterable<string>): void {
+    for (const key of new Set([...keys].map(sheetKeyOf))) {
+      if (!this.has(key) || this.asked.has(key) || offered.has(key) || this.waiting.includes(key)) continue;
+      this.waiting.push(key);
+      this.wanted.add(key);
+    }
+  }
+
+  /** Whether the sheet's map is here; asks for nothing (`of` does). A map that could not be had is never here. */
+  here(key: string): boolean {
+    return this.ready.has(sheetKeyOf(key));
   }
 
   /** Whether the sheet under `key` was asked for ahead and its map is not here yet. */
@@ -213,20 +230,43 @@ export class NormalMaps {
     return width * height > WHOLE_PX;
   }
 
+  /** Make a tree copy's normal data ready off screen. Give a late map to the flat copy when it comes. */
+  warmCopy(key: string, immediate: boolean, waitedMs: number): boolean {
+    const sheet = sheetKeyOf(key);
+    if (!this.has(sheet)) return true;
+    if (!immediate && offered.has(sheet) && !this.asked.has(sheet)) {
+      this.of(sheet);
+      return false;
+    }
+    if (!immediate && !this.here(sheet) && (this.wanted.has(sheet) || this.fetching.has(sheet) || this.reading.has(sheet) || !this.asked.has(sheet))) {
+      this.also([sheet]);
+      if (waitedMs < 2000) return false;
+      this.rememberCopy(sheet, key);
+      return true;
+    }
+    if (!immediate && this.lentOn === this.textures.game.loop.frame) return false;
+    this.of(key);
+    return true;
+  }
+
+  private rememberCopy(sheet: string, key: string): boolean {
+    if (key === sheet) return false;
+    let set = this.copies.get(sheet);
+    if (!set) this.copies.set(sheet, (set = new Set()));
+    if (set.has(key)) return false;
+    set.add(key);
+    return true;
+  }
+
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
   of(key: string): SheetMaps | undefined {
     const sheet = sheetKeyOf(key);
-    if (sheet !== key) {
-      let set = this.copies.get(sheet);
-      if (!set) this.copies.set(sheet, (set = new Set()));
-      if (!set.has(key)) {
-        set.add(key);
-        // a copy made after the map came takes it at once
-        const img = this.img.get(sheet);
-        if (img && this.textures.exists(key)) this.textures.get(key).setDataSource(img);
-      }
-      key = sheet;
+    if (this.rememberCopy(sheet, key)) {
+      // a copy made after the map came takes it at once
+      const img = this.img.get(sheet);
+      if (img && this.textures.exists(key)) this.textures.get(key).setDataSource(img);
     }
+    key = sheet;
     const r = this.ready.get(key);
     if (r) return r;
     // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read in the first frame after it lands
@@ -261,6 +301,7 @@ export class NormalMaps {
   private bring(key: string, landed: (img: HTMLImageElement, mask?: HTMLImageElement) => void): void {
     const info = this.sprites[key]!;
     this.counts.asked++;
+    this.fetching.add(key);
     // a sheet that is a light itself waits for its mask too: it is never lit by the pool without knowing which of its pixels are the flame
     const img = new Image();
     const mask = info.emissive ? new Image() : undefined;
@@ -269,12 +310,16 @@ export class NormalMaps {
     for (const [i, url] of [[img, normalUrl(info.url)], [mask, emissiveUrl(info.url)]] as const) {
       if (!i) continue;
       i.onload = () => {
-        if (--left === 0) landed(img, mask);
+        if (--left === 0) {
+          this.fetching.delete(key);
+          landed(img, mask);
+        }
       };
       i.onerror = () => {
         if (!failed) this.counts.failed++;
         failed = true;
         this.coming.delete(key);
+        this.fetching.delete(key);
         this.wanted.delete(key);
       };
       i.src = url;
@@ -317,6 +362,7 @@ export class NormalMaps {
   /** The day's sun reads the map as the texture's normal data, on the sheet and on every copy of it shown so far. */
   private lend(key: string, tex: Phaser.Textures.Texture, img: HTMLImageElement | HTMLCanvasElement): void {
     this.gave = true;
+    this.lentOn = this.textures.game.loop.frame;
     tex.setDataSource(img);
     this.img.set(key, img);
     for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
@@ -379,24 +425,46 @@ export class NormalMaps {
  */
 export class FrameAlpha {
   private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
-  /** the whole sheet's alpha where it is read already (NormalMaps.alphaOf): a frame is then cut from it, not read through a canvas again (a read of a sheet on the graphics card waits for the card) */
-  private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined;
+  private ahead?: CoverAlphaAhead;
 
-  constructor(sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined) {
-    this.sheets = sheets;
+  constructor(
+    private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined,
+    private readonly counts?: { readNow: number; plainImages: number },
+  ) {}
+
+  askNear(list: readonly NearCover[], textures: CoverTextures, skip?: (o: object) => unknown): void {
+    (this.ahead ??= new CoverAlphaAhead()).askNear(list, textures, skip, (frame) => this.normalOf(frame) !== undefined);
+  }
+
+  stopAhead(): void {
+    this.ahead?.stop();
+  }
+
+  private normalOf(frame: Phaser.Textures.Frame) {
+    if (frame.source !== frame.texture.source[0]) return undefined;
+    const sheet = this.sheets?.(frame.texture.key);
+    const src = frame.source.image as unknown as { width: number; height: number } | undefined;
+    return sheet && src && sheet.aw === src.width && sheet.ah === src.height ? sheet : undefined;
   }
 
   of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
     const key = `${frame.texture.key}#${frame.name}`;
     if (this.seen.has(key)) return this.seen.get(key);
     let got: { alpha: Uint8Array; w: number; h: number } | undefined;
-    const src = frame.source.image as unknown as { width: number; height: number };
+    const src = frame.source.image as unknown as CanvasImageSource & { width: number; height: number };
     const w = frame.cutWidth;
     const h = frame.cutHeight;
-    const sheet = this.sheets?.(frame.texture.key);
-    if (sheet && w > 0 && h > 0 && frame.source === frame.texture.source[0] && sheet.aw === src.width && sheet.ah === src.height && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.aw && frame.cutY + h <= sheet.ah) {
+    let sheet = (alphaKnown(src) ? sheetAlpha(src) : null) ?? this.ahead?.canvasOf(src);
+    if (!sheet || sheet.w !== src.width || sheet.h !== src.height) {
+      const normal = this.normalOf(frame);
+      sheet = normal && { alpha: normal.alpha, w: normal.aw, h: normal.ah };
+    }
+    if (sheet && w > 0 && h > 0 && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.w && frame.cutY + h <= sheet.h) {
       const alpha = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) alpha.set(sheet.alpha.subarray((frame.cutY + y) * sheet.aw + frame.cutX, (frame.cutY + y) * sheet.aw + frame.cutX + w), y * w);
+      for (let y = 0; y < h; y++) {
+        const start = (frame.cutY + y) * sheet.w + frame.cutX;
+        alpha.set(sheet.alpha.subarray(start, start + w), y * w);
+      }
       got = { alpha, w, h };
     } else if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
       const c = document.createElement('canvas');
@@ -406,10 +474,11 @@ export class FrameAlpha {
       if (ctx) {
         ctx.drawImage(src, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
         try {
-          const d = ctx.getImageData(0, 0, w, h).data;
-          const alpha = new Uint8Array(w * h);
-          for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!;
-          got = { alpha, w, h };
+          if (this.counts) {
+            this.counts.readNow++;
+            if (src instanceof HTMLImageElement) this.counts.plainImages++;
+          }
+          got = { alpha: alphaOfRgba(ctx.getImageData(0, 0, w, h).data, w * h), w, h };
         } catch {
           got = undefined;
         }

@@ -19,6 +19,7 @@ import {
   WEATHER_ODDS,
   applyStatePatch,
   hourOf,
+  recordAction,
   valleyDay,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
@@ -452,9 +453,10 @@ export class RemoteSession implements GameSession {
     await this.sendMoves();
     if (!this.open) return { ok: false, error: 'Waiting for the connection' };
     if (positionRevision !== this.positionRevision) return { ok: false, error: RECHECK_ACTION };
+    const tick = this.tick;
     let reply: ChangeReply | undefined;
     try {
-      reply = await this.call('/action', { version: this.version, tick: this.tick, action });
+      reply = await this.call('/action', { version: this.version, tick, action });
     } catch (error) {
       if (error instanceof WireRefusal) {
         // a stale version is read again at once, or every action queued behind this one would name it too
@@ -465,7 +467,7 @@ export class RemoteSession implements GameSession {
     }
     if (!reply) return { ok: false, error: 'Waiting for the connection' };
     this.land(reply);
-    this.tail.push({ a: action, tick: this.tick });
+    this.tail.push({ a: recordAction(this.bundle, action), tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
     // a night in a bed: the server moved this player's anchor by the night, so the clock goes on to dawn at once
     for (const e of reply.events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
@@ -474,7 +476,7 @@ export class RemoteSession implements GameSession {
     const busy = reply.events.find((e) => e.e === 'busy');
     if (busy?.e === 'busy') {
       this.deferred.push(...reply.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(reply.events) });
+      this.emit('busy', { verb: action.t === 'light' ? 'light' : busy.verb, ms: busy.ms, what: builtOf(reply.events) });
     } else {
       this.emit('events', reply.events);
       this.emit('change', undefined);
@@ -517,8 +519,6 @@ export class RemoteSession implements GameSession {
       throw error;
     }
     this.land(reply);
-    // the phone's clock never runs back, and never stays behind the server's
-    this.tick = Math.max(this.tick, standsAt(this.state));
     // the walk that was owed is dropped, so the player stands where the server last heard them
     this.pos = [this.state.player.at[0], this.state.player.at[1]];
     this.moves = [];
@@ -566,6 +566,7 @@ export class RemoteSession implements GameSession {
 
   private land(reply: StateReply | ChangeReply): void {
     this.state = 'patch' in reply ? applyStatePatch(this.state, reply.patch) : reply.state;
+    this.tick = Math.max(this.tick, standsAt(this.state));
     this.appearing = new Set(reply.appears);
     // a word this phone does not know is no weather: the sky stays as the day's clouds draw it
     this.weather = WEATHER_ODDS.find(([w]) => w === reply.sky)?.[0];

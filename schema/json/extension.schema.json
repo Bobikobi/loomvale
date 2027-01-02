@@ -302,6 +302,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -894,6 +898,41 @@
               "description": "Time before the same plant gives again. Waiting is never paid.",
               "type": "integer"
             },
+            "growth_days": {
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Game days to full growth after a cut. respawn_ms still applies to historical gathers.",
+              "type": "integer"
+            },
+            "young_adult": {
+              "additionalProperties": false,
+              "description": "Needs growth_days. Left out: the tree can only be felled at full growth.",
+              "type": "object",
+              "required": [
+                "from_permille",
+                "yields"
+              ],
+              "properties": {
+                "from_permille": {
+                  "minimum": 1,
+                  "maximum": 999,
+                  "description": "Earliest fellable share of the time to full growth, in thousandths.",
+                  "type": "integer"
+                },
+                "yields": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "description": "Logs for successive equal bands from first adulthood up to full growth. At full growth the normal yield applies.",
+                  "type": "array",
+                  "items": {
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Logs the tree gives in this age band.",
+                    "type": "integer"
+                  }
+                }
+              }
+            },
             "find": {
               "additionalProperties": false,
               "description": "The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe's page. No quest, recipe or camp part may ask for an item only such a find gives.",
@@ -988,6 +1027,11 @@
               "description": "The node blocks the way, ready or not, as a tree does: a stump stays in the way until the tree is grown again. Left out: the player walks through it.",
               "type": "boolean"
             },
+            "painted": {
+              "description": "Each of these nodes is a tree the painted land already draws: the painting shows it grown and its own trunk stops the player, so `sprite` is only drawn where there is no painting. Cut, the painting takes the tree away and `sprite_empty` and `growth` stand there until it is grown. Every node needs its line in `game/painted/<scene>.trees.json`. No quest mark points at one while another node gives the same.",
+              "const": true,
+              "type": "boolean"
+            },
             "opens_after": {
               "minItems": 1,
               "maxItems": 4,
@@ -1039,6 +1083,10 @@
                 },
                 {
                   "const": "rod",
+                  "type": "string"
+                },
+                {
+                  "const": "torch",
                   "type": "string"
                 }
               ]
@@ -1434,6 +1482,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -2049,6 +2101,10 @@
                 {
                   "const": "rod",
                   "type": "string"
+                },
+                {
+                  "const": "torch",
+                  "type": "string"
                 }
               ],
               "description": "The tool the dig asks for and wears. Left out: the find is picked up by hand, with no tool worn."
@@ -2487,6 +2543,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -3485,6 +3545,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -4562,6 +4626,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -6063,6 +6131,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -7619,6 +7691,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -8620,6 +8696,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -9908,6 +9988,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -10504,7 +10588,7 @@
             },
             "inputs": {
               "maxItems": 6,
-              "description": "What the player brings to restore it. Empty: it does not open by hand, only as a quest's reward.opens.",
+              "description": "What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest's reward.opens.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -10528,10 +10612,117 @@
                 }
               }
             },
+            "work": {
+              "additionalProperties": false,
+              "description": "The place is opened by the player's own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest's reward.",
+              "type": "object",
+              "required": [
+                "kind",
+                "clue",
+                "stages"
+              ],
+              "properties": {
+                "kind": {
+                  "description": "Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.",
+                  "const": "mine",
+                  "type": "string"
+                },
+                "when": {
+                  "additionalProperties": false,
+                  "description": "The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.",
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "shut"
+                  ],
+                  "properties": {
+                    "at": {
+                      "anyOf": [
+                        {
+                          "const": "day",
+                          "type": "string"
+                        },
+                        {
+                          "const": "night",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "shut": {
+                      "minLength": 1,
+                      "maxLength": 240,
+                      "type": "string",
+                      "description": "What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1)."
+                    }
+                  }
+                },
+                "start": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "What the narrator says on the first blow at this place, once and never again."
+                },
+                "clue": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "The step in the journal of the quest that asks for it."
+                },
+                "stages": {
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "maxLength": 32,
+                        "description": "Its name inside this place. A drawing that goes with it names \"<restore id>#<this id>\".",
+                        "type": "string"
+                      },
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the left edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "description": "Tiles from the top edge of the place's slot to where it lies.",
+                        "type": "integer"
+                      },
+                      "w": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles wide it lies.",
+                        "type": "integer"
+                      },
+                      "h": {
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many tiles tall it lies.",
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "active_ms": {
               "minimum": 0,
               "maximum": 3600000,
-              "description": "Time the player is busy restoring it.",
+              "description": "Time the player is busy restoring it: all of it, for a place opened by work.",
               "type": "integer"
             },
             "passable": {
@@ -10902,6 +11093,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -11859,6 +12054,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -12946,6 +13145,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -13802,6 +14005,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -14755,6 +14962,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -15601,6 +15812,10 @@
                             {
                               "const": "rod",
                               "type": "string"
+                            },
+                            {
+                              "const": "torch",
+                              "type": "string"
                             }
                           ]
                         },
@@ -16009,6 +16224,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -16910,6 +17129,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -17925,6 +18148,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -19251,6 +19478,28 @@
                 }
               },
               "description": "A character's first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150."
+            },
+            "tool_speed_permille": {
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "What a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).",
+              "type": "array",
+              "items": {
+                "minimum": 0,
+                "maximum": 2000,
+                "type": "integer"
+              }
+            },
+            "helper_speed_permille": {
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.",
+              "type": "array",
+              "items": {
+                "minimum": 0,
+                "maximum": 2000,
+                "type": "integer"
+              }
             },
             "hp_cap": {
               "additionalProperties": false,
@@ -21402,6 +21651,51 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            },
+            "torch": {
+              "additionalProperties": false,
+              "description": "The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.",
+              "type": "object",
+              "required": [
+                "burn_ms",
+                "flies_as"
+              ],
+              "properties": {
+                "burn_ms": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Game milliseconds a thrown torch burns where it fell; then nothing is left of it."
+                },
+                "flies_as": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.",
+                  "type": "string"
                 }
               }
             },
@@ -25038,6 +25332,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -25991,7 +26289,7 @@
                         "hold_ms": {
                           "minimum": 12,
                           "maximum": 32,
-                          "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "description": "The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
                           "type": "integer"
                         },
                         "anchor": {
@@ -26041,6 +26339,18 @@
                             "additionalItems": false,
                             "minItems": 2,
                             "maxItems": 2
+                          }
+                        },
+                        "hand_hidden": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "uniqueItems": true,
+                          "description": "The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.",
+                          "type": "array",
+                          "items": {
+                            "minimum": 0,
+                            "maximum": 63,
+                            "type": "integer"
                           }
                         },
                         "hand_tool": {
@@ -26657,6 +26967,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -30670,6 +30984,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -31613,6 +31931,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -32772,6 +33094,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -33847,6 +34173,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]

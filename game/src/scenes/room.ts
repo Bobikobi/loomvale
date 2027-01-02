@@ -16,13 +16,13 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowLight, windowPool } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomBox, type RoomGlow, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, STRIKE_DEPTH, SUN_PATCH_FAR, doorPool, glowBox, nightBox, roomGainPicture, roomGlow, roomGlowPicture, roomShade, shadeUnder, stairsPool, windowPool } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { RoomAir } from '../room-air';
 import { HouseRoom, type RoomSheet, houseGlows, houseHazes, houseKey, houseLights, houseUrl, pictureBox, windowAt } from '../house-room';
 import { strikeGain, strikeOf, STRIKE_TEXEL } from '../room-strike';
 import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
-import { type Outside, windowLook } from '../room-window';
+import { type Outside, paneInk, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
 import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
@@ -43,10 +43,13 @@ import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
 import { SKIN_RED, shareTint, sideTint, skinRed, skinShare } from '../room-skin';
 import { gainBlend } from '../painted-pool';
+import { RoomDay } from '../room-day';
+import { type HourLight, personDay } from '../room-hours';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
 export const ROOM = 'room';
+const NIGHT_HEARD_MS = 2600;
 
 const FACINGS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up_right', 'down_left', 'down_right'];
@@ -75,7 +78,7 @@ const HOME_WINDOW = windowPool(13.4, 23);
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
 /** Where someone stood, and how dark it was, when their share of the fire's light was last worked out. */
-interface Held { x: number; y: number; dark: number; flip: boolean; wide: number; faces: boolean }
+interface Held { day?: HourLight; x: number; y: number; dark: number; flip: boolean; wide: number; faces: boolean }
 /** What a person's skin is held under white in: the room's lights and glows, and where the player and the character stood last. */
 interface Burns { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean; held: readonly [Held, Held] }
 /** How often a room's window looks outside, ms. */
@@ -149,6 +152,8 @@ export interface RoomData {
 
 /** The homes whose cellar line was said in this page's life. */
 const CELLAR_TOLD = new Set<string>();
+/** How long the dark at the door is held at most for a valley that rested behind the room (world.ts valleyReady). */
+const LEAVE_HOLD_MS = 300;
 
 export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
@@ -172,18 +177,22 @@ export class RoomScene extends Phaser.Scene {
   facing: Dir = 'up';
   private look: Facing8 = 'up';
   leaving = false;
+  /** on the way out to the valley (the stairs down to the cellar only set `leaving`): the valley works again from here (world.ts valleyRests) */
+  goingOut = false;
+  /** when the fade out was over and the valley was not ready yet: the dark is held for it, LEAVE_HOLD_MS at most */
+  private heldAt: number | undefined;
   /** built and drawn: before it, the player is still in the valley as far as the e2e is concerned */
   ready = false;
   private solid = new Set<string>();
   /** the pieces the player can face, by tile "x,y": the desk to search, the map to read, the counter to talk across */
   private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
-  /** the character in their own home at night (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
+  /** the character in their own home (home-hours.ts) or behind their counter, and their own life where they have sheets of their own; undefined while they are out */
   private host: Phaser.GameObjects.Sprite | undefined;
   private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined; thunderAt?: number; window?: { dx: number; dy: number } } | undefined;
   private readonly rings = new TargetRings(this);
   private window: Phaser.GameObjects.Sprite | undefined;
-  private light: Phaser.GameObjects.Graphics | undefined;
+  private roomDay: RoomDay | undefined;
   /** a strike's light from the window, one picture over the room, seen only while a stroke lasts (room-strike.ts): its day's or its night's; undefined in a room with no window */
   private strike: Phaser.GameObjects.Image | undefined;
   private strikeKeys: { day: string; night: string } | undefined;
@@ -205,9 +214,9 @@ export class RoomScene extends Phaser.Scene {
   /** a painted house's air by night and the shadows of its fire (room-air.ts) */
   private air: RoomAir | undefined;
   private prompt = '';
-  private lastLight = '';
   /** what the valley had outside when the window was last set */
   private seen: Outside | undefined;
+  private seenPointShares: number[] = [];
   /** scene ms of the window's next look outside */
   private nextLook = 0;
 
@@ -231,6 +240,8 @@ export class RoomScene extends Phaser.Scene {
     this.npcId = data.npc;
     this.onLeave = data.onLeave;
     this.leaving = false;
+    this.goingOut = false;
+    this.heldAt = undefined;
     this.sleeping = false;
     this.ready = false;
     this.home = false;
@@ -245,14 +256,13 @@ export class RoomScene extends Phaser.Scene {
     this.facing = this.came === 'stairs' ? 'left' : 'up';
     this.look = this.facing;
     this.prompt = '';
-    this.lastLight = '';
     this.seen = undefined;
     this.solid.clear();
     this.faces = new Map();
     this.window = undefined;
     this.host = undefined;
     this.hostLife = undefined;
-    this.light = undefined;
+    this.roomDay = undefined;
     this.strike = undefined;
     this.strikeKeys = undefined;
     this.flash = 0;
@@ -271,6 +281,7 @@ export class RoomScene extends Phaser.Scene {
 
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
+    sound.underground(this.cellar);
     this.cameras.main.setBackgroundColor(INK);
     // a character's home is a room with no counter; a shop is its keeper's painted house, and where its picture did not come, the plain room of its `interior`
     if (npc.home) {
@@ -282,7 +293,7 @@ export class RoomScene extends Phaser.Scene {
         if (this.cellar) this.furnishCellar();
         else this.furnishHome();
       }
-      // whose house it is, painted or not: at home at night, else not in the room at all. Asked once: nobody comes or goes in front of her
+      // whose house it is, painted or not: at home by their hours or for shelter. Asked once: nobody comes or goes in front of her
       if (!this.cellar && this.world.settleHome(this.npcId)) this.seatHost();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
@@ -306,12 +317,20 @@ export class RoomScene extends Phaser.Scene {
       // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
       this.ready = false;
       this.ear?.end();
+      sound.underground(false);
       this.strike = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');
     });
     const sheet = this.house?.room.data;
-    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar));
+    let sparks: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
+    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar), (x, y, count) => {
+      sparks ??= this.add.particles(0, 0, 'fx-spark', {
+        emitting: false, speedX: { min: -6, max: 6 }, speedY: { min: -16, max: -7 },
+        lifespan: 420, alpha: { start: 1, end: 0 }, maxAliveParticles: 12,
+      }).setDepth(GLOW_DEPTH + 1);
+      return !!sparks.explode(count, x, y);
+    });
     // the fire's voice begins here, behind the fade, and never on a step
     this.ear.listen(0, this.player.x, this.player.y);
     this.fit();
@@ -416,12 +435,16 @@ export class RoomScene extends Phaser.Scene {
     // one lantern over the desk, on its chain from the beam: the room's light at night
     if (this.has('props/hanging_lantern')) this.lamp = adopt(this.add.sprite(LAMP.x, LAMP.top, this.ref('props/hanging_lantern'), 0)).setOrigin(0.5, 0).setDepth(2);
     if (RICH.light) {
-      this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
-      // a room goes dark only around a light it has
-      if (this.lamp) {
+      const pane = this.window && HOME_WINDOW;
+      const floor = { x: 0, y: HOME_BACK_ROWS * T, w: COLS * T, h: (ROWS - HOME_BACK_ROWS) * T };
+      const lamp = this.lamp && { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
+      const glows = lamp ? [roomGlow(lamp.x, lamp.y, PLAIN_GLOW.r, PLAIN_GLOW.strength)] : [];
+      if (pane) this.roomDay = RoomDay.make(this, 'home', NIGHT, floor, pane, glows);
+      if (lamp || pane) {
         const stairs = [...this.faces.values()].some((f) => f.act.kind === 'stairs');
-        const lights = [{ x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach }, HOME_WINDOW, this.wayOut(), ...(stairs ? [stairsPool((STAIRS.tile[0] + 0.5) * T, (STAIRS.tile[1] + 0.5) * T)] : [])];
-        this.darken(stairs ? 'home-stairs' : 'home', lights, [roomGlow(LAMP.x, LAMP.flame, PLAIN_GLOW.r, PLAIN_GLOW.strength)], NIGHT, HOME_WINDOW);
+        const lights = [...(lamp ? [lamp] : []), HOME_WINDOW, this.wayOut(),
+          ...(stairs ? [stairsPool((STAIRS.tile[0] + 0.5) * T, (STAIRS.tile[1] + 0.5) * T)] : [])];
+        this.darken(stairs ? 'home-stairs' : 'home', lights, glows, NIGHT, pane);
       }
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
@@ -512,7 +535,7 @@ export class RoomScene extends Phaser.Scene {
     if (!map || data?.format !== 1) return false;
     this.grid = { cols: map.cols, rows: map.rows, cell: CELL, door: map.door };
     this.body = new Walker(CELL * (ART_PX / T));
-    const room = new HouseRoom(this, data, Phaser.BlendModes.ADD);
+    const room = new HouseRoom(this, data, Phaser.BlendModes.ADD, this.world.roomPoints(map.outside.piece, data.window.panes));
     for (const k of houseBlocked(map)) this.solid.add(k);
     // what the character's content gives (room-home.ts) is offered by the house's own pieces
     const given = [...homeFaces(this.b, this.npcId).values()];
@@ -528,11 +551,15 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) {
       const box = pictureBox(data);
       // the picture's size is no whole number of units: the shade is a whole canvas laid to the picture's edge and no further
-      this.darken(map.sheet, lights, houseGlows(data), { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) }, at);
+      const glows = houseGlows(data);
+      const floor = { x: 0, y: map.wall * CELL, w: map.cols * CELL, h: (map.rows - map.wall) * CELL };
+      this.roomDay = RoomDay.make(this, map.sheet, box, floor, at, glows);
+      room.hourlyLight = !!this.roomDay;
+      this.darken(map.sheet, lights, glows, { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) }, at);
       this.shade?.setDisplaySize(box.w, box.h);
       this.strike?.setDisplaySize(box.w, box.h);
       // where the glows could not be made the night has no light to hang a haze in
-      if (this.burns) this.air = RoomAir.make(this, data, key!, houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
+      if (this.glow || this.roomDay) this.air = RoomAir.make(this, data, key!, houseHazes(data), lights[0]!.reach, box, Phaser.BlendModes.SCREEN);
     }
     return true;
   }
@@ -594,12 +621,14 @@ export class RoomScene extends Phaser.Scene {
       this.strike = this.add.image(box.x, box.y, struck).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(STRIKE_DEPTH).setVisible(false);
       this.strike.setDisplaySize(box.w, box.h);
     }
+    if (this.roomDay || glows.length) {
+      this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
+    }
     if (!glows.length) return;
     const part = glowBox(glows, box);
     const soft = roomGlowPicture(this, `room-glow:${look}`, glows, part);
     if (!soft) return;
     this.glowMost = gain === undefined ? GLOW_ADDED : GLOW_GAIN;
-    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }, { x: NaN, y: NaN, dark: NaN, flip: false, wide: 0, faces: false }] };
     this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -626,53 +655,46 @@ export class RoomScene extends Phaser.Scene {
   /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
   private daylight(s: GameSession, time: number): void {
     const night = this.world.darkness;
-    const hour = Math.floor(minuteOfDay(this.b, s.tick) / 60);
-    this.window?.setFrame(night > 0.5 ? 1 : 0);
-    // redrawn when the hour turns or the dusk deepens a step
-    const look = `${hour}:${Math.round(night * 10)}`;
-    if (this.light && look !== this.lastLight) {
-      this.lastLight = look;
-      // each shape is laid five times, a little smaller each time, so its edge is soft; the beam goes out toward the floor (the canvas renderer has no gradient, so no beam)
-      const g = this.light.clear();
-      const day = 1 - night;
-      if (0.04 * day > 0.001) {
-        const beams = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined)?.type === Phaser.WEBGL;
-        for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
-          const { panes, beam } = windowLight(hour, grow);
-          g.fillStyle(CREAM, 0.04 * day);
-          for (const p of panes) g.fillPoints(p.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
-          if (!beams) continue;
-          const [tl, tr, br, bl] = beam;
-          const a = 0.022 * day;
-          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, a, 0, 0).fillTriangle(...tl, ...tr, ...bl);
-          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, 0, 0, 0).fillTriangle(...tr, ...br, ...bl);
-        }
-      }
-    }
+    const sky = this.cellar ? undefined : this.world.roomWeather;
+    const shade = sky?.shade ?? 0;
+    const sun = sky?.sun ?? 1;
+    const lamp = sky?.lamp ?? 0;
+    const windowSun = Math.round(sun * 20) / 20;
+    if (this.window && Number(this.window.frame.name) !== Number(night > 0.5)) this.window.setFrame(night > 0.5 ? 1 : 0);
+    if (this.roomDay?.step(minuteOfDay(this.b, s.tick), sun, night)) this.air?.daylight(!!this.roomDay.hour.look);
     // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
-    const dark = Math.round(night * 100) / 100;
+    const dark = Math.round((night + (1 - night) * shade) * 100) / 100;
     if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
       this.shade.setAlpha(dark).setVisible(dark > 0);
     }
-    const lit = night > LAMP_LIT;
+    const lampStrength = Math.max(night, lamp);
+    const lit = lampStrength > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
     if (this.house) {
       // the weather is read four times a second: nothing outside turns faster, and the reading is not free
       if (!this.seen || time >= this.nextLook) {
         this.nextLook = time + LOOK_MS;
         const now = this.world.outsideNow(s, this.npcId);
-        if (!same(now, this.seen)) {
+        if (this.seen?.minute !== now.minute) this.world.lightHomes(false);
+        const room = this.house.room;
+        const shares = room.points.map((p) => this.world.roomPointShare(p.house, now.minute));
+        if (!same(now, this.seen) || shares.some((share, i) => share !== this.seenPointShares[i])) {
           this.seen = now;
-          this.house.room.window(windowLook(now, RICH.light ? this.house.shade : undefined));
+          this.seenPointShares = shares;
+          const shade = RICH.light ? this.house.shade : undefined;
+          room.window(windowLook(now, shade), room.points.map((p, i) => paneInk(now, shade, shares[i]!, p.house === undefined)));
         }
       }
       this.house.room.step(time, lit, RICH.motion);
     }
-    this.air?.step(time, lit ? night : 0, RICH.motion);
+    this.air?.step(time, lit ? lampStrength : 0, RICH.motion, this.house?.room.hearthBurning ?? false);
     // a painted fire's glow opens with its flame; a plain room's lantern has a flicker of its own
     const flicker = this.house?.room.breath ?? 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-    this.glow?.setVisible(lit).setAlpha(this.glowMost * night * (0.92 + 0.08 * flicker));
-    if (this.motes) this.motes.emitting = night < 0.5;
+    this.glow?.setVisible(lit).setAlpha(this.glowMost * lampStrength * (0.92 + 0.08 * flicker));
+    if (this.motes) {
+      this.motes.emitting = night < 0.5 && windowSun > 0.2;
+      this.motes.setAlpha(Math.max(0, (windowSun - 0.2) / 0.8));
+    }
   }
 
   /** Nobody's skin burns white by the fire: everyone in the room is drawn darker by what its glow would lift past white where they stand. */
@@ -687,11 +709,13 @@ export class RoomScene extends Phaser.Scene {
   private holdOne(by: Burns, who: 0 | 1, spr: Phaser.GameObjects.Sprite): void {
     const dark = this.world.darkness;
     const was = by.held[who];
+    const day = this.roomDay?.hour.look;
     const faces = who === 0 ? this.facing === 'down' : (this.hostLife?.mind.view ?? 'front') === 'front';
-    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
+    if (was.x === spr.x && was.y === spr.y && was.dark === dark && was.day === day && was.faces === faces && was.flip === spr.flipX && was.wide === spr.displayWidth) return;
     was.x = spr.x;
     was.y = spr.y;
     was.dark = dark;
+    was.day = day;
     was.faces = faces;
     was.flip = spr.flipX;
     was.wide = spr.displayWidth;
@@ -700,7 +724,7 @@ export class RoomScene extends Phaser.Scene {
     const soles = who === 0 && !this.house ? spr.y - SOLE_UP : spr.y;
     const night = { dark, glow: dark > LAMP_LIT ? this.glowMost * dark : 0, adds: by.adds };
     const red = who === 0 ? skinRed(app.session?.state.player.race ?? 'core/human') : SKIN_RED;
-    const share = skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red);
+    const share = skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red) * personDay(day, spr.x, soles);
     // the side turned from the fire goes down from that share, and no corner is ever over it: this is the one place a person's tint is written
     const sides = this.air?.person(who, spr.x, soles, tall, spr.displayWidth, night.glow > 0 ? dark : 0, faces);
     const [left, right] = sides ? [sideTint(share, sides.left), sideTint(share, sides.right)] : [shareTint(share), shareTint(share)];
@@ -806,6 +830,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    if (this.heldAt !== undefined && (this.world.valleyReady || performance.now() - this.heldAt >= LEAVE_HOLD_MS)) return this.stepOut();
     const s = app.session;
     if (!s) return;
     this.liveHost(time);
@@ -937,6 +962,9 @@ export class RoomScene extends Phaser.Scene {
   private async sleep(place: string): Promise<void> {
     if (this.sleeping) return;
     this.sleeping = true;
+    const s = app.session;
+    const paused = s?.state.player.huntPausedMs ?? 0;
+    const before = s?.sky();
     const slept = await app.ui.sleep(place).catch(() => false);
     // the room may have been left while the answer was on its way
     if (!this.scene.isActive() || !this.ready || this.leaving) return;
@@ -946,13 +974,28 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     const cam = this.cameras.main;
+    const until = s?.state.player.asleepUntil;
+    const from = until === undefined ? 0 : until - ((s?.state.player.huntPausedMs ?? 0) - paused);
     cam.fadeOut(500, 27, 26, 46);
-    cam.once('camerafadeoutcomplete', () =>
-      this.time.delayedCall(500, () => {
+    cam.once('camerafadeoutcomplete', () => {
+      if (this.leaving) return;
+      const night = s && until !== undefined && from < until && !sound.muted && sound.volume > 0 ? this.world.sleptOutside(s, from, until, before) : undefined;
+      const audio = night && sound.sleepAudio(night);
+      const input = new AbortController();
+      const hold = audio && (night?.rain || night?.thunder) ? NIGHT_HEARD_MS : 500;
+      const close = () => { input.abort(); timer.remove(); audio?.close(); };
+      const wake = () => {
+        if (input.signal.aborted || this.leaving) return;
+        input.abort();
+        timer.remove();
+        audio?.morning();
         cam.fadeIn(900, 27, 26, 46);
-        cam.once('camerafadeincomplete', () => (this.sleeping = false));
-      }),
-    );
+        cam.once('camerafadeincomplete', () => { this.events.off('shutdown', close); close(); this.sleeping = false; });
+      };
+      const timer = this.time.delayedCall(hold, wake);
+      this.events.once('shutdown', close);
+      if (hold > 500) for (const event of ['keydown', 'pointerdown']) window.addEventListener(event, wake, { signal: input.signal, capture: true });
+    });
   }
 
   /** Down to the cellar or back up: the same scene again, the other room, through a short fade (the descent's own clip is drawn later). */
@@ -971,16 +1014,24 @@ export class RoomScene extends Phaser.Scene {
   leave(): void {
     if (this.leaving) return;
     this.leaving = true;
+    this.goingOut = true;
     sound.sfx('latch');
     app.ui.setPrompt('');
+    // the valley's shadows and night pool rested while the room hid it: it is shown once they are whole again (`update` asks each frame)
     const done = () => {
-      this.scene.stop();
-      this.onLeave();
+      if (this.world?.valleyReady === false) this.heldAt = performance.now();
+      else this.stepOut();
     };
     if (RICH.light) {
       this.cameras.main.fadeOut(200, 27, 26, 46);
       this.cameras.main.once('camerafadeoutcomplete', done);
     } else done();
+  }
+
+  private stepOut(): void {
+    this.heldAt = undefined;
+    this.scene.stop();
+    this.onLeave();
   }
 
   // ------------------------------------------------------------ view

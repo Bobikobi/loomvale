@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
 import { SUN_TODAY, footRows, sunAt, sunKey, type Shadow, type Sun } from '../src/cast';
 import { daySun } from '../src/day-light';
+import { PaintedMount } from '../src/painted';
 import { wearsBodyLight } from '../src/light';
 
 vi.mock('phaser', () => {
@@ -56,7 +57,7 @@ function rig(casters: Caster[]): Rig {
     shadows: new Map(), masks: new Map(), shadowsSun: '', owns: new Map(), ownTex: new Map(), bodies: new Map(), placedSet: new Set(), litSet: new Set(),
     draws: { under: [], standing: [] }, movedPlanes: { under: false, standing: false }, areaRect: area,
     counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 }, verify: false,
-    fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
+    fit: { caster: undefined, frame: undefined, box: new Float64Array(5) },
     night: nightSun,
     // a silhouette by the frame's own number, with clear rows under its feet
     solidOf: (_s: unknown, f: { cutWidth: number; cutHeight: number; name: string }) => Uint8Array.from({ length: f.cutWidth * f.cutHeight }, (_, i) => {
@@ -256,4 +257,49 @@ describe('a townsperson\'s body light', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('keeps each multipart tree shadow for the full step over 100 refreshes', () => {
+  const casters = land().slice(0, 16);
+  const layer = rig(casters);
+  const objects = casters.map((caster, i) => {
+    const x = 400 + 24 * i;
+    const image = caster.image;
+    Object.assign(caster, { mode: 'drawn', layer: 'standing', rest: 'standing' });
+    Object.assign(image, {
+      visible: true, flipX: false, frame: frames[0],
+      setScale() { return this; },
+      setPosition(x: number, y: number) { Object.assign(this, { x, y }); return this; },
+      setAngle() { return this; },
+    });
+    return { i, kind: 'oak', x0: x, y0: 240, fx: x + 12, fy: 302, w: 40, h: 64 };
+  });
+  const trees = objects.slice(0, 12).map((trunk, i) => ({
+    trunk, parts: i < 4 ? [trunk, objects[i + 12]!] : [trunk], box: trunk,
+  }));
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    x0: 0, y0: 0, sprites: casters.map((c) => c.image), spriteObj: objects,
+    world: { cast: { of: (image: Caster['image']) => casters.find((c) => c.image === image) } },
+    paintedTrees: new Map(trees.map((tree, i) => [`${i},0`, tree])),
+    felled: new Set(), alteredTrees: new Map(), fallBoxes: [], meshes: new Map(),
+  }) as unknown as Pick<PaintedMount, 'growTree'>;
+
+  const generated = new Set<Shadow>();
+  for (let refresh = 0; refresh < 100; refresh++) {
+    const size = 23 / 32 + (refresh - 50) / 10_000;
+    trees.forEach((_, i) => mount.growTree(i, 0, size, 0.65, false));
+    layer.update(720);
+    for (const caster of casters) if (caster.grownShadow) generated.add(caster.grownShadow.shadow);
+  }
+  expect(layer.counters.laid).toBe(32);
+  expect(generated.size).toBe(32);
+  expect(layer.paints.filter((p) => p.name === 'standing')).toHaveLength(2);
+
+  const shadow = layer.paints.at(-1)!.draws[0]!.shadow;
+  layer.view.x = 64;
+  layer.update(720);
+  expect(layer.paints.at(-1)!.draws[0]!.shadow).toBe(shadow);
+  layer.view.x = 0;
+  layer.update(720);
+  expect(layer.paints.at(-1)!.draws[0]!.shadow).toBe(shadow);
 });

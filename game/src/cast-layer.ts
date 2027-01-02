@@ -26,7 +26,7 @@ import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
 import { inViews, spriteInViews } from './in-view';
-import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, growthShadow, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -69,7 +69,11 @@ export interface Caster {
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
   rest: Rest;
   /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
-  readonly share?: number;
+  share?: number;
+  /** Growth steps hold both the cast's size and the centre of each piece. */
+  growthScale?: number;
+  growthAt?: [number, number];
+  grownShadow?: { whole: Shadow; size: number; shadow: Shadow };
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
@@ -420,7 +424,7 @@ export class CastLayer {
     let nightAdded = 0;
     const fit = this.fit;
     for (const caster of this.casters) {
-      if (!caster.enabled) continue;
+      if (!caster.enabled || caster.growthScale === 0) continue;
       const img = caster.image;
       if (!img.visible || img.alpha <= MIN_ALPHA) continue;
       fit.caster = undefined;
@@ -437,7 +441,9 @@ export class CastLayer {
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
       // (hers are looked up at her place, as the night pool does: her ground is only where the shadow lies, so its direction does not turn as a gait starts or stops)
-      const [sunX, sunY] = (caster.suns ? undefined : caster.ground) ?? caster.restAt ?? [img.x, img.y];
+      const sunAt = (caster.suns ? undefined : caster.ground) ?? caster.restAt ?? caster.growthAt;
+      const sunX = sunAt ? sunAt[0] : img.x;
+      const sunY = sunAt ? sunAt[1] : img.y;
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -448,13 +454,21 @@ export class CastLayer {
         if (!this.pooledAlpha) continue;
         // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
         const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
-        if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+        if (added > nightAdded) {
+          nightAdd = sun.add;
+          nightAdded = added;
+        }
         nightAlpha = Math.max(nightAlpha, sun.alpha);
         continue;
       }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is (a caster passed the reach test above has these already)
       if (fit.caster !== caster && !this.reaches(caster, img, area)) continue;
-      const { frame, density, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; height: number; left: number; feet: number };
+      const frame = fit.frame!;
+      const box = fit.box;
+      const density = box[0]!;
+      const height = box[2]!;
+      const left = box[3]!;
+      const feet = box[4]!;
       const tex = img.texture.key;
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
@@ -482,7 +496,10 @@ export class CastLayer {
       list.push(laid);
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
       const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
-      if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+      if (added > nightAdded) {
+        nightAdd = sun.add;
+        nightAdded = added;
+      }
       nightAlpha = Math.max(nightAlpha, sun.alpha);
     }
     fit.caster = undefined;
@@ -520,8 +537,17 @@ export class CastLayer {
     const flip = caster.image.flipX;
     const clip = caster.castless;
     const maskKey = `${tex}#${frame.name}${shareKey(caster)}${clip ? '^c' : ''}`;
-    const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
-    if (!shadow) return undefined;
+    const size = caster.growthScale ?? 1;
+    const whole = this.shadowUnder(maskKey, frame, size === 1 ? density : this.densityOf(tex), flip, sun, mine, own, rest, clip);
+    if (!whole) return undefined;
+    let shadow = whole;
+    if (size !== 1) {
+      let kept = caster.grownShadow;
+      if (kept?.whole !== whole || kept.size !== size) {
+        kept = caster.grownShadow = { whole, size, shadow: growthShadow(whole, size) };
+      }
+      shadow = kept.shadow;
+    } else caster.grownShadow = undefined;
     const painted = !!this.multiply;
     const x = Math.round((left - ox) * this.density);
     // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
@@ -529,7 +555,7 @@ export class CastLayer {
     // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
     // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
     const drop = painted && (rest === 'standing' || rest === 'rooted') ? Math.trunc(height * this.density * 0.03) : 0;
-    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
+    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}${size === 1 ? '' : `*${size}`}@${x},${y}${drop ? `+${drop}` : ''}`;
     return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
 
@@ -979,39 +1005,26 @@ export class CastLayer {
     let want = false;
     let same = true;
     if (frame) {
-      const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
+      const density = this.densityOf(img.texture.key) / (caster.growthScale ?? caster.share ?? 1);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
-      const left = (caster.restAt?.[0] ?? img.x) - width / 2;
-      const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
+      const left = (caster.restAt?.[0] ?? caster.growthAt?.[0] ?? img.x) - width / 2;
+      const y = caster.growthAt?.[1] ?? img.y;
+      const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? y + (1 - img.originY) * height : y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
-      if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
+      if (want && reached) same = f.caster === caster && f.frame === frame && f.box[0] === density && f.box[1] === width && f.box[2] === height && f.box[3] === left && f.box[4] === feet;
     }
     if (want !== reached || !same) c.reachWrong++;
   }
 
   /** The scratch the reach test leaves for the loop: the frame and the box of the caster it was made for. */
-  private readonly fit: { caster: Caster | undefined; frame: Phaser.Textures.Frame | undefined; density: number; width: number; height: number; left: number; feet: number } = {
+  /** Borrowed by the draw loop for the last successful reach. The numbers stay unboxed. */
+  private readonly fit: { caster: Caster | undefined; frame: Phaser.Textures.Frame | undefined; box: Float64Array } = {
     caster: undefined,
     frame: undefined,
-    density: 1,
-    width: 0,
-    height: 0,
-    left: 0,
-    feet: 0,
+    box: new Float64Array(5), // density, width, height, left, feet
   };
-
-  private keepFit(caster: Caster, frame: Phaser.Textures.Frame, density: number, width: number, height: number, left: number, feet: number): void {
-    const fit = this.fit;
-    fit.caster = caster;
-    fit.frame = frame;
-    fit.density = density;
-    fit.width = width;
-    fit.height = height;
-    fit.left = left;
-    fit.feet = feet;
-  }
 
   /** The frame a caster casts from: a thing on a beat casts its first frame (or its resting one), the rest the frame they show. */
   private frameOf(caster: Caster, img: Caster['image']): Phaser.Textures.Frame | undefined {
@@ -1026,13 +1039,22 @@ export class CastLayer {
   private reaches(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle): boolean {
     const frame = this.frameOf(caster, img);
     if (!frame) return false;
-    const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
+    const density = this.densityOf(img.texture.key) / (caster.growthScale ?? caster.share ?? 1);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
-    const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
-    const left = (caster.restAt?.[0] ?? img.x) - width / 2;
+    const y = caster.growthAt?.[1] ?? img.y;
+    const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? y + (1 - img.originY) * height : y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
+    const left = (caster.restAt?.[0] ?? caster.growthAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
-    this.keepFit(caster, frame, density, width, height, left, feet);
+    const fit = this.fit;
+    const box = fit.box;
+    fit.caster = caster;
+    fit.frame = frame;
+    box[0] = density;
+    box[1] = width;
+    box[2] = height;
+    box[3] = left;
+    box[4] = feet;
     return true;
   }
 

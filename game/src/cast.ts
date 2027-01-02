@@ -372,6 +372,19 @@ export interface Shadow {
   base: number;
 }
 
+/** Resize cached cast runs on the existing plane, measured from the frame's left edge and the drawn foot row. */
+export function growthShadow(shadow: Shadow, size: number): Shadow {
+  if (size === 1) return shadow;
+  const pixel = (n: number): number => Math.round(n * size);
+  const spans = shadow.spans.map(({ x, y, w }) => ({ x: pixel(x), y: pixel(y), w: Math.max(1, pixel(x + w) - pixel(x)) }));
+  return {
+    ...shadow, spans, minX: pixel(shadow.minX), maxX: pixel(shadow.maxX),
+    height: Math.max(1, pixel(shadow.height)), base: Math.min(-1, pixel(shadow.base)),
+    contact: shadow.contact.map(([a, b]) => [pixel(a), Math.max(pixel(a), pixel(b + 1) - 1)]),
+    z: shadow.z?.map(pixel),
+  };
+}
+
 const DOWN: Sun = { up: false, sx: 0, sy: 0, length: 0, alpha: 0 };
 
 /** Rounds half away from zero, so a shear left and a shear right mirror each other. */

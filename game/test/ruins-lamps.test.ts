@@ -111,7 +111,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
     poolCasters(lights: readonly PoolLight[]): PoolCaster[];
   }, {
     night: 1, pool, lampPosts: posts, firesLit: new WeakSet(), campArt: new Map(), fires: new Map(), fireSide: [],
-    ensureOwnFire() {}, player: { active: false }, kitCasters: () => posts, townCasters: () => [],
+    ensureOwnFire() {}, burntPlaces: { refresh() {} }, player: { active: false }, kitCasters: () => posts, townCasters: () => [], hazards: [],
     plateCasters: () => [], coversOf: () => [], normals: { of: (key: string) => mapsReady ? pieces.get(key)?.maps : undefined },
     cameras: { main: { worldView: view } },
   });

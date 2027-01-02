@@ -93,7 +93,8 @@ function drawnOf(b: Nodes): Drawn {
     const places: Place[] = [];
     for (const [id, i] of Object.entries(b.instances)) {
       const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
-      if (r?.sprite !== first) continue;
+      // the painting draws its own trees, so no kit drawing has to keep away from one
+      if (r?.sprite !== first || r.painted) continue;
       ids.push(id);
       places.push({ x: i.x, y: i.y, drawings: drawingsOf(r) });
     }
@@ -112,7 +113,7 @@ export function drawingAt(b: Nodes, id: string): string | undefined {
 }
 
 /** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted-cuts.ts, painted.ts `stoneSkin`). */
-export const COPIED = '(?:stone:|bark\\d+:|cut\\d+:)*';
+export const COPIED = '(?:stone:|bark\\d+:|cut\\d+:|lain:)*';
 const COPY = new RegExp(`^${COPIED}`);
 
 /**

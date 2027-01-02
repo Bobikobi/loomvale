@@ -6,6 +6,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { footOf, kitFeetOf } from '../src/kit-feet';
+import { drawingAt, drawingsOf } from '../src/nodedrawing';
 import { ART_PX, FOOT_RADIUS, Walker, canEnter, jumpTarget, pushOutOfDiscs, type Disc, type Open } from '../src/walking';
 
 const FIG = 'ceosisrael/glade-figs';
@@ -25,13 +26,13 @@ beforeAll(() => {
   player = start.state;
 });
 
-function readKitFoot(ref: string) {
+function readKitFoot(ref: string, lying = false, rise = 0) {
   const info = base.sprites[ref]!;
   const [, creator, , ...file] = info.url.split('/');
   const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
   const frame = new Uint8Array(info.w * info.h * 4);
   for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
-  return footOf(frame, info.w, info.h, 4 / info.density);
+  return footOf(frame, info.w, info.h, 4 / info.density, lying, rise);
 }
 
 /** Use the shipped props and PNGs on a small meadow so ground and other objects cannot mask their collisions. */
@@ -60,6 +61,24 @@ function rig(kind: string, picked = false) {
   body.place(s.pos);
   return { b, s, body, discs, open, nodeAt };
 }
+
+test('a growing kit tree gets a larger foot without changing a neighbouring painted trunk', () => {
+  const { b } = rig(OAK);
+  const id = `${OAK}#1`;
+  const state = { ...player, nodes: { [id]: { readyAt: 1000, regrowFrom: 0, draws: 1 } } };
+  const feet = kitFeetOf(b, readKitFoot);
+  const trunks: Disc[] = [{ x: 190, y: 160, r: 8 }];
+  const young = b.resources[OAK]!.growth![1]!;
+  feet.setGrowth(id, young, 0.5, 1000);
+  const small = feet({ state, tick: 400 }, trunks);
+  expect(feet({ state, tick: 401 }, trunks)).toBe(small);
+  feet.setGrowth(id, young, 0.75, 1000);
+  const larger = feet({ state, tick: 480 }, trunks);
+  const width = (discs: readonly Disc[]) => discs.at(-1)!.x + discs.at(-1)!.r - (discs[1]!.x - discs[1]!.r);
+  expect(width(larger)).toBeGreaterThan(width(small));
+  expect(larger[0]).toBe(small[0]);
+  expect(larger[0]).toEqual({ x: 190, y: 160, r: 8 });
+});
 
 test('a foot that stays is the same disc when the list is joined again: the walker tells its feet apart so', () => {
   const { b, s } = rig(FIG);
@@ -115,8 +134,29 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
   expect(picked.discs).toEqual(rig(FIG).discs);
   const stump = rig(OAK, true);
   expect(stump.discs.length).toBeGreaterThan(0);
-  expect(stump.discs).not.toEqual(rig(OAK).discs);
   expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
+});
+
+test('an oak stops her at its trunk whatever roots it stands on, grown and felled: a long root\'s tip is no trunk', () => {
+  const oak = base.resources[OAK]!;
+  const places = Object.entries(base.instances).filter(([, i]) => i.source === OAK);
+  expect(new Set(places.map(([id]) => drawingAt(base, id)))).toEqual(new Set(drawingsOf(oak)));
+  // the roots do differ: the lowest rows of some lie all to one side of the trunk
+  expect(drawingsOf(oak).map((ref) => readKitFoot(ref)!).some((f) => f.left > 0 || f.right < 0)).toBe(true);
+  const b = { ...base, map: { ...base.map, props: [] } };
+  const feet = kitFeetOf(b, readKitFoot);
+  const plain = kitFeetOf({ ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_more: undefined, sprite_empty_more: undefined } } }, readKitFoot);
+  const at = (read: typeof feet, id: string, x: number, y: number, felled: boolean) => {
+    const s = { tick: 0, state: { ...player, camp: [], nodes: felled ? { [id]: { readyAt: oak.respawn_ms, draws: 1 } } : {} } };
+    return read(s).filter((d) => Math.abs(d.front! - (y + 1) * ART_PX) < ART_PX / 4 && Math.abs(d.x - (x + 0.5) * ART_PX) < ART_PX / 2).map(({ x, y, r, front }) => ({ x, y, r, front }));
+  };
+  for (const [id, { x, y }] of places) {
+    for (const felled of [false, true]) {
+      const expected = at(plain, id, x, y, felled);
+      expect(expected.length, id).toBeGreaterThan(0);
+      expect(at(feet, id, x, y, felled), id).toEqual(expected);
+    }
+  }
 });
 
 test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {
@@ -195,4 +235,19 @@ test.each([
   const open: Open = (x, y, from) => canEnter(base, walkable, new Map(), s, x, y, from, true);
   const steps = serverWalk(base, player, body, open, discs, input);
   expect(steps.at(-1)).toEqual(body.tile());
+});
+
+test('a second felling immediately uses the stump feet even before the next pictures refresh', () => {
+  const { b } = rig(OAK);
+  const id = `${OAK}#1`;
+  const feet = kitFeetOf(b, readKitFoot);
+  const young = b.resources[OAK]!.growth![1]!;
+  const first = { ...player, nodes: { [id]: { readyAt: 1000, regrowFrom: 0, draws: 1 } } };
+  const second = { ...player, nodes: { [id]: { readyAt: 1600, regrowFrom: 600, draws: 2 } } };
+  feet({ state: first, tick: 600 });
+  feet.setGrowth(id, young, 0.9, 1000);
+  const adult = feet({ state: first, tick: 600 });
+  const stump = feet({ state: second, tick: 600 });
+  expect(stump).toEqual(kitFeetOf(b, readKitFoot)({ state: second, tick: 600 }));
+  expect(stump).not.toEqual(adult);
 });

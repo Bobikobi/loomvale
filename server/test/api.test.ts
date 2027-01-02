@@ -5,7 +5,7 @@ import type { IncomingMessage, Server } from 'node:http';
 
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
 import { newerKernel, paceOf, spendWalk } from '../src/api';
-import { applyStatePatch, publicState } from '../src/patch';
+import { applyStatePatch, isBurntPlaces, publicState } from '../src/patch';
 import { bfsNear, bfsToTile, loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 import { type Open, Walker, canEnter } from '../../game/src/walking';
 import { RemoteSession, fetchWire } from '../../game/src/remote';
@@ -14,6 +14,28 @@ const PLAYER = 'player-1';
 let bundle: Bundle;
 let server: Server | undefined;
 const health = { up: true };
+
+test('a saved player may omit burnt places or hold up to four ordered tile and tick pairs', () => {
+  const place = { at: [2, 3], since: 10 };
+  expect(isBurntPlaces(undefined, 20)).toBe(true);
+  expect(isBurntPlaces([place, { at: [3, 4], since: 20 }], 20)).toBe(true);
+  const lie = [{ x: -3, y: 0, turn: 7 }, { x: 3, y: 0, turn: 1 }];
+  expect(isBurntPlaces([{ ...place, lie }], 20)).toBe(true);
+  const invalidSites = [
+    [{ ...place, lie: [lie[0]] }],
+    [{ ...place, lie: [lie[0], { x: 8, y: 0, turn: 0 }] }],
+    null,
+    Array(5).fill(place),
+    [{ ...place, at: [2.5, 3] }],
+    [{ ...place, since: 10.5 }],
+    [{ ...place, since: 21 }],
+    [place, { at: [3, 4], since: 9 }],
+    [{ ...place, stage: 'logs' }],
+  ];
+  for (const invalid of invalidSites) {
+    expect(isBurntPlaces(invalid, 20)).toBe(false);
+  }
+});
 
 test('the wire accepts each hunting action and keeps search takes distinct', () => {
   const at = [2, 3];
@@ -26,12 +48,18 @@ test('the wire accepts each hunting action and keeps search takes distinct', () 
   expect(isAction({ t: 'check_snare', tile: at, at, kind: 'core/wolf' })).toBe(false);
 });
 
+test('the wire accepts the recorded growth rule', () => {
+  const gather = { t: 'gather', node: 'core/oak-trees#0', at: [2, 3] };
+  expect(isAction({ ...gather, grow: true })).toBe(true);
+  expect(isAction({ ...gather, grow: 3 })).toBe(false);
+});
+
 /** Every action with every field the kernel's type gives it: a field added there breaks this at typecheck, and one the wire does not know breaks the test. */
 type Whole<K extends Action['t']> = Extract<Action, { t: K }> extends infer A ? (A extends unknown ? Required<A> : never) : never;
 const at: [number, number] = [2, 3];
 const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'check_snare'>]: Whole<K> } = {
   carve: { t: 'carve', name: 'Tess' },
-  gather: { t: 'gather', node: 'a', grade: 0, at },
+  gather: { t: 'gather', node: 'a', grade: 0, at, grow: true },
   dig: { t: 'dig', spot: 'a', grade: 0, at },
   search: { t: 'search', spot: 'a', at },
   sleep: { t: 'sleep', place: 'a', at },
@@ -40,6 +68,9 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   treat: { t: 'treat', npc: 'a', at },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
   kindle: { t: 'kindle', fire: at, at },
+  lay: { t: 'lay', item: 'a', tile: at, at, lie: { x: -4, y: 2, turn: 7 } },
+  unlay: { t: 'unlay', at },
+  light: { t: 'light', at },
   buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
   sell: { t: 'sell', npc: 'a', item: 'a', qty: 1, at },
   restore: { t: 'restore', restore: 'a', at },
@@ -470,6 +501,20 @@ describe('Stage 2a server protocol', () => {
     expect(fireId.status).toBe(400);
     expect(await fireId.json()).toEqual({ error: 'Send one non-movement action.' });
     expect(serialize(store.record.state)).toBe(before);
+  });
+
+  test('lay accepts a log and a tile with an optional integer pose', () => {
+    const lay = { t: 'lay', item: 'core/log', tile: at, at };
+    expect(isAction(lay)).toBe(true);
+    expect(isAction({ ...lay, lie: { x: -8, y: 7, turn: 0 } })).toBe(true);
+    expect(isAction({ ...lay, lie: { x: -9, y: 0, turn: 1 } })).toBe(false);
+    expect(isAction({ ...lay, lie: { x: 0, y: 0, turn: 1.5 } })).toBe(false);
+    expect(isAction({ ...lay, lie: { x: 0, y: 0, turn: 1, z: 0 } })).toBe(false);
+    expect(isAction({ t: 'lay', item: 'core/log', tile: 'own', at })).toBe(false);
+    expect(isAction({ t: 'lay', item: 1, tile: at, at })).toBe(false);
+    expect(isAction({ t: 'lay', item: 'core/log', tile: at, at, qty: 2 })).toBe(false);
+    expect(isAction({ t: 'light', at, tile: at })).toBe(false);
+    expect(isAction({ t: 'unlay' })).toBe(false);
   });
 
   test('a movement report names its kind, and an unknown kind is refused', async () => {
@@ -950,6 +995,28 @@ describe('a state stored under older content (a new image of the server)', () =>
     if (!found) throw new Error('The start tile has no walkable neighbour.');
     return found;
   }
+
+  test('a pre-ash save plays through its fire ending and replays the saved burnt place', async () => {
+    const old = started();
+    const at = neighbour(old);
+    const since = old.tick + 1_000;
+    old.kernel = '0.74.0';
+    old.player.own = { at, lit: old.tick, until: since, log: 1_000 };
+    const { base, store, clock } = await api(old);
+    const read = await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } });
+    expect(read.status).toBe(200);
+    const opened = (await read.json()) as { state: State; version: number };
+    expect(opened.version).toBe(2);
+    expect(opened.state.player.burnt).toBeUndefined();
+    clock.now += 10_000;
+    const walked = await post(base, '/moves', { version: opened.version, moves: [move(at, since + bundle.params.walk_step_ms)] });
+    expect(walked.status, await walked.clone().text()).toBe(200);
+    expect(store.record.state.player.burnt).toEqual([{ at, since }]);
+    const log = store.actionLog.map(({ seq, books: { action, tick } }) => ({ seq, action, tick }));
+    const replay = replayAccount(bundle, old.seed, log);
+    if (!replay.ok) throw new Error(replay.problem);
+    expect(replay.replay.state.player.burnt).toEqual([{ at, since }]);
+  });
 
   test('is adapted on its first read, logged once as its own version, and plays on', async () => {
     const { base, store, clock } = await api(olderWorld());

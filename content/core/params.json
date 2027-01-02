@@ -174,6 +174,16 @@
       "max": 500,
       "step": 10
     },
+    "tool_speed_permille": [
+      0,
+      300,
+      500
+    ],
+    "helper_speed_permille": [
+      150,
+      300,
+      500
+    ],
     "hp_cap": {
       "value": 100,
       "min": 60,
@@ -1438,6 +1448,10 @@
         "roll": { "value": 1, "min": 0, "max": 2, "step": 1 },
         "sprite": "core/base-kit:items/stone"
       }
+    },
+    "torch": {
+      "burn_ms": { "value": 100000, "min": 25000, "max": 600000, "step": 25000 },
+      "flies_as": "core/stone"
     },
     "stones": {
       "area_tiles": {

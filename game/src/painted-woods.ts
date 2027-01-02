@@ -1,7 +1,7 @@
 /**
  * The woods of a painted land (the owner's pick of 05.12, "S3": a thinned natural forest with the shade under its crowns; notes of 06.12: trees off the paths, none up
  * toward the town, no bush over a crown). The trees are the land's own: each is one whole painted tree cut out of the plate's objects with its own pixels, the young and
- * the mid ones the same drawing reduced (docs/art/reuse/painted-woods/, no drawing, no model: docs/art/REUSE.md step 3), packed in a small sheet (`woods.png`) with
+ * the mid ones the same drawing reduced (docs/art/reuse/painted-woods/, no drawing, no model: docs/art/REUSE.md step 3), and three low pines drawn for it (low_pines.py there), packed in a small sheet (`woods.png`) with
  * the places as data (`woods.json`, scene px), both read beside the scene like the occluders. Nothing here touches the kernel or the map: a tree is scenery of the painted
  * land, drawn at its foot's row, lit by the hour and shadowed by the cast pass as every painted piece is; its trunk refuses the body the way the plate's own do (`feet`).
  * The shade under a crown is a soft ellipse in the shadow's own multiply tint (the walls' shade layer's), under everything that stands; the kit's oaks and a few of the plate's
@@ -10,6 +10,7 @@
  */
 import * as Phaser from 'phaser';
 import { coloursOf, type SheetMaps } from './pool-casters';
+import { treePoint } from './painted-fall';
 
 /** the sheet's texture key, which the cast pass reads at the density of the picture it was cut from (painted.ts castDensity) */
 export const WOODS_KEY = 'painted:woods';
@@ -21,8 +22,10 @@ const SEAT_WIDTH = 1.8;
 
 export interface WoodsTree {
   id: string;
-  /** the plate object the drawing was cut from (a record, not read by the game) */
-  src: number;
+  /** the plate object the drawing was cut from, or the name of a drawing made for the land (a record, not read by the game) */
+  src: number | string;
+  /** what it is called where a tool asks (its relief: tools/src/kit/normals.ts reliefOf); none for a tree cut from the plate */
+  kind?: string;
   age: 'young' | 'mid' | 'old';
   /** the foot: the first row under the tree and the middle of its last rows, scene px */
   x: number;
@@ -42,7 +45,7 @@ export interface WoodsTree {
 }
 
 /** A fallen stone of the land, or many in one picture, cut from its plate like the trees (docs/art/reuse/painted-woods/stones.py). It lies: no shade of a crown under it and no trunk that stops a body (what stops one there is a line of the blocks file, or the map). */
-export type WoodsStone = Omit<WoodsTree, 'src' | 'age' | 'cw' | 'r'> & { src: number[]; kind: string };
+export type WoodsStone = Omit<WoodsTree, 'src' | 'kind' | 'age' | 'cw' | 'r'> & { src: number[]; kind: string };
 
 export interface WoodsData {
   format: 1;
@@ -151,6 +154,9 @@ interface CrownShade {
   y: number;
   width: number;
   whole: number;
+  gone?: boolean;
+  size?: number;
+  foot?: readonly [number, number];
   of?: { piece: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; crowned: (key: string) => boolean; key: string; has: boolean };
 }
 
@@ -158,6 +164,7 @@ export class PaintedWoods {
   /** the trees, then the stones */
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
   private readonly shades: CrownShade[] = [];
+  private readonly plateShades = new Map<number, CrownShade>();
   private sun: CrownSun = CROWN_NOON;
   private ref: CrownSun = CROWN_NOON;
   private readonly feetOf: (WoodsTree | WoodsStone)[] = [];
@@ -176,7 +183,7 @@ export class PaintedWoods {
   }
 
   /** The trees and their shade, once the scene exists. (x, y) is the land's origin in world px. */
-  build(world: Host, x: number, y: number): void {
+  build(world: Host, x: number, y: number, trackDraw?: (sprite: Phaser.GameObjects.Sprite) => void): void {
     this.world = world;
     const { data, sheet } = this.load;
     const tex = world.textures.addCanvas(WOODS_KEY, sheet);
@@ -192,6 +199,7 @@ export class PaintedWoods {
       s.name = 'age' in t ? 'woods-tree' : 'woods-stone';
       world.noCast.add(s);
       this.sprites.push(s);
+      trackDraw?.(s);
       this.feetOf.push(t);
       const px = sheet.getContext('2d')!.getImageData(t.sx, t.sy, t.w, t.h).data;
       const a = new Uint8Array(t.w * t.h);
@@ -225,8 +233,20 @@ export class PaintedWoods {
     if (!world) return;
     for (const i of this.load.data.shade.objects) {
       const o = objects[i];
-      if (o) this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9);
+      if (!o) continue;
+      this.plateShades.set(o.i, this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9));
     }
+  }
+
+  /** A tree of the plate falls or is grown again: the ellipse under its crown, if it has one, goes and comes back with it. */
+  plateShade(i: number, size: number, foot: readonly [number, number]): void {
+    const q = this.plateShades.get(i);
+    if (!q) return;
+    q.gone = size === 0;
+    q.size = size;
+    q.foot = foot;
+    if (size > 0) this.place(q);
+    q.im.setVisible(this.on && size > 0);
   }
 
   /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. `crowned` says of a drawing whether it has one: felled, the tree is a stump and then a young tree, and has no such shade until it stands grown again. */
@@ -253,7 +273,7 @@ export class PaintedWoods {
     this.ref = ref;
     for (const q of this.shades) {
       this.place(q);
-      q.im.setTint(tint).setVisible(visible);
+      q.im.setTint(tint).setVisible(visible && !q.gone);
     }
   }
 
@@ -334,7 +354,9 @@ export class PaintedWoods {
   }
 
   private place(q: CrownShade): void {
-    const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
+    const size = q.size ?? 1;
+    const [x, y] = q.foot && size !== 1 ? treePoint(q.x, q.y, ...q.foot, size) : [q.x, q.y];
+    const b = shadeBoxAt(x, y, q.width * size, this.sun, this.ref);
     q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
   }
 

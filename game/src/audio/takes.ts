@@ -13,6 +13,8 @@ export interface TakeSet {
   pace: number;
   /** The last take is the one to be known by: it comes about every second time, and the others share the rest. */
   lastOften?: true;
+  /** This many takes at the end are the long ones: one comes about one time in ten, never two running, and the others share the rest. */
+  seldom?: number;
   /** how far a take's level wanders, a share: for a kind of one or two takes, so a row of them is no stamp */
   swell?: number;
 }
@@ -28,6 +30,7 @@ export interface TakeOptions {
   share?: number;
   /** When it starts, on the context's clock: now, when left out. */
   at?: number;
+  signal?: AbortSignal;
 }
 
 /** After a file that would not come, the wait to the next try, s. */
@@ -52,6 +55,18 @@ export function nextOften(last: number | undefined, count: number, draw: () => n
   const often = count - 1;
   if (last !== often && draw() < OFTEN) return often;
   return nextTake(last === often ? undefined : last, often, draw);
+}
+
+/** One play in this many is a `seldom` take. */
+const SELDOM = 10;
+
+/** The next take of a set whose last `seldom` ones come rarely: never two of those running, and never one take twice in a row. */
+export function nextSeldom(last: number | undefined, count: number, seldom: number, draw: () => number): number {
+  const usual = count - seldom;
+  const was = last !== undefined && last >= usual;
+  // after a long one none follows, so the others draw a little more often to keep one in SELDOM of all
+  if (!was && draw() < 1 / (SELDOM - 1)) return usual + nextTake(undefined, seldom, draw);
+  return nextTake(was ? undefined : last, usual, draw);
 }
 
 /** A take under way. */
@@ -119,10 +134,11 @@ export class TakePlayer {
   }
 
   /** The same, and hands back the take so that it can follow the player; undefined while the file is still on its way. */
-  start(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime }: TakeOptions = {}, follows = false): Playing | undefined {
+  start(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime, signal }: TakeOptions = {}, follows = false): Playing | undefined {
     this.near();
-    if (!this.buffer) return undefined;
-    const take = this.first?.last ?? (this.set.lastOften ? nextOften : nextTake)(this.last, this.set.takes.length, this.draw);
+    if (!this.buffer || signal?.aborted) return undefined;
+    const count = this.set.takes.length;
+    const take = this.first?.last ?? (this.set.seldom ? nextSeldom(this.last, count, this.set.seldom, this.draw) : (this.set.lastOften ? nextOften : nextTake)(this.last, count, this.draw));
     this.last = take;
     const [from, seconds] = this.set.takes[take]!;
     const source = this.context.createBufferSource();
@@ -147,7 +163,10 @@ export class TakePlayer {
       source.connect(air).connect(level);
     } else source.connect(level);
     level.connect(side).connect(destination);
+    const stop = () => source.stop();
+    signal?.addEventListener('abort', stop, { once: true });
     source.onended = () => {
+      signal?.removeEventListener('abort', stop);
       for (const node of [source, air, level, side]) node?.disconnect();
     };
     // a little past its end, for a decoder that lays the file's start late

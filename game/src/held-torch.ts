@@ -9,6 +9,9 @@
  */
 import type * as Phaser from 'phaser';
 
+import { FIRE_ANSWER_LOOK, fireWindLean } from './fire-answer';
+import { toward } from './rain-core';
+import type { PoolLight } from './painted-pool';
 import { type NormalMaps, workStage } from './normal-maps';
 import { type Band, adoptStorage, bandRenderer, bandStorage, layBand } from './tex-bands';
 import { PIECES, type Picture, cleanCells, composeStage, paint, torchOffset, torchSheetOf, whole } from './torch-compose';
@@ -26,8 +29,60 @@ export const FLAME_SEAT = 4;
 /** each race's flame sheet, by its drawn height in art px (content: props/torch_flame_<h>) */
 const FLAMES: Readonly<Record<string, number>> = { human: 14, elf: 13, skeleton: 18 };
 
+/** The name of a race's flame sheet; the human's for a race with none of its own. */
+export const flameSheetOf = (race: string): string => `torch_flame_${FLAMES[race] ?? FLAMES.human}`;
+
 /** The sheet a key shows, its torch copy or itself. */
 export const untorched = (key: string): string => (key.startsWith(TORCH_PREFIX) ? key.slice(TORCH_PREFIX.length) : key);
+
+/** The held pool and the drawn flame share the same stepped wind answer. */
+export class HeldLightWeather {
+  private x = NaN;
+  private y = NaN;
+  private next = -Infinity;
+  private last = -Infinity;
+  private offset = 0;
+  private loss = 0;
+  lean: number | undefined;
+
+  reset(): void {
+    this.x = this.y = NaN;
+    this.next = this.last = -Infinity;
+    this.offset = this.loss = 0;
+    this.lean = undefined;
+  }
+
+  step(ms: number, light: Pick<PoolLight, 'x' | 'y'>, wind: number, rain: number, moving: boolean, sheltered: boolean, motion: boolean): void {
+    if (ms < this.last) this.reset();
+    const { flameLean, stormLean, rainHissFrom } = FIRE_ANSWER_LOOK;
+    const fullLean = flameLean + stormLean;
+    const gust = fireWindLean(wind) / fullLean;
+    const force = Math.abs(gust) < 0.12 ? 0 : Math.abs(gust);
+    const wet = Math.max(0, Math.min(1, (rain - rainHissFrom) / (1 - rainHissFrom)));
+    if (sheltered || !motion || (!wind && !wet)) {
+      this.reset();
+      if (motion) this.lean = 0;
+      return;
+    }
+    const moved = light.x !== this.x || light.y !== this.y;
+    this.x = light.x;
+    this.y = light.y;
+    this.last = ms;
+    // While moving, spend a weather step on a box the sole has already moved.
+    if (ms < this.next || (moving && !moved)) return;
+    this.next = ms + (Math.max(force, wet) >= 0.75 ? 250 : 500);
+    const aim = force ? Math.round(3 * gust) : 0;
+    this.offset = toward(this.offset, aim, 1);
+    this.loss = toward(this.loss, Math.min(9, Math.round(5 * force + 6 * wet)), 1);
+    this.lean = this.offset * fullLean / 3;
+  }
+
+  apply(light: PoolLight, art: number): void {
+    if (this.offset) light.x += this.offset / art;
+    if (this.loss) light.weatherGain = (50 - this.loss) / 50;
+    if (this.loss) light.weatherReach = Math.ceil(this.loss / 5);
+  }
+}
 
 export type SpriteTable = Record<string, { url: string; w: number; h: number }>;
 
@@ -37,7 +92,7 @@ export function torchFlameAt(key: string, frame: number): { flame: string; x: nu
   if (!s) return undefined;
   const [fx, fy] = PIECES[`${s.race}_${s.view}`]!.flame;
   const [dx, dy] = torchOffset(s.name, frame);
-  return { flame: `${s.kit.replace(/chars\/$/, 'props/')}torch_flame_${FLAMES[s.race]}`, x: fx! + dx, y: fy! + dy + FLAME_SEAT };
+  return { flame: `${s.kit.replace(/chars\/$/, 'props/')}${flameSheetOf(s.race)}`, x: fx! + dx, y: fy! + dy + FLAME_SEAT };
 }
 
 function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | undefined {

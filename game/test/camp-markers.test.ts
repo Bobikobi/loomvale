@@ -1,11 +1,13 @@
 /** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { type Bundle, campTile } from '@game/kernel';
+import { type Bundle, BURNING_BRANCH, campTile, isNight, newState, step } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { campMarkers } from '../src/camp-markers';
 import { World3D } from '../src/play3d/world3d';
-import { WorldScene } from '../src/scenes/world';
+import { type Target, WorldScene } from '../src/scenes/world';
+
+import { type GameSession } from '../src/session-surface';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -23,7 +25,7 @@ beforeAll(() => {
   b = loadBundle();
 });
 
-const session = (camp: string[]) => ({ state: { player: { camp, restored: [] } } });
+const session = (camp: string[]) => ({ state: { player: { camp, restored: [], worn: {} } } });
 
 /** The pictures the pixel scene leaves on the ground after a refresh: the built ones, and the ones that pulse. */
 function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
@@ -31,7 +33,7 @@ function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
   const pulsing: string[] = [];
   const art = new Map(Object.keys(b.camps).map((id) => [id, { id, setAlpha: (a: number) => alpha.set(id, a), setFrame() {} }]));
   const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-    b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
+    b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campFireAir: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
     tweens: {
       killTweensOf() {},
       add: (t: { targets: { id: string }[]; alpha: number }) => {
@@ -41,7 +43,7 @@ function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
         }
       },
     },
-    refreshNodes() {}, refreshFires() {}, refreshGlints() {},
+    refreshNodes() {}, refreshFires() {},
     piles: { refresh() {} }, stones: { refresh() {} }, carcasses: { refresh() {} }, packs: { refresh() {} },
   });
   world.refresh();
@@ -100,34 +102,30 @@ describe('the camp fire in a ring the land paints whole', () => {
   function scene(ringed: boolean) {
     const kit = pic();
     const mark = pic();
-    const markLogs = pic();
     const camp: string[] = [];
     const stepsAside: boolean[] = [];
     app.painted = { placesRestored() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
     const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark, markLogs }]] : []), campCycles: new Map(), embers: new Map(),
+      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark }]] : []), campFireAir: new Map(), campCycles: new Map(), embers: new Map(),
       campLit: new Set(), campGlows: new Map(), campLights: new Map(),
-      tweens: { killTweensOf: (ts: { tween: boolean }[]) => { for (const t of ts) t.tween = false; }, add: (o: { targets: { tween: boolean }[] }) => { for (const t of o.targets) t.tween = true; } },
-      refreshNodes() {}, refreshFires() {}, refreshGlints() {},
+      tweens: { killTweensOf: (t: { tween: boolean }) => { t.tween = false; }, add: (o: { targets: { tween: boolean }[] }) => { for (const t of o.targets) t.tween = true; } },
+      refreshNodes() {}, refreshFires() {},
       piles: { refresh() {} }, stones: { refresh() {} }, carcasses: { refresh() {} }, packs: { refresh() {} },
     });
-    return { world, kit, mark, markLogs, camp, stepsAside };
+    return { world, kit, mark, camp, stepsAside };
   }
   afterEach(() => {
     delete app.painted;
   });
 
-  test('the mark is logs and flame, pulsing, and the kit\'s fire with its own stones is never seen, built or not', () => {
-    const { world, kit, mark, markLogs, camp, stepsAside } = scene(true);
-    kit.alpha = 0; // as buildCamp lays it
+  test('the empty ring is its own mark: no flame and no logs lie in it, and the kit\'s fire with its own stones is never seen, built or not', () => {
+    const { world, kit, mark, camp, stepsAside } = scene(true);
+    kit.alpha = mark.alpha = 0; // as buildCamp lays them
     world.refresh();
-    expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0.3, true, 0, false]);
-    // the mark's logs lie under the ring's stones and its flame over them: two pictures that pulse as one
-    expect([markLogs.alpha, markLogs.tween]).toEqual([0.3, true]);
+    expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0, false, 0, false]);
     camp.push(FIRE);
     world.refresh();
     expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0, false, 0, false]);
-    expect([markLogs.alpha, markLogs.tween]).toEqual([0, false]);
     // the painted ring stays under it
     expect(stepsAside).toEqual([false, false]);
   });
@@ -153,7 +151,7 @@ describe('the "Build:" action', () => {
   /** What each door offers from beside a slot of this bundle. */
   function offers(bundle: Bundle, slot: 'shelf' | 'workshop', camp: string[]): (string | undefined)[] {
     const [x, y] = campTile(bundle, slot)!;
-    const player = { camp, restored: [], bag: {}, quests: {} };
+    const player = { camp, restored: [], bag: {}, quests: {}, worn: {} };
     const s = { pos: [x, y + 1], facing: 'up', tick: 0, state: { player, nodes: {} } };
     return [WorldScene, World3D].map((door) => {
       const world = Object.assign(Object.create(door.prototype) as { targetAt(s: object, x: number, y: number): { label: string } | undefined }, {
@@ -173,4 +171,69 @@ describe('the "Build:" action', () => {
     expect([...campMarkers(camps, [])]).toContain('x/c');
     expect(offers({ ...b, camps }, 'shelf', [])).toEqual(['Build: First', 'Build: First']);
   });
+});
+
+test('a fire offers a branch after a person or quest find, and only with no flame in hand', () => {
+  const fire = { id: 'test/fire', fire: true, sprite: 'core/base-kit:props/campfire_unlit', x: 2, y: 1, w: 1, h: 1, solid: false } as const;
+  const bundle: Bundle = {
+    ...b,
+    map: { ...b.map, width: 5, height: 5, ground: Array.from({ length: 5 }, () => '.....'), slots: [], props: [fire] },
+    camps: {}, npcs: {}, restores: {}, passages: {},
+  };
+  const state = newState(bundle, 0);
+  state.player.at = [2, 2];
+  state.player.fires[fire.id] = { lit: 0, until: 1000 };
+  const session = { state, pos: state.player.at, facing: 'up', tick: 10 } satisfies Partial<GameSession>;
+  const people = new Map<string, string>([['3,2', 'Pell']]);
+  const searches = new Map<string, string>();
+  const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: Partial<GameSession>): Target | undefined }, {
+    b: bundle, stoneTarget() {}, doors: new Map(), npcAt: people, nodeAt: new Map(), fireAt: new Map(),
+    signs: new Map(), notes: new Map(), searches, empty: [], named: [],
+  });
+  expect(world.target(session)?.label).toBe('Talk to Pell');
+  people.clear();
+  searches.set('1,2', 'test/find');
+  expect(world.target(session)?.label).toBe('Search');
+  searches.clear();
+  expect(world.target(session)?.label).toBe('Take a burning branch');
+  state.player.worn.hand = BURNING_BRANCH;
+  state.player.torchLit = BURNING_BRANCH;
+  state.player.branchUntil = 200;
+  expect(world.target(session)?.label).not.toBe('Take a burning branch');
+});
+
+test('a fire that takes wood offers the wood by day and the branch first after dark', () => {
+  const fire = { id: 'test/fire', fire: true, sprite: 'core/base-kit:props/campfire_unlit', x: 2, y: 1, w: 1, h: 1, solid: false } as const;
+  const bundle: Bundle = {
+    ...b,
+    map: { ...b.map, width: 5, height: 5, ground: Array.from({ length: 5 }, () => '.....'), slots: [], props: [fire] },
+    camps: {}, npcs: {}, restores: {}, passages: {},
+    params: { ...b.params, bag_grid: { columns: 2, rows: 4 } },
+  };
+  const day = bundle.params.day_length_ms;
+  const offer = (tick: number, full = false) => {
+    const state = newState(bundle, 0);
+    state.player.at = [2, 2];
+    state.player.bag['core/log'] = 3;
+    state.player.fires[fire.id] = { lit: tick, until: tick + 1000 };
+    if (full) {
+      state.player.race = 'core/human';
+      state.player.bag['core/log'] = 1;
+      state.player.bag['core/axe'] = 2;
+      state.player.worn.hand = 'core/axe';
+      expect(step(bundle, state, { t: 'feed', fire: fire.id, item: BURNING_BRANCH, at: state.player.at }, tick))
+        .toEqual({ ok: false, error: expect.stringMatching(/room|full/) });
+    }
+    const session = { state, pos: state.player.at, facing: 'up', tick } satisfies Partial<GameSession>;
+    const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: Partial<GameSession>): Target | undefined }, {
+      b: bundle, stoneTarget() {}, doors: new Map(), npcAt: new Map(), nodeAt: new Map(), fireAt: new Map([['2,1', fire.id]]),
+      signs: new Map(), notes: new Map(), searches: new Map(), empty: [], named: [],
+    });
+    return world.target(session)?.label;
+  };
+  const ticks = Array.from({ length: 24 }, (_, h) => day + Math.round((h / 24) * day));
+  const noon = ticks.find((t) => !isNight(bundle, t))!, night = ticks.find((t) => isNight(bundle, t))!;
+  expect(offer(noon)).toMatch(/^Feed the /);
+  expect(offer(night)).toBe('Take a burning branch');
+  expect(offer(night, true)).toMatch(/^Feed the /);
 });

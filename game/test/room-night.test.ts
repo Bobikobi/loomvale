@@ -1,4 +1,11 @@
 /** The figure in a room stands and walks by its sheet's own rule, a night in the cellar's bed is dark before the day's summary opens, and lightning never reaches a room that is closed. */
+import { EventEmitter } from 'node:events';
+import { sound } from '../src/audio';
+import { NaturePlayer } from '../src/audio/nature-player';
+import type { NatureFrame, ThunderStrike } from '../src/audio/nature-schedule';
+import { RICH } from '../src/config';
+import { seedOf } from '../src/flicker';
+import type { GameSession } from '../src/session-surface';
 import type { Bundle, SpriteInfo } from '@game/kernel';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
@@ -103,4 +110,131 @@ test("everyone in a room is held under white by its fire at night, and drawn in 
   world.darkness = 0;
   room.holdSkin();
   expect([near.tintTopLeft, keeper.tintTopLeft]).toEqual([0xffffff, 0xffffff]);
+});
+
+describe('the night heard from bed', () => {
+  function sleeper({ rain = 0, thunder = undefined as ThunderStrike | undefined, muted = false, slept = true, light = true } = {}) {
+    vi.stubGlobal('window', new EventTarget());
+    const camera = Object.assign(new EventEmitter(), { fadeOut: vi.fn(), fadeIn: vi.fn() });
+    const timer = { remove: vi.fn() };
+    const time = { delayedCall: vi.fn((_ms: number, _wake: () => void) => timer) };
+    const events = new EventEmitter();
+    const morning = vi.fn();
+    const close = vi.fn();
+    const outside = vi.fn(() => ({ rain, thunder, dawn: undefined, dawnRain: 0 }));
+    vi.spyOn(sound, 'muted', 'get').mockReturnValue(muted);
+    vi.spyOn(sound, 'sleepAudio').mockReturnValue({ morning, close });
+    RICH.light = light;
+    const player = { huntPausedMs: 20, asleepUntil: 0 };
+    app.session = { state: { player }, sky: () => undefined } as unknown as GameSession;
+    app.ui = { sleep: async () => {
+      Object.assign(player, { huntPausedMs: 500020, asleepUntil: 1450000 });
+      return slept;
+    } } as unknown as UI;
+    const room = Object.assign(Object.create(RoomScene.prototype) as object, {
+      cameras: { main: camera }, time, events, ready: true, scene: { isActive: () => true },
+      world: { sleptOutside: outside },
+    }) as unknown as { sleep(place: string): Promise<void>; sleeping: boolean };
+    return { room, camera, time, timer, events, outside, morning, close };
+  }
+
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); RICH.light = true; });
+
+  test.each([
+    [0, undefined, 500],
+    [0.5, undefined, 2600],
+    [0.5, { seed: 1 }, 2600],
+  ] as const)('holds the dark for the weather it heard (%s, %j)', async (rain, thunder, hold) => {
+    const s = sleeper({ rain, thunder: thunder as ThunderStrike | undefined });
+    await s.room.sleep('bed');
+    expect(s.camera.fadeOut).toHaveBeenCalledWith(500, 27, 26, 46);
+    expect(s.outside).not.toHaveBeenCalled();
+    s.camera.emit('camerafadeoutcomplete');
+    expect(s.outside).toHaveBeenCalledOnce();
+    expect(s.outside).toHaveBeenCalledWith(app.session, 950000, 1450000, undefined);
+    expect(sound.sleepAudio).toHaveBeenCalledWith(s.outside.mock.results[0]!.value);
+    expect(s.time.delayedCall).toHaveBeenCalledWith(hold, expect.any(Function));
+    s.time.delayedCall.mock.calls[0]![1]();
+    expect(s.morning).toHaveBeenCalledOnce();
+    expect(s.camera.fadeIn).toHaveBeenCalledWith(900, 27, 26, 46);
+    s.camera.emit('camerafadeincomplete');
+    expect(s.close).toHaveBeenCalledOnce();
+    expect(s.room.sleeping).toBe(false);
+  });
+
+  test.each(['keydown', 'pointerdown'])('%s skips the long hold exactly once', async (event) => {
+    const s = sleeper({ rain: 0.5 });
+    await s.room.sleep('bed');
+    s.camera.emit('camerafadeoutcomplete');
+    window.dispatchEvent(new Event(event));
+    s.time.delayedCall.mock.calls[0]![1]();
+    expect(s.timer.remove).toHaveBeenCalled();
+    expect(s.morning).toHaveBeenCalledOnce();
+    s.camera.emit('camerafadeincomplete');
+  });
+
+  test('closing the scene during the hold ends the audio and cancels the return', async () => {
+    const s = sleeper({ rain: 0.5 });
+    await s.room.sleep('bed');
+    s.camera.emit('camerafadeoutcomplete');
+    s.events.emit('shutdown');
+    expect(s.close).toHaveBeenCalledOnce();
+    expect(s.timer.remove).toHaveBeenCalled();
+    expect(s.camera.fadeIn).not.toHaveBeenCalled();
+  });
+
+  test.each([{ muted: true }, { slept: false }, { light: false }])('keeps the existing sleep path for %j', async (options) => {
+    const s = sleeper(options);
+    await s.room.sleep('bed');
+    s.camera.emit('camerafadeoutcomplete');
+    expect(s.outside).not.toHaveBeenCalled();
+    expect(sound.sleepAudio).not.toHaveBeenCalled();
+    if (options.muted) expect(s.time.delayedCall).toHaveBeenCalledWith(500, expect.any(Function));
+    else expect(s.camera.fadeOut).not.toHaveBeenCalled();
+  });
+});
+
+test.each([
+  [950000, false, false],
+  [2150000, true, true],
+  [3350000, true, false],
+] as const)('replays the saved valley sky at tick %s', async (from, wet, storm) => {
+  const { readFileSync } = await import('node:fs');
+  const { worldSky } = await import('@game/kernel');
+  const { DayAir, sleptWeather } = await import('../src/day-air');
+  const map = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')).map;
+  const length = 1200000;
+  const b = { map: { ...map, id: 'core/world' }, params: { day_length_ms: length } } as Bundle;
+  const pos = [13, 6] as const;
+  const state = { sky: 0 };
+  const until = from + 500000;
+  function replay() {
+    const air = new DayAir(b);
+    const read = vi.fn((tick: number) => air.read({ tick, pos, state, sky: () => worldSky(b, state, ...pos, Math.floor(tick / length)).word }));
+    const night = sleptWeather(air, from, until, seedOf(b.map.id), read);
+    expect(read).toHaveBeenCalledTimes(23);
+    expect(read.mock.calls.every(([tick]) => tick > from && tick < until)).toBe(true);
+    return night;
+  }
+  const night = replay();
+  expect(night.rain > 0).toBe(wet);
+  expect(Boolean(night.thunder)).toBe(storm);
+  expect(replay()).toEqual(night);
+});
+
+test('the first recorded morning bird follows the sunrise and rain schedule', () => {
+  const voice = vi.fn(() => ({}));
+  const player = Object.assign(Object.create(NaturePlayer.prototype), { recordings: { voice } }) as NaturePlayer;
+  const far = { distance: Infinity, pan: 0 };
+  const dawn: NatureFrame = {
+    seed: 7, tick: 250000, minute: 300, sunrise: 300, cover: 0,
+    meadow: far, water: far, grove: far, at: [0, 0], hunter: Infinity,
+    trees: [{ x: 2, y: 0, area: 'wood' }],
+  };
+  expect(player.morningBird(dawn, 0)).toBeDefined();
+  expect(voice).toHaveBeenCalledTimes(1);
+  expect(player.morningBird({ ...dawn, minute: dawn.sunrise - 90 }, 0)).toBeDefined();
+  expect(player.morningBird({ ...dawn, minute: 1230 }, 0)).toBeUndefined();
+  expect(player.morningBird(dawn, 1)).toBeUndefined();
+  expect(voice).toHaveBeenCalledTimes(2);
 });

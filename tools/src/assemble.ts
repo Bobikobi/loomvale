@@ -163,6 +163,8 @@ export function flattenParams(p: ParamsBody): Params {
     drift_budget_permille: p.drift_budget_permille.value,
     find_chance_max_bp: p.find_chance_max_bp?.value ?? 1000,
     first_find_acts: p.first_find_acts?.value ?? 150,
+    tool_speed_permille: [...(p.tool_speed_permille ?? [0, 300, 500])],
+    helper_speed_permille: [...(p.helper_speed_permille ?? [150, 300, 500])],
     hp_cap: p.hp_cap.value,
     day_length_ms: p.day_length_ms.value,
     walk_step_ms: p.walk_step_ms.value,
@@ -231,6 +233,7 @@ export function flattenParams(p: ParamsBody): Params {
       throw_range: entry.throw_range.value,
       roll: entry.roll.value,
     }])),
+    ...(p.torch ? { torch: { burn_ms: p.torch.burn_ms.value, flies_as: p.torch.flies_as } } : {}),
     stones: {
       area_tiles: p.stones.area_tiles.value,
       area_cap: p.stones.area_cap.value,
@@ -526,6 +529,11 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
       }
+      // a hidden frame still has its point, where a light in the hand stays
+      const beyond = s.clip.hand_hidden?.find((frame) => frame >= (s.clip!.hand?.length ?? 0));
+      if (beyond !== undefined) {
+        issues.push({ file, where: `${where}.hand_hidden`, message: `frame ${beyond} has no hand point: a hidden frame is one of the hand's`, level: 'error' });
+      }
       if (s.clip.hand_tool) {
         if (s.clip.hand_tool.length !== s.frames || s.clip.hand?.length !== s.frames) {
           issues.push({ file, where: `${where}.hand_tool`, message: 'a tool track needs one hand point and one angle and layer per frame', level: 'error' });
@@ -782,6 +790,16 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   }
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
+    if (res.growth_days !== undefined && (res.tool !== 'axe' || !res.sprite_empty || res.growth?.length !== 2)) {
+      err(id, 'node.growth_days', 'a growing tree needs an axe, a stump and two young drawings');
+    }
+    if (res.young_adult) {
+      if (res.growth_days === undefined) err(id, 'node.young_adult', 'young adults need a growth period');
+      const { yields, from_permille } = res.young_adult;
+      if (yields.length > 1000 - from_permille || yields.some((qty, i) => qty >= res.yield || (i > 0 && qty <= yields[i - 1]!))) {
+        err(id, 'node.young_adult.yields', 'each age must have its own increasing yield below the full-grown yield');
+      }
+    }
     if (res.find) item(id, 'node.find.item', res.find.item);
     sprite(id, 'node.sprite', res.sprite);
     res.sprite_more?.forEach((d, i) => {
@@ -1029,7 +1047,17 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     ...Object.values(b.expeditions).flatMap((x) => x.reward.opens ?? []),
   ]);
   for (const [id, r] of Object.entries(b.restores)) {
-    if (r.inputs.length === 0 && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.inputs.length === 0 && !r.work && !opened.has(id)) err(id, 'restore.inputs', 'no inputs and no quest opens it: it could never open');
+    if (r.work) {
+      if (r.inputs.length > 0) err(id, 'restore.work', 'a place opened by work asks for nothing: take out its inputs, or the work');
+      const slot = b.map.slots.find((s) => s.id === r.place.slot);
+      const seen = new Set<string>();
+      r.work.stages.forEach((st, i) => {
+        if (seen.has(st.id)) err(id, `restore.work.stages.${i}.id`, `"${st.id}" is named twice`);
+        seen.add(st.id);
+        if (slot && (st.x + st.w > slot.w || st.y + st.h > slot.h)) err(id, `restore.work.stages.${i}`, `"${st.id}" lies outside the slot "${slot.id}" (${slot.w} by ${slot.h} tiles)`);
+      });
+    }
     r.inputs.forEach((s, i) => item(id, `restore.inputs.${i}.item`, s.item));
     sprite(id, 'restore.before', r.before);
     sprite(id, 'restore.after', r.after);

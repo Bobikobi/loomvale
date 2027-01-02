@@ -43,6 +43,7 @@ const RECIPES_ADDED_SINCE = new Set([
   'core/tan-hare-fur',
   'core/tan-hare-leather',
   'core/tan-roe-leather',
+  'core/torch',
   'ceosisrael/wayfarers-scarf',
 ]);
 /** Whose recipes the hashes were recorded with: a later creator's recipe is left out, like the ids above. */

@@ -10,21 +10,28 @@
  * written "ref" are screen px at the reference view (3 screen px an art px, `REF_ZOOM` screen px a world px, 86 px a metre) and grow with the camera's zoom, so rain reads the same
  * size against the world at any zoom. Its numbers are in `RAIN_LOOK`: the one place a look is moved.
  */
-import { LANDINGS, RAIN_SLANT, type Landing } from './rain';
-import { WIND_NONE } from './wind';
+import { LANDINGS, type Landing } from './rain';
+import { windSample, type WindAt } from './wind-field';
 
-/** the lean at the valley's own wind: screen px it moves sideways for each one it falls (the classic's slant) */
-export const BASE_LEAN = 1 / RAIN_SLANT;
-/** the most the lean moves in a ms: it follows the wind's gust (wind.ts gustStrengthAt) frame by frame, and this only holds a jump (a hop to another place) to a swing of about a tenth of a second, never all streaks at one frame */
-export const LEAN_RATE = 0.003;
 /** how fast the strength follows the day's (per ms): a rain comes in and goes out over about four seconds */
 export const EASE_MS = 4000;
 /** screen px a world px at the reference view (3 screen px an art px, 4 art px a world px) */
 export const REF_ZOOM = 12;
-/** the gust strength of the valley's own wind on average (0.3 + 0.62 x one half): the lean at it is the classic's slant */
-export const GUST_REF = 0.61;
-/** the most a gust leans the rain past the classic's slant */
-export const GUST_MAX = 1.4;
+/**
+ * The lean, by the wind a blade of grass feels where the drop lands (wind-field.ts: about 0.1 between a calm day's gusts, 0.45 as a storm comes in, 0.75 in its middle and 1.05 in its gusts, as
+ * read off a film of the valley). A drop goes with the wind it falls through: 6 degrees off the vertical in still air, 28 as the storm comes in, 47 in its middle and 58 in a gust, never past 61
+ * (the owner, 29.12: the rain's slant and pace must be the grass's wind; it stood at 24 degrees over grass laid flat).
+ */
+export const LEAN = { slack: 0.95, taut: 0.6, most: 1.8 } as const;
+/**
+ * How much faster a drop comes down where the wind blows hard, by the strength a blade feels there: 1.1 times its own speed between a calm day's gusts, 1.45 as a storm comes in, 1.75 in its middle,
+ * twice in a gust, never past `most` (the owner, 29.12: the fall did not quicken with the wind). The slant's longer way comes on top, so along its line a gust's drop goes nearly four times as fast.
+ */
+export const PACE = { gain: 1, most: 2.2 } as const;
+/** how much thicker the rain falls where a gust passes, and thinner between two: a share of the count */
+export const GUST_DENSITY = 0.55;
+/** how fast the mean lean and the mean pace follow the drops born, a share a drop */
+const LEAN_FOLLOW = 0.02;
 /** the screen the count is told for, in screen px */
 export const SCREEN_AREA = 1920 * 1080;
 
@@ -94,8 +101,8 @@ export const TAIL_MS = RAIN_LOOK.streakMs;
  * The drops the pool holds, the drops a view asks for at most (a little under it: a pool with no free slot loses births, and the rain would thin in pulses), and the marks alive at most.
  * A full screen's downpour asks for just under ALIVE_MAX, the landings spread past its sides with it.
  */
-export const DROPS_MAX = 1800;
-export const ALIVE_MAX = 1700;
+export const DROPS_MAX = 2300;
+export const ALIVE_MAX = 2150;
 export const MARKS_MAX = 450;
 export const SCREEN_DROPS = RAIN_LOOK.screenDrops;
 /** the landings a second inside a full screen at full strength */
@@ -150,6 +157,8 @@ export interface Drop {
   /** the wind's lean when it was born, and its own share of it (a drop keeps the lean it was born with) */
   lean: number;
   leanK: number;
+  /** ms its streak takes to run in once the head is down: its length at its own speed */
+  tail: number;
   /** the draw at birth that says whether it leaves a mark where it lands, once the ground is known: a mark if it is under the kind's chance (0 to 1) */
   roll: number;
   /** whether its mark has been decided */
@@ -179,18 +188,22 @@ export interface RainFrame {
   zoom: number;
   /** the strength asked for, 0 (none, or in a room) to 1 (the card's full look; a card may ask for more, up to 1.5): the preset's share is in it */
   target: number;
-  /** the wind field's x at this hour (wind.ts) */
-  windX: number;
-  /** the gust's strength now (wind.ts gustStrengthAt, the value the grass bends by); the valley's mean when left out */
-  gust?: number;
+  wind?: WindAt;
+  /** Mean and span of local strengths, for redistributing births at the same total rate. */
+  windMean?: number;
+  windSpan?: number;
   /** the drops over the count the strength alone asks for (rain-scale.ts `drops`, by the rain and the hour; 1 when left out): not part of the strength, so the rain's sound and the air's wetness do not follow it */
   more?: number;
 }
 
-/** The lean a wind's x gives: the valley's own wind at the classic's slant, none in no wind, the other way against it, and never more than a lean of 1 to 3. Smooth in `windX`. */
-export function leanOf(windX: number, gust: number = GUST_REF): number {
-  return BASE_LEAN * Math.max(-1, Math.min(1, windX / WIND_NONE[0])) * Math.max(0, Math.min(GUST_MAX, gust / GUST_REF));
+/** Screen pixels travelled sideways per pixel of fall. */
+export function leanOf(windX: number): number {
+  const k = Math.abs(windX);
+  return Math.sign(windX) * Math.min(LEAN.most, k * (LEAN.slack + LEAN.taut * Math.min(1, k)));
 }
+
+/** How many times its own speed a drop falls in a wind of `strength`. */
+export const paceOf = (strength: number): number => Math.min(PACE.most, 1 + PACE.gain * Math.max(0, strength));
 
 /** `now` moved toward `goal` by at most `step`: passes every value between, so a turn of the wind is a swing of the lean through the vertical and not a flip. */
 export function toward(now: number, goal: number, step: number): number {
@@ -210,7 +223,7 @@ export interface DropNow {
   /** the streak's length in screen px at this zoom */
   length: number;
   width: number;
-  /** 0 to 1, the share of the streak still above the ground: 1 while falling, shrinking to 0 over TAIL_MS once the head is down */
+  /** 0 to 1, the share of the streak still above the ground: 1 while falling, shrinking to 0 over its `tail` once the head is down */
   cut: number;
 }
 
@@ -225,7 +238,7 @@ export const ownLean = (d: Pick<Drop, 'lean' | 'leanK'>): number => d.lean * d.l
  */
 export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): boolean {
   const age = now - d.born;
-  if (age < 0 || age >= d.life + TAIL_MS) return false;
+  if (age < 0 || age >= d.life + d.tail) return false;
   const k = zoom / REF_ZOOM;
   const own = ownLean(d);
   const u = Math.min(1, age / d.life);
@@ -236,7 +249,7 @@ export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): bool
   out.alpha = d.alpha * Math.min(1, u / FADE_IN);
   out.length = d.length * k;
   out.width = d.width;
-  out.cut = age < d.life ? 1 : 1 - (age - d.life) / TAIL_MS;
+  out.cut = age < d.life ? 1 : 1 - (age - d.life) / d.tail;
   return true;
 }
 
@@ -248,11 +261,10 @@ export type KindAt = (x: number, y: number) => Landing | undefined;
  * and that nothing stands over (a roof, a wall face, a crown: `covered`), the strength and the lean easing toward the day's.
  */
 export class RainField {
-  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
+  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, tail: TAIL_MS, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
   readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1, tight: false }));
   /** the strength and the lean now */
   level = 0;
-  lean = BASE_LEAN;
   private last = -1;
   /** when the next drop is born, ms on the scene's clock; negative while none is due */
   private nextBirth = -1;
@@ -262,7 +274,7 @@ export class RainField {
   /** the marks made since it began (the proof rigs count by it), and the drops born */
   marksMade = 0;
   dropsBorn = 0;
-  private leanSet = false;
+  private readonly windSample = windSample();
   private seen: RainFrame['view'] = { x: 0, y: 0, width: 0, height: 0 };
 
   constructor(
@@ -293,18 +305,12 @@ export class RainField {
     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(100, f.now - this.last));
     this.last = f.now;
     this.seen = f.view;
-    const goal = leanOf(f.windX, f.gust);
-    // the first frame takes the wind as it is: only a turn eases
-    if (!this.leanSet) {
-      this.lean = goal;
-      this.leanSet = true;
-    } else this.lean = toward(this.lean, goal, LEAN_RATE * dt);
     this.level = toward(this.level, Math.max(0, Math.min(1.5, f.target)), dt / EASE_MS);
     for (const d of this.drops) {
       if (!d.live) continue;
       const age = f.now - d.born;
       if (!d.landed && age >= d.life) this.land(d);
-      if (age >= d.life + TAIL_MS) d.live = false;
+      if (age >= d.life + d.tail) d.live = false;
     }
     for (const m of this.marks) if (m.live && f.now - m.born >= m.life) m.live = false;
     // a camera with no view yet (the first frame of a scene) holds nothing
@@ -312,14 +318,17 @@ export class RainField {
     // the landings are spread past the sides and the foot (see `born`), so more are born than the view holds: the count is told for the landings inside it
     this.padSide = f.view.height * PAD;
     this.padFoot = Math.max(this.padSide, (RAIN_LOOK.fallMax * RAIN_LOOK.pxPerMetre) / REF_ZOOM);
-    const pad = this.padSide;
-    const inside = (f.view.width / (f.view.width + 2 * pad)) * (f.view.height / (f.view.height + this.padFoot));
+    // drops that come in on the wind cross the view and land past its far side: that side's margin is as wide as the longest of them travels
+    this.padWind = (this.leanMean * RAIN_LOOK.fallMax * RAIN_LOOK.pxPerMetre) / REF_ZOOM;
+    const inside = (f.view.width / (f.view.width + 2 * this.padSide + Math.abs(this.padWind))) * (f.view.height / (f.view.height + this.padFoot));
     const alive = dropsFor((f.view.width * f.view.height * f.zoom * f.zoom) / inside, this.level * (f.more ?? 1));
     if (alive <= 0) {
       this.nextBirth = -1;
+      this.stay = 1;
       return;
     }
-    const rate = alive / (MEAN_LIFE + TAIL_MS);
+    // drops that fall faster are gone sooner: more are born, so the air holds the count the strength asks for and a gust does not thin the rain
+    const rate = alive / (MEAN_LIFE * this.stay + TAIL_MS * Math.sqrt(this.stay));
     // a drop is born at the moment its turn comes, not at the frame's: births do not come in step with the frames
     // a long frame is a debt of births, paid at the guard's cap: the debt is held to 200 ms, not thrown away (a frame of 200 ms or more still births)
     if (this.nextBirth < 0) this.nextBirth = f.now + this.gap(rate);
@@ -336,6 +345,12 @@ export class RainField {
 
   /** the margins the landings are spread over past the view's sides and foot, set once a step (a birth reads them, nothing is made for it) */
   private padSide = 0;
+  /** the margin more on the side the wind blows to, world px; its sign is the side */
+  private padWind = 0;
+  /** the mean lean of the drops born lately */
+  private leanMean = 0;
+  /** how long the drops born of late stay in the air, a share of still air's */
+  private stay = 1;
   private padFoot = 0;
 
   private born(f: RainFrame, at: number): boolean {
@@ -367,13 +382,35 @@ export class RainField {
     slot.life = (run / speed) * 1000;
     slot.length = (speed * L.streakMs) / 1000;
     slot.width = L.widthMin + (L.widthMax - L.widthMin) * share;
-    slot.x = view.x - pad + rng() * (view.width + 2 * pad);
-    slot.y = this.rest(slot.x, view.y + rng() * (view.height + padFoot));
+    let x: number, y: number;
+    let wind: ReturnType<WindAt> | undefined;
+    for (let tries = 0; ; tries++) {
+      x = view.x - pad + Math.min(0, this.padWind) + rng() * (view.width + 2 * pad + Math.abs(this.padWind));
+      y = view.y + rng() * (view.height + padFoot);
+      wind = f.wind?.(x, y, this.windSample);
+      if (!wind || !f.windSpan || tries === 5) break;
+      const difference = (wind.strength - (f.windMean ?? 0)) / f.windSpan;
+      const density = 1 + GUST_DENSITY * Math.max(-1, Math.min(1, difference));
+      if (rng() * (1 + GUST_DENSITY) <= density) break;
+    }
+    slot.x = x;
+    slot.y = this.rest(x, y);
     // the depth cue that stays: higher up the view is farther and fainter
     const row = Math.max(0, Math.min(1, (slot.y - view.y) / view.height));
     slot.alpha = (L.alphaMin + (L.alphaMax - L.alphaMin) * share) * (L.farAlpha + (1 - L.farAlpha) * row);
     slot.leanK = 1 + (rng() * 2 - 1) * L.leanSpread;
-    slot.lean = this.lean;
+    slot.lean = leanOf(wind?.x ?? 0);
+    this.leanMean += (slot.lean - this.leanMean) * LEAN_FOLLOW;
+    // the wind adds its own speed to the fall's: the drop comes down in the same time along a longer line, faster, and its streak is longer by as much
+    const along = Math.hypot(ownLean(slot), 1);
+    // and a hard wind drives it down faster: it is there sooner, and its streak grows by less than its speed, so a gust's rain is quick lines and not long bars
+    const pace = paceOf(wind?.strength ?? 0);
+    this.stay += (1 / pace - this.stay) * LEAN_FOLLOW;
+    slot.life /= pace;
+    slot.speed *= along * pace;
+    slot.run *= along;
+    slot.length *= along * Math.sqrt(pace);
+    slot.tail = TAIL_MS / Math.sqrt(pace);
     slot.roll = rng();
     this.dropsBorn++;
     return true;

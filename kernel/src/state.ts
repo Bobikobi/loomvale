@@ -10,7 +10,11 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.69.0';
+/** The fires that went out leave burnt places (decisions/2026-12-31-a-fire-leaves-a-burnt-place.md). */
+export const BURNT_PLACES_KERNEL = '0.75.0';
+export const TOWN_TORCH_KERNEL = '0.76.0';
+export const KERNEL_VERSION = '0.78.0';
+export const BURNING_BRANCH = 'core/burning-branch';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -39,6 +43,12 @@ export const DEN_HUNT_KERNEL = '0.64.0';
 
 /** The first kernel whose world has no basket: an older log picks one up off the west bank or buys one, and neither step plays today (a replay break). */
 export const NO_BASKET_KERNEL = '0.67.0';
+
+/** The first kernel where a place can be opened by the player's own work (`restore.work`): an older log walks through the broken arch that opened by itself, and that step does not play today (a replay break). */
+export const WORKED_WAY_KERNEL = '0.70.0';
+
+/** The first kernel where a tool of grade 2 or 3 works faster than 150 permille a grade: a dig or a gather with one ends earlier than an older log says, and its spot is back earlier (a replay break). */
+export const TOOL_SPEED_KERNEL = '0.72.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -98,8 +108,12 @@ export function slotsFor(slot: string): readonly WearSlot[] {
 }
 
 export interface NodeState {
-  /** tick from which the node can be used again */
+  /** Tick at which the node has fully grown back. */
   readyAt: number;
+  /** When this tree started its current regrowth. An old cooldown has only readyAt. */
+  regrowFrom?: number;
+  /** Stock at the first cut, kept until that cut is finished even if the tree crosses an age boundary. */
+  harvestYield?: number;
   /** draws taken from this entity so far (rule R4) */
   draws: number;
   /** units already taken from this node's stock in the working under way; left out when none (a node is worked a unit at a time, DECISIONS.md, 2026-11-20) */
@@ -223,9 +237,54 @@ export const OWN_FIRE = 'own';
  * `lit`, `until` and `kept`, and also keeps its tile and the game milliseconds one log of it lasts, fixed when it was
  * kindled from the danger of the ground it stands on, so `until` and `nextLogAt` stay single numbers.
  */
+/** A log's centre in sixteenths of a tile from its middle, and its clockwise turn in steps of 22.5 degrees. */
+export interface LogLie {
+  x: number;
+  y: number;
+  turn: number;
+}
+
 export interface OwnFire extends FireState {
   at: [number, number];
   log: number;
+  lie?: LogLie[];
+}
+
+export interface BurntPlace {
+  at: [number, number];
+  since: number;
+  lie?: LogLie[];
+}
+
+/** Logs laid by hand on a tile, the last one laid at the end (DECISIONS.md, 2026-12-30). It is no fire: it keeps nothing safe and nothing burns. */
+export interface LogPile {
+  at: [number, number];
+  logs: string[];
+  /** In laying order, with the centred cross implicit in older saves. */
+  lie?: LogLie[];
+  /** how many of them were found on a walk that has not come home (G33) */
+  finds?: number;
+}
+
+/** What the id of a lying torch's fire starts with. No prop id has this shape: an id has a slash before any other mark. */
+const TORCH_FIRE = 'torch@';
+
+/** The id of a thrown torch uses its rest tile relative to the ground origin, so a whole-map move keeps the id during replay. */
+export function torchFireId(at: readonly [number, number], lit: number): string {
+  return `${TORCH_FIRE}${at[0]},${at[1]}@${lit}`;
+}
+
+/** Whether a fire's id names a lying torch. */
+export function isTorchFire(id: string): boolean {
+  return id.startsWith(TORCH_FIRE);
+}
+
+/** A torch that burns where it fell (DECISIONS.md, 2026-11-12): a fire with a tile of its own. Nobody feeds it, and at `until` nothing is left of it. */
+export interface LyingTorch extends FireState {
+  /** the fire's id (`torchFireId`), kept as it was made when a new map moves the tile */
+  id: string;
+  item: string;
+  at: [number, number];
 }
 
 export interface ExpeditionState {
@@ -286,6 +345,8 @@ export interface Player {
   /** places found and brought home, sorted (G63): the exploration board counts these. Absent until the first */
   explored?: string[];
   restored: string[];
+  /** what is gone of a place opened by work and still shut, by restore id: how many things went from the first end of its list and how many from the last (kernel 0.70). Absent until the first */
+  quarried?: Record<string, [number, number]>;
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;
@@ -348,6 +409,16 @@ export interface Player {
   huntStock?: { bag: HuntStock; ground: Record<string, HuntStock> };
   /** the fire the player kindled outside the town, if any; one stands at a time (null in saves from before kernel 0.12) */
   own: OwnFire | null;
+  /** Up to four burnt sites, oldest first. Absent in old saves and before the first fire goes out. */
+  burnt?: BurntPlace[];
+  /** the logs laid for a fire and not lit yet (kernel 0.73); one pile at a time, absent with none */
+  pile?: LogPile;
+  /** the torch burning in the hand, by item id (kernel 0.74): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
+  torchLit?: string;
+  /** The deadline of a burning branch, which is held directly in the hand. */
+  branchUntil?: number;
+  /** the thrown torches still burning, oldest first (kernel 0.74); absent with none */
+  torches?: LyingTorch[];
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
   expeditions: Record<string, ExpeditionState>;
   /** falls so far: the draw counter of the tile they wake on (rule R4) */
@@ -1061,6 +1132,7 @@ export function fitWorn(bundle: Bundle, state: PublicState, only?: string): { it
       const id = layer[slot];
       if (id === undefined || (only !== undefined && id !== only)) continue;
       const w = bundle.items[id]?.wear;
+      if (w && !look && slot === 'hand' && id === BURNING_BRANCH && p.torchLit === id && p.branchUntil !== undefined) continue;
       count[id] = (count[id] ?? 0) + 1;
       if (!w || (w.look === true) !== look || !slotsFor(w.slot).includes(slot) || count[id] > (p.bag[id] ?? 0)) {
         delete layer[slot];
@@ -1117,8 +1189,9 @@ export function isNight(bundle: Bundle, tick: number): boolean {
   return hour >= 20 || hour < 5;
 }
 
-/** The tended fire an id names: a map fire by its prop id, or the player's own by `OWN_FIRE`. Saves from before the fields existed read as none. */
+/** The fire an id names: a map fire by its prop id, the player's own by `OWN_FIRE`, a lying torch by its `torchFireId`. Saves from before the fields existed read as none. */
 export function fireOf(state: PublicState, id: string): FireState | undefined {
+  if (isTorchFire(id)) return state.player.torches?.find((torch) => torch.id === id);
   return id === OWN_FIRE ? (state.player.own ?? undefined) : state.player.fires?.[id];
 }
 

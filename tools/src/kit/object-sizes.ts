@@ -77,6 +77,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/pebbles': { m: 0.14, art: 8, source: 'stones of a fist, scattered' },
   // wood on the ground
   'props/stump': { m: 0.5, art: 19, source: 'an oak cut at the knee' },
+  'props/oak_stump': { m: 0.8, art: 26, source: "the grown oak's own foot, cut over its roots: the roots' depth on the ground counts (1 sheet px = 1 art px)" },
   'props/log_fallen': { m: 0.5, art: 28, source: "a felled trunk's thickness" },
   'props/log_mossy': { m: 0.5, art: 28, source: 'an old hollow trunk, its thickness' },
   'props/fallen_branches': { m: 0.4, art: 17, source: 'a knee-high heap of sticks' },
@@ -84,6 +85,9 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // a fire ring lies flat: measured by its width, which is the painting's own ring (51 art px, 1.8 m), so the built fire covers the painted one (the manager, 19.12 23:05)
   'props/campfire_lit': { m: 0.9, art: 25, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
   'props/campfire_unlit': { m: 0.7, art: 19, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
+  'props/burnt_heap': { m: 0.2, art: 15, flat: { m: 1.3, art: 36 }, source: 'the ash of one fire, as wide as the black logs it lay under' },
+  'props/burnt_thin': { m: 0.05, art: 9, flat: { m: 1.1, art: 30 }, source: 'the same ash after the wind' },
+  'props/burnt_patch': { m: 0.01, art: 8, flat: { m: 1.2, art: 34 }, source: 'the scorched earth under it' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
   'props/hazard_pit': { m: 0.8, art: 23, flat: { m: 1.4, art: 45 }, source: 'a pit a person falls into, its mouth 1.4 m across' },
   // plants
@@ -138,6 +142,19 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/flame_licking_a': 31.96,
   'props/flame_licking_b': 29.92,
   'props/flame_licking_c': 23.8,
+  // the oak's further kinds of root and their stumps, at the first one's 1 art px a sheet px: crown and trunk are the same drawing, so a longer root adds rows and makes no smaller tree
+  'props/tree_oak_b': 111,
+  'props/tree_oak_c': 110,
+  'props/tree_oak_d': 111,
+  'props/tree_oak_e': 111,
+  'props/tree_oak_f': 109,
+  'props/tree_oak_g': 107,
+  'props/oak_stump_b': 33,
+  'props/oak_stump_c': 32,
+  'props/oak_stump_d': 33,
+  'props/oak_stump_e': 33,
+  'props/oak_stump_f': 31,
+  'props/oak_stump_g': 29,
   // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
   'chars/elder': townPerson(46),
   'chars/elder_blink': townPerson(46),

@@ -5,16 +5,16 @@
 //
 // The take, per person (elder, then trader): 1. the player far off (8 tiles): the person idles on their sheet; 2. the player stands 3 tiles west, then east, then north of them
 // (each held 2.5 s): the turn to the player on that side; 3. spoken to: the player's word is given to the scene the way the "Talk" action gives it (`spokenAt`), and the person's action plays
-// once from the front (6 s kept); 4. the player walks off to 8 tiles and the person looks on until 5.5 tiles, then returns to the front. Writes OUT/frames/NNNN.jpg, OUT/clip.mp4 (ffmpeg),
+// once from the front (6 s kept); 4. the player walks off to 8 tiles and the person looks on until 5.5 tiles, then returns to the front. Writes OUT/frames/NNNNN.jpg (gone once the clip holds them all; KEEP_FRAMES=1 leaves them), OUT/clip.mp4 (ffmpeg),
 // OUT/take.json (a row a frame: the time, each person's sheet, frame, view, flip, the player's distance) and OUT/meta.json, the render meta `pnpm clip:gate OUT/clip.mp4 --meta OUT/meta.json` reads.
 // Needs: the browser slot (one browser at a time, E2E_GPU=1), ffmpeg. Closes its own browser, by the pid it started (OUT/pid).
-import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { SQUASH } from '../src/ring';
 import { moveExpression } from './teleport';
+import { filmOf } from '../../tools/src/film-pictures';
 
 const env = process.env;
 const dist = env.DIST!;
@@ -36,6 +36,9 @@ const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
 const browser = await Browser.launch();
 writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: number } }).proc.pid));
 
+/** the page the take is recorded on, written into the meta: the see-through as a player has it (clip:gate, `player-defaults`) */
+const PAGE_QUERY = '?debug&seed=7&frame=off&painted=valley-v1&base=1&seethrough=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0';
+
 const FPS = Number(env.FPS ?? 30);
 const dt = 1000 / FPS;
 /** [who, id of the npc in the map] */
@@ -45,7 +48,7 @@ let PEOPLE: (readonly [string, string])[];
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0`);
+  await page.goto(`${url}${PAGE_QUERY}`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -77,7 +80,7 @@ try {
   const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await aim(); };
   lockId = PEOPLE[0]![1];
   await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
-  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+  const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
   await frames(30);
   // from here the frame clock is ours: rAF callbacks queue and run once per step, with a virtual time that grows by exactly dt
@@ -128,7 +131,8 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', sky: 'clear', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', sky: 'clear', query: PAGE_QUERY, fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
+  const why = filmOf({ dir: join(out, 'frames'), fps: FPS, out: join(out, 'clip.mp4'), crf: 14, keep: env.KEEP_FRAMES === '1' });
+  if (why !== undefined) console.log(`no film was put together (${why}); its pictures are kept`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

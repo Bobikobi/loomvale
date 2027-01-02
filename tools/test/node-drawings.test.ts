@@ -19,7 +19,9 @@ const base = loadBundle();
 const OAK = 'core/oak-trees';
 const FIRST = 'core/base-kit:props/tree_oak';
 const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/ruin_pillar', 'core/base-kit:props/statue_head'];
-const withMore = (more: string[]): Bundle => ({ ...base, resources: { ...base.resources, [OAK]: { ...base.resources[OAK]!, sprite_more: more } } });
+const withMore = (more: string[]): Bundle => ({ ...base, resources: { ...base.resources, [OAK]: { ...base.resources[OAK]!, sprite_more: more, sprite_empty_more: undefined } } });
+/** The valley with one drawing for every oak, as it was before their roots (25.12). */
+const alone: Bundle = { ...base, resources: { ...base.resources, [OAK]: { ...base.resources[OAK]!, sprite_more: undefined, sprite_empty_more: undefined } } };
 
 const root = mkdtempSync(join(tmpdir(), 'loomvale-drawings-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -34,10 +36,11 @@ describe('pnpm check', () => {
     const oak = JSON.parse(readFileSync(file, 'utf8')) as { node: Record<string, unknown> };
     const more = (list: string[]) => {
       oak.node.sprite_more = list;
+      delete oak.node.sprite_empty_more;
       writeFileSync(file, JSON.stringify(oak));
     };
     const ours = (issues: Issue[]) => issues.filter((i) => i.where.startsWith('node.sprite_more'));
-    more([MORE[0]!, 'core/base-kit:props/no_such_oak', FIRST, MORE[0]!, 'core/base-kit:props/stump', 'core/base-kit:props/log_fallen']);
+    more([MORE[0]!, 'core/base-kit:props/no_such_oak', FIRST, MORE[0]!, 'core/base-kit:props/oak_stump', 'core/base-kit:props/log_fallen']);
     const said = ours(runCheck(root).issues);
     expect(said.map((i) => [i.where, i.level])).toEqual([1, 2, 3, 4, 5].map((n) => [`node.sprite_more.${n}`, 'error']));
     expect(said[0]!.message).toContain('no sprite "core/base-kit:props/no_such_oak" in any kit');
@@ -56,11 +59,11 @@ describe('pnpm check', () => {
     const at = (node: Record<string, unknown>) => {
       const files = loadAll(CONTENT_DIR).files.map((f) => {
         const data = f.data as unknown as { id?: string; node?: Record<string, unknown> };
-        return data.id === OAK ? { ...f, data: { ...data, node: { ...data.node, ...node } } as unknown as typeof f.data } : f;
+        return data.id === OAK ? { ...f, data: { ...data, node: { ...data.node, sprite_more: undefined, sprite_empty_more: undefined, ...node } } as unknown as typeof f.data } : f;
       });
       return assemble(files, {}).issues.filter((i) => i.where.startsWith('node.sprite_empty_more')).map((i) => `${i.level} ${i.where}: ${i.message}`);
     };
-    const STUMP = 'core/base-kit:props/stump';
+    const STUMP = 'core/base-kit:props/oak_stump';
     const two = MORE.slice(0, 2);
     expect(at({ sprite_more: two })).toEqual([]);
     expect(at({ sprite_more: two, sprite_empty_more: [MORE[2], STUMP] })).toEqual([]);
@@ -79,10 +82,12 @@ describe('pnpm check', () => {
     const worn = Object.keys(b.instances).filter((id) => b.instances[id]!.source === OAK).map((id) => drawingAt(b, id));
     expect(things.filter((t) => t.ref === FIRST).map((t) => t.drawing)).toEqual(worn);
     const oaks = (b2: Bundle) => twinsOf(placedLandmarks(b2)).filter((t) => t.ref === FIRST).map((t) => t.key);
-    expect(oaks(base)).toHaveLength(52);
+    expect(oaks(alone)).toHaveLength(51);
+    // with the six kinds of root no two alike stand in one view
+    expect(oaks(base)).toEqual([]);
     expect(oaks(b)).toHaveLength(6);
     // the list of waiting pairs only shrinks, so what a new drawing leaves must keep the names it had
-    expect(oaks(base)).toEqual(expect.arrayContaining(oaks(b)));
+    expect(oaks(alone)).toEqual(expect.arrayContaining(oaks(b)));
   });
 
   it('refuses a scenery prop that wears a further drawing, as it does the first', () => {

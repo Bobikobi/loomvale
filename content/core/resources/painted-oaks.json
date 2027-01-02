@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../schema/json/resource.schema.json",
+  "format": 1,
+  "type": "resource",
+  "id": "core/painted-oaks",
+  "title": "Oak trees",
+  "creator": "core",
+  "node": {
+    "output": "core/log",
+    "yield": 3,
+    "active_ms": 3000,
+    "respawn_ms": 1200000,
+    "growth_days": 5,
+    "young_adult": {
+      "from_permille": 600,
+      "yields": [1, 2]
+    },
+    "count": 1,
+    "sprite": "core/base-kit:props/tree_oak",
+    "sprite_empty": "core/base-kit:props/oak_stump",
+    "growth": [
+      "core/base-kit:props/sapling",
+      "core/base-kit:props/young_tree"
+    ],
+    "solid": false,
+    "painted": true,
+    "tool": "axe",
+    "level": 1,
+    "game": "snap",
+    "place": {
+      "slot": "core/painted-oak-5",
+      "scatter": [
+        "core/painted-oak-8",
+        "core/painted-oak-9",
+        "core/painted-oak-11",
+        "core/painted-oak-12",
+        "core/painted-oak-14",
+        "core/painted-oak-6",
+        "core/painted-oak-7"
+      ]
+    }
+  }
+}

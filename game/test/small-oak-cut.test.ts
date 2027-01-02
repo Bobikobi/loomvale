@@ -1,6 +1,6 @@
 /**
  * The painting's cut ran down the middle of a small tree's crown and gave its left half to the big tree beside it (pieces 340 and 385, land x 1556). By a torch both halves take the light of
- * the one trunk they grow from: the half in the big tree's picture was lit from that tree's foot, 128 art px further down, and an upright edge stood in the leaves.
+ * the one trunk they grow from: the half in the big tree's picture was lit from that tree's foot, 104 art px further down, and an upright edge stood in the leaves.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ function lit(X: number, Y: number): (piece: number, x0: number, y0: number, x1: 
     rest: 'standing',
     roots: true,
   }));
-  const torch = { kind: 'torch', ...heldLight(true, 'left', X / 4, Y / 4, 4, 'elf') };
+  const torch = { kind: 'torch', ...heldLight('left', X / 4, Y / 4, 4, 'elf') };
   const world = { base: [0.172, 0.195, 0.396], noon: [1, 1, 1], night: 1, clock: 0, shadowBlur: 1.8, casters };
   for (let i = 0; i < 6; i++) pool.update({ x: X / 4 - 80, y: 187, width: 160, height: 90 } as never, [torch] as never, world as never);
   const drawn = inside.casterTex.filter((t) => t?.raster).map((t) => ({ ...t!.raster!, u32: t!.u32, stride: t!.w }));
@@ -102,9 +102,9 @@ describe('a small crown whose left half lies in the big tree\'s picture', () => 
     const { d, body } = lightRows(cutCrown({ y0: BIG.y, w: BIG.w, h: BIG.h }, { fy: SMALL.foot }, cut), BIG.foot - BIG.y, BIG.w, BIG.h)!;
     const at = (x: number, y: number): number => BIG.foot + d[y * BIG.w + x]!;
     expect(new Set([at(118, 0), at(154, 29), at(123, 30), at(154, 39)])).toEqual(new Set([SMALL.foot]));
-    expect([at(130, 40), at(130, 75)]).toEqual([SMALL.foot + 3, SMALL.foot + 108]);
+    expect([at(130, 40), at(130, 67)]).toEqual([SMALL.foot + 3, SMALL.foot + 84]);
     // the crown and its fade share one sum, so no row of the fade is evened out by itself
-    expect(new Set([body[130], body[39 * BIG.w + 130], body[75 * BIG.w + 130]])).toEqual(new Set([2]));
-    for (const [x, y] of [[117, 10], [117, 60], [122, 35], [130, 76], [60, 100]] as const) expect(at(x, y)).toBe(BIG.foot);
+    expect(new Set([body[130], body[39 * BIG.w + 130], body[67 * BIG.w + 130]])).toEqual(new Set([2]));
+    for (const [x, y] of [[117, 10], [117, 60], [122, 35], [130, 68], [60, 100]] as const) expect(at(x, y)).toBe(BIG.foot);
   });
 });

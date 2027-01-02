@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AmbiencePlayer } from '../../src/audio/ambience';
 import { DISTANCES, type DistanceId } from '../../src/audio/distance';
 import { heardBy } from '../../src/audio/heard';
-import { BIRD_ROW, birdSchedule, NIGHTFALL, owlAt, pickSpot, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
+import { BIRD_ROW, birdSchedule, NightHush, NIGHTFALL, owlAt, pickSpot, POUR_FROM, POUR_UNDER, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
 import { CALLS_AT_ONCE, type HeardAnimal, WILD_CARDS, WildCalls, wildReach, type WildSound } from '../../src/audio/wild-calls';
 import { seeded } from '../../src/flicker';
 
@@ -83,6 +83,28 @@ describe('the drawn animals', () => {
     expect(heard.map((s) => s.voice)).toEqual(each);
     const all = listen(new WildCalls(seeded(1)), 3, 3, flock, true, (i) => (i === 0 ? flock : []));
     expect(all).toMatchObject(each.map((one) => ({ voice: one, row, tiles: 2, dx: 2 })));
+  });
+
+  test('birds wait afresh after a weather hush while flight, alarm and roe keep their voices', () => {
+    const calls = new WildCalls(() => 0);
+    const near = KINDS.map((kind) => animal(kind, 2));
+    const weather = new NightHush();
+    const far = { distance: Infinity, pan: 0 };
+    const hear = (now: number, rain = 0, hush = 0, fled: HeardAnimal[] = []) => {
+      const rest = weather.look({
+        seed: 0, tick: now * 1000, minute: 420, sunrise: SUNRISE, cover: 0, at: HER,
+        meadow: far, water: far, grove: far, trees: [], hunter: Infinity, hush,
+      }, rain);
+      return calls.look({ now, hour: 7, at: HER, near, fled, wolf: false, birdsRest: rest.birds }).map(({ voice }) => voice);
+    };
+    for (let now = 0; now < 7; now++) expect(hear(now)).toEqual([]);
+    expect(hear(7, 0, 1, near)).toEqual(['sparrow-lift', 'crow-lift', 'roe-run', 'hare-thump', 'hare-run']);
+    expect(hear(8, POUR_FROM)).toEqual([]);
+    const easing = (POUR_FROM + POUR_UNDER) / 2;
+    for (let now = 9; now < 60; now++) expect(hear(now, easing)).toEqual([]);
+    expect(hear(60, easing)).toEqual(['roe']);
+    for (let now = 61; now < 68; now++) expect(hear(now)).toEqual([]);
+    expect(hear(68)).toEqual(['sparrow']);
   });
 
   test('a crow carries farther than a sparrow, and a roe farther than both', () => {

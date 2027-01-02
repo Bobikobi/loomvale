@@ -3,6 +3,7 @@ import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
 import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
+import { HEARTH_AIR, type FireAir, type FireCrack } from '../fire-cracks';
 import { RainSound } from './rain';
 import { isPlop, PlopSound } from './plops';
 import { hissBuffers, RainHiss } from './rain-hiss';
@@ -11,13 +12,13 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame, type SleptNight, type Spot, type ThunderStrike } from './nature-schedule';
 import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
-import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, townStepLevel, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { StepsAhead, stepFilesOf } from './steps-ahead';
 import type { DistanceId } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
@@ -127,23 +128,36 @@ export interface SoundApi {
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
   footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number): void;
+  townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void;
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
+  /** The night's bell keeps the hours from here on: no stroke by chance, only `nightBell` (the 2D world; night-bell.ts names the hours). */
+  bellOnTheHours(): void;
+  /** One stroke of the night bell. */
+  nightBell(): void;
   /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1; `highs` (Hz) is what the way has left of a fire's. */
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
+  sleepAudio(night: SleptNight): { morning(): void; close(): void } | undefined;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
+  readonly songbirdsRest: boolean;
+  /** A thrown stone goes under at this water tile. */
+  stoneSplash(spot: Spot, tick: number): void;
   /** Feeds the rain the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
-  /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
-  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
+  /** She went down into a cellar, or came up: under ground no rain is heard and only the low roll of a near strike. */
+  underground(on: boolean): void;
+  /** Advances the strike shared by lighting and thunder, calls `heard` on sound arrival, and returns this frame's extra light. */
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings, heard?: (strike: ThunderStrike) => void, strikes?: readonly ThunderStrike[], night?: number): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1, with its highs up to `highs` Hz; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number, highs?: number): void;
+  fires(camp: FireHearing, nearest: FireHearing): void;
+  fireCrack(where: 'fire' | 'camp' | 'hearth', event: FireCrack): void;
   /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   hiss(level: number, pan?: number): void;
   /** Sets the fire of the room the player is in to a level 0..1 and a pan -1..1, dull under `cutoff` Hz behind iron; at 0 it stops and holds no node. */
@@ -180,13 +194,22 @@ let appliedSource: MusicSource | null = null;
 let filesAllowed = false;
 let requestedAmbience: AmbienceKind | null = null;
 let appliedAmbience: AmbienceKind | null = null;
+/** whether the night bell keeps the hours (`bellOnTheHours`), asked before or after the graph is made */
+let bellByHours = false;
 let playedCount = 0;
 const asked: Record<string, number> = {};
 const played: Record<string, number> = {};
 const silenced: Record<string, number> = {};
 /** when each effect last sounded, in ms of the page's clock, for the gap of a repeated cause */
 const lastSounded: Partial<Record<SfxId, number>> = {};
-const bedRequests: Record<BedId, { level: number; pan: number; highs?: number }> = {
+export interface FireHearing {
+  level: number;
+  pan: number;
+  highs?: number;
+  id?: string;
+  air?: FireAir;
+}
+const bedRequests: Record<BedId, FireHearing> = {
   fire: { level: 0, pan: 0 },
   stream: { level: 0, pan: 0 },
   prowl: { level: 0, pan: 0 },
@@ -195,10 +218,12 @@ let rainRequest = 0;
 let windRequest = 0;
 let windStrengthRequest: number | undefined;
 let shelterRequest = false;
+/** she is under ground, in a home's cellar (scenes/room.ts) */
+let cellarRequest = false;
 /** which of the two fires is the one heard, and how much louder the other must be to take its place */
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
-let crackleRequest: { level: number; pan: number; highs?: number } = { level: 0, pan: 0 };
+let crackleRequest: FireHearing = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
 let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
@@ -284,6 +309,7 @@ function ensureGraph(): AudioGraph {
     nature,
     analyser,
   };
+  graph.ambiencePlayer.atRandom = !bellByHours;
   prepareSignCreaks(signCreakCount);
   installVisibility();
   return graph;
@@ -294,11 +320,13 @@ function installVisibility(): void {
   const page = typeof document === 'undefined' ? undefined : document;
   if (!page) return;
   visibilityInstalled = true;
+  page.defaultView?.addEventListener('pagehide', () => closeSleep?.());
   page.addEventListener('visibilitychange', () => {
-    if (page.hidden) lightning.reset();
+    if (page.hidden) { closeSleep?.(); lightning.reset(); }
     if (!context) return;
     if (page.hidden) {
       graph?.nature.reset();
+      if (graph) silenceFires(graph);
       void context.suspend();
     } else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
   });
@@ -337,7 +365,7 @@ function syncRequests(): void {
   audio.rain.day(rainPlayed());
   setFire(audio);
   audio.hiss.set(hissHeard(), hissRequest.pan);
-  audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
+  setHearth(audio);
   audio.walls.set(shelterRequest);
 }
 
@@ -508,6 +536,16 @@ function footsteps(
   }
 }
 
+function townStep(ground: StepGround, restored: readonly string[], x: number, y: number, id: string, foot: number, heard: Heard): void {
+  if (!context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
+  const how = townStepLevel(heard);
+  if (!how) return;
+  const voice = stepVoiceAt(ground, restored, x, y);
+  if (voice === 'none') return;
+  const seed = Number.parseInt(hashText(id).slice(-8), 16) + foot;
+  playStep(context, graph.effects, voice, seed, false, context.currentTime, { id, race: 'core/human', ...how }, stepRecording(voice));
+}
+
 function boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void {
   if (!contacts.length || !context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -526,17 +564,58 @@ function bed(id: BedId, level: number, pan = 0, highs?: number): void {
   else graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-/** The camp's built fire and the nearest burning one are the same recording, often the same fire: one is heard, the louder, so they never add up. */
+function silenceFires(audio: AudioGraph): void {
+  audio.fire.silence();
+  audio.hearth.silence();
+}
+
+const firesSilent = (): boolean => isMuted || volume <= 0 || Boolean(globalThis.document?.hidden);
+
+/** Choose one outdoor fire while no hearth is heard. */
 function setFire(audio: AudioGraph): void {
+  if (firesSilent() || hearthRequest.level > 0) return;
   // the crackle flickers with its flame: of two fires about as near, the one heard stays until the other is clearly louder, so the sound does not jump from side to side
   const [heard, other] = fireAtCamp ? [bedRequests.fire, crackleRequest] : [crackleRequest, bedRequests.fire];
   if (other.level > heard.level * FIRE_SWAP) fireAtCamp = !fireAtCamp;
-  const { level, pan, highs } = fireAtCamp ? bedRequests.fire : crackleRequest;
-  audio.fire.set(level, pan, highs);
+  const { level, pan, highs, air, id } = fireAtCamp ? bedRequests.fire : crackleRequest;
+  audio.fire.set(level, pan, highs, air, id ?? (fireAtCamp ? 'camp' : 'fire'));
 }
 
-/** A muted game plays no rain, so it fetches none. */
-const rainPlayed = (): number => (isMuted ? 0 : rainRequest);
+/** A muted game plays no rain, so it fetches none; nor does a cellar, which has no roof for it to fall on. */
+const rainPlayed = (): number => (isMuted || cellarRequest || closeSleep ? 0 : rainRequest);
+
+let closeSleep: (() => void) | undefined;
+function sleepAudio(night: SleptNight) {
+  if (!graph || !context || context.state !== 'running' || firesSilent()) return;
+  closeSleep?.();
+  const audio = graph, ctx = context, life = new AbortController();
+  const roof = ctx.createGain(), calls = ctx.createGain();
+  roof.connect(audio.walls.way('rain'));
+  calls.connect(audio.ambience);
+  audio.beds.setWind(0, true);
+  audio.rain.feed(0);
+  audio.nature.reset();
+  const bird = audio.nature.morningBird(night.dawn, rainAnswer(night.dawnRain));
+  void bird?.player.fetched();
+  audio.rain.cue(night.rain, roof, life.signal);
+  if (night.thunder) audio.nature.sleepRoll(night.thunder, calls, life.signal);
+  const close = closeSleep = () => {
+    if (life.signal.aborted) return;
+    life.abort(); roof.disconnect(); calls.disconnect();
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
+  };
+  return { close, morning() {
+    if (life.signal.aborted) return;
+    // the rain of the new hour comes up under the night's as that one goes, with no gap between them
+    if (closeSleep === close) { audio.rain.endFeed(); closeSleep = undefined; }
+    for (const { gain } of [roof, calls]) {
+      gain.setValueAtTime(1, ctx.currentTime);
+      gain.linearRampToValueAtTime(0, ctx.currentTime + 0.9);
+    }
+    // the bird sings its call to the end, past the night's own fade
+    bird?.player.soon(audio.ambience, bird.options);
+  } };
+}
 
 /** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -546,11 +625,12 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   shelterRequest = sheltered;
   windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
+    if (closeSleep) return;
     graph.beds.setWind(windRequest, sheltered, windStrength);
     graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
-    graph.ambiencePlayer.hush(graph.nature.wolfNear);
+    graph.ambiencePlayer.hush(graph.nature.cricketsRest);
     if (nature) graph.ambiencePlayer.crickets(nature.meadow);
   }
 }
@@ -559,6 +639,10 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
 function rainOff(day: number): void {
   rainRequest = Math.max(0, Math.min(1, day));
   graph?.rain.endFeed();
+}
+
+function underground(on: boolean): void {
+  cellarRequest = on;
 }
 
 function rain(level: number, sheltered: boolean): void {
@@ -570,23 +654,31 @@ function rain(level: number, sheltered: boolean): void {
   }
 }
 
-function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS, heard?: (strike: ThunderStrike) => void, strikes?: readonly ThunderStrike[], night?: number): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
-  const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
+  const audible = !closeSleep && !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, struck, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  const { lift, struck, rolled, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, strikes);
   if (cut) graph?.nature.dropThunder();
-  audible?.updateThunder(struck, sheltered);
-  if (charge >= THUNDER_CHARGE) audible?.stormNear();
-  return lift;
+  audible?.updateThunder(struck, sheltered, cellarRequest, strikes !== undefined);
+  if (charge >= THUNDER_CHARGE || (strikes?.length && lightning.nextStrike && lightning.nextStrike.atMs - tick < 20_000)) audible?.stormNear();
+  if (rolled) heard?.(rolled);
+  return night === undefined ? lift : lift * (0.65 + 0.35 * night);
 }
 
 function crackle(level: number, pan = 0, highs?: number): void {
   loadPreference();
   crackleRequest = { level: Math.max(0, Math.min(1, level)), pan, highs };
+  if (graph && context?.state === 'running') setFire(graph);
+}
+
+function fires(camp: FireHearing, nearest: FireHearing): void {
+  loadPreference();
+  bedRequests.fire = camp;
+  crackleRequest = nearest;
   if (graph && context?.state === 'running') setFire(graph);
 }
 
@@ -604,7 +696,22 @@ function hissHeard(): number {
 function hearth(level: number, pan = 0, cutoff?: number): void {
   loadPreference();
   hearthRequest = { level: Math.max(0, Math.min(1, level)), pan, cutoff };
-  if (graph && context?.state === 'running') graph.hearth.set(hearthRequest.level, pan, cutoff);
+  if (graph && context?.state === 'running') setHearth(graph);
+}
+
+function setHearth(audio: AudioGraph): void {
+  if (firesSilent()) return;
+  if (hearthRequest.level > 0) audio.fire.silence();
+  audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff, HEARTH_AIR);
+}
+
+function fireCrack(where: 'fire' | 'camp' | 'hearth', event: FireCrack): void {
+  if (!graph || context?.state !== 'running' || firesSilent()) return;
+  if (where === 'hearth') {
+    if (hearthRequest.level > 0) graph.hearth.crack(event);
+  } else if (!shelterRequest && where === (fireAtCamp ? 'camp' : 'fire')) {
+    graph.fire.crack(event);
+  }
 }
 
 function level(): number {
@@ -623,20 +730,42 @@ function ambience(kind: AmbienceKind | null): void {
   syncRequests();
 }
 
+function bellOnTheHours(): void {
+  bellByHours = true;
+  if (graph) graph.ambiencePlayer.atRandom = false;
+}
+
+function nightBell(): void {
+  loadPreference();
+  if (graph && context?.state === 'running' && !globalThis.document?.hidden) graph.ambiencePlayer.bell();
+}
+
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
   writeSoundPreference(storage(), { muted, volume });
   syncMusic();
-  if (muted) graph?.nature.reset();
+  if (muted) { closeSleep?.(); graph?.nature.reset(); }
+  refreshFires();
   updateMasterGain();
 }
 
 function setVolume(value: number): void {
   loadPreference();
   volume = soundVolume(value);
+  if (volume === 0) closeSleep?.();
   writeSoundPreference(storage(), { muted: isMuted, volume });
+  refreshFires();
   updateMasterGain();
+}
+
+function refreshFires(): void {
+  if (!graph) return;
+  if (firesSilent()) silenceFires(graph);
+  else if (context?.state === 'running') {
+    setFire(graph);
+    setHearth(graph);
+  }
 }
 
 function audibleGain(): number {
@@ -725,14 +854,25 @@ export const sound: SoundApi = {
   prepareSignCreaks,
   signCreak,
   footsteps,
+  townStep,
   boards,
   ambience,
+  bellOnTheHours,
+  nightBell,
   bed,
+  sleepAudio,
   weather,
+  get songbirdsRest() { return graph?.nature.songbirdsRest ?? false; },
+  stoneSplash(spot, tick) {
+    graph?.nature.splash(spot, tick);
+  },
   rain,
   rainOff,
+  underground,
   storm,
   crackle,
+  fires,
+  fireCrack,
   hiss,
   hearth,
   level,

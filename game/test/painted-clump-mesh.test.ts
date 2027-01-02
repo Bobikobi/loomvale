@@ -249,6 +249,16 @@ describe('the mesh follows the sprite', () => {
   });
 });
 
+test('a bush joined to a fellable tree keeps the sprite that grows with the trunk', () => {
+  const o = { i: 5, kind: 'bush', w: 120 };
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    world: { renderer: { gl: {} }, textures: { exists: () => true } },
+    scene: { objects: [o] }, tiles: { pieces: [[0, 0, 0]] },
+    treeByPiece: new Map([[o.i, { parts: [o] }]]), leaners: [{ o }],
+  }) as { bakeUnitClumps(unit: { ux: number; uy: number }, i: number, colour: string, normal: string): Generator };
+  expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(true);
+});
+
 /** the glue in painted.ts, on a plain object in place of the scene */
 describe('painted.ts hands the sprite\'s settings to the mesh', () => {
   const lit = (elev: number): Lit => ({ elev, amb: [0.3, 0.3, 0.35], sun: [1, 0.95, 0.8], warm: [1, 0.9, 0.8] }) as unknown as Lit;
@@ -263,6 +273,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
       pieceAlpha: new Map([[0, new Uint8Array(1)]]),
       tiles: {},
       shadeShare: { set: () => undefined, shown: [1] },
+      alteredTrees: new Map(),
       massOf: () => false,
       alphaAt: () => 255,
       meshes: new Map([[spr, m]]),
@@ -294,7 +305,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
   });
   test('the hearth\'s alpha reaches the mesh', () => {
     const { mesh, spr, self } = mount();
-    Object.assign(self, { baseMode: true, cleared: new Set<string>(), rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
+    Object.assign(self, { baseMode: true, cleared: new Set<string>(), felled: new Set<number>(), rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
     self.hearthBuilt(true);
     expect([spr.alpha, mesh.alpha]).toEqual([0, 0]);
     self.hearthBuilt(false);

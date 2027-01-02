@@ -18,6 +18,7 @@ import {
   type Seed,
   type State,
   adaptState,
+  recordAction,
   appears,
   carryLog,
   dayOf,
@@ -30,7 +31,7 @@ import {
   makeWalkable,
   migrateState,
   newState,
-  inRect,
+  slotsAt,
   placedAt,
   regionAt,
   serialize,
@@ -193,7 +194,7 @@ export class Session implements GameSession {
     const [x, y] = this.pos;
     // a save keeps these squares, so they are counted from the row the ground began at when the first ones were written
     this.seenChunks.add(chunkKey(x, y, firstRow(this.bundle.map)));
-    for (const slot of this.bundle.map.slots) if (inRect(x, y, slot)) this.seen.add(slot.id);
+    for (const slot of slotsAt(this.bundle.map, x, y)) this.seen.add(slot.id);
   }
 
   /** Put the stall on the town's free corner. Only from there, and only while it is free (G10). */
@@ -550,6 +551,11 @@ export class Session implements GameSession {
     return word;
   }
 
+  /** The weather of any game day over a tile: the wet ground reads back over the days it rained (painted-wet.ts). */
+  skyOn(day: number, [x, y]: readonly [number, number] = this.pos): WeatherName {
+    return weatherOn(this.bundle, this.state, x, y, day);
+  }
+
   /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
   private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 
@@ -588,6 +594,7 @@ export class Session implements GameSession {
   }
 
   act(action: Action): ActResult {
+    action = recordAction(this.bundle, action);
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
     const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: STEP_ENDS.has(action.t) };
@@ -609,7 +616,7 @@ export class Session implements GameSession {
     if (busy && busy.e === 'busy') {
       this.undo = before;
       this.deferred.push(...r.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(r.events) });
+      this.emit('busy', { verb: action.t === 'light' ? 'light' : busy.verb, ms: busy.ms, what: builtOf(r.events) });
     } else {
       this.emit('events', r.events);
       this.emit('change', undefined);

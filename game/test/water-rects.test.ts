@@ -28,8 +28,9 @@ const reach = reachOf(SCENE, alpha, fix.w, fix.h, CELL);
 /**
  * STILL_FS's own early returns, written out literally (waterstill.ts main): the cell of the pixel from the quad's texture coordinate, the field read at the cell's centre,
  * and, near the bank (a wet texel within RIM of it, a dry one with water among the four texels nearest the pixel), the 4 x 4 B-spline's coverage. A pixel the shader can write is one that gets past them.
+ * `least`: the coverage it needs, 0.5 at a bank and 0.05 at the stone of what hangs over the water (water-overhang.ts).
  */
-function shaderWrites(px: number, py: number, u: PxRect): boolean {
+function shaderWrites(px: number, py: number, u: PxRect, least = 0.5): boolean {
   const [W, H] = [2483, 1792];
   const share = [u.x / W, (H - u.y - u.h) / H, u.w / W, u.h / H];
   const tc = [(px - u.x + 0.5) / u.w, (u.y + u.h - py - 0.5) / u.h]; // the quad's texture coordinate, up from its bottom
@@ -50,7 +51,7 @@ function shaderWrites(px: number, py: number, u: PxRect): boolean {
       const ky = Math.floor(k / 4) - 1;
       if (grid(pi[0]! + kx, pi[1]! + ky) >= 0.5) cov += bs(kx, ff[0]!) * bs(ky, ff[1]!);
     }
-    return cov >= 0.5;
+    return cov >= least;
   }
   return false;
 }
@@ -135,6 +136,18 @@ describe('the still water draws only where the shader can write', () => {
       }
     }
     expect(wrote).toBeGreaterThan(1000);
+  });
+
+  it('holds the wider outline at the bridge too, where the plate says which pixel is water', () => {
+    let writes = 0;
+    for (let y = 300; y < 450; y++) {
+      for (let x = 380; x < 620; x++) {
+        if (!shaderWrites(x, y, UNITS[0]!, 0.05)) continue;
+        writes++;
+        expect(all[0]!.some((r) => inside(r, x, y))).toBe(true);
+      }
+    }
+    expect(writes).toBeGreaterThan(5000);
   });
 
   it('maps a rectangle onto the pictures of its unit: the whole unit is (0, 0, 1, 1) exactly, a part counts its rows up from the unit bottom', () => {

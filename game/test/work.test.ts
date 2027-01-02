@@ -100,7 +100,10 @@ describe('the rhythm of the swings', () => {
       expect(Math.abs(period - SWING_MS)).toBeLessThan(SWING_MS * 0.5);
     }
     expect(swingsFor(3000).count).toBe(6);
-    expect(swingsFor(100).count).toBe(2);
+    // an oak of three logs: two blows a log with a first axe (3.00 s), one with a good one (2.31 s, 2.00 s)
+    expect([1000, 769, 667].map((unit) => swingsFor(unit).count)).toEqual([2, 1, 1]);
+    // a unit is never without a blow
+    expect(swingsFor(100).count).toBe(1);
   });
 
   test('the arm is up for the wind-up and down for the blow, swing after swing', () => {
@@ -122,6 +125,15 @@ describe('the rhythm of the swings', () => {
       if (beat.down) blows.add(beat.index);
     }
     expect([...blows]).toHaveLength(swingsFor(ms).count);
+  });
+
+  test('a unit of one swing raises the arm once and lands its one blow', () => {
+    const ms = 769;
+    const seen: number[] = [];
+    for (let t = 0; t <= ms; t += 16) seen.push(blowsDue(beatAt(t, ms)));
+    expect(seen[0]).toBe(0);
+    expect(seen.at(-1)).toBe(1);
+    expect(seen.filter((n, i) => i > 0 && n !== seen[i - 1])).toEqual([1]);
   });
 });
 

@@ -24,10 +24,11 @@ import {
   questShut,
 } from '@game/kernel';
 import { app } from '../app';
-import type { Button } from '../input';
+import { TURN_LOG_KEY, type Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
+import type { FireAction } from '../fire-laying';
 import { toolsLying } from '../mist';
 import { shownOf, type GameSession } from '../session-surface';
 import {
@@ -39,7 +40,6 @@ import {
   gold,
   hudUnlocks,
   itemName,
-  lanternNight,
   nightCountdown,
   questSteps,
   readyToHandIn,
@@ -75,6 +75,7 @@ import {
 import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { windowClosed, windowOpened } from './window-motion';
 import { type SfxId, sound, UI_CUE_GAIN } from '../audio';
 import { DESK_SPOT } from '../work-sounds';
 
@@ -101,6 +102,8 @@ export const UNSAVED = 'This browser could not save the game. What you do now ma
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
 const TRACKER_FADE_MS = 250;
+/** how often the task line's time is counted while it is up */
+const TRACKER_TICK_MS = 100;
 
 /** The HUD's live elements, built once; renderHud() patches their values. */
 interface HudParts {
@@ -182,8 +185,6 @@ export class UI {
   private covered: HTMLElement | undefined;
   /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
   private ended = false;
-  /** the night (its end tick) the torch was lit for, so it is lit once per night */
-  private litNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
@@ -266,6 +267,7 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
+    windowOpened(layer);
     if (layer.opens) sound.sfx(layer.opens);
     else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
@@ -279,7 +281,8 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    // a window closed under another goes at once: its leftover would fade out over the one that stays
+    if (!windowClosed(layer, playClose && i === this.layers.length)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
@@ -391,10 +394,12 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    if ((b === 'b' || b === 'esc') && app.world?.cancelLayingFire?.()) return true;
     // pressed a moment before the hands are free: the world keeps it and plays it then
     if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
+    else if (b === 'turnLog') app.world?.turnLog?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so
     else if (b === 'b') app.world?.throwPress?.();
     else if (b === 'bag') this.panel(() => openBag(this));
@@ -501,8 +506,6 @@ export class UI {
     if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
-    // a new session is a new walk: the night's torch is lit again (the world's bind clears its lantern)
-    this.litNight = undefined;
     this.healthSeen = undefined;
     this.healthUntil = 0;
     this.trackerKey = '';
@@ -586,7 +589,6 @@ export class UI {
       setClass(p.dark, dark.soon ? 'chip dark soon' : 'chip dark');
       setText(p.darkText, dark.text);
     }
-    this.lightAtNight(s);
     this.warnFireLow(s);
     this.tellMorning();
     this.renderSea(s);
@@ -720,18 +722,6 @@ export class UI {
   }
 
   /**
-   * Dark outside a safe place lights the torch, once a night (G31): the player left safety after dark, or dark came while
-   * they were out. No box opens, so the walk goes on: the countdown before dark, the clock and the torch are the warning. The torch is
-   * a sign that the night began, not a shield.
-   */
-  private lightAtNight(s: GameSession): void {
-    const night = lanternNight(app.bundle, s.state, s.pos, s.tick);
-    if (night === undefined || night === this.litNight || s.state.player.aboard || s.paused) return;
-    this.litNight = night;
-    app.world?.lightLantern();
-  }
-
-  /**
    * A fire a tend step keeps warns before it goes out (G31): one box, once per burn, in
    * its last `fire.warn_min` game minutes, wherever the player stands (the night is theirs to
    * keep, on screen or not) while no box is open, and only while it still needs wood for the
@@ -810,18 +800,27 @@ export class UI {
     this.tracker.classList.remove('fading');
     toggle?.setAttribute('aria-expanded', 'true');
     const fade = (): void => {
-      // a box or a panel on top holds the line: its 6 s run while the player can see it
-      if (this.blocking) {
-        this.trackerTimer = window.setTimeout(fade, 500);
-        return;
-      }
       this.tracker.classList.add('fading');
       this.trackerTimer = window.setTimeout(() => {
         this.tracker.hidden = true;
         toggle?.setAttribute('aria-expanded', 'false');
       }, TRACKER_FADE_MS);
     };
-    this.trackerTimer = window.setTimeout(fade, TRACKER_HOLD_MS);
+    // only the time in which the player can see the line counts: a box or a panel, the upright phone's card, the valley
+    // coming back over a lost picture or a page in the background holds the count, and it goes on after
+    let left = TRACKER_HOLD_MS;
+    let last = performance.now();
+    const count = (): void => {
+      // the time that went by, since a busy page fires a tick late; a long stall painted nothing, so it counts for little
+      const now = performance.now();
+      const went = Math.min(now - last, TRACKER_TICK_MS * 5);
+      last = now;
+      // `boxed`, not `blocking`: aboard the boat nothing stands over the line
+      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= went;
+      if (left > 0) this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
+      else fade();
+    };
+    this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
   }
 
   /**
@@ -838,17 +837,31 @@ export class UI {
     this.meterHitTimer = setTimeout(() => delete meter.dataset.hit, ms);
   }
 
-  setPrompt(label: string): void {
+  private promptLabel = '';
+  private logTurnPrompt = false;
+
+  setPrompt(label: string, turnLog = false): void {
+    this.promptLabel = label;
+    this.logTurnPrompt = turnLog;
     this.promptEl.hidden = label === '';
     this.promptEl.replaceChildren(h('b', null, app.controls.actKey), ' ', label);
+    if (turnLog && app.controls.hand === 'touch') {
+      const turn = h('button', { class: 'turn-log', type: 'button' }, 'Turn log');
+      turn.addEventListener('click', () => this.handle('turnLog'));
+      this.promptEl.append(' ', turn);
+    } else if (turnLog) {
+      this.promptEl.append(' · ', h('b', null, TURN_LOG_KEY), ' Turn log');
+    }
     if (label) this.placePrompt();
   }
 
   /** The player went from the keys to the screen or back: the line that stands names the other key. */
   private nameKey(): void {
+    if (this.promptEl.hidden) return;
     const key = this.promptEl.querySelector('b');
     if (key) key.textContent = app.controls.actKey;
-    if (!this.promptEl.hidden) this.placePrompt();
+    if (this.logTurnPrompt) this.setPrompt(this.promptLabel, true);
+    else this.placePrompt();
   }
 
   private placePrompt(): void {
@@ -1191,6 +1204,7 @@ export class UI {
   }
 
   restore(restoreId: string): void {
+    if (app.bundle.restores[restoreId]?.work && app.world?.startClearing) return void app.world.startClearing(restoreId);
     confirmRestore(this, restoreId);
   }
 
@@ -1208,15 +1222,12 @@ export class UI {
     this.toast(at === undefined ? r.error : `${r.error} A log fits at ${at}.`, 'bad');
   }
 
-  /**
-   * Build the player's own fire on `at`, the free tile the Build a fire button points at (NEXT 21b). The kernel
-   * decides every refusal and keeps the logs itself: this sends the action and shows the kernel's words as a toast.
-   */
-  async kindle(at: readonly [number, number]): Promise<void> {
+  async fireAction(action: FireAction): Promise<boolean> {
     const s = app.session;
-    if (!s) return;
-    const r = await s.act({ t: 'kindle', fire: [at[0], at[1]], at: s.pos });
+    if (!s) return false;
+    const r = await s.act(action);
     if (!r.ok) this.toast(r.error, 'bad');
+    return r.ok;
   }
 
   /**

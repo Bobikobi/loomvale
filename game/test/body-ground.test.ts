@@ -58,6 +58,28 @@ describe('the ground her body walks on that the map calls shut', () => {
     }
   });
 
+  test('a named tile of a way that opens (a bridge, an arch) is walked on from every open side once it is open, and told as itself', () => {
+    const rule = stepRuleFor(b);
+    const met: string[] = [];
+    for (const r of Object.values(b.restores).filter((way) => way.passable)) {
+      const player = { ...down.player, restored: [...new Set(['core/old-bridge', r.id])] };
+      const now = bodyGroundOf(b, walkable, undefined, () => player);
+      const land: Open = (x, y, from) => walkable(x, y, player) && rule(from[0]!, from[1]!, x, y);
+      const slot = b.map.slots.find((q) => q.id === r.place.slot)!;
+      for (const [x, y] of named.tiles as [number, number][]) {
+        if (x < slot.x || x >= slot.x + slot.w || y < slot.y || y >= slot.y + slot.h || !walkable(x, y, player)) continue;
+        met.push(`${r.id} ${x},${y}`);
+        for (const [dx, dy] of AROUND.slice(0, 4)) {
+          const from: [number, number] = [x + dx, y + dy];
+          if (!land(x, y, from) || !walkable(from[0], from[1], player)) continue;
+          expect(now.open(land, x, y, from), `${r.id}: ${x},${y} from ${from}`).toBe(true);
+          expect(now.told((x + 0.5) * 64, (y + 0.5) * 64, from), `${r.id}: ${x},${y} told from ${from}`).toEqual([[x, y]]);
+        }
+      }
+    }
+    expect(met).toContain('core/arch-way 24,15');
+  });
+
   test('a row of told is a tile named or water, not one a wall cuts, or an open cut tile no step leads to; the tile she comes from is open and at most two away', () => {
     const rule = stepRuleFor(b);
     for (const [x, y, tx, ty] of toldBy as [number, number, number, number][]) {
@@ -91,11 +113,10 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(steps).toBeGreaterThan(200);
   });
 
-  test('a walk held any way over it tells the kernel open tiles alone, each within the reach of one report and paid for by the time walked', () => {
+  test.each([7, 3 * 7919, 9 * 7919, 19 * 7919])('a walk (seed %i) tells reachable tiles and pays for them by the time walked', (seed) => {
     const rule = stepRuleFor(b);
     const land: Open = (x, y, from) => walkable(x, y, down.player) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || rule(from[0], from[1], x, y));
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
-    let seed = 7;
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
     // a tile that lies behind another named one is the inside of a house or a wall: what is drawn there holds her as in a cut one
@@ -114,35 +135,56 @@ describe('the ground her body walks on that the map calls shut', () => {
       let pos = first;
       // the server's own count of a walk's time, from a full purse as after a stand
       let [tick, movedAt] = [0, 0];
+      const frameMs = 1000 / 60;
       let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs: b.params.move_reach_max * LIGHT_STEP_MS, leg: null };
       for (let leg = 0; leg < 60; leg++) {
         const [dx, dy] = AROUND[roll(AROUND.length)]!;
         for (let f = 0; f < 24; f++) {
           const was = w.tile();
-          tick += 1000 / 60;
-          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, way, held);
+          // Both sessions round each frame before stamping a report.
+          tick += Math.round(frameMs);
+          const entered = w.frame([dx, dy], frameMs, LIGHT_STEP_MS, way, held);
           const on = w.tile();
           // the scene's own rule (world.ts): off this ground each tile entered is told as it is
           const tiles = [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
           for (const to of tiles) {
             expect(walkDistance(b, down, [...pos], [...to], 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
-            const at = Math.round(tick);
-            const paid = spendWalk(b, { ...down, player: { ...down.player, at: [...pos], movedAt } }, [...pos], [...to], at, purse.at, purse.creditMs, purse.leg);
+            const paid = spendWalk(b, { ...down, player: { ...down.player, at: [...pos], movedAt } }, [...pos], [...to], tick, purse.at, purse.creditMs, purse.leg);
             expect(paid, `told ${pos} then ${to}: more way than the time walked pays for`).toBeDefined();
             purse = paid!;
-            movedAt = at;
+            movedAt = tick;
             pos = to;
             told++;
           }
           // else the scene sets her down on the told tile's middle (world.ts besideTold)
-          expect(ground.holds(on[0], on[1], pos) || (on[0] === pos[0] && on[1] === pos[1]), `body on ${on}, told on ${pos}`).toBe(true);
+          if (on[0] !== pos[0] || on[1] !== pos[1]) {
+            if (!ground.holds(on[0], on[1], pos)) throw new Error(`body on ${on}, told on ${pos}`);
+          }
         }
       }
     }
     expect(told).toBeGreaterThan(500);
   }, 120_000);
 
-  test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow she stops where the hut\'s piece hides none of her', () => {
+  test.each([
+    [165, 768, [2, 10], [2, 12]],
+    [176, 770, [2, 10], [2, 12]],
+    [143, 769, [2, 10], [2, 12]],
+    [166, 770, [2, 10], [2, 12]],
+    [1314, 705, [19, 9], [20, 11]],
+    [1259, 705, [20, 9], [19, 11]],
+    [512.4, 705.9, [7, 11], [8, 11]],
+  ] as const)('a report at body %i,%i follows the land from %j to %j', (x, y, from, tile) => {
+    const reports = ground.told(x, y, from);
+    let at = from as readonly [number, number];
+    for (const to of reports) {
+      expect(walkDistance(b, down, [...at], [...to], 2), `told ${at} then ${to}`).toBeDefined();
+      at = to;
+    }
+    expect(at).toEqual(tile);
+  });
+
+  test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow what is drawn stops her there', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);
     const land = landOf(down);
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
@@ -156,31 +198,30 @@ describe('the ground her body walks on that the map calls shut', () => {
       for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, near);
       return [w.x - ox, w.y - oy + 12];
     };
-    // the hut's piece covers whoever has their soles over y1031 between the table and the post; what is drawn there: the table, the door's step, the post's foot
-    const DRAWN = [[118, 1003, 138, 1022], [134, 1000, 155, 1006], [176, 1023, 189, 1030]] as const;
+    // what is drawn there: the hut's front with the door's step, its side fence, the front fence, the table, the post with its lantern, the bank's edge below it
+    const DRAWN = [[80, 960, 176, 1006], [165, 969, 187, 995], [67, 987, 116, 1028], [110, 1000, 140, 1023], [174, 983, 204, 1034], [186, 1026, 210, 1056]] as const;
+    const off = ([x, y]: readonly [number, number]): number => Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x - 14, 0, x - 14 - x1), Math.max(y0 - y, 0, y - y1))));
     const far: string[] = [];
-    let yard = 0;
-    let most = 0;
+    let [yard, inside, most] = [0, 0, 0];
     for (const [dx, dy] of [[0, -1], [1, -1], [-1, -1], [1, 0]] as const) for (let x = 124; x <= 192; x += 4) for (let y = 1022; y <= 1038; y += 4) {
       const at = stopped(x, y, [dx, dy]);
       if (!at || at[0] < 118 || at[0] > 205) continue;
       yard++;
-      if (at[1] < 1031) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
-      if (dx !== 0 && dy !== 0 && at[0] > 142 && at[0] < 158) far.push(`${x},${y} held ${dx},${dy}: caught at ${at.map((v) => v.toFixed())}`);
-      if (dx === 0 && at[0] < 189) most = Math.max(most, ...[Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))))]);
+      if (at[1] < 1031) inside++;
+      if (dx === 0) most = Math.max(most, off(at));
+      if (off(at) > 16) far.push(`${x},${y} held ${dx},${dy}: ${off(at).toFixed(1)} px from anything drawn at ${at.map((v) => v.toFixed())}`);
     }
     expect(yard).toBeGreaterThan(20);
-    console.log(`the lake hut's yard from the path: ${yard} stops, the furthest ${most.toFixed(1)} px from the table, the step and the post`);
-    // over the 16 px of the rule until the piece is parted: decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md
-    expect(most).toBeLessThan(23);
-    // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
+    // the hut's one piece hid whoever stood north of y1031 between the table and the post, and two lines kept her on the path (#2220); the piece is parted (#1804) and she walks up to the door's step
+    expect(inside).toBeGreaterThan(20);
     let meadow = 0;
     for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {
       const at = stopped(x, y, [dx, dy]);
       if (!at || at[1] < 986 || at[1] > 1030) continue;
       meadow++;
-      if (at[0] - 14 < 205) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+      if (dx === -1 && dy === 0 && off(at) > 16) far.push(`${x},${y} held ${dx},${dy}: ${off(at).toFixed(1)} px from the post at ${at.map((v) => v.toFixed())}`);
     }
+    console.log(`the lake hut's yard: ${yard} stops from the path, ${inside} of them in the yard, the furthest ${most.toFixed(1)} px from what is drawn; ${meadow} from the meadow`);
     expect(meadow).toBeGreaterThan(6);
     expect(far).toEqual([]);
   });
@@ -197,7 +238,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     for (const [x, y] of YARD) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
     const open: Open = (x, y, from) => ground.open(landOf(whole), x, y, from);
     const file = standingBlocks(blocks as unknown as BlocksFile, whole.player.restored)!;
-    const before = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...file, lines: file.lines.filter((l) => !['west-hut-yard-front', 'west-hut-yard-edge', 'west-hut-fence'].includes(l.id)) });
+    const before = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...file, lines: file.lines.filter((l) => l.id !== 'west-hut-fence') });
     const stood = (x: number, y: number, feet: readonly Disc[]): boolean => Array.from({ length: 256 }, (_, i) => boxFree(x * 64 + 2 + 4 * (i % 16), y * 64 + 2 + 4 * Math.floor(i / 16), open, feet)).some(Boolean);
     const round = all.filter(([x, y]) => x >= 1 && x <= 5 && y >= 17 && y <= 22 && walkable(x, y, whole.player) && stood(x, y, before));
     expect(round.length).toBeGreaterThan(10);

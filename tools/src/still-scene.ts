@@ -2,7 +2,7 @@ interface StillSceneWrite {
   minute: number;
   /** the game's day (0 the first, noon to noon); left out, the clock only goes on to the next such minute */
   day?: number;
-  fire?: { at: readonly [number, number]; lit: boolean };
+  fire?: { at: readonly [number, number]; lit: boolean; /** the wood it still has, in logs; left out, as much as a fire holds */ logs?: number };
 }
 
 /** A page expression for capture rigs. Resolve the session and player at each write. */
@@ -29,7 +29,7 @@ export function stillSceneWrite(write: StillSceneWrite): string {
     }
     if (fire) {
       const { tick, state } = game.session;
-      state.player.own = { at: fire.at, lit: tick - 1000, until: fire.lit ? tick + 10 * day : tick, log: 100000 };
+      state.player.own = { at: fire.at, lit: tick - 1000, until: !fire.lit ? tick : fire.logs === undefined ? tick + 10 * day : tick + Math.round(fire.logs * 100000), log: 100000 };
     }
     return 1;
   })()`;

@@ -9,8 +9,11 @@
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
  * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * `footfalls` (a figure or a townsperson with `--sheet`): the steps one cycle holds, read from the cells (`clip-gate-footfalls.ts`), printed with their pictures and held to
+ * `steps_per_cycle` and to `compare.ours.steps_per_s`; a meta that names no count is judged by the cells, and with neither the lines that count steps fail.
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
+ * When `compare.about` proves the shipped walk, `foot-slip` reports a missing stride as INFO after `step-slip` passes, and `foot-hold` reports the byte-for-byte shipped sheet's reading as INFO held to today's game.
  * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
  * `drawing-blink` and `step-change` are read, and such a walk may show up to 60; without it, or seen from another side, 30 stays the most. See `clip-gate-many.ts`.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
@@ -30,6 +33,9 @@
  * the length and the size are the parent's.
  *
  * The render meta (a field a check needs and does not find fails it):
+ *   kind                         optional, only "marketing": a film for the public, 1920x1080 or 1080x1920 and 5 to 90 s.
+ *                                With body "none" and a no_figure reason, framing passes without feet points.
+ *                                The printed result and gate record start with the kind, including cuts of a marketing film.
  *   sky | studio                 every meta owes exactly one: `sky`, what the game page was asked for ("clear", "rain", "fog", or
  *                                "as the day gives it: rain at 12:00"), or `studio`, a few words, for a clip with no game page in it.
  *                                A `query` or `url` beside it must agree: sky "clear" needs sky=clear there.
@@ -39,9 +45,11 @@
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
  *   load                         owed by `figure-carry`: { carries, weight, might, race? }, what made the walk heavy (clip-gate-load.ts)
+ *   query, url                   the page the clip was recorded on (each a whole page); a clip with no game page says `studio` instead (`player-defaults`)
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
+ *   steps_per_cycle              the steps one cycle of the sheet holds. A figure's or a townsperson's lines that count steps need it unless the `--sheet` cells say it; no default
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
  *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
  *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
@@ -85,6 +93,7 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
+import { PREVIEW_QUERY, presenceOf } from '../../game/src/painted-presence';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
@@ -92,15 +101,13 @@ import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { CARRY, type CarryLoad, carryStepMs, checkCarryLoad } from './clip-gate-load.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
-import { checkSteps, type StepInputs } from './clip-gate-steps.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, readCount, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
 export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
-/** How far a clip's pace may sit from the game's, as a share (the order of 2026-12-08). */
-const PACE_TOLERANCE = 0.02;
 /** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
 /**
@@ -129,6 +136,9 @@ export function median(values: readonly number[]): number {
 
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
 const SECONDS = { min: 10, max: 16 } as const;
+const MARKETING_SECONDS = { min: 5, max: 90 } as const;
+const MARKETING_FRAME_SIZES = [FULL_PX, { w: FULL_PX.h, h: FULL_PX.w }] as const;
+const MARKETING_SOURCE = 'a film for the public, 28.12.2026';
 const SHEET = { columns: 4, rows: 3 } as const;
 const ORDER = 'the order of 2026-12-08';
 
@@ -155,6 +165,8 @@ interface MotionComparison {
 }
 
 export interface ClipMeta extends SeenMeta {
+  /** A film for the public uses "marketing"; absent uses the ordinary bars. */
+  kind?: string;
   /** the page's query string or whole URL the clip was recorded on (`?hold=` levers are read from it), and the levers by name */
   query?: string;
   url?: string;
@@ -180,7 +192,7 @@ export interface ClipMeta extends SeenMeta {
   /** The weather the game page was asked for, or `studio` (why no game page is in the picture): a meta names one of the two. */
   sky?: string;
   studio?: string;
-  /** Steps in one cycle; two (left and right) when absent. */
+  /** Steps in one cycle of the sheet. No default: a figure's or a townsperson's lines that count steps fail without it. */
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
   standing_height_art_px?: number;
@@ -355,6 +367,39 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
 }
 
+/**
+ * A film must be recorded in the game a player has. A page that names `painted=` keeps its own query whole and loses the game's defaults
+ * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` itself, and `base=1` when its land is valley-v1 (another land stands on
+ * no map of its own; a page that names no land is valley-v1). A page without `painted=` gets both, unless its own value comes first and turns it off.
+ * A `?preview` page gets the preview's own query after its values (game/src/main.ts).
+ * A meta says its page in `query` or `url`; a clip with no game page in it says so in `studio`, the word `checkSky` reads. A meta with neither fails:
+ * a film whose page is unknown is the one this check is for.
+ */
+export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
+  if (!meta) return [];
+  const texts = [meta.query, meta.url].filter(nonBlank);
+  const source = `${at('game/src/trial.ts', 'export const PAINTED_DEFAULT')}, presenceOf`;
+  const bar = 'the page a player has: the see-through on, and on valley-v1 the valley as the land (base=1)';
+  const line = (pass: boolean, value: unknown, info?: true): Check[] => [{ id: 'player-defaults', pass, value, bar, source, ...(info ? { info } : {}) }];
+  if (texts.length === 0) return nonBlank(meta.studio) ? line(true, { studio: meta.studio }, true)
+    : line(false, 'no page in the meta: write `query` (or `url`) as the page the clip was recorded on, or `studio` when no game page is in it');
+  const add = new Set<string>();
+  // words are no page: `none: no game here` would read as a page with the defaults
+  const words = texts.filter((t) => !/[?=]|:\/\//.test(t));
+  if (words.length > 0) return line(false, `not a page: ${JSON.stringify(words[0])}. Write the page the clip was recorded on, or say why no game page is in it in \`studio\``);
+  for (const text of texts) {
+    const page = text.split('#')[0]!; // the game reads location.search, which has no hash
+    const own = page.includes('?') ? page.slice(page.indexOf('?')) : page;
+    const search = new URLSearchParams(own).has('preview') ? `${own}&${PREVIEW_QUERY.slice(1)}` : own;
+    const q = new URLSearchParams(search);
+    const { seeThrough, base } = presenceOf(search);
+    if (!seeThrough && (q.has('painted') || q.has('seethrough'))) add.add('seethrough=1');
+    const valley = (q.get('painted') || 'valley-v1') === 'valley-v1';
+    if (!base && valley && (q.has('painted') || q.has('base'))) add.add('base=1');
+  }
+  return line(add.size === 0, add.size === 0 ? 'as a player has it' : `add ${[...add].join(' and ')} to the page's query (before any other value of the same key)`);
+}
+
 /** The sky words the page takes (`?sky=`, scenes/world.ts). */
 const FORCED_SKIES: readonly string[] = ['clear', 'rain', 'fog'];
 
@@ -381,11 +426,12 @@ const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: 
   body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
 
 /** The checks that read the meta alone. */
-export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}): Check[] {
+export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}, shippedStepsPassed = false): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => void checks.push({ id, pass, value: value ?? 'missing', bar, source });
 
+  if (meta.kind !== undefined) checks.push({ id: 'kind', pass: meta.kind === 'marketing', value: meta.kind, bar: 'marketing', source: MARKETING_SOURCE });
   add('camera', num(meta.elev_deg) && Math.abs(meta.elev_deg - CAMERA_DEG) < 1e-6, meta.elev_deg, Number(CAMERA_DEG.toFixed(4)), `asin(SQUASH), ${at('game/src/ring.ts', 'export const SQUASH')}`);
   add('art-px-scale', meta.art_px_scale === KIT_ART_PX, meta.art_px_scale, KIT_ART_PX, at('game/src/contact.ts', 'export const KIT_ART_PX'));
   checks.push(checkSky(meta));
@@ -427,10 +473,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   checks.push(...checkPosesPerSecond(posesPerS, { body, view, poses }, drawings, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:')));
 
   if (body?.startsWith(TOWNSPERSON)) {
-    const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
     const { min, max } = TOWNSPERSON_STEPS_PER_S;
-    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), steps === undefined ? undefined : Number(steps.toFixed(2)),
-      `${min} to ${max} steps a second (two steps a cycle unless the meta says otherwise), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
+    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), perCycle === undefined ? NO_STEP_COUNT : steps === undefined ? undefined : Number(steps.toFixed(2)),
+      `${min} to ${max} steps a second (steps_per_cycle over cycle_ms), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
   }
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
@@ -466,6 +513,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else if (meta.stride_art_px === undefined && shippedStepsPassed && !viewError && (view === undefined || view === 'side')) {
+    checks.push({ id: 'foot-slip', pass: true, info: true, value: 'missing',
+      bar: 'The compare line proved the shipped walk and step-slip passed from the frames, so a missing stride is informational.',
+      source: 'the ruling of 2026-12-28 (DECISIONS)' });
+  }
   else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
@@ -489,13 +541,15 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
 
   if (inPlace && !flying) {
-    const perCycle = meta.steps_per_cycle ?? 2;
-    const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
+    // an animal's clip with no count prints no cadence and is not refused: only a figure's or a townsperson's steps are judged
+    const counted = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
     const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;
     const step = steps !== undefined && positive(ground) ? ground / steps : undefined;
     const round = (v: number, d: number): number => Number(v.toFixed(d));
-    checks.push({ id: 'cadence', pass: step !== undefined && steps !== undefined, info: true,
-      value: step === undefined || steps === undefined ? 'missing' : {
+    checks.push({ id: 'cadence', pass: (perCycle === undefined && !counted) || (step !== undefined && steps !== undefined), info: true,
+      value: perCycle === undefined ? (counted ? NO_STEP_COUNT : 'no steps_per_cycle named: no cadence') : step === undefined || steps === undefined ? 'missing' : {
         cycle_ms: cycle, steps_per_cycle: perCycle, steps_per_s: round(steps, 2), step_art_px: round(step, 1),
         standing_height_art_px: height ?? 'not named', ...(height === undefined ? {} : { step_share_of_height: round(step / height, 3) }),
       },
@@ -640,8 +694,8 @@ const FRAMING_SOURCE = 'the framing ruling of 2026-12-15 (DECISIONS), fix desk #
 /**
  * Where the subject stands in the frame. Every sampled feet point (`subject_feet_px`, clip pixels) must lie in the middle 60% of the
  * clip's own width and height: a camera clamped at the map's edge lets the walker slide out of the picture, and no other line looks.
- * A subject that does not walk (a fire, a standing NPC) is named in `fixed_subjects` with its fixed feet point, and is measured the same way. Framing never passes
- * unmeasured: a clip with no feet point for any subject (no field, or an empty list with nothing walking, a body 'none' or a flight included) fails as
+ * A subject that does not walk (a fire, a standing NPC) is named in `fixed_subjects` with its fixed feet point, and is measured the same way.
+ * A marketing film with body "none" can give a `no_figure` reason instead. Otherwise, a clip with no feet point for any subject fails as
  * "framing unmeasured". An empty list with a walking body, or a malformed point, fails too. Every point is read before any is judged.
  */
 export function checkFraming(meta: ClipMeta | undefined, { width, height }: ClipInfo, body = meta?.body): Check {
@@ -650,6 +704,7 @@ export function checkFraming(meta: ClipMeta | undefined, { width, height }: Clip
   const [y0, y1] = [edge(height, FRAME_MIDDLE.from), edge(height, FRAME_MIDDLE.to)];
   const bar = `every subject feet point inside the middle 60% of the frame (x ${x0}-${x1}, y ${y0}-${y1})`;
   const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
+  if (meta?.kind === 'marketing' && body === 'none' && nonBlank(meta.no_figure)) return done(true, 'no figure is followed', meta.no_figure);
   const fixed = Array.isArray(meta?.fixed_subjects) ? meta.fixed_subjects : [];
   const walked = meta?.subject_feet_px;
   // a walking body is measured by its own points: fixed subjects beside it do not stand in for them
@@ -682,7 +737,13 @@ export function probe(clip: string): ClipInfo {
   return { width: stream.width, height: stream.height, seconds: Number(out.format.duration), ...(fps ? { fps } : {}) };
 }
 
-export function checkClip({ width, height, seconds }: ClipInfo): Check[] {
+export function checkClip({ width, height, seconds }: ClipInfo, kind?: ClipMeta['kind']): Check[] {
+  if (kind === 'marketing') {
+    return [
+      { id: 'frame-size', pass: MARKETING_FRAME_SIZES.some(({ w, h }) => width === w && height === h), value: `${width}x${height}`, bar: MARKETING_FRAME_SIZES.map(({ w, h }) => `${w}x${h}`).join(' or '), source: MARKETING_SOURCE },
+      { id: 'length', pass: seconds >= MARKETING_SECONDS.min && seconds <= MARKETING_SECONDS.max, value: Number(seconds.toFixed(2)), bar: `${MARKETING_SECONDS.min} to ${MARKETING_SECONDS.max} s`, source: MARKETING_SOURCE },
+    ];
+  }
   return [
     { id: 'frame-size', pass: width === FULL_PX.w && height === FULL_PX.h, value: `${width}x${height}`, bar: `${FULL_PX.w}x${FULL_PX.h}`, source: at('tools/src/fauna-count.ts', 'export const FULL_PX') },
     { id: 'length', pass: seconds >= SECONDS.min && seconds <= SECONDS.max, value: Number(seconds.toFixed(2)), bar: `${SECONDS.min} to ${SECONDS.max} s`, source: ORDER },
@@ -866,6 +927,7 @@ export function mismatch(child: Buffer, childInfo: ClipInfo, parent: Buffer, par
 }
 
 export interface Derived {
+  kind?: 'marketing';
   checks: Check[];
   parents: { path: string; pass: boolean; clip_sha256?: string; checks?: unknown }[];
 }
@@ -878,7 +940,7 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const info = probe(part.parent);
     const record = (() => {
       try {
-        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
+        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { kind?: unknown; pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
       } catch {
         return undefined;
       }
@@ -886,8 +948,8 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const sha = sha256File(part.parent);
     const why = record === undefined ? 'no record' : record.pass !== true ? 'its record fails' : record.clip_sha256 === undefined ? 'its record holds no clip_sha256: run clip:gate on it again'
       : record.clip_sha256 !== sha ? 'its record was written for another file'
-        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
-          ? 'its record is older than the lines figure-seen and one-place: run clip:gate on it again' : undefined;
+        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place', 'player-defaults'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
+          ? 'its record is older than the lines figure-seen, one-place and player-defaults: run clip:gate on it again' : undefined;
     return { part, info, sha, record, why };
   });
   const checks: Check[] = [];
@@ -921,7 +983,11 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     value: problems.length > 0 ? 'not compared' : parents.map(({ part }, i) => ({ parent: part.parent, worst_share: Number(worst[i]!.share.toFixed(4)), at_s: worst[i]!.at })),
     bar: `at most ${DERIVED.share * 100}% of the pixels more than ${DERIVED.pixelDiff} levels off the parent's, at ${DERIVED.frames} frames over the cut`,
     source: 'DERIVED, measured on the r7d card (DECISIONS 2026-12-13)' });
-  return { checks, parents: parents.map(({ part, sha, record, why }) => ({ path: part.parent, pass: why === undefined, clip_sha256: sha, checks: record?.checks })) };
+  return {
+    ...(parents.some(({ record }) => record?.kind === 'marketing') ? { kind: 'marketing' as const } : {}),
+    checks,
+    parents: parents.map(({ part, sha, record, why }) => ({ path: part.parent, pass: why === undefined, clip_sha256: sha, checks: record?.checks })),
+  };
 }
 
 const boxOf = (text: string | undefined, name: string): Box => {
@@ -1034,12 +1100,22 @@ export function main(argv: string[]): number {
   const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
+  // a figure's or a townsperson's steps a cycle are read from its cells; a meta that names none is judged by them
+  const counts = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
+  const read = meta && counts && steps.sheet && !derived ? readCount(meta, steps.sheet, steps.cellWidth, view.view).read : undefined;
+  const filled = meta && read && meta.steps_per_cycle === undefined ? { ...meta, steps_per_cycle: read.count } : meta;
+  const feet = !derived && (stepped || steps.sheet || body?.startsWith('figure-'))
+    ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells), ...(counts ? { count: { view: view.view } } : {}) }) : [];
+  const shippedStepsPassed = today !== undefined && feet.some((c) => c.id === 'step-slip' && c.pass);
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
-    ...compared, ...checkClip(info), ...(feel?.checks ?? []),
+    ...checkMeta(filled, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }, shippedStepsPassed),
+    ...feet, ...checkTickHold(meta), ...checkPlayerDefaults(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...compared, ...checkClip(info, meta?.kind), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
+  const marketing = meta?.kind === 'marketing' || derived?.kind === 'marketing';
   const record = {
+    ...(marketing ? { kind: 'marketing' } : {}),
     pass,
     clip_sha256: sha256File(clip),
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
@@ -1048,7 +1124,9 @@ export function main(argv: string[]): number {
     ...(flags.steps === undefined && flags.sheet === undefined ? {} : { steps: { sheet: flags.sheet, log: flags.steps } }),
     ...(feel ? { feel: feel.feel } : {}),
   };
-  writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
+  const json = JSON.stringify(record, null, 2);
+  writeFileSync(gatePath(clip), `${marketing ? json.replace('{\n  ', '{') : json}\n`);
+  if (marketing) console.log('kind: marketing');
   for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
   const how = derived ? `cut of ${derived.parents.map((p) => `${p.path} (${p.pass ? 'passing' : 'not passing'})`).join(' and ')}` : view.view === undefined ? '' : `view ${view.view}, from the ${view.from}`;
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}${how ? `  (${how})` : ''}${derived ? '' : `\n      ${sheetPath(clip)}`}`);

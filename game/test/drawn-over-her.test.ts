@@ -23,13 +23,14 @@ import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
 import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
 import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, FOOT_RADIUS, SOLE_DRAWN, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { paintedOakAt } from './helpers/painted-oaks';
 
 /** the world row the scene's first row lies on, px */
 const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
@@ -59,17 +60,19 @@ const GREEN = /oak|pine|tree|bush|flower|reed|grass|fern|birch|willow|shrub|plan
 
 /** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. A painted thing is named by its picture's id (painted-pieces.ts), which stays when the land is cut again. */
 const KNOWN: readonly string[] = [
-  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'b496c80983de bush',
+  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b496c80983de bush',
   '2a86a1abd523 rock', 'e01231185d22 rock', 'fe96e6834095 bush',
-  '64f30154408a ruin', 'c094cf6226f7 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush',
-  '0dd395507a18 ruin', '5c9c54b21726 rock', '04bfb7f4c92f rock',
+  '64f30154408a ruin', 'fcf41da0b6f5 rock',
+  '0dd395507a18 ruin', '04bfb7f4c92f rock',
   '4ccd47cacfe1 ruin',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,31', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
   // the hall's east wall, over the arm of whoever stands behind the loose block beside it (26.12)
   'a10c0da12af2 ruin',
+  // cut whole (28.12), each covered her at the same place before: the stone by the log 25 px of her and 51 now, the ruin's stones 91 and 121, their foot 18 px lower
+  'ab51e77660d5 rock', '61cdf0a31e5b ruin',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 85;
+const PLACES = 64;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -164,7 +167,7 @@ function treesToFell(b: Bundle, stage?: (r: Bundle['resources'][string], standin
     const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
     const standing = r?.solid ? drawingAt(b, id)! : undefined;
     const ref = r && standing && stage ? stage(r, standing) : standing;
-    const foot = ref && readFoot(b)(ref);
+    const foot = r && standing && ref && readFoot(b)(trunkRef(r, standing, ref));
     if (!r || !ref || !foot) return [];
     const f = frameOf(b, ref);
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
@@ -212,7 +215,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
   const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
   const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
   const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -323,7 +326,7 @@ test('a tree to fell keeps its place before what stands in front of its drawn fo
 
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
 const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
-  ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
+  ['6a15227aab4d house', 'the corner of the small house by the square', 229], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
 ];
 test('whoever has their soles past the row of the house, a street lamp or the sign is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
@@ -351,7 +354,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   const under = (x: number, y: number) => feet(x, y, state.player);
   const s = { pos: [0, 0] as [number, number], tick: 0, state };
   const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
-  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const FAR = 3 * ART_PX;
   const out = { flights: 0, back: [] as string[], twice: [] as string[], crossed: 0 };
   for (const t of [...painted, ...kitThings(bundle)].filter((q) => ids.includes(q.id))) {
@@ -416,8 +419,8 @@ test('the row held between the take-off and the landing mends what the feet alon
   expect(now.twice).toEqual([]);
 }, 240_000);
 
-/** Held there by a neighbour the trunk rule does not reach: a rock's drawn line (c9b0, 5345), or a kit oak or plant, whose row is its tile's lower edge and not its drawn foot. */
-const BY_A_NEIGHBOUR: readonly string[] = ['a915e8fd5744 bush', 'c9b080a6017e bush', '5345f076efef oak', 'f242fee9197b bush', '9d08d6b4f419 oak'];
+/** Held there by a neighbour the trunk rule does not reach: a drawn line (5345's rock, 4696's scarecrow fence, 3ffd's hut rail), or a kit oak or plant, whose row is its tile's lower edge and not its drawn foot. */
+const BY_A_NEIGHBOUR: readonly string[] = ['5345f076efef oak', '9d08d6b4f419 oak', '46965e905219 oak', '3ffdf8c06d95 bush'];
 /** the whole land walked with nothing left out, once for the two tests that read it */
 let whole: ReturnType<typeof pulled> | undefined;
 const wholeLand = (): ReturnType<typeof pulled> => (whole ??= pulled(bundle));
@@ -430,7 +433,7 @@ test('beside a painted trunk whoever has their soles past its foot is drawn befo
   console.log(`behind their own trunk with the soles past its foot: ${held.length} places at ${count.size} things; ${[...count].slice(0, 30).map(([id, n]) => `${id} ${n} ${held.find((f) => f.id === id)!.at}`).join('; ')}`);
   expect([...count.keys()].filter((id) => !BY_A_NEIGHBOUR.includes(id)), 'behind a tree by its own trunk').toEqual([]);
   expect(BY_A_NEIGHBOUR.filter((id) => !count.has(id)), 'mended: take the name off the list').toEqual([]);
-  expect(held.length).toBeLessThanOrEqual(20);
+  expect(held.length).toBeLessThanOrEqual(13);
 }, 120_000);
 
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
@@ -450,7 +453,7 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
-    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
+    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed, paintedOakAt(bundle))({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
     return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 720 && d.y < 1420) };
   };
 

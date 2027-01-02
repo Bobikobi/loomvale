@@ -89,6 +89,7 @@ describe('pool-box: the quick fill is the whole loop', () => {
         const p: BoxInputs = {
           size,
           stamp: stamps[Math.floor(r() * 2)]!,
+          off: r() < 0.5 ? 0 : Math.floor(r() * 17) - 8,
           lut: luts[Math.floor(r() * 2)]!,
           ux,
           uy,

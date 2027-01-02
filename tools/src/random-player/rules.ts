@@ -7,7 +7,12 @@ import {
   type Bundle,
   type GameEvent,
   type State,
+  type WildAnimal,
+  type WildEvent,
+  type WildKind,
+  BURNING_BRANCH,
   WEAR_SLOTS,
+  adaptState,
   bagCapacity,
   bagUsed,
   campBuilt,
@@ -15,16 +20,22 @@ import {
   carcassGoods,
   findSlot,
   awakeHuntTick,
+  fireOf,
   hpCap,
+  isTorch,
+  keyTile,
   loadMax,
   loadWeight,
+  logMsOf,
   npcTile,
   offeredTo,
   placedAt,
   resourceOf,
   rewardItem,
   serialize,
+  unitShare,
   unplacedWith,
+  walkableFor,
 } from '@game/kernel';
 
 export interface Fault {
@@ -45,6 +56,7 @@ export function owned(state: State): Counts {
   const all: Counts = {};
   const p = state.player;
   for (const box of [p.bag, ...Object.values(p.ground ?? {}), ...(p.packs ?? []).map((k) => k.items)]) for (const [id, n] of Object.entries(box)) add(all, id, n);
+  for (const id of p.pile?.logs ?? []) add(all, id, 1);
   return all;
 }
 
@@ -55,6 +67,21 @@ function usesSpent(state: State, item: string): number {
   for (const box of [...Object.values(p.groundWear ?? {}), ...(p.packs ?? []).map((k) => k.wear ?? {})]) n += box[item] ?? 0;
   return n;
 }
+
+/** A move of units between the bag, the ground and a pack: what a unit carries goes with it. */
+const MOVES: ReadonlySet<Action['t']> = new Set(['drop', 'pickup', 'takepack', 'takepackitem']);
+
+/** The units of hunt goods whose spoil clock still runs, wherever they are, by item and expiry. */
+function clocks(state: State, now: number): Counts {
+  const all: Counts = {};
+  const p = state.player;
+  for (const book of [p.huntStock?.bag ?? {}, ...Object.values(p.huntStock?.ground ?? {}), ...(p.packs ?? []).map((k) => k.batches ?? {})]) {
+    for (const [id, batches] of Object.entries(book)) for (const b of batches) if (b.until > now) add(all, `${id}@${b.until}`, b.qty);
+  }
+  return all;
+}
+
+const total = (counts: Readonly<Counts>): number => Object.values(counts).reduce((sum, n) => sum + n, 0);
 
 /** The step was refused: nothing may have moved. */
 export function checkRefused(before: State, text: string): Fault[] {
@@ -124,7 +151,7 @@ function sources(bundle: Bundle, before: State, a: Action, after: State, events:
 }
 
 /** What a step may take away without a word: spent, sold, eaten, burned, thrown, or a clock that ran out. */
-const SPENDS: ReadonlySet<Action['t']> = new Set(['eat', 'learn', 'feed', 'kindle', 'craft', 'restore', 'build', 'turnin', 'board', 'answer', 'sell', 'set_snare', 'throw']);
+const SPENDS: ReadonlySet<Action['t']> = new Set(['eat', 'learn', 'feed', 'kindle', 'light', 'craft', 'restore', 'build', 'turnin', 'board', 'answer', 'sell', 'set_snare', 'throw']);
 
 export function checkAccepted(bundle: Bundle, before: State, beforeText: string, a: Action, after: State, events: readonly GameEvent[], tick: number): Fault[] {
   const out: Fault[] = [];
@@ -179,7 +206,56 @@ export function checkAccepted(bundle: Bundle, before: State, beforeText: string,
       if (usesSpent(after, id) > (has[id] ?? 0) * uses) fault('mended', `${id} has more uses taken than its units hold`);
     }
   }
-  for (const e of events) if (e.e === 'bag_full' && (a.t === 'turnin' || a.t === 'answer')) fault('reward', `${e.qty} of ${e.item} of a reward found no room and are gone`);
+  for (const e of events) {
+    if (e.e !== 'bag_full') continue;
+    if (a.t === 'turnin' || a.t === 'answer') fault('reward', `${e.qty} of ${e.item} of a reward found no room and are gone`);
+    // what a dig draws has no room only in the bag: it lies at the feet, and is not told as gone
+    if (a.t === 'dig') fault('lost', `the ${e.item} the dig drew found no room and is gone`);
+  }
+
+  // a fall on the way takes the step's place: the work asked for was never done
+  const fell = events.some((e) => e.e === 'fall');
+  // a unit keeps what it carries when it is put down, picked up or lost in a fall: a tool its uses, hunt goods their clock
+  if (MOVES.has(a.t) || fell) {
+    for (const id of Object.keys(had)) {
+      const uses = bundle.items[id]?.tool?.uses;
+      if (uses === undefined || gone.has(id)) continue;
+      // two worn units that join may use one up: its uses went with it
+      const broke = events.filter((e) => e.e === 'tool_broke' && e.item === id).length;
+      const lost = usesSpent(before, id) - usesSpent(after, id) - broke * uses;
+      if (lost !== 0) fault('kept', `${id} had ${usesSpent(before, id)} uses taken, after ${a.t} it has ${usesSpent(after, id)}`);
+    }
+    const now = awakeHuntTick(after, tick);
+    const was = clocks(before, now);
+    const is = clocks(after, now);
+    for (const key of new Set([...Object.keys(was), ...Object.keys(is)])) {
+      if ((was[key] ?? 0) !== (is[key] ?? 0)) fault('kept', `${was[key] ?? 0} units of ${key} kept that spoil clock, after ${a.t} ${is[key] ?? 0} do`);
+    }
+  }
+
+  // what is put down or falls lies where somebody can stand to pick it up
+  const walk = walkableFor(bundle);
+  for (const [x, y] of [...Object.keys(p.ground ?? {}).map(keyTile), ...(p.packs ?? []).map((k) => k.at)]) {
+    if (!walk(x, y, p)) fault('ground', `things lie at ${x},${y}, where nobody can stand`);
+  }
+
+  // a log goes on a fire whole: its full burn is added, or the fire refuses it
+  if (!fell && a.t === 'feed' && a.item !== BURNING_BRANCH && !isTorch(bundle, a.item)) {
+    const from = Math.max(fireOf(before, a.fire)?.until ?? 0, tick);
+    const until = fireOf(after, a.fire)?.until ?? 0;
+    const log = logMsOf(bundle, after, a.fire);
+    const paid = (before.player.bag[a.item] ?? 0) - (p.bag[a.item] ?? 0);
+    if (until - from !== log || paid !== 1) fault('wood', `a log of ${log} ms added ${until - from} ms to ${a.fire} and took ${paid} from the bag`);
+  }
+
+  // experience is the active time of the work, whatever a client claims about how well it was done
+  if (!fell && (a.t === 'gather' || a.t === 'dig')) {
+    const node = a.t === 'gather' ? resourceOf(bundle, a.node) : undefined;
+    const dug = a.t === 'dig' ? bundle.treasures[bundle.instances[a.spot]?.source ?? ''] : undefined;
+    const time = a.t === 'gather' ? node && unitShare(node.active_ms, node.yield, before.nodes[a.node]?.taken ?? 0) : dug?.active_ms;
+    const paid = total(p.xp) - total(before.player.xp);
+    if (time !== undefined && paid !== time) fault('experience', `${a.t} took ${time} ms of active time and paid ${paid}`);
+  }
 
   // a task only goes forward
   const rank = (q: 'active' | 'done' | undefined): number => (q === undefined ? 0 : q === 'active' ? 1 : 2);
@@ -187,6 +263,24 @@ export function checkAccepted(bundle: Bundle, before: State, beforeText: string,
   // the numbers a player builds up never fall
   for (const [id, n] of Object.entries(before.player.xp)) if ((p.xp[id] ?? 0) < n) fault('experience', `${id} fell from ${n}`);
   return out;
+}
+
+/**
+ * A save of the running version adapts to itself: a load changes nothing the player has. What `adaptState` starts afresh
+ * whenever it runs is set so here first: the walk's finds at stake (`outing`, `groundFinds`, the pile's `finds`), a chase, and
+ * a missing `fight`. The game adapts a save only after its content or kernel changed, which is when that reset is meant.
+ */
+export function checkAdapt(bundle: Bundle, state: State): Fault[] {
+  const want = structuredClone(state);
+  want.player.outing = null;
+  want.player.chase = null;
+  want.player.fight ??= null;
+  delete want.player.groundFinds;
+  if (want.player.pile) delete want.player.pile.finds;
+  const got = adaptState(bundle, state, state.tick);
+  if (got && serialize(got) === serialize(want)) return [];
+  const differ = got ? [...new Set([...Object.keys(want.player), ...Object.keys(got.player)])].filter((k) => JSON.stringify(want.player[k as keyof typeof want.player]) !== JSON.stringify(got.player[k as keyof typeof got.player])) : [];
+  return [{ rule: 'adapt', what: got ? `a load of this version's own save changes ${differ.join(', ') || 'the world beside the player'}` : "a load refuses this version's own save" }];
 }
 
 /** Every number in the state is whole and none is below zero (a tile, a clock, a count alike); the last answer aboard starts at -1. */
@@ -278,6 +372,49 @@ export function checkEnd(bundle: Bundle, state: State): Fault[] {
     if (p.quests[id] !== 'active') continue;
     const why = waits(id);
     if (why) out.push({ rule: 'endless', what: why });
+  }
+  return out;
+}
+
+/** An animal as it was before a think: what the rules compare the think with. */
+export interface Before {
+  state: string;
+  under: boolean;
+  at: readonly [number, number];
+  last: number;
+}
+
+/** A sound made in the world: where, how loud, and when. */
+export interface Sound {
+  at: readonly [number, number];
+  r: number;
+  ms: number;
+}
+
+/** The states in which an animal is not listening for a new scare: it is already answering one. */
+const BUSY: ReadonlySet<string> = new Set(['FLEE', 'DEFEND', 'STALK', 'CHASE']);
+const ROUSED: ReadonlySet<string> = new Set(['ALERT', 'FLEE', 'DEFEND', 'STALK', 'CHASE']);
+
+/**
+ * One think of one animal. `ran`: the tiles it has entered since its flight began, this think's among them. `heard`: the loud
+ * sounds made since its think before; `awake`: whether these are its waking hours. `boxed`: a side of the tile it stood on is
+ * closed to a foot; only such an animal may be cornered.
+ */
+export function checkThink(kind: WildKind, a: WildAnimal, was: Before, events: readonly WildEvent[], ran: number, heard: readonly Sound[], awake: boolean, boxed: boolean): Fault[] {
+  const out: Fault[] = [];
+  const c = a.c;
+  const who = `${a.kind} of spot ${a.spot}`;
+  const fled = events.some((e) => e.e === 'flee' && e.id === c.id);
+  // a fleeing animal keeps moving: a think that starts and ends in flight enters a tile
+  if (was.state === 'FLEE' && c.state === 'FLEE' && a.path.length === 0) out.push({ rule: 'stands', what: `a fleeing ${who} stood at ${c.at.join()}` });
+  // and one that hides was seen to run first; cornered with no way out it drops flat where it is, by design
+  if (c.under && !was.under && (fled || was.state === 'FLEE') && ran === 0 && !boxed) out.push({ rule: 'vanished', what: `a startled ${who} was hidden at ${c.at.join()} before it moved` });
+  // every loud sound within its hearing rouses it, whatever moment of its think it came at
+  const listens = !was.under && !BUSY.has(was.state) && !(was.state === 'RETURN' && kind.tier !== 'flee') && !(was.state === 'ROOST' && !awake);
+  for (const n of listens ? heard : []) {
+    const r = n.r + kind.ear;
+    if ((was.at[0] - n.at[0]) ** 2 + (was.at[1] - n.at[1]) ** 2 > r * r) continue;
+    if (!fled && !ROUSED.has(c.state) && !events.some((e) => e.e === 'alert' && e.id === c.id)) out.push({ rule: 'unheard', what: `a ${who} at ${was.at.join()} did not hear the sound at ${n.at.join()} and stayed ${c.state}` });
   }
   return out;
 }

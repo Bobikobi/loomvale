@@ -23,6 +23,8 @@ export interface BoxTexels {
 export interface BoxInputs {
   size: number;
   stamp: Uint8Array;
+  /** how far the pool lies off its light's place along x, whole texels: the stamp is read that much aside, and past its edge there is no light. The land, the shadows and the way to the light stay */
+  off?: number;
   lut: Uint8Array;
   /** the same table on still water (the mask's WATER); undefined lights water as any ground */
   water?: Uint8Array;
@@ -35,11 +37,17 @@ export interface BoxInputs {
   shade: Uint8Array;
 }
 
+/** The pool's level at a texel, its stamp laid `off` aside. */
+function codeAt(p: BoxInputs, x: number, y: number): number {
+  const sx = x - (p.off ?? 0);
+  return sx < 0 || sx >= p.size ? 0 : p.stamp[y * p.size + sx]!;
+}
+
 /** One texel as the whole loop makes it. */
 export function boxTexel(b: BoxTexels, p: BoxInputs, x: number, y: number): void {
   const i = y * p.size + x;
   const out = b.u32;
-  const code = p.stamp[i]!;
+  const code = codeAt(p, x, y);
   if (code === 0) {
     out[i] = 0;
     if (b.clean) b.clean[i] = 0;
@@ -145,8 +153,18 @@ function plainFor(p: BoxInputs): Uint32Array {
 /** The same texels as `fillBoxAll`, by copying the open-ground box and working out again only the texels of standing pieces and of shadows. */
 export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
   const size = p.size;
-  b.u32.set(plainFor(p));
-  if (b.clean) for (const i of zerosOf(p.stamp)) b.clean[i] = 0;
+  const off = p.off ?? 0;
+  const plain = plainFor(p);
+  if (off === 0) {
+    b.u32.set(plain);
+    if (b.clean) for (const i of zerosOf(p.stamp)) b.clean[i] = 0;
+  } else {
+    // the same open-ground box, each row laid `off` aside
+    b.u32.fill(0);
+    const from = Math.max(0, -off), to = Math.min(size, size - off);
+    for (let at = 0; at < size * size; at += size) b.u32.set(plain.subarray(at + from, at + to), at + from + off);
+    if (b.clean) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (codeAt(p, x, y) === 0) b.clean[y * size + x] = 0;
+  }
   const st = p.st;
   if (st !== undefined) {
     const ya = Math.max(0, -p.y0);
@@ -163,7 +181,7 @@ export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
         const m = mask[row + x]!;
         if (m === 0) continue;
         if (m !== WATER) boxTexel(b, p, x, y);
-        else if (wet) b.u32[at + x] = wet[p.stamp[at + x]!]!;
+        else if (wet) b.u32[at + x] = wet[codeAt(p, x, y)]!;
       }
     }
   }

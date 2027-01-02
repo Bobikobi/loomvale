@@ -77,7 +77,7 @@ const MAGENTA = (a: string, box: [number, number, number, number]): string => `n
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** Where the figure stands on the screen (CSS px) and the camera's zoom: a still where the figure is not in the frame shows nothing of the walk. */
-const FIGURE = `(() => { const c = window.__game.world.cameras.main, [x, y, w, h] = window.__painted.walkerBox('player');
+const FIGURE = `(() => { const c = window.__game.world.cameras.main, [x, y, w, h] = window.__painted.walkerBox();
   const p = window.__game.world.player; return { x: x + w / 2, y: y + h / 2, w: w, h: h, view: [c.width, c.height], vis: p.visible, alpha: p.alpha, depth: p.depth, py: p.y, key: p.texture.key, scale: [p.scaleX, p.scaleY] }; })()`;
 
 /** The route from the feet's tile to the first tile at scene column `col` or beyond, by the engine's own `canWalk`, four ways; corners only plus the length. */
@@ -214,7 +214,7 @@ async function main(): Promise<number> {
       const a = await page.screenshot(path);
       const fig = await figureNow();
       const box = await page.eval<[number, number, number, number]>(BOUNDS);
-      // her own pixels: the same frame once more with her sprite filled magenta (tint mode FILL; the world clears her tint every frame in placeLantern, so clearTint is held off for the probe's frames); only her visible pixels turn magenta, and nothing else in the frame changes (hiding her drops her cover and see-through masks, so a still without her counts the fade as her)
+      // her own pixels: the same frame once more with her sprite filled magenta (tint mode FILL; the world clears her tint every frame in placeNightPools, so clearTint is held off for the probe's frames); only her visible pixels turn magenta, and nothing else in the frame changes (hiding her drops her cover and see-through masks, so a still without her counts the fade as her)
       await page.eval('(() => { const p = window.__game.world.player; window.__tint0 = [p.tintTopLeft, p.tintMode]; p.clearTint0 = p.clearTint; p.clearTint = function () { return this; }; p.setTint(0xff00ff).setTintMode(1); return 1; })()');
       await sleep(250);
       const m = await page.screenshot(join(outDir, 'probe.png'));

@@ -110,19 +110,18 @@ test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
 }, 60_000);
 
 /** The fall before the broken arch as it can be taken from the south, a part at a time, with the tiles of the arch way open. */
-const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
+const FALL = ['ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north'];
 const way = loadBundle().map.slots.find((sl) => sl.id === 'core/arch-way')!;
 const wayOpen: Open = (x, y, from) => open(x, y, from) || (x >= way.x && x < way.x + way.w && y >= way.y && y < way.y + way.h);
-test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
+test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'], [2, 'the east and the west part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
   const lines = blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id));
   const { walks, dead } = slants(FALL[gone]!, lines, wayOpen, land(lines));
   expect(walks).toBeGreaterThan(0);
   expect(dead).toEqual([]);
 }, 60_000);
 
-// west-hut-yard-front: the path before it is narrower than a start lies off; body-ground.test.ts walks at it from close by
-test('only the nine named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
-  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north', 'west-hut-lamp', 'west-hut-yard-front'].includes(id))).toEqual([]);
+test('only the eight named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
+  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north', 'west-hut-lamp'].includes(id))).toEqual([]);
 });
 
 test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {

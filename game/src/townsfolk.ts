@@ -73,6 +73,17 @@ export const THUNDER = {
   glance: 2200,
 } as const;
 
+export const FALL = {
+  /** tiles: the full-volume reach of DISTANCES.fall */
+  earshot: 5,
+  delay: THUNDER.delay,
+  late: THUNDER.late,
+  /** ms to hold the facing, enough to read it over one idle loop */
+  hold: 1200,
+  /** ms after a turn to let a run of nearby falls pass without swivelling again */
+  cooldown: 4000,
+} as const;
+
 export const ALONE = {
   /** ms until the first action of a person alone, then between actions: a floor and a spread from the person's id and the number of actions so far */
   first: 5000,
@@ -81,6 +92,13 @@ export const ALONE = {
   /** ms a person whose player is near waits at least before an action alone (so one is not owed the moment the player walks off) */
   after: 4000,
 } as const;
+
+type Facing = { view: View; flip: boolean };
+interface FallAttention {
+  noise: { at: number; dx: number; dy: number } | undefined;
+  glance?: { facing: Facing; resume: Facing; until: number } | undefined;
+  quietUntil: number;
+}
 
 /** What one person is doing now. Written by `step`, read by the scene; one per person, nothing is allocated a frame. */
 export interface Mind {
@@ -107,6 +125,8 @@ export interface Mind {
   heard: number;
   /** until when the person looks to the window (ms) */
   glancing: number;
+  /** Pending noise and the pose it briefly holds. Present only around a fall. */
+  fall?: FallAttention | undefined;
   /** the player's place relative to the person at the last tick (tiles), and since when it has not moved (ms): the turn waits for the player to stop */
   px: number;
   py: number;
@@ -186,6 +206,50 @@ function hear(spec: PersonSpec, m: Mind, look: Look, at: number): void {
   }
 }
 
+/** A tree or rock comes down. The scene calls this only for people standing there. */
+export function noticeFall(m: Mind, at: number, dx: number, dy: number): void {
+  if ((dx === 0 && dy === 0) || dx * dx + dy * dy > FALL.earshot ** 2) return;
+  const fall = (m.fall ??= { noise: undefined, quietUntil: -Infinity });
+  if (at >= fall.quietUntil) fall.noise = { at, dx, dy };
+}
+
+/** A log going into the fire uses the fall turn, if the listener is free at the feed. */
+export function noticeFireFeed(m: Mind, at: number, dx: number, dy: number, unavailable = false): void {
+  if (unavailable || m.action !== null || at < m.glancing) return;
+  noticeFall(m, at, dx, dy);
+}
+
+function turnToFall(m: Mind, look: Look, fall: FallAttention): Facing | undefined {
+  const { now, sheets } = look;
+  const unavailable = look.talking || !look.motion;
+  const busy = m.action !== null || now < m.glancing;
+  if (fall.glance) {
+    if (now < fall.glance.until && !unavailable && !busy) return fall.glance.facing;
+    // Resume the facing the ordinary player turn was using before the fall.
+    m.view = fall.glance.resume.view;
+    m.flip = fall.glance.resume.flip;
+    fall.glance = undefined;
+  }
+  const noise = fall.noise;
+  if (noise) {
+    const age = now - noise.at;
+    if (unavailable || age > FALL.late) fall.noise = undefined;
+    else if (!busy && age >= FALL.delay) {
+      fall.noise = undefined;
+      const side = Math.abs(noise.dx) > Math.abs(noise.dy);
+      const view = side ? 'left' : noise.dy < 0 ? 'back' : 'front';
+      if (sheets.has('idle', view)) {
+        const facing: Facing = { view, flip: side && noise.dx > 0 };
+        fall.glance = { facing, resume: { view: m.view, flip: m.flip }, until: now + FALL.hold };
+        fall.quietUntil = now + FALL.cooldown;
+        return facing;
+      }
+    }
+  }
+  if (!fall.noise && now >= fall.quietUntil) m.fall = undefined;
+  return undefined;
+}
+
 const frameOf = (elapsed: number, frames: number, ms: number): number => Math.floor(Math.max(0, elapsed) / Math.max(1, ms)) % Math.max(1, frames);
 
 /**
@@ -193,6 +257,7 @@ const frameOf = (elapsed: number, frames: number, ms: number): number => Math.fl
  * - Spoken to (a word newer than the last answered): an action, if none is running.
  * - A thunder, outside and not in a talk: the look up at the sky, once.
  * - In a room it is a turn to the window for a moment, by whoever looks up outside.
+ * - A nearby fall holds an idle facing for a moment after any action already running.
  * - Alone (the player further than the turning distance): an action every 14 to 30 s, the first after 5 to 21 s.
  * - Near: turned to the player; an action turns the person to the front for its length and back again after.
  * - Otherwise: the idle loop, from the front.
@@ -215,8 +280,10 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
     if (m.action === null && look.motion) begin(m, look, pick(spec, m, sheets));
   }
   if (look.thunderAt !== undefined && look.thunderAt > m.heard) hear(spec, m, look, look.thunderAt);
+  const fall = m.fall;
+  const fallView = fall && turnToFall(m, look, fall);
   if (m.near) m.nextAlone = Math.max(m.nextAlone, now + ALONE.after);
-  else if (look.motion && m.action === null && now >= m.nextAlone && now >= m.glancing) begin(m, look, pick(spec, m, sheets));
+  else if (look.motion && m.action === null && now >= m.nextAlone && now >= m.glancing && !fallView) begin(m, look, pick(spec, m, sheets));
   if (m.action !== null) {
     m.view = 'front';
     m.flip = false;
@@ -225,7 +292,7 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
     return;
   }
   const glance = now < m.glancing && look.motion && !look.talking ? look.window : undefined;
-  const want = glance ? viewToward(glance.dx, glance.dy, m.view, m.flip) : m.near && m.turned ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false };
+  const want = fallView ?? (glance ? viewToward(glance.dx, glance.dy, m.view, m.flip) : m.near && m.turned ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false });
   // a view whose idle sheet the kit does not hold is the front's
   const has = sheets.has('idle', want.view);
   m.view = has ? want.view : 'front';

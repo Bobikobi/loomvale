@@ -73,8 +73,11 @@ const cookieValue = (res: Response, name: string): string | null => {
   return null;
 };
 
+/** The name each provider gives itself in its answer (RFC 9207), as its own published metadata has it. */
+const ISS = { google: 'https://accounts.google.com', github: 'https://github.com/login/oauth' } as const;
+
 /** Run a whole sign-in against a provider and return the callback's response, the store and what the provider saw. */
-async function signIn(provider: 'google' | 'github', over: { code?: string; next?: string; store?: FakeStore } = {}) {
+async function signIn(provider: 'google' | 'github', over: { code?: string; next?: string; store?: FakeStore; iss?: string } = {}) {
   const store = over.store ?? new FakeStore();
   const prov = fakeProvider();
   const d = deps({ fetch: prov.fetch }, store);
@@ -82,7 +85,7 @@ async function signIn(provider: 'google' | 'github', over: { code?: string; next
   const to = new URL(began.headers.get('location')!);
   const state = to.searchParams.get('state')!;
   prov.nonce = to.searchParams.get('nonce');
-  const back = await callback(req(`/api/dev/auth/${provider}/callback?code=${over.code ?? 'good'}&state=${state}`, { cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` }), provider, d);
+  const back = await callback(req(`/api/dev/auth/${provider}/callback?code=${over.code ?? 'good'}&state=${state}&iss=${encodeURIComponent(over.iss ?? ISS[provider])}`, { cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` }), provider, d);
   return { began, to, state, back, store, d, prov };
 }
 
@@ -131,6 +134,15 @@ describe('built closed', () => {
 });
 
 describe('the sign-in', () => {
+  it.each(['google', 'github'] as const)('takes an answer from %s under the name it gives itself, and none under another', async (provider) => {
+    const { back } = await signIn(provider);
+    expect(back.headers.get('location')).toBe('/developers/');
+    expect(cookieValue(back, SESSION_COOKIE)).toBeTruthy();
+    const other = await signIn(provider, { iss: 'https://elsewhere.example' });
+    expect(other.back.headers.get('location')).toBe('/developers/join/?signin=failed');
+    expect(cookieValue(other.back, SESSION_COOKIE)).toBeNull();
+  });
+
   it('sends Google to its page with a state, PKCE S256 and the scopes openid profile, and binds the state to the browser', async () => {
     const { began, to, state, store } = await signIn('google');
     expect(`${to.origin}${to.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');

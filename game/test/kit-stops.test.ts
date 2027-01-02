@@ -12,29 +12,32 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import { T } from '../src/config';
 import { FIRE_LOOKS } from '../src/fires';
-import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
 import { PAINTED_TOP_ROWS, firstRow } from '../src/map-shift';
+import { rowRise } from '../src/prop-depth';
 import { drawingAt } from '../src/nodedrawing';
 import { beforePiece, behindTrunk, footRow } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
 import { mirroredAt } from '../src/plantlook';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
+import { paintedOakAt } from './helpers/painted-oaks';
 
 const whole: Bundle = loadBundle();
 /** How far the top of the drawn feet may stand under the lowest row, art px: 3 at rest, one more than a camp piece's bar (camp-feet.test.ts) so the ways behind stay open, and the half px `meet` stops short. */
 const BAR = 3.5;
 const feet = new Map<string, Foot | undefined>();
 
-function read(ref: string): Foot | undefined {
-  if (!feet.has(ref)) {
+function read(ref: string, lying = false, rise = 0): Foot | undefined {
+  const key = JSON.stringify([ref, lying, rise]);
+  if (!feet.has(key)) {
     const info = whole.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
     const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
     const frame = new Uint8Array(info.w * info.h * 4);
     for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
-    feet.set(ref, footOf(frame, info.w, info.h, 4 / info.density));
+    feet.set(key, footOf(frame, info.w, info.h, 4 / info.density, lying, rise));
   }
-  return feet.get(ref);
+  return feet.get(key);
 }
 
 const started = step(whole, newState(whole, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -45,22 +48,24 @@ const FIELD: Open = () => true;
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED: readonly string[] = JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted/valley-v1.rests.json'), 'utf8')).feet;
 const pieces = [
-  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, look: FIRE_LOOKS[p.sprite], b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
+  ...whole.map.props.filter((p) => isKitFootProp(p) || FOOTED.includes(p.id ?? '')).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, trunk: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, look: FIRE_LOOKS[p.sprite], b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
   ...Object.entries(whole.instances).flatMap(([id, i]) => {
     const r = i.kind === 'resource' ? whole.resources[i.source] : undefined;
     if (!r) return [];
     const b = { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } };
     // a flat thing (a flower, a tuft) has no foot and stops nobody
-    return kitFeetOf(b, read, {}, FOOTED)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, look: undefined, b }] : [];
+    const ref = drawingAt(b, id)!;
+    return kitFeetOf(b, read, {}, FOOTED, paintedOakAt(b))(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref, trunk: trunkRef(r, ref, ref), facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, look: undefined, b }] : [];
   }),
 ].map((p) => {
-  const foot = read(p.ref)!;
+  const foot = read(p.trunk)!;
+  const own = read(p.ref)!;
   const flip = !p.look && mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
   const cx = (p.x + p.w / 2) * ART_PX + (p.look?.dx ?? 0) * (ART_PX / T);
   const edge = (p.y + p.h) * ART_PX + (p.look?.dy ?? 0) * (ART_PX / T);
   const tree = Object.values<(typeof whole)['instances'][string]>(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
   // the row it sorts by: the drawing's lower edge, a tree to fell by its drawn foot
-  return { ...p, cx, flip, bottom: edge - foot.below, row: tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
+  return { ...p, cx, flip, bottom: edge - foot.below, lowest: edge - own.below, rise: Math.max(0, foot.below - own.below), row: tree ? edge - rowRise(Object.keys(p.b.instances)[0]!, foot.below) : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
 /** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
@@ -139,7 +144,7 @@ function passes(p: (typeof pieces)[number], all: readonly { x: number; y: number
 
 describe('a kit piece stops her at its drawn foot', () => {
   test.each(pieces)('$at', ({ b, bottom, left, right }) => {
-    const discs = kitFeetOf(b, read, {}, FOOTED)(s);
+    const discs = kitFeetOf(b, read, {}, FOOTED, paintedOakAt(b))(s);
     const mid = (left + right) / 2;
     for (const off of [-3, 0, 3]) {
       const south = meet(discs, mid + off, bottom + 90, [0, -1]).y + SOLE_DRAWN - FOOT_TALL - bottom;
@@ -158,7 +163,7 @@ describe('a kit piece stops her at its drawn foot', () => {
 
   /** The order she is drawn in, as world.ts `sortPlayer` counts it (art px): at her stop from the south she is before the piece, whatever stands beside her. */
   test('at her stop from the south she is drawn before the piece', () => {
-    const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
+    const all = kitFeetOf(whole, read, {}, FOOTED, paintedOakAt(whole))(s, trunks);
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
       const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
       const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
@@ -183,7 +188,7 @@ describe('a kit piece stops her at its drawn foot', () => {
       const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
       // the row the piece sorts by: its drawing's lower edge, for a tree to fell its drawn foot
       const front = p.row;
-      const { hem } = read(p.ref)!;
+      const { hem } = read(p.ref, false, p.rise)!;
       const { cx, flip } = p;
       const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
       const gaps = flip ? [...hem.gaps].reverse() : hem.gaps;
@@ -193,7 +198,7 @@ describe('a kit piece stops her at its drawn foot', () => {
       // wherever both feet are behind the drawn edge, the cut is over every column of ground they would show through
       for (let x = left + 12; x <= right - 12; x++) {
         const highest = Math.max(...gaps.slice(Math.max(0, Math.floor(x - 12 - left)), Math.ceil(x + 12 - left)));
-        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.bottom - highest : undefined]);
+        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.lowest - highest : undefined]);
       }
       // once one foot is seen beside it on either side, no toe is cut off
       expect([p.at, at(right - 5, y, front - 4), at(left + 5, y, front - 4)]).toEqual([p.at, undefined, undefined]);
@@ -210,7 +215,7 @@ describe('a kit piece stops her at its drawn foot', () => {
   test('she still passes behind every piece but the ones that stand against something', () => {
     const walkable = makeWalkable(whole, true);
     const nodeAt = new Map(Object.entries(whole.instances).filter(([, i]) => i.kind === 'resource').map(([id, i]) => [`${i.x},${i.y}`, id] as [string, string]));
-    const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
+    const all = kitFeetOf(whole, read, {}, FOOTED, paintedOakAt(whole))(s, trunks);
     const shut = pieces.filter((p) => !passes(p, all, (x, y) => canEnter(whole, walkable, nodeAt, s, x, y, [p.x, p.y + p.h - 1], true))).map((p) => p.at);
     expect(shut).toEqual(SHUT_BEHIND);
   });
@@ -227,7 +232,7 @@ const APPROACHES = [
 test.each(APPROACHES)('the town bowl stops her at its foot from the $side and she can feed it there', ({ side, from, way, beside }) => {
   const bowl = pieces.find((p) => p.b.map.props[0]?.id === BOWL)!;
   const bowlFeet = kitFeetOf(bowl.b, read, {}, FOOTED)(s);
-  const discs = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
+  const discs = kitFeetOf(whole, read, {}, FOOTED, paintedOakAt(whole))(s, trunks);
   const walkable = makeWalkable(whole, true);
   const ground = bodyGroundOf(whole, walkable);
   const nodeAt = new Map<string, string>();

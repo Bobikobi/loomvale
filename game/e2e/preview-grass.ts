@@ -21,7 +21,7 @@ async function signIn(page: Page, base: string, password: string): Promise<void>
 }
 
 async function toTheValley(page: Page, base: string): Promise<void> {
-  await page.goto(`${base}/preview/?preview&debug&seed=7&hold=${process.env.STILLS_FOG === '1' ? 'clock,fogland' : 'clock'}`);
+  await page.goto(`${base}/preview/?preview&debug&seed=7&hold=clock`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 120_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 30_000);

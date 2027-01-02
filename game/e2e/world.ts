@@ -10,7 +10,7 @@
  *   6  a figure walks across the seam: from the walkable start by the mount's own route to a cell east of the seam, a tile at a time on the held arrow key (the trunk's FreeWalk), every tile of
  *      the way open, the feet standing on each cell of the seam's span
  *   7  the light at 07:00, 13:00 and 19:30: the engine's light (`lightNow`) is the world's table at each minute, and the drawn frame follows it (13:00 brighter than 19:30, 19:30 warmer than 13:00)
- *   8  the picture keeps drawing while the light changes under it (round 5, R1): night with the lantern lit, then 13:00 at another cell, then night, then day again, five times (K1), the
+ *   8  the picture keeps drawing while the light changes under it (round 5, R1): night with empty hands, then 13:00 at another cell, then night, then day again, five times (K1), the
  *      same with the torch and with two standing lights (K2), and the clock swept through dusk and through dawn while she walks between two cells on the held key (K3): the engine's frame
  *      counter advances after every change and the page throws nothing
  *
@@ -18,6 +18,7 @@
  * fail). A station that fails stops the run after its own line. The browser it started is closed by its handle in `finally`.
  */
 import { createServer, type Server } from 'node:http';
+import { torchFixture } from './teleport';
 import { existsSync, readFileSync, statSync, mkdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Browser, type Page, sleep } from './cdp';
@@ -111,7 +112,7 @@ function openRoute(cells: string[], from: [number, number], to: [number, number]
 }
 
 async function toTheWorld(page: Page, url: string, id: string): Promise<void> {
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&hold=clock,grade`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&hold=clock,grade&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -170,14 +171,15 @@ async function main(): Promise<number> {
     const asked = new Set(log.filter((l) => l.path.startsWith(`/painted/${scene.id}/`)).map((l) => l.path.slice(`/painted/${scene.id}/`.length)));
     // the river's layers only for a land with a river course: a still-water land reads the bed alone and not the five river layers (V5b, painted.ts RIVER_LAYERS)
     const river = (scene as { river?: { sLength?: number } }).river?.sLength ? ['water.png', 'water-lut.png'] : [];
-    const need = ['scene.json', 'water.json', 'figures/lynx.json', 'ground.png', 'walls.png', 'objects.png', ...river, 'figures/slim_jog_down.png', 'figures/lynx-idle-down.png'];
+    const need = ['scene.json', 'water.json', 'ground.png', 'walls.png', 'objects.png', ...river];
     const unread = need.filter((f) => !asked.has(f));
+    const retired = [...asked].filter((f) => f.startsWith('figures/'));
     const same = painted.w === scene.width && painted.h === scene.height && painted.objects === scene.objects.length && painted.cols === scene.cols && painted.rows === scene.rows && painted.id === scene.id;
     const errs = page.errors.filter((e) => !/favicon/.test(e));
-    const ok5 = missing.length === 0 && unread.length === 0 && same && errs.length === 0;
+    const ok5 = missing.length === 0 && unread.length === 0 && retired.length === 0 && same && errs.length === 0;
     if (!done(ok5, 'the mount loads the exporter\'s folder: every file served, the size, cells and pieces as written, no page error',
       ok5 ? `${scene.id}: ${scene.width}x${scene.height}, ${scene.objects.length} pieces, ${asked.size} files read, 0 not found, 0 page errors`
-        : `not found ${JSON.stringify(missing.slice(0, 3))}; never read ${JSON.stringify(unread)}; scene as loaded ${JSON.stringify(painted)} against the folder's ${scene.width}x${scene.height}/${scene.objects.length}; page errors ${JSON.stringify(errs.slice(0, 2))}`)) return 0;
+        : `not found ${JSON.stringify(missing.slice(0, 3))}; never read ${JSON.stringify(unread)}; retired files read ${JSON.stringify(retired)}; scene as loaded ${JSON.stringify(painted)} against the folder's ${scene.width}x${scene.height}/${scene.objects.length}; page errors ${JSON.stringify(errs.slice(0, 2))}`)) return 0;
 
     // 6. a figure walks across the seam
     const feet = await page.eval<[number, number]>(`(() => { const b = window.__game.world.body; return [b.x, b.y]; })()`);
@@ -240,54 +242,50 @@ async function main(): Promise<number> {
       return [f1 - f0 >= 3, f1];
     };
     const put = (c: [number, number]): string => `(() => { const p = window.__painted, w = window.__game.world; const to = [p.x0 + ${c[0]}, p.y0 + ${c[1]}]; for (const s of [w.session, window.__game.session].filter(Boolean)) { s.pos = [to[0], to[1]]; if (s.state?.player) s.state.player.at = [to[0], to[1]]; } w.placePlayer(to[0], to[1]); return 1; })()`;
-    const held = (kind: string): string => `(() => { const q = new URLSearchParams(window.location.search); q.set('held', '${kind}'); history.replaceState(null, '', window.location.pathname + '?' + q.toString()); return 1; })()`;
-    // Hold both pose writers during K1 and K2 so returning to the same hour requests the same shadow texture.
-    const fixedKey = 'painted:figure_idle_down';
-    await page.eval(`(() => {
+    // Pin the live player's pose during K1 and K2 so the shadow reads the same texture each time.
+    const pose = await page.eval<{ key: string; frame: string; flip: boolean }>(`(() => {
       const w = window.__game.world;
-      window.__painted.stepFigure = () => {};
       w.showPlayer = () => {};
-      w.player.setTexture(${JSON.stringify(fixedKey)}, 0).setFlipX(false);
       window.__clock = 5000;
-      return 1;
+      return { key: w.player.texture.key, frame: String(w.player.frame.name), flip: w.player.flipX };
     })()`);
     const fixedPose = () => page.eval<boolean>(`(() => {
       const p = window.__game.world.player;
-      return p.texture.key === ${JSON.stringify(fixedKey)} && String(p.frame.name) === '0' && !p.flipX;
+      const held = ${JSON.stringify(pose)};
+      return p.texture.key.replace(/^torch:/, '') === held.key && String(p.frame.name) === held.frame && p.flipX === held.flip;
     })()`);
     const errs0 = page.errors.filter((e) => !/favicon/.test(e)).length;
     const fails: string[] = [];
-    const k = async (name: string, kind: string, lights: string, reps: number): Promise<void> => {
-      await page.eval(held(kind));
+    const k = async (name: string, torch: boolean, lights: string, reps: number): Promise<void> => {
+      await page.eval(torchFixture(torch));
       await page.eval(`window.__testlights = ${lights}`);
       for (let rep = 0; rep < reps; rep++) {
         for (const [night, cell] of [[true, cellA], [false, cellB], [true, cellA], [false, cellB]] as const) {
           await page.eval(`window.__painted.setMinuteFirstDay(${night ? 0 : 780})`);
           await page.eval(put(cell));
-          if (night) await page.eval(`(() => { window.__game.world.lightLantern(); window.__game.ui?.closeAll?.(); return 1; })()`);
           await sleep(150);
           const [ok, f] = await drew();
           const bad = page.errors.filter((e) => !/favicon/.test(e)).length - errs0;
           const pinned = await fixedPose();
           if (!ok || bad > 0 || !pinned) {
-            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}${pinned ? '' : ', injected pose changed'}`);
+            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}${pinned ? '' : ', pinned pose changed'}`);
             return;
           }
         }
       }
     };
-    await k('K1 lantern', 'lantern', '[]', 5);
-    await k('K2 torch', 'torch', '[]', 5);
-    await k('K2 two lights', 'lantern', `[{ c: ${cellA[0] - 2}, r: ${cellA[1]}, kind: 'torch' }, { c: ${cellA[0] + 2}, r: ${cellA[1]}, kind: 'torch' }]`, 5);
-    // K3: the clock goes through dusk and through dawn three minutes a frame, her lantern lit, while she walks between two cells on the held key
-    await page.eval(held('lantern'));
+    await k('K1 empty hand', false, '[]', 5);
+    await k('K2 torch', true, '[]', 5);
+    await k('K2 two lights', false, `[{ c: ${cellA[0] - 2}, r: ${cellA[1]}, kind: 'torch' }, { c: ${cellA[0] + 2}, r: ${cellA[1]}, kind: 'torch' }]`, 5);
+    // K3: the clock goes through dusk and through dawn three minutes a frame while she walks between two cells on the held key
+    await page.eval(torchFixture(false));
     await page.eval(`window.__testlights = []`);
-    await page.eval(`(() => { delete window.__painted.stepFigure; delete window.__game.world.showPlayer; return 1; })()`);
+    await page.eval(`(() => { delete window.__game.world.showPlayer; return 1; })()`);
     const sweeps: string[] = [];
     for (const [from, to, label] of [[960, 1320, 'dusk 16:00 to 22:00'], [180, 540, 'dawn 03:00 to 09:00']] as const) {
       await page.eval(`window.__painted.setMinuteFirstDay(${from})`);
       await page.eval(put(cellA));
-      await page.eval(`(() => { const s = { m: ${from}, end: ${to}, done: false, frames: 0 }; window.__sweep = s; const tick = () => { if (s.done) return; s.m += 3; s.frames++; window.__painted.setMinuteFirstDay(s.m % 1440); if (s.frames % 20 === 0) window.__game.world.lightLantern(); if (s.m >= s.end) s.done = true; else requestAnimationFrame(tick); }; window.__game.world.lightLantern(); requestAnimationFrame(tick); return 1; })()`);
+      await page.eval(`(() => { const s = { m: ${from}, end: ${to}, done: false, frames: 0 }; window.__sweep = s; const tick = () => { if (s.done) return; s.m += 3; s.frames++; window.__painted.setMinuteFirstDay(s.m % 1440); if (s.m >= s.end) s.done = true; else requestAnimationFrame(tick); }; requestAnimationFrame(tick); return 1; })()`);
       const walk8 = new FreeWalk(page, false);
       let legs = 0;
       let lastF = await frame();
@@ -308,8 +306,8 @@ async function main(): Promise<number> {
       sweeps.push(`${label} ${legs} legs`);
     }
     const ok8 = fails.length === 0;
-    done(ok8, 'the frame counter advances after every change of the light (night/day at two cells, lantern, torch, two standing lights, five repeats each) and through a clock sweep (three minutes a frame) of dusk and dawn with her walking, and the page throws nothing',
-      ok8 ? `K1 lantern 5 x 4 changes, K2 torch 5 x 4 and two lights 5 x 4, K3 sweeps ${sweeps.join(', ')}: the counter advanced every time, 0 page errors`
+    done(ok8, 'the frame counter advances after every change of the light (night/day at two cells, empty hands, torch, two standing lights, five repeats each) and through a clock sweep (three minutes a frame) of dusk and dawn with her walking, and the page throws nothing',
+      ok8 ? `K1 empty hand 5 x 4 changes, K2 torch 5 x 4 and two lights 5 x 4, K3 sweeps ${sweeps.join(', ')}: the counter advanced every time, 0 page errors`
         : `${fails.join('; ')}; page errors ${JSON.stringify(page.errors.slice(0, 2))}`);
     return 0;
   } catch (e) {

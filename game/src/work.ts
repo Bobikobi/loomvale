@@ -49,7 +49,7 @@ export async function nextUnit(hands: WorkHands, action: Action, leaving: boolea
 }
 
 /** The actions a step ends: until the time is up the session can put everything back (`cancelWork`). A lift, a throw and a boat's passage are not work. */
-export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft', 'build', 'kindle', 'restore', 'dress']);
+export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft', 'build', 'kindle', 'light', 'restore', 'dress']);
 
 /** A stick already pushed counts on another axis from here: a thumb that wobbles has pressed nothing new. */
 const PUSH = 0.38;
@@ -90,9 +90,9 @@ export interface Swings {
   period: number;
 }
 
-/** A whole number of equal swings (at least two) that fills `ms`, so the last blow lands as the work ends. */
+/** A whole number of equal swings (at least one: a good axe takes a log a blow, COLLECTING.md 3) that fills `ms`, so the last blow lands as the work ends. */
 export function swingsFor(ms: number): Swings {
-  const count = Math.max(2, Math.round(ms / SWING_MS));
+  const count = Math.max(1, Math.round(ms / SWING_MS));
   return { count, period: Math.max(1, ms) / count };
 }
 

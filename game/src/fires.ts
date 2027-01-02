@@ -4,8 +4,11 @@
  * the game tick the caller passes, never from a clock of the client's own.
  */
 import {
+  DEFAULT_LOG_LIES,
+  KINDLE_FROM,
   OWN_FIRE,
   type Bundle,
+  type LogLie,
   burnsAsWood,
   campBuilt,
   fireBurns,
@@ -13,9 +16,12 @@ import {
   fireOf,
   fireWarnMs,
   idivUp,
+  isFireRing,
   isNight,
   lastDusk,
+  logMeeting,
   logMsOf,
+  logsWanted,
   minuteOfDay,
   nextLogAt,
   nightEnds,
@@ -30,28 +36,24 @@ export function fireName(id: string): string {
   return id.slice(id.indexOf('/') + 1).replaceAll('-', ' ');
 }
 
-/** The camp part whose logs and time build the player's own fire: the kernel's `kindle` reads its inputs (NEXT 21 a). */
-const KINDLE_FROM = 'core/campfire';
+/** Only a pile on the camp ring pays toward building that fire. */
+export function ringPile(b: Bundle, s: PublicState): PublicState['player']['pile'] {
+  const pile = s.player.pile;
+  return pile && isFireRing(b, pile.at) ? pile : undefined;
+}
 
 /**
  * How many of an item the bag holds that a fire may take: while an open task asks for the campfire, the logs it is built from are the task's,
  * so neither button offers to burn them (a player who took what was offered fell back to 0/2). The kernel burns them when it is asked to.
  */
-function spare(b: Bundle, s: PublicState, item: string): number {
+export function spare(b: Bundle, s: PublicState, item: string): number {
   const held = s.player.bag[item] ?? 0;
-  const need = b.camps[KINDLE_FROM]?.inputs.find((input) => input.item === item)?.qty ?? 0;
-  if (held === 0 || need === 0) return held;
+  if (held === 0 || logsWanted(b, undefined, item) === 0) return held;
   for (const id in s.player.quests) {
     if (s.player.quests[id] !== 'active' || !b.quests[id]?.steps.some((st) => st.kind === 'build' && st.camp === KINDLE_FROM)) continue;
-    return campBuilt(b, s, KINDLE_FROM) ? held : held - need;
+    return campBuilt(b, s, KINDLE_FROM) ? held : Math.max(0, held - logsWanted(b, ringPile(b, s), item));
   }
   return held;
-}
-
-/** Whether the bag holds what kindling takes, so the Build a fire button has a place (the kernel keeps the logs on a refusal). */
-export function holdsKindling(b: Bundle, s: PublicState): boolean {
-  const camp = b.camps[KINDLE_FROM];
-  return camp !== undefined && camp.inputs.every((input) => spare(b, s, input.item) >= input.qty);
 }
 
 /**
@@ -69,6 +71,13 @@ export function fireStage(b: Bundle, s: PublicState, id: string, tick: number): 
   if (left * 4 > log * 3) return 'full';
   if (left * 2 > log) return 'steady';
   return tick < fireEmbersAt(b, s, id, fire) ? 'low' : 'embers';
+}
+
+/** The wood a fire has left, in logs of its own, 0 once it is out: what its flame, its light, its smoke and its sound are all read from. The stages above are for words and quests. */
+export function fireWood(b: Bundle, s: PublicState, id: string, tick: number): number {
+  const fire = fireOf(s, id);
+  if (fire === undefined || fire.until <= tick) return 0;
+  return Math.min(b.params.fire.cap, (fire.until - tick) / logMsOf(b, s, id));
 }
 
 /** The wood a Feed sends: a log when the bag holds one to spare, else the first wood item in the bag; undefined with no wood. */
@@ -238,6 +247,8 @@ export const TOO_DARK = 'Too dark to read.';
 
 /** The share of a 64 px wide fire ring the kit's rings are drawn at since 19.12 (51 art px across, the painted ring's own width, tools/src/kit/object-sizes.ts): what stands over the ring in code is drawn at it too. */
 export const FIRE_SHARE = 51 / 64;
+/** A fire laid by hand on open ground: a log is a little over half a body long, and the burnt logs it leaves are the same wood. */
+export const OWN_FIRE_FIT = 0.88;
 
 /** How far over the ring's foot each part of a fire starts, in world units (4 art px). */
 export const FIRE_RISE = { flame: 3 * FIRE_SHARE, light: 4 * FIRE_SHARE, sparks: 6 * FIRE_SHARE, pop: 7 * FIRE_SHARE, smoke: 12 * FIRE_SHARE } as const;
@@ -267,7 +278,14 @@ export const FIRE_LOOKS: Readonly<Record<string, FireLook>> = {
   },
 };
 
-/** Where each part of a fire stands for a tile: the base is the tile's bottom edge, and every part keeps its depth with it. */
+/** Project a ground pose at the foot row of the tile's drawing. */
+export const LOG_FOOT = 0.4;
+export const HAND_FIRE_FLAME_LIFT = FIRE_RISE.flame;
+
+export function logCentre(at: readonly [number, number], { x, y }: LogLie, tilePx: number): readonly [number, number] {
+  return [(at[0] + 0.5 + x / 16) * tilePx, (at[1] + 0.5 + y / 16 + LOG_FOOT) * tilePx];
+}
+
 export interface FireSpot {
   x: number;
   bottom: number;
@@ -283,18 +301,26 @@ export interface FireSpot {
 }
 
 /** The parts of a fire on `tile` of `tilePx` pixels: a fire kindled a row lower draws, and smokes, from its own row. */
-export function fireSpot(tile: readonly [number, number], tilePx: number): FireSpot {
-  const bottom = (tile[1] + 1) * tilePx;
+export function fireSpot(tile: readonly [number, number], tilePx: number, lie?: readonly LogLie[]): FireSpot {
+  const [first, second] = lie ?? DEFAULT_LOG_LIES;
+  const pose = first ?? DEFAULT_LOG_LIES[0]!;
+  const meeting = second && logMeeting(pose, second);
+  const anchor = meeting
+    ? { ...pose, x: meeting.x / meeting.denominator, y: meeting.y / meeting.denominator }
+    : pose;
+  const [x, foot] = logCentre(tile, anchor, tilePx);
+  const bottom = foot + HAND_FIRE_FLAME_LIFT;
+  const depth = (tile[1] + 1 + anchor.y / 16) * tilePx;
   return {
-    x: (tile[0] + 0.5) * tilePx,
+    x,
     bottom,
     flameY: bottom - FIRE_RISE.flame,
     lightY: bottom - FIRE_RISE.light,
     sparksY: bottom - FIRE_RISE.sparks,
     smokeY: bottom - FIRE_RISE.smoke,
-    depth: bottom,
-    flameDepth: bottom + 0.01,
-    sparksDepth: bottom + 0.02,
-    smokeDepth: bottom + 0.005,
+    depth,
+    flameDepth: depth + 0.01,
+    sparksDepth: depth + 0.02,
+    smokeDepth: depth + 0.005,
   };
 }

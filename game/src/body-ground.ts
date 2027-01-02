@@ -13,8 +13,11 @@
  *
  * `cut` may name an open tile too, one whose picture holds ground of two heights (a bank drawn on a slant): it belongs to its own height and to the height beside it, and the drawn feet
  * along the bank keep the two apart. Its own sides are split by the map's levels, since the stairs near by join the two by a few steps. A stair tile is stood on from it and is on no side.
+ *
+ * A named tile of a way the player clears (24,15 under the broken arch) is this ground only while the map shuts it: once its stones have gone she walks on it from every side, as on any
+ * open tile, and is told on it.
  */
-import { type Bundle, type Hazard, hazardsOf, isGap, levelAt, stepRuleFor, type makeWalkable, windowOpen } from '@game/kernel';
+import { type Bundle, type Hazard, type WorldView, hazardsOf, isGap, levelAt, stepRuleFor, type makeWalkable, windowOpen } from '@game/kernel';
 
 import named from './body-ground.json';
 import { ART_PX, BODY_BOX, type Disc, type Open, segmentFree } from './walking';
@@ -23,7 +26,7 @@ type Tile = readonly [number, number];
 
 /** The most steps of land between two tiles told one after the other: what the kernel always allows (`stepReach`). */
 const NEAR = 2;
-/** The longest way over land looked for from the tile told to the next one, in steps. */
+/** The longest way over land looked for during a report, in steps. */
 const FAR = 8;
 /** How much nearer another tile must be before she is told on it, art px: standing on the line between two does not swap them. */
 const KEEP = 8;
@@ -63,8 +66,11 @@ export interface Names {
 
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
 
-/** The body's ground of a land. The slot of a restored way (a bridge) is not beside any: from the water at its side the parapet stops her, or she slides along it. */
-export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, names: Names = named): BodyGround {
+/**
+ * The body's ground of a land. The slot of a restored way (a bridge) is not beside any: from the water at its side the parapet stops her, or she slides along it.
+ * `view`: the player as they stand now, asked for a named tile of such a way alone; without one no way is open.
+ */
+export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, names: Names = named, view?: () => WorldView | undefined): BodyGround {
   const { width, height } = b.map;
   const bare = { restored: [], camp: [] };
   const step = stepRuleFor(b);
@@ -181,6 +187,35 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     sides.set(key(x, y), [...(sides.get(key(x, y)) ?? []), ...groups]);
     rings.set(key(x, y), [...(rings.get(key(x, y)) ?? []), ...groups.flat()]);
   }
+  const defaultSide = new Map([...sides].map(([id, groups]) => {
+    const by = comes.get(id);
+    return [id, (by && groups.find((side) => side.some((t) => same(t, by)))) ?? groups[0]] as const;
+  }));
+  const reports = (path: readonly Tile[]): Tile[] => path.filter((_, i) => (path.length - 1 - i) % NEAR === 0);
+  /** A drawn slope can leave a cut beside land whose map route goes round to a stair. Work out those longer reports here. */
+  const exits = new Map<number, Map<number, Tile[]>>();
+  for (const [x, y] of cut) {
+    const ring = rings.get(key(x, y));
+    if (!ring) continue;
+    for (const [dx, dy] of EIGHT) {
+      const to: Tile = [x + dx, y + dy];
+      const id = key(to[0], to[1]);
+      if (!land(to[0], to[1]) || rings.has(id)) continue;
+      const level = levelAt(b.map, to[0], to[1]);
+      for (const at of ring) {
+        if (levelAt(b.map, at[0], at[1]) === level) continue;
+        const from = key(at[0], at[1]);
+        const cached = exits.get(id);
+        if (cached?.has(from)) continue;
+        const path = way(at, to, 2 * FAR);
+        if (path && path.length > FAR) {
+          const by = cached ?? new Map<number, Tile[]>();
+          by.set(from, reports(path));
+          exits.set(id, by);
+        }
+      }
+    }
+  }
   // the ways in and out of each, by the tile on the other side
   const doors = new Map<number, Set<number>>();
   for (const [x, y] of ground) {
@@ -194,11 +229,9 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     doors.set(key(x, y), to);
   }
   // her box leans over the side of a tile that is another bank's ground, or beside a bridge's deck, and the drawn line keeps her middle out
-  const leant = new Set<number>();
   /** the tiles that are no ground of the list (the deck, or the bank beside it) her box leans from, by the tile it leans over */
   const leansFrom = new Map<number, Tile[]>();
   for (const [x, y, tx, ty] of names.lean ?? []) {
-    leant.add(key(x!, y!)).add(key(tx!, ty!));
     doors.get(key(x!, y!))?.add(key(tx!, ty!));
     doors.get(key(tx!, ty!))?.add(key(x!, y!));
     for (const [on, by] of [[[x!, y!], [tx!, ty!]], [[tx!, ty!], [x!, y!]]] as [Tile, Tile][]) if (!rings.has(key(by[0], by[1]))) leansFrom.set(key(on[0], on[1]), [...(leansFrom.get(key(on[0], on[1])) ?? []), by]);
@@ -225,17 +258,24 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       }
       front = next;
     }
-    return both[0];
+    return defaultSide.get(tile);
+  };
+  /** the named tiles of a way the player opens, and whether one is open now: then the map's own rule holds there */
+  const onWays = new Set(ground.filter(([x, y]) => onWay(x, y)).map(([x, y]) => key(x, y)));
+  const opened = (x: number, y: number): boolean => {
+    if (!onWays.has(key(x, y))) return false;
+    const now = view?.();
+    return now !== undefined && walkable(x, y, now);
   };
   return {
     beside: (x, y) => rings.get(key(x, y)),
     holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(leansFrom.get(key(x, y)) ?? [])].some((t) => same(t, at)),
     den: (x, y) => dens.get(key(x, y)),
     open: (walk, x, y, from) => {
-      const into = doors.get(key(x, y));
+      const into = opened(x, y) ? undefined : doors.get(key(x, y));
       const deck = over.get(key(x, y));
       if (into) return into.has(key(from[0], from[1])) && (!open2.has(key(x, y)) || walk(x, y, [x, y])) && (!deck || walk(deck[0], deck[1], deck));
-      const out = doors.get(key(from[0], from[1]));
+      const out = opened(from[0], from[1]) ? undefined : doors.get(key(from[0], from[1]));
       return out ? out.has(key(x, y)) && walk(x, y, [x, y]) : walk(x, y, from);
     },
     told: (x, y, at) => {
@@ -251,17 +291,25 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
         return same(to, at) || (deck.some((t) => same(t, at)) && off(x, y, at) <= off(x, y, to) + KEEP) ? [] : [to];
       }
       // open tiles with no way onto them: one who stands there by the kernel (a jump, an old save) walks among them as told
-      const own = land(tile[0], tile[1]) && !open2.has(key(tile[0], tile[1])) && way(at, tile, NEAR) !== undefined;
+      const own = opened(tile[0], tile[1]) || (land(tile[0], tile[1]) && !open2.has(key(tile[0], tile[1])) && way(at, tile, NEAR) !== undefined);
       const ring = own ? undefined : (sideOf(key(tile[0], tile[1]), at) ?? rings.get(key(tile[0], tile[1])));
       if (ring) {
         to = ring[0]!;
         for (const t of ring) if (off(x, y, t) < off(x, y, to)) to = t;
         if (ring.some((t) => same(t, at)) && off(x, y, at) <= off(x, y, to) + KEEP) return [];
       }
-      // no two tiles told one after the other lie further apart than a report always reaches
-      // and with no way there her middle is a pixel over the side her box leans over: she stays told on her own bank
+      // No two tiles told one after the other lie further apart than a report always reaches.
+      const exit = exits.get(key(to[0], to[1]))?.get(key(at[0], at[1]));
+      if (exit) return exit.slice();
       const path = way(at, to, FAR);
-      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : ring && leant.has(key(tile[0], tile[1])) ? [] : [to];
+      if (path) return reports(path);
+      // The table omits whole restoration slots, including any walkable bank within them.
+      if (Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
+          (onWay(to[0], to[1]) || onWay(at[0], at[1])) &&
+          step(at[0], at[1], to[0], to[1]) && walkable(to[0], to[1], view?.() ?? bare)) return [to];
+      // On ground of the list she keeps the tile she is told on. Off it, on a tile of the map's own, she is told where she stands: an old tile the map leads nowhere from (one of two heights, told
+      // on the other height by a jump or a save) would set her down there.
+      return ring ? [] : [to];
     },
     lands: (x, y, discs) => {
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];

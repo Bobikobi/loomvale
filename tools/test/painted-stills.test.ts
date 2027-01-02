@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BEATS_AT_START, FADES_LEFT, LIT_SO_FAR, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
+import { EFFECTS } from '../../game/src/effects';
+import { FlameOutline, flameWood } from '../../game/src/flame-outline';
+import { BEATS_AT_START, FADES_LEFT, FLAMES_AGAIN, LIT_SO_FAR, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -35,6 +37,16 @@ describe('the list of scenes', () => {
   it('refuses a lever the game does not know, when it is told which it does', () => {
     expect(() => readStills([{ ...one, hold: ['nosuch'] }], new Set(['wind']))).toThrow(/nosuch/);
   });
+  it('takes a film of the moving land, and fills in its pace and its lead', () => {
+    const moving = { ...one, moving: true, fire: [18, 6] };
+    expect(readStills([{ ...moving, film: { seconds: 20, out: 3 } }])[0]!.film).toEqual({ seconds: 20, fps: 12, lead: 5, out: 3 });
+    expect(() => readStills([{ ...one, film: { seconds: 20 } }])).toThrow(/moving/);
+    expect(() => readStills([{ ...one, moving: true, film: { seconds: 20, out: 3 } }])).toThrow(/ends a fire/);
+    expect(() => readStills([{ ...moving, film: { seconds: 0 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, fps: 8 } }])).toThrow(/film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, out: 5 } }])).toThrow(/inside the film/);
+    expect(() => readStills([{ ...moving, film: { seconds: 5, speed: 2 } }])).toThrow(/film/);
+  });
   it('takes a body off the middle of its tile, and no other tile', () => {
     expect(readStills([{ ...one, body: [18.31, 3.81] }])[0]!.body).toEqual([18.31, 3.81]);
     expect(readStills([{ ...one, inside: { house: 'core/elder', cell: [12, 7] } }])[0]!.inside).toEqual({ house: 'core/elder', cell: [12, 7], strike: 0 });
@@ -51,9 +63,9 @@ describe('the list of scenes', () => {
 });
 
 describe('the pages', () => {
-  it('shares one page between scenes that differ in place, hour, sky, lantern and fire', () => {
-    const list = readStills([one, { ...one, name: 'b', light: 'torch' }, { ...one, name: 'c', at: [13, 11], hour: '22:30', sky: 'rain', light: 'lantern', fire: [13, 14] }]);
-    expect([...byPage(list).values()].map((g) => g.map((s) => s.name))).toEqual([['noon', 'c'], ['b']]);
+  it('shares one page between scenes that differ in place, hour, sky, torch and fire', () => {
+    const list = readStills([one, { ...one, name: 'b', light: 'torch' }, { ...one, name: 'c', at: [13, 11], hour: '22:30', sky: 'rain', light: 'torch', fire: [13, 14] }]);
+    expect([...byPage(list).values()].map((g) => g.map((s) => s.name))).toEqual([['noon', 'b', 'c']]);
   });
   it('holds the clock always, and the wind and water unless the scene moves', () => {
     expect(pageQuery(readStills([one])[0]!)).toContain('hold=air,clock,fog,water,wind');
@@ -77,10 +89,10 @@ describe('a light that holds', () => {
 });
 
 describe('what a page shows', () => {
-  const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
+  const scene = readStills([{ ...one, sky: 'rain', light: 'torch' }])[0]!;
   const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', sheet: 'core/base-kit:chars/human_idle_front', hp: 10, chase: null, overcast: true, cloud: 0, day: 0, evening: 'calm', fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('says when her body is not where the scene put it', () => {
-    const off = readStills([{ ...one, sky: 'rain', light: 'lantern', body: [18.31, 3.81] }])[0]!;
+    const off = readStills([{ ...one, sky: 'rain', light: 'torch', body: [18.31, 3.81] }])[0]!;
     expect(notTaken(off, { ...facts, body: [18.31, 3.81] })).toBeUndefined();
     expect(notTaken(off, facts)).toMatch(/her body is at/);
   });
@@ -97,10 +109,13 @@ describe('what a page shows', () => {
     expect(notTaken(scene, { ...facts, sheet: 'core/base-kit:chars/human_carry_front' })).toMatch(/human_carry_front/);
     expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
     expect(notTaken({ ...scene, day: 3 }, facts)).toBe('the day is 0, not 3');
-    const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
+    const fog = readStills([{ ...one, sky: 'fog', light: 'torch' }])[0]!;
     expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
     expect(notTaken(fog, { ...facts, rain: 0, overcast: false })).toMatch(/not overcast/);
-    const fires = readStills([{ ...one, sky: 'rain', light: 'lantern', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
+    expect(readStills([{ ...one, fire: [13, 14], logs: 2 }])[0]!.logs).toBe(2);
+    expect(() => readStills([{ ...one, logs: 2 }])).toThrow('the wood of `fire`');
+    expect(() => readStills([{ ...one, fire: [13, 14], logs: 0 }])).toThrow('0.1 to 10');
+    const fires = readStills([{ ...one, sky: 'rain', light: 'torch', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
     expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
     expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();
     expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);
@@ -153,6 +168,25 @@ describe('a still is not a matter of the moment', () => {
     expect(p.run(FADES_LEFT)).toBe(1);
     on = false;
     expect(p.run(FADES_LEFT)).toBe(0);
+  });
+});
+
+describe('a flame under a held clock', () => {
+  it('is drawn anew once its fire has grown into the scene, by the hour the clock is held at', () => {
+    const air = { heat: 0.5, wind: 0, rain: 0, flare: 0, strength: 0.45, wild: 1, burnt: 0 };
+    const outline = new FlameOutline(329);
+    const [width, height] = EFFECTS.campfire.frame;
+    const wood = flameWood([new Uint8ClampedArray(width * height * 4)]);
+    const step = (): boolean => outline.step(500_000, air, wood, 0, () => {});
+    expect(step()).toBe(true);
+    const low = outline.bytes.slice();
+    air.strength = 1.4;
+    expect(step()).toBe(false);
+    const window = { __game: { world: { fires: new Map<string, object>([['own', { wild: { picture: { outline } } }], ['hearth', {}]]), ringFires: new Map() } } };
+    expect(new Function('window', `return ${FLAMES_AGAIN}`)(window)).toBe(1);
+    expect(step()).toBe(true);
+    const lit = (bytes: Uint8ClampedArray): number => bytes.reduce((n, v, i) => n + Number(i % 4 === 3 && v > 0), 0);
+    expect(lit(outline.bytes)).toBeGreaterThan(1.5 * lit(low));
   });
 });
 

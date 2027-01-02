@@ -4,11 +4,12 @@
  */
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Action, type Bundle, newState, resourceKind, step, treasureKind } from '@game/kernel';
+import { type Action, type Bundle, BURNING_BRANCH, newState, resourceKind, step, treasureKind } from '@game/kernel';
 
 import { app } from '../src/app';
 import { sound } from '../src/audio';
 import { ClipPlayer, VERB_OF_AUTO } from '../src/clips';
+import { StoneLayer } from '../src/scenes/stones';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import * as charge from '../src/throw-charge';
@@ -111,7 +112,7 @@ function rig(drawn: string[], late: number): Scene {
 
 describe('a stone comes down', () => {
   const down = { 'on the ground': [[13, 12], []], 'in the water': [null, []], 'on a hare': [null, [{ e: 'take_prey' }]] } as const;
-  test.each([['core/stone', 'on the ground', 'step'], ['core/stone', 'in the water', 'stoneplop'], ['core/large-stone', 'in the water', 'boulderplop'], ['core/stone', 'on a hare', 'step']] as const)('%s %s: %s alone', async (kind, where, heard) => {
+  test.each([['core/stone', 'on the ground', 'stone-ground'], ['core/stone', 'in the water', 'stoneplop'], ['core/large-stone', 'in the water', 'boulderplop'], ['core/stone', 'on a hare', 'stone-ground']] as const)('%s %s: %s alone', async (kind, where, heard) => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const [at, more] = down[where];
     const rings: unknown[] = [];
@@ -126,7 +127,7 @@ describe('a stone comes down', () => {
     await vi.waitFor(() => expect(touch).toBeDefined());
     touch!([13, 12], at === null);
     expect(sfx.mock.calls.map(([id]) => id)).toEqual([heard]);
-    expect(rings).toHaveLength(heard === 'step' ? 0 : 1);
+    expect(rings).toHaveLength(at === null && more.length === 0 ? 1 : 0);
     sfx.mockRestore();
   });
 });
@@ -183,4 +184,16 @@ describe('work pressed on the move shows its clip', () => {
     expect(w.figure.active, 'the landing is over').toBe(false);
     expect(drawn.at(-1)).toBe('walking');
   });
+});
+
+test.each(['throwing hand', 'flight'])('a branch in the %s loses its flame and light at the deadline', (where) => {
+  const until = 50_000;
+  const image = { x: 0, y: 0, rotation: 0, depth: 0, alpha: 1 };
+  const torch = { image, torch: true, until };
+  const layer = Object.assign(Object.create(StoneLayer.prototype) as { inAir(tick: number): readonly unknown[] }, {
+    inHand: where === 'throwing hand' ? { ...torch, laid: true, footY: 0 } : undefined,
+    flying: where === 'flight' ? [{ ...torch, shadow: { y: 0 }, throwEv: { kind: BURNING_BRANCH } }] : [],
+  });
+  expect(layer.inAir(until - 1)).toHaveLength(1);
+  expect(layer.inAir(until)).toHaveLength(0);
 });

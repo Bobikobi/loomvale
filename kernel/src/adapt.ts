@@ -5,15 +5,17 @@
  * character out: `step` refuses a state whose `content` is not the bundle's tag.
  */
 import type { Bundle } from './bundle';
+import { isTownTile } from './danger';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
+import { isFireRing, noPileAt } from './own-fire';
 import { appearSlots } from './reactions';
 import { firstSky } from './sky';
 import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
+import { BURNING_BRANCH, FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, TOWN_TORCH_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import type { OpeningUpload } from './patch';
 import { startRecipes, type Action, type Tile } from './step';
 
@@ -21,9 +23,9 @@ import { startRecipes, type Action, type Tile } from './step';
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
  * and the state takes the bundle's tag. Undefined when the character's race left the content: nothing can
  * stand in for it. Pure: returns a new object and leaves the input as it was. `now` is the tick the game goes on from, when its
- * clock ran on past its last step.
+ * clock ran on past its last step. Account proof may keep the pre-town torch rule when replaying an older content adaptation.
  */
-export function adaptState(bundle: Bundle, saved: State, now = saved.tick): State | undefined {
+export function adaptState(bundle: Bundle, saved: State, now = saved.tick, runningKernel = KERNEL_VERSION): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
   if (kernelBefore(state.kernel, FLAME_TOUCH_KERNEL)) { delete p.fireTouchRemainder; delete p.fireTouchTold; } // A save from before the flame rule starts contact afresh.
@@ -101,6 +103,17 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   }
   p.tries = keepKeys(p.tries, bundle.recipes);
   p.restored = p.restored.filter((id) => id in bundle.restores);
+  // a place half opened by work keeps what is gone; one thing at least still stands, so the last blow is always the player's own
+  if (p.quarried) {
+    const kept = Object.entries(p.quarried).flatMap(([id, [first, last]]): [string, [number, number]][] => {
+      const stands = (bundle.restores[id]?.work?.stages.length ?? 0) - 1;
+      if (stands < 1 || p.restored.includes(id)) return [];
+      const head = Math.min(first, stands);
+      return [[id, [head, Math.min(last, stands - head)]]];
+    });
+    if (kept.length > 0) p.quarried = Object.fromEntries(kept);
+    else delete p.quarried;
+  }
   p.camp = p.camp.filter((id) => id in bundle.camps);
   p.visited = p.visited.filter((id) => bundle.map.slots.some((s) => s.id === id));
   // a place that left the map is no place any more: it is neither seen nor counted (G63, G66)
@@ -133,6 +146,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   delete p.groundFinds;
   p.chase = null;
   p.fight ??= null;
+  fitPile(bundle, state);
   // a crossing under way whose passage or drawn event left the content puts in at the jetty it left
   if (p.aboard && !bundle.passages[p.aboard.passage]?.events[p.aboard.event]) p.aboard = null;
   // the walking staff lies where the west bank's basket lay: a save that took the basket has had that spot, and gets no second pickup
@@ -149,9 +163,38 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   }
   // a worn item that is gone, or no longer fits its place, comes off
   fitWorn(bundle, state);
+  // a torch burns on only in the hand, and only while its item is in the content
+  const town = p.torchLit !== undefined && !kernelBefore(runningKernel, TOWN_TORCH_KERNEL) && isTownTile(bundle, p.at);
+  if (p.worn.hand === BURNING_BRANCH && (town || (p.branchUntil ?? 0) <= now)) delete p.worn.hand;
+  if (p.torchLit !== undefined && (town || p.worn.hand !== p.torchLit)) delete p.torchLit;
+  if (p.torchLit !== BURNING_BRANCH) delete p.branchUntil;
+  if (p.torches) {
+    p.torches = p.torches.filter((torch) => torch.item in bundle.items);
+    if (p.torches.length === 0) delete p.torches;
+  }
   state.content = bundle.tag;
-  state.kernel = KERNEL_VERSION;
+  state.kernel = runningKernel;
   return state;
+}
+
+/** A pile whose tile takes no fire in this content goes to the player's feet, so its logs are never shut away; a log that left the content is gone. The walk ended with the old content, so no log is a find at stake (`finds`). */
+function fitPile(bundle: Bundle, state: State): void {
+  const p = state.player;
+  if (!p.pile) return;
+  const pile = p.pile;
+  const logs = pile.logs.filter((id) => id in bundle.items);
+  const lie = pile.lie?.filter((_, index) => pile.logs[index]! in bundle.items);
+  const at: [number, number] = [pile.at[0], pile.at[1]];
+  delete p.pile;
+  if (logs.length === 0) return;
+  // asked from beside it: the player may stand on their own logs
+  const why = noPileAt(bundle, { ...state, player: { ...p, ground: {} } }, at, [at[0] + 1, at[1]]);
+  if (why === undefined) {
+    p.pile = { at, logs, ...(lie && !isFireRing(bundle, at) && { lie }) };
+    return;
+  }
+  const ground = ((p.ground ??= {})[groundKey(p.at)] ??= {});
+  for (const id of logs) ground[id] = (ground[id] ?? 0) + 1;
 }
 
 /** A prey cooldown's key (`anchorId`: `<kind>@<x>,<y>`) read back, or undefined when it is not one. */
@@ -269,6 +312,9 @@ const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile'
   treat: { at: 'tile' },
   feed: { at: 'tile' },
   kindle: { fire: 'tile', at: 'tile' },
+  lay: { tile: 'tile', at: 'tile' },
+  unlay: { at: 'tile' },
+  light: { at: 'tile' },
   buy: { at: 'tile' },
   sell: { at: 'tile' },
   restore: { at: 'tile' },
@@ -336,7 +382,7 @@ export function carryLog(bundle: Bundle, from: number | undefined, log: OpeningU
 
 /**
  * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
- * fire they kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
+ * fire they kindled, the logs they laid, the torches that burn on the ground, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
  * dropped on the ground. Each step has its own clamp. Their tile functions are composed before the state is visited,
  * so piles that meet join only at their final tile. A missing step is an identity (the check keeps one from shipping).
  * The reach check after it puts the character on the nearest foot-reachable tile. The state then takes the map's
@@ -362,6 +408,9 @@ function moveTiles(bundle: Bundle, state: State): void {
   const p = state.player;
   p.at = shift(p.at);
   if (p.own) p.own.at = shift(p.own.at);
+  for (const place of p.burnt ?? []) place.at = shift(place.at);
+  if (p.pile) p.pile.at = shift(p.pile.at);
+  for (const torch of p.torches ?? []) torch.at = shift(torch.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);
   for (const snare of p.snares ?? []) snare.at = shift(snare.at);

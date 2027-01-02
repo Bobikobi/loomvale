@@ -54,14 +54,14 @@ function walk(dir: string, base = dir): string[] {
 
 /**
  * The files a page reads from a scene folder. A land cut into units (`scene.json` carries `tiles` of format 1) is read as the scene, its water's
- * means, its figures and its units (game/src/painted.ts `mountPainted` and the stream); the whole layers beside them are only read by a land laid
- * whole (`?whole`), so they stay out. A land not cut into units is read whole: every file of the folder.
+ * means and its units (game/src/painted.ts `mountPainted` and the stream). An uncut land keeps its whole layers.
+ * The old trial drawings in figures/ are retired in both formats.
  */
 export function readSet(sceneDir: string): string[] {
   const scene = JSON.parse(readFileSync(join(sceneDir, 'scene.json'), 'utf8')) as { tiles?: { format?: number } };
-  const all = walk(sceneDir);
+  const all = walk(sceneDir).filter((p) => !p.startsWith('figures/'));
   if (scene.tiles?.format !== 1) return all;
-  return all.filter((p) => p === 'scene.json' || p === 'water.json' || p.startsWith('figures/') || p.startsWith('tiles/'));
+  return all.filter((p) => p === 'scene.json' || p === 'water.json' || p.startsWith('tiles/'));
 }
 
 /** The manifest of a scene folder's read set, and, with `storeDir`, every one of its files written into that folder under its sha256 (a stand-in store, or what a release then carries). */
@@ -303,7 +303,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|shelter|solids)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|overhangs|shelter|solids|crown-mends|trees)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -349,9 +349,10 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
     // and its ground (what the ground is under each cell, for where rain lands: game/painted/<scene>.ground.json, read off the picture)
     // and its rocks that are no stone (by piece id, for the see-through window: game/painted/<scene>.notstone.json, a bridge until the land's kinds are right)
+    // and what hangs over its still water (the bridge, a jetty's planks: game/painted/<scene>.overhangs.json, drawn round by hand)
     // and its trees the animals shelter at from the rain (game/painted/<scene>.shelter.json, written by `pnpm painted:shelter`)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'shelter']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'overhangs', 'shelter', 'trees']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];
@@ -375,6 +376,12 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       if (!existsSync(file)) continue;
       copyPainted(file, join(opts.out, m.scene, to));
       lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
+    }
+    const crownMends = join(opts.manifestDir, `${m.scene}.crown-mends.json`);
+    if (existsSync(crownMends)) {
+      const { applyCrownMends } = await import('./painted-crown-mends');
+      const how = await applyCrownMends(join(opts.out, m.scene), crownMends, writeWhole, { dir: opts.cache, manifest: join(opts.manifestDir, `${m.scene}.json`) });
+      lines.push(`painted ${m.scene}: crown mends ${how === 'kept' ? 'copied from the cache' : 'made'}`);
     }
   }
   lines.push(...placeRooms(opts.manifestDir, opts.out));

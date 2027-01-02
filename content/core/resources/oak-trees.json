@@ -24,9 +24,30 @@
     "yield": 3,
     "active_ms": 3000,
     "respawn_ms": 120000,
+    "growth_days": 5,
+    "young_adult": {
+      "from_permille": 600,
+      "yields": [1, 2]
+    },
     "count": 4,
     "sprite": "core/base-kit:props/tree_oak",
-    "sprite_empty": "core/base-kit:props/stump",
+    "sprite_more": [
+      "core/base-kit:props/tree_oak_b",
+      "core/base-kit:props/tree_oak_c",
+      "core/base-kit:props/tree_oak_d",
+      "core/base-kit:props/tree_oak_e",
+      "core/base-kit:props/tree_oak_f",
+      "core/base-kit:props/tree_oak_g"
+    ],
+    "sprite_empty": "core/base-kit:props/oak_stump",
+    "sprite_empty_more": [
+      "core/base-kit:props/oak_stump_b",
+      "core/base-kit:props/oak_stump_c",
+      "core/base-kit:props/oak_stump_d",
+      "core/base-kit:props/oak_stump_e",
+      "core/base-kit:props/oak_stump_f",
+      "core/base-kit:props/oak_stump_g"
+    ],
     "growth": [
       "core/base-kit:props/sapling",
       "core/base-kit:props/young_tree"

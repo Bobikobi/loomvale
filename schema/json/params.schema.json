@@ -300,6 +300,10 @@
                   {
                     "const": "rod",
                     "type": "string"
+                  },
+                  {
+                    "const": "torch",
+                    "type": "string"
                   }
                 ]
               },
@@ -1625,6 +1629,28 @@
             }
           },
           "description": "A character's first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150."
+        },
+        "tool_speed_permille": {
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "What a tool the work asks for adds to its speed, in permille, by the tool's tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).",
+          "type": "array",
+          "items": {
+            "minimum": 0,
+            "maximum": 2000,
+            "type": "integer"
+          }
+        },
+        "helper_speed_permille": {
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.",
+          "type": "array",
+          "items": {
+            "minimum": 0,
+            "maximum": 2000,
+            "type": "integer"
+          }
         },
         "hp_cap": {
           "additionalProperties": false,
@@ -3776,6 +3802,51 @@
                   "type": "string"
                 }
               }
+            }
+          }
+        },
+        "torch": {
+          "additionalProperties": false,
+          "description": "The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.",
+          "type": "object",
+          "required": [
+            "burn_ms",
+            "flies_as"
+          ],
+          "properties": {
+            "burn_ms": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Game milliseconds a thrown torch burns where it fell; then nothing is left of it."
+            },
+            "flies_as": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+              "maxLength": 80,
+              "description": "The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.",
+              "type": "string"
             }
           }
         },

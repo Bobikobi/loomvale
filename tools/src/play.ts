@@ -438,6 +438,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
       (['offer', 'waiting', 'done', 'done_bitten'] as const).map((k): [string, string, readonly string[]] => [q.id, `quest.talk.${k}`, q.talk?.[k] ?? []]),
     ),
     ...Object.values(b.restores).map((r): [string, string, readonly string[]] => [r.id, 'restore.done', r.done ?? []]),
+    ...Object.values(b.restores).map((r): [string, string, readonly string[]] => [r.id, 'restore.work', r.work ? [r.work.start ?? '', r.work.when?.shut ?? ''] : []]),
   ];
   for (const [id, where, lines] of lined) {
     // "{name}" becomes the player's name, up to a name's 16 characters
@@ -769,8 +770,8 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
   }
   for (const r of Object.values(b.restores)) {
     if (openedByDay.has(r.id)) continue;
-    // a restore with no inputs opens only as a reward: named by an expedition's reward alone, the night is its only road
-    if (r.inputs.length === 0 && openedByNight.has(r.id)) {
+    // a restore with no inputs and no work opens only as a reward: named by an expedition's reward alone, the night is its only road
+    if (r.inputs.length === 0 && !r.work && openedByNight.has(r.id)) {
       issues.push({
         file: at(r.id),
         where: 'restore.inputs',

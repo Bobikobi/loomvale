@@ -51,6 +51,10 @@ const ANSWERS: Record<Action['t'], Answer> = {
   treat: moment({ e: 'eat', item: 'core/berries', hp: 90 }),
   feed: line(() => ({ e: 'fire', id: 'core/elder-hearth', until: 1000 })),
   kindle: line(() => ({ e: 'fire', id: 'own', until: 1000 })),
+  // no page offers these three yet; what they raise already has its words
+  lay: line(() => ({ e: 'drop', item: 'core/log', qty: 1, at: [1, 1] })),
+  unlay: gain,
+  light: line(() => ({ e: 'fire', id: 'own', until: 1000 })),
   buy: gain,
   sell: line(() => ({ e: 'gold', delta: 1000 })),
   restore: line(() => ({ e: 'restore', restore: 'core/arch-way' })),

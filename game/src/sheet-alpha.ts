@@ -36,6 +36,13 @@ export function solidOfAlpha(alpha: Uint8Array): Uint8Array {
   return out;
 }
 
+/** A picture's drawn pixels as a mask, 1 where its alpha is over `over`. */
+export function drawnMask(data: ArrayLike<number>, over: number): Uint8Array {
+  const out = new Uint8Array(data.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3]! > over ? 1 : 0;
+  return out;
+}
+
 /** Whether the source is small enough to be read whole (SHEET_PX). */
 export function readsWhole(source: CanvasImageSource): boolean {
   const s = source as unknown as { width: number; height: number };
@@ -69,9 +76,9 @@ export function sheetAlpha(source: CanvasImageSource): SheetAlpha | null {
   return out;
 }
 
-/** Another reader's whole read of the source, kept for everyone (normal-maps.ts). A canvas is left out: it can be drawn again. */
-export function keepAlpha(source: CanvasImageSource, read: SheetAlpha): void {
-  if (!('getContext' in source) && readsWhole(source) && !store.get(source as object)) store.set(source as object, read);
+/** Another reader's whole read of the source, kept for everyone. A canvas is cached only when the caller publishes it as immutable. */
+export function keepAlpha(source: CanvasImageSource, read: SheetAlpha, immutable = false): void {
+  if ((immutable || !('getContext' in source)) && readsWhole(source) && !store.get(source as object)) store.set(source as object, read);
 }
 
 /** A frame cut out of a sheet's alpha as a mask, 1 where the alpha is over `over`; null when the frame does not lie whole in the sheet. */

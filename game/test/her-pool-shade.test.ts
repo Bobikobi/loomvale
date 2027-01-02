@@ -150,6 +150,16 @@ describe('each shadow names the light that casts it', () => {
   });
 });
 
+describe('a heap under a light in the hand', () => {
+  const fire = { x: 0, y: 0, radius: 400, strength: 1, kind: 'fire' as const };
+  test('throws no shadow from the torch she holds, and the fire beside it throws the same as off any other thing', () => {
+    const lights = [{ x: 90, y: 0, radius: 400, strength: 1, kind: 'torch' as const, held: true }, fire];
+    const [thing, heap] = [false, true].map((h) => herSuns(60, 0, lights, 1, 8, 60, h));
+    expect(thing!.map((s) => s.light).sort()).toEqual([0, 1]);
+    expect(heap).toEqual(thing!.filter((s) => s.light === 1));
+  });
+});
+
 describe('a footprint is no larger than what stands on it', () => {
   const fire = [{ x: 0, y: 0, radius: 400, strength: 1, kind: 'fire' as const }];
   test('a bush of 8 art px stands on 8 rows, a wide thing on the whole depth', () => {

@@ -50,8 +50,9 @@ export const Rarity = Type.Union(RARITIES.map((r) => Type.Literal(r)), {
  * A staff, a hammer and a pick are worn in the hand for what they help. No work asks for a staff; a mined node
  * (`work: "mine"`) may require a hammer or a pick, a dig spot never (QUARRYING 2).
  * The hammer and the pick are the human's and the skeleton's outfit tools (DECISIONS.md, 2026-10-22).
+ * A torch does no work: it is lit at a fire, held for its light and thrown (`params.torch`; DECISIONS.md, 2026-11-12).
  */
-export const TOOL_KINDS = ['trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
+export const TOOL_KINDS = ['trowel', 'axe', 'staff', 'hammer', 'pick', 'rod', 'torch'] as const;
 export const ToolKind = Type.Union(TOOL_KINDS.map((k) => Type.Literal(k)));
 
 export const STATIONS = ['fire', 'workshop'] as const;
@@ -418,6 +419,18 @@ export const ResourceBody = Type.Object(
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    growth_days: Type.Optional(Int(1, 365, 'Game days to full growth after a cut. respawn_ms still applies to historical gathers.')),
+    young_adult: Type.Optional(Type.Object(
+      {
+        from_permille: Int(1, 999, 'Earliest fellable share of the time to full growth, in thousandths.'),
+        yields: Type.Array(Int(1, 20, 'Logs the tree gives in this age band.'), {
+          minItems: 1,
+          maxItems: 4,
+          description: 'Logs for successive equal bands from first adulthood up to full growth. At full growth the normal yield applies.',
+        }),
+      },
+      { additionalProperties: false, description: 'Needs growth_days. Left out: the tree can only be felled at full growth.' },
+    )),
     find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
@@ -455,6 +468,12 @@ export const ResourceBody = Type.Object(
       Type.Boolean({
         description:
           'The node blocks the way, ready or not, as a tree does: a stump stays in the way until the tree is grown again. Left out: the player walks through it.',
+      }),
+    ),
+    painted: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'Each of these nodes is a tree the painted land already draws: the painting shows it grown and its own trunk stops the player, so `sprite` is only drawn where there is no painting. Cut, the painting takes the tree away and `sprite_empty` and `growth` stand there until it is grown. Every node needs its line in `game/painted/<scene>.trees.json`. No quest mark points at one while another node gives the same.',
       }),
     ),
     opens_after: Type.Optional(
@@ -1131,6 +1150,42 @@ export const PassageBody = Type.Object(
   },
 );
 
+/** One thing that stands in the way of a place opened by work: it leaves whole, and stays gone for that player. */
+export const WorkStage = Type.Object(
+  {
+    id: Type.String({ pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 32, description: 'Its name inside this place. A drawing that goes with it names "<restore id>#<this id>".' }),
+    x: Int(0, 63, 'Tiles from the left edge of the place\'s slot to where it lies.'),
+    y: Int(0, 63, 'Tiles from the top edge of the place\'s slot to where it lies.'),
+    w: Int(1, 64, 'How many tiles wide it lies.'),
+    h: Int(1, 64, 'How many tiles tall it lies.'),
+  },
+  { additionalProperties: false },
+);
+
+export const RestoreWork = Type.Object(
+  {
+    kind: Type.Literal('mine', { description: 'Broken with blows, as a mined node: it trains digging, bare hands do it, and a pick or a hammer in the bag makes it faster.' }),
+    when: Type.Optional(
+      Type.Object(
+        {
+          at: Type.Union([Type.Literal('day'), Type.Literal('night')]),
+          shut: { ...Text, description: 'What the narrator says when it is tried at the other time: a reason felt in the thing itself, now, never what was (STORY.md S1).' },
+        },
+        { additionalProperties: false, description: 'The only time of day it gives, by the hours a riddle reads: night is 20:00 to 05:00. Left out: any hour.' },
+      ),
+    ),
+    start: Type.Optional({ ...Text, description: 'What the narrator says on the first blow at this place, once and never again.' }),
+    clue: { ...Text, description: 'The step in the journal of the quest that asks for it.' },
+    stages: Type.Array(WorkStage, {
+      minItems: 1,
+      maxItems: 8,
+      description:
+        'What stands in the way, in order from one end to the other. The time of the work is split evenly between them. The end nearest the player goes first (the first of the list on a tie), so nothing goes from behind a thing that still stands. What is gone stays gone. A tile can be walked from the moment the last thing standing on it leaves; a tile of the slot that no thing stands on opens with the whole place.',
+    }),
+  },
+  { additionalProperties: false, description: 'The place is opened by the player\'s own work, with nothing to bring. Left out: it is mended with its inputs, or opens as a quest\'s reward.' },
+);
+
 export const RestoreBody = Type.Object(
   {
     place: Place,
@@ -1138,9 +1193,10 @@ export const RestoreBody = Type.Object(
     after: SpriteRef,
     inputs: Type.Array(Stack, {
       maxItems: 6,
-      description: 'What the player brings to restore it. Empty: it does not open by hand, only as a quest\'s reward.opens.',
+      description: 'What the player brings to restore it. Empty: it opens by its `work`, or with none only as a quest\'s reward.opens.',
     }),
-    active_ms: Ms('Time the player is busy restoring it.'),
+    work: Type.Optional(RestoreWork),
+    active_ms: Ms('Time the player is busy restoring it: all of it, for a place opened by work.'),
     passable: Type.Boolean({ description: 'Whether the restored thing can be walked over (a bridge).' }),
     sign: Type.Optional(Name),
     mist: Type.Optional(
@@ -1840,6 +1896,22 @@ export const ParamsBody = Type.Object(
       ...Bounded,
       description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
     }),
+    tool_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'What a tool the work asks for adds to its speed, in permille, by the tool\'s tier from tier 1; the last entry holds for the tiers above it. Never falls with the tier. Defaults to 0, 300, 500 (docs/design/COLLECTING.md 3).',
+      }),
+    ),
+    helper_speed_permille: Type.Optional(
+      Type.Array(Type.Integer({ minimum: 0, maximum: 2000 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          'The same for a pick or a hammer on a mined node, which bare hands also break. Never falls with the tier. Defaults to 150, 300, 500.',
+      }),
+    ),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
@@ -2019,6 +2091,22 @@ export const ParamsBody = Type.Object(
         { additionalProperties: false },
       ),
       { additionalProperties: false, description: 'Loose object kinds by stable id. Hand goes in the bag, arms occupies both hands, push moves along the ground and fixed stays in place.' },
+    ),
+    torch: Type.Optional(
+      Type.Object(
+        {
+          burn_ms: {
+            ...Bounded,
+            properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+            description: 'Game milliseconds a thrown torch burns where it fell; then nothing is left of it.',
+          },
+          flies_as: { ...Id, description: 'The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.' },
+        },
+        {
+          additionalProperties: false,
+          description: 'The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.',
+        },
+      ),
     ),
     stones: Type.Object(
       {
@@ -2223,7 +2311,7 @@ export const ClipBody = Type.Object(
       Int(
         12,
         32,
-        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+        'The shortest a pose of a front walk (jog or slow_walk) or a side slow_walk of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
@@ -2240,6 +2328,14 @@ export const ClipBody = Type.Object(
         maxItems: 64,
         description:
           'Where the drawn hand is in each frame, one point a frame from the first, in pixels of the frame (the same grid as `anchor`): the hand that throws, or the middle between the two hands that push or hold a stone. What a thing the figure holds is laid at the point of the frame that shows, and glides in a straight line to the next frame\'s point, so it follows the hand from the first frame to the one that lets it go. Points run from the first frame on, as many as the clip needs the hand for (never more than its frames). Left out, the clip has no hand to hold anything by.',
+      }),
+    ),
+    hand_hidden: Type.Optional(
+      Type.Array(Int(0, 63), {
+        minItems: 1,
+        maxItems: 64,
+        uniqueItems: true,
+        description: 'The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.',
       }),
     ),
     hand_tool: Type.Optional(
