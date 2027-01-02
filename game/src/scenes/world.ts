@@ -240,7 +240,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { GainFloats } from '../gain-float';
-import { opaqueBoxOf } from '../opaque-box';
+import { opaqueBoxOf, type Box as OpaqueBox } from '../opaque-box';
 import { alphaOfRgba, frameRgba } from '../sheet-alpha';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
 import { doorOpensFor, doorTileOf, nearDoor } from '../room-doors';
@@ -669,6 +669,8 @@ export class WorldScene extends Phaser.Scene {
   /** the gained items that hang over her head (gain-float.ts), and her head as it was read when the last one came */
   private readonly gains = new GainFloats();
   private gainHead = { over: 0, tall: 0 };
+  /** the drawn box of each item's frame, read once */
+  private readonly gainBoxes = new WeakMap<Phaser.Textures.Frame, OpaqueBox>();
   /** the halos of things on the ground (ground-halo.ts) */
   private readonly halos = new GroundHalos(this);
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -8636,7 +8638,7 @@ export class WorldScene extends Phaser.Scene {
       // at the size it lies and is carried at: a felled log rose larger than the one who cut it
       const img = layOnGround(kitImage(this, this.player.x, this.player.y, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref)).setDepth(DEPTH.fx);
       if (i === 0) this.gainHead = this.headNow();
-      this.gains.add(img, this.drawnExtent(img), this.time.now, i);
+      this.gains.add(img, this.drawnExtent(img), this.time.now, i, this.gainHead.tall);
       i++;
     }
   }
@@ -8654,14 +8656,19 @@ export class WorldScene extends Phaser.Scene {
   /** The drawn part of a picture, world units: how wide it is, and how far its lowest row lies under the picture's middle. */
   private drawnExtent(img: Phaser.GameObjects.Image): { width: number; below: number } {
     const f = img.frame;
-    const rgba = frameRgba(f.source.image as CanvasImageSource, f);
-    const [x0, , x1, y1] = rgba ? opaqueBoxOf(alphaOfRgba(rgba, f.cutWidth * f.cutHeight), f.cutWidth, 0, 0, f.cutWidth, f.cutHeight) : [0, 0, f.cutWidth, f.cutHeight];
-    return { width: (x1 - x0) * img.scaleX, below: (y1 - f.cutHeight / 2) * img.scaleY };
+    let box = this.gainBoxes.get(f);
+    if (!box) {
+      const rgba = frameRgba(f.source.image as CanvasImageSource, f);
+      box = rgba ? opaqueBoxOf(alphaOfRgba(rgba, f.cutWidth * f.cutHeight), f.cutWidth, 0, 0, f.cutWidth, f.cutHeight) : [0, 0, f.cutWidth, f.cutHeight];
+      this.gainBoxes.set(f, box);
+    }
+    return { width: (box[2] - box[0]) * img.scaleX, below: (box[3] - f.cutHeight / 2) * img.scaleY };
   }
 
+  /** After she has moved; a hop lifts her drawn figure by the sprite's origin (standOnFeet), so the crown takes it here. */
   private stepGains(): void {
     const { over, tall } = this.gainHead;
-    this.gains.step(this.time.now, { x: this.player.x, crown: this.player.y - over, tall }, RICH.motion);
+    this.gains.step(this.time.now, this.player.x, this.player.y - over - this.lift * (T / ART_PX), tall, RICH.motion);
   }
 
   // ------------------------------------------------------------ interaction

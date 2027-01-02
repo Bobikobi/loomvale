@@ -21,16 +21,17 @@ export const GAIN = {
 /** A picture's whole time on screen, ms. */
 export const GAIN_MS = GAIN.popMs + GAIN.hangMs + GAIN.fadeMs;
 
-/** The picture `age` ms after its turn came: how much of the rise it has taken (0 to 1) and how much of it shows; undefined when it is over. Without motion it stands and fades. */
-export function gainPose(age: number, motion: boolean): { risen: number; alpha: number } | undefined {
-  if (age >= GAIN_MS) return undefined;
-  if (age < 0) return { risen: 0, alpha: 0 };
+/** How much of the rise a picture has taken `age` ms after its turn came, 0 to 1. Without motion none: it stands. */
+export function gainRisen(age: number, motion: boolean): number {
+  if (!motion || age <= 0) return 0;
   const left = 1 - Math.min(1, age / GAIN.popMs);
-  return { risen: motion ? 1 - left ** 3 : 0, alpha: Math.min(1, (GAIN_MS - age) / GAIN.fadeMs) };
+  return 1 - left ** 3;
 }
 
-/** Where the n-th place beside the figure lies, in pictures' widths: over the head, then right and left by turns. */
-const beside = (n: number): number => (n % 2 === 1 ? 1 : -1) * Math.ceil(n / 2);
+/** How much of the picture shows then: nothing before its turn or after its time, and it fades over the last `fadeMs`. */
+export function gainAlpha(age: number): number {
+  return age < 0 ? 0 : Math.max(0, Math.min(1, (GAIN_MS - age) / GAIN.fadeMs));
+}
 
 export interface GainPicture {
   setPosition(x: number, y: number): unknown;
@@ -38,13 +39,11 @@ export interface GainPicture {
   destroy(): unknown;
 }
 
-/** The figure a gain hangs over, world units: where it stands, the crown of its head and its standing height. */
-export interface GainFigure { x: number; crown: number; tall: number }
-
 interface Hung {
   picture: GainPicture;
   from: number;
-  place: number;
+  /** from the figure's middle, world units: set when it comes and kept, so a picture never jumps sideways for another's coming or going */
+  dx: number;
   /** the drawn width, and how far the lowest drawn row lies under the picture's own middle, world units */
   width: number;
   below: number;
@@ -53,32 +52,45 @@ interface Hung {
 export class GainFloats {
   private hung: Hung[] = [];
 
-  /** `turn`: the picture's number among those of the same moment. */
-  add(picture: GainPicture, drawn: { width: number; below: number }, now: number, turn: number): void {
-    let place = 0;
-    while (this.hung.some((h) => h.place === place)) place++;
+  /** `turn`: the picture's number among those of the same moment. `tall`: the figure's standing height, world units. */
+  add(picture: GainPicture, drawn: { width: number; below: number }, now: number, turn: number, tall: number): void {
     picture.setAlpha(0);
-    this.hung.push({ picture, from: now + turn * GAIN.staggerMs, place, ...drawn });
+    this.hung.push({ picture, from: now + turn * GAIN.staggerMs, dx: this.room(drawn.width, GAIN.apart * tall), ...drawn });
+  }
+
+  /** The place nearest over the head where a picture this wide meets none that hangs: over it, then beside one of them, the right one of two as near. */
+  private room(width: number, apart: number): number {
+    const free = (x: number): boolean => this.hung.every((h) => Math.abs(h.dx - x) >= (h.width + width) / 2 + apart - 1e-6);
+    if (free(0)) return 0;
+    let best = Infinity;
+    for (const h of this.hung) {
+      for (const side of [1, -1]) {
+        const x = h.dx + side * ((h.width + width) / 2 + apart);
+        const nearer = Math.abs(x) - Math.abs(best);
+        if ((nearer < -1e-6 || (nearer <= 1e-6 && x > best)) && free(x)) best = x;
+      }
+    }
+    return best;
   }
 
   get any(): boolean {
     return this.hung.length > 0;
   }
 
-  /** Every frame, after the figure has moved. */
-  step(now: number, figure: GainFigure, motion: boolean): void {
-    const widest = this.hung.reduce((w, h) => Math.max(w, h.width), 0);
-    this.hung = this.hung.filter((h) => {
-      const pose = gainPose(now - h.from, motion);
-      if (!pose) {
+  /** Every frame, after the figure has moved: `x` its middle, `crown` the top of its head, `tall` its standing height, world units. Nothing is allocated. */
+  step(now: number, x: number, crown: number, tall: number, motion: boolean): void {
+    let kept = 0;
+    for (const h of this.hung) {
+      const age = now - h.from;
+      if (age >= GAIN_MS) {
         h.picture.destroy();
-        return false;
+        continue;
       }
-      const x = figure.x + beside(h.place) * (widest + GAIN.apart * figure.tall);
-      h.picture.setPosition(x, figure.crown - (GAIN.gap + GAIN.rise * pose.risen) * figure.tall - h.below);
-      h.picture.setAlpha(pose.alpha);
-      return true;
-    });
+      h.picture.setPosition(x + h.dx, crown - (GAIN.gap + GAIN.rise * gainRisen(age, motion)) * tall - h.below);
+      h.picture.setAlpha(gainAlpha(age));
+      this.hung[kept++] = h;
+    }
+    this.hung.length = kept;
   }
 
   /** The scene is going: its pictures go with it. */
