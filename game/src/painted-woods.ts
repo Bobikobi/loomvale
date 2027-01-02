@@ -42,6 +42,8 @@ export interface WoodsTree {
   cw: number;
   /** the trunk disc's radius, art px */
   r: number;
+  /** how it sways where its picture does not say (painted-woods-sway.ts): a shrub with leaves to the ground goes as a bush; a number is the share of its height that stands, its bare trunk */
+  sway?: 'bush' | number;
 }
 
 /** A fallen stone of the land, or many in one picture, cut from its plate like the trees (docs/art/reuse/painted-woods/stones.py). It lies: no shade of a crown under it and no trunk that stops a body (what stops one there is a line of the blocks file, or the map). */
@@ -207,6 +209,14 @@ export class PaintedWoods {
       this.alphas.set(s, { w: t.w, h: t.h, a });
       if ('age' in t) this.shade(world, x + t.x / this.art, y + t.y / this.art - 0.5, (t.cw / this.art) * (t.age === 'young' ? 0.9 : 0.95));
     }
+  }
+
+  /** The new trees, which sway: each one's row of the file, its sprite, and the pixels of its picture and its relief (none without a relief: a mesh is lit by it). */
+  swayers(): { t: WoodsTree; spr: Phaser.GameObjects.Sprite; colour: () => Uint8ClampedArray; normal: () => Uint8ClampedArray }[] {
+    const { data, sheet, normal } = this.load;
+    if (!normal) return [];
+    const of = (c: HTMLCanvasElement, t: WoodsTree): Uint8ClampedArray => c.getContext('2d')!.getImageData(t.sx, t.sy, t.w, t.h).data;
+    return data.trees.flatMap((t, k) => (t.kind === 'props/new_tree' && this.sprites[k] ? [{ t, spr: this.sprites[k]!, colour: () => of(sheet, t), normal: () => of(normal, t) }] : []));
   }
 
   /** Whether this one is a stone that lies, no tree that stands. */

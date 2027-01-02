@@ -45,8 +45,8 @@ function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
  * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Leaves down to the
  * ground still hold `CROWN.hold`. Undefined where the piece is no crown (a stump, a barrel or stones in its top) or too much of it is bare: it keeps its baked lean.
  */
-export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number | undefined {
-  if (w < CLUMPS2 || h < CROWN.from || w > CROWN.to || h > CROWN.to) return undefined;
+export function crownHold(rgba: Uint8ClampedArray, w: number, h: number, to: number = CROWN.to): number | undefined {
+  if (w < CLUMPS2 || h < CROWN.from || w > to || h > to) return undefined;
   const { top, foot } = rowsOf(rgba, w, h);
   if (foot <= top) return undefined;
   const leaves = new Int32Array(h);

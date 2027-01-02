@@ -52,6 +52,7 @@ import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } fro
 import { oakFootOf } from './painted-cuts-core';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { fallenCover, growthShape, joinShapes, joinTrees, meets as paintedMeets, parseTrees, restampBox, tileKey, treePoint, type Box as PaintedFallBox, type PaintedTree, type Shape } from './painted-fall';
+import { restsFor, shareAfter, swayOf, TREE_BEAT, type TreeSway } from './painted-woods-sway';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { app } from './app';
@@ -808,6 +809,9 @@ interface ClumpPiece {
   h: number;
   spr: Phaser.GameObjects.Sprite;
   crown: boolean;
+  /** a crown's bare share when the caller knows it, and the widest and tallest it may be when not the painting's own */
+  hold?: number;
+  to?: number;
   colour: () => Uint8ClampedArray;
   normal: () => Uint8ClampedArray;
 }
@@ -4688,7 +4692,55 @@ export class PaintedMount {
       }
       return true;
     }
+    if (this.treeJob && RICH.motion) {
+      if (this.treeJob.next().done) this.treeJob = undefined;
+      return true;
+    }
     return false;
+  }
+
+  /** the new trees of the woods, which sway, by their sprite, and the job that makes their meshes once: one tree a slice, after the units' own wind (stepUnitWind) */
+  private readonly treeSways = new Map<Phaser.GameObjects.Sprite, TreeSway>();
+  private treeJob?: Generator<void, void, void> = this.layTrees();
+
+  private *layTrees(): Generator<void, void, void> {
+    const trees = this.hold.has('noclumps') || this.hold.has('notreesway') || !(this.world.renderer as { gl?: unknown }).gl ? [] : (this.woods?.swayers() ?? []);
+    if (!trees.length) return;
+    const there = (): boolean => this.world.textures.exists(WOODS_KEY);
+    const laid = yield* this.layClumps('painted:clumpmesh@woods', trees.map(({ t, spr, colour, normal }, k) => ({ i: TREE_BEAT + k, w: t.w, h: t.h, spr, colour, normal, ...swayOf(t) })), there, there);
+    for (const { of, bush, hold, mesh } of laid) {
+      const { t, spr } = trees[of]!;
+      const lean = hold === undefined ? CLUMP_LEAN : CROWN.lean;
+      const box = leanBoxOf(spr.x + ((0.5 - spr.originX) * t.w) / ART, spr.y, t.w, t.h, Math.ceil(lean), ART);
+      this.treeSways.set(spr, { i: TREE_BEAT + of, spr, mesh, box, foot: [t.x, t.y], n: bush.masks.length, lean, share: 0, rest: false, on: spr.visible });
+    }
+  }
+
+  /**
+   * The new trees' wind, one frame: nothing for a tree out of view, and none at all with motion off (the sprites stand). A tree the window asks to rest eases to its drawn picture
+   * before the window opens on its sprite, and out of it after.
+   */
+  private stepTrees(dt: number, held: boolean): void {
+    const view = this.world.cameras.main.worldView;
+    const still = !RICH.motion;
+    for (const q of this.treeSways.values()) {
+      const near = !still && inReach(q.box, view);
+      q.mesh.setReach(near);
+      if (still || held || !near) {
+        q.share = q.rest || still || !near ? 0 : q.share;
+        continue;
+      }
+      if (q.mesh.see) continue;
+      q.share = shareAfter(q.share, q.rest, dt);
+      const ks = this.clumpLeans;
+      const qs = this.clumpRipples;
+      ks.length = qs.length = q.n;
+      for (let j = 0; j < q.n; j++) {
+        ks[j] = q.share === 0 ? 0 : q.share * clumpLeanNow(q.i, j, q.foot[0], q.foot[1], this.windTime, this.wind, q.lean);
+        qs[j] = q.share === 0 ? 0 : q.share * clumpRippleNow(q.i, j, this.windTime);
+      }
+      q.mesh.lean(ks, qs);
+    }
   }
 
   /**
@@ -4779,7 +4831,7 @@ export class PaintedMount {
       yield;
       if (!alive() || !readable()) return [];
       const colour = p.colour();
-      const hold = p.crown ? crownHold(colour, p.w, p.h) : undefined;
+      const hold = p.crown ? p.hold ?? crownHold(colour, p.w, p.h, p.to) : undefined;
       if (p.crown ? hold === undefined : !isLeafy(colour, p.w, p.h)) continue;
       // a crown is larger than a bush: its cut is a step of its own
       if (hold !== undefined) yield;
@@ -4823,7 +4875,8 @@ export class PaintedMount {
     return cuts.map(({ of, bush, hold }, b) => {
       const { spr } = pieces[of]!;
       const g = meshGeometry(bush, at[b]!, wide, high, hold);
-      const mesh = new Phaser.GameObjects.Mesh2D(w, spr.x, spr.y, key, g.vertices, [], false);
+      // the mesh lies about the middle of the picture's lowest edge, wherever the sprite has its origin
+      const mesh = new Phaser.GameObjects.Mesh2D(w, spr.x + ((0.5 - spr.originX) * bush.w) / ART, spr.y + ((1 - spr.originY) * bush.h) / ART, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
       mesh.setScale(1 / ART).setLighting(true);
@@ -7422,11 +7475,13 @@ export class PaintedMount {
       // a held wind stands every bush at rest; only the meshes near the view are drawn, as in play, so a measure with the wind held counts the draws a player's frame has
       const view = this.world.cameras.main.worldView;
       for (const l of this.leaners) l.mesh?.setReach(inReach(l.box, view));
+      this.stepTrees(0, true);
       return;
     }
     const t = time / 1000;
     const dt = this.partAt === undefined ? 0 : Math.min(100, time - this.partAt);
     this.partAt = time;
+    this.stepTrees(dt, false);
     const view = this.world.cameras.main.worldView;
     const work = this.windWork;
     work.frames++;
@@ -8090,6 +8145,7 @@ export class PaintedMount {
       const u = stream.unitAt([sx, sy]);
       return !!u && stream.isLit(u);
     }, this.cleared);
+    for (const q of this.treeSways.values()) if (q.on !== q.spr.visible) q.mesh.setVisible((q.on = q.spr.visible));
   }
 
   /** A piece's depth, and its mesh's (a bush sinks under her and comes back: the sprite and the mesh sort the same). */
@@ -8159,6 +8215,7 @@ export class PaintedMount {
     const sprites = this.sprites;
     if (!this.seeThrough) {
       for (const s of [...this.seeMasks.keys()]) this.dropSeeMask(s);
+      for (const q of this.treeSways.values()) q.rest = false;
       for (const { o } of this.stand?.shown() ?? []) this.stand!.see(o.i, false);
       this.standSee.clear();
       return;
@@ -8212,8 +8269,13 @@ export class PaintedMount {
         if ((n >= SEE_THROUGH.cover && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), body, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
+      const tree = piece ? undefined : this.treeSways.get(s);
       if (!m) {
-        if (want === 0) continue;
+        if (want === 0) {
+          if (tree) tree.rest = false;
+          continue;
+        }
+        if (!restsFor(tree)) continue;
         // a piece cut along a square side keeps the window over the whole body: one ending at the waist would leave the straight side cutting the legs
         m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o ? o.kind : this.woods!.windowKind(s), o === undefined ? undefined : this.notStone.get(o.i)));
         if (!m) continue;
@@ -8710,6 +8772,8 @@ export class PaintedMount {
     m.img.destroy();
     this.seeMasks.delete(s);
     const bm = this.meshes.get(s as Phaser.GameObjects.Sprite);
+    const tree = this.treeSways.get(s as Phaser.GameObjects.Sprite);
+    if (tree) tree.rest = false;
     if (bm) {
       bm.setSee(false);
       // the hidden sprite goes back to the rest frame its shadow, the night's pool and the grass read (it was drawn on a lean frame while the mask lasted)
@@ -8859,6 +8923,7 @@ export class PaintedMount {
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
+    if (this.hold.has('wind')) for (const q of this.treeSways.values()) q.mesh.lean(new Array<number>(q.n).fill(0));
     // which pieces shade and which hours they are read at hang on the levers: worked out anew
     this.shadeMass = undefined;
     this.shadeShare = undefined;
