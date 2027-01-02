@@ -10,7 +10,7 @@ import { Session } from '../src/session';
 import { uiOriginals } from '../src/cast-scale-ui';
 import type { ClipSprite } from '../src/clips';
 import { bottomRow, topRow } from '../src/contact';
-import { WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
+import { GROUND_HOLD_MS, WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
 import { castScaled } from '../src/painted-scale';
 import { clipLay, clipSole, houseZoom, nativeStep, raceTall } from '../src/room-native';
 import { BODY } from '../src/room-house';
@@ -135,6 +135,50 @@ describe('waking', () => {
     expect(w.dark()).toBe(true);
     w.at(WAKE_HOLD_MS);
     expect(w.dark()).toBe(false);
+  });
+
+  /** A streamed land whose picture under her is in or not, as `in` says; the places it was asked about. */
+  const ground = (stands: boolean) => {
+    const land = { in: stands, asked: [] as unknown[] };
+    app.painted = new Proxy({}, { get: (_t, k) => (k === 'groundStands' ? (at: unknown) => (land.asked.push(at), land.in) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
+    return land;
+  };
+
+  test('on a slow line the dark stays until the ground she stands on is whole, and nobody walks before it', () => {
+    const land = ground(false);
+    const w = scene('core/human');
+    w.land();
+    w.wake();
+    expect(w.dark()).toBe(true);
+    w.at(WAKE_HOLD_MS + 500);
+    expect(w.dark(), 'the sheets have their own cap, the ground a longer one').toBe(true);
+    expect(w.control()).toBe(false);
+    land.in = true;
+    w.at(WAKE_HOLD_MS + 516);
+    expect(w.dark()).toBe(false);
+    expect(w.control()).toBe(true);
+    expect(land.asked[0], 'asked where she stands').toEqual([9, 9]);
+  });
+
+  test('a ground that is in before she wakes adds no dark', () => {
+    ground(true);
+    const w = scene('core/human');
+    w.land();
+    w.wake();
+    expect(w.dark()).toBe(false);
+  });
+
+  test('a ground that never comes holds the dark no longer than 4 s in all', () => {
+    ground(false);
+    const w = scene('core/human');
+    w.wake();
+    w.at(1000);
+    w.land();
+    w.at(GROUND_HOLD_MS - 1);
+    expect(w.dark()).toBe(true);
+    w.at(GROUND_HOLD_MS);
+    expect(w.dark()).toBe(false);
+    expect(GROUND_HOLD_MS).toBe(4000);
   });
 });
 

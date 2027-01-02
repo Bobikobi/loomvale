@@ -246,6 +246,11 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
     return !!best && this.isLit(best) && this.unlitInView(this.last.view).length === 0;
   }
 
+  /** Whether every unit within the ring of `p` (the player, where none is given) is lit: what the stream brings ahead of her is in. */
+  roundLit(p: readonly [number, number] | undefined = this.last?.player): boolean {
+    return !!p && this.units.every((u) => this.isLit(u) || distTo(u, p) > this.cfg.ring);
+  }
+
   /** whether every unit is lit and every layer resident (a whole-scene rig waits for it) */
   complete(): boolean {
     return this.units.every((u) => u.layers.every((l) => this.state(layerKey(u, l.name)) === 'resident'));

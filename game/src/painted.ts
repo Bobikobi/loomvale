@@ -4454,24 +4454,34 @@ export class PaintedMount {
     if (!st || !(st.standingLit() || (!this.hold.has('nonear4c') && st.nearLit())) || this.litMinute < 0) return false;
     const now = performance.now();
     this.litSince ??= now;
-    if (this.onLit) {
-      this.onLit();
-      this.onLit = undefined;
+    if (this.onRoundLit && st.roundLit()) {
+      this.onRoundLit();
+      this.onRoundLit = undefined;
     }
     return now - this.litSince >= SETTLE_MS;
   }
 
-  private onLit?: () => void;
+  private onRoundLit?: () => void;
+  /** A tile's middle in scene px. */
+  private scenePx(at: readonly [number, number]): [number, number] {
+    return [(at[0] - this.x0 + 0.5) * 64, (at[1] - this.y0 + 0.5) * 64];
+  }
+
   /**
-   * Whether the first view of a game that begins at `at` (tiles) is still to come on a streamed land; `then` is called once as it stands, in place of the last one that waited.
-   * It is asked of the unit she stands in, not of the land: the title's own view may stand while a saved game's place is still on its way.
-   * False where there is none to wait for: `then` is not called.
+   * Whether, for a game that begins at `at` (tiles) on a streamed land, the units round her are still to come; `then` is called once as they and the view stand, in place of the last one that
+   * waited. It is asked of her place, not of the land: the title's own view may stand while a saved game's place is still on its way.
+   * False where there is nothing to wait for: `then` is not called.
    */
-  untilLit(at: readonly [number, number], then: () => void): boolean {
-    const unit = this.stream?.unitAt([(at[0] - this.x0 + 0.5) * 64, (at[1] - this.y0 + 0.5) * 64]);
-    if (!this.tiles || (this.litSince !== undefined && (!unit || this.stream!.isLit(unit)))) return false;
-    this.onLit = then;
+  untilRoundLit(at: readonly [number, number], then: () => void): boolean {
+    if (!this.tiles || (this.litSince !== undefined && this.stream?.roundLit(this.scenePx(at)))) return false;
+    this.onRoundLit = then;
     return true;
+  }
+
+  /** Whether the ground at `at` (tiles) stands: the unit it lies in is lit. True where there is none to wait for (a land laid whole, a place outside the painted one). */
+  groundStands(at: readonly [number, number]): boolean {
+    const unit = this.stream?.unitAt(this.scenePx(at));
+    return !unit || this.stream!.isLit(unit);
   }
 
   /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. The rigs wait for it (deferredDone, painted-gate, stepped-clock); the game's own work does not. */

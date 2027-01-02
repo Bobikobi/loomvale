@@ -241,16 +241,16 @@ describe('her sheets come in while she plays', () => {
 });
 
 describe('on a slow line the ground comes before her work and fight', () => {
-  /** A land whose first view is still to come; `stands` says it is there. */
+  /** A land whose units round her are still to come; `stands` says they are there. */
   const coming = () => {
     let then: (() => void) | undefined;
-    app.painted = new Proxy({}, { get: (_t, k) => (k === 'untilLit' ? (_at: unknown, f: () => void) => ((then = f), true) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
+    app.painted = new Proxy({}, { get: (_t, k) => (k === 'untilRoundLit' ? (_at: unknown, f: () => void) => ((then = f), true) : (stub as Record<string | symbol, unknown>)[k]) }) as typeof app.painted;
     return { stands: () => then!() };
   };
   const firstOnes = ['run', 'jump', 'hit', 'sneak'];
   const verbs = (p: Page) => new Set(p.asked.map((a) => sprites[keyOf(a.url)]?.clip?.verb));
 
-  it('until the first view stands only what she stands, walks, runs, jumps and is hit by is sent for; then the rest comes', async () => {
+  it('until the land round her stands only what she stands, walks, runs, jumps and is hit by is sent for; then the rest comes', async () => {
     const land = coming();
     const p = page();
     scene(p, 'core/human').bind();

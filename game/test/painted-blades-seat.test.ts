@@ -488,28 +488,39 @@ test.each([
   }
 });
 
-test('the first view is waited for where she stands: the title\'s own view may stand while a saved game\'s place is still to come', async () => {
+test('work and fight are let go once the units round her are in, not at the first light; the title\'s own view says nothing of a saved game\'s place', async () => {
   const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})) });
   try {
     const mount = await ready;
-    const lit = new Set(['0,0']);
-    const unit = (x: number) => ({ ux: x < 1280 ? 0 : 1, uy: 0 });
     let stands = true;
-    Object.assign(mount, { litMinute: 480, stream: { unitAt: ([x]: [number, number]) => unit(x), isLit: (u: { ux: number; uy: number }) => lit.has(`${u.ux},${u.uy}`), standingLit: () => stands, nearLit: () => false } });
+    // the two places: at the start the round is in or not as `round` says, the unit to the east is still to come
+    const round = { start: false, east: false };
+    const of = ([x]: readonly [number, number]) => (x < 1280 ? 'start' : 'east');
+    let last: readonly [number, number] = [352, 416];
+    Object.assign(mount, { litMinute: 480, stream: { unitAt: (p: [number, number]) => ({ ux: of(p) === 'start' ? 0 : 1, uy: 0 }), isLit: (u: { ux: number }) => u.ux === 0, standingLit: () => stands, nearLit: () => false, roundLit: (p = last) => round[of(p)] } });
     const settled = () => (mount as unknown as { settled(): boolean }).settled();
     const then = vi.fn();
-    expect(mount.untilLit([6, 12], then), 'nothing stands yet').toBe(true);
+    expect(mount.untilRoundLit([6, 12], then), 'nothing stands yet').toBe(true);
+    settled();
+    expect(then, 'the first light alone').not.toHaveBeenCalled();
+    round.start = true;
     settled();
     settled();
     expect(then).toHaveBeenCalledTimes(1);
-    expect(mount.untilLit([6, 12], then), 'her unit stands already').toBe(false);
-    expect(mount.untilLit([26, 8], then), 'a save in the unit to the east').toBe(true);
+    expect(mount.untilRoundLit([6, 12], then), 'all round her is in').toBe(false);
+    expect(mount.untilRoundLit([26, 8], then), 'a save in the unit to the east').toBe(true);
+    last = [1632, 160];
     stands = false;
     settled();
     expect(then).toHaveBeenCalledTimes(1);
     stands = true;
+    round.east = true;
     settled();
     expect(then).toHaveBeenCalledTimes(2);
+    // what she stands on, for the waking: the unit's own layers, not the ones round it
+    expect([mount.groundStands([6, 12]), mount.groundStands([26, 8])]).toEqual([true, false]);
+    Object.assign(mount, { tiles: undefined, stream: undefined });
+    expect(mount.groundStands([26, 8]), 'a land laid whole').toBe(true);
   } finally {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

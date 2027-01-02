@@ -4,7 +4,7 @@
  * and cuts a sheet (sheet-worker.ts), each frame lays one band of it into a storage of its own (tex-bands.ts), and the sheet joins the engine's textures once it is whole, so nothing
  * draws half a sheet and no picture goes up twice.
  *
- * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight, then a gait sheet no walk is drawn from. Work, fight and that last sheet wait for the land's first view (`holdRest`). The first two take their turn in every
+ * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight, then a gait sheet no walk is drawn from. Work, fight and that last sheet wait for the land round her (`holdRest`). The first two take their turn in every
  * frame; the rest leave a frame to the land or the torch copies when those have laid pixels in it, at most `SKIPS` frames running.
  *
  * A browser or renderer that cannot do this (no worker, no WebGL), `?hold=nosheetqueue`, and a sheet the worker could not have go through the page's loader as before.
@@ -23,7 +23,7 @@ export const SKIPS = 8;
 /** Sheets out at once, each counted until its last band is laid: decoded, a sheet is up to 4 MB. One more for a sheet of the first two ranks, and one more again for a verb the player pressed. */
 export const OUT = 2;
 
-/** The longest the sheets of work and fight stay back for the land's first view (`holdRest`), ms: a land that never comes does not keep them for good. */
+/** The longest the sheets of work and fight stay back for the land round her (`holdRest`), ms: a land that never comes does not keep them for good. */
 export const REST_HOLD_MS = 30_000;
 
 /** How long the worker may take over one sheet, ms: past it the page's loader brings it, and the place goes to the next. A request that hangs would hold its place for good. */
@@ -109,12 +109,12 @@ export class SheetQueue {
     this.send();
   }
 
-  /** Keeps the sheets of work and fight back, so the land's first view has the line to itself: a human's are 1.9 MB. A press still brings its own at once; until it is here `playClip` keeps today's motion. */
+  /** Keeps the sheets of work and fight back, so the land round her has the line to itself: a human's are 1.9 MB. A press still brings its own at once; until it is here `playClip` keeps today's motion. */
   holdRest(): void {
     this.restUntil = this.port.now() + REST_HOLD_MS;
   }
 
-  /** The first view stands: they come. */
+  /** The land round her stands: they come. */
   freeRest(): void {
     if (this.restUntil === 0) return;
     this.restUntil = 0;
