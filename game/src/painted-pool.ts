@@ -30,7 +30,7 @@ import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } fr
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightBoxKey, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolGroundTexel, poolRadiusArt, poolTexelValue, waterGain } from './light';
-import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
+import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, oneLevel, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -1477,8 +1477,7 @@ export class PaintedPool {
             if (!lit || this.steadyWas.get(slots[c]!)?.light !== lightKey) this.counters.steadyDark++;
             ct = lit;
             // its light goes on with the player's: the texture it has, turned as a whole by the light over it now against the light it was filled for, so its turn brings no jump
-            // (not a piece whose parts stand on rows of their own, nor one with a flame or lit glass: one number does not hold for all of it)
-            if (lit && !cs.maps.rows && !cs.maps.glow && !cs.maps.glass) turn = turnOf(levels[c]!, lit.level);
+            if (lit && oneLevel(cs.maps)) turn = turnOf(levels[c]!, lit.level);
           } else {
             if (!fresh) {
               steadyLeft--;

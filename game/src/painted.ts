@@ -122,7 +122,7 @@ import { DAY_LIGHT, afternoonLit, afternoonMist, dayLit, daySun, dayWeight, wall
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
-import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, groundAt, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
+import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, groundAt, grownRows, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand, PLANT_PARTS, treePart } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -2910,16 +2910,21 @@ export class PaintedMount {
     return pieceLean(o, this.readingOf(o.i) !== undefined);
   }
 
-  /** The reading the night's light takes for a picture (painted-stand.ts litStand, or cutCrown for a crown cut from its tree); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
+  /** The reading the night's light takes for a picture (painted-stand.ts litStand, cutCrown for a crown cut from its tree, or treePart for a part of a tree: PLANT_PARTS, or the trees file's); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
   private litStandOf(pic: number): PieceStand | undefined {
     if (this.hold.has('norows')) return undefined;
     const id = pieceOf(this.pictureIds, pic);
     const cut = id === undefined ? undefined : CUT_CROWNS[id];
-    if (!cut) return litStand(this.stands, id);
+    const from = id === undefined ? undefined : PLANT_PARTS[id];
+    if (!cut && !from) {
+      const tree = this.treeByPiece.get(pic);
+      const part = tree?.parts.find((p) => p.i === pic);
+      return litStand(this.stands, id) ?? (part && treePart(part, tree!.trunk));
+    }
     const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
-    const crown = of(id!);
-    const under = of(cut.under);
-    return crown && under && cutCrown(crown, under, cut);
+    const own = of(id!);
+    const under = of(cut?.under ?? from!);
+    return own && under && (cut ? cutCrown(own, under, cut) : treePart(own, under));
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
@@ -3150,10 +3155,13 @@ export class PaintedMount {
     return woods && maps ? { sprites: woods.sprites, maps, lies: (s) => woods.lies(s) } : undefined;
   }
 
-  /** Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. */
+  /**
+   * Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. A part of a painted tree is the tree, whatever kind the cut gave it (the
+   * trees file's parts, and PLANT_PARTS): leaves read as a rock took twice the light of the crown round them.
+   */
   pieceIsBuilt(i: number): boolean {
     const o = this.spriteObj[i];
-    return o !== undefined && !GROWN.has(o.kind);
+    return o !== undefined && !GROWN.has(o.kind) && !this.treeByPiece.has(o.i) && !((pieceOf(this.pictureIds, o.i) ?? '') in PLANT_PARTS);
   }
 
   /** Whether a painted block line names this piece as a heap. */
@@ -5428,7 +5436,7 @@ export class PaintedMount {
    */
   pieceMaps(i: number, budget: { left: number }): SheetMaps | undefined {
     const had = this.pieceMapsOf.get(i);
-    if (had !== undefined) return had ?? undefined;
+    if (had !== undefined) return had ? this.grownMaps(i, had) : undefined;
     if (this.pieceRead || budget.left <= 0) return undefined;
     const o = this.scene.objects[i];
     if (!o) return undefined;
@@ -5501,6 +5509,21 @@ export class PaintedMount {
     maps.rows = this.lightRowsOf(i);
     this.pieceMapsOf.set(i, maps);
     return maps;
+  }
+
+  /**
+   * Piece `i`'s maps at the size its tree stands now: a felled tree grows again small, its parts drawn at that size about the trunk's foot, so their rows come as much nearer. A new object when the
+   * row moved a whole art px, since the card keeps a sheet by its maps. Asked every frame of every lit piece: a piece that does not stand whole on another row costs one test.
+   */
+  private grownMaps(i: number, maps: SheetMaps): SheetMaps {
+    if (maps.rows?.whole === undefined) return maps;
+    const full = this.rowsOf.get(i)!;
+    const tree = this.treeByPiece.get(this.scene.objects[i]!.i);
+    const size = (tree && this.alteredTrees.get(tree)?.size) || 1;
+    if (Math.round(full.whole! * size) === maps.rows.whole) return maps;
+    const grown = { ...maps, rows: size === 1 ? full : grownRows(full, size) };
+    this.pieceMapsOf.set(i, grown);
+    return grown;
   }
 
   /** each named piece's ground rows as the night's pool reads them (painted-stand.ts lightRowSteps), by its index: null where it stands on its one foot row */

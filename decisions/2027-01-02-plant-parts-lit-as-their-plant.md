@@ -1,0 +1,5 @@
+## 2027-01-02 ✅ Parts of a tree that no file joins to it are lit as the tree by night, by a list for light alone
+- **Was:** the night light takes a piece for a built thing by its kind. The cut named 14 parts of trees and bushes `rock`, `terrace` or `snag`, so a torch lit them at twice a plant's level: hard orange patches on the trunk at tile 15,17. The trees file cannot name them: a tree it names can be felled, and these share a piece with a neighbour.
+- **Now:** `PLANT_PARTS` (painted-stand.ts) names 12 of them, each with the piece it was cut from: a plant's light, from that piece's foot row. Two keep a row of their own (bush 620, the leaves 401 over a ruin). Parts 429 and 443 are not listed, as they leave with the new trees.
+- **How they were found:** all 217 pieces that are built by kind were gone over and named by looking. 25 more are whole plants and wait for a look of their own; 10 hold stone and leaves together, or are a real stump, and stay built.
+- **Retry when:** the painting is cut again with right kinds: then the list goes. Model: Claude Opus 5.6.
