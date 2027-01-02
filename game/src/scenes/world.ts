@@ -40,6 +40,7 @@ import {
   isFireRing,
   KINDLE_FROM,
   noPileAt,
+  levelAt,
   makeWalkable,
   minuteOfDay,
   npcTile,
@@ -5739,13 +5740,10 @@ export class WorldScene extends Phaser.Scene {
     return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
   }
 
-  /**
-   * `canWalk` with the ground her body alone walks on: what the walk and a jump's landing are held to. `overLevels`: a step up or down a level does not stop her, for a standing
-   * jump; a tile asked from itself is asked for its ground alone, and the body's own ground is still asked from where she comes.
-   */
-  private bodyWalk(s: GameSession, overLevels = false): Open {
+  /** `canWalk` with the ground her body alone walks on: what the walk and a jump's landing are held to. */
+  private bodyWalk(s: GameSession): Open {
     const { bodyGround } = this;
-    const land: Open = (x, y, from) => this.canWalk(s, x, y, overLevels ? [x, y] : from);
+    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
     return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) && !denShut(this.b, bodyGround, x, y, s.tick, this.body) : land;
   }
 
@@ -8677,7 +8675,7 @@ export class WorldScene extends Phaser.Scene {
     return {
       air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || (this.bodyGround?.beside(x, y) !== undefined && !denShut(this.b, this.bodyGround, x, y, s.tick, this.body)),
       walk: this.bodyWalk(s),
-      over: this.bodyWalk(s, true),
+      level: (x, y) => levelAt(this.b.map, x, y),
       shut: (x, y) => (app.painted?.inBlock(x, y) ?? false) || this.bodyGround?.lands(x, y, discs) === false,
       discs,
     };

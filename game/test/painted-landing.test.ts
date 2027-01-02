@@ -592,16 +592,50 @@ describe('a tile the session hands back is left for the nearest clear one her ow
   });
 });
 
-test('probe: the five places on the game\'s own ground', () => {
+test('probe: develop, the level rule and the old bypass, on the game\'s own ground', () => {
   const L = valleyLand();
+  let tick = 0;
+  const hops = (x: number, y: number, way: readonly [number, number], to: readonly [number, number]) => {
+    const discs = L.near(x, y);
+    const g = { air: L.air, walk: L.walk, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
+    return {
+      dev: devHop(g, [x, y], way, to),
+      level: hopLanding({ ...g, level: L.level }, [x, y], way, to),
+      self: hopLanding({ ...g, level: () => tick++ }, [x, y], way, to),
+    };
+  };
   const out: string[] = [];
   for (const [x, y, way, tx, ty] of [[2344, 1016, 'up', 36, 14], [2392, 1016, 'right', 38, 15], [2408, 1016, 'right', 38, 15], [296, 648, 'up', 4, 9], [2344, 952, 'down', 36, 15], [2264, 936, 'right', 36, 14], [2392, 1000, 'right', 38, 15]] as const) {
     const w = FACING.find((f) => f[0] === way)!;
-    const told = L.toldAt(x, y);
-    const discs = L.near(x, y);
-    const g = { air: L.air, walk: L.walk, over: L.over, shut: (px: number, py: number) => inBlock(px, py) || !L.ground.lands(px, py, discs), discs };
-    const at = tileOf(x, y);
-    out.push(`${x},${y} ${way} -> ${tx},${ty}: free ${L.free(x, y)} told ${told.join(' ')} aims ${told.map((t) => aim(t, way))} level ${levelAt(base.map, ...at)}->${levelAt(base.map, tx, ty)} develop ${devHop(g, [x, y], [w[1], w[2]], [tx, ty])} branch ${hopLanding(g, [x, y], [w[1], w[2]], [tx, ty])}`);
+    const r = hops(x, y, [w[1], w[2]], [tx, ty]);
+    out.push(`${x},${y} ${way} -> ${tx},${ty}: develop ${r.dev} level ${r.level} self ${r.self}`);
   }
-  console.log('PROBE\n' + out.join('\n'));
-});
+  const counts: Record<string, number> = {};
+  const samples: string[] = [];
+  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 8) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 8) {
+    const at = tileOf(x, y);
+    if (!L.air(at[0], at[1]) || !L.free(x, y)) continue;
+    const told = L.toldAt(x, y)[0];
+    if (!told) continue;
+    for (const way of FACING) {
+      const to = aim(told, way[0]);
+      if (!to) continue;
+      const r = hops(x, y, [way[1], way[2]], to);
+      for (const kind of ['level', 'self'] as const) {
+        const now = r[kind];
+        if (String(r.dev) === String(now)) continue;
+        const up = levelAt(base.map, to[0], to[1]) - levelAt(base.map, ...at);
+        const name = `${kind}: ${r.dev ? 'place' : 'refused'}->${now ? 'place' : 'refused'} up ${up} ${shut(to[0], to[1]) ? 'drawn' : 'clear'}`;
+        counts[name] = (counts[name] ?? 0) + 1;
+        if (!now) continue;
+        // is she left somewhere she can be told on, and can walk from
+        const ends = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => L.held(now[0], now[1], [dx as -1 | 0 | 1, dy as -1 | 0 | 1], 40).at(-1)!);
+        if (!L.toldAt(now[0], now[1]).length || !ends.some((e) => Math.hypot(e[0] - now[0], e[1] - now[1]) > 24)) {
+          counts[`${kind}: STUCK`] = (counts[`${kind}: STUCK`] ?? 0) + 1;
+          if (samples.length < 12) samples.push(`${kind} ${x},${y} ${way[0]} -> ${now} told ${L.toldAt(now[0], now[1]).join(' ')}`);
+        }
+      }
+    }
+  }
+  console.log('PROBE\n' + out.join('\n') + '\n' + JSON.stringify(counts, null, 1) + '\n' + samples.join('\n'));
+}, 240_000);

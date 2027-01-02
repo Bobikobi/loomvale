@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type Bundle, type Tile, flightRule, jumpRule, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, type Tile, flightRule, jumpRule, levelAt, makeWalkable, newState, step } from '@game/kernel';
 
 import { loadBundle } from '../../../tools/test/helpers/world';
 import { type BodyGround, bodyGroundOf } from '../../src/body-ground';
@@ -52,8 +52,7 @@ export function valleyLand(file: BlocksFile = valleyBlocks, ground: BodyGround =
   const lineNear = nearOf(trunkDiscsOf(blockFeet(standing), 1, top));
   const rings = closedRings(standing);
   const walk: Open = (x, y, from) => ground.open(land, x, y, from);
-  /** world.ts `bodyWalk(s, true)`: the same with the step up or down a level lifted */
-  const over: Open = (x, y, from) => ground.open((tx, ty) => land(tx, ty, [tx, ty]), x, y, from);
+  const level = (x: number, y: number): number => levelAt(valley.map, x, y);
   const air: FlightGround['air'] = (x, y) => stands(x, y) || ground.beside(x, y) !== undefined;
   const [flights, hops] = [flightRule(valley, stands), jumpRule(valley)];
   /** painted.ts `inBlock` */
@@ -63,7 +62,7 @@ export function valleyLand(file: BlocksFile = valleyBlocks, ground: BodyGround =
   return {
     ground,
     walk,
-    over,
+    level,
     air,
     near,
     free,
@@ -73,7 +72,7 @@ export function valleyLand(file: BlocksFile = valleyBlocks, ground: BodyGround =
     /** every jump that comes down, out of a walk and a run the eight ways and from standing the four */
     jumps: (x: number, y: number, told: Tile): Jump[] => {
       const discs = near(x, y);
-      const g: FlightGround = { tile: told, rule: flights, air, walk, over, land: stands, shut: (px, py) => inBlock(px, py) || !ground.lands(px, py, discs), discs };
+      const g: FlightGround = { tile: told, rule: flights, air, walk, level, land: stands, shut: (px, py) => inBlock(px, py) || !ground.lands(px, py, discs), discs };
       const found: Jump[] = [];
       for (const way of WAYS) {
         const [dx, dy] = way;
