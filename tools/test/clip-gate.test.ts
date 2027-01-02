@@ -759,7 +759,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const parent = join(dir, 'parent.mp4');
   const other = join(dir, 'other.mp4');
-  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), checks: [{ id: 'figure-seen', pass: true }, { id: 'one-place', pass: true }], ...extra }));
+  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), checks: [{ id: 'figure-seen', pass: true }, { id: 'one-place', pass: true }, { id: 'player-defaults', pass: true }], ...extra }));
   // two moving patterns: a few frames of shift change every pixel (made in beforeAll: a skipped suite still runs its body, and CI has no ffmpeg)
   const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
   beforeAll(() => {
@@ -837,7 +837,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
       // a pass from before the gate asked whether she is seen and whether the clip is one place
       passRecord(parent, { checks: [{ id: 'length', pass: true }] });
       expect(run(args(child))).toBe(1);
-      expect(record(child).checks[0].value[0].why).toContain('older than the lines figure-seen and one-place');
+      expect(record(child).checks[0].value[0].why).toContain('older than the lines figure-seen, one-place and player-defaults');
       rmSync(gatePath(parent));
       expect(run(args(child))).toBe(1);
     } finally {

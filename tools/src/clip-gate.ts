@@ -93,7 +93,7 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
-import { presenceOf } from '../../game/src/painted-presence';
+import { PREVIEW_QUERY, presenceOf } from '../../game/src/painted-presence';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
@@ -371,6 +371,7 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
  * A film must be recorded in the game a player has. A page that names `painted=` keeps its own query whole and loses the game's defaults
  * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` itself, and `base=1` when its land is valley-v1 (another land stands on
  * no map of its own; a page that names no land is valley-v1). A page without `painted=` gets both, unless its own value comes first and turns it off.
+ * A `?preview` page gets the preview's own query after its values (game/src/main.ts).
  * A meta says its page in `query` or `url`; a clip with no game page in it says so in `studio`, the word `checkSky` reads. A meta with neither fails:
  * a film whose page is unknown is the one this check is for.
  */
@@ -383,9 +384,13 @@ export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
   if (texts.length === 0) return nonBlank(meta.studio) ? line(true, { studio: meta.studio }, true)
     : line(false, 'no page in the meta: write `query` (or `url`) as the page the clip was recorded on, or `studio` when no game page is in it');
   const add = new Set<string>();
+  // words are no page: `none: no game here` would read as a page with the defaults
+  const words = texts.filter((t) => !/[?=]|:\/\//.test(t));
+  if (words.length > 0) return line(false, `not a page: ${JSON.stringify(words[0])}. Write the page the clip was recorded on, or say why no game page is in it in \`studio\``);
   for (const text of texts) {
     const page = text.split('#')[0]!; // the game reads location.search, which has no hash
-    const search = page.includes('?') ? page.slice(page.indexOf('?')) : page;
+    const own = page.includes('?') ? page.slice(page.indexOf('?')) : page;
+    const search = new URLSearchParams(own).has('preview') ? `${own}&${PREVIEW_QUERY.slice(1)}` : own;
     const q = new URLSearchParams(search);
     const { seeThrough, base } = presenceOf(search);
     if (!seeThrough && (q.has('painted') || q.has('seethrough'))) add.add('seethrough=1');
@@ -943,8 +948,8 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const sha = sha256File(part.parent);
     const why = record === undefined ? 'no record' : record.pass !== true ? 'its record fails' : record.clip_sha256 === undefined ? 'its record holds no clip_sha256: run clip:gate on it again'
       : record.clip_sha256 !== sha ? 'its record was written for another file'
-        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
-          ? 'its record is older than the lines figure-seen and one-place: run clip:gate on it again' : undefined;
+        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place', 'player-defaults'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
+          ? 'its record is older than the lines figure-seen, one-place and player-defaults: run clip:gate on it again' : undefined;
     return { part, info, sha, record, why };
   });
   const checks: Check[] = [];

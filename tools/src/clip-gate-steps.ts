@@ -407,7 +407,7 @@ export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; cycle_ms
  * `foot-hold`, the front and back views of a figure's gait. A gait with a float must hold: the ground that passes under a sole on its row stays under the bar. A gait with a foot always down
  * cannot at a pace whose step is longer than the leg's reach as the picture shows it: its line prints the share of the step that must slide in any drawing, with no bar, until its pace is ruled on.
  */
-function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta, perCycle: number | undefined, today?: StepsToday): Check {
+function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta, perCycle: number | undefined, noCount: string, today?: StepsToday): Check {
   const id = 'foot-hold';
   const source = 'the ruling of 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const floats = FLOATS.includes(body);
@@ -429,7 +429,7 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
     if (floats) return shipped
       ? { id, pass: true, info: true, value, bar: heldBar, source: 'the ruling of 2026-12-28 (DECISIONS), tools/src/clip-gate-steps.ts' }
       : { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
-    if (perCycle === undefined) return fail({ ...value, unread: NO_STEP_COUNT });
+    if (perCycle === undefined) return fail({ ...value, unread: noCount });
     const step = (pose * poses) / perCycle;
     const reach = REACH_SHARE * TOWARD_VIEWER * (over0(meta.standing_height_art_px) ? meta.standing_height_art_px : FIGURE_ART_H);
     return { id, pass: true, info: true, value: { ...value, step_art_px: Number(step.toFixed(1)), must_slide: Number(Math.max(0, 1 - reach / step).toFixed(2)) }, bar, source, ...(shipped ? { note: heldBar } : {}) };
@@ -461,7 +461,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   if (slip) {
     if (!cells) add('step-slip', false, unread, slipBar);
     else if (log === undefined) add('step-slip', false, 'no --steps: the log of a 60 frames a second take', slipBar);
-    else if (perCycle === undefined) add('step-slip', false, NO_STEP_COUNT, slipBar);
+    else if (perCycle === undefined) add('step-slip', false, wrong ?? NO_STEP_COUNT, slipBar);
     else {
       try {
         const read = readSteps((JSON.parse(log) as { rows: Row[] }).rows, cells, perCycle);
@@ -496,7 +496,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
       }
     }
   }
-  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta, perCycle, today));
+  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta, perCycle, wrong ?? NO_STEP_COUNT, today));
   if (!cells) add('sheet-shadow', false, unread, shadowBar);
   else {
     const found = cells.flatMap((c, i) => (c.shadow > widest(c.width) ? [i] : []));

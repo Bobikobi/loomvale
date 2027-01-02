@@ -49,6 +49,13 @@ describe('player-defaults: a film is recorded in the game a player has', () => {
     expect(one({ query: '  ' }).pass).toBe(false);
   });
 
+  test('a preview page gets the preview’s own see-through, and words are no page', () => {
+    expect(one({ query: '?preview&painted=preview-block' }).pass).toBe(true);
+    expect(one({ query: '?preview&painted=preview-block&seethrough=0' }).pass).toBe(false);
+    expect(one({ query: 'none: no game in this clip' })).toMatchObject({ pass: false, value: expect.stringContaining('studio') });
+    expect(one({ url: PAGE }).pass).toBe(true);
+  });
+
   test('a clip with no game page says so in `studio`, as the sky line reads it; a page it names is judged all the same; no meta says nothing here', () => {
     expect(one({ studio: 'a sheet of cells' })).toMatchObject({ pass: true, info: true });
     expect(one({ studio: 'a sheet of cells', query: '?painted=valley-v1&base=1' }).pass).toBe(false);
