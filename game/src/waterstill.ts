@@ -98,8 +98,16 @@ export const RIM = 5;
 /** texels from the stone of what hangs over the water within which a pixel is asked whether it is water at all: the outline's own spread */
 export const HANG_NEAR = 2.5;
 
-/** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
-export function stillFs(S: StillNumbers): string {
+/**
+ * `hold=seewater`, a measure's lever and no look: the water's two layers as light through water. The darks leave of the painted water what the depth does not let through
+ * (`1 - T`), and the lights add a bed seen through it (`bed x T`), so the picture is `bed x T + water x (1 - T)` with the draws, targets and uploads of the water as it is.
+ * `absorb` is what a full depth of the ramp takes off each colour (as an exponent); `tile` the side of the stand-in bed (the 25.10 study's bed layer, waterbody.ts bedTile),
+ * one texel an art pixel. A land's own painted bed would stand in the ground's picture and need no texture here.
+ */
+export const SEE = { absorb: [3.2, 1.4, 1.1], tile: 128 } as const;
+
+/** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend). `see`: the text of `hold=seewater` (SEE); without it the text is the players', unchanged */
+export function stillFs(S: StillNumbers, see = false): string {
   const DARK = `    // round 16: what stands in the water does not light a ring round it. The depth counted things like the bank, so the open water was darkened and the water within 16 art px of a rock was not: that was the ring.
     // Things now count at 1.7 times their distance and for a third of it, the shore as before; on the shadow side the thing counts as the shore, so the ring is broken there
     float ringK = mix(0.65, 1.0, smoothstep(0.1, 0.6, shade));
@@ -139,6 +147,15 @@ export function stillFs(S: StillNumbers): string {
     darkOut = vec3(m) * uHold;
     }
     darkOut = mix(vec3(1.0), darkOut, soft);`;
+  // hold=seewater (a measure's lever, SEE): the ramp's one read serves the strength and the depth, so the darks pass reads nothing more
+  const SEE_THROUGH = `  vec4 seeB = texture2D(uBody, uvA);
+  float strength = uRamp > 0.5 ? seeB.g : 1.0;
+  vec3 seeT = soft * uRamp * exp(-vec3(${SEE.absorb.map((v) => v.toFixed(2)).join(', ')}) * seeB.r * (0.5 + seeB.g)); // what the depth lets through, by colour: all of it at the bank, red gone first
+`;
+  const SEE_BED = `  vec2 seeI = mod(a, ${(2 * SEE.tile).toFixed(1)});
+  seeI = mix(seeI, ${(2 * SEE.tile - 1).toFixed(1)} - seeI, step(${SEE.tile.toFixed(1)}, seeI)); // read bounced (0..127, then 127..0), so a sample never meets the tile's edge: the layer was not made to repeat
+  add += texture2D(uBed, (seeI + 0.5) / ${SEE.tile.toFixed(1)}).rgb * uLight * dim * seeT;
+`;
   return `
 #pragma phaserTemplate(shaderName)
 precision highp float;
@@ -148,7 +165,7 @@ uniform sampler2D uBase;
 uniform sampler2D uBody;
 uniform sampler2D uPlate;
 uniform sampler2D uTone; // waterseam.ts: the share of the painting's colour the water keeps, per scene pixel (1 everywhere unless two painted tones meet on a hard cut)
-uniform float uRamp;
+${see ? 'uniform sampler2D uBed; // hold=seewater: the stand-in bed, read by the lights pass alone\n' : ''}uniform float uRamp;
 uniform float uNoon; // 0 below sun elevation .5, 1 from .75 (fogform.ts burnOf): the high sun's glare on the bright water
 uniform vec2 uSize;
 uniform vec2 uGrid;
@@ -291,8 +308,8 @@ void main () {
     foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
     foam = floor(foam * 3.0 + 0.5) / 3.0;
   }
-  float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;
-  float open = smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, strength); // on a narrow bank the foam reads as crumbs
+${see ? SEE_THROUGH : `  float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;
+`}  float open = smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, strength); // on a narrow bank the foam reads as crumbs
   float flow = smoothstep(${S.flow[0].toFixed(3)}, ${S.flow[1].toFixed(3)}, strength);
   foam *= open;
   float wetS = (dS > width && dS <= width + ${S.wet.width.toFixed(1)}) ? 1.0 : 0.0;
@@ -354,7 +371,7 @@ ${DARK}
       float meanY = sumY / nY;
       if (darkN < ${OUTLINE_LIFT.lo.toFixed(2)} + 0.04 && yo > meanY + ${OUTLINE_LIFT.rim.toFixed(2)} && (bandN < 0.99 || dDry > ${OUTLINE_LIFT.clear.toFixed(1)})) darkOut *= clamp(meanY / max(yo, 0.01), 0.55, 1.0);
     }
-    gl_FragColor = vec4(darkOut, 1.0);
+${see ? '    darkOut *= 1.0 - seeT; // the painted water keeps what the depth does not let through\n' : ''}    gl_FragColor = vec4(darkOut, 1.0);
     return;
   }
   // the sun's road across the frame toward the sun, glints in it as art-pixel cells carried by the gust, each on its own slow clock
@@ -376,7 +393,7 @@ ${DARK}
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  vec3 own0 = pf0 * tone0; // the water's own colour, as the seam band leaves it
+${see ? SEE_BED : ''}  vec3 own0 = pf0 * tone0; // the water's own colour, as the seam band leaves it
   if (rip > 0.0) add += own0 * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
   if (uRamp > 0.5 && uNightK > 0.0) {
@@ -444,6 +461,10 @@ ${DARK}
 
 /** the fragment shader of both passes with the numbers of STILL */
 export const STILL_FS = stillFs(STILL);
+
+let seeFsText: string | undefined;
+/** The shader of both passes under `hold=seewater`: another text, built when the lever asks and never for a player. */
+export const seeFs = (): string => (seeFsText ??= stillFs(STILL, true));
 
 /** the facts of a scene the water needs, read from the mount (painted.ts) */
 export interface StillScene {

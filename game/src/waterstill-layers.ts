@@ -7,12 +7,14 @@ import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
-import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { bedTile } from './waterbody';
+import { STILL_CELL, STILL_FS, nightOf, seeFs, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
 export const RAMP_KEY = 'painted:water-ramp';
 export const TONE_KEY = 'painted:water-tone';
+const SEE_BED_KEY = 'painted:water-see-bed';
 
 type Hour = Parameters<typeof stillLightOf>[0];
 
@@ -160,6 +162,8 @@ export class StillWater {
   cell = false;
   /** `hold=waterstale` (hold-rows.ts, a measure's lever): the cells are worked out into the targets on the first frame only; the quads that show them are placed every frame as ever */
   stale = false;
+  /** `hold=seewater` (waterstill.ts SEE, a measure's lever): the stand-in bed's texture once seeThrough made it; the shaders made after that are the see-through text's */
+  private see?: string;
   /** the target the cells were last worked out into, with something in it: under `stale` a new or resized target, or one still empty, is drawn again */
   private drawnInto: unknown = undefined;
   /** whether the last frame took the screen route over the cell route (a camera under one pixel a cell): for the tests and the counters */
@@ -170,6 +174,17 @@ export class StillWater {
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
   private readonly windDrift: [number, number] = [0, 0];
+
+  /** Turns the water made from here on into `hold=seewater`'s: call it once, before the first unit is added. It makes the one small texture the lever adds. */
+  seeThrough(): void {
+    const { size, rgba } = bedTile();
+    const c = this.world.textures.createCanvas(SEE_BED_KEY, size, size);
+    if (!c) throw new Error(`painted: ${SEE_BED_KEY} was refused`);
+    c.getContext().putImageData(new ImageData(rgba as unknown as Uint8ClampedArray<ArrayBuffer>, size, size), 0, 0);
+    c.refresh();
+    c.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    this.see = SEE_BED_KEY;
+  }
 
   drift(offset: readonly [number, number]): void {
     this.windDrift[0] = offset[0];
@@ -264,9 +279,10 @@ export class StillWater {
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
     return {
-      name: pass === 0 ? 'painted-water-darks' : 'painted-water-lights',
-      fragmentSource: STILL_FS,
+      name: `painted-water-${pass === 0 ? 'darks' : 'lights'}${this.see ? '-see' : ''}`,
+      fragmentSource: this.see ? seeFs() : STILL_FS,
       setupUniforms: (set: (name: string, value: unknown) => void) => {
+        if (this.see && pass === 1) set('uBed', 6);
         set('uField', 0);
         set('uShade', 1);
         set('uBase', 2);
@@ -301,8 +317,10 @@ export class StillWater {
     } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig;
   }
 
-  private texturesOf(u: StillUnit): string[] {
-    return [this.keys.field, u.shadeKey, this.keys.base, this.keys.ramp, u.plateKey, u.toneKey];
+  /** The pictures a pass reads, in the order of its samplers; the stand-in bed is bound to the lights pass alone, which is the one that reads it. */
+  private texturesOf(u: StillUnit, pass: number): string[] {
+    const six = [this.keys.field, u.shadeKey, this.keys.base, this.keys.ramp, u.plateKey, u.toneKey];
+    return this.see && pass === 1 ? [...six, this.see] : six;
   }
 
   /** The two passes over one rectangle of a unit: the darks by MULTIPLY, the lights by ADD. */
@@ -313,7 +331,7 @@ export class StillWater {
     const part = partOf(u, r);
     const make = (pass: number, blend: number, z: number): Phaser.GameObjects.Shader =>
       this.world.add
-        .shader(this.configOf(pass, u, () => part), x + r.x / scenePxPerWorld, y + r.y / scenePxPerWorld, r.w / scenePxPerWorld, r.h / scenePxPerWorld, this.texturesOf(u))
+        .shader(this.configOf(pass, u, () => part), x + r.x / scenePxPerWorld, y + r.y / scenePxPerWorld, r.w / scenePxPerWorld, r.h / scenePxPerWorld, this.texturesOf(u, pass))
         .setOrigin(0)
         .setDepth(z)
         .setBlendMode(blend)
@@ -382,7 +400,7 @@ export class StillWater {
     const [x, y] = this.at;
     const c: CellPart = { u, r, part: partOf(u, r), crop: [0, 0, 1, 1], heavy: [], blit: [] };
     for (const pass of [0, 1]) {
-      c.heavy.push(new Phaser.GameObjects.Shader(this.world, this.configOf(pass, u, () => c.part), 0, 0, r.w, r.h, this.texturesOf(u)).setOrigin(0));
+      c.heavy.push(new Phaser.GameObjects.Shader(this.world, this.configOf(pass, u, () => c.part), 0, 0, r.w, r.h, this.texturesOf(u, pass)).setOrigin(0));
       const blit = this.world.add
         .shader(this.blitConfig(() => c.crop), x + r.x / k, y + r.y / k, r.w / k, r.h / k, this.target ? [this.target.tex[pass]!.key] : [])
         .setOrigin(0)

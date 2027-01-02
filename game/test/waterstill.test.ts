@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_CELL, STILL_FS, RIM, nightOf, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { SEE, STILL, STILL_CELL, STILL_FS, RIM, nightOf, seeFs, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { SHADE_AHEAD, shadeUploads, StillWater, type ShadeUp } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({
@@ -363,4 +363,45 @@ test('the dashes and the ripples on still water move by whole rows, so a wind th
   expect(turned((y, drift) => y - Math.floor(drift))).toBe(0);
   expect(STILL_FS).toMatch(/vec2 dq = carried\(a, drift \* /);
   expect(STILL_FS).toMatch(/ripple\(carried\(a, drift \* /);
+});
+
+describe('hold=seewater, a measure of light through water', () => {
+  const LEVER = /uBed|seeT|seeB|seeI/;
+  const reads = (text: string): number => (text.match(/texture2D\(/g) ?? []).length;
+
+  test("the players' text carries nothing of the lever", () => {
+    expect(stillFs(STILL)).toBe(STILL_FS);
+    expect(stillFs(STILL, false)).toBe(STILL_FS);
+    expect(STILL_FS).not.toMatch(LEVER);
+  });
+
+  test("the lever's text is the players' text with the lever's own lines, and nothing else moved", () => {
+    const see = seeFs();
+    expect(see).not.toBe(STILL_FS);
+    // the one line the lever rewrites is the strength's, whose read of the ramp it shares; every other line of the lever is added whole
+    const back = see
+      .split('\n')
+      .map((line) => (line === '  float strength = uRamp > 0.5 ? seeB.g : 1.0;' ? '  float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;' : line))
+      .filter((line) => !LEVER.test(line))
+      .join('\n');
+    expect(back).toBe(STILL_FS);
+  });
+
+  test('one read more a cell, and it is the bed, in the lights pass', () => {
+    const see = seeFs();
+    expect(reads(see)).toBe(reads(STILL_FS) + 1);
+    expect((see.match(/texture2D\(uBed/g) ?? []).length).toBe(1);
+    // the darks pass ends at its return: the bed is read after it
+    expect(see.indexOf('texture2D(uBed')).toBeGreaterThan(see.indexOf('gl_FragColor = vec4(darkOut, 1.0);'));
+    expect(see).toContain('darkOut *= 1.0 - seeT;');
+  });
+
+  test('the water lets everything through at the bank and the red goes first', () => {
+    const through = (depth: number, strength: number) => SEE.absorb.map((k) => Math.exp(-k * depth * (0.5 + strength)));
+    expect(through(0, 1)).toEqual([1, 1, 1]);
+    const [r, g, b] = through(1, 1) as [number, number, number];
+    expect(r).toBeLessThan(g);
+    expect(g).toBeLessThan(b);
+    expect(b).toBeLessThan(0.25);
+  });
 });

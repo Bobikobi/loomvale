@@ -14,6 +14,7 @@
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=nooffviewcull` gives the main camera the full display list, for a measure of the painted pieces' render walk.
  * `hold=groundflat` draws a streamed land's ground unlit and `hold=waterstale` stops working the still water's cells out after the first frame, for a measure (hold-rows.ts says what each saves).
+ * `hold=seewater` draws a streamed land's still water as light through water over a stand-in bed, for a measure of what that form costs (waterstill.ts SEE).
  * `hold=` freezes single moving things for a measurement: wind, water, air (fireflies, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the mist's own clock), and grade (the colour pass is off). `nofog` hides the mist and `fogmap` draws its density as grey.
  * The still water's depth ramp (`flatwater` turns it off) and dark-water marks and ripples (`plainmarks` turns them off) are on since 16.11.
@@ -39,7 +40,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { firstRow } from './map-shift';
 import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
-import { FootRows, ROWS_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
+import { FootRows, ROWS_LEVER, SEE_WATER_LEVER, WATER_STALE_LEVER, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { crownTiles, dryTiles, openWater, waterAtMuzzle, type Crown } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
@@ -4141,6 +4142,7 @@ export class PaintedMount {
           this.still = new StillWater(this.world, x, y, this.scene, ART, () => this.waterTime, '', 2.6, () => !this.hold.has('flatwater'), () => this.hold.has('sunlane'), () => !this.hold.has('plainmarks'), () => this.hold.has('snow'), baked);
           this.still.cell = !this.hold.has('nocellwater');
           this.still.stale = this.hold.has(WATER_STALE_LEVER);
+          if (this.hold.has(SEE_WATER_LEVER)) this.still.seeThrough();
           if (this.lit) this.still.setHour(this.lit, this.hold.has('shadow') ? 0 : this.fadeOfWater);
           this.stillState = 'on';
         }, () => { this.stillState = 'none'; }))

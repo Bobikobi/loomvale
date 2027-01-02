@@ -290,6 +290,14 @@ export function bedAt(gx: number, gy: number): readonly [number, number, number]
   return [l.bed.rgb[i]!, l.bed.rgb[i + 1]!, l.bed.rgb[i + 2]!];
 }
 
+/** The study's bed layer whole, as RGBA texels (SIZE a side): the stand-in bed of `hold=seewater` (waterstill.ts SEE). */
+export function bedTile(): { size: number; rgba: Uint8ClampedArray } {
+  const { rgb } = read().bed;
+  const rgba = new Uint8ClampedArray(SIZE * SIZE * 4).fill(255);
+  for (let n = 0; n < SIZE * SIZE; n++) rgba.set(rgb.subarray(n * 3, n * 3 + 3), n * 4);
+  return { size: SIZE, rgba };
+}
+
 /** How much foam the study's foam layer holds at an art pixel, 0 to 1: its islands and holes, as the compositor read them. */
 export function foamAt(gx: number, gy: number): number {
   const l = read();

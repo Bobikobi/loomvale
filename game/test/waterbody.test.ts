@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { deepAt, deepTile } from '../src/waterbody';
+import { bedAt, bedTile, deepAt, deepTile } from '../src/waterbody';
 
 const TILE = 64;
 const COLS = 6;
@@ -139,4 +139,11 @@ describe('the open water', () => {
       }
     }
   });
+});
+
+test('the bed layer whole is the layer bedAt reads, opaque', () => {
+  const { size, rgba } = bedTile();
+  expect([size, rgba.length]).toEqual([128, 128 * 128 * 4]);
+  expect([...rgba.subarray(0, 4)]).toEqual([...bedAt(0, 0), 255]);
+  expect(rgba.every((v, n) => n % 4 !== 3 || v === 255)).toBe(true);
 });

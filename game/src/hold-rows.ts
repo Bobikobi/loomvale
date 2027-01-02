@@ -47,6 +47,8 @@ export const poolLightsUnder = <L>(hold: ReadonlySet<string>, lights: readonly L
 
 export const GROUND_FLAT_LEVER = 'groundflat';
 export const WATER_STALE_LEVER = 'waterstale';
+/** `hold=seewater`: the still water's two layers as light through water over a stand-in bed (waterstill.ts SEE). Read once, when a streamed land's water is made. */
+export const SEE_WATER_LEVER = 'seewater';
 
 /** Whether a streamed land's ground unit is drawn lit (and with the meadow's program): yes, unless `hold=groundflat`. */
 export const groundLit = (hold: ReadonlySet<string>): boolean => !hold.has(GROUND_FLAT_LEVER);
