@@ -363,10 +363,18 @@ function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], 
 /** What the command line gives: the sheet's pixels (or why there are none) and the log's text. */
 export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
 /** Why the cells may not be read for this meta: the sheet is another take's, or the count named is no count. */
-export function countProblem(meta: StepMeta, pictures: number): string | undefined {
+function countProblem(meta: StepMeta, pictures: number): string | undefined {
   if (over0(meta.poses) && meta.poses !== pictures) return `the meta names ${meta.poses} poses, the sheet has ${pictures} pictures`;
   if (meta.steps_per_cycle !== undefined && !over0(meta.steps_per_cycle)) return `steps_per_cycle is ${JSON.stringify(meta.steps_per_cycle)}: a positive number is wanted`;
   return undefined;
+}
+
+/** The cells read for this meta: their count of steps, or why they may not be read. */
+export function readCount(meta: StepMeta, sheet: PNG, cellWidth: number | undefined, view: string | undefined): { read?: Footfalls; wrong?: string } {
+  const wrong = countProblem(meta, sheet.width / (cellWidth ?? sheet.height));
+  if (wrong !== undefined) return { wrong };
+  const read = footfalls(sheet, cellWidth, view);
+  return read ? { read } : {};
 }
 
 /**
@@ -446,8 +454,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   }
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: string): void => void checks.push({ id, pass, value, bar, source });
-  const wrong = count && cells ? countProblem(meta, cells.length) : undefined;
-  const read = count && cells && wrong === undefined ? footfalls(sheet!, cellWidth, count.view) : undefined;
+  const { read, wrong } = count && cells ? readCount(meta, sheet!, cellWidth, count.view) : {};
   if (count && cells) checks.push(footfallsLine(read, meta, wrong));
   // the cells stand in only for a count the meta leaves out, never for a wrong one
   const perCycle = meta.steps_per_cycle === undefined ? read?.count : stepsPerCycle(meta);

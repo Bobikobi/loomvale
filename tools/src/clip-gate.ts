@@ -101,8 +101,7 @@ import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { CARRY, type CarryLoad, carryStepMs, checkCarryLoad } from './clip-gate-load.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
-import { footfalls } from './clip-gate-footfalls.js';
-import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, countProblem, stepsPerCycle } from './clip-gate-steps.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, readCount, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
@@ -1098,9 +1097,8 @@ export function main(argv: string[]): number {
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
   // a figure's or a townsperson's steps a cycle are read from its cells; a meta that names none is judged by them
   const counts = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
-  const read = counts && steps.sheet && !derived ? footfalls(steps.sheet, steps.cellWidth, view.view) : undefined;
-  const stands = meta && read && meta.steps_per_cycle === undefined && countProblem(meta, steps.sheet!.width / (steps.cellWidth ?? steps.sheet!.height)) === undefined;
-  const filled = stands ? { ...meta, steps_per_cycle: read.count } : meta;
+  const read = meta && counts && steps.sheet && !derived ? readCount(meta, steps.sheet, steps.cellWidth, view.view).read : undefined;
+  const filled = meta && read && meta.steps_per_cycle === undefined ? { ...meta, steps_per_cycle: read.count } : meta;
   const feet = !derived && (stepped || steps.sheet || body?.startsWith('figure-'))
     ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells), ...(counts ? { count: { view: view.view } } : {}) }) : [];
   const shippedStepsPassed = today !== undefined && feet.some((c) => c.id === 'step-slip' && c.pass);
