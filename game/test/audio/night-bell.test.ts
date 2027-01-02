@@ -9,6 +9,7 @@ import { AmbiencePlayer, BELL_BREATH } from '../../src/audio/ambience';
 import { BELL_HOURS, BELL_LANTERNS, NightBell, atOldLantern, bellDip, dippedLight } from '../../src/audio/night-bell';
 import { HUSH_FADE, RETURN_FADE, SUNRISE } from '../../src/audio/nature-schedule';
 import { lampLights, paintedLamps } from '../../src/light';
+import { PAINTED_TOP_ROWS } from '../../src/map-shift';
 import { lampHeads, parseEmitters } from '../../src/painted-emitters';
 import { parsePieces } from '../../src/painted-pieces';
 import { PLACED } from '../valley-lamps';
@@ -59,7 +60,8 @@ describe('the hours', () => {
 });
 
 describe('the two old lanterns', () => {
-  const lamps = paintedLamps(lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED), 16, 16);
+  // the painted land lies one tile in, and under the rows the map has grown at its top
+  const lamps = paintedLamps(lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED), 16, 16 * (1 + PAINTED_TOP_ROWS));
 
   test('stand on the map, and the valley paints exactly one lamp at the town one', () => {
     const props = b.map.props;
