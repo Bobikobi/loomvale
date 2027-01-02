@@ -847,8 +847,8 @@ export class PaintedPool {
 
   /** The bodies asked of the card in this drawing, drawn in one run before the map stamps them, under the evening's grade `top` (the one every body of a drawing is lit under). */
   private flushBodies(top: GradeTop | undefined): void {
-    const card = this.bodyCard();
-    if (!card) return;
+    const card = this.bodyGl;
+    if (!card || this.bodyGlOff) return;
     const c = this.counters;
     if (card.waiting) {
       const t0 = performance.now();
