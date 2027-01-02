@@ -15,7 +15,6 @@ import { newSparkPlace } from '../src/fire-sparks';
 import { FlameOutline, flameWood, LIVE_FLAME } from '../src/flame-outline';
 import { PaintedMount } from '../src/painted';
 import { LyingTorches } from '../src/scenes/lying-torches';
-import { COLD_WOOD } from '../src/scenes/piles';
 import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
 import { DISTANCES } from '../src/audio/distance';
@@ -247,8 +246,8 @@ function paintedFire() {
   world.effects = {
     has: () => true, scale: 0.25,
     campfireSheet: (cold: boolean) => cold ? `${EFFECTS.campfire.texture}-cold` : EFFECTS.campfire.texture,
-    laidLogs: (_n: number, x: number, y: number, depth: number, fit: number, turn: number) =>
-      image(x, y, `log-${turn}`).setDepth(depth).setScale(0.25 * fit),
+    laidLogs: (_n: number, x: number, y: number, depth: number, fit: number, turn: number, burnt = false) =>
+      image(x, y, `log-${turn}${burnt ? '-burnt' : ''}`).setDepth(depth).setScale(0.25 * fit),
     make: vi.fn((_id: string, x: number, y: number) => {
       const sprite = image(x, y, EFFECTS.campfire.texture);
       list.push(sprite);
@@ -314,14 +313,14 @@ describe('a map fire’s pictures', () => {
     session.tick = 1000;
     world.refreshFires(session);
     expect(fire.stage).toBe('out');
-    expect(fire.handWood.images).toBe(logs);
-    expect(outline()).toEqual(lit);
-    expect(logs.map((log) => log.tint)).toEqual([COLD_WOOD, COLD_WOOD]);
+    const burnt = fire.handWood.images as ReturnType<typeof image>[];
+    expect(burnt.map(({ x, y, scaleX, scaleY }) => [x, y, scaleX, scaleY])).toEqual(lit.map((log) => log.slice(0, 4)));
+    expect(burnt.map((log) => log.texture.key)).toEqual(['log-7-burnt', 'log-1-burnt']);
     expect(fire.spr.visible).toBe(false);
 
     Object.assign(session.state.player, { own: null });
     world.refreshFires(session);
-    expect(logs.every((log) => !log.visible)).toBe(true);
+    expect(burnt.every((log) => !log.visible)).toBe(true);
   });
 
   it.each([

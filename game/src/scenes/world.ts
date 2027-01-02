@@ -20,6 +20,7 @@ import {
   type FightOutcome,
   FULL_POWER,
   TOO_YOUNG,
+  logLieError,
   type GameEvent,
   type Hazard,
   type Slot,
@@ -82,7 +83,7 @@ import {
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, propImpactSurface, stoneImpact, stoneStop, stoneStopSurface, trembleAt, type ImpactSurface } from '../throw-charge';
 import { BurntPlaces } from './burnt-places';
-import { COLD_WOOD, FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
+import { FireLogs, Piles, drawFireLies, logLiesKey, pileAt } from './piles';
 import { facedPileOffer, fireLogAim, firePlacementPreview, firePlacementTile, firePointerTile, firstFireLog, layLog } from '../fire-laying';
 import { StoneLayer } from './stones';
 import { type AirTorch, LyingTorches, TORCH_SHEET } from './lying-torches';
@@ -411,7 +412,7 @@ function openFire(seed: number): NonNullable<LoopFlame['wild']> {
 interface Fire extends LoopFlame {
   handAt?: NonNullable<GameSession['state']['player']['own']>;
   handSpot?: FireSpot;
-  handWood?: { key: string; images: Phaser.GameObjects.Image[]; cold?: boolean; night?: boolean };
+  handWood?: { key: string; images: Phaser.GameObjects.Image[]; night?: boolean };
   sheltered: boolean;
   /** how far over its foot each part starts */
   rise: FireLook['rise'];
@@ -939,7 +940,11 @@ export class WorldScene extends Phaser.Scene {
   private burntPlaces?: BurntPlaces;
   private fireLogs?: FireLogs;
   private layingFire?: LogPlacement;
+  /** the pointer's place on the ground, and where the body stood then: a step taken since gives the aim back to the feet */
   private firePointer?: readonly [number, number];
+  private firePointerBody?: readonly [number, number];
+  /** how far the log that free ground offers was turned, until it is laid */
+  private offeredTurns = 0;
   private firePromptPlacing = false;
   private firePromptTurn = false;
   private fireOffer?: { state: GameSession['state']; x: number; y: number; facing: GameSession['facing']; target?: Target; placement?: LogPlacement };
@@ -1329,7 +1334,8 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
       if (this.packTap(pointer.x, pointer.y)) return;
-      if (this.layingFire || this.firePromptPlacing) {
+      // with a log in hand the click lays it; while free ground only offers it, the click still throws
+      if (this.layingFire) {
         const s = this.session;
         this.aimFirePointer(pointer);
         const tile = firePointerTile(this.firePointer!);
@@ -2571,25 +2577,21 @@ export class WorldScene extends Phaser.Scene {
   private showKindledLogs(f: Fire, stage: FireStage, night: boolean): void {
     const own = f.handAt;
     if (!own) return;
-    const key = `${own.at.join(',')}:${logLiesKey(own.lie)}`;
+    // a live picture's wood is charred whole by the time its last glow is gone, so the black logs take its place unseen
+    const cold = stage === 'out' && !(f.stageRise.rising && this.liveOf(f));
+    const key = `${own.at.join(',')}:${logLiesKey(own.lie)}:${cold}`;
     if (f.handWood?.key !== key) {
       this.clearKindledLogs(f);
       const images = drawFireLies(
-        (n, x, y, depth, _ring, turn) => this.effects.laidLogs(n, x, y, depth, campfireFit(OWN_FIRE_FIT), turn),
+        (n, x, y, depth, _ring, turn) => this.effects.laidLogs(n, x, y, depth, campfireFit(OWN_FIRE_FIT), turn, cold),
         own.at, own.lie ?? DEFAULT_LOG_LIES, f.baseDepth + 0.01,
       );
       f.handWood = { key, images };
     }
-    const cold = stage === 'out' && !(f.stageRise.rising && this.liveOf(f));
     const lit = night && !!app.painted?.baseMode && !!this.pool;
-    if (f.handWood.cold === cold && f.handWood.night === lit) return;
-    f.handWood.cold = cold;
+    if (f.handWood.night === lit) return;
     f.handWood.night = lit;
-    for (const image of f.handWood.images) {
-      if (cold) image.setTint(COLD_WOOD);
-      else image.clearTint();
-      image.setLighting(lit);
-    }
+    for (const image of f.handWood.images) image.setLighting(lit);
   }
 
   /** Follows the wood a fire has left, in logs; at once on load or with motion off. */
@@ -9466,6 +9468,7 @@ export class WorldScene extends Phaser.Scene {
   private aimFirePointer(pointer: Phaser.Input.Pointer): void {
     const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     this.firePointer = [x, y];
+    this.firePointerBody = [this.body.x, this.body.y];
   }
 
   private laidFireLogs(): FireLogs {
@@ -9489,6 +9492,7 @@ export class WorldScene extends Phaser.Scene {
     const look = this.lookOf(s);
     const { x, y } = this.body;
     const [atX, atY] = s.pos;
+    if (this.firePointerBody?.[0] !== x || this.firePointerBody[1] !== y) this.firePointer = undefined;
     const pointer = this.firePointer;
     if (preview && input?.state === s.state && input.x === x && input.y === y && input.atX === atX && input.atY === atY
       && input.look === look && input.tileX === faced[0] && input.tileY === faced[1] && input.pointer === pointer && input.turns === turns) {
@@ -9502,7 +9506,9 @@ export class WorldScene extends Phaser.Scene {
     const on = firePlacementTile(s.state, tile);
     const foot = this.fireRingFoot(on);
     let lie = foot ? undefined : aim.lie;
-    if (joining && !foot) {
+    // the keys have no finer aim than her feet, so a log they would put clear of the first falls across it
+    const astray = !aim.mouse && pile && on[0] === pile.at[0] && on[1] === pile.at[1] && logLieError(pile, lie, false) !== undefined;
+    if ((joining || astray) && !foot) {
       const pose = defaultLogLie(pile);
       lie = { ...pose, turn: turnedLog(pose.turn, turns) };
     }
@@ -9517,13 +9523,15 @@ export class WorldScene extends Phaser.Scene {
     const target: Target = {
       label: error ? label : labelToPut ?? label, tile: on, mark: false, placingLog: true,
       turnLog: foot ? undefined : () => {
-        this.layingFire = laying;
         laying.turns = (laying.turns + 1) % DRAWN_LOG_TURNS.length;
+        if (this.layingFire !== laying) this.offeredTurns = laying.turns;
       },
       run: async () => {
         if (error) return app.ui.toast(error, 'bad');
         const ok = await app.ui.fireAction(action);
-        if (ok && this.layingFire === laying) this.cancelLayingFire();
+        if (!ok) return;
+        this.offeredTurns = 0;
+        if (this.layingFire === laying) this.cancelLayingFire();
       },
     };
     laying.preview = { tile, x: lx, y: ly, turn, target };
@@ -9543,7 +9551,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const action = offer?.action;
     if (action?.t === 'lay') {
-      const placement = { item: action.item, turns: 0 };
+      const placement = { item: action.item, turns: this.offeredTurns };
       this.fireOffer = { state: s.state, x, y, facing: s.facing, placement };
       return this.layingTarget(s, tile, placement, offer?.label);
     }

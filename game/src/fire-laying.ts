@@ -30,7 +30,7 @@ const RESERVED_LOG = 'These logs are for the campfire.';
 export function firePlacementWord(error: string): string {
   for (const key of Object.keys(refusalWords) as NoFire[]) if (NO_FIRE[key] === error) return refusalWords[key];
   if (error === 'That is too far away.' || error.startsWith(PILE_ELSEWHERE)) return PILE_ELSEWHERE;
-  if (error === LOG_LIE_OUTSIDE) return 'On the tile';
+  if (error === LOG_LIE_OUTSIDE) return 'Closer to the log';
   if (error === LOG_LIE_APART) return 'Touch the log';
   return 'Not now';
 }

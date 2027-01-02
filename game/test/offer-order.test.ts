@@ -1,8 +1,9 @@
 /** What A offers of all that lies near her: a thing on any tile within a step comes before the card of who made the place (22.12: a trowel lay unoffered behind "Look at the Quiet glade"). */
-import { campTile, hazardsOf, makeWalkable, newState, predatorAt, windowOpen, type PublicState, type Tile } from '@game/kernel';
+import { campTile, hazardsOf, logsTouch, makeWalkable, newState, predatorAt, windowOpen, type LogLie, type PublicState, type Tile } from '@game/kernel';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { T } from '../src/config';
 import { FightOn } from '../src/fight-on';
 import { World3D } from '../src/play3d/world3d';
 import { WorldScene, type Target } from '../src/scenes/world';
@@ -46,7 +47,7 @@ describe('the fire buttons', () => {
   const walk = makeWalkable(b);
   const stand = sides.find(([at]) => walk(at[0], at[1], camp))!;
 
-  function offer(logs: number, { atRing = false, pickup = false, faceAway = false } = {}): Target | undefined {
+  function ground(logs: number, { atRing = false, pickup = false, faceAway = false } = {}) {
     const state = newState(b, 1);
     const [pos, faced] = atRing ? stand : ([[7, 6], 'right'] satisfies typeof stand);
     const tile: Tile = atRing ? ring : [8, 6];
@@ -56,16 +57,62 @@ describe('the fire buttons', () => {
     const bundle = atRing ? b : { ...b, instances: {}, npcs: {}, map: { ...b.map, ground: b.map.ground.map(() => green), levels: undefined, props: [], slots: [] } };
     const empty = new Map();
     const facing = faceAway ? (faced === 'up' || faced === 'down' ? 'left' : 'up') : faced;
-    const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): Target | undefined }, {
-      look: facing,
+    const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): Target | undefined; firePointer?: readonly [number, number]; startLayingFire(item: string): void }, {
+      look: facing, offeredTurns: 0,
       body: { x: (pos[0] + 0.5) * ART_PX, y: (pos[1] + 0.5) * ART_PX },
-      fireLogs: { showPrint: vi.fn() },
+      fireLogs: { showPrint: vi.fn(), clearPrint: vi.fn() },
       b: bundle, stoneTarget: () => undefined, doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty,
       notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [], creditAt: () => undefined,
       packs: { firstAt: ([x, y]: Tile) => pickup && x === pos[0] && y === pos[1] ? { item: log } : undefined },
     });
-    return world.target({ pos, facing, tick: 0, state, check: () => undefined });
+    return { world, tile, session: { pos, facing, tick: 0, state, check: () => undefined as string | undefined } };
   }
+
+  function offer(...args: Parameters<typeof ground>): Target | undefined {
+    const { world, session } = ground(...args);
+    return world.target(session);
+  }
+
+  const lieOf = (world: ReturnType<typeof ground>['world']) => (world as unknown as { fireLogs: { showPrint: ReturnType<typeof vi.fn> } }).fireLogs.showPrint.mock.lastCall![4] as LogLie;
+
+  test('turning the offered log keeps the offer one among others: a pickup still comes before it', () => {
+    const { world, session } = ground(0);
+    const first = world.target(session)!;
+    const { turn } = lieOf(world);
+    first.turnLog!();
+    world.target(session);
+    expect(lieOf(world).turn).not.toBe(turn);
+    Object.assign(world, { packs: { firstAt: () => ({ item: log }) } });
+    expect(world.target(session)?.label).toBe(`Pick up ${b.items[log]!.name}`);
+  });
+
+  test('a second log from the bag, laid by the keys from any spot on her tile, touches the first', () => {
+    for (const first of [{ x: 7, y: 7, turn: 1 }, { x: 0, y: -8, turn: 7 }]) {
+      for (const [dx, dy] of [[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]] as const) {
+        const { world, session } = ground(1);
+        session.state.player.pile!.lie = [first];
+        Object.assign(world, { body: { x: (session.pos[0] + dx) * ART_PX, y: (session.pos[1] + dy) * ART_PX } });
+        world.startLayingFire(log);
+        expect(world.target(session)?.label).toBe('Put here');
+        expect(logsTouch(first, lieOf(world))).toBe(true);
+      }
+    }
+  });
+
+  test('a step with the keys takes the aim back from where the pointer was', () => {
+    const { world, session } = ground(0);
+    world.startLayingFire(log);
+    world.target(session);
+    const ahead = lieOf(world);
+    const { body } = world as unknown as { body: { x: number; y: number } };
+    Object.assign(world, { firePointer: [8.9 * T, 7.3 * T], firePointerBody: [body.x, body.y] });
+    world.target(session);
+    expect(lieOf(world)).not.toEqual(ahead);
+    Object.assign(world, { body: { x: body.x, y: body.y + 1 } });
+    world.target(session);
+    expect(world.firePointer).toBeUndefined();
+    expect(lieOf(world).x).toBe(ahead.x);
+  });
 
   test('a nearby pickup comes before a new fire on free ground', () => {
     expect(offer(0)?.label).toBe('Put here');

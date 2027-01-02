@@ -50,8 +50,6 @@ export class Piles {
 /** A ring draws the crossed picture at its painted foot. Open ground draws each log about its own centre. */
 export type DrawLaid = (n: number, x: number, y: number, depth: number, onRing: boolean, turn?: number) => Phaser.GameObjects.Image | undefined;
 
-export const COLD_WOOD = 0x6b6562;
-
 export function drawFireLies(draw: DrawLaid, at: readonly [number, number], lies: readonly LogLie[], depth: number): Phaser.GameObjects.Image[] {
   const images: Phaser.GameObjects.Image[] = [];
   for (const [index, lie] of lies.entries()) {

@@ -8,7 +8,7 @@ import { litInPainted } from '../idle-air';
 import { kitImage } from '../kitart';
 import { ASH_WISP } from '../painted-air';
 import { windSample, type WindAt } from '../wind-field';
-import { COLD_WOOD, drawFireLies, logLiesKey } from './piles';
+import { drawFireLies, logLiesKey } from './piles';
 
 type Stage = Exclude<BurntStage, 'gone'>;
 /** The drawn stages after the black logs. `see`: how much of the ground shows through is what seats the thin ash and the stain in it; whole, the stain reads as a hole. */
@@ -51,7 +51,7 @@ export class BurntPlaces {
         for (const image of site?.images ?? []) image.destroy();
         const { x, bottom, depth } = fireSpot(at, T, lie);
         const images = stage === 'logs'
-          ? drawFireLies((n, lx, ly, depth, _ring, turn) => this.effects.laidLogs(n, lx, ly, depth, OWN_FIRE_FIT, turn),
+          ? drawFireLies((n, lx, ly, depth, _ring, turn) => this.effects.laidLogs(n, lx, ly, depth, OWN_FIRE_FIT, turn, true),
             at, lie ?? DEFAULT_LOG_LIES, depth + 0.01)
           : [kitImage(this.scene, x, bottom - 1 - MIDDLE, LOOK[stage].ref)];
         const air: AirSource = { key: `${key}/ash`, x, y: bottom - 2, ground: bottom, spec: ASH_WISP, rate: { every: 1700, cap: 1 }, emitting: true };
@@ -86,7 +86,7 @@ export class BurntPlaces {
     const { images, stage } = site;
     site.wet = wet;
     if (stage === 'logs') {
-      for (const image of images) litInPainted(image.setTint(COLD_WOOD));
+      for (const image of images) litInPainted(image);
       return;
     }
     const img = images[0]!;

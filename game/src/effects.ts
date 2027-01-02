@@ -55,6 +55,19 @@ export const CAMPFIRE_SPLIT = { row: 40, seam: 1, bands: 10 } as const;
 /** how many rows of the cut are eaten away at column `x`: the loop is cut straight across where its flame began, and burnt wood ends in a low uneven heap */
 const crumbled = (x: number, cx: number): number => Math.round(5 * Math.min(1, ((x - cx) / 18) ** 2)) + ((x * 5 + ((x >> 1) % 3)) % 4 === 0 ? 1 : 0) + (x % 7 === 3 ? 1 : 0);
 
+/** One pixel of wood burnt to charcoal, or to ash where it was light. */
+function charWood(rgba: Uint8ClampedArray, i: number, x: number, y: number): void {
+  const light = 0.24 * rgba[i]! + 0.63 * rgba[i + 1]! + 0.13 * rgba[i + 2]!;
+  const ash = light > 102 && (x * 7 + y * 13) % 11 < 3;
+  const charcoal = ash ? Math.min(140, light * 0.82 + 30) : 11 + light * 0.34;
+  rgba.set([charcoal + 3, charcoal + 2, charcoal], i);
+}
+
+/** Burn a laid log's picture black in place: the same log, so nothing moves when its fire goes out. */
+export function charLaidLog(rgba: Uint8ClampedArray, w: number): void {
+  for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3]! > 0) charWood(rgba, i, (i / 4) % w, Math.floor(i / 4 / w));
+}
+
 /** Recolour the loop's bottom cut in place. The wood keeps its outline but for its top edge (`crumbled`); only the faint scorch extends under it. */
 export function charCampfireLogs(rgba: Uint8ClampedArray): void {
   const { frame: [w, h], pivot: [cx, cy] } = EFFECTS.campfire;
@@ -66,11 +79,7 @@ export function charCampfireLogs(rgba: Uint8ClampedArray): void {
         rgba.set([32, 27, 23, Math.round(54 * scorch)], i);
         continue;
       }
-      const red = rgba[i]!, green = rgba[i + 1]!, blue = rgba[i + 2]!;
-      const light = 0.24 * red + 0.63 * green + 0.13 * blue;
-      const ash = light > 102 && (x * 7 + y * 13) % 11 < 3;
-      const charcoal = ash ? Math.min(140, light * 0.82 + 30) : 11 + light * 0.34;
-      rgba.set([charcoal + 3, charcoal + 2, charcoal], i);
+      charWood(rgba, i, x, y);
     }
   }
 }
