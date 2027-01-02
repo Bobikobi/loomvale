@@ -4589,9 +4589,9 @@ export class WorldScene extends Phaser.Scene {
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
     this.torchHoops?.frame(time, this.cameras.main.worldView);
+    if (this.night > 0) app.painted?.stepEdge();
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
-    if (this.night > 0) app.painted?.stepEdge();
     this.placeNightPools(s);
     this.wakeOwed = this.valleyRests ? VALLEY_WAKE : Math.max(0, this.wakeOwed - 1);
     this.placeHalos(s);
