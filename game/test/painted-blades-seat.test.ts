@@ -17,30 +17,27 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test.each([true, false])('starts woods and land pictures while blades are pending (blades load: %s)', async (bladesLoad) => {
-  const reply = (data: unknown) => ({ ok: true, json: async () => data, blob: async () => new Blob() });
-  const blades = deferred<ReturnType<typeof reply> | { ok: false; status: number }>();
-  const kit = deferred<ReturnType<typeof reply>>();
-  const index = deferred<ReturnType<typeof reply>>();
-  const files = { 'woods.png': 'seats/woods.png', 'ground.webp': 'seats/ground.webp' };
-  const indexReply = reply({ files, bounds: {}, kitSheet: 'seats/kit.png' });
+type Reply = { ok: boolean; status?: number; json?: () => Promise<unknown>; blob?: () => Promise<Blob> };
+const reply = (data: unknown): Reply => ({ ok: true, json: async () => data, blob: async () => new Blob() });
+const seatFiles = { 'woods.png': 'seats/woods.png', 'ground.webp': 'seats/ground.webp' };
+const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** The valley's page opened on a land of one unit; `held` answers a file by hand. */
+function openLand(held: Record<string, Promise<Reply>>) {
   const scene = {
     id: 'valley-v1', width: 64, height: 64, cols: 1, rows: 1, objects: [], river: { sLength: 0 },
     tiles: { format: 1, units: [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [
       { name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' },
     ] }] },
   };
-  const fetch = vi.fn(async (url: string) => {
+  const fetch = vi.fn(async (url: string): Promise<Reply> => {
     const file = url.replace('painted/valley-v1/', '');
     switch (file) {
-      case 'grass.png': return blades.promise;
-      case 'seats/kit.png': return kit.promise;
-      case 'seats/index.json': return index.promise;
       case 'scene.json': return reply(scene);
       case 'water.json': return reply([0, 0, 0]);
       case 'woods.json': return reply({ sheet: { w: 1, h: 1 } });
       case 'grass.json': return reply({});
-      default: return file.endsWith('.json') ? { ok: false, status: 404 } : reply({});
+      default: return held[file] ?? (file.endsWith('.json') ? { ok: false, status: 404 } : reply({}));
     }
   });
   const raw = { map: { width: 3, ground: Array(PAINTED_TOP_ROWS + 3).fill('...') }, sprites: {}, params: {} };
@@ -53,32 +50,55 @@ test.each([true, false])('starts woods and land pictures while blades are pendin
   vi.stubGlobal('Image', class { async decode() {} });
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }));
   const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], '?painted=valley-v1&base=1');
-  const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  /** the land's own pictures asked for, by name */
+  const landPictures = () => fetch.mock.calls.map(([url]) => url.replace('painted/valley-v1/', '')).filter((file) => file.endsWith('.webp')).sort();
+  return { fetch, ready, landPictures };
+}
+
+test.each([true, false])('the land and its woods wait for the seat index and not for the blades (blades load: %s)', async (bladesLoad) => {
+  const blades = deferred<Reply>();
+  const kit = deferred<Reply>();
+  const index = deferred<Reply>();
+  const indexReply = reply({ files: seatFiles, bounds: {}, kitSheet: 'seats/kit.png' });
+  const { fetch, ready, landPictures } = openLand({ 'grass.png': blades.promise, 'seats/kit.png': kit.promise, 'seats/index.json': index.promise });
   try {
     if (bladesLoad) {
       await nextTurn();
-      expect(fetch).toHaveBeenCalledWith('painted/valley-v1/ground.webp', expect.anything());
+      expect(landPictures()).toEqual([]);
       expect(fetch).not.toHaveBeenCalledWith('painted/valley-v1/seats/woods.png');
     }
     index.resolve(indexReply);
     await nextTurn();
     expect(fetch).toHaveBeenCalledWith('painted/valley-v1/seats/woods.png');
-    expect(fetch).toHaveBeenCalledWith('painted/valley-v1/walls.webp', expect.anything());
-    expect(fetch).toHaveBeenCalledWith('painted/valley-v1/seats/ground.webp', expect.anything());
     expect(fetch).not.toHaveBeenCalledWith('painted/valley-v1/woods.png');
+    expect(landPictures()).toEqual(['seats/ground.webp', 'walls.webp']);
   } finally {
     index.resolve(indexReply);
     blades.resolve(bladesLoad ? reply({}) : { ok: false, status: 404 });
     kit.resolve(reply({}));
     try {
       const mount = await ready;
-      expect(mount.builtSeats?.files).toEqual(bladesLoad ? files : undefined);
+      expect(mount.builtSeats?.files).toEqual(bladesLoad ? seatFiles : undefined);
       const bareWoods = fetch.mock.calls.filter(([url]) => url === 'painted/valley-v1/woods.png');
       expect(bareWoods).toHaveLength(bladesLoad ? 0 : 1);
+      await nextTurn();
+      expect(landPictures()).toEqual([...(bladesLoad ? [] : ['ground.webp']), 'seats/ground.webp', 'walls.webp']);
     } finally {
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
     }
+  }
+});
+
+test('a seat index that fails gives the bare land pictures, each asked for once', async () => {
+  const { ready, landPictures } = openLand({});
+  try {
+    await ready;
+    await nextTurn();
+    expect(landPictures()).toEqual(['ground.webp', 'walls.webp']);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   }
 });
 

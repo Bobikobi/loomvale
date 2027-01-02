@@ -332,7 +332,7 @@ describe('the wolf\'s eye glow stays off for the whole leap', () => {
   });
 
   test('both places that switch the glow ask the same rule: the world never sets the glow from `awake` alone', () => {
-    const src = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../src/scenes/wolves.ts', import.meta.url), 'utf8');
     // the 16 px still's glow (placed by its `eyes`, no sheet and no leap) is the one that may follow `awake` alone
     expect(src).not.toMatch(/halo\?\.setVisible\(awake\)/);
     expect(src).not.toMatch(/head\.[xy]\)[^;\n]*setVisible\(awake\)/);

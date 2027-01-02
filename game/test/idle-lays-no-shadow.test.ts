@@ -69,7 +69,7 @@ function square(): { w: World; home: Record<string, unknown>; shown: () => strin
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { params: {}, resources: {}, instances: {}, sprites: Object.fromEntries(['maru', 'someone new'].flatMap((p) => ['front', 'left', 'back'].map((v) => [`p:chars/${p}_idle_${v}`, { frames: FRAMES }]))) },
     has: () => true,
-    children: { list: people }, people, alive, homes: [], hazards: [], cycles: [], blinks: [], noCast: new Set(), signBoards: { restAt: new Map() }, wolfCast: new Map(), fireSide: [],
+    children: { list: people }, people, alive, homes: [], hazards: [], cycles: [], blinks: [], noCast: new Set(), signBoards: { restAt: new Map() }, fireSide: [],
     npcAt: new Map(), spokenAt: new Map(), player: { x: 4000, y: 4000, visible: false, alpha: 1 }, cameras: { main: { worldView: view } }, textures: chain(), add: chain(), digs: new Map(),
   }) as unknown as World;
   return { w, home, shown: () => alive.map((a) => (a.img.frame as { name: string }).name).join() };

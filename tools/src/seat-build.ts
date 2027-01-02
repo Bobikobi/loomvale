@@ -136,6 +136,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
     files[file] = out;
   };
   const swaps = plateSwaps(cuts, scene.objects);
+  const windSheets: Promise<void>[] = [];
   const cutSheet = await read('cuts.png');
   for (const [i, unit] of units.entries()) {
     const ground = await pictures.plate(unit);
@@ -162,7 +163,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
         const piece = byObject.get(i);
         return piece ? [{ id: piece.id, lean, k, x, y }] : [];
       }));
-      await publish(sheet.c, colour);
+      windSheets.push(publish(sheet.c, colour));
     }
   }
   const bareWoods = await read('woods.png');
@@ -202,14 +203,17 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
       waitingForBark,
     };
   }
-  await save(kitSheet, sheet);
+  await Promise.all([save(kitSheet, sheet), ...windSheets]);
   return { files, bounds, kit, kitSheet };
 }
+
+/** A wind sheet at the full effort is a third of the size with the same pixels, for 10 to 18 s of packing; the other pictures gain little by it. */
+const isWindSheet = (file: string): boolean => /(^|\/)w-[^/]*-c\.webp$/.test(file);
 
 export async function writeSeatPixels(file: string, picture: ImageData): Promise<void> {
   const encode = sharp(picture.data, { raw: { width: picture.width, height: picture.height, channels: 4 } });
   await mkdir(dirname(file), { recursive: true });
-  if (file.endsWith('.webp')) await encode.webp({ lossless: true, exact: true }).toFile(file);
+  if (file.endsWith('.webp')) await encode.webp({ lossless: true, exact: true, ...(isWindSheet(file) && { effort: 6, quality: 100 }) }).toFile(file);
   else await encode.png().toFile(file);
   const decoded = await readSeatPixels(file);
   if (!Buffer.from(decoded.data).equals(Buffer.from(picture.data))) throw new Error(`Lossless seat encoding failed for ${file}`);
