@@ -6633,7 +6633,7 @@
     {
       "id": "core/elder",
       "kind": "npc",
-      "where": "12,7",
+      "where": "13,8",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/elder",
@@ -6653,7 +6653,7 @@
     {
       "id": "core/elder:blink",
       "kind": "npc clip",
-      "where": "12,7",
+      "where": "13,8",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/elder_blink",
@@ -7283,7 +7283,7 @@
     {
       "id": "core/a-coin-for-maru",
       "kind": "quest",
-      "where": "12,7",
+      "where": "13,8",
       "state": "n/a",
       "frames": null,
       "note": "riddle, given by core/elder",
@@ -7363,7 +7363,7 @@
     {
       "id": "core/something-warm",
       "kind": "quest",
-      "where": "12,7",
+      "where": "13,8",
       "state": "n/a",
       "frames": null,
       "note": "mastery, given by core/elder",
@@ -7373,7 +7373,7 @@
     {
       "id": "core/the-long-night",
       "kind": "quest",
-      "where": "12,7",
+      "where": "13,8",
       "state": "n/a",
       "frames": null,
       "note": "tending, given by core/elder",
@@ -7403,7 +7403,7 @@
     {
       "id": "core/the-tangle",
       "kind": "quest",
-      "where": "12,7",
+      "where": "13,8",
       "state": "n/a",
       "frames": null,
       "note": "maze, given by core/elder",
@@ -7413,7 +7413,7 @@
     {
       "id": "core/three-fruits",
       "kind": "quest",
-      "where": "12,7",
+      "where": "13,8",
       "state": "n/a",
       "frames": null,
       "note": "fetch_twist, given by core/elder",
