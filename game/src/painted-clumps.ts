@@ -41,12 +41,15 @@ function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
   return g > b && g >= r && (r > b || (b - r) * 6 <= (g - r) * 5);
 }
 
+/** Whether a piece of this size may be a small tree's crown: asked before its pixels are read, which is a step of the land's build. */
+export const crownSized = (w: number, h: number): boolean => w >= CLUMPS2 && h >= CROWN.from && w <= CROWN.to && h <= CROWN.to;
+
 /**
  * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Leaves down to the
  * ground still hold `CROWN.hold`. Undefined where the piece is no crown (a stump, a barrel or stones in its top) or too much of it is bare: it keeps its baked lean.
  */
 export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number | undefined {
-  if (w < CLUMPS2 || h < CROWN.from || w > CROWN.to || h > CROWN.to) return undefined;
+  if (!crownSized(w, h)) return undefined;
   const { top, foot } = rowsOf(rgba, w, h);
   if (foot <= top) return undefined;
   const leaves = new Int32Array(h);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
+import { CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, crownSized, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -80,6 +80,9 @@ describe("a small oak's trunk stands", () => {
     expect(crownHold(tree(30, 30, 0.2), 30, 30)).toBeUndefined();
     expect(crownHold(tree(100, 130, 0.2), 100, 130)).toBeUndefined();
     expect(crownHold(new Uint8ClampedArray(70 * 80 * 4), 70, 80)).toBeUndefined();
+    // the size alone turns these away, before a pixel is read
+    expect([[30, 30], [100, 130], [130, 100], [20, 80]].map(([w, h]) => crownSized(w!, h!))).toEqual([false, false, false, false]);
+    expect([crownSized(70, 80), crownSized(CROWN.to, CROWN.to), crownSized(70, CROWN.from)]).toEqual([true, true, true]);
   });
 });
 

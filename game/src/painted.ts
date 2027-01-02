@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { bleedOf, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -4304,7 +4304,7 @@ export class PaintedMount {
     const tiles = this.tiles!;
     const textures = this.world.textures;
     // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
-    const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || l.o.kind === 'oak') && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+    const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || (l.o.kind === 'oak' && crownSized(l.o.w, l.o.h))) && !l.mesh && !this.treeByPiece.has(l.o.i) &&
       tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {

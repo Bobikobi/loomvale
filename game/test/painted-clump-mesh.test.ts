@@ -294,6 +294,17 @@ test('a bush joined to a fellable tree keeps the sprite that grows with the trun
   expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(true);
 });
 
+test('an oak too large for a crown is turned away before its pixels are read', () => {
+  const o = { i: 6, kind: 'oak', w: 130, h: 140 };
+  const mount = Object.assign(Object.create(PaintedMount.prototype), {
+    world: { renderer: { gl: {} }, textures: { exists: () => true } },
+    scene: { objects: [o] }, tiles: { pieces: [[0, 0, 0]] }, treeByPiece: new Map(), leaners: [{ o }],
+  }) as { bakeUnitClumps(unit: { ux: number; uy: number }, i: number, colour: string, normal: string): Generator };
+  expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(true);
+  Object.assign(o, { w: 80, h: 96 });
+  expect(mount.bakeUnitClumps({ ux: 0, uy: 0 }, 0, 'colour', 'normal').next().done).toBe(false);
+});
+
 /** the glue in painted.ts, on a plain object in place of the scene */
 describe('painted.ts hands the sprite\'s settings to the mesh', () => {
   const lit = (elev: number): Lit => ({ elev, amb: [0.3, 0.3, 0.35], sun: [1, 0.95, 0.8], warm: [1, 0.9, 0.8] }) as unknown as Lit;
