@@ -125,7 +125,7 @@ const leaf = (style: BurstStyle): BitSpec => ({ ...bit(LEAF.key, 'air_leaf', LEA
 /** At night the leaf's centre disappears against the path while its ink reads as a ring. Kick only the solid interior. */
 const stepLeaf = (): BitSpec => ({
   ...leaf('step'), key: 'fx-air-step-leaf', cell: [3, 2], cuts: [[2, 3, 3, 2], [10, 3, 3, 2], [18, 3, 3, 2]],
-  shapes: [['xxx', '.xx'], ['.xx', 'xxx'], ['xxx', 'xx.']],
+  shapes: [['xxx', '.xx'], ['xxx', 'xx.'], ['.xx', 'xxx']],
 });
 // cut from inside the sprites, clear of their ink edge: at this size the edge is most of a bit, and it reads as a dark fleck
 const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], [8, 26, 3, 2]], 8);
@@ -155,7 +155,7 @@ const made = new Map<string, BurstLook>();
 /** What a burst is on a painted land: one object for each texture and flight, kept, so its pool is found by the pair. */
 export function burstLook(texture: BurstTexture, style: BurstStyle, night = false): BurstLook {
   const nightLeaf = night && texture === 'fx-leaf' && style === 'step';
-  const id = nightLeaf ? 'fx-leaf|step|night' : `${texture}|${style}`;
+  const id = nightLeaf ? 'night step leaf' : `${texture}|${style}`;
   let look = made.get(id);
   if (!look) made.set(id, (look = nightLeaf ? { kind: 'body', spec: stepLeaf() } : LOOKS[texture](style)));
   return look;

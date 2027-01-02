@@ -453,7 +453,7 @@ export class PaintedAir {
   /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
   throwBits(texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number): boolean {
     const nightLeaf = this.night && texture === 'fx-leaf' && style === 'step';
-    const id = nightLeaf ? 'fx-leaf|step|night' : `${texture}|${style}`;
+    const id = nightLeaf ? 'night step leaf' : `${texture}|${style}`;
     let t = this.thrown.get(id);
     if (!t) {
       const look = burstLook(texture, style, nightLeaf);

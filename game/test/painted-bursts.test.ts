@@ -10,7 +10,7 @@ import { readPng } from '../../tools/src/pngcache';
 vi.mock('phaser', () => {
   const blends = { NORMAL: 0, ADD: 1, MULTIPLY: 2 };
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : k === 'BlendModes' ? blends : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+  return new Proxy({ default: any, BlendModes: blends } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
 const { PaintedAir } = await import('../src/painted-air');
