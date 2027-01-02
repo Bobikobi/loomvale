@@ -8308,6 +8308,8 @@ export class WorldScene extends Phaser.Scene {
       this.firePromptTurn = turnLog;
       app.ui.setPrompt(label, turnLog);
       if (t && this.doors.has(key(...t.tile))) sound.near('latch');
+      // whatever is offered may end in a thing gained: both recordings (7 KB each) are asked for once, before the press
+      if (t) sound.near('pickup', 'pickup-tool');
     }
     this.drawRings(s, t);
   }

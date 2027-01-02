@@ -69,6 +69,8 @@ test('the hoop and lift classify the item and the pickup notes are never synthes
   expect.soft(read('src/scenes/torch-hoops.ts')).toContain('sound.sfx(pickupSound(');
   expect.soft(read('src/scenes/world.ts')).toContain('sound.sfx(pickupSound(');
   expect.soft(read('src/audio/sfx.ts')).not.toContain('659.25, 830.61, 987.77');
+  // asked for with the offer, before the press: the first one of a game is heard on a slow line too
+  expect.soft(read('src/scenes/world.ts')).toContain("if (t) sound.near('pickup', 'pickup-tool');");
   expect.soft(isRecordedOnly('pickup')).toBe(true);
   expect.soft(RECORDED_ONLY).toContain('pickup-tool');
 });
