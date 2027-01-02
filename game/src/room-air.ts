@@ -218,7 +218,7 @@ export class RoomAir {
     return made ? new RoomAir(scene, d, key, sheetKey, hazes, reach, boxes, screen) : undefined;
   }
 
-  private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly key: string, sheetKey: string, hazes: readonly RoomHaze[], reach: number, private readonly boxes: readonly RoomBox[], screen: number) {
+  private constructor(private readonly scene: Phaser.Scene, private readonly d: RoomSheet, private readonly key: string, sheetKey: string, hazes: readonly RoomHaze[], reach: number, boxes: readonly RoomBox[], screen: number) {
     this.reach = reach;
     this.fire = this.unit(d.fire.floor);
     this.whole = { x: -d.inside[0] / d.px, y: -d.inside[1] / d.px, w: d.size[0] / d.px, h: d.size[1] / d.px };
@@ -311,8 +311,7 @@ export class RoomAir {
         const haze = this.haze[i]!;
         const candle = candles?.[i - firstCandle];
         if (candle) {
-          const box = this.boxes[i]!;
-          haze.setPosition(box.x + candle.lean / this.d.px, box.y + candle.down / this.d.px);
+          // it stays where it was cut: moved, it would open a dark line toward the haze beside it
           haze.setAlpha(night * 0.96 * candle.strength);
         } else if (advance || (i === 0 && breath !== undefined)) {
           const open = i === 0 && breath !== undefined

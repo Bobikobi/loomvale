@@ -30,7 +30,7 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
   test('one sheet of at most 1024 x 1024 holds every frame', () => {
     expect(existsSync(join(dir, `${house.sheet}.png`))).toBe(true);
     expect(Math.max(wide, high)).toBeLessThanOrEqual(1024);
-    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...(d.fire.spark ? [d.fire.spark.frame] : []), ...(d.fire.embers ?? []).map((e) => e.frame), ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
+    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...(d.fire.spark ? [d.fire.spark.frame] : []), ...(d.fire.embers ?? []).map((e) => e.frame), ...d.candles.flatMap((c) => (c.wax ? [c.frame, c.wax] : [c.frame])), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
     for (const f of frames) expect(inside(f, [0, 0, wide, high])).toBe(true);
   });
 
@@ -363,6 +363,18 @@ describe('Maru’s room flames', () => {
     expect(candleWaxLoss(120)).toBeGreaterThan(candleWaxLoss(20 * 60));
     expect(candleWaxLoss(20 * 60)).toBe(0);
     expect(candleWaxLoss(1440 + 20 * 60)).toBe(0);
+    // renewed before the lights come on (19:36), so no stub jumps up in the light
+    expect([19 * 60, 19 * 60 + 36].map(candleWaxLoss)).toEqual([0, 0]);
+    expect(candleWaxLoss(19 * 60 - 1)).toBe(5);
     for (let m = 0; m < 1440; m++) expect(Number.isInteger(candleWaxLoss(m))).toBe(true);
+  });
+
+  test('spent wax with nothing painted behind it is clear, so it covers nobody', () => {
+    const wax = new Uint8ClampedArray(16 * 19 * 4);
+    for (let y = 4; y < 19; y++) for (let x = 0; x < 16; x++) if (y > 6 || (x > (y === 4 ? 4 : 3) && x < (y === 4 ? 8 : 9))) wax.fill(200, (y * 16 + x) * 4, (y * 16 + x) * 4 + 4);
+    const c = new CandleFlame(0, wax, new Uint8ClampedArray(16 * 5 * 4));
+    c.step(0, 120, false, true);
+    for (let y = 4; y <= 6; y++) for (let x = 0; x < 16; x++) expect(c.bytes[(y * 16 + x) * 4 + 3]).toBe(0);
+    expect(c.bytes[(12 * 16 + 6) * 4 + 3]).toBe(200);
   });
 });
