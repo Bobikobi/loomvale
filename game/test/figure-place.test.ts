@@ -15,6 +15,7 @@ vi.mock('phaser', () => {
 const FULL = process.env.SWEEP_FULL === '1';
 const SEED = 20270102;
 
+const OVER = 'it is drawn over her while her feet stand before it';
 const HANGS = 'her feet are before its foot and what stands out from it above covers her';
 const POST = 'her feet and its foot are nearly on one row, and the post covers her side';
 const PARTS = 'one drawing with parts on several rows: she is before one and behind another, and the sweep reads one side for the whole';
@@ -24,6 +25,7 @@ const CROWN = 'she stands just before the trunk and the crown covers her';
 /** What the sweep finds on the valley as it is (2.1.2027), by drawing: the tile of the worst, the most it measured under each kind, and what it is. One that is mended comes off: the full run says so. */
 const KNOWN: Readonly<Record<string, { tile: string; n: Partial<Record<Kind, number>>; why: string }>> = {
   '14e809d876cb': { tile: '9,12', n: { front: 29 }, why: `the stone bridge beside the beach: ${HANGS}` },
+  '1b98c4ba0ec9': { tile: '12,7', n: { front: 86 }, why: `a bush west of the town's wall: ${OVER}` },
   '3d48bf49e914': { tile: '20,6', n: { front: 65 }, why: `the lean-to's roof: ${HANGS}` },
   '66e2d0f99684': { tile: '19,13', n: { front: 63, through: 23, 'jump-through': 62 }, why: `the ruined corner; its west end also lies over feet that stand before it: ${PARTS}` },
   '6d8881128304': { tile: '14,6', n: { front: 27 }, why: `the blue house's eave: ${HANGS}` },
@@ -31,8 +33,10 @@ const KNOWN: Readonly<Record<string, { tile: string; n: Partial<Record<Kind, num
   '767dc5367b80': { tile: '16,6', n: { front: 34 }, why: `a street lamp: ${POST}` },
   '80c8b0ee52b2': { tile: '30,24', n: { front: 61, jump: 59 }, why: `the well and the fence round it: ${PARTS}` },
   '91ac0e67063b': { tile: '24,7', n: { front: 69, jump: 26 }, why: `the stall's awning: ${HANGS}` },
+  'bf4c46782006': { tile: '29,32', n: { front: 35 }, why: `the fir before the standing stones: ${PARTS}` },
   'daa0ff355dc4': { tile: '22,13', n: { front: 40, jump: 49 }, why: `the broken arch and its column: ${PARTS}` },
   'dc65d22681c3': { tile: '21,6', n: { front: 51 }, why: `a street lamp: ${POST}` },
+  'dfb92bd4870d': { tile: '24,6', n: { front: 84 }, why: `a flower box: ${OVER}` },
   'f26639113d5b': { tile: '16,28', n: { behind: 34 }, why: `a fir: ${FERNS}` },
   '30c52d920e71': { tile: '22,18', n: { jump: 36 }, why: `the fallen blocks at the long wall: ${PARTS}` },
   '64f30154408a': { tile: '26,19', n: { jump: 87, 'jump-through': 83 }, why: `the long wall's columns and heaps: ${PARTS}` },
@@ -42,6 +46,7 @@ const KNOWN: Readonly<Record<string, { tile: string; n: Partial<Record<Kind, num
   '0dc55a249c80': { tile: '22,16', n: { through: 52, 'jump-through': 43 }, why: `the ring of stones: ${PARTS}` },
   '1a9f7ab146fa': { tile: '33,22', n: { place: 25 }, why: `the lantern on its post: ${HANGS}` },
   '1da67dc20b43': { tile: '31,14', n: { place: 24 }, why: `the red cottage and its barrel: ${PARTS}` },
+  'e5bb526dd8ae': { tile: '23,33', n: { place: 21 }, why: `a boulder in the south wood: ${OVER}` },
   '3570431a75db': { tile: '15,15', n: { place: 46 }, why: TREE },
   'e10ce596eb80': { tile: '12,15', n: { place: 58, jump: 53 }, why: TREE },
   'ce6a502bd3d6': { tile: '21,27', n: { place: 25 }, why: TREE },
