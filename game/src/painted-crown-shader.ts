@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 
-import { CROWN_COOL, CROWN_GOLD, type CrownFrame } from './painted-crown-light';
+import { coord, CROWN_COOL, CROWN_GOLD, type CrownFrame, type CrownRect } from './painted-crown-light';
 
 type WebGL = Phaser.Renderer.WebGL.WebGLRenderer;
 type Quad = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerQuad;
@@ -114,11 +114,10 @@ export function setCrownFrame(quad: Quad, frame: CrownFrame): void {
 
 /** Mesh2D offers one tint2 per mesh. Give the existing quad writer its prepacked row
  * corners instead. Each clump strip has the same v rows and spans the same crown width. */
-export function crownMesh(quad: Quad, mesh: Phaser.GameObjects.Mesh2D, y: number, h: number, height: number): void {
-  const rows = new Uint16Array(h + 1);
-  for (let r = 0; r <= h; r++) rows[r] = Math.round((r / h + 0.5) * 127.5) << 8;
-  const left = 64 << 16;
-  const right = 191 << 16;
+export function crownMesh(quad: Quad, mesh: Phaser.GameObjects.Mesh2D, y: number, bush: { w: number; h: number }, box: CrownRect, height: number): void {
+  const rows = Uint16Array.from({ length: bush.h + 1 }, (_, r) => coord((r - box.y) / box.h) << 8);
+  const left = coord(-box.x / box.w) << 16;
+  const right = coord((bush.w - box.x) / box.w) << 16;
   const batch = {
     batchWithUV(
       ctx: QuadArgs[0], tex: QuadArgs[1],

@@ -1,7 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+
 import { expect, test } from 'vitest';
 
 import { sunAt, SUN_TODAY } from '../src/cast';
-import { crownCorners, crownFrame, crownPixel, crownShare, cutCrownTint, setCrownShare, unpackCrown } from '../src/painted-crown-light';
+import { coord, crownCorners, crownFrame, crownJoins, crownPixel, crownShare, cutCrownTint, mountCrown, mountPiece, plateCrownBox, setCrownShare, sharesOf, unpackCrown } from '../src/painted-crown-light';
 
 const frameAt = (minute: number, weather = 1, held = false) => crownFrame(sunAt(SUN_TODAY, minute), minute, 0.4, weather, held);
 const leaf = [0.22, 0.39, 0.10] as const;
@@ -77,4 +79,60 @@ test('cloud and rain use the one sun strength, with a fifth left under either', 
   expect(cloud[0]).toBeGreaterThan(lit[0]);
   expect(cloud[0] - lit[0]).toBeCloseTo((open[0] - lit[0]) / 5, 8);
   expect(rain[0]).toBeCloseTo(cloud[0], 8);
+});
+
+const painted = (name: string): unknown => {
+  const file = new URL(`../painted/valley-v1${name}.json`, import.meta.url);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+};
+const ids = painted('.pieces') as { pieces: Record<string, string> };
+/** The tall crown in the woods by 26,21: its left half and trunk are piece 385, its right half is piece 340, cut apart along the column between x 1555 and 1556. */
+const WOOD = [
+  { i: 340, kind: 'oak', x0: 1556, y0: 908, w: 41, h: 79 },
+  { i: 372, kind: 'oak', x0: 1348, y0: 952, w: 73, h: 110 },
+  { i: 385, kind: 'oak', x0: 1403, y0: 905, w: 155, h: 186 },
+  { i: 36, kind: 'bush', x0: 1700, y0: 905, w: 40, h: 30 },
+];
+const joins = crownJoins(painted('.crown-joins'), 'valley-v1', WOOD, (i) => ids.pieces[i]);
+
+test('the gold runs on across the cut of a crown that lies in two pieces', () => {
+  const pm = frameAt(1050);
+  const red = (i: number, x: number, y: number): number => {
+    const o = WOOD.find((p) => p.i === i)!;
+    const sprite = { ...tint(), flipX: false };
+    mountPiece(sprite, o, plateCrownBox(o, joins.get(i)), 0);
+    const [tl, tr, bl] = [sprite.tint2TopLeft, sprite.tint2TopRight, sprite.tint2BottomLeft].map(unpackCrown);
+    const u = tl![0] + (tr![0] - tl![0]) * ((x - o.x0) / o.w);
+    const v = tl![1] + (bl![1] - tl![1]) * ((y - o.y0) / o.h);
+    return Math.round(crownPixel(lit, leaf, 0.97, [u, v, 1], pm)[0] * 255);
+  };
+  // with a box to each piece the red of one leaf jumps from 27 to 95 and up at the cut
+  for (const y of [915, 925, 935, 945]) expect(Math.abs(red(385, 1556, y) - red(340, 1556, y))).toBeLessThanOrEqual(3);
+});
+
+test('a piece of its own keeps its box, its mesh corners and its share', () => {
+  const o = WOOD[3]!;
+  const [a, b] = [{ ...tint(), flipX: false }, { ...tint(), flipX: false }];
+  mountPiece(a, o, plateCrownBox(o, joins.get(36)), 6);
+  mountCrown(b, o.w + 12, o.h, o.w, o.h);
+  expect(joins.get(36)).toBeUndefined();
+  expect(a.tint2BottomRight).toBe(b.tint2BottomRight);
+  expect(a.tint2TopLeft).toBe(b.tint2TopLeft);
+  expect([coord(0), coord(1)]).toEqual([64, 191]);
+  const join = joins.get(340)!;
+  // one shaded foot of three takes a third of the sun from the whole crown, never from one side of a cut
+  const shares = sharesOf((k) => (k === 0 ? 0 : 1));
+  expect([0, 1, 2].map((k) => shares(k, join))).toEqual([2 / 3, 2 / 3, 2 / 3]);
+  expect([shares(0), shares(3)]).toEqual([0, 1]);
+});
+
+test('the joins file is of this cut of the land (`pnpm painted:crown-joins` writes it anew)', () => {
+  const file = painted('.crown-joins') as { from: string; joins: string[][] };
+  const { files } = painted('') as { files: { path: string; sha256: string }[] };
+  const known = new Set(Object.values(ids.pieces));
+  const named = file.joins.flat();
+  expect(file.from).toBe(files.find((f) => f.path === 'scene.json')!.sha256);
+  expect(named.filter((id) => !known.has(id))).toEqual([]);
+  expect(new Set(named).size).toBe(named.length);
+  expect(Math.min(...file.joins.map((g) => g.length))).toBeGreaterThan(1);
 });

@@ -31,7 +31,53 @@ export function crownFrame(sun: Sun, minute: number, elev: number, weather: numb
 export const crownShare = (shade: number, cloud: number): number => shade > 0 ? 0 : sunStrength(1, cloud);
 
 /** RGB holds u, v, share. The outer half in u and v allows the sprite to extend past its crown box. */
-const coord = (v: number): number => Math.round(clamp((v + 0.5) / 2) * 255);
+export const coord = (v: number): number => Math.round(clamp((v + 0.5) / 2) * 255);
+
+/** The leaves' box of a painted piece, in scene px: a tree has room for its trunk below them, a bush fills its picture. */
+export const crownBox = (o: { kind: string; x0: number; y0: number; w: number; h: number }): CrownRect =>
+  ({ x: o.x0, y: o.y0, w: o.w, h: o.kind === 'bush' ? o.h : o.h * 0.74 });
+
+/** One crown that the land's cut left in several pieces: the box of all its leaves, and those pieces' places in the scene's list. */
+export interface CrownJoin { box: CrownRect; of: number[] }
+
+/** The land's file (`game/painted/<scene>.crown-joins.json`, tools/src/painted-crown-joins.ts) by scene number. Without the file every piece keeps its own box. */
+export function crownJoins(
+  raw: unknown, scene: string, objects: readonly { i: number; kind: string; x0: number; y0: number; w: number; h: number }[], idOf: (i: number) => string | undefined,
+): Map<number, CrownJoin> {
+  const out = new Map<number, CrownJoin>();
+  const f = raw as { format?: number; scene?: string; joins?: unknown } | null | undefined;
+  if (!f || f.format !== 1 || f.scene !== scene || !Array.isArray(f.joins)) return out;
+  const at = new Map(objects.map((o, k) => [idOf(o.i), k]));
+  for (const ids of f.joins as unknown[]) {
+    if (!Array.isArray(ids)) continue;
+    const of = ids.map((id) => at.get(id as string)).filter((k) => k !== undefined);
+    if (of.length < 2) continue;
+    const boxes = of.map((k) => crownBox(objects[k]!));
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    const join = { box: { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y }, of };
+    for (const k of of) out.set(objects[k]!.i, join);
+  }
+  return out;
+}
+
+/** The crown's box as seen from the piece's own corner. */
+export const plateCrownBox = (o: { kind: string; x0: number; y0: number; w: number; h: number }, join?: CrownJoin): CrownRect => {
+  const box = join?.box ?? crownBox(o);
+  return { x: box.x - o.x0, y: box.y - o.y0, w: box.w, h: box.h };
+};
+
+/** One crown has one share of the sun: the mean over its pieces. A piece of its own keeps its own. */
+export const sharesOf = (one: (k: number) => number): ((k: number, join?: CrownJoin) => number) => {
+  const means = new Map<CrownJoin, number>();
+  return (k, join) => {
+    if (!join) return one(k);
+    let mean = means.get(join);
+    if (mean === undefined) means.set(join, mean = join.of.reduce((sum, j) => sum + one(j), 0) / join.of.length);
+    return mean;
+  };
+};
+
 const xy = (u: number, v: number): number => (u << 16) | (v << 8);
 type Corners = [number, number, number, number];
 
@@ -60,6 +106,11 @@ export type CrownSprite = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
 export function mountCrown(sprite: CrownTint & { flipX: boolean }, w: number, h: number, crownW = w, crownH = h): void {
   const box = { x: (w - crownW) / 2, y: 0, w: crownW, h: crownH };
   sprite.setTint2(...crownCorners(box, { x: 0, y: 0, w, h }, sprite.flipX));
+}
+
+/** A piece of the plate, its picture `pad` px wider on each side than the piece. */
+export function mountPiece(sprite: CrownTint & { flipX: boolean }, o: { w: number; h: number }, box: CrownRect, pad: number): void {
+  sprite.setTint2(...crownCorners(box, { x: -pad, y: 0, w: o.w + 2 * pad, h: o.h }, sprite.flipX));
 }
 
 export function setCrownShare(sprite: CrownTint, share: number): void {

@@ -90,7 +90,7 @@ import { discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGroun
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
 import { CHUNK as THREAD_CHUNK, setRealGrass, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
-import { crownFrame, crownShare, cutCrownTint, mountCrown, setCrownShare, type CrownSprite } from './painted-crown-light';
+import { crownFrame, crownJoins, crownShare, cutCrownTint, mountCrown, mountPiece, plateCrownBox, setCrownShare, sharesOf, type CrownJoin, type CrownSprite } from './painted-crown-light';
 import { crownMesh, installCrownLight, setCrownFrame } from './painted-crown-shader';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -1083,6 +1083,8 @@ export class PaintedMount {
   private shadeMass?: boolean[];
   private crownQuad?: ReturnType<typeof installCrownLight>;
   private crownOn = false;
+  /** the pieces that hold one crown between them, by scene number (`crown-joins.json`) */
+  private crownJoined: ReadonlyMap<number, CrownJoin> = new Map();
   private crownStrength = 0;
   private crownCloud = 0;
   private crownMinute = -1;
@@ -4372,7 +4374,7 @@ export class PaintedMount {
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
       const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
       if (this.crownOn && this.crownQuad) {
-        crownMesh(this.crownQuad, mesh, at[b]!.y, bush.h, high);
+        crownMesh(this.crownQuad, mesh, at[b]!.y, bush, plateCrownBox(l.o, this.crownJoined.get(l.o.i)), high);
         m.mesh.tint2 = l.spr.tint2TopLeft & 255;
       }
       m.setDepth(l.spr.depth);
@@ -6189,7 +6191,12 @@ export class PaintedMount {
   private mountPlateCrown(sprite: Phaser.GameObjects.Sprite, o: PaintedObject): void {
     if (!this.crownOn || !LEAFY.has(o.kind)) return;
     const pad = this.leanFor(o) ? castPad(o.kind, o.h) : 0;
-    mountCrown(sprite, o.w + 2 * pad, o.h, o.w, o.kind === 'bush' ? o.h : o.h * 0.74);
+    mountPiece(sprite, o, plateCrownBox(o, this.crownJoined.get(o.i)), pad);
+  }
+
+  /** Given before the land is built: each piece takes its crown's box as its sprite is made. */
+  setCrownJoins(raw: unknown): void {
+    this.crownJoined = crownJoins(raw, this.scene.id, this.scene.objects, (i) => pieceOf(this.pictureIds, i));
   }
 
   private mountKitCrown(sprite: CrownSprite, family = familyOf(this.bundle, sprite.texture.key)): void {
@@ -6252,13 +6259,18 @@ export class PaintedMount {
     this.crownCloud = cloud?.liftRevision ?? 0;
     const objs = this.scene.objects;
     const shaded = this.hold.has('shadow') ? undefined : this.shadeShare?.shown;
+    const shareOf = sharesOf((i) => {
+      const o = objs[i]!;
+      const sprite = this.sprites[i];
+      const shade = (shaded?.[i] ?? 0) || (this.crownShade?.[i] ?? 0) ||
+        (!this.shadeMass?.[i] && (o.kind === 'bush' || o.h < 48) ? this.coverShadeOf(o.fx, o.fy) : 0);
+      return crownShare(shade, sprite ? cloud?.depthAt(sprite.x, sprite.y) ?? 0 : 0);
+    });
     for (let i = 0; i < objs.length; i++) {
       const sprite = this.sprites[i];
       if (!sprite || !LEAFY.has(objs[i]!.kind)) continue;
       const o = objs[i]!;
-      const shade = (shaded?.[i] ?? 0) || (this.crownShade?.[i] ?? 0) ||
-        (!this.shadeMass?.[i] && (o.kind === 'bush' || o.h < 48) ? this.coverShadeOf(o.fx, o.fy) : 0);
-      const share = crownShare(shade, cloud?.depthAt(sprite.x, sprite.y) ?? 0);
+      const share = shareOf(i, this.crownJoined.get(o.i));
       const before = sprite.tint2TopLeft & 255;
       setCrownShare(sprite, share);
       const value = sprite.tint2TopLeft & 255;
@@ -8675,6 +8687,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   const shelter = sideFile('shelter.json', 'no animal goes to a tree from the rain');
+  const joins = sideFile('crown-joins.json', 'the gold starts anew where a crown is cut');
   const overhangs = sideFile('overhangs.json', 'the water takes a bridge for its bank');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
@@ -8699,6 +8712,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setGround(await ground);
   mount.setWalls(await walls);
   mount.shelter = await shelter;
+  mount.setCrownJoins(await joins);
   mount.overhangs = overhangs.then((o) => reopenedIn(o, scene.id));
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
