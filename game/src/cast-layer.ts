@@ -272,6 +272,7 @@ export class CastLayer {
   pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /** whether a caster the pool lays still counts toward the plane's one night alpha and tint (on: handing a shadow to the pool changes no other shadow); off is a measure's lever, `hold=nopooledalpha` */
   pooledAlpha = true;
+  seated: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -484,11 +485,13 @@ export class CastLayer {
         placed.add(caster);
         continue;
       }
+      const seated = this.seated?.(img) === true;
+      const from = seated ? `${own}:seat` : own;
       let laid = caster.laid;
       if (
-        !laid || laid.left !== left || laid.feet !== feet || laid.frame !== frame || laid.tex !== tex || laid.ox !== ox || laid.oy !== oy || laid.shear !== shear || laid.own !== own ||
+        !laid || laid.left !== left || laid.feet !== feet || laid.frame !== frame || laid.tex !== tex || laid.ox !== ox || laid.oy !== oy || laid.shear !== shear || laid.own !== from ||
         laid.flip !== flip || laid.rest !== rest || laid.height !== height || laid.density !== density || laid.painted !== !!this.multiply
-      ) laid = caster.laid = this.lay(caster, frame, density, height, left, feet, ox, oy, shear, sun, mine, own, rest);
+      ) laid = caster.laid = this.lay(caster, frame, density, height, left, feet, ox, oy, shear, seated ? { ...sun, seated } : sun, mine, from, rest);
       if (!laid) continue;
       const list = draws[caster.layer];
       if (this.planes[caster.layer].keys[list.length] !== laid.key) moved[caster.layer] = true;

@@ -79,7 +79,7 @@ beforeEach(() => {
   sheets.clear();
   RICH.motion = true;
   // a painted land: its people wear no body light, and its casts are cut at 4 px a unit
-  app.painted = { castDensity: () => 4, hold: new Set() } as unknown as typeof app.painted;
+  app.painted = { castDensity: () => 4, hold: new Set(), spriteHasSeat: () => false } as unknown as typeof app.painted;
   vi.stubGlobal('window', { location: { search: '' } });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
   app.ui = { boxed: false } as unknown as typeof app.ui;

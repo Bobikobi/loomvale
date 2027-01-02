@@ -12,9 +12,11 @@ import { T } from '../config';
 import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
+import { stonePlacements, stoneSeatId } from '../kit-placement';
 import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
+import { unseatedKey } from '../painted-seat';
 import { passesBefore, TAKE_MS, TAKE_RISE, takeAlpha, takeRise, takeShare } from '../take-flight';
-import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
+import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;
@@ -106,6 +108,9 @@ export class StoneLayer {
     private readonly depth: number,
     /** the day and night shadow layer, when the scene has one: a stone on its tile casts from its round foot at the size it is shown (a heap of small ones sits in the ground, as the kit's rubble does) */
     private readonly cast?: CastLayer,
+    private readonly seat?: (img: Phaser.GameObjects.Image) => void,
+    /** takes up the seat the land was built with at a spot whose stone is not there */
+    private readonly unseat?: (id: string) => void,
   ) {}
 
   /** How many casters were added or taken out since the layer was made (a stone's picture is made again only when its tile's pile changes: never per frame). */
@@ -145,22 +150,19 @@ export class StoneLayer {
     for (const [k, kinds] of want) {
       if (this.shown.has(k)) continue;
       const [x, y] = k.split(',').map(Number) as [number, number];
-      const others = kinds.filter((kind) => kind !== HAND_STONE_KIND).length;
-      const images = pileLayout(kinds.length, others).map((slot, i) => {
-        const kind = kinds[i % kinds.length]!;
-        const ref = slot.picture === 'heap' ? 'core/base-kit:props/rock_stones' : this.b.params.liftables[kind]!.sprite;
-        const [px, py] = [(x + 0.5 + slot.dx) * T, (y + 1 - slot.dy) * T - 2];
-        const img = kitImage(this.scene, px, py, skinAt(ref, px, py)).setOrigin(0.5, 1).setDepth(this.depth);
-        const scale = slot.size === 'large' && kind !== ARMS_STONE_KIND ? slot.scale / STONE_SCALE.large : slot.scale;
+      const images = stonePlacements(this.b, x, y, kinds).map(({ id, ref, heap, x: px, y: py, originX, originY, scale }) => {
+        const img = kitImage(this.scene, px, py, skinAt(ref, px, py)).setOrigin(originX, originY).setDepth(this.depth).setData('seatId', id);
         img.setScale(baseOf(img) * scale);
         if (this.cast) {
-          this.cast.add(img, 'standing', 'drawn', false, slot.picture === 'heap' ? kitRest(ref) : 'round', scale);
+          this.cast.add(img, 'standing', 'drawn', false, heap ? kitRest(ref) : 'round', scale);
           this.castChanges++;
         }
+        this.seat?.(img);
         return img;
       });
       this.shown.set(k, { sig: kinds.join(','), images });
     }
+    if (this.unseat) for (const { x, y } of stoneSpots(this.b)) if (!this.shown.has(`${x},${y}`)) this.unseat(stoneSeatId(x, y));
   }
 
   /** Destroys a resting stone's picture and takes its shadow out of the cast layer first. */
@@ -212,7 +214,8 @@ export class StoneLayer {
    * stone out of a heap instead; `top` tells how high a picture's drawn part reaches over its origin. The caller hides what lay there, and says when the act was taken (`landed`) or refused (`drop`).
    */
   take(from: Phaser.GameObjects.Image, to: Taker, reach: Reach, now: number, what: { kind?: string; item?: string; torch?: boolean; top?: (img: Phaser.GameObjects.Image) => number; done?: () => void } = {}): { landed(): void; drop(): void } {
-    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, skinAt(from.texture.key, from.x, from.y), from.frame.name) : this.throwImage(what.kind);
+    // a stone in its seat wears a picture with earth on it, made for that spot and gone with it: what flies wears the stone's own
+    const image = what.kind === undefined ? kitImage(this.scene, 0, 0, skinAt(unseatedKey(from.texture.key), from.x, from.y), from.frame.name) : this.throwImage(what.kind);
     if (what.kind === undefined) image.setOrigin(...(what.item === HAND_STONE_KIND ? STONE_CENTRE.small : MIDDLE)).setScale(from.scaleX, from.scaleY).setFlipX(from.flipX);
     else image.setScale(baseOf(image) * SMALL_STONE_SCALE);
     const shadow = this.scene.add.ellipse(0, 0, Math.max(4, Math.min(10, image.displayWidth / 2)), 3, INK, 0.35);

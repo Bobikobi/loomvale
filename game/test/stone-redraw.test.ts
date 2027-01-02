@@ -12,6 +12,7 @@ import { app } from '../src/app';
 import { GainFloats } from '../src/gain-float';
 import { torchAhead } from '../src/held-torch';
 import { PaintedBark } from '../src/painted-bark';
+import { stoneSeatId } from '../src/kit-placement';
 import { StoneLayer } from '../src/scenes/stones';
 import { TAKE_MS } from '../src/take-flight';
 import { WorldScene } from '../src/scenes/world';
@@ -27,12 +28,13 @@ vi.mock('phaser', () => {
   });
 });
 vi.mock('../src/held-torch', async (original) => ({ ...await original<object>(), torchAhead: vi.fn() }));
-vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, spriteFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const image = (key: string): Record<string, unknown> => {
     const i: Record<string, unknown> = { alive: true, active: true, alpha: 1, x: 0, y: 0, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 16, rotation: 0, flipX: false, texture: { key }, frame: { name: 0 } };
-    for (const m of ['setData', 'setLighting', 'setOrigin', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+    for (const m of ['setLighting', 'setOrigin', 'setScale', 'setVisible', 'setRotation', 'setFlipX']) i[m] = () => i;
+    i.setData = (key: string, value: unknown) => Object.assign(i, { data: { ...i.data as object, [key]: value } });
     i.setDepth = (depth: number) => Object.assign(i, { depth });
     i.setPosition = (x: number, y: number) => Object.assign(i, { x, y });
     i.setAlpha = (alpha: number) => Object.assign(i, { alpha });
@@ -192,6 +194,29 @@ describe('the stone layer follows an accepted act at once', () => {
     }
   });
 
+  test('a stone that wears its seat leaves the ground in its plain copy: not recoloured twice, and not in a picture that goes with the seat', async () => {
+    const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
+    const painted = app.painted;
+    const copy = `bark3:${base.params.liftables[HAND_STONE_KIND]!.sprite}`;
+    // the real class answers: it knows its own copy, and anything else it would make anew
+    const made = vi.fn(() => undefined);
+    const bark = Object.assign(new PaintedBark({} as never, {} as never), { copyOf: made });
+    (app as { painted: unknown }).painted = { skinOf: (ref: string, x: number, y: number) => bark.skin(ref, x, y) };
+    try {
+      const { world, layer, settle } = scene([spot.x, spot.y]);
+      const lies = layer.pictureAt(`${spot.x},${spot.y}`, HAND_STONE_KIND)!.image as unknown as { texture: { key: string } };
+      lies.texture = { key: `seat1a2b3c:${copy}` };
+      made.mockClear();
+      world.liftStone(HAND_STONE_KIND);
+      const [flying] = (layer as unknown as { taking: { image: { texture: { key: string } } }[] }).taking;
+      expect(flying!.image.texture.key).toBe(copy);
+      expect(made).not.toHaveBeenCalled();
+      await settle();
+    } finally {
+      (app as { painted: unknown }).painted = painted;
+    }
+  });
+
   test('a refused stone lies as it lay, and with no room for it nothing flies', async () => {
     const spot = stoneSpots(base).find((s) => s.kind === undefined || s.kind === HAND_STONE_KIND)!;
     const { world, session, layer, settle, shades, drawn, lying } = scene([spot.x, spot.y]);
@@ -320,5 +345,30 @@ describe('the stone layer follows an accepted act at once', () => {
     layer.frame(501);
     expect(casting.size).toBe(all);
     expect(lying()).toHaveLength(all);
+  });
+
+  test('a stone keeps one seat id for its tile when it is made again, and a spot without its stone gives its seat up', () => {
+    const at: Tile = [20, 20];
+    const { session } = scene(at);
+    const seated: string[] = [];
+    const taken: string[] = [];
+    const layer = new StoneLayer({} as never, base, 0, undefined,
+      (img) => seated.push((img as unknown as { data: { seatId: string } }).data.seatId), (id) => taken.push(id));
+    layer.refresh(session.state, session.tick);
+    const first = seated.splice(0);
+    const spots = stoneSpots(base).map(({ x, y }) => stoneSeatId(x, y));
+    expect(new Set(first).size).toBe(first.length);
+    expect(first).toEqual(expect.arrayContaining(spots));
+    expect(taken).toEqual([]);
+    layer.destroy();
+    layer.refresh(session.state, session.tick);
+    expect(seated).toEqual(first);
+    const { x, y, kind } = stoneSpots(base)[0]!;
+    const lifted = step(base, { ...session.state, player: { ...session.state.player, at: [x, y] } } as State, { t: 'lift', kind, at: [x, y] }, session.tick);
+    expect(lifted.ok, lifted.ok ? '' : lifted.error).toBe(true);
+    if (!lifted.ok) return;
+    const reloaded = new StoneLayer({} as never, base, 0, undefined, undefined, (id) => taken.push(id));
+    reloaded.refresh(lifted.state, session.tick);
+    expect(taken).toEqual([stoneSeatId(x, y)]);
   });
 });

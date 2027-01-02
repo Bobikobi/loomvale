@@ -84,7 +84,7 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
  * silhouette: that key is a sheet of its own.
  */
 export function sheetKeyOf(key: string): string {
-  return key.replace(/^(?:stone:|bark\d+:)+/, '');
+  return key.replace(/^(?:seat[\da-f]+:|stone:|bark\d+:)+/, '');
 }
 
 /** Maps made in the page for sheets made in the page (painted-cuts.ts), each made when a light first asks for it. */
@@ -247,6 +247,11 @@ export class NormalMaps {
     if (!immediate && this.lentOn === this.textures.game.loop.frame) return false;
     this.of(key);
     return true;
+  }
+
+  /** Lets a copy's name go with its texture. */
+  forget(key: string): void {
+    this.copies.get(sheetKeyOf(key))?.delete(key);
   }
 
   private rememberCopy(sheet: string, key: string): boolean {

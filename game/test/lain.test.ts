@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { edgeShare, hasPose, litEdge, shadeOf } = await import('../src/lain');
+const { edgeShare, litEdge, shadeOf } = await import('../src/lain');
+const { hasPose } = await import('../src/lain-pose');
 const { loadBundle } = await import('../../tools/test/helpers/world');
 const { startsTool } = await import('../src/mist');
 

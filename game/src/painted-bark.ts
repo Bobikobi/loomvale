@@ -9,9 +9,8 @@ import * as Phaser from 'phaser';
 import { app } from './app';
 import { T } from './config';
 import { firstRow } from './map-shift';
-import { familyOf } from './nodedrawing';
-import barkData from './painted-bark.json';
-import { SPREAD, barkNameOf, kindOf, readBarkSet, recolourSteps, shiftTrunkSteps, trunkShift, variantOf, type BarkSet, type Kind, type RawBarkSet, type Recoloured } from './painted-bark-core';
+import { barkPlacement, type BarkCopy } from './painted-bark-placement';
+import { SPREAD, recolourSteps, shiftTrunkSteps, trunkShift, type BarkSet, type Recoloured } from './painted-bark-core';
 import carriedData from './painted-carried.json';
 import { CopyCounts, CopySlice, type Why } from './tree-copies';
 import { keepAlpha, type SheetAlpha } from './sheet-alpha';
@@ -21,11 +20,7 @@ import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from '.
 const GROUND_STONE = 'core/base-kit:items/stone';
 const ZONES = carriedData as unknown as CarriedZones;
 
-/** the bark data a place gives, by scene id (painted-bark.json: docs/art/reuse/painted-bark/ramps.py writes the ramps, the kinds are written by hand); undefined for a land that has none */
-export function barkSetOf(sceneId: string): BarkSet | undefined {
-  const raw = (barkData as unknown as Record<string, RawBarkSet | undefined>)[sceneId];
-  return raw && readBarkSet(raw);
-}
+export { barkSetOf } from './painted-bark-placement';
 
 /** What of a texture's storage a sheet written over needs: its own settings, handed back as they were. */
 interface SheetStore {
@@ -80,11 +75,7 @@ export class PaintedBark {
   }
 
   copyOf(key: string, x: number, y: number): BarkCopy | undefined {
-    const name = barkNameOf(familyOf(app.bundle, key));
-    const kind = name && kindOf(this.set, name);
-    if (!name || !kind || this.base.get(key) === null) return undefined;
-    const v = kind.spread > 0 ? this.variantAt(x, y) : 0;
-    return { key, name, kind, v, nk: `bark${v}:${key}` };
+    return this.base.get(key) === null ? undefined : barkPlacement(this.set, app.bundle, key, x, y);
   }
 
   private readonly pending = new Set<string>();
@@ -93,11 +84,6 @@ export class PaintedBark {
 
   releaseSources(needed: (key: string) => boolean): void {
     for (const key of this.sources.keys()) if (!needed(key)) this.sources.delete(key);
-  }
-
-  private variantAt(x: number, y: number): number {
-    // Count from the map's first row so the tone survives rows being added above it.
-    return variantOf(x, y - firstRow(app.bundle!.map) * T);
   }
 
   /** Counts one copy under why it was made. */
@@ -235,12 +221,4 @@ export class PaintedBark {
       if (uploaded && !complete) this.textures.remove(nk);
     }
   }
-}
-
-interface BarkCopy {
-  key: string;
-  name: string;
-  kind: Kind;
-  v: number;
-  nk: string;
 }
