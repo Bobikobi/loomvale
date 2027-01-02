@@ -1384,7 +1384,10 @@ export class PaintedThreads {
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
-      this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
+      const all = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
+      // a hurried pass begun again before its end takes what it had not reached first (the list is taken from its end), or the same slots would be tinted over and over
+      const left = hurry ? new Set(this.stale) : undefined;
+      this.stale = left?.size ? [...all.filter((n) => !left.has(n)), ...all.filter((n) => left.has(n))] : all;
       this.far = hurry ? this.viewLast() : 0;
       for (const s of this.skirt) {
         const tint = this.tint(s.t as Thread, SKIRT_BASE);
