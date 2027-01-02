@@ -191,7 +191,26 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const by = comes.get(id);
     return [id, (by && groups.find((side) => side.some((t) => same(t, by)))) ?? groups[0]] as const;
   }));
-  const reports = (path: readonly Tile[]): Tile[] => path.filter((_, i) => (path.length - 1 - i) % NEAR === 0);
+  const reports = (from: Tile, path: readonly Tile[]): Tile[] => {
+    if (path.length <= NEAR) return path.slice(-1);
+
+    // The server charges less for two steps around a corner than for two straight steps.
+    // Keep as many corners as possible in one report, preferring pairs on a tie.
+    const corners = [0, 0];
+    const paired = [false, false];
+    for (let end = 2; end <= path.length; end++) {
+      const start = path[end - 3] ?? from;
+      const to = path[end - 1]!;
+      const turns = start[0] !== to[0] && start[1] !== to[1];
+      const withPair = corners[end - 2]! + Number(turns);
+      const withoutPair = corners[end - 1]!;
+      paired[end] = withPair >= withoutPair;
+      corners[end] = Math.max(withPair, withoutPair);
+    }
+    const told: Tile[] = [];
+    for (let end = path.length; end > 0; end -= paired[end] ? NEAR : 1) told.push(path[end - 1]!);
+    return told.reverse();
+  };
   /** A drawn slope can leave a cut beside land whose map route goes round to a stair. Work out those longer reports here. */
   const exits = new Map<number, Map<number, Tile[]>>();
   for (const [x, y] of cut) {
@@ -210,7 +229,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
         const path = way(at, to, 2 * FAR);
         if (path && path.length > FAR) {
           const by = cached ?? new Map<number, Tile[]>();
-          by.set(from, reports(path));
+          by.set(from, reports(at, path));
           exits.set(id, by);
         }
       }
@@ -302,7 +321,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       const exit = exits.get(key(to[0], to[1]))?.get(key(at[0], at[1]));
       if (exit) return exit.slice();
       const path = way(at, to, FAR);
-      if (path) return reports(path);
+      if (path) return reports(at, path);
       // The table omits whole restoration slots, including any walkable bank within them.
       if (Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
           (onWay(to[0], to[1]) || onWay(at[0], at[1])) &&

@@ -38,7 +38,8 @@ describe('an effect a painted land shows', () => {
     expect(body('private fightEffects(')).toContain('if (app.painted) glowsInPainted(');
     expect(body('private dustAt(')).toContain('if (app.painted) litInPainted(');
     expect(body('private successLight(')).toContain('app.painted ? madeLight(this)');
-    expect(world).toContain('if (app.painted) litInPainted(dust)');
+    const wolves = readFileSync(join(__dirname, '..', 'src', 'scenes', 'wolves.ts'), 'utf8');
+    expect(wolves).toContain('if (app.painted) litInPainted(dust)');
   });
   it('lies on the body as the painted land draws it: dust at the soles, a blow between the soles and the top of the head', () => {
     // read in the running game (22.12): a body on tile row 3 has its soles at 67.3 world units and stands 9.4 tall

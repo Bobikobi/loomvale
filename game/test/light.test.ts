@@ -692,11 +692,12 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
     // made for any predator with its drawn sheets, not only for one that walks a round, and placed for both kinds by one function
     expect(src).toMatch(/const gaze = rule && creature \? [^\n]*setDepth\(NIGHT_LAYERS\.eye\)/);
-    expect(src.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
+    const wolves = readFileSync(join(__dirname, '../src/scenes/wolves.ts'), 'utf8');
+    expect(wolves.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
   });
 
   test("the same eye never shows through what stands before the wolf, and asking so starts no read of a picture", () => {
-    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    const src = readFileSync(join(__dirname, '../src/scenes/wolves.ts'), 'utf8');
     expect(src).toMatch(/\.setVisible\(!this\.gazeCovered\(h, x, y\)\)/);
     expect(src).toMatch(/painted\.standsOver\(x, y, depth, true\)/);
     const painted = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');

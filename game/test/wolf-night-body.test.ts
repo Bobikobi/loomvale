@@ -46,11 +46,11 @@ function scene(at: { x: number; y: number }, chase: string | null, lift = 0) {
   };
   const wolf = { creature: 'core/wolf', rule: { id: 'core/bank-wolf' }, art: { foot: at, sunk: 0 }, spr };
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, hazards: [wolf], wolfSheets: new Map(), player: { active: false }, kitCasters: () => [], townCasters: () => [], plateCasters: () => [], coversOf: () => [],
+    b, hazards: [wolf], player: { active: false }, kitCasters: () => [], townCasters: () => [], plateCasters: () => [], coversOf: () => [],
     session: { state: { player: { chase: chase === null ? null : { hazard: chase } } } }, cameras: { main: { worldView: { x: 100, y: 100, right: 340, bottom: 300 } } },
     normals: { of: (key: string) => (waits.has(key) ? undefined : { rows: 1 }), here: (key: string) => !waits.has(key), also: (keys: string[]) => { asked.push([...keys]); for (const k of keys) waits.add(k); } },
-  }) as unknown as { normals: NormalMaps; askWolves(n: NormalMaps): void; poolCasters(lights: readonly PoolLight[]): PoolCaster[] };
-  return { ask: () => world.askWolves(world.normals), casters: (l: PoolLight = TORCH) => world.poolCasters([l]), waits, asked, wolf, spr };
+  }) as unknown as { normals: NormalMaps; wolves: { askWolves(n: NormalMaps): void }; poolCasters(lights: readonly PoolLight[]): PoolCaster[] };
+  return { ask: () => world.wolves.askWolves(world.normals), casters: (l: PoolLight = TORCH) => world.poolCasters([l]), waits, asked, wolf, spr };
 }
 
 test('every sheet of the wolf is asked for once, when it first comes into view or begins to hunt', () => {
@@ -124,5 +124,5 @@ test('maps asked for beside a list that waits go after it, each once', () => {
 
 test('a new game asks for the wolf\'s maps again', () => {
   const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
-  expect(world).toMatch(/\.ahead\(litSheets\([^]{0,220}?this\.wolfSheets\.clear\(\);/);
+  expect(world).toMatch(/\.ahead\(litSheets\([^]{0,220}?this\.wolves\.wolfSheets\.clear\(\);/);
 });

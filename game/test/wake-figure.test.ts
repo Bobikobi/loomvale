@@ -49,6 +49,7 @@ function scene(race: string) {
   let shown = '';
   let dark = true;
   const own: Record<string, unknown> = {
+    wolfState: undefined,
     b, unbind: [], look: 'down', time: { now: 100 },
     textures: { exists: (k: string) => here.has(k) },
     load: { spritesheet: (k: string) => void asked.push(k), once: () => undefined, isLoading: () => true, start: () => undefined },
@@ -58,7 +59,7 @@ function scene(race: string) {
     room: undefined, entering: false, peek: { active: false, end: () => undefined }, wakeHeld: undefined, restLoop: undefined, hazards: [], fires: new Map(), campFireAir: new Map(),
   };
   const world = new Proxy(own, {
-    get: (t, k) => (k in t ? t[k as string] : k in WorldScene.prototype ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
+    get: (t, k, receiver) => (k in t ? t[k as string] : k in WorldScene.prototype ? Reflect.get(WorldScene.prototype, k, receiver) : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
   }) as unknown as { bind(s: unknown): void; canControl(s: unknown): boolean; askFigure?(race: string, look: number): void; holdWake?(s: unknown): void };
   const session = { state: player(race), started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };

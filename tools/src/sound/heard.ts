@@ -32,6 +32,7 @@ export interface Site {
 }
 
 const WORLD = 'game/src/scenes/world.ts';
+const WOLVES = 'game/src/scenes/wolves.ts';
 const FEEDBACK = 'game/src/ui/feedback.ts';
 const FIGHT = 'game/src/fight-feel.ts';
 const SOUNDSCAPE = 'game/src/soundscape.ts';
@@ -80,12 +81,12 @@ export const SITES = {
   boards: line('game/src/room-sound.ts', `sound\\.boards\\(`),
   ruinSand: line(WORLD, `tile\\.tag === 'ruin' && baseName\\(tile\\.sprite\\) === 'sand'`),
   howl: line('game/src/telegraph.ts', `predator: \\{ far: 'howl'`),
-  snarl: line(WORLD, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
-  bite: line(WORLD, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
+  snarl: line(WOLVES, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
+  bite: line(WOLVES, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
   // the drawn animals' voices and the cat's: which kind has which is read from the game's own cards
   wild: line(WORLD, `of heard\\) sound\\.voice\\(voice, row, \\{ owner: 'world'`),
   purr: line('game/src/room-sound.ts', `sound\\.voice\\('purr'`),
-  paws: line(WORLD, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
+  paws: line(WOLVES, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
   playerBlow: line(FIGHT, `id: 'swing'[\\s\\S]{0,200}?id: 'blow'[\\s\\S]{0,200}?id: 'crack'`),
   guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
   voice: line('game/src/ui/dialog.ts', sfx('voice')),
