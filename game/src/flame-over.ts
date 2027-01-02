@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { type FlameBands, bandRows } from './flame-bend';
+import { FLAME_COVER_PIXELS, FlameCard } from './flame-card';
 import { flameFrame, flameSheet } from './flame-sheets';
 import { type CasterCover, type CasterRaster, coverCaster } from './pool-casters';
 
@@ -14,14 +15,21 @@ export interface LogCovers {
   covers: readonly (CasterCover & { key: string })[];
 }
 
-/** A frame's pixels (`w` x `h`, on the art grid at `x`,`y`) with every pixel a cover stands before made clear; `low` holds the covers of the rows from `low.row` down. */
-export function cutFrame(rgba: Uint8ClampedArray, w: number, h: number, covers: readonly CasterCover[], x: number, y: number, art: number, low?: { row: number; covers: readonly CasterCover[] }): Uint8ClampedArray<ArrayBuffer> {
-  const r = { x, y, w, h, mask: new Uint8Array(w * h).fill(1) };
+const liveMask = new Uint8Array(FLAME_COVER_PIXELS);
+
+function cutMask(mask: Uint8Array, w: number, h: number, covers: readonly CasterCover[], x: number, y: number, art: number, low?: { row: number; covers: readonly CasterCover[] }): void {
+  const r = { x, y, w, h, mask: mask.fill(1) };
   coverCaster(r as CasterRaster, covers, art, 0, 0);
   // the rows from the logs down, on the same mask
   if (low) coverCaster({ x, y: y + low.row, w, h: h - low.row, mask: r.mask.subarray(low.row * w) } as CasterRaster, low.covers, art, 0, 0);
+}
+
+/** A frame's pixels (`w` x `h`, on the art grid at `x`,`y`) with every pixel a cover stands before made clear; `low` holds the covers of the rows from `low.row` down. */
+export function cutFrame(rgba: Uint8ClampedArray, w: number, h: number, covers: readonly CasterCover[], x: number, y: number, art: number, low?: { row: number; covers: readonly CasterCover[] }): Uint8ClampedArray<ArrayBuffer> {
+  const mask = new Uint8Array(w * h);
+  cutMask(mask, w, h, covers, x, y, art, low);
   const out = new Uint8ClampedArray(rgba);
-  for (let k = 0; k < w * h; k++) if (!r.mask[k]) out[k * 4 + 3] = 0;
+  for (let k = 0; k < w * h; k++) if (!mask[k]) out[k * 4 + 3] = 0;
   return out;
 }
 
@@ -44,6 +52,7 @@ export class FlameOver {
   private bands: Phaser.GameObjects.Image[] = [];
   private tex: Phaser.Textures.CanvasTexture | undefined;
   private shown = '';
+  private cardShown = '';
   /** local reads where there is no sheet from the worker */
   private readonly frames = new Map<string, Uint8ClampedArray>();
 
@@ -59,7 +68,7 @@ export class FlameOver {
    * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is, times `share`.
    * `bands`: the sprites the flame part's upper bands are drawn with, whose own widths and colours the copy wears.
    */
-  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers, wood = true, bands?: readonly Phaser.GameObjects.Sprite[], share = 1, revision = 0): void {
+  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers, wood = true, bands?: readonly Phaser.GameObjects.Sprite[], share = 1, revision = 0, card?: FlameCard): void {
     const dw = spr.displayWidth / sx;
     const dh = spr.displayHeight / sy;
     const x = Math.round((spr.x - spr.originX * dw) * art);
@@ -67,6 +76,32 @@ export class FlameOver {
     const w = Math.round(dw * art);
     const h = Math.round(dh * art);
     const fr = spr.frame;
+    if (card) {
+      const key = fr.texture.key;
+      const cut = covers.length || low?.covers.length
+        ? `${x},${y},${w},${h}|${covers.map(c => c.key).join('+')}|${low?.covers.map(c => c.key).join('+') ?? ''}`
+        : '';
+      const shown = `${key}|${cut}`;
+      if (shown !== this.cardShown) {
+        if (cut) {
+          const mask = liveMask.subarray(0, w * h);
+          cutMask(mask, w, h, covers, x, y, art, low && { row: Math.round((low.row * h) / fr.cutHeight), covers: low.covers });
+          card.setCover(mask, w, h);
+        } else card.clearCover();
+        this.cardShown = shown;
+      }
+      this.img ??= this.scene.add.image(0, 0, key);
+      this.place(spr, x, y, w, h, art, sx, sy, split, shifts, wood, bands, share, key, cut ? h : undefined);
+      card.use(this.img, true);
+      if (this.logs?.visible) card.use(this.logs, true);
+      this.shown = '';
+      return;
+    }
+    if (this.cardShown) {
+      if (this.img) FlameCard.clear(this.img);
+      if (this.logs) FlameCard.clear(this.logs);
+      this.cardShown = '';
+    }
     const direct = revision && !covers.length && !low?.covers.length;
     const sourceFrame = direct ? '' : `${fr.texture?.key}:${fr.name}`;
     const shown = direct ? '' : `${sourceFrame}:${revision}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
@@ -109,7 +144,7 @@ export class FlameOver {
   }
 
   /** The image on the art grid at the unanswered frame's place, then the answer on it: its origin is the sprite's, so the scale and the turn are about the same foot. */
-  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split: FlameSplit | undefined, shifts: readonly number[] | undefined, wood: boolean, bands: readonly Phaser.GameObjects.Sprite[] | undefined, share: number, key = this.key): void {
+  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number, split: FlameSplit | undefined, shifts: readonly number[] | undefined, wood: boolean, bands: readonly Phaser.GameObjects.Sprite[] | undefined, share: number, key = this.key, cutHeight?: number): void {
     const img = this.img!;
     const sourceWidth = key === this.key ? w : spr.frame.cutWidth;
     const sourceHeight = key === this.key ? h : spr.frame.cutHeight;
@@ -132,7 +167,8 @@ export class FlameOver {
     // the same canvas drawn in pieces: the flame part in level bands, each moved sideways by its own shift (flame-bend.ts; the lowest, on the logs, stays), and the logs
     // from the cut line at the frame's own size and level
     const fh = spr.frame.cutHeight;
-    const rowAt = (frameRow: number): number => Math.min(sourceHeight, Math.round((frameRow * sourceHeight) / fh));
+    const rasterHeight = cutHeight ?? sourceHeight;
+    const rowAt = (frameRow: number): number => Math.min(sourceHeight, Math.round((frameRow * rasterHeight) / fh) * sourceHeight / rasterHeight);
     const cut = rowAt(split.row);
     const low = split.bands - 1;
     const [lowFrom, lowTo] = bandRows(split, low);

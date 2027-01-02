@@ -112,6 +112,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { prepareFlameSheet } from '../flame-sheets';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
+import { FlameCard } from '../flame-card';
 import { bandRows, bendShifts } from '../flame-bend';
 import { FlameLife, type FlameTint, flameTint } from '../flame-life';
 import { easeStrength, FIRE_STRENGTH_LIT, fireStrength } from '../fire-strength';
@@ -1125,6 +1126,7 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
+    if (app.painted) FlameCard.prepare(this);
     if (app.painted) this.effects.levelLight = (x, foot) => {
       const light = this.levelPicture(foot);
       // at night the level lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
@@ -2254,6 +2256,8 @@ export class WorldScene extends Phaser.Scene {
       part.setOrigin(x / w, cut.row / h).setCrop(0, from, w, to - from);
     };
     dress(f.pv!, cut.bands - 1);
+    if (live?.card) live.card.use(f.pv!);
+    else FlameCard.clear(f.pv!);
     if (live) f.pv!.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
     else f.bands?.forEach(dress);
   }
@@ -2266,6 +2270,8 @@ export class WorldScene extends Phaser.Scene {
     const texture = live?.key ?? sheet;
     if (logs.texture.key !== texture) logs.setTexture(texture, live ? undefined : 0);
     logs.setOrigin(x / w, cut.foot / h).setCrop(0, cut.row, w, h - cut.row);
+    if (live?.card) live.card.use(logs);
+    else FlameCard.clear(logs);
   }
 
   /** The loop's size at rest: a live flame's never changes, for the strength of its wood is in the picture. */
@@ -4880,7 +4886,7 @@ export class WorldScene extends Phaser.Scene {
 
   private drawOpenFire(f: LoopFlame, wild: NonNullable<LoopFlame['wild']>, time: number, outlineTime: number): void {
     const pv = f.pv!;
-    const picture = (wild.picture ??= this.effects.liveFlame(wild.seed));
+    const picture = (wild.picture ??= this.effects.liveFlame(wild.seed, outlineTime));
     if (picture?.outline.step(outlineTime, wild.air, picture.wood, f.life!.frame, picture.upload)) {
       if (!this.liveOf(f)) {
         this.dressFlame(f, picture.key, picture);
@@ -4891,6 +4897,7 @@ export class WorldScene extends Phaser.Scene {
       if (tearing && !wild.tearing) wild.tear++;
       wild.tearing = tearing;
     }
+    picture?.card?.field.advance(outlineTime);
     const source = wild.source;
     source.x = pv.x;
     source.y = pv.y - 3 * pv.scaleY;
@@ -7326,7 +7333,7 @@ export class WorldScene extends Phaser.Scene {
     const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
     box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
     const copyLogs = wood && !f.fixedLogs;
-    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, cut, live ? undefined : f.bendShifts, copyLogs ? this.logCovers(f, f.pv, box, cut.row) : undefined, copyLogs, live ? undefined : f.bands, share, live?.outline.revision);
+    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, cut, live ? undefined : f.bendShifts, copyLogs ? this.logCovers(f, f.pv, box, cut.row) : undefined, copyLogs, live ? undefined : f.bands, share, live?.outline.revision, live?.card);
   }
 
   /** What stands before the logs of a loop in a painted ring: the ring's stones too, which the flame over them stands before. */
