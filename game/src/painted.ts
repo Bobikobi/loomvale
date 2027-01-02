@@ -5532,7 +5532,8 @@ export class PaintedMount {
       if (!this.cuts?.dress(o) && !trees.has(o)) this.bark?.dress(o);
       if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
+      const crowned = (key: string): boolean => CROWNED.test(familyOf(this.bundle, key)) || this.cuts?.crowned(key) === true;
+      if (crowned(o.texture.key)) this.woods?.shadeKit(o, crowned);
       else if (!this.spriteHasSeat(o) && /props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
       if (/props\/(tree_oak|dead_tree|young_tree|sapling|(?:oak_)?stump)$/.test(family)) this.mistKit.push(o);

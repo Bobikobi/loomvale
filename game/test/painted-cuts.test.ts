@@ -43,15 +43,28 @@ describe('the valley\'s cuts', () => {
     }
   });
 
-  test('seats the filmed oak and its stump on the measured trunk center and foot row', () => {
-    const grown = data.pieces.find((p) => p.id === 'valley-oak-36e38ba732ae')!;
+  test('the stump stands on the trunk center and foot row of every oak the map plants', () => {
     const stump = data.pieces.find((p) => p.id === 'valley-oak-stump')!;
-    const frame = (p: typeof grown) => cutFrame(p, data.kinds[p.kind]!.pad, oakCutFoot(data, p)?.[0]);
-    const grownFrame = frame(grown);
-    const stumpFrame = frame(stump);
-    const trunk = [41 + grownFrame.x - grownFrame.w / 2, grown.h - grownFrame.h];
-    const cut = [23 + stumpFrame.x - stumpFrame.w / 2, stump.h - stumpFrame.h];
-    expect({ horizontal: cut[0]! - trunk[0]!, vertical: cut[1]! - trunk[1]! }).toEqual({ horizontal: 0, vertical: 0 });
+    const seat = (p: typeof stump) => {
+      const frame = cutFrame(p, data.kinds[p.kind]!.pad, oakCutFoot(data, p)?.[0]);
+      return [p.fx + (oakCutFoot(data, p)?.[0] ?? 0) + frame.x - frame.w / 2, p.h - frame.h];
+    };
+    const oaks = data.pieces.filter((p) => p.kind === 'props/tree_oak');
+    expect(oaks.length).toBeGreaterThan(0);
+    for (const p of oaks) {
+      expect(oakCutFoot(data, p), p.id).toBeDefined();
+      const [x, y] = seat(p);
+      expect(Math.abs(x! - seat(stump)[0]!), p.id).toBeLessThanOrEqual(0.5);
+      expect(y, p.id).toBe(seat(stump)[1]);
+    }
+  });
+
+  test('a cut with places of its own stands there and nowhere else', () => {
+    const [bush] = cutSpots(b, data).filter((s) => s.kind === 'props/bush_berry');
+    const own = { ...data, pieces: data.pieces.map((p, i) => (i === data.pieces.findIndex((q) => q.kind === 'props/bush_berry') ? { ...p, at: [[bush!.x, bush!.y]] as [number, number][] } : p)) };
+    const named = own.pieces.findIndex((p) => p.at);
+    const picks = cutPicks(own, cutSpots(b, own), X0, Y0, 64, firstRow(b.map));
+    expect([...picks].filter(([key, i]) => key.startsWith('props/bush_berry@') && i === named).map(([key]) => key)).toEqual([`props/bush_berry@${bush!.x},${bush!.y}`]);
   });
 
   test('the stage pins its cut and ground edge to the foot and fits both sides of the roots', () => {

@@ -25,6 +25,10 @@ export interface CutPiece {
   of?: string;
   /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too: its berry bushes, which nobody can pick, stand picked (DECISIONS 2026-10-10, no dead props) */
   over?: [number, number];
+  /** the map tiles whose thing wears this cut and no other; a cut with places of its own is never picked for another place */
+  at?: [number, number][];
+  /** it has a crown of leaves, so the ground under it takes a crown's shade */
+  crown?: true;
 }
 
 /** Measured trunk center from the plate foot, then root reach to either side, in art pixels. */
@@ -146,9 +150,10 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
       for (const [key, drawing] of oaks) out.set(key, drawing.cut);
       continue;
     }
-    const own = data.pieces.flatMap((p, i) => (p.kind === kind ? [i] : []));
+    data.pieces.forEach((p, i) => p.kind === kind && p.at?.forEach(([x, y]) => out.set(spotKey(kind, x, y), i)));
+    const own = data.pieces.flatMap((p, i) => (p.kind === kind && !p.at ? [i] : []));
     if (own.length === 0) continue;
-    const here = spots.filter((s) => s.kind === kind);
+    const here = spots.filter((s) => s.kind === kind && !out.has(spotKey(kind, s.x, s.y)));
     const drawings = own.map(String);
     const places: Place[] = here.map(({ x, y }) => ({ x, y, drawings }));
     for (const i of own) {

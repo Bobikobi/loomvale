@@ -161,6 +161,11 @@ export class PaintedCuts {
     return this.oakAt(x, y)?.flip;
   }
 
+  /** Whether a texture key is a cut with a crown of leaves of its own (`crown`). */
+  crowned(key: string): boolean {
+    return CUT_KEY.test(key) && this.load.data.pieces[parseInt(key.slice(3), 10)]?.crown === true;
+  }
+
   /** A placed kit piece takes the painting's drawing; false when the land has none of it. */
   dress(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
     const nk = this.skin(o.texture.key, o.x, o.y);
