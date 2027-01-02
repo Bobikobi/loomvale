@@ -52,7 +52,7 @@ import {
   walkableFor,
 } from '@game/kernel';
 
-import { type Fault, checkAccepted, checkEnd, checkRefused, openPlaces } from './rules';
+import { type Fault, checkAccepted, checkAdapt, checkEnd, checkRefused, openPlaces } from './rules';
 
 type Tile = [number, number];
 
@@ -91,6 +91,8 @@ export interface Played {
 export interface PlayOptions {
   /** stop at the first fault (the test wants the first; the long run gathers) */
   stopAtFault?: boolean;
+  /** puts on a gather or a dig what an old or a hostile client says of it (`said`, 0 to 4), for the kernel to set aside: the tests give it, no tool sends it. The walk draws `said` either way, so a seed walks the same with and without. */
+  claim?: (a: Action, said: number) => Action;
 }
 
 /** Everything the walker can reach on foot from where the character stands, with the way back to it. */
@@ -140,8 +142,8 @@ function pathTo(reach: Reach, goal: (at: Tile) => boolean): Tile[] | undefined {
   return undefined;
 }
 
-/** What to ask for, and where to stand for it: beside `by` or inside `inside`, else right here. A `vigil` keeps a fire through the coming night instead. */
-type Want = { a: (at: Tile) => Action; by?: Rect; inside?: Rect; vigil?: true };
+/** What to ask for, and where to stand for it: beside `by` or inside `inside`, else right here; `then` is asked at once after it. A `vigil` keeps a fire through the coming night instead. */
+type Want = { a: (at: Tile) => Action; by?: Rect; inside?: Rect; vigil?: true; then?: ((at: Tile) => Action)[] };
 
 /** The wood a night at a fire of one's own takes beside the two logs that build it. */
 const VIGIL_WOOD = 6;
@@ -200,6 +202,8 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
     out.log.push({ a: recordAction(bundle, a), tick, ...(inactiveMs ? { inactiveMs } : {}) });
     out.state = r.state;
     last = now;
+    // a load of the save, now and then and after a thing was parted with: nothing changes
+    if (out.accepted % 25 === 0 || a.t === 'drop' || a.t === 'sell') note(checkAdapt(bundle, r.state));
     return true;
   };
   const done = (): boolean => out.steps >= steps || (options.stopAtFault === true && out.faults.length > 0);
@@ -244,7 +248,7 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
     }
     const reach = reachOf(bundle, s);
     const roll = random();
-    const want = full && roll < 0.6 ? makeRoom(bundle, s, random) : roll < busyHands ? onTheSpot(bundle, s, random) : roll < busyHands + 0.35 ? forTask(bundle, s, random) : toward(bundle, s, random);
+    const want = full && roll < 0.6 ? makeRoom(bundle, s, random) : roll < busyHands ? onTheSpot(bundle, s, random) : roll < busyHands + 0.35 ? forTask(bundle, s, random) : toward(bundle, s, random, options.claim);
     if (!want) continue;
     if (want.by || want.inside) {
       const path = pathTo(reach, (at) => (want.inside ? at[0] >= want.inside.x && at[0] < want.inside.x + want.inside.w && at[1] >= want.inside.y && at[1] < want.inside.y + want.inside.h : near(at, want.by!)));
@@ -271,10 +275,22 @@ export function play(bundle: Bundle, seed: number, steps: number, options: PlayO
       vigil();
       continue;
     }
-    ask(want.a([at[0], at[1]]), free() + int(random() < 0.1 ? 60_000 : 1500));
+    const first = want.a([at[0], at[1]]);
+    if (ask(first, free() + int(random() < 0.1 ? 60_000 : 1500))) {
+      // a fire is stoked log after log, and a thing put down is often picked up again at once
+      if (first.t === 'feed') for (let i = int(4); i > 0 && !done(); i--) ask(first, free() + int(500));
+      if (first.t === 'drop' && random() < 0.5) ask({ t: 'pickup', item: first.item, at: [first.at[0], first.at[1]] }, free() + int(500));
+    }
+    for (const next of want.then ?? []) if (!done()) ask(next([out.state.player.at[0], out.state.player.at[1]]), free() + int(500));
     // the ground under every place a task needs stays open: a place reached once is never walled off for good
     if (out.steps % 40 < 2) {
-      const now = openPlaces(bundle, out.state, reachOf(bundle, out.state, true).prev, code);
+      const ways = reachOf(bundle, out.state, true).prev;
+      // what lies about can still be walked to, wherever the walker has got to since
+      for (const key of Object.keys(out.state.player.ground ?? {})) {
+        const [x, y] = keyTile(key);
+        if (!ways.has(code(x, y))) out.faults.push({ rule: 'ground', what: `the things at ${key} cannot be walked to`, seed, step: out.steps, tick: out.state.tick });
+      }
+      const now = openPlaces(bundle, out.state, ways, code);
       if (out.state.player.town !== '' || places.size > 0) {
         for (const id of places) if (!now.has(id)) out.faults.push({ rule: 'way', what: `${id} could be walked to and no longer can`, seed, step: out.steps, tick: out.state.tick });
         places = new Set([...places].filter((id) => now.has(id)));
@@ -319,8 +335,16 @@ function onTheSpot(bundle: Bundle, s: State, random: () => number): Want | undef
     case 4:
       return here(() => ({ t: 'unwear', slot: pick(WEAR_SLOTS)!, look: random() < 0.5 }));
     case 5:
-    case 6:
-      return item === undefined ? undefined : here((at) => ({ t: 'drop', item, qty: 1 + int(p.bag[item]!), at }));
+    case 6: {
+      // now and then a thing that carries something with it: a used tool, goods with a spoil clock, a piece of the outfit
+      const outfit = new Set((bundle.races[p.race]?.outfit ?? []).map((k) => k.item));
+      const marked = held.filter((id) => (p.wear[id] ?? 0) > 0 || p.huntStock?.bag[id] !== undefined || outfit.has(id));
+      const thing = random() < 0.5 ? pick(marked) ?? item : item;
+      if (thing === undefined) return undefined;
+      const put = (at: Tile): Action => ({ t: 'drop', item: thing, qty: 1 + int(p.bag[thing]!), at });
+      const slot = WEAR_SLOTS.find((k) => p.worn[k] === thing);
+      return slot === undefined ? here(put) : { a: () => ({ t: 'unwear', slot }), then: [put] };
+    }
     case 7: {
       const from = pick(p.layout ?? [])?.at;
       return from === undefined ? undefined : here(() => ({ t: 'arrange', from: [from[0], from[1]], to: [int(grid[0]), int(grid[1])] }));
@@ -352,7 +376,7 @@ function onTheSpot(bundle: Bundle, s: State, random: () => number): Want | undef
 }
 
 /** Something in the world worth a walk, drawn evenly over what there is to do, so every system is met. */
-function toward(bundle: Bundle, s: State, random: () => number): Want | undefined {
+function toward(bundle: Bundle, s: State, random: () => number, claim: NonNullable<PlayOptions['claim']> = (a) => a): Want | undefined {
   const int = (n: number): number => Math.floor(random() * n);
   const pick = <T>(xs: readonly T[]): T | undefined => (xs.length === 0 ? undefined : xs[int(xs.length)]);
   const p = s.player;
@@ -365,12 +389,12 @@ function toward(bundle: Bundle, s: State, random: () => number): Want | undefine
     case 2:
     case 3: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'resource' && (s.nodes[k]?.readyAt ?? 0) <= s.tick)) ?? [];
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => ({ t: 'gather', node: id, at }) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'gather', node: id, at }, int(5)) };
     }
     case 4:
     case 5: {
       const [id, inst] = pick(instances.filter(([k, i]) => i.kind === 'treasure' && spotOpen(bundle, s, k))) ?? [];
-      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => ({ t: 'dig', spot: id, at }) };
+      return id === undefined ? undefined : { by: cell([inst!.x, inst!.y]), a: (at) => claim({ t: 'dig', spot: id, at }, int(5)) };
     }
     case 6: {
       const id = pick([...appearSlots(bundle).keys()].sort());
@@ -539,7 +563,17 @@ function toBuild(bundle: Bundle, s: State, id: string | undefined, random: () =>
   const missing = camp.inputs.find((i) => (s.player.bag[i.item] ?? 0) < i.qty);
   if (missing) return toGet(bundle, s, missing.item, random);
   const at = campTile(bundle, camp.slot);
-  return at ? { by: { x: at[0], y: at[1], w: 1, h: 1 }, a: (t) => ({ t: 'build', camp: camp.id, at: t }) } : undefined;
+  if (!at) return undefined;
+  const spare = Object.keys(s.player.bag).filter((id) => s.player.bag[id]! > (camp.inputs.find((i) => i.item === id)?.qty ?? 0)).sort();
+  const walk = walkableFor(bundle);
+  const beside = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const).map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).filter(([x, y]) => walk(x, y, s.player));
+  // now and then something is left on the part's own tile first: it must not be shut in by the build
+  if (spare.length > 0 && beside.length > 0 && random() < 0.5) {
+    const item = spare[Math.floor(random() * spare.length)]!;
+    const off = beside[Math.floor(random() * beside.length)]!;
+    return { inside: { x: at[0], y: at[1], w: 1, h: 1 }, a: (t) => ({ t: 'drop', item, qty: 1, at: t }), then: [() => ({ t: 'move', at: off }), (t) => ({ t: 'build', camp: camp.id, at: t })] };
+  }
+  return { by: { x: at[0], y: at[1], w: 1, h: 1 }, a: (t) => ({ t: 'build', camp: camp.id, at: t }) };
 }
 
 /** The next thing an open task asks for, or a task to take or to hand in: what keeps a random life moving forward. */

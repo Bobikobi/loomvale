@@ -902,6 +902,12 @@ body {
   font-size: 16px;
 }
 
+.prompt .turn-log {
+  pointer-events: auto;
+  margin-inline-start: 0.4em;
+  min-height: 32px;
+}
+
 /* ------------------------------------------------------------ the crossing card (SEA_CROSSING.md): frame D, where the prompt sits */
 
 #ui > .sea-card {

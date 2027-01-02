@@ -1,4 +1,4 @@
-import { WALK_TOGGLE_KEY } from '../input';
+import { TURN_LOG_KEY, WALK_TOGGLE_KEY } from '../input';
 
 /** The Controls page of the menu, a row each: what the player does, and the keys and touch that do it. Every key of the game stands here (test/controls-list.test.ts). */
 export const CONTROLS: readonly (readonly [string, string])[] = [
@@ -7,6 +7,7 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ['Run', 'Hold Shift - push the pad fully on a phone'],
   ['Jump', 'C - the jump button on a phone'],
   ['Act', 'Space, E, Z or Enter - the A button on a phone'],
+  ['Turn log', `${TURN_LOG_KEY} while placing a log - the Turn log button on a phone`],
   ['Close a window', 'Esc, X or Backspace - the B button on a phone'],
   ['Throw a stone', 'Hold X or Backspace and let go, Esc to keep it - the B button on a phone'],
   ['Bag', 'I'],

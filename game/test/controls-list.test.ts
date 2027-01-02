@@ -14,7 +14,7 @@ const SRC = fileURLToPath(new URL('../src', import.meta.url));
 const WRITTEN: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', ShiftRight: 'Shift' };
 const written = (code: string): string => WRITTEN[code] ?? code.replace(/^Key/, '');
 /** The rows a button's key belongs in. */
-const ROWS: Partial<Record<Button, string[]>> = { a: ['Act'], b: ['Close a window', 'Throw a stone'], esc: ['Close a window', 'Menu'], bag: ['Bag'], journal: ['Journal'], menu: ['Menu'], jump: ['Jump'] };
+const ROWS: Partial<Record<Button, string[]>> = { a: ['Act'], b: ['Close a window', 'Throw a stone'], esc: ['Close a window', 'Menu'], bag: ['Bag'], journal: ['Journal'], menu: ['Menu'], jump: ['Jump'], turnLog: ['Turn log'] };
 
 const says = (text: string, word: string): boolean => new RegExp(`\\b${word}\\b`).test(text);
 const row = (name: string): string => CONTROLS.find(([k]) => k === name)?.[1] ?? '';

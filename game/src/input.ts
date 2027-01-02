@@ -10,8 +10,9 @@ import { type Ask, type WalkMode, type WalkPace, stickGait, walkMode } from './w
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 /** `esc` is B in a window; with none open it opens the menu and never throws (ui.ts `handle`). */
-export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
+export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump' | 'turnLog';
 export const WALK_TOGGLE_KEY = 'T';
+export const TURN_LOG_KEY = 'R';
 
 export const DIRS: Record<Dir, readonly [number, number]> = {
   up: [0, -1],
@@ -58,6 +59,7 @@ export const KEY_BUTTON: Record<string, Button> = {
   KeyM: 'menu',
   // the jump (DECISIONS 2026-11-22): one hop ahead, or across a gap of water
   KeyC: 'jump',
+  [`Key${TURN_LOG_KEY}`]: 'turnLog',
 };
 
 /** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */

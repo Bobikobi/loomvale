@@ -195,6 +195,8 @@ window.__tend = (() => {
     logs() { return g().session.state.player.bag[LOG] ?? 0; },
     tracker() { return [...document.querySelectorAll('.tracker-step')].map((e) => e.textContent).join(' | '); },
     prompt() { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent : ''; },
+    // the key, a space and the act's words: what the line says after them (the turn of a log) is not the act
+    offer() { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.childNodes[2]?.textContent ?? '' : ''; },
     toasts() { return [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(' | '); },
     /** Every word on the page that speaks of the fire, for the no-digit check at a stage. */
     fireText() {
@@ -369,17 +371,22 @@ class Tender {
   async build(touch = false): Promise<void> {
     await this.idle('the world before laying a fire');
     for (const label of ['Put here', 'Put a log', 'Light the fire']) {
-      await this.page.waitFor(`__tend.prompt().endsWith(${JSON.stringify(label)})`, `the ${label} button`, 5000);
+      await this.page.waitFor(`__tend.offer() === ${JSON.stringify(label)}`, `the ${label} button`, 5000);
       if (touch) await this.page.tap('.tbtn.a');
       else await this.page.press('Enter');
     }
     await this.page.waitFor(`__tend.look() && __tend.look().burning`, 'the new flame to show', 8000);
-    const acts = await this.page.eval<object[]>(
+    const acts = await this.page.eval<{ t: string; lie?: { x: number; y: number; turn: number } }[]>(
       `__game.session.tail.filter(({ a }) => ['lay', 'light'].includes(a.t)).slice(-3).map(({ a }) => a)`,
     );
     const lay = { t: 'lay', item: LOG, tile: BUILD, at: STAND };
-    if (JSON.stringify(acts) !== JSON.stringify([lay, lay, { t: 'light', at: STAND }])) {
+    const sent = acts.map(({ lie: _lie, ...act }) => act);
+    if (JSON.stringify(sent) !== JSON.stringify([lay, lay, { t: 'light', at: STAND }])) {
       throw new Error(`the fire buttons sent ${JSON.stringify(acts)}`);
+    }
+    // each log goes down with its own place and turn on the tile
+    if (!acts.slice(0, 2).every(({ lie }) => lie && [lie.x, lie.y, lie.turn].every(Number.isInteger))) {
+      throw new Error(`a log was laid without its lie: ${JSON.stringify(acts)}`);
     }
   }
 
