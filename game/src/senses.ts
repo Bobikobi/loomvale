@@ -8,6 +8,7 @@
 import * as Phaser from 'phaser';
 import { kitImage, layOnGround } from './kitart';
 import { layLain } from './lain';
+import { FIND_UP } from './lain-pose';
 import { FIND_LIES } from './mist';
 
 /** The colours of the chosen stills: a warm gold glow, near-white glints. */
@@ -62,7 +63,7 @@ export class SensesFind {
     own: boolean,
   ) {
     makeTextures(scene);
-    const y = bottom - 8;
+    const y = bottom - FIND_UP;
     // a tool that lies as an object (lain.ts): the contact shade takes the glow's place
     const lain = own ? layLain(scene, x, y, sprite, depth) : undefined;
     this.glow = lain?.shade ?? scene.add.image(x, y, 'senses-glow').setDepth(depth).setAlpha(0);

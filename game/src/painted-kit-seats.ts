@@ -2,7 +2,9 @@
 import { frameRect, hourOf, stoneSpots, type Bundle } from '@game/kernel';
 import { BOWL_FLAMES } from './bowl-flames';
 import { T } from './config';
-import { firePlacement, propPlacement, resourceInHours, resourcePlacement, stonePlacements } from './kit-placement';
+import { findSeatId, firePlacement, propPlacement, resourceInHours, resourcePlacement, stonePlacements } from './kit-placement';
+import { FIND_UP, lainPicture, lainPose } from './lain-pose';
+import { startsTool } from './mist';
 import { emptyOf, familyOf } from './nodedrawing';
 import { barkPlacement, barkSetOf, type BarkCopy } from './painted-bark-placement';
 import { CUT_DENSITY, OAK_CUT, placedCutFrame, placedCuts, type CutsData } from './painted-cuts-core';
@@ -159,4 +161,25 @@ export function valleyKitSeats(raw: Bundle, scene: PaintedScene, cuts: CutsData,
     for (const stone of stonePlacements(bundle, x, y, [kind])) place(project(stone, { scale: stone.scale }), []);
   }
   return built;
+}
+
+/** The tools that lie on the ground beside each waking place. Only the start they belong to shows its own, so the build lays no seat for them and keeps the ground under them at hand. `read` gives a kit picture's px. */
+export async function valleyFindSeats(raw: Bundle, scene: PaintedScene,
+  read: (file: string, box: SeatBox) => Promise<ImageData>): Promise<{ source: SeatSource; picture: Pick<ImageData, 'width' | 'height' | 'data'> }[]> {
+  const { x0, y0 } = baseOf(raw.map, scene);
+  const sprites = castScaled({ ...raw.sprites }, undefined, false);
+  const seats = Object.entries(raw.instances).map(async ([id, inst]) => {
+    const t = inst.kind === 'treasure' ? raw.treasures[inst.source] : undefined;
+    const ref = t && startsTool(raw, t) ? raw.items[t.finds[0]!.item]?.sprite : undefined;
+    const pose = ref && lainPose(ref);
+    const info = ref && sprites[ref];
+    if (!pose || !info) return [];
+    const box = frameRect(info, 0);
+    const natural = (spriteFit(info) / info.density) * ((info as { ground_permille?: number }).ground_permille ?? 1000) / 1000;
+    const { data, size, cells } = lainPicture(pose, (await read(info.url, box)).data, box.w, box.h, natural);
+    const at = { texture: `lain:${ref}`, frame: '__BASE', x: inst.x * T + T / 2, y: (inst.y + 1) * T - FIND_UP, width: cells, height: cells, originX: 0.5, originY: 0.5, flip: false, rotation: 0 };
+    const source = kitSeatSource(findSeatId(id), at, size, size, ref.split('/').at(-1)!, pose.rest, false, false, kitSeatGeometry(at, x0, y0));
+    return [{ source, picture: { width: size, height: size, data } }];
+  });
+  return (await Promise.all(seats)).flat();
 }

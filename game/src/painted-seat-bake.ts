@@ -81,7 +81,10 @@ interface SeatSkin {
 
 export type SeatReply =
   | { seatPicture: { request: number; pair?: [ImageBitmap, ImageBitmap] } }
-  | { seatPatch: { unit: string; x: number; y: number; bitmap: ImageBitmap } }
+  /** `drop`: how many times the unit had been let go when the patch was made. One of an earlier laying is not laid. */
+  | { seatPatch: { unit: string; drop: number; x: number; y: number; bitmap: ImageBitmap } }
+  /** A change that could not be laid on a unit, tried twice: the page gives it its plain ground. */
+  | { seatFailed: string }
   | { seatVariant: SeatSkin & { id: string; placement: string; unit: string } };
 
 export function seatBitmaps(image: ImageData): Promise<[ImageBitmap, ImageBitmap]> {
@@ -307,31 +310,33 @@ export class SeatBake {
     writeSlot(sheet, sx, sy, box, seatGround(this.land, reads, this.heather), ...shades);
   }
 
-  /** The seated ground of a rectangle from the sheet alone: for one changed seat whose slot holds it, with no other changed seat over it. */
-  private async fromSlot(id: string, rect: SeatBox): Promise<ImageData | undefined> {
+  /**
+   * The seated ground of a rectangle from the sheet alone, for a changed seat whose slot holds it. The slot's shades know nothing of another change: one that stands over the
+   * rectangle now is laid on them, and where one stood in the build there is no answer.
+   */
+  async patch(id: string, rect: SeatBox): Promise<ImageData | undefined> {
+    if (!this.land.bare?.at[id]) return undefined;
+    const over: SeatSource[] = [];
+    for (const other of this.changed) {
+      if (other === id) continue;
+      const before = this.land.built?.[other];
+      if (before && meetsSeat(rect, before)) return undefined;
+      const after = this.sources.get(other);
+      if (after && !after.off && meetsSeat(rect, after, SEAT_REACH)) over.push(after);
+    }
     const slot = await this.slot(id);
     if (!slot?.covers(rect)) return undefined;
     const source = this.sources.get(id);
     const stands = !!source && !source.off;
     const asBuilt = stands && this.isBaseline(source);
     const shade = slot.shade(rect, asBuilt);
-    const seat = stands && !asBuilt && await this.seat(source);
-    if (seat) stampSeat(rect, shade, seat);
+    for (const standing of stands && !asBuilt ? [source, ...over] : over) {
+      const seat = await this.seat(standing);
+      if (seat) stampSeat(rect, shade, seat);
+    }
     const image = slot.bare(rect);
     shadeSeats(image.data, shade);
     return image;
-  }
-
-  /** The same for a seat that changes while its ground is laid. */
-  async patch(id: string, rect: SeatBox): Promise<ImageData | undefined> {
-    if (!this.land.bare?.at[id]) return undefined;
-    for (const other of this.changed) {
-      if (other === id) continue;
-      const before = this.land.built?.[other];
-      const after = this.sources.get(other);
-      if (before && meetsSeat(rect, before) || after && !after.off && meetsSeat(rect, after, SEAT_REACH)) return undefined;
-    }
-    return this.fromSlot(id, rect);
   }
 
   /** The drawing the build laid, whether or not it stood there. */
@@ -371,7 +376,7 @@ export class SeatBake {
   /** Restore each changed footprint before applying all seats that overlap it. */
   async repair(unit: SeatUnit, image: ImageData): Promise<number> {
     if (!this.land.built || !this.changed.size) return 0;
-    const repairs: { rect: SeatBox; ids: Set<string> }[] = [];
+    const repairs: { rect: SeatBox; parts: { id: string; rect: SeatBox }[] }[] = [];
     for (const id of this.changed) {
       const before = this.land.built[id];
       const source = this.sources.get(id);
@@ -380,9 +385,9 @@ export class SeatBake {
         const rect = box && seatOverlap(unit, box);
         if (!rect) continue;
         let { x, y, w, h } = rect;
-        const ids = new Set([id]);
+        const parts = [{ id, rect }];
         for (let i = 0; i < repairs.length;) {
-          const { rect: other, ids: others } = repairs[i]!;
+          const { rect: other, parts: others } = repairs[i]!;
           if (!meetsSeat({ x, y, w, h }, other)) {
             i++;
             continue;
@@ -393,39 +398,64 @@ export class SeatBake {
           y = Math.min(y, other.y);
           w = right - x;
           h = bottom - y;
-          for (const joined of others) ids.add(joined);
+          parts.push(...others);
           repairs.splice(i, 1);
           i = 0;
         }
-        repairs.push({ rect: { x, y, w, h }, ids });
+        repairs.push({ rect: { x, y, w, h }, parts });
       }
     }
-    for (const { rect, ids } of repairs) {
-      let seated = ids.size === 1 ? await this.fromSlot([...ids][0]!, rect) : undefined;
-      if (!seated) {
-        seated = await this.bare(unit, rect);
-        await this.shade(rect, seated);
-      }
+    const lay = (rect: SeatBox, seated: ImageData): void => {
       for (let row = 0; row < rect.h; row++) {
         const start = row * rect.w * 4;
         const target = ((rect.y - unit.y + row) * image.width + rect.x - unit.x) * 4;
         image.data.set(seated.data.subarray(start, start + rect.w * 4), target);
       }
+    };
+    for (const { rect, parts } of repairs) {
+      // each part is whole by itself, whatever lies over it: the sheet answers for all of them or the ground is read
+      const patches: { rect: SeatBox; seated: ImageData }[] = [];
+      for (const part of parts) {
+        const seated = await this.patch(part.id, part.rect);
+        if (!seated) break;
+        patches.push({ rect: part.rect, seated });
+      }
+      if (patches.length === parts.length) {
+        for (const { rect, seated } of patches) lay(rect, seated);
+        continue;
+      }
+      const seated = await this.bare(unit, rect);
+      await this.shade(rect, seated);
+      lay(rect, seated);
     }
     return repairs.length;
   }
 
+  /** Whether the built picture of a unit shows a seat that is no longer so. A thing that only came to the land can wait until the ground is laid (`cameTo`). */
   needsRepair(unit: SeatUnit): boolean {
     for (const id of this.changed) {
       const before = this.land.built?.[id];
-      const after = this.sources.get(id);
-      if (before && meetsSeat(unit, before) || after && !after.off && meetsSeat(unit, after, SEAT_REACH)) return true;
+      if (before && meetsSeat(unit, before)) return true;
     }
     return false;
   }
 
+  /** What stands on a unit and not in its built picture. */
+  cameTo(unit: SeatUnit): SeatSource[] {
+    return [...this.changed].flatMap((id) => {
+      const source = this.sources.get(id);
+      return source && !source.off && meetsSeat(unit, source, SEAT_REACH) ? [source] : [];
+    });
+  }
+
   art(key: string, image: ImageData): void {
     this.silhouettes.set(key, image);
+  }
+
+  /** Lets go of what was read, so that a failed read is asked for again. */
+  forgetReads(): void {
+    this.idle();
+    this.seats.clear();
   }
 
   drop(unit: string): void {

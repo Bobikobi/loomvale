@@ -90,6 +90,104 @@ test.each([true, false])('the land and its woods wait for the seat index and not
   }
 });
 
+test('a seated picture that does not load gives the original, asked for once', async () => {
+  const gone: Promise<Reply> = Promise.resolve({ ok: false, status: 404 });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const { fetch, ready, landPictures } = openLand({
+    'grass.png': Promise.resolve(reply({})), 'seats/kit.png': Promise.resolve(reply({})),
+    'seats/index.json': Promise.resolve(reply({ files: seatFiles, bounds: {}, kitSheet: 'seats/kit.png' })),
+    'seats/ground.webp': gone, 'seats/woods.png': gone,
+  });
+  try {
+    const mount = await ready;
+    await nextTurn();
+    expect(landPictures()).toEqual(['ground.webp', 'seats/ground.webp', 'walls.webp']);
+    expect(fetch.mock.calls.filter(([url]) => url === 'painted/valley-v1/woods.png')).toHaveLength(1);
+    expect(mount.builtSeats?.files, 'the worker seats them instead').toEqual({});
+  } finally {
+    warn.mockRestore();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});
+
+/** A land of one ground that the page and its worker agree on, with the worker's answers given by hand. */
+function groundRig() {
+  const unit = { ux: 0, uy: 0, x: 0, y: 0, w: 120, h: 120, layers: [{ name: 'ground', file: 'ground.webp', w: 120, h: 120 }] };
+  const worker = { onmessage: (_event: { data: unknown }) => undefined as void, postMessage: vi.fn<(request: unknown) => void>() };
+  vi.stubGlobal('Worker', class { constructor() { return worker; } });
+  const laid: { unit: string; x?: number }[] = [];
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    world: { textures: {} }, base: 'painted/valley-v1', tiles: { units: [unit], pieces: [] }, seatLand: {}, seatsEnabled: true, x0: 0, y0: 0,
+    groundDrops: new Map(), groundBaked: laid, seatGroundFallback: new Set(), seatGroundPending: new Set(), unitImgs: new Map([['painted:ground@0,0', []]]),
+    seatsOfSprite: new WeakMap(), seatsOfPiece: new Map([[1, { x: 10, y: 10, w: 4, h: 4 }]]), seatsSuppressed: new Set(),
+  }) as unknown as PaintedMount;
+  const inside = mount as unknown as { grassWorker(): unknown; dropUnit(key: string, layer: unknown, unit: unknown, was: boolean): void; groundBaked: { unit: string; x?: number }[] };
+  inside.grassWorker();
+  const key = 'painted:ground@0,0';
+  return { mount, worker, key, answer: (data: unknown) => worker.onmessage({ data }), drop: () => inside.dropUnit(key, unit.layers[0], unit, false), baked: () => inside.groundBaked };
+}
+
+test('a seat\'s patch made before its ground was let go is not laid on the ground read again', () => {
+  const { mount, key, answer, drop, baked } = groundRig();
+  try {
+    const patch = (made: number) => ({ unit: key, drop: made, x: 1, y: 2, bitmap: { close: vi.fn() } });
+    const [now, waiting, late, next] = [patch(0), patch(0), patch(0), patch(1)];
+    answer({ seatPatch: now });
+    expect(baked()).toEqual([now]);
+    answer({ seatPatch: waiting });
+    drop();
+    expect(baked()).toEqual([]);
+    // the same ground is read again before the worker hears that it went
+    (mount as unknown as { seatGroundPending: Set<string> }).seatGroundPending.add(key);
+    answer({ seatPatch: late });
+    expect(baked()).toEqual([]);
+    expect(late.bitmap.close).toHaveBeenCalledOnce();
+    answer({ seatPatch: next });
+    expect(baked()).toEqual([next]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a ground its worker could not mend is laid plain once, and what stands there has its own contact again', async () => {
+  const { mount, worker, key, answer, baked } = groundRig();
+  const fetch = vi.fn(async (_url: string) => reply({}));
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 120, height: 120, close: vi.fn() }));
+  vi.spyOn(mount as unknown as { standsWhole(i: number): boolean }, 'standsWhole').mockReturnValue(true);
+  const tree = { name: 'woods-tree', x: 10, y: 10 } as Parameters<PaintedMount['spriteHasSeat']>[0];
+  try {
+    expect([mount.pieceHasSeat(1), mount.spriteHasSeat(tree)]).toEqual([true, true]);
+    answer({ seatFailed: key });
+    await vi.waitFor(() => expect(baked()).toHaveLength(1));
+    expect(baked()[0]).toMatchObject({ unit: key, x: 0, y: 0 });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['painted/valley-v1/ground.webp']);
+    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ seatSkip: key });
+    expect([mount.pieceHasSeat(1), mount.spriteHasSeat(tree)]).toEqual([false, false]);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a seated skin that goes takes its name out of the normal maps', () => {
+  const dropNormal = vi.fn();
+  const remove = vi.fn();
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    seatSkins: new Map([['seat1:rock', 1]]), bundle: { sprites: {} },
+    world: { dropNormal, textures: { get: () => ({ getSourceImage: () => ({}) }), remove } },
+  }) as unknown as { dropSeatSkin(name: string): void };
+  vi.stubGlobal('ImageBitmap', class {});
+  try {
+    mount.dropSeatSkin('seat1:rock');
+    expect(remove).toHaveBeenCalledWith('seat1:rock');
+    expect(dropNormal).toHaveBeenCalledWith('seat1:rock');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test('a seat index that fails gives the bare land pictures, each asked for once', async () => {
   const { ready, landPictures } = openLand({});
   try {

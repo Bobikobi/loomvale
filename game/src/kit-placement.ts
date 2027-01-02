@@ -36,6 +36,9 @@ export function resourcePlacement(bundle: Bundle, id: string, oakCenter?: (x: nu
   };
 }
 
+/** The seat of a start's own tool on its tile: known to the build, which keeps the ground under it at hand. */
+export const findSeatId = (id: string): string => `sprite:find:${id}`;
+
 /** One seat for a tile and a place in its pile: a picture that is made again keeps it. */
 export const stoneSeatId = (x: number, y: number, i = 0): string => `sprite:stone:${x},${y}#${i}`;
 

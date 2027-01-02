@@ -249,6 +249,11 @@ export class NormalMaps {
     return true;
   }
 
+  /** Lets a copy's name go with its texture. */
+  forget(key: string): void {
+    this.copies.get(sheetKeyOf(key))?.delete(key);
+  }
+
   private rememberCopy(sheet: string, key: string): boolean {
     if (key === sheet) return false;
     let set = this.copies.get(sheet);

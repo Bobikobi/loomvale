@@ -9,6 +9,8 @@ export interface GrassGroundInput {
   readMask: boolean;
   bands: boolean;
   seatUnit?: string;
+  /** The base is the build's own, its seats laid: the worker mends only what changed since. */
+  seated?: boolean;
 }
 
 export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
@@ -17,33 +19,16 @@ export type GrassGroundPair = [ImageBitmap, ImageBitmap] & {
 };
 export type GrassStage = <T>(work: () => T | Promise<T>) => Promise<T>;
 export type GrassGroundRequest = { request: number; groundPicture: GrassGroundInput };
-export type GrassGroundReply =
-  | { request: number; started: number }
-  | { request: number; picture: GrassGroundPair | null };
+export type GrassGroundReply = { request: number; picture: GrassGroundPair | null };
 
-/** The queue can wait freely. Only a picture already being made has a deadline. */
+/** The time counts from the sending: a job before it in the worker's line may wait for a file that never comes, and every later ground with it. */
 export function awaitGrassGround(request: number, maxMs: number, done: (picture: GrassGroundPair | null) => void) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let deadline = Infinity;
   const finish = (picture: GrassGroundPair | null): void => {
     clearTimeout(timer);
     done(picture);
   };
-  return {
-    request, stop: () => finish(null),
-    receive: (reply: GrassGroundReply): void => {
-      const now = performance.timeOrigin + performance.now();
-      if ('started' in reply) {
-        deadline = reply.started + maxMs;
-        timer = setTimeout(() => finish(null), Math.max(0, deadline - now));
-      } else if (now >= deadline) {
-        if (reply.picture) discardGrassGround(reply.picture);
-        finish(null);
-      } else {
-        finish(reply.picture);
-      }
-    },
-  };
+  const timer = setTimeout(() => finish(null), maxMs);
+  return { request, stop: () => finish(null), receive: (reply: GrassGroundReply): void => finish(reply.picture) };
 }
 
 export const GRASS_BAND_ROWS = 256;

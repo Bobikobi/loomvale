@@ -25,7 +25,8 @@ export interface BuiltKitSeat {
 }
 
 export interface BuiltSeats {
-  files: Readonly<Record<string, string>>;
+  /** The seated picture of each of the land's own; one that does not load is taken off. */
+  files: Record<string, string>;
   bounds: Readonly<Record<string, SeatBox>>;
   kit?: Record<string, BuiltKitSeat>;
   kitSheet?: string;

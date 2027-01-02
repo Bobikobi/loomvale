@@ -153,7 +153,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt } from '../plantlook';
-import { firePlacement, propPlacement, resourceInHours, resourcePlacement } from '../kit-placement';
+import { findSeatId, firePlacement, propPlacement, resourceInHours, resourcePlacement } from '../kit-placement';
 import { airRow, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { windSample, type WindAt, type WindWeatherAt } from '../wind-field';
@@ -2812,6 +2812,7 @@ export class WorldScene extends Phaser.Scene {
         const look = t && !t.tool
           ? new SensesFind(this, cx, bottom, this.b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE, DEPTH.dig, () => this.player, RICH.motion, startsTool(this.b, t)).find
           : kitImage(this, cx, bottom, DIG_SPOT_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.dig);
+        if (look.getData('lain')) look.setData('seatId', findSeatId(id));
         this.digs.set(id, look.setAlpha(0));
       }
       this.nodeAt.set(key(inst.x, inst.y), id);
@@ -3460,6 +3461,10 @@ export class WorldScene extends Phaser.Scene {
 
   queueTreeNormal(key: string): void {
     if (!this.noKitNormals) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).also([key]);
+  }
+
+  dropNormal(key: string): void {
+    this.normals?.forget(key);
   }
 
   treeNormal(key: string, immediate: boolean, waitedMs: number): boolean {

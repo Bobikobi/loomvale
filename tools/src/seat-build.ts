@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,7 +7,7 @@ import type { Bundle } from '@game/kernel';
 import { recolour, shiftTrunk, trunkShift } from '../../game/src/painted-bark-core';
 import { joinTrees, parseTrees } from '../../game/src/painted-fall';
 import { barkSetOf } from '../../game/src/painted-bark-placement';
-import { valleyKitSeats, type KitSeatPlacement } from '../../game/src/painted-kit-seats';
+import { valleyFindSeats, valleyKitSeats, type KitSeatPlacement } from '../../game/src/painted-kit-seats';
 import { packShelves } from './kit/atlas';
 import type { PaintedScene } from '../../game/src/painted';
 import { SeatBake, type SeatPictures, type SeatSource, type SeatUnit } from '../../game/src/painted-seat-bake';
@@ -87,6 +88,14 @@ export async function readKitSeatArt(land: string, sceneId: string, placements: 
   return kitArt;
 }
 
+/** The tools beside the waking places, each with the picture the game draws of it. */
+export const readFindSeats = (land: string, { raw, scene }: Pick<Awaited<ReturnType<typeof readValleySeatInputs>>, 'raw' | 'scene'>) =>
+  valleyFindSeats(raw, scene, async (file, { x, y, w, h }) => {
+    const picture = image(w, h);
+    overlay(picture, await readSeatPixels(resolve(land, '../..', file)), x, y, w, h, 0, 0);
+    return picture;
+  });
+
 export function valleySeatGround({ scene, tiles, ids, rests, heights, woods, blocks, trees }: Awaited<ReturnType<typeof readValleySeatInputs>>,
   land: string, grass: string) {
   grass = resolve(grass);
@@ -127,6 +136,8 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   const kitArt = await readKitSeatArt(land, scene.id, kitPlacements);
   const looks = kitPlacements.flatMap(({ source, looks }) => (looks ?? []).map((look, i) => ({ ...look, source: { ...look.source, id: `${source.id}?${i}` } })));
   const lookArt = await readKitSeatArt(land, scene.id, looks);
+  const finds = await readFindSeats(land, inputs);
+  for (const { source, picture } of finds) lookArt.set(source.art, image(picture.width, picture.height, picture.data));
   const { sources: plateSources, grove, byObject, units, pictures: bare, moving } = valleySeatGround(inputs, land, grass);
   const sources = [...plateSources, ...kitPlacements.map(({ source }) => source)];
   const read = bare.read;
@@ -146,6 +157,7 @@ export async function valleySeatPictures(land: string, grass: string, save: (fil
   const changing = [
     ...plateSources.filter(({ id }) => moving.has(id.replace(/^woods:/, ''))).map((source) => ({ source, drawn: [source] })),
     ...kitPlacements.flatMap(({ source, looks: own }) => own ? [{ source, drawn: [source, ...looks.flatMap((look) => look.source.id.startsWith(`${source.id}?`) ? [look.source] : [])] }] : []),
+    ...finds.map(({ source }) => ({ source, drawn: [source] })),
   ];
   for (const { source, drawn } of changing) {
     const boxes = (await Promise.all(drawn.map((look) => bake.bounds(look)))).flatMap((box) => box ?? []);
@@ -249,6 +261,22 @@ export async function writeSeatPixels(file: string, picture: ImageData): Promise
   if (!Buffer.from(decoded.data).equals(Buffer.from(picture.data))) throw new Error(`Lossless seat encoding failed for ${file}`);
 }
 
+/** The index with every picture asked for by what is in it: an index and a picture of two builds, one of them kept by a browser, would lay a seat's ground in another's place. */
+export async function seatRevisions(index: BuiltSeats, read: (file: string) => Promise<Buffer>): Promise<BuiltSeats> {
+  const named = new Map<string, Promise<string>>();
+  const name = (file: string): Promise<string> => {
+    let at = named.get(file);
+    if (!at) named.set(file, at = read(file).then((bytes) => `${file}?v=${createHash('sha256').update(bytes).digest('hex').slice(0, 10)}`));
+    return at;
+  };
+  const files = Object.fromEntries(await Promise.all(Object.entries(index.files).map(async ([from, file]) => [from, await name(file)] as const)));
+  const kit = index.kit && Object.fromEntries(await Promise.all(Object.entries(index.kit).map(async ([id, seat]) => {
+    const { picture } = seat.source;
+    return [id, picture ? { ...seat, source: { ...seat.source, picture: { ...picture, file: await name(picture.file) } } } : seat] as const;
+  })));
+  return { ...index, files, kit, kitSheet: index.kitSheet && await name(index.kitSheet), bare: index.bare && { ...index.bare, file: await name(index.bare.file) } };
+}
+
 export async function buildValleySeats(publicDir: string): Promise<void> {
   const start = performance.now();
   const land = join(publicDir, 'painted/valley-v1');
@@ -265,7 +293,7 @@ export async function buildValleySeats(publicDir: string): Promise<void> {
   try {
     const index = await valleySeatPictures(land, grass, (file, picture) =>
       writeSeatPixels(join(staging, file.slice('seats/'.length)), picture));
-    const manifest = JSON.stringify(index);
+    const manifest = JSON.stringify(await seatRevisions(index, (file) => readFile(join(staging, file.slice('seats/'.length)))));
     await writeFile(join(staging, 'index.json'), manifest);
     const before = await Promise.all(Object.keys(index.files).map((file) => stat(join(land, file))));
     const patches = await Promise.all(Object.keys(index.files).filter((file) => /^tiles\/ground-/.test(file))

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { awaitGrassGround, discardGrassGround, prepareGrassGround, type GrassGroundInput, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from '../src/grass-ground';
+import { awaitGrassGround, discardGrassGround, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from '../src/grass-ground';
 
 class Picture {
   close = vi.fn();
@@ -49,7 +49,7 @@ function fixture() {
 }
 
 async function workerGround(input: GrassGroundInput) {
-  return new Promise<{ reply: Extract<GrassGroundReply, { picture: unknown }>; transfer: Transferable[] }>((resolve, reject) => {
+  return new Promise<{ reply: GrassGroundReply; transfer: Transferable[] }>((resolve, reject) => {
     const worker = {
       onmessage: (_event: MessageEvent<GrassGroundRequest>) => undefined as void,
       postMessage: (reply: GrassGroundReply, options?: StructuredSerializeOptions) => {
@@ -131,26 +131,27 @@ test.each(['failed', 'late'] as const)('a queued ground job starts after a %s pi
     expect(worker.postMessage.mock.calls.some(([reply]) => Array.isArray(reply.picture))).toBe(true);
     expect(idle).toHaveBeenCalled();
   });
-  expect(queued).toEqual([{ request: 1, started: expect.any(Number) }]);
+  expect(queued).toEqual([]);
   const replies = worker.postMessage.mock.calls.map(([reply]) => reply);
   expect(replies).toEqual(expect.arrayContaining([
-    { request: 2, started: expect.any(Number) }, { request: 2, picture: expect.any(Array) },
+    { request: 2, picture: expect.any(Array) },
   ]));
   expect(replies.filter((reply) => reply.request === 1 && 'picture' in reply))
     .toEqual(outcome === 'failed' ? [{ request: 1, picture: null }] : []);
 });
 
-
-test('the ground deadline starts when the worker picks up the request', () => {
+test('the ground deadline counts from the sending, whatever holds the worker', () => {
   vi.useFakeTimers();
-  vi.stubGlobal('performance', { timeOrigin: 1_000_000, now: () => Date.now() });
   const done = vi.fn();
-  const reply = awaitGrassGround(1, 20_000, done);
-  vi.advanceTimersByTime(60_000);
-  expect(done).not.toHaveBeenCalled();
-  reply.receive({ request: 1, started: performance.timeOrigin + performance.now() - 1_000 });
-  vi.advanceTimersByTime(18_999);
+  awaitGrassGround(1, 20_000, done);
+  vi.advanceTimersByTime(19_999);
   expect(done).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
   expect(done).toHaveBeenCalledExactlyOnceWith(null);
+
+  const answered = vi.fn();
+  const picture = [] as unknown as GrassGroundPair;
+  awaitGrassGround(2, 20_000, answered).receive({ request: 2, picture });
+  vi.advanceTimersByTime(60_000);
+  expect(answered).toHaveBeenCalledExactlyOnceWith(picture);
 });
