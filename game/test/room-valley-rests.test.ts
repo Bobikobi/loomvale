@@ -40,7 +40,7 @@ beforeEach(() => {
   light = RICH.light;
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = {
-    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
+    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampsOnLight: () => undefined, lampTop: () => undefined, standing: () => undefined, bodyLight: () => undefined,
   } as never;
 });
 afterEach(() => {
