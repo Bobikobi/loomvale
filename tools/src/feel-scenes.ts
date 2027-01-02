@@ -35,7 +35,8 @@ export const CLOUDY_QUERY = '&sky=clear&cloud=2';
 
 /**
  * The day a held sky's page last changed what it does beside a player's page. The night history starts a new series at each new value (night-history.ts `definitions`) for every
- * scene that holds the sky, so no number from before is set beside one from after.
+ * scene that holds the sky, so no number from before is set beside one from after. The history reads this line from the measured build's own tree (`heldSkySinceOf`): keep
+ * its form, one quoted day.
  *   2027-01-02  the shadows' copies are made only when a shadow moved, as under the game's own sky (before: each game minute, and sent to the card where water was in view)
  */
 export const HELD_SKY_SINCE = '2027-01-02';

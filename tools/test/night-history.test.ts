@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { HELD_SKY_SINCE, holdsSky, SCENES } from '../src/feel-scenes';
-import { addToHistory, commitOf, compare, definitions, exitCodeOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
+import { addToHistory, commitOf, compare, definitions, exitCodeOf, heldSkySinceOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
 import type { NightRow } from '../src/night-rows';
 
 const A = 'a'.repeat(40);
@@ -55,6 +55,20 @@ describe('two nights', () => {
     expect(holdsSky({ query: '&torch=1' })).toBe(false);
     expect(holdsSky({ query: '' })).toBe(false);
     for (const q of ['&sky=rain', '&cloud=0', '&torch=1&gloom=2']) expect(holdsSky({ query: q }), q).toBe(true);
+  });
+
+  test('the mark is the measured build\'s own: a build from before it stays in the old series, also when the tool is newer', () => {
+    const sha = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
+    const plain = JSON.stringify(SCENES['town-noon']);
+    // the build's own feel-scenes.ts names the day
+    expect(heldSkySinceOf(A, () => "export const HELD_SKY_SINCE = '2027-03-04';")).toBe('2027-03-04');
+    // a build from before the mark has none, and its held scene keeps the plain series
+    expect(heldSkySinceOf(A, () => 'export const SCENES = {};')).toBeNull();
+    expect(definitions(undefined, undefined, null).ms('town-noon')).toBe(sha(plain));
+    expect(definitions(undefined, undefined, '2027-03-04').ms('town-noon')).toBe(sha(`${plain}\nheld sky since 2027-03-04`));
+    // no commit id, or a commit this clone does not hold: the tool's own day
+    expect(heldSkySinceOf('unknown', () => '')).toBe(HELD_SKY_SINCE);
+    expect(heldSkySinceOf(A, () => { throw new Error('no such commit'); })).toBe(HELD_SKY_SINCE);
   });
 
   test('a changed definition starts a new series and says so, then compares within it', () => {

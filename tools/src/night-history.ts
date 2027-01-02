@@ -65,11 +65,24 @@ const code = (file: string): string => readFileSync(file, 'utf8').split('\n').ma
 
 export interface Definitions { ms: (scene: string) => string; count: (scene: string, frames: number) => string }
 
-export function definitions(baseline = readBaseline(), recorder = code(RECORDER)): Definitions {
+/**
+ * The day a held sky last changed its work in the build a night measured, read from that build's own tree: a build from before the mark has none (null), whatever the tool's
+ * checkout holds, so an older build added after the mark stays in the old series. A night with no commit id, or one this clone does not hold, takes the tool's own day.
+ */
+export function heldSkySinceOf(commit: string, show: (path: string) => string = (path) => execFileSync('git', ['show', `${commit}:${path}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })): string | null {
+  if (!SHA.test(commit)) return HELD_SKY_SINCE;
+  try {
+    return /HELD_SKY_SINCE = '([^']+)'/.exec(show('tools/src/feel-scenes.ts'))?.[1] ?? null;
+  } catch {
+    return HELD_SKY_SINCE;
+  }
+}
+
+export function definitions(baseline = readBaseline(), recorder = code(RECORDER), heldSince: string | null = HELD_SKY_SINCE): Definitions {
   // a scene that holds the sky also carries the day its page last changed beside a player's: a new day is a new series
   const scene = (name: string): string => {
     const s = SCENES[name as SceneName] as Scene | undefined;
-    return JSON.stringify(s ?? name) + (s && holdsSky(s) ? `\nheld sky since ${HELD_SKY_SINCE}` : '');
+    return JSON.stringify(s ?? name) + (s && heldSince && holdsSky(s) ? `\nheld sky since ${heldSince}` : '');
   };
   return {
     ms: (name) => hash(scene(name)),
@@ -355,12 +368,13 @@ export function main(argv: readonly string[]): number {
   } catch {
     // a tool outside a checkout
   }
-  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, rigVersion, counters: !flags.has('--no-counters') }, definitions()));
+  // before the rows: the build's own tree is read for its held-sky mark, and the range of a rise for its pull requests
   try {
     run('git', ['fetch', '--quiet', 'origin', 'develop']);
   } catch {
-    // the range is read from what this clone already holds
+    // both are read from what this clone already holds
   }
+  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, rigVersion, counters: !flags.has('--no-counters') }, definitions(undefined, undefined, heldSkySinceOf(commit))));
   const notes = compare(history, night);
   const report = reportOf(night, notes, (base, head) => pullsBetween(base, head));
   writeFileSync(join(dir, 'history-report.md'), `${report.join('\n')}\n`);
