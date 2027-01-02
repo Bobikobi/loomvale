@@ -67,6 +67,11 @@ describe('the valley\'s cuts', () => {
     expect([...picks].filter(([key, i]) => key.startsWith('props/bush_berry@') && i === named).map(([key]) => key)).toEqual([`props/bush_berry@${bush!.x},${bush!.y}`]);
   });
 
+  test('an oak drawing stands at every place it names', () => {
+    const picks = oakDrawings(data, cutSpots(b, data), X0, Y0, 64);
+    for (const [i, p] of data.pieces.entries()) if (p.kind === OAK_CUT) for (const [x, y] of p.at ?? []) expect(oakDrawingAt(picks, x, y)?.cut, `${p.id} ${x},${y}`).toBe(i);
+  });
+
   test('the stage pins its cut and ground edge to the foot and fits both sides of the roots', () => {
     const trees = JSON.parse(readFileSync(join(dir, 'valley-v1.trees.json'), 'utf8')) as { trees: { piece: string }[] };
     const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data, sheet: {} as HTMLCanvasElement }, X0, Y0);

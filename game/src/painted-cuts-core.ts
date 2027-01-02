@@ -25,7 +25,7 @@ export interface CutPiece {
   of?: string;
   /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too: its berry bushes, which nobody can pick, stand picked (DECISIONS 2026-10-10, no dead props) */
   over?: [number, number];
-  /** the map tiles whose thing wears this cut and no other; a cut with places of its own is never picked for another place */
+  /** the map tiles whose thing wears this cut and no other; a cut with places of its own is never picked for another place, but an oak's drawing still is */
   at?: [number, number][];
   /** it has a crown of leaves, so the ground under it takes a crown's shade */
   crown?: true;
@@ -112,9 +112,12 @@ export function oakDrawings(data: CutsData, spots: readonly CutSpot[], x0: numbe
   // by place, so the list's order never changes a tree's drawing
   const here = spots.filter((s) => s.kind === OAK_CUT).sort((p, q) => p.y - q.y || p.x - q.x);
   const copies = data.pieces.flatMap((p, cut) => p.kind === OAK_CUT ? [false, true].map((flip) =>
-    ({ cut, flip, sources: cutSources(p, x0, y0, art) })) : []);
+    ({ cut, flip, sources: cutSources(p, x0, y0, art), at: p.at })) : []);
   if (here.length === 0 || copies.length === 0) return new Map();
-  const choices = here.map((s) => copies.filter((c) => c.sources.every((p) => apart2(p, s) > (c.flip ? 4 : TWIN_TILES2))));
+  const choices = here.map((s) => {
+    const own = copies.filter((c) => c.at?.some(([x, y]) => x === s.x && y === s.y));
+    return (own.length > 0 ? own : copies).filter((c) => c.sources.every((p) => apart2(p, s) > (c.flip ? 4 : TWIN_TILES2)));
+  });
   const near = here.map((s, i) => here.flatMap((p, j) => i !== j && apart2(p, s) <= TWIN_TILES2 ? [j] : []));
   const picked = new Map<number, (typeof copies)[number]>();
   const distinct = Math.min(here.length, copies.length / 2);
