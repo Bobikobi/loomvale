@@ -99,6 +99,39 @@ describe('the fire buttons', () => {
     }
   });
 
+  test('a click throws while free ground only offers a log, and lays the log once it is in hand', () => {
+    vi.stubGlobal('MouseEvent', class {});
+    try {
+      const { world, session } = ground(0);
+      const point = [8.5 * T, 6.5 * T] as const;
+      const throwMousePress = vi.fn();
+      const fireAction = vi.fn(() => false);
+      Object.assign(world, {
+        session, canControl: () => true, packTap: () => undefined, keepMousePress: () => false, throwMousePress,
+        cameras: { main: { getWorldPoint: () => ({ x: point[0], y: point[1] }) } }, firePromptPlacing: true,
+      });
+      const click = () => (world as unknown as { mousePress(pointer: object): void }).mousePress({
+        event: new MouseEvent('mousedown'), leftButtonDown: () => true, x: 0, y: 0, worldX: point[0], worldY: point[1],
+      });
+      const ui = app.ui;
+      app.ui = { fireAction, toast: vi.fn() } as unknown as typeof app.ui;
+      try {
+        expect(world.target(session)?.label).toBe('Put here');
+        click();
+        expect(throwMousePress).toHaveBeenCalledExactlyOnceWith([8, 6]);
+        expect(fireAction).not.toHaveBeenCalled();
+        world.startLayingFire(log);
+        click();
+        expect(throwMousePress).toHaveBeenCalledOnce();
+        expect(fireAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ t: 'lay', item: log, tile: [8, 6] }));
+      } finally {
+        app.ui = ui;
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('a step with the keys takes the aim back from where the pointer was', () => {
     const { world, session } = ground(0);
     world.startLayingFire(log);

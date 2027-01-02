@@ -1331,23 +1331,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.input.on('wheel', (_p: unknown, _over: unknown, _dx: number, dy: number) => this.onWheel(dy));
     // the mouse charges the throw too (DECISIONS 2026-11-22): held aims at the pointer, released throws
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
-      if (this.packTap(pointer.x, pointer.y)) return;
-      // with a log in hand the click lays it; while free ground only offers it, the click still throws
-      if (this.layingFire) {
-        const s = this.session;
-        this.aimFirePointer(pointer);
-        const tile = firePointerTile(this.firePointer!);
-        if (s && Math.max(Math.abs(tile[0] - s.pos[0]), Math.abs(tile[1] - s.pos[1])) <= 1) {
-          const target = this.canControl(s) ? this.target(s) : undefined;
-          if (target?.placingLog) target.run();
-        }
-        return;
-      }
-      const tile = this.pointerTile(pointer);
-      if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
-    });
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.mousePress(pointer));
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!(pointer.event instanceof MouseEvent)) return;
       if (this.layingFire || this.firePromptPlacing) this.aimFirePointer(pointer);
@@ -9463,6 +9447,25 @@ export class WorldScene extends Phaser.Scene {
   turnLog(): void {
     const s = this.session;
     if (s && !this.room && this.canControl(s)) this.target(s)?.turnLog?.();
+  }
+
+  /** The left button goes down on the land: it picks up a pack, lays the log in hand, or charges a throw. */
+  private mousePress(pointer: Phaser.Input.Pointer): void {
+    if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
+    if (this.packTap(pointer.x, pointer.y)) return;
+    // with a log in hand the click lays it; while free ground only offers it, the click still throws
+    if (this.layingFire) {
+      const s = this.session;
+      this.aimFirePointer(pointer);
+      const tile = firePointerTile(this.firePointer!);
+      if (s && Math.max(Math.abs(tile[0] - s.pos[0]), Math.abs(tile[1] - s.pos[1])) <= 1) {
+        const target = this.canControl(s) ? this.target(s) : undefined;
+        if (target?.placingLog) target.run();
+      }
+      return;
+    }
+    const tile = this.pointerTile(pointer);
+    if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
   }
 
   private aimFirePointer(pointer: Phaser.Input.Pointer): void {

@@ -77,8 +77,24 @@ export function fireLogsAvailable(b: Bundle, state: PublicState, tile: Tile, ite
   return isFireRing(b, tile) ? state.player.bag[item] ?? 0 : spare(b, state, item);
 }
 
-export function firePlacementError(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile, lie?: LogLie): string | undefined {
-  const error = s.check(layLog(s, item, tile, lie));
+type Asker = Pick<GameSession, 'check' | 'state' | 'pos'>;
+interface Asked { state: PublicState; item: string; tx: number; ty: number; ax: number; ay: number; error?: string }
+/** The last answer of each session about a tile. A check is a whole step on a copy of the state, so the log that follows her feet must not ask for one at every place it lies. */
+const asked = new WeakMap<Asker, Asked>();
+
+/** Why no log may go on this tile, however it would lie: asked once for a state, a tile and an item. */
+function tileError(b: Bundle, s: Asker, item: string, tile: Tile): string | undefined {
+  const { state, pos: [ax, ay] } = s;
+  const [tx, ty] = tile;
+  const last = asked.get(s);
+  if (last?.state === state && last.item === item && last.tx === tx && last.ty === ty && last.ax === ax && last.ay === ay) return last.error;
+  const error = askTile(b, s, item, tile);
+  asked.set(s, { state, item, tx, ty, ax, ay, error });
+  return error;
+}
+
+function askTile(b: Bundle, s: Asker, item: string, tile: Tile): string | undefined {
+  const error = s.check(layLog(s, item, tile));
   if (error) return error;
   // An account session can still preview the ground from the public state while its acts go to the server.
   const at = s.state.player.pile?.at;
@@ -86,13 +102,18 @@ export function firePlacementError(b: Bundle, s: Pick<GameSession, 'check' | 'st
   const on = firePlacementTile(s.state, tile);
   const why = noPileAt(b, s.state, on, s.pos);
   if (why) return NO_FIRE[why];
-  const shape = logLieError(at ? s.state.player.pile : undefined, lie, isFireRing(b, on));
-  if (shape) return shape;
   if (!s.state.player.bag[item]) return 'You do not have any.';
   if (fireLogsAvailable(b, s.state, on, item) === 0) return RESERVED_LOG;
 }
 
-export function firePlacementPreview(b: Bundle, s: Pick<GameSession, 'check' | 'state' | 'pos'>, item: string, tile: Tile, lie?: LogLie): { tile: Tile; label: string; error?: string } {
+export function firePlacementError(b: Bundle, s: Asker, item: string, tile: Tile, lie?: LogLie): string | undefined {
+  const error = tileError(b, s, item, tile);
+  if (error || !lie) return error;
+  // the way a log lies is all the kernel asks beyond the tile
+  return logLieError(s.state.player.pile, lie, isFireRing(b, firePlacementTile(s.state, tile)));
+}
+
+export function firePlacementPreview(b: Bundle, s: Asker, item: string, tile: Tile, lie?: LogLie): { tile: Tile; label: string; error?: string } {
   const error = firePlacementError(b, s, item, tile, lie);
   const word = error && firePlacementWord(error);
   const label = error === RESERVED_LOG ? 'Save the logs for the campfire' : word === PILE_ELSEWHERE ? word : word ? `Put here · ${word}` : 'Put here';

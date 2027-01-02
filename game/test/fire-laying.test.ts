@@ -65,7 +65,7 @@ describe('placing a fire', () => {
     const account = { state, pos: beside, check: () => undefined };
     expect(facedPileOffer(w, account, field)).toBeUndefined();
     expect(firePlacementError(w, account, LOG, field)).toBeDefined();
-    state.player.bag[LOG] = 3;
+    account.state = { ...state, player: { ...state.player, bag: { ...state.player.bag, [LOG]: 3 } } };
     expect(facedPileOffer(w, account, field)?.action.t).toBe('lay');
     expect(firePlacementError(w, account, LOG, field)).toBeUndefined();
   });
@@ -90,6 +90,29 @@ describe('placing a fire', () => {
     expect(firePlacementWord(error!)).toBe(word);
     expect(step(w, state, layLog(session, LOG, tile), tick)).toEqual({ ok: false, error: NO_FIRE[key] });
     expect(serialize(state)).toBe(before);
+  });
+
+  test('a log that follows her feet inside one tile asks the kernel once, and a changed state asks again', () => {
+    const w = meadow();
+    const check = vi.fn((): string | undefined => undefined);
+    const session = { state: started(beside, w, noon), pos: beside, check };
+    for (let x = -8; x < 8; x++) expect(firePlacementError(w, session, LOG, field, { x, y: 0, turn: 1 })).toBeUndefined();
+    expect(check).toHaveBeenCalledOnce();
+    expect(check).toHaveBeenCalledWith(layLog(session, LOG, field));
+    session.state = { ...session.state, player: { ...session.state.player, bag: {} } };
+    check.mockReturnValue('You do not have any.');
+    expect(firePlacementError(w, session, LOG, field, { x: 0, y: 0, turn: 1 })).toBe('You do not have any.');
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  test('a log aimed beside the pile’s tile is asked closer, and one clear of the first is asked to touch it', () => {
+    const w = meadow();
+    const state = started(beside, w, noon);
+    state.player.pile = { at: field, logs: [LOG], lie: [{ x: -7, y: 0, turn: 1 }] };
+    const session = { state, pos: beside, check: () => undefined };
+    const word = (x: number, y: number) => firePlacementWord(firePlacementError(w, session, LOG, field, { x, y, turn: 1 })!);
+    expect(word(9, 0)).toBe('Closer to the log');
+    expect(word(7, -7)).toBe('Touch the log');
   });
 
   test('while the first fire is asked for, its two logs are offered in the ring and nowhere else', () => {
