@@ -27,6 +27,7 @@ const MIDDLE = [0.5, 0.5] as const;
 
 interface Shown {
   sig: string;
+  kinds: readonly string[];
   images: Phaser.GameObjects.Image[];
 }
 
@@ -160,7 +161,7 @@ export class StoneLayer {
         this.seat?.(img);
         return img;
       });
-      this.shown.set(k, { sig: kinds.join(','), images });
+      this.shown.set(k, { sig: kinds.join(','), kinds, images });
     }
     if (this.unseat) for (const { x, y } of stoneSpots(this.b)) if (!this.shown.has(`${x},${y}`)) this.unseat(stoneSeatId(x, y));
   }
@@ -204,9 +205,21 @@ export class StoneLayer {
   /** The picture of a `kind` that lies on a tile now, the one in front; `heap` when it is one picture of many stones, which stays as it is when one is taken. */
   pictureAt(key: string, kind: string): { image: Phaser.GameObjects.Image; heap: boolean } | undefined {
     const v = this.shown.get(key);
-    const i = v ? v.sig.split(',').lastIndexOf(kind) : -1;
+    const i = v ? v.kinds.lastIndexOf(kind) : -1;
     const image = v?.images[Math.min(i, v.images.length - 1)];
     return image && { image, heap: v!.images.length === 1 && i > 0 };
+  }
+
+  hitAt(key: string, offer: (image: Phaser.GameObjects.Image, kind: string) => boolean): { kind: string; image: Phaser.GameObjects.Image; heap: boolean } | undefined {
+    const v = this.shown.get(key);
+    if (!v) return;
+    let hit;
+    for (let i = 0; i < v.images.length; i++) {
+      const image = v.images[i]!;
+      const kind = v.kinds[i % v.kinds.length]!;
+      if (offer(image, kind)) hit = { image, kind, heap: v.images.length === 1 && v.kinds.length > 1 };
+    }
+    return hit;
   }
 
   /**

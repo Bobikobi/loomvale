@@ -17,15 +17,15 @@ export function hoopOfferAt(b: Bundle, state: PublicState, tick: number, pos: Ti
 // The offer can be read every frame. Packing only needs to run for a new session state.
 const branchRoom = new WeakMap<PublicState, { bundle: Bundle; fits: boolean }>();
 
-export function torchTargetAt(b: Bundle, state: PublicState, tick: number, pos: Tile, tile: Tile): { label: string; action: Action } | undefined {
+export function torchTargetAt(b: Bundle, state: PublicState, tick: number, pos: Tile, tile: Tile, id?: string): { label: string; action: Action } | undefined {
   if (isTownTile(b, pos)) return undefined;
   const held = heldTorch(b, state, tick);
-  if (held && !held.lit) {
+  if (id === undefined && held && !held.lit) {
     const fire = burningFireOn(b, state, tile, tick);
     if (fire !== undefined) return { label: 'Light the torch', action: { t: 'feed', fire, item: held.item, at: pos } };
   }
   if (held?.lit || !state.player.torches) return undefined;
-  const torch = torchesInReach(state, pos, tick).find((t) => t.at[0] === tile[0] && t.at[1] === tile[1]);
+  const torch = torchesInReach(state, pos, tick).find((t) => t.at[0] === tile[0] && t.at[1] === tile[1] && (id === undefined || t.id === id));
   return torch && { label: torch.item === BURNING_BRANCH ? 'Pick up the burning branch' : 'Pick up the torch', action: { t: 'pickup', item: torch.id, at: pos } };
 }
 

@@ -7,6 +7,7 @@ import { DEFAULT_LOG_LIES, type Bundle, type LogLie, type PublicState } from '@g
 import { kitImage, layOnGround } from '../kitart';
 import { T } from '../config';
 import { logCentre } from '../fires';
+import type { HaloThing } from '../ground-halo';
 
 /** The thing a pick-up on this tile takes first, or undefined with nothing there. */
 export function pileAt(state: PublicState, x: number, y: number): string | undefined {
@@ -15,7 +16,8 @@ export function pileAt(state: PublicState, x: number, y: number): string | undef
 }
 
 export class Piles {
-  private readonly shown = new Map<string, { ref: string; img: Phaser.GameObjects.Image }>();
+  private readonly shown = new Map<string, { item: string; img: Phaser.GameObjects.Image }>();
+  private readonly halos = new Map<string, HaloThing>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -24,6 +26,14 @@ export class Piles {
     private readonly fallback: string,
     private readonly seat?: (img: Phaser.GameObjects.Image) => void,
   ) {}
+
+  itemAt(key: string): string | undefined {
+    return this.shown.get(key)?.item;
+  }
+
+  appendHalos(things: HaloThing[]): void {
+    for (const halo of this.halos.values()) things.push(halo);
+  }
 
   /** The picture of what lies on a tile now. */
   pictureAt(key: string): Phaser.GameObjects.Image | undefined {
@@ -35,22 +45,26 @@ export class Piles {
     for (const k of Object.keys(state.player.ground ?? {})) {
       // the stones lying here are the stone layer's (scenes/stones.ts): they show by count, in their sizes
       const id = Object.keys(state.player.ground?.[k] ?? {}).filter((i) => this.b.params.liftables[i]?.class !== 'hand' && (state.player.ground?.[k]?.[i] ?? 0) > 0).sort()[0];
-      if (id) want.set(k, this.b.items[id]?.sprite ?? this.fallback);
+      if (id) want.set(k, id);
     }
     for (const [k, v] of this.shown) {
-      if (want.get(k) === v.ref) continue;
+      if (want.get(k) === v.item) continue;
       v.img.destroy();
       this.shown.delete(k);
+      this.halos.delete(k);
     }
-    for (const [k, ref] of want) {
+    for (const [k, item] of want) {
       if (this.shown.has(k)) continue;
+      const def = this.b.items[item];
+      const ref = def?.sprite ?? this.fallback;
       const [x, y] = k.split(',').map(Number) as [number, number];
       const img = kitImage(this.scene, (x + 0.5) * T, (y + 1) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
       // what is lifted as it lies keeps its size from the ground to the hand (the stones); everything else is a find on the ground
       if (!Object.values(this.b.params.liftables).some((l) => l.sprite === ref)) layOnGround(img);
       img.setData('seatGroundOnly', true);
       this.seat?.(img);
-      this.shown.set(k, { ref, img });
+      this.shown.set(k, { item, img });
+      if (def?.tool || def?.weapon || def?.wear) this.halos.set(k, { image: img, rarity: def.rarity });
     }
   }
 }

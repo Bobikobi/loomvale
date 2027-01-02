@@ -24,7 +24,7 @@ function rig() {
   });
   const shape = () => {
     const o: Record<string, unknown> = {};
-    for (const m of ['setTintMode', 'setTexture', 'setOrigin', 'setFlipX', 'setPosition', 'setScale', 'setRotation', 'setAlpha']) o[m] = () => o;
+    for (const m of ['setTintMode', 'setTexture', 'setOrigin', 'setFlip', 'setPosition', 'setScale', 'setRotation', 'setAlpha']) o[m] = () => o;
     o.setTint = (t: number) => { o.tint = t; return o; };
     return o;
   };
@@ -44,8 +44,15 @@ function rig() {
     },
   };
 }
-const thing = (x: number, ground: number, before: boolean): AirBody =>
-  ({ image: { texture: { key: 'stone' }, frame: { name: '0' }, x, y: ground - 6, originX: 0.5, originY: 0.5, scaleX: 0.25, scaleY: 0.25, rotation: 0, alpha: 1, flipX: false } as never, ground, before });
+const thing = (x: number, ground: number, before: boolean): AirBody => {
+  const y = ground - 6;
+  const image = {
+    texture: { key: 'stone' }, frame: { name: '0' }, x, y, originX: 0.5, originY: 0.5,
+    scaleX: 0.25, scaleY: 0.25, rotation: 0, alpha: 1, flipX: false, flipY: false, active: true, visible: true,
+    getBounds: () => ({ x: x - 2, y: y - 2, width: 4, height: 4 }),
+  };
+  return { image: image as unknown as AirBody['image'], ground, before };
+};
 const body = (laid: string[]): number => laid.findIndex((k) => k.startsWith('fx-pool-caster'));
 const air = (laid: string[]): number => laid.findIndex((k) => k.startsWith('air'));
 

@@ -8,6 +8,7 @@ import { fallLines } from '../src/ui/ui';
 import { describe as describeEvent } from '../src/text';
 import { dropMotion, scatterPack } from '../src/pack-scatter';
 import { PackLayer } from '../src/scenes/packs';
+import { T } from '../src/config';
 import { packAt } from '../src/targets';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -75,10 +76,13 @@ describe('the 3D door target that takes the pack', () => {
 
 describe('the finds on the ground', () => {
   function layer(): PackLayer {
-    const image = (_x: number, _y: number, key: string) => ({
-      texture: { key }, setData() { return this; }, setScale() { return this; }, setOrigin() { return this; },
-      setPosition() { return this; }, setRotation() { return this; }, setDisplaySize() { return this; },
-      setDepth() { return this; }, setVisible() { return this; }, destroy() {},
+    const image = (x: number, y: number, key: string) => ({
+      x, y, visible: true, alpha: 1, rotation: 0, originX: 0.5, originY: 0.5,
+      depth: 0, displayWidth: 0, displayHeight: 0, texture: { key }, setData() { return this; }, setScale() { return this; }, setOrigin() { return this; },
+      setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
+      setRotation(rotation: number) { this.rotation = rotation; return this; },
+      setDisplaySize(w: number, h: number) { this.displayWidth = w; this.displayHeight = h; return this; },
+      setDepth(depth: number) { this.depth = depth; return this; }, setVisible() { return this; }, destroy() {},
     });
     return new PackLayer({ add: { image } } as never, b);
   }
@@ -92,6 +96,9 @@ describe('the finds on the ground', () => {
     shown.refresh(s, 2000);
     const original = shown.items;
     expect(original).toHaveLength(5);
+    const [first] = original;
+    const distant: [number, number] = [at[0] + 2, at[1]];
+    expect(shown.tap(first!.x, first!.y, 2000, distant)).toBeUndefined();
     expect(original.map((drop) => drop.item).sort()).toEqual(['core/berry', 'core/berry', 'core/berry', 'core/berry', 'core/stone']);
     for (const [i, drop] of original.entries()) {
       const action = shown.tap(drop.x, drop.y, 2000, at)!;
@@ -104,6 +111,19 @@ describe('the finds on the ground', () => {
     }
     expect(s.player.packs).toBeUndefined();
     expect(s.player.bag).toMatchObject({ 'core/berry': 4, 'core/stone': 1 });
+  });
+
+  test('taps use a large drop’s radius at the current drawn middle', () => {
+    const s = started();
+    const at = s.player.at;
+    s.player.packs = [{ id: 4, at, items: { 'core/berry': 1 }, until: b.params.day_length_ms }];
+    const shown = layer();
+    shown.refresh(s, 0);
+    const drop = shown.items[0]!;
+    const picture = shown.lyingAt(drop.pack, drop.index)!.image!;
+    Object.assign(drop, { size: 1 });
+    picture.setDisplaySize(T / 4, T / 4).setPosition((drop.x + 0.5) * T, drop.y * T);
+    expect(shown.tap(drop.x + 1.1, drop.y, 0, at)?.index).toBe(drop.index);
   });
 
   test('different pack ids give different layouts of separated finds on open tiles within three tiles', () => {

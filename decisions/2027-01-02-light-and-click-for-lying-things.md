@@ -1,0 +1,2 @@
+## 2027-01-02 ✅ Light each pickup at its foot and let a click take it
+Lying finds, pack drops and things put down use the flight’s light stamp at their own feet, and gains use the player’s feet. Put-down tools, weapons and wearable gear take their rarity halos from the ground halo layer. A key press or a click on a picture in reach takes it through the same action, and a kept click still belongs to that picture (chat:2027-01-02:083eb36b4e).

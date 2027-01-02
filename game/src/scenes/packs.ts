@@ -1,12 +1,13 @@
 /** The finds a fall left. The pack and its reach stay at the fall tile in the kernel. */
 import type * as Phaser from 'phaser';
-import { packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
+import { near, packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
 import { app } from '../app';
 import { T } from '../config';
 import type { HaloThing } from '../ground-halo';
 import { baseScale, kitImage } from '../kitart';
 import { frameBoxShare, groundFit } from '../painted-scale';
 import { dropMotion, scatterPack, type ScatterSpot } from '../pack-scatter';
+import { PickupHit } from '../pickup-hit';
 import type { Motion } from '../stone-art';
 
 type Pickup = Extract<Action, { t: 'takepackitem' }>;
@@ -37,6 +38,7 @@ export class PackLayer {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly b: Bundle,
+    private readonly ground?: (image: Phaser.GameObjects.Image, settled: boolean) => void,
   ) {}
 
   get items(): Drop[] {
@@ -83,7 +85,10 @@ export class PackLayer {
     if (!pack || pack.burstAt !== undefined) return;
     pack.burstAt = now;
     for (const view of pack.drops.values()) {
-      if (view.image) app.painted?.seatSprite(view.image, false);
+      if (view.image) {
+        app.painted?.seatSprite(view.image, false);
+        this.ground?.(view.image, false);
+      }
       view.motion = dropMotion(pack.at, view.drop);
     }
     this.frame(now);
@@ -100,24 +105,27 @@ export class PackLayer {
           .setRotation(pose.spin * 2 / 3);
         if (!pose.done) continue;
         view.motion = undefined;
-        if (view.image) app.painted?.seatSprite(view.image);
+        if (view.image) {
+          app.painted?.seatSprite(view.image);
+          this.ground?.(view.image, true);
+        }
       }
     }
   }
 
-  /** One tap selects the closest settled picture. Reach is checked against the pack's tile by the kernel. */
+  /** One tap selects a settled picture whose pack is in reach. */
   tap(x: number, y: number, tick: number, at: Tile): Pickup | undefined {
+    const hit = new PickupHit(x * T, y * T);
+    return this.pick(tick, at, (image, drop) => hit.accepts(image, drop.size * T * 0.7));
+  }
+
+  /** Offers each settled picture in reach, for a new tap or an already pressed id. */
+  pick(tick: number, at: Tile, offer: (image: Phaser.GameObjects.Image, drop: Drop) => boolean): Pickup | undefined {
     let hit: Drop | undefined;
-    let nearest = Infinity;
     for (const pack of this.shown.values()) {
-      if (tick >= pack.until) continue;
-      for (const view of pack.drops.values()) {
-        if (view.motion || !view.image) continue;
-        const drop = view.drop;
-        const distance = (x - drop.x) ** 2 + (y - drop.y) ** 2;
-        if (distance > Math.max(0.3, drop.size * 0.7) ** 2 || distance >= nearest) continue;
-        hit = drop;
-        nearest = distance;
+      if (tick >= pack.until || !near(at, { x: pack.at[0], y: pack.at[1], w: 1, h: 1 })) continue;
+      for (const { motion, image, drop } of pack.drops.values()) {
+        if (!motion && image && offer(image, drop)) hit = drop;
       }
     }
     return hit && pickup(hit, at);
@@ -173,6 +181,7 @@ export class PackLayer {
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
     image.setData('seatGroundOnly', true);
     app.painted?.seatSprite(image);
+    this.ground?.(image, true);
     return { drop, image };
   }
 }
