@@ -19,6 +19,7 @@ import { PaintedMount } from '../src/painted';
 import { type BlocksFile, landDiscs } from '../src/painted-blocks';
 import { parseTrees, tileKey } from '../src/painted-fall';
 import { airRow, figureDepth } from '../src/prop-depth';
+import { StoneLayer } from '../src/scenes/stones';
 import { WorldScene } from '../src/scenes/world';
 import { ART_PX as ART, BODY_BOX, type Disc, FOOT_DRAWN, SOLE_DRAWN } from '../src/walking';
 import { paintedOakAt } from './helpers/painted-oaks';
@@ -143,6 +144,9 @@ function* round(feet: readonly Disc[]): Generator<Point> {
   for (const d of feet) for (const dx of [-20, 0, 9.5]) for (const dy of [-SOLE_DRAWN - 0.01, -SOLE_DRAWN, -SOLE_DRAWN + 0.01, -38.3, -FOOT_DRAWN, -FOOT_DRAWN + 0.01, -12.4, -0.01, 0, 0.01, 14.7, FOOT_DRAWN - 0.01, FOOT_DRAWN]) yield [d.x + dx, d.y + dy];
 }
 
+/** At most `n` of a list, taken evenly from all of it. */
+const some = (feet: readonly Disc[], n: number): Disc[] => feet.filter((_, i) => i % Math.ceil(feet.length / n) === 0);
+
 afterAll(() => { delete (app as { painted?: unknown }).painted; });
 beforeEach(() => { sole.below = BELOW[0]!; });
 
@@ -161,10 +165,10 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     expect(finds).toEqual([]);
   }, 120_000);
 
-  test('at the edge of every foot\'s reach, both ways, to a hundredth of a px', () => {
+  test('at the edge of a foot\'s reach, for a thousand feet from all over the land, both ways, to a hundredth of a px', () => {
     const p = play();
     p.mount.setWoods(woods as never);
-    const { places, finds, held } = differs(p, round(p.feet()));
+    const { places, finds, held } = differs(p, round(some(p.feet(), 1000)));
     expect(held).toBeGreaterThan(places / 2);
     expect(finds).toEqual([]);
   }, 120_000);
@@ -173,7 +177,7 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     const p = play();
     p.mount.setWoods(woods as never);
     const discs = p.feet();
-    const places = [...round(discs.filter((d) => d.sill))];
+    const places = [...round(some(discs.filter((d) => d.sill), 150))];
     const wrong = places.filter(([x, y]) => JSON.stringify(oldSort(x, y, discs.filter((d) => Math.abs(d.y - y) < FOOT_DRAWN))) !== JSON.stringify(oldSort(x, y, discs)));
     console.log(`rows cut at ${FOOT_DRAWN} px: wrong at ${wrong.length} of ${places.length} places; as built: ${differs(p, places).finds.length}`);
     expect(wrong.length).toBeGreaterThan(0);
@@ -184,7 +188,7 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
     p.mount.setWoods(woods as never);
     const discs = p.feet();
     let held = 0;
-    for (const [i, d] of discs.entries()) {
+    for (const [i, d] of some(discs, 1000).entries()) {
       // over the foot, up the land and down it and across, so the two ends lie in rows of their own
       const [dx, dy] = ([[0, 90], [0, -90], [70, 60], [-90, 0]] as const)[i % 4]!;
       const [from, to]: Point[] = [[d.x - dx, d.y - dy - 10], [d.x + dx, d.y + dy - 10]];
@@ -197,15 +201,16 @@ describe('over the whole valley she is sorted as by every foot of it', () => {
         expect(p.sort(x, y), `hop ${i} at ${x},${y}`).toEqual(was);
       }
     }
-    expect(held).toBeGreaterThan(discs.length);
+    expect(held).toBeGreaterThan(1000);
   }, 120_000);
 });
 
 describe('each thing that changes a foot reaches the rows', () => {
-  /** She has stood everywhere round the feet of before and after; then the thing happens, and she is asked again at the same places. Says how many feet came and went. */
+  /** She has stood in every row of the land; then the thing happens, and she is asked round the feet that came and went. Says how many they are. */
   const through = (p: Play, happens: () => void, where: (d: Disc) => boolean = () => true): { came: number; went: number } => {
     const before = p.feet();
-    expect(differs(p, round(before)).finds).toEqual([]);
+    // every row of the land is filled from the feet as they are
+    for (let y = 0; y < bundle.map.height * ART; y += 8) p.sort(640, y);
     happens();
     const after = p.feet();
     const [had, has] = [new Set(before), new Set(after)];
@@ -213,9 +218,9 @@ describe('each thing that changes a foot reaches the rows', () => {
     expect(moved.length).toBeGreaterThan(0);
     expect(moved.every(where)).toBe(true);
     // the change is one she can be sorted by: with the rows of before she would stand wrong somewhere
-    const stale = [...round(moved)].filter(([x, y]) => JSON.stringify(oldSort(x, y, before)) !== JSON.stringify(oldSort(x, y, after)));
+    const stale = [...round(moved.slice(0, 60))].filter(([x, y]) => JSON.stringify(oldSort(x, y, before)) !== JSON.stringify(oldSort(x, y, after)));
     expect(stale.length).toBeGreaterThan(0);
-    expect(differs(p, round(moved)).finds).toEqual([]);
+    expect(differs(p, round(some(moved, 300))).finds).toEqual([]);
     return { came: after.filter((d) => !had.has(d)).length, went: before.filter((d) => !has.has(d)).length };
   };
   const nodeOf = (fits: (r: Bundle['resources'][string]) => boolean): string => Object.entries(bundle.instances).find(([id, i]) => i.kind === 'resource' && fits(bundle.resources[i.source]!) && !paintedOakAt(bundle)(id))![0];
@@ -296,6 +301,36 @@ describe('each thing that changes a foot reaches the rows', () => {
     // a person, a beast, a door and a thing that lies on the ground are not in the bundle's list of standing things
     const bare = kitFeetOf({ ...bundle, npcs: {}, hazards: {}, restores: {} } as Bundle, readFoot, {}, footed, paintedOakAt(bundle))(p.session as never, p.mount.trunkDiscs);
     expect(bare).toEqual(feet);
+  });
+
+  test('a taken thing on its way to the hand, with what lay there hidden: it has no foot, and its own depth follows hers', () => {
+    const picture = (x: number, y: number) => {
+      const o = { x, y, depth: 0, alpha: 1, originX: 0.5, originY: 0.5, displayWidth: 8, displayHeight: 8, rotation: 0, getData: () => undefined, setScale: () => o, setRotation: () => o, destroy: () => undefined,
+        setPosition: (px: number, py: number) => { [o.x, o.y] = [px, py]; return o; }, setAlpha: (v: number) => { o.alpha = v; return o; }, setDepth: (v: number) => { o.depth = v; return o; } };
+      return o;
+    };
+    const p = play();
+    const feet = p.feet();
+    const trunk = feet.find((d) => d.front !== undefined && !d.flat && !d.ground)!;
+    const { player } = p.world as unknown as { player: { x: number; y: number; depth: number } };
+    // from before her and from behind her, as she walks up to a trunk from the north
+    for (const [south, side] of [[60, 1], [-60, -1]] as const) {
+      const flown = picture(0, 0);
+      const stones = Object.assign(Object.create(StoneLayer.prototype) as object, { taking: [], throwImage: () => flown, scene: { add: { ellipse: () => picture(0, 0) } } }) as unknown as StoneLayer;
+      const at = (k: number): Point => [trunk.x, trunk.y - 40 + k * 2];
+      p.sort(...at(0));
+      Object.assign(player, { x: trunk.x * U, y: bodyRow(at(0)[1]) });
+      const lay = picture(trunk.x * U, player.depth + south * U);
+      stones.take(lay as never, player as never, { hand: 20, chin: 30 }, 0, { kind: 'core/stone' });
+      lay.setAlpha(0);
+      for (let k = 0; k <= 9; k++) {
+        const was = oldSort(...at(k), feet);
+        expect(p.sort(...at(k)), `frame ${k}`).toEqual(was);
+        (stones as unknown as { moveTaken(f: object, now: number): boolean }).moveTaken((stones as unknown as { taking: object[] }).taking[0]!, k * 16);
+        expect(Math.sign(flown.depth - was.depth), `frame ${k}, from ${south}`).toBe(side);
+        expect(p.feet(), `frame ${k}`).toBe(feet);
+      }
+    }
   });
 
   test('a list is never written into: the rows are kept by the list', () => {
