@@ -10,7 +10,7 @@ import { inflateSync } from 'node:zlib';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, levelAt, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, chainOf, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
@@ -296,9 +296,10 @@ describe('a jump from standing comes down on free ground', () => {
       const have = piecesAt(...a);
       return [...piecesAt(...b)].some((p) => have.has(p));
     };
-    /** over water there is no walk between the banks: the jump back from the landing is the way home */
+    /** over water, and between two levels, there is no walk: the jump back from the landing is the way home */
     const hopsBack = (at: readonly [number, number], to: readonly [number, number], [facing, dx, dy]: (typeof FACING)[number]): boolean => {
-      if (Math.abs(tileOf(...to)[0] - tileOf(...at)[0]) + Math.abs(tileOf(...to)[1] - tileOf(...at)[1]) < 2) return false;
+      const [a, b] = [tileOf(...at), tileOf(...to)];
+      if (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) < 2 && levelAt(base.map, ...a) === levelAt(base.map, ...b)) return false;
       const home = lands(walk, to[0], to[1], FACING.find(([f, x, y]) => f !== facing && x === -dx + 0 && y === -dy + 0)!);
       return home !== undefined && joined(at, home);
     };
@@ -317,7 +318,7 @@ describe('a jump from standing comes down on free ground', () => {
         const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
         const press = `${x},${y} ${way[0]}`;
         if (to && inBlock(to[0], to[1])) into.push(press);
-        // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall or a post; over water, the jump back takes her home
+        // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall or a post; over water or between levels, the jump back takes her home
         const same = to && before && to[0] === before[0] && to[1] === before[1];
         if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to))) && !hopsBack([x, y], to, way)) cutOff.push(`${press} -> ${to.join()}`);
         const ahead = [x + way[1] * ART_PX, y + way[2] * ART_PX] as const;
@@ -368,6 +369,61 @@ describe('a jump from standing comes down on free ground', () => {
       expect(unseen(after).length, 'the count of the unseen does not see it').toBe(unseen(before).length);
       expect(undrawn(file, after).join()).toMatch(/^laid-on-nothing: /);
     }, 120_000);
+  });
+
+  // refused until a change of level alone refused no jump (G68); rows of the painted map, which has five more on top since 27.12
+  test.each([
+    [2344, 1016, 'up', 36, 14],
+    [2392, 1016, 'right', 38, 15],
+    [2408, 1016, 'right', 38, 15],
+  ] as const)('from %i,%i facing %s she goes up a level to %i,%i, whose middle is drawn on', (x, y, facing, tx, ty) => {
+    const way = FACING.find(([f]) => f === facing)!;
+    expect(shut(tx, ty), 'its middle is on a line').toBe(true);
+    expect(levelAt(base.map, tx, ty) - levelAt(base.map, ...tileOf(x, y)), 'one level up').toBe(1);
+    const to = lands(walkRule(), x, y, way);
+    expect(to, 'she is not refused').toBeDefined();
+    expect(tileOf(...to!)).toEqual([tx, ty]);
+    expect(inBlock(...to!), 'on no line').toBe(false);
+    expect(segmentFree([x, y], to!, (a, b) => stands(a, b), near(x, y)), 'nothing but the level lies between').toBe(true);
+  });
+
+  test.each([
+    [1160, 1864, 'up', 18, 28, 1],
+    [264, 648, 'up', 4, 9, 1],
+    [2344, 952, 'down', 36, 15, -1],
+  ] as const)('from %i,%i facing %s she lands straight ahead on %i,%i, whose middle is clear but a foot reaches her there', (x, y, facing, tx, ty, up) => {
+    const way = FACING.find(([f]) => f === facing)!;
+    expect(shut(tx, ty), 'its middle is on no line').toBe(false);
+    expect(boxFree(mid(tx), mid(ty), walkRule(), near(x, y)), 'a foot reaches her on its middle').toBe(false);
+    expect(levelAt(base.map, tx, ty) - levelAt(base.map, ...tileOf(x, y)), 'levels up').toBe(up);
+    const to = lands(walkRule(), x, y, way)!;
+    expect(tileOf(...to)).toEqual([tx, ty]);
+    expect(to[0], 'on her own line').toBe(x);
+    expect(boxFree(...to, walkRule(), near(x, y)), 'on free ground').toBe(true);
+  });
+
+  test('two levels up are refused, and so is a tile one level up behind something drawn or behind a wall', () => {
+    const kept = [base, walkable] as const;
+    const [x, y] = [2344, 1016];
+    const up = FACING.find(([f]) => f === 'up')!;
+    try {
+      const raised = levelAt(base.map, 36, 14) + 1;
+      base = { ...base, map: { ...base.map, levels: base.map.levels!.map((row, j) => (j === 14 ? `${row.slice(0, 36)}${raised}${row.slice(37)}` : row)) } };
+      walkable = makeWalkable(base);
+      expect(lands(walkRule(), x, y, up), 'two levels up').toBeUndefined();
+    } finally {
+      [base, walkable] = kept;
+    }
+    const walk = walkRule();
+    const jump = (more: Partial<Parameters<typeof hopLanding>[0]>) => hopLanding({ air: stands, walk, shut: inBlock, discs: near(x, y), ...more }, [x, y], [0, -1], [36, 14]);
+    const row = (dy: number, high?: true): Disc[] => [-12, -4, 4, 12].map((d) => ({ x: x + d, y: y - dy, r: 4, ...(high ? { high } : {}) }));
+    expect(jump({}), 'the case itself').toBeDefined();
+    expect(jump({ discs: [...near(x, y), { x, y: y - 24, r: 4 }] }), 'a post on the way').toBeUndefined();
+    expect(jump({ discs: [...near(x, y), ...row(30)] }), 'a fence on the way').toBeUndefined();
+    // a wall no jump goes over (`high`): the search over the level never crosses one, wherever on the way it stands
+    for (const dy of [20, 30, 40]) expect(jump({ discs: [...near(x, y), ...row(dy, true)] }), `a wall ${dy} px ahead`).toBeUndefined();
+    expect(jump({ walk: (a, b, from) => !(a === 36 && b === 14) && walk(a, b, from) }), 'a tile her feet may not be on').toBeUndefined();
+    expect(jump({ shut: () => true }), 'the whole tile inside a line').toBeUndefined();
   });
 
   describe('on bare ground with one thing on it', () => {
