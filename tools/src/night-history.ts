@@ -9,6 +9,7 @@
  * tree (NIGHT_HISTORY, else `speed-history/history.jsonl` of the private record when it is checked out, else beside the night folders), and writes `history-report.md`.
  * A rise is more than 1 ms at p90 (the median of a night's counted runs, two at least), or a counter over the gate's own tolerance. A night without a verdict (load over 3, battery) is a
  * gap, never a zero and never a base. A changed scene definition (and for the counters a changed baseline row or recorder) starts a new series, and the report says so. It changes no bar.
+ * So does a change to what a held sky's page does beside a player's (feel-scenes.ts `HELD_SKY_SINCE`), for every scene that holds the sky.
  *
  * A build holds no commit id of its own: `pnpm remote` writes it as `sha` in result.json, one folder above the build. Any other build needs `--commit`, and nothing is read from the
  * checkout: that is the tool's commit, not the build's. A night with no id is kept as `unknown` and compared with nothing.
@@ -22,7 +23,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_KEYS, readBaseline, rose, TOLERANCE, type Row as CounterRow } from './counter-gate';
-import { SCENES, type SceneName } from './feel-scenes';
+import { HELD_SKY_SINCE, holdsSky, SCENES, type Scene, type SceneName } from './feel-scenes';
 import { numbers, timesVoid, type NightRow } from './night-rows';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -65,7 +66,11 @@ const code = (file: string): string => readFileSync(file, 'utf8').split('\n').ma
 export interface Definitions { ms: (scene: string) => string; count: (scene: string, frames: number) => string }
 
 export function definitions(baseline = readBaseline(), recorder = code(RECORDER)): Definitions {
-  const scene = (name: string): string => JSON.stringify(SCENES[name as SceneName] ?? name);
+  // a scene that holds the sky also carries the day its page last changed beside a player's: a new day is a new series
+  const scene = (name: string): string => {
+    const s = SCENES[name as SceneName] as Scene | undefined;
+    return JSON.stringify(s ?? name) + (s && holdsSky(s) ? `\nheld sky since ${HELD_SKY_SINCE}` : '');
+  };
   return {
     ms: (name) => hash(scene(name)),
     count: (name, frames) => hash([scene(name), JSON.stringify(baseline?.scenes[name] ?? null), recorder, String(frames)].join('\n')),

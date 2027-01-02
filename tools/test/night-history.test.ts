@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { gateFile } from '../src/counter-gate';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addToHistory, commitOf, compare, exitCodeOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
+import { HELD_SKY_SINCE, holdsSky, SCENE_NAMES, SCENES } from '../src/feel-scenes';
+import { addToHistory, commitOf, compare, definitions, exitCodeOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
 import type { NightRow } from '../src/night-rows';
 
 const A = 'a'.repeat(40);
@@ -42,6 +44,19 @@ describe('two nights', () => {
     expect(kinds([...timed('n1', 5, { pr: '#9' }), ...timed('n2', 14)], 'n2')).toEqual(['GPU p90: first']);
     expect(kinds([...timed('n1', 5, { commit: 'unknown' }), ...timed('n2', 14)], 'n2')).toEqual(['GPU p90: first']);
   });
+  test('a scene that holds the sky starts a new series the day a held sky changes its work', () => {
+    const sha = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
+    const plain = JSON.stringify(SCENES['town-noon']);
+    expect(holdsSky(SCENES['town-noon'])).toBe(true);
+    expect(definitions().ms('town-noon')).toBe(sha(`${plain}\nheld sky since ${HELD_SKY_SINCE}`));
+    expect(definitions().ms('town-noon')).not.toBe(sha(plain));
+    // every standing scene holds its sky today, and a page that names neither sky nor clouds is a player's: its series does not move
+    for (const n of SCENE_NAMES) expect(holdsSky(SCENES[n]), n).toBe(true);
+    expect(holdsSky({ query: '&torch=1' })).toBe(false);
+    expect(holdsSky({ query: '' })).toBe(false);
+    for (const q of ['&sky=rain', '&cloud=0', '&torch=1&gloom=2']) expect(holdsSky({ query: q }), q).toBe(true);
+  });
+
   test('a changed definition starts a new series and says so, then compares within it', () => {
     const history = [...draws('n1', 100), ...draws('n2', 500, { series: 'c2' }), ...draws('n3', 505, { series: 'c2' })];
     expect(kinds(history, 'n2')).toEqual(['draw calls a frame, p50: new series']);
