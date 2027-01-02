@@ -127,7 +127,7 @@ export type Action =
   /**
    * Pick the race and begin: the seed draws the wake pocket. `starter` is the format 1 word, still
    * read so a logged game replays: it names the race and the pocket the old starter became.
-   * `places` begins the game with its quick places filling by themselves (kernel 0.79); a log without it replays as it played.
+   * `places` begins the game with its quick places filling by themselves (kernel 0.80); a log without it replays as it played.
    */
   | { t: 'start'; race?: string; starter?: string; name: string; look?: number; places?: true }
   | { t: 'carve'; name: string }

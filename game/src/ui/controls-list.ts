@@ -25,7 +25,13 @@ const CALM_ROWS: Readonly<Record<string, readonly [string, string]>> = {
   Run: ['Brisk walk', `${WALK_TOGGLE_KEY} to toggle, and Shift then runs - Settings, Walk on a phone`],
 };
 
-/** The page's rows, `calm` where she walks the calm way. */
-export function controlsFor(calm: boolean): readonly (readonly [string, string])[] {
-  return calm ? CONTROLS.map((row) => CALM_ROWS[row[0]] ?? row) : CONTROLS;
+/** Where the bar is a row of places alone (bar-rules.ts `barForm`) it is hidden under the open bag: the thing's card carries the numbers. */
+const ROW_ROWS: Readonly<Record<string, readonly [string, string]>> = {
+  'Fill a place': ['Fill a place', 'Pick a thing in the bag and tap a number beside Place - tap the lit number to take it out'],
+};
+
+/** The page's rows, `calm` where she walks the calm way, `row` where the bar is a row of places alone. */
+export function controlsFor(calm: boolean, row = false): readonly (readonly [string, string])[] {
+  const changed = { ...(calm && CALM_ROWS), ...(row && ROW_ROWS) };
+  return calm || row ? CONTROLS.map((line) => changed[line[0]] ?? line) : CONTROLS;
 }

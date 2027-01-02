@@ -70,7 +70,11 @@ export function placeAct(b: Bundle, s: Pick<GameSession, 'state' | 'pos' | 'faci
   const item = b.items[id];
   const st = s.state;
   if (!item || (st.player.bag[id] ?? 0) < 1) return undefined;
-  if (item.wear) return wornAt(b, st, id) ? undefined : { act: { t: 'wear', item: id } };
+  if (item.wear) {
+    const on = { t: 'wear', item: id } as const;
+    // the kernel picks the place; a second ring can still go on while one is worn
+    return wornAt(b, st, id) && s.check(on) !== undefined ? undefined : { act: on };
+  }
   if (logsWanted(b, undefined, id) > 0) {
     if (st.player.pile && !pileLogToTake(st, s.pos)) return { refuse: PILE_ELSEWHERE };
     const wanted = logsWanted(b, st.player.pile, id) > 0 && fireLogsAvailable(b, st, firePlacementTile(st, facedTile(s)), id) > 0;

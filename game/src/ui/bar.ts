@@ -21,6 +21,8 @@ import './bar.css';
 const BAR_PLACE = 'application/x-loomvale-bar-place';
 
 const NAME_MS = 2000;
+/** how long a place waits for the second press of a thing that is spent or put away: after it the next press is a first one again */
+const AGAIN_MS = 3000;
 /** the breath's number moves this often at most while it comes back */
 const BREATH_NUMBER_MS = 1000;
 /** a place's picture, 1:1 (bar.css makes it smaller in whole steps where the bar is lower) */
@@ -84,6 +86,9 @@ export class Bar {
   private readonly places: Place[];
   private chosen: { place: number; id: string | null } | undefined;
   private nameTimer = 0;
+  /** the chosen place waits for its second press */
+  private armed = false;
+  private armTimer = 0;
   private readonly left = h('div', { class: 'bar-left' });
   private readonly bars = h('div', { class: 'bar-bars' });
   private readonly purse = h('div', { class: 'bar-purse' });
@@ -95,6 +100,7 @@ export class Bar {
   private readonly breathFill = h('i');
   private readonly breathNum = h('span', { class: 'meter-num' });
   private breathSeen = { number: '', at: 0, left: 0, cap: 0, moving: false, body: '' };
+  private breathRun: Animation | undefined;
   private readonly self: HTMLButtonElement;
   private readonly skills: HTMLButtonElement;
   private readonly dot = h('i', { class: 'bar-dot', hidden: true });
@@ -127,6 +133,8 @@ export class Bar {
       this.wins,
       this.name,
     );
+    // the game's clock stands while the page is hidden, and so does the breath (the event climbs from the document to the window)
+    window.addEventListener('visibilitychange', () => { if (app.session?.started) this.renderBreath(app.session); });
   }
 
   private windowButton(of: 'self' | 'skills', label: string, show: () => void): HTMLButtonElement {
@@ -202,6 +210,7 @@ export class Bar {
     if (this.laidOut === this.form) return;
     this.laidOut = this.form;
     this.bagSeen = '';
+    this.freshBreath();
     this.el.className = whole ? 'bar' : 'bar row';
     p.gold.className = whole ? 'bar-gold hud-quest' : 'chip gold hud-quest';
     p.bound.className = whole ? 'bar-gold' : 'chip gold';
@@ -225,10 +234,17 @@ export class Bar {
   begin(): void {
     this.el.hidden = false;
     this.choose(undefined);
-    this.breathSeen = { number: '', at: 0, left: 0, cap: 0, moving: false, body: '' };
+    this.freshBreath();
   }
 
-  render(s: GameSession, load: LoadView, bag: HTMLElement): void {
+  /** A window opened over the world: a place that waited for its second press waits no more, and the breath stands with the clock. */
+  windowOpened(): void {
+    if (this.armed) this.choose(undefined);
+    if (app.session?.started) this.renderBreath(app.session);
+  }
+
+  /** `known`: the journal is there, and Self and Skills come with it. */
+  render(s: GameSession, load: LoadView, bag: HTMLElement, known: boolean): void {
     const b = app.bundle;
     const st = shownOf(s);
     this.renderPlaces(b, st);
@@ -242,6 +258,7 @@ export class Bar {
       this.xp.title = words;
       this.xp.setAttribute('aria-label', words);
     }
+    for (const el of [this.self, this.skills]) if (el.hidden === known) el.hidden = !known;
     const point = skillPoints(b, st) > 0;
     if (this.dot.hidden === point) {
       this.dot.hidden = !point;
@@ -257,9 +274,15 @@ export class Bar {
     this.renderBreath(s);
   }
 
+  private freshBreath(): void {
+    this.breathRun?.cancel();
+    this.breathRun = undefined;
+    this.breathSeen = { number: '', at: 0, left: 0, cap: 0, moving: false, body: '' };
+  }
+
   /**
-   * The breath moves by one CSS transition from where it stands to whole, set when it is spent: nothing is written while it runs but
-   * the number, once a second at most. While the game's clock stands it stands too, and goes on from there.
+   * The breath moves by one animation from where it stands to whole, started when it is spent: nothing is written while it runs but the
+   * number, once a second at most. It stands while the game's clock does (a window, a hidden page), and goes on from the kernel's number.
    */
   renderBreath(s: GameSession): void {
     if (this.form !== 'bar' || !this.laidOut) return;
@@ -269,20 +292,21 @@ export class Bar {
     const seen = this.breathSeen;
     const body = fighter ? 'fight' : String(shownOf(s).player.breath?.at);
     const whole = v.left >= v.cap;
-    const moving = !whole && !s.paused;
-    // spent again, whole, a new cap, in or out of a fight, or the clock stopped or went on
-    const turned = body !== seen.body || v.cap !== seen.cap || v.left < seen.left || moving !== seen.moving;
-    if (turned) {
-      const style = this.breathFill.style;
-      style.transition = 'none';
-      style.transform = `scaleX(${(v.left / v.cap).toFixed(3)})`;
-      if (moving) {
-        // the browser takes the start before the way to the end is set
-        void this.breathFill.offsetWidth;
-        style.transition = `transform ${v.fill}ms linear ${v.wait}ms`;
-        style.transform = 'scaleX(1)';
-      }
+    const moving = !whole && !s.paused && !document.hidden;
+    // spent again, a new cap, in or out of a fight, or the clock goes on
+    const anew = body !== seen.body || v.cap !== seen.cap || v.left < seen.left || (moving && !seen.moving);
+    if (whole || anew) {
+      this.breathRun?.cancel();
+      this.breathRun = undefined;
     }
+    if (!whole && anew) {
+      this.breathRun = this.breathFill.animate(
+        [{ transform: `scaleX(${(v.left / v.cap).toFixed(3)})` }, { transform: 'scaleX(1)' }],
+        { duration: v.fill, delay: v.wait, fill: 'both' },
+      );
+    }
+    if (!moving && (anew || seen.moving)) this.breathRun?.pause();
+    const turned = anew || moving !== seen.moving;
     Object.assign(seen, { body, left: v.left, cap: v.cap, moving });
     const text = `${v.left} / ${v.cap}`;
     const now = performance.now();
@@ -330,6 +354,8 @@ export class Bar {
       }
     }
     window.clearTimeout(this.nameTimer);
+    window.clearTimeout(this.armTimer);
+    this.armed = false;
     const name = chosen?.id ? itemName(app.bundle, chosen.id) : '';
     if (this.name.textContent !== name) this.name.textContent = name;
     if (name) this.nameTimer = window.setTimeout(() => { this.name.textContent = ''; }, NAME_MS);
@@ -340,13 +366,18 @@ export class Bar {
     const s = app.session;
     if (!s?.started || this.ui.boxed) return;
     const id = this.places[place]!.id;
-    const again = this.chosen?.place === place && this.chosen.id === id;
-    if (!again) app.world?.cancelLayingFire?.();
+    const same = this.chosen?.place === place && this.chosen.id === id;
+    const again = same && this.armed;
+    if (!same) app.world?.cancelLayingFire?.();
     this.choose({ place, id });
     if (id === null) return;
     const canLay = app.world?.startLayingFire !== undefined && !app.world.room && !s.state.player.aboard;
     const does = placeAct(app.bundle, s, id, canLay);
     if (!does) return;
+    if ('act' in does && does.again) {
+      this.armed = true;
+      this.armTimer = window.setTimeout(() => this.choose(undefined), AGAIN_MS);
+    }
     if ('refuse' in does) this.ui.toast(does.refuse, 'bad');
     else if ('lay' in does) {
       app.world?.dropWork();
@@ -370,6 +401,27 @@ export class Bar {
 
   private empty(place: number): void {
     if (this.places[place]!.id !== null) void this.act({ t: 'quick', place, item: null });
+  }
+
+  /**
+   * The line of the bag's item card in the row form, where nothing can be dragged: a number puts the thing in that place, and the
+   * lit number, its own, takes it out. Undefined on the whole bar and for a thing no place can hold.
+   */
+  placeLine(s: GameSession, item: string): HTMLElement | undefined {
+    if (this.form !== 'row' || s.check({ t: 'quick', place: 0, item }) !== undefined) return undefined;
+    const numbers = this.places.map((_, place) => h('button', {
+      class: 'bar-to',
+      type: 'button',
+      onclick: () => void this.act({ t: 'quick', place, item: shownOf(s).player.quick?.at[place] === item ? null : item }).then(paint),
+    }, String(place + 1)));
+    const paint = (): void => numbers.forEach((el, place) => {
+      const id = shownOf(s).player.quick?.at[place] ?? null;
+      el.classList.toggle('taken', id !== null);
+      el.setAttribute('aria-pressed', String(id === item));
+      el.setAttribute('aria-label', `Place ${place + 1}${id === null ? ', empty' : `: ${itemName(app.bundle, id)}`}`);
+    });
+    paint();
+    return h('div', { class: 'bar-line', role: 'group', 'aria-label': 'Place on the bar' }, h('span', null, 'Place'), numbers);
   }
 
   /** A place's key over an open bag: the thing under the pointer, or the one in focus, goes there. */

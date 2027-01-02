@@ -46,4 +46,14 @@ describe('the Controls page', () => {
     expect(says(of('Brisk walk'), WALK_TOGGLE_KEY)).toBe(true);
     expect(controlsFor(false)).toBe(CONTROLS);
   });
+
+  test('where the bar is a row of places, a place is filled from the thing\'s card and nothing is dragged', () => {
+    const fill = (rows: typeof CONTROLS) => rows.find(([k]) => k === 'Fill a place')![1];
+    expect(fill(CONTROLS)).toMatch(/drag/i);
+    for (const calm of [false, true]) {
+      expect(fill(controlsFor(calm, true))).toMatch(/tap a number/);
+      expect(fill(controlsFor(calm, true))).not.toMatch(/drag/i);
+    }
+    expect(controlsFor(true, true).some(([k]) => k === 'Go faster')).toBe(true);
+  });
 });

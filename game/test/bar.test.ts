@@ -60,6 +60,19 @@ describe('what a press of a place does', () => {
     expect(placeAct(b, s, torch, true)).toBeUndefined();
   });
 
+  it('puts on the second of two jewels while the first is worn, as the bag offers it', () => {
+    const jewel = Object.keys(b.items).find((id) => b.items[id]!.wear?.slot === 'jewelry')!;
+    const layer = (s: Session) => (b.items[jewel]!.wear!.look ? s.state.player.looks : s.state.player.worn);
+    const two = held(jewel, 2);
+    layer(two).jewelry1 = jewel;
+    expect(placeAct(b, two, jewel, true)).toEqual({ act: { t: 'wear', item: jewel } });
+    layer(two).jewelry2 = jewel;
+    expect(placeAct(b, two, jewel, true), 'both are on').toBeUndefined();
+    const one = held(jewel);
+    layer(one).jewelry1 = jewel;
+    expect(placeAct(b, one, jewel, true), 'the only one is on').toBeUndefined();
+  });
+
   it('asks a second press before a thing is spent or put away', () => {
     expect(act('core/berry')).toMatchObject({ act: { t: 'eat', item: 'core/berry' }, again: true });
     expect(act('core/stone')).toMatchObject({ act: { t: 'drop', item: 'core/stone', qty: 1 }, again: true });
@@ -150,6 +163,20 @@ describe('the HUD\'s parts', () => {
   });
 });
 
+describe('Self and Skills', () => {
+  it('come with the Journal button: with the first thing known or the first skill point', async () => {
+    const { ui, session, bar } = await game(1920);
+    const hidden = () => bar.querySelectorAll('.bar-win').filter((w) => w.hidden).map((w) => w.querySelector('.bar-label')?.textContent);
+    session.state.player.journal = [];
+    session.state.player.quests = {};
+    ui.renderHud();
+    expect(hidden()).toEqual(['Self', 'Skills', 'Journal']);
+    session.state.player.journal = ['core/berry'];
+    ui.renderHud();
+    expect(hidden()).toEqual([]);
+  });
+});
+
 describe('the places', () => {
   it('a key lights its place and names the thing for two seconds; food waits for the second press', async () => {
     const { session, one, places } = await game(1920, ['core/axe', 'core/berry']);
@@ -164,6 +191,77 @@ describe('the places', () => {
     expect(act).not.toHaveBeenCalled();
     page.key('Digit2');
     expect(act.mock.calls.map(([a]) => a.t)).toEqual(['eat']);
+  });
+
+  it('the second press of food counts for three seconds from the last one, then the place goes out and a press is a first one', async () => {
+    const { session, places } = await game(1920, ['core/berry', 'core/axe'], 9);
+    const act = vi.spyOn(session, 'act');
+    const eaten = () => act.mock.calls.filter(([a]) => a.t === 'eat').length;
+    const lit = () => places().findIndex((p) => p.classList.contains('on'));
+    page.key('Digit1');
+    await vi.advanceTimersByTimeAsync(2900);
+    page.key('Digit1');
+    expect(eaten()).toBe(1);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(lit(), 'the three seconds began again').toBe(0);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(lit()).toBe(-1);
+    page.key('Digit1');
+    expect([eaten(), lit()]).toEqual([1, 0]);
+    page.key('Digit2');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(lit(), 'a thing that is not spent keeps its light').toBe(1);
+  });
+
+  it('a window that opens takes the second press back, and food that ran out and came again waits for a new one', async () => {
+    const { ui, session, places } = await game(1920, ['core/berry'], 9);
+    const act = vi.spyOn(session, 'act');
+    page.key('Digit1');
+    page.key('KeyJ');
+    expect(places()[0]!.classList.contains('on')).toBe(false);
+    ui.closeAll();
+    page.key('Digit1');
+    expect(act).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3000);
+    session.state.player.bag['core/berry'] = 0;
+    page.key('Digit1');
+    session.state.player.bag['core/berry'] = 2;
+    page.key('Digit1');
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it('on a phone the bag\'s item card carries the eight numbers: a tap puts the thing there, a tap on its own takes it out', async () => {
+    const { session, one } = await game(844);
+    session.state.player.bag['core/berry'] = 2;
+    page.key('KeyI');
+    const thing = page.root.querySelectorAll('.bw-item').find((e) => e.dataset.item === 'core/berry')!;
+    thing.click();
+    const numbers = one('.item-plaque').querySelectorAll('.bar-to');
+    expect(numbers.map((n) => n.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    const own = () => numbers.findIndex((n) => n.getAttribute('aria-pressed') === 'true');
+    expect(own()).toBe(-1);
+    numbers[3]!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([session.state.player.quick!.at[3], own()]).toEqual(['core/berry', 3]);
+    expect(numbers[3]!.getAttribute('aria-label')).toBe('Place 4: Redberry');
+    numbers[5]!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([session.state.player.quick!.at[3], own()]).toEqual([null, 5]);
+    numbers[5]!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([session.state.player.quick!.at[5], own()]).toEqual([null, -1]);
+  });
+
+  it('the card carries no numbers on the whole bar, nor for a thing she does not have', async () => {
+    const { ui, session, one } = await game(1920);
+    session.state.player.bag['core/berry'] = 2;
+    page.key('KeyI');
+    page.root.querySelectorAll('.bw-item').find((e) => e.dataset.item === 'core/berry')!.click();
+    expect(one('.item-plaque').querySelectorAll('.bar-to')).toEqual([]);
+    page.win.innerWidth = 844;
+    page.win.dispatchEvent(new Event('resize'));
+    expect(ui.bar.placeLine(session, 'core/berry')).toBeDefined();
+    expect(ui.bar.placeLine(session, 'core/axe')).toBeUndefined();
   });
 
   it('a held key is one press', async () => {
@@ -270,35 +368,67 @@ describe('how often it writes', () => {
     expect(clock).toBeGreaterThan(0);
   });
 
-  it('one jump\'s breath: one transition over the time left, the number once a second, and it stands while the clock does', async () => {
+  /** The breath's animations as the browser would hold them: what each was asked for, and what was done to it. */
+  const breathOf = (bar: PageElement) => {
+    const fill = bar.querySelector('.bar-breath')!.querySelector('.meter-bar')!.children[0] as PageElement;
+    const runs: { from: string; to: string; ms: number; wait: number; done: string[] }[] = [];
+    Object.assign(fill, {
+      animate: ([from, to]: { transform: string }[], o: { duration: number; delay: number }) => {
+        const run = { from: from!.transform, to: to!.transform, ms: o.duration, wait: o.delay, done: [] as string[] };
+        runs.push(run);
+        return { pause: () => run.done.push('pause'), cancel: () => run.done.push('cancel') };
+      },
+    });
+    return { fill, runs, number: bar.querySelector('.bar-breath')!.querySelector('.meter-num')! };
+  };
+  const share = (left: number, cap: number) => `scaleX(${(left / cap).toFixed(3)})`;
+
+  it('one jump\'s breath: one animation over the time left, the number once a second, and no style written', async () => {
     const { ui, session, top, bar } = await game(1920);
     session.tick = 10_000;
     ui.renderHud();
+    const { runs, number } = breathOf(bar);
     const writes = countWrites(top, bar);
     const cap = breathCap(b, session.state);
-    const fill = bar.querySelector('.bar-breath')!.querySelector('.meter-bar')!.children[0] as PageElement;
-    const number = bar.querySelector('.bar-breath')!.querySelector('.meter-num')!;
-    session.state.player.breath = { left: cap - b.params.jump.breath_cost, at: session.tick };
+    const { breath_cost: cost, breath_refill_per_s: refill } = b.params.jump;
+    session.state.player.breath = { left: cap - cost, at: session.tick };
     ui.renderHud();
-    const ms = (b.params.jump.breath_cost * 1000) / b.params.jump.breath_refill_per_s;
-    expect(fill.style.transition).toBe(`transform ${ms}ms linear 0ms`);
-    expect(fill.style.transform).toBe('scaleX(1)');
-    expect(number.textContent).toBe(`${cap - b.params.jump.breath_cost} / ${cap}`);
+    const ms = (cost * 1000) / refill;
+    expect(runs).toEqual([{ from: share(cap - cost, cap), to: 'scaleX(1)', ms, wait: 0, done: [] }]);
+    expect(number.textContent).toBe(`${cap - cost} / ${cap}`);
     for (let i = 0; i < ms / 100; i++) {
       session.tick += 100;
       await vi.advanceTimersByTimeAsync(100);
       ui.renderHud();
     }
     expect(number.textContent).toBe(`${cap} / ${cap}`);
-    const breath = writes.of.filter((w) => w.startsWith('meter-num') || w.startsWith('I:style'));
-    expect(breath.filter((w) => w.includes('style')).length, 'the start, and the rest at the end').toBe(6);
-    expect(breath.filter((w) => w.startsWith('meter-num')).length).toBeLessThanOrEqual(ms / 1000 + 1);
+    expect(runs.map((r) => r.done), 'whole again: nothing is left to run').toEqual([['cancel']]);
+    expect(writes.of.filter((w) => w.includes('style'))).toEqual([]);
+    expect(writes.of.filter((w) => w.startsWith('meter-num')).length).toBeLessThanOrEqual(ms / 1000 + 1);
+  });
 
-    session.state.player.breath = { left: cap - 10, at: session.tick };
+  it('the breath stands while a window is open or the page is hidden, and goes on from the kernel\'s number', async () => {
+    const { ui, session, bar } = await game(1920);
+    session.tick = 10_000;
     ui.renderHud();
+    const { runs } = breathOf(bar);
+    const cap = breathCap(b, session.state);
+    const { breath_cost: cost, breath_refill_per_s: refill } = b.params.jump;
+    const ms = (cost * 1000) / refill;
+    const hide = (on: boolean) => { page.doc.hidden = on; page.win.dispatchEvent(new Event('visibilitychange')); };
+    session.state.player.breath = { left: cap - cost, at: session.tick };
+    ui.renderHud();
+    hide(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs.map((r) => r.done)).toEqual([['pause']]);
     session.tick += 1000;
-    session.pause();
-    ui.renderHud();
-    expect([fill.style.transition, fill.style.transform]).toEqual(['none', `scaleX(${((cap - 5) / cap).toFixed(3)})`]);
+    hide(false);
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toEqual({ from: share(cap - cost + refill, cap), to: 'scaleX(1)', ms: ms - 1000, wait: 0, done: [] });
+    page.key('KeyJ');
+    expect(runs[1]!.done).toEqual(['pause']);
+    ui.closeAll();
+    expect(runs).toHaveLength(3);
+    expect(runs[2]).toMatchObject({ from: runs[1]!.from, ms: ms - 1000, done: [] });
   });
 });

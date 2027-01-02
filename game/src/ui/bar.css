@@ -585,3 +585,44 @@ body.row-on {
     --prompt-lift: 14px;
   }
 }
+
+/* the same eight places on the bag's item card, for a thumb: two rows of four */
+.item-plaque .bar-line {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  justify-content: center;
+  gap: 6px;
+  margin: 0 12px 12px;
+  color: var(--ui-gold-6);
+  font: 16px / 1 var(--font);
+}
+
+.item-plaque .bar-line > span {
+  grid-column: 1 / -1;
+}
+
+.bar-to {
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--ui-gold-3);
+  outline: 1px solid var(--ui-black);
+  background: #17110c;
+  color: var(--ui-gold-6);
+  font: 18px / 1 var(--font);
+  cursor: pointer;
+}
+
+/* another thing stands there: a tap takes its place */
+.bar-to.taken {
+  background: #33291d;
+}
+
+.bar-to[aria-pressed='true'] {
+  border-color: var(--ui-gold-7);
+  background: #6b5330;
+  color: var(--ui-gold-7);
+}
+
+.bar-to:focus-visible {
+  outline: 2px solid var(--ui-gold-7);
+}

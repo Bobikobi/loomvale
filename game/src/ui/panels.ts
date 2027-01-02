@@ -30,6 +30,7 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { BuildingCard } from '../building-names';
+import { barForm } from './bar-rules';
 import { controlsFor } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
@@ -801,6 +802,7 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
       h('p', { class: 'credit' }, item.creator === 'core' ? 'Added by the core team' : `Added by ${item.creator}`),
     ),
     actions.length ? h('div', { class: 'actions' }, actions) : null,
+    gear ? ui.bar.placeLine(s, id) : null,
   );
 }
 
@@ -1561,7 +1563,7 @@ function openControls(ui: UI): void {
     h(
       'table',
       { class: 'keys' },
-      controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      controlsFor(app.controls.offersCalm, barForm(window.innerWidth, document.body.classList.contains('touch-on')) === 'row').map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
     h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );

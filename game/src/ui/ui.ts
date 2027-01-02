@@ -134,7 +134,7 @@ interface HudParts {
 export class UI {
   readonly root: HTMLElement;
   private hud: HTMLElement;
-  private readonly bar: Bar;
+  readonly bar: Bar;
   private slowWalkCue: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
@@ -290,7 +290,7 @@ export class UI {
     else if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
-    if (app.session?.started) this.bar.renderBreath(app.session);
+    this.bar.windowOpened();
     this.setPrompt('');
     // the hold starts as the box opens: a toast already up keeps the rest of its time for after it
     if (layer.holdsToasts) this.runBand();
@@ -634,7 +634,7 @@ export class UI {
     const load = loadView(b, st);
     paintLoad(p.load, load);
     setTitle(p.bag, loadTitle(load));
-    this.bar.render(s, load, p.bag);
+    this.bar.render(s, load, p.bag, unlocked.log);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
     if (filledUp(this.bagSeen, s, load)) {
       flashFull(p.bag);
