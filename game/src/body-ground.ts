@@ -307,7 +307,9 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       if (Math.abs(to[0] - at[0]) + Math.abs(to[1] - at[1]) === 1 &&
           (onWay(to[0], to[1]) || onWay(at[0], at[1])) &&
           step(at[0], at[1], to[0], to[1]) && walkable(to[0], to[1], view?.() ?? bare)) return [to];
-      return [];
+      // On ground of the list she keeps the tile she is told on. Off it, on a tile of the map's own, she is told where she stands: an old tile the map leads nowhere from (one of two heights, told
+      // on the other height by a jump or a save) would set her down there.
+      return ring ? [] : [to];
     },
     lands: (x, y, discs) => {
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
