@@ -81,6 +81,8 @@ function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): B
     ready: () => !gl.isContextLost(),
     epoch: () => gl,
     widest: () => gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
+    // the rig's programs are made with it: a wrong shader stops the proof at once
+    make: () => undefined,
     picture,
     send: (t, x, y, w, h, bytes) => {
       gl.activeTexture(gl.TEXTURE0);
@@ -148,6 +150,12 @@ export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax
     const targets = cases.map((c) => d.target(c.ask.r.w + ROOM, c.ask.r.h + ROOM));
     const grades = [...new Set(cases.map((c) => c.grade?.row))];
     const out: ParityCase[] = [];
+    while (card.warm());
+    // a drawing sends one new sheet: each case's sheet in a drawing of its own first, as a walk meets them
+    for (const c of cases) {
+      card.begin();
+      if (!card.holds(c.ask.maps)) throw new Error(`body parity: the sheet of ${c.name} did not go to the card`);
+    }
     for (let run = 0; run < 2; run++) {
       for (const row of grades) {
         const group = cases.map((c, k) => ({ c, t: targets[k]! })).filter((e) => e.c.grade?.row === row);

@@ -460,7 +460,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, bodyTargets: 0, bodyCanvases: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0, cardBody: 0, cardBodyMs: 0, cardBodyBytes: 0, cardBodySheetBytes: 0, cardBodyDraws: 0, cardBodySheets: 0, cardBodySheetMost: 0, cardBodyHeld: 0, cardBodyDropped: 0, cardBodyNoPage: 0, cardBodyNoSize: 0, cardBodyWaits: 0, cardBodyLarge: 0, cardBodyFull: 0, bodyTargets: 0, bodyCanvases: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand; wood?: number }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -515,6 +515,10 @@ export class PaintedPool {
   bodyGlOff = '';
   private bodyGl?: BodyGl<Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper, Phaser.Renderer.WebGL.DrawingContext>;
   private bodyDevice?: ReturnType<typeof bodyCardOf>;
+  private bodyShared: Partial<Record<keyof typeof SHARED, Phaser.Renderer.WebGL.DrawingContext>> = {};
+  private bodyWarmed = false;
+  /** a measure: the milliseconds each thing the bodies' card makes ahead took, by its name (warmBodyCard: p1, s1, s2, then pool-body-gl.ts WARM_STEPS), each made in a frame of its own */
+  readonly bodyWarmMs: Record<string, number> = {};
   /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
   gpuCheckAll = false;
   /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
@@ -761,31 +765,41 @@ export class PaintedPool {
     return tex;
   }
 
-  /** The bodies' card (pool-body-gl.ts), made at the first ask with its programs and its shared targets; undefined leaves the bodies to the processor. */
+  /** The bodies' card (pool-body-gl.ts) once everything of it is made (warmBodyCard); undefined leaves the bodies to the processor. */
   private bodyCard(): BodyGl<Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper, Phaser.Renderer.WebGL.DrawingContext> | undefined {
-    if (!this.bodyOnCard || this.bodyGlOff || this.verifyKeep || !this.blends) return undefined;
-    if (!this.bodyGl) {
-      try {
-        const r = poolRendererOf(this.scene.renderer);
-        if (!r) throw new Error('no WebGL2 context');
-        const [p1, s1, s2] = (['p1', 's1', 's2'] as const).map((k) => this.bodyTarget(`${BODY_KEY}-${k}`, SHARED[k][0], SHARED[k][1]).drawingContext!);
-        this.bodyDevice = bodyCardOf(r, this.blends.copy, PAINTED_POOL.passes, LUT_MAX);
-        this.bodyGl = new BodyGl(this.bodyDevice, { p1: p1!, s1: s1!, s2: s2! });
-      } catch (e) {
-        // given up while it was being made: nothing was drawn by it, so what it had made goes at once
-        this.leaveBodyCard(e);
-        this.dropBodyCard();
-      }
-    }
-    return this.bodyGlOff ? undefined : this.bodyGl;
+    return this.bodyWarmed && !this.bodyGlOff && !this.verifyKeep ? this.bodyGl : undefined;
   }
 
-  /** The bodies' programs, targets and page made ahead of the first lit frame; true when it made them now, which is a frame's work. */
+  /**
+   * Makes the next of what the bodies' card needs before its first body, one thing a call and so one a frame: its three shared targets, then its three programs and its page
+   * (BodyGl.warm). Each is timed once into `bodyWarmMs`. Asked every drawing from the page's first, by day too, so a night finds all of it made; a page that opens at night has the
+   * processor light its bodies for the seven drawings this takes. True when it made something now.
+   */
   private warmBodyCard(): boolean {
+    if (this.bodyWarmed || !this.bodyOnCard || this.bodyGlOff || this.verifyKeep || !this.blends) return false;
+    const t0 = performance.now();
     try {
-      return this.bodyCard()?.warm() ?? false;
+      const shared = this.bodyShared;
+      const k = (['p1', 's1', 's2'] as const).find((k) => !shared[k]);
+      let made: string | undefined = k;
+      if (k) shared[k] = this.bodyTarget(`${BODY_KEY}-${k}`, SHARED[k][0], SHARED[k][1]).drawingContext!;
+      else {
+        if (!this.bodyGl) {
+          const r = poolRendererOf(this.scene.renderer);
+          if (!r) throw new Error('no WebGL2 context');
+          this.bodyDevice = bodyCardOf(r, this.blends.copy, PAINTED_POOL.passes, LUT_MAX);
+          this.bodyGl = new BodyGl(this.bodyDevice, { p1: shared.p1!, s1: shared.s1!, s2: shared.s2! });
+        }
+        made = this.bodyGl.warm();
+        this.bodyWarmed = this.bodyGl.warmedUp;
+      }
+      if (!made) return false;
+      this.bodyWarmMs[made] = performance.now() - t0;
+      return true;
     } catch (e) {
+      // given up while it was being made: nothing was drawn by it, so what it had made goes at once
       this.leaveBodyCard(e);
+      this.dropBodyCard();
       return false;
     }
   }
@@ -826,21 +840,29 @@ export class PaintedPool {
     this.bodyDevice?.destroy();
     this.bodyGl = undefined;
     this.bodyDevice = undefined;
+    this.bodyShared = {};
+    this.bodyWarmed = false;
     for (const k of ['p1', 's1', 's2']) if (this.scene.textures.exists(`${BODY_KEY}-${k}`)) this.scene.textures.remove(`${BODY_KEY}-${k}`);
   }
 
   /** The bodies asked of the card in this drawing, drawn in one run before the map stamps them, under the evening's grade `top` (the one every body of a drawing is lit under). */
   private flushBodies(top: GradeTop | undefined): void {
-    const card = this.bodyGl;
-    if (!card?.waiting || this.bodyGlOff) return;
-    const t0 = performance.now();
-    try {
-      card.flush(top && this.gradeRow ? { row: this.gradeRow, top } : undefined);
-      [this.counters.cardBodyBytes, this.counters.cardBodySheetBytes, this.counters.cardBodyDraws] = [card.sent.bytes, card.sent.sheetBytes, card.sent.draws];
-    } catch (e) {
-      this.leaveBodyCard(e);
+    const card = this.bodyCard();
+    if (!card) return;
+    const c = this.counters;
+    if (card.waiting) {
+      const t0 = performance.now();
+      try {
+        card.flush(top && this.gradeRow ? { row: this.gradeRow, top } : undefined);
+      } catch (e) {
+        this.leaveBodyCard(e);
+      }
+      c.cardBodyMs += performance.now() - t0;
     }
-    this.counters.cardBodyMs += performance.now() - t0;
+    // what it sent, holds and left to the processor, as it stands after this drawing (a sheet goes at the ask, so also in a drawing with no body to draw)
+    const { sent, refused } = card;
+    [c.cardBodyBytes, c.cardBodySheetBytes, c.cardBodyDraws, c.cardBodySheets, c.cardBodySheetMost, c.cardBodyHeld, c.cardBodyDropped] = [sent.bytes, sent.sheetBytes, sent.draws, sent.sheets, sent.sheetMost, sent.held, sent.dropped];
+    [c.cardBodyNoPage, c.cardBodyNoSize, c.cardBodyWaits, c.cardBodyLarge, c.cardBodyFull] = [refused.page, refused.size, refused.waits, refused.large, refused.full];
   }
 
   /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
@@ -1055,6 +1077,7 @@ export class PaintedPool {
     if (!map || !this.blends) return;
     this.freshCard();
     this.freshBodyCard();
+    this.warmBodyCard();
     // a lamp, a window or a fire lays its pool by its own hours, the lights she holds by the night (lightDepth); a light at no depth is not in the frame at all, so it casts
     // no shadow (herSuns reads lastLights), takes no box and moves no key: a torch before the night is down, beside a lamp lit by its hours
     if (lights.some((l) => !(lightDepth(l, world.night) > 0))) lights = lights.filter((l) => lightDepth(l, world.night) > 0);
@@ -1839,6 +1862,8 @@ export class PaintedPool {
     if (!card) return false;
     let gone = -1;
     try {
+      // a sheet the card does not hold yet (one new sheet goes a drawing) or never will: the processor fills the body, before anything is made or taken out for the card
+      if (!card.holds(cs.maps)) return false;
       ct.card ??= this.bodyTarget(`${BODY_KEY}-${c}`, ct.w, ct.h);
       const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
       // her shade's keep before the covers: the texels the covers take keep nothing the outline shows
