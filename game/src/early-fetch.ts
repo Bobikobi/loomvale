@@ -16,21 +16,21 @@ export class EarlyImages<B, I> {
   private readonly done = new Map<string, Promise<I>>();
   /** the keys whose fetch or decode failed, with their file: the next `get` asks for it again */
   private readonly failed = new Map<string, string>();
-  private readonly queue: { key: string; url: string; asked?: true; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
+  private readonly queue: { key: string; url: string; of?: string; asked?: true; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
   private running = 0;
   constructor(
     private readonly port: EarlyPort<B, I>,
     private readonly atOnce = EARLY_AT_ONCE,
   ) {}
 
-  /** Queues the pictures in the order given (what the first frame needs first). */
-  want(items: readonly { key: string; url: string }[]): void {
-    for (const { key, url } of items) {
+  /** Queues the pictures in the order given (what the first frame needs first). `of`: what the picture is a part of; one part come for brings the others along (`get`). */
+  want(items: readonly { key: string; url: string; of?: string }[]): void {
+    for (const { key, url, of } of items) {
       if (this.done.has(key)) continue;
       this.done.set(
         key,
         new Promise<I>((resolve, reject) => {
-          this.queue.push({ key, url, resolve, reject });
+          this.queue.push({ key, url, of, resolve, reject });
         }),
       );
     }
@@ -46,8 +46,8 @@ export class EarlyImages<B, I> {
   }
 
   /**
-   * The decoded picture of a key asked for, or undefined if it was never asked. One still waiting its turn goes ahead of those nobody has come for, behind the ones come for before it:
-   * what she walks toward (the land's stream asks here) is not left behind what the start was thought to need. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
+   * The decoded picture of a key asked for, or undefined if it was never asked. One still waiting its turn goes ahead of those nobody has come for, behind the ones come for before it,
+   * and the other parts of the same unit go with it: what she walks toward (the land's stream asks here) is not left behind what the start was thought to need. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
   get(key: string): Promise<I> | undefined {
     const url = this.failed.get(key);
     if (url !== undefined) {
@@ -55,14 +55,17 @@ export class EarlyImages<B, I> {
       this.done.delete(key);
       this.want([{ key, url }]);
     }
-    const at = this.queue.findIndex((job) => job.key === key);
-    if (at >= 0 && !this.queue[at]!.asked) {
-      const [job] = this.queue.splice(at, 1);
-      job!.asked = true;
-      const behind = this.queue.findIndex((other) => !other.asked);
-      this.queue.splice(behind < 0 ? this.queue.length : behind, 0, job!);
-    }
+    const job = this.queue.find((j) => j.key === key);
+    if (job && !job.asked) this.ahead(job.of === undefined ? (j) => j === job : (j) => j.of === job.of);
     return this.done.get(key);
+  }
+
+  /** Moves these, still waiting, ahead of those nobody has come for. */
+  private ahead(of: (job: (typeof this.queue)[number]) => boolean): void {
+    const moved = this.queue.filter((j) => !j.asked && of(j));
+    for (const j of moved) j.asked = true;
+    const first = this.queue.filter((j) => j.asked && !moved.includes(j));
+    this.queue.splice(0, this.queue.length, ...first, ...moved, ...this.queue.filter((j) => !j.asked));
   }
 
   private pump(): void {

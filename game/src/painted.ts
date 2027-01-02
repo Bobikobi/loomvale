@@ -138,7 +138,7 @@ import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
-import { PaintedStream, STREAM, decodeLayer, fileKey, firstLayers, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { PaintedStream, STREAM, decodeLayer, fileKey, firstLayers, layerKey, viewOn, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { bleedOf, bushHold, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, crownSized, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
@@ -9145,7 +9145,7 @@ function earlyUnitKey(key: string, bare: string, selected: string): string {
  * The first layers of the units round the player's start, for the early fetch: the start is the map's spawn, the units those within the window's size at one scene px a CSS px (the phone's
  * camera, zoom 4), padded as the stream pads it, and the first of them the ones the camera shows (firstLayers). The stream takes them over at build (its port's fetch reads the early ones first).
  */
-function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seats?: BuiltSeats): { key: string; url: string }[] {
+function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seats?: BuiltSeats): { key: string; url: string; of: string }[] {
   const spawn = (mount.bundle.map as { spawn?: { x: number; y: number } }).spawn ?? { x: mount.x0, y: mount.y0 };
   const px = (spawn.x - mount.x0 + 0.5) * 64;
   const py = (spawn.y - mount.y0 + 0.5) * 64;
@@ -9153,9 +9153,11 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seat
   const ratio = (typeof window === 'undefined' ? undefined : window.devicePixelRatio) || 1;
   const [cw, ch] = typeof window === 'undefined' ? [844, 390] : [window.innerWidth, window.innerHeight];
   const shown = ratio / (mount.artPx(ch, ratio) || mount.zoom() / ART);
-  return firstLayers(tiles.units, [px, py], { w: cw * shown, h: ch * shown }, { w: cw + 2 * STREAM.pad, h: ch + 2 * STREAM.pad }).map(({ unit, layer }) => {
+  const { width, height } = mount.bundle.map;
+  const view = viewOn([px, py], cw * shown, ch * shown, { x: -mount.x0 * 64, y: -mount.y0 * 64, w: width * 64, h: height * 64 });
+  return firstLayers(tiles.units, [px, py], view, { w: cw + 2 * STREAM.pad, h: ch + 2 * STREAM.pad }).map(({ unit, layer }) => {
     const selected = seats?.files[layer.file] ?? layer.file;
-    return { key: earlyUnitKey(layerKey(unit, layer.name), layer.file, selected), url: `${base}/${selected}` };
+    return { key: earlyUnitKey(layerKey(unit, layer.name), layer.file, selected), url: `${base}/${selected}`, of: `${unit.ux},${unit.uy}` };
   });
 }
 

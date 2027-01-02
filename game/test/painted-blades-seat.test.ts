@@ -474,9 +474,11 @@ const valley = {
 
 test.each([
   ['a desktop at 1080', { innerWidth: 1920, innerHeight: 1080 }, ['0,0', '0,1', '1,0', '1,1']],
-  ['a phone', { innerWidth: 844, innerHeight: 390 }, ['0,0', '0,1']],
+  ['a phone', { innerWidth: 844, innerHeight: 390 }, ['0,0']],
 ])('the unit she wakes in comes whole before any other unit\'s picture: %s', async (_name, window, units) => {
-  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})) }, valley, window, '&zoom=auto');
+  // the line's two places stay taken: the order is read, no picture is
+  const taken = new Promise<Reply>(() => {});
+  const { ready } = openLand({ 'grass.png': Promise.resolve(reply({})), 'ground-0-0.webp': taken, 'walls-0-0.webp': taken }, valley, window, '&zoom=auto');
   try {
     const mount = await ready;
     expect(mount.early.keys()).toEqual(units.flatMap((u) => ['ground', 'walls', 'objects'].map((layer) => `painted:${layer}@${u}`)));

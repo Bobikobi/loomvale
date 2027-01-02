@@ -4046,6 +4046,8 @@ export class WorldScene extends Phaser.Scene {
       sheets.ask(turn.gaits, RANK.gait);
       sheets.ask(turn.rest, RANK.rest);
       sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
+      // the copies of what she stands and walks on, made from these and the blow's stance, do not wait for work and fight
+      sheets.whenIn([...own, ...[...turn.first, ...turn.gaits].map(([ref]) => ref)], torchCopies);
       sheets.whenIn(all, torchCopies);
       return;
     }

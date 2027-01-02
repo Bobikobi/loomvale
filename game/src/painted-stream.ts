@@ -135,6 +135,11 @@ export const decodeLayer = <Source, Picture>(
   make: (b: Source, x: number, y: number, w: number, h: number, options?: ImageBitmapOptions) => Promise<Picture>,
 ): Promise<[Picture, Picture]> => Promise.all([make(b, 0, 0, l.w, l.h, { imageOrientation: 'flipY' }), make(b, 0, 0, l.w, l.h)]);
 
+/** What a camera on `at` shows of a land, held at the edges of `bounds` as the engine's camera is: a view wider than the land starts at its edge. */
+export const viewOn = (at: readonly [number, number], w: number, h: number, bounds: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } => ({
+  x: Math.max(bounds.x, Math.min(bounds.x + bounds.w - w, at[0] - w / 2)), y: Math.max(bounds.y, Math.min(bounds.y + bounds.h - h, at[1] - h / 2)), w, h,
+});
+
 const overlaps = (a: { x: number; y: number; w: number; h: number }, r: { x: number; y: number; w: number; h: number }): boolean => a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y;
 /** whether anything the unit shows lies in the rectangle (its reach) */
 const touches = (u: StreamUnitMeta, r: { x: number; y: number; w: number; h: number }): boolean => overlaps(u.reach ?? u, r);
@@ -152,12 +157,12 @@ const depthIn = (u: StreamUnitMeta, p: readonly [number, number]): number => Mat
  * The first layers of the units `near` the start, in the order the first view needs them: unit by unit, each one whole (ground, walls, objects), those the view shows first and then the
  * nearest. A layer's kind over all the units at once brought the grounds of two units nobody sees yet ahead of the pieces of the one she stands in: it lights with its last layer.
  */
-export function firstLayers(units: readonly StreamUnitMeta[], at: readonly [number, number], view: { w: number; h: number }, near: { w: number; h: number }): { unit: StreamUnitMeta; layer: StreamLayerMeta }[] {
-  const round = (r: { w: number; h: number }) => ({ x: at[0] - r.w / 2, y: at[1] - r.h / 2, w: r.w, h: r.h });
+export function firstLayers(units: readonly StreamUnitMeta[], at: readonly [number, number], view: { x: number; y: number; w: number; h: number }, near: { w: number; h: number }): { unit: StreamUnitMeta; layer: StreamLayerMeta }[] {
+  const round = { x: at[0] - near.w / 2, y: at[1] - near.h / 2, w: near.w, h: near.h };
   const middle = (u: StreamUnitMeta): number => Math.hypot(u.x + u.w / 2 - at[0], u.y + u.h / 2 - at[1]);
-  const seen = (u: StreamUnitMeta): number => (touches(u, round(view)) ? 0 : 1);
+  const seen = (u: StreamUnitMeta): number => (touches(u, view) ? 0 : 1);
   return units
-    .filter((u) => touches(u, round(near)))
+    .filter((u) => touches(u, round))
     .sort((a, b) => seen(a) - seen(b) || distTo(a, at) - distTo(b, at) || middle(a) - middle(b))
     .flatMap((unit) => [...FIRST_LAYERS].flatMap((name) => unit.layers.filter((l) => l.name === name).map((layer) => ({ unit, layer }))));
 }

@@ -278,14 +278,34 @@ describe('on a slow line the ground comes before her work and fight', () => {
     expect(w.world.playClip('fell')).toBe(true);
   });
 
+  it('a lit torch does not wait for work and fight: the copies are asked for once her standing, her gaits and the blow are in, and again with the rest', async () => {
+    const land = coming();
+    const p = page();
+    const w = scene(p, 'core/human');
+    const warmed: number[] = [];
+    (w.world as unknown as { warmTorch: () => void }).warmTorch = () => void warmed.push(p.made.size);
+    w.bind();
+    await p.run(200);
+    const now = [...figureSheets(b, player('core/human'), ''), ...clipsOf('core/human').filter((k) => firstOnes.includes(sprites[k]?.clip?.verb ?? ''))];
+    expect(warmed).toEqual([new Set(now).size]);
+    land.stands();
+    await p.run();
+    expect(warmed).toHaveLength(2);
+  });
+
   it('a land that never comes does not keep them for good', async () => {
     coming();
     const p = page();
     scene(p, 'core/human').bind();
     await p.run(200);
     const now = performance.now();
+    const before = p.asked.length;
     vi.spyOn(performance, 'now').mockReturnValue(now + 30_001);
-    await p.run();
+    p.step();
+    // let go, they come as they always did: two out at a time, one band a frame
+    expect(p.asked.length - before).toBe(2);
+    const frames = await p.run();
+    expect(Math.max(...frames)).toBe(1);
     expect(clipsOf('core/human').filter((k) => !p.made.has(k))).toEqual([]);
   });
 });
