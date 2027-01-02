@@ -12,7 +12,8 @@
  * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too. `told` names the open tile she comes from where the tiles round it would say another.
  *
  * `cut` may name an open tile too, one whose picture holds ground of two heights (a bank drawn on a slant): it belongs to its own height and to the height beside it, and the drawn feet
- * along the bank keep the two apart. Its own sides are split by the map's levels, since the stairs near by join the two by a few steps. A stair tile is stood on from it and is on no side.
+ * along the bank keep the two apart. Its own sides are split by the map's levels. Where the map has no reportable way out to another level, the tile edge holds her.
+ * A stair tile is stood on from it and is on no side.
  *
  * A named tile of a way the player clears (24,15 under the broken arch) is this ground only while the map shuts it: once its stones have gone she walks on it from every side, as on any
  * open tile, and is told on it.
@@ -194,8 +195,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const reports = (path: readonly Tile[]): Tile[] => path.filter((_, i) => (path.length - 1 - i) % NEAR === 0);
   /** A drawn slope can leave a cut beside land whose map route goes round to a stair. Work out those longer reports here. */
   const exits = new Map<number, Map<number, Tile[]>>();
+  const shutExits = new Map<number, Set<number>>();
   for (const [x, y] of cut) {
-    const ring = rings.get(key(x, y));
+    const here = key(x, y);
+    const ring = rings.get(here);
     if (!ring) continue;
     for (const [dx, dy] of EIGHT) {
       const to: Tile = [x + dx, y + dy];
@@ -208,7 +211,12 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
         const cached = exits.get(id);
         if (cached?.has(from)) continue;
         const path = way(at, to, 2 * FAR);
-        if (path && path.length > FAR) {
+        if (!path && from === here && open2.has(here)) {
+          // Her own level cannot report this exit. Hold the edge in both directions, before the body leaves land that can hold its told tile.
+          const shut = shutExits.get(here) ?? new Set<number>();
+          shut.add(id);
+          shutExits.set(here, shut);
+        } else if (path && path.length > FAR) {
           const by = cached ?? new Map<number, Tile[]>();
           by.set(from, reports(path));
           exits.set(id, by);
@@ -221,8 +229,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   for (const [x, y] of ground) {
     const ring = rings.get(key(x, y));
     if (!ring) continue;
+    const shut = shutExits.get(key(x, y));
     const to = new Set([key(x, y)]);
     for (const [dx, dy] of EIGHT) {
+      if (shut?.has(key(x + dx, y + dy))) continue;
       const other = rings.get(key(x + dx, y + dy)) ?? ring.filter((at) => same(at, [x + dx, y + dy]));
       if (other.some((p) => ring.some((q) => near(p, q)))) to.add(key(x + dx, y + dy));
     }
