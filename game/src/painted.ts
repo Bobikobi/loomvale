@@ -135,7 +135,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { bleedOf, CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -4332,27 +4332,27 @@ export class PaintedMount {
       if (cut.n < 2) continue;
       if (hold !== undefined) yield;
       if (!this.windDone.has(wk) || !textures.exists(nk)) return;
-      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean)) });
+      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean));
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks, cells: clumpCells(masks, l.o.w, l.o.h) });
       owner.push(l);
       holds.push(hold);
     }
     if (!bushes.length) return;
-    const WIDE = 2048;
-    const { at, high } = layoutMesh(bushes, WIDE);
+    const { at, wide, high } = layoutMesh(bushes);
     if (high > MESH_SHEET_MAX) return;
-    const outC = new Uint8ClampedArray(WIDE * high * 4);
-    const outN = blankRelief(WIDE, high);
+    const outC = new Uint8ClampedArray(wide * high * 4);
+    const outN = blankRelief(wide, high);
     for (const [b, bush] of bushes.entries()) {
-      paintMesh(bush, at[b]!, outC, outN, WIDE);
+      paintMesh(bush, at[b]!, outC, outN, wide);
       if (b % 6 === 5) yield;
     }
     yield;
     if (!this.windDone.has(wk)) return;
     const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
       const c = document.createElement('canvas');
-      c.width = WIDE;
+      c.width = wide;
       c.height = high;
-      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, WIDE, high), 0, 0);
+      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, wide, high), 0, 0);
       return c;
     };
     const key = `painted:clumpmesh@${wk}`;
@@ -4370,7 +4370,7 @@ export class PaintedMount {
     const cam = w.cameras.main;
     for (const [b, bush] of bushes.entries()) {
       const l = owner[b]!;
-      const g = meshGeometry(bush, at[b]!, WIDE, high, holds[b]);
+      const g = meshGeometry(bush, at[b]!, wide, high, holds[b]);
       const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;

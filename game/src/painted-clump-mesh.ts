@@ -12,40 +12,44 @@ import { flatNormals } from './painted-wind';
 /** the tallest a mesh sheet may be (a unit with more bushes than this holds keeps its bushes whole): under every GPU's texture limit */
 export const MESH_SHEET_MAX = 4096;
 
-/** the width of a bush's strip in the sheet: its clumps side by side, a px of nothing between */
-export const stripWidth = (b: Pick<ClumpBush, 'w' | 'masks'>): number => b.masks.length * (b.w + 1);
+/** the widest a mesh sheet may be: a sheet is only as wide as its longest row */
+export const MESH_SHEET_WIDE = 2048;
 
-/** Lays the bushes' strips in rows of `wide` px with a px between: where each strip starts, and the sheet's height. */
-export function layoutMesh(bushes: readonly Pick<ClumpBush, 'w' | 'h' | 'masks'>[], wide: number): { at: { x: number; y: number }[]; high: number } {
+/** the width of a bush's strip in the sheet: its clumps' cells side by side, each as wide as the clump, a px of nothing between */
+export const stripWidth = (b: Pick<ClumpBush, 'cells'>): number => b.cells.reduce((a, c) => a + c.w + 1, 0);
+
+/** Lays the bushes' strips in rows of at most `most` px with a px between: where each strip starts, and the sheet's size. */
+export function layoutMesh(bushes: readonly Pick<ClumpBush, 'h' | 'cells'>[], most: number = MESH_SHEET_WIDE): { at: { x: number; y: number }[]; wide: number; high: number } {
   const at: { x: number; y: number }[] = [];
   let px = 0;
   let py = 0;
   let row = 0;
+  let wide = 1;
   for (const b of bushes) {
     const sw = stripWidth(b);
-    if (px + sw + 1 > wide) {
+    if (px > 0 && px + sw > most) {
       px = 0;
       py += row + 1;
       row = 0;
     }
     at.push({ x: px, y: py });
-    px += sw + 1;
+    px += sw;
+    wide = Math.max(wide, px);
     row = Math.max(row, b.h);
   }
-  return { at, high: py + row + 1 };
+  return { at, wide, high: py + row + 1 };
 }
 
 /**
- * Draws one bush's clumps into the colour and relief sheets at `at`: clump j at x + j * (w + 1), its own pixels and the opaque pixels of its neighbours within the bleed. A blended pixel held by
+ * Draws one bush's clumps into the colour and relief sheets at `at`: each clump in its own cell, its own pixels and the opaque pixels of its neighbours within the bleed. A blended pixel held by
  * several clumps is drawn by the first, so it is never drawn twice and never dropped.
  */
 export function paintMesh(b: ClumpBush, at: { x: number; y: number }, outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number): void {
-  const { w, h, masks } = b;
-  const n = masks.length;
-  for (let j = 0; j < n; j++) {
-    const m = masks[j]!;
+  const { w, h, masks, cells } = b;
+  for (const [j, m] of masks.entries()) {
+    const cell = cells[j]!;
     for (let r = 0; r < h; r++)
-      for (let c = 0; c < w; c++) {
+      for (let c = cell.from; c < cell.from + cell.w; c++) {
         if (!m[r * w + c]) continue;
         const from = (r * w + c) * 4;
         // a blended pixel held by several clumps is drawn by the first that holds it only, so it is drawn once (twice it would be blended twice) and never dropped
@@ -54,7 +58,7 @@ export function paintMesh(b: ClumpBush, at: { x: number; y: number }, outC: Uint
           while (!masks[first]![r * w + c]) first++;
           if (first !== j) continue;
         }
-        const to = ((at.y + r) * outW + at.x + j * (w + 1) + c) * 4;
+        const to = ((at.y + r) * outW + at.x + cell.x + c - cell.from) * 4;
         for (let k = 0; k < 4; k++) outC[to + k] = b.colour[from + k] ?? 0;
         for (let k = 0; k < 4; k++) outN[to + k] = b.normal[from + k] ?? 0;
       }
@@ -95,14 +99,15 @@ export function bandEdges(top: number, foot: number, hold: number): number[] {
  * The mesh of one bush whose strip starts at `at` in a sheet `wide` x `high`: x from -w/2 to w/2 and y from -h to 0 about the bush's foot (the sprite's origin), the texture's v counting from
  * the bottom. `hold` is the share of its height that stands. At rest the strip's texels fall on the bush's pixels one to one.
  */
-export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'colour'>, at: { x: number; y: number }, wide: number, high: number, hold: number = BUSH_HOLD): MeshGeometry {
+export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'cells' | 'colour'>, at: { x: number; y: number }, wide: number, high: number, hold: number = BUSH_HOLD): MeshGeometry {
   const { w, h } = b;
   const { top, foot } = rowsOf(b.colour, w, h);
   const edges = bandEdges(top, foot, hold);
   const vertices: number[] = [];
   const indices: number[] = [];
   const quads: MeshGeometry['quads'] = [];
-  for (const [clump, m] of b.masks.entries())
+  for (const [clump, m] of b.masks.entries()) {
+    const cell = b.cells[clump]!;
     for (let edge = 0; edge + 1 < edges.length; edge++) {
       const r0 = edges[edge]!;
       const r1 = edges[edge + 1]!;
@@ -112,13 +117,14 @@ export function meshGeometry(b: Pick<ClumpBush, 'w' | 'h' | 'masks' | 'colour'>,
       if (hi < 0) continue;
       const left = lo - w / 2;
       const right = hi + 1 - w / 2;
-      const u0 = (at.x + clump * (w + 1) + lo) / wide;
-      const u1 = (at.x + clump * (w + 1) + hi + 1) / wide;
+      const u0 = (at.x + cell.x + lo - cell.from) / wide;
+      const u1 = (at.x + cell.x + hi + 1 - cell.from) / wide;
       const tl = vertices.length / 4;
       for (const r of [r0, r1]) vertices.push(left, r - h, u0, 1 - (at.y + r) / high, right, r - h, u1, 1 - (at.y + r) / high);
       indices.push(tl, tl + 2, tl + 1, 0, tl + 2, tl + 1, tl + 3, 0);
       quads.push({ clump, edge, left, right });
     }
+  }
   const share = (f: typeof shiftWeight): number[] => edges.map((r) => f(r, top, foot, hold));
   return { vertices, indices, top, foot, edges, lean: share(shiftWeight), ripple: share(rippleWeight), quads };
 }

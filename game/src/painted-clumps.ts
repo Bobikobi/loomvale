@@ -304,6 +304,26 @@ export function cutClumps(rgba: Uint8ClampedArray, w: number, h: number, n: numb
   return { n: count, own };
 }
 
+/** A clump's place in its bush's strip of the sheet: the cell's x there, the bush's column it begins at, and its width. */
+export interface ClumpCell {
+  x: number;
+  from: number;
+  w: number;
+}
+
+/** Each clump's cell: from its first to its last column, bleed included, one after the other with a px of nothing between. */
+export function clumpCells(masks: readonly Uint8Array[], w: number, h: number): ClumpCell[] {
+  let x = 0;
+  return masks.map((m) => {
+    let lo = w;
+    let hi = -1;
+    for (let p = 0; p < w * h; p++) if (m[p]) { lo = Math.min(lo, p % w); hi = Math.max(hi, p % w); }
+    const cell = hi < 0 ? { x, from: 0, w: 0 } : { x, from: lo, w: hi + 1 - lo };
+    x += cell.w + 1;
+    return cell;
+  });
+}
+
 /** Each clump's pixels, bleed included: a mask per clump (1 = drawn in that clump's frames). A clump carries the opaque pixels of the others within `bleed` px of its own in the row. */
 export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = CLUMP_BLEED): Uint8Array[] {
   const out: Uint8Array[] = [];
@@ -361,7 +381,7 @@ export function clumpRippleNow(i: number, j: number, t: number): number {
   return CLUMP_RIPPLE * Math.min(1, Math.hypot(sample.x, sample.y)) * Math.sin(t * 4.3 + clumpId(i, j) * 1.7);
 }
 
-/** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
+/** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba), its cut and its cells. */
 export interface ClumpBush {
   i: number;
   w: number;
@@ -369,4 +389,6 @@ export interface ClumpBush {
   colour: Uint8ClampedArray;
   normal: Uint8ClampedArray;
   masks: Uint8Array[];
+  /** each clump's place in the sheet's strip (`clumpCells`) */
+  cells: ClumpCell[];
 }

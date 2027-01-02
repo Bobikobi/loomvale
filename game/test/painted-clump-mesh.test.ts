@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { BANDS, BushMesh, layoutMesh, meshGeometry, paintMesh, stripWidth, leanMesh, type MeshGeometry } from '../src/painted-clump-mesh.js';
-import { CLUMP_BLEED, CLUMP_LEAN, CLUMP_RIPPLE, clumpMasks, cutClumps, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
+import { CLUMP_BLEED, CLUMP_LEAN, CLUMP_RIPPLE, clumpCells, clumpMasks, cutClumps, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
 import { PaintedMount, type Lit } from '../src/painted';
 import { leafShadeTint } from '../src/painted-table.js';
 
@@ -32,7 +32,8 @@ function bushOf(w: number, h: number, n: number, i = 9): ClumpBush {
       colour.set([20 + ((x * 7 + y * 3) % 60), 120 + ((x * 5 + y * 11) % 90), 30 + ((x + y) % 40), rnd() < 0.03 ? 140 : 255], p);
       normal.set([100 + ((x * 3) % 50), 100 + ((y * 5) % 50), 255 - ((x + y) % 7), 255], p);
     }
-  return { i, w, h, colour, normal, masks: clumpMasks(cutClumps(colour, w, h, n), w, h, CLUMP_BLEED) };
+  const masks = clumpMasks(cutClumps(colour, w, h, n), w, h, CLUMP_BLEED);
+  return { i, w, h, colour, normal, masks, cells: clumpCells(masks, w, h) };
 }
 
 interface Sheet {
@@ -42,8 +43,8 @@ interface Sheet {
   c: Uint8ClampedArray;
   n: Uint8ClampedArray;
 }
-function sheetOf(bushes: ClumpBush[], wide = 512): Sheet {
-  const { at, high } = layoutMesh(bushes, wide);
+function sheetOf(bushes: ClumpBush[]): Sheet {
+  const { at, wide, high } = layoutMesh(bushes);
   const c = new Uint8ClampedArray(wide * high * 4);
   const n = new Uint8ClampedArray(wide * high * 4);
   bushes.forEach((b, k) => paintMesh(b, at[k]!, c, n, wide));
@@ -114,6 +115,19 @@ describe('the sheet', () => {
     const many = Array.from({ length: 24 }, (_, k) => bushOf(44, 30, 2, k));
     const { high } = layoutMesh(many, 2048);
     expect(high).toBeLessThan(200);
+  });
+  test('a cell is as wide as its clump, bleed included, and the sheet as wide as its longest row', () => {
+    for (const b of bushes) for (const [j, m] of b.masks.entries()) {
+      const cols = [...m.keys()].filter((p) => m[p]).map((p) => p % b.w);
+      expect([b.cells[j]!.from, b.cells[j]!.w]).toEqual([Math.min(...cols), Math.max(...cols) - Math.min(...cols) + 1]);
+    }
+    // before: every clump had the whole bush's width
+    for (const b of bushes) expect(stripWidth(b)).toBeLessThan(0.8 * b.masks.length * (b.w + 1));
+    const one = layoutMesh(bushes);
+    expect([one.wide, one.high]).toEqual([bushes.reduce((a, b) => a + stripWidth(b), 0), 41]);
+    const rows = layoutMesh(bushes, 200);
+    expect(rows.wide).toBeLessThanOrEqual(200);
+    expect(rows.wide).toBe(Math.max(...bushes.map((b, k) => rows.at[k]!.x + stripWidth(b))));
   });
 });
 
