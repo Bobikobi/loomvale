@@ -9151,7 +9151,6 @@ export class PaintedMount {
 
 export { PREVIEW_QUERY, presenceOf, zoomOf };
 
-/** the land's whole pictures in the order the first frame needs them: the plate, the walls, the pieces and the water's bed, then their relief */
 function earlyUnitKey(key: string, bare: string, selected: string): string {
   return selected === bare ? key : `${key}:${selected}`;
 }
@@ -9178,6 +9177,7 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seat
   });
 }
 
+/** the land's whole pictures in the order the first frame needs them: the plate, the walls, the pieces and the water's bed, then their relief */
 export const EARLY_ORDER = ['painted:ground', 'painted:walls', 'painted:objects', 'painted:water-bed', 'painted:footline', 'painted:ground-n', 'painted:walls-n', 'painted:objects-n'];
 
 /** Loads the scene file and builds the mount for the query, or throws. */

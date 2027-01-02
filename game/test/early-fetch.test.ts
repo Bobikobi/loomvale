@@ -46,6 +46,19 @@ describe('the early fetch of a painted land (V5b)', () => {
     expect(await c).toBe('img:c1.png');
   });
 
+  test('a part already on its way, or in, brings the rest of its unit forward all the same', async () => {
+    for (const landed of [false, true]) {
+      const r = rig(1);
+      r.early.want(['a1', 'b1', 'b2', 'a2'].map((k) => ({ key: k, url: `${k}.png`, of: k[0]! })));
+      if (landed) { r.pending.shift()!.done(); await r.flush(); }
+      // a1 was taken by the line before anybody came for it
+      void r.early.get('a1');
+      r.pending.shift()!.done();
+      await r.flush();
+      expect(r.pending.map((p) => p.url), landed ? 'in' : 'on its way').toEqual(['a2.png']);
+    }
+  });
+
   test('a part that failed is asked for again with its unit: the unit\'s waiting parts go ahead with it', async () => {
     const r = rig(1);
     r.early.want(['a1', 'b1', 'c1', 'c2'].map((k) => ({ key: k, url: `${k}.png`, of: k[0]! })));

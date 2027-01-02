@@ -4045,12 +4045,13 @@ export class WorldScene extends Phaser.Scene {
     if (sheets) {
       const own = app.painted && this.session ? figureSheets(this.b, this.session.state, window.location.search) : [];
       const all = [...own, ...clips.map(([ref]) => ref)];
+      // on a slow line what she cannot need yet would take the line from the ground under her
+      const held = this.session !== undefined && app.painted?.untilRoundLit(this.session.pos, () => sheets.freeRest()) === true;
+      if (held) sheets.holdRest();
       // another race's sheets, still on their way from the title's cards or the last game, are not waited for
       sheets.keep(all);
+      if (!held) sheets.freeRest();
       const turn = clipsInTurn(clips);
-      // on a slow line what she cannot need yet would take the line from the ground under her
-      if (this.session && app.painted?.untilRoundLit(this.session.pos, () => sheets.freeRest()) === true) sheets.holdRest();
-      else sheets.freeRest();
       // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
       sheets.ask(turn.first, RANK.pressed);
       sheets.ask(turn.gaits, RANK.gait);

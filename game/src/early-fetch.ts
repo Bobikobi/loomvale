@@ -14,9 +14,11 @@ export const EARLY_AT_ONCE = 2;
 
 export class EarlyImages<B, I> {
   private readonly done = new Map<string, Promise<I>>();
-  /** the keys whose fetch or decode failed, with their file and unit: the next `get` asks for it again */
-  private readonly failed = new Map<string, { url: string; of?: string }>();
-  private readonly queue: { key: string; url: string; of?: string; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
+  /** the keys whose fetch or decode failed, with their file: the next `get` asks for it again */
+  private readonly failed = new Map<string, string>();
+  private readonly queue: { key: string; url: string; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
+  /** what each picture asked for is a part of */
+  private readonly unit = new Map<string, string>();
   private running = 0;
   constructor(
     private readonly port: EarlyPort<B, I>,
@@ -27,10 +29,11 @@ export class EarlyImages<B, I> {
   want(items: readonly { key: string; url: string; of?: string }[]): void {
     for (const { key, url, of } of items) {
       if (this.done.has(key)) continue;
+      if (of !== undefined) this.unit.set(key, of);
       this.done.set(
         key,
         new Promise<I>((resolve, reject) => {
-          this.queue.push({ key, url, of, resolve, reject });
+          this.queue.push({ key, url, resolve, reject });
         }),
       );
     }
@@ -51,14 +54,14 @@ export class EarlyImages<B, I> {
    * One that failed is fetched again here, or the first failure would stand for good (public #1672).
    */
   get(key: string): Promise<I> | undefined {
-    const again = this.failed.get(key);
-    if (again !== undefined) {
+    const url = this.failed.get(key);
+    if (url !== undefined) {
       this.failed.delete(key);
       this.done.delete(key);
-      this.want([{ key, ...again }]);
+      this.want([{ key, url, of: this.unit.get(key) }]);
     }
-    const of = this.queue.find((j) => j.key === key)?.of;
-    if (of !== undefined) this.queue.sort((a, b) => Number(b.of === of) - Number(a.of === of));
+    const of = this.unit.get(key);
+    if (of !== undefined) this.queue.sort((a, b) => Number(this.unit.get(b.key) === of) - Number(this.unit.get(a.key) === of));
     return this.done.get(key);
   }
 
@@ -70,7 +73,7 @@ export class EarlyImages<B, I> {
         .fetch(job.url)
         .then((b) => this.port.decode(b, job.key))
         .then(job.resolve, (e: unknown) => {
-          this.failed.set(job.key, { url: job.url, of: job.of });
+          this.failed.set(job.key, job.url);
           job.reject(e);
         })
         .finally(() => {
