@@ -297,3 +297,19 @@ describe('the soft shade under a kit tree\'s crown', () => {
     expect(run(5000)).toBe(1);
   });
 });
+
+it('the soft crown shade moves and shrinks about the foot', () => {
+  const image = {
+    setPosition: vi.fn().mockReturnThis(),
+    setDisplaySize: vi.fn().mockReturnThis(),
+    setRotation: vi.fn().mockReturnThis(),
+    setVisible: vi.fn().mockReturnThis(),
+  };
+  const q = { im: image, x: 60, y: 40, width: 24, plate: 7 };
+  const woods = new PaintedWoods({ data } as WoodsLoad, 4);
+  Object.assign(woods, { shades: [q], plateShades: new Map([[7, q]]) });
+  woods.plateShade(7, 0.5, [40, 80]);
+  const expected = shadeBoxAt(50, 60, 12);
+  expect(image.setPosition).toHaveBeenCalledWith(expected.x, expected.y);
+  expect(image.setDisplaySize).toHaveBeenCalledWith(expected.w, expected.h);
+});

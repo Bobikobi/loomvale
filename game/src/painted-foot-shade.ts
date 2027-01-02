@@ -49,14 +49,16 @@ export class FootShade {
    * A bit for every point in shade at the hour's shear, the leftmost the lowest: 0 for a piece in the light. `mass` pieces neither shade nor are shaded; `solid` reads piece j's silhouette at a
    * row and a column. A supplemental read skips pairs already covered by the plate. The array is this object's own, written over by the next call.
    */
-  at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean): Uint8Array {
+  at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean, growing?: ReadonlyMap<number, FootPiece | null>): Uint8Array {
     const { pieces, extraFrom, cols, points, all, out } = this;
     out.fill(0);
     this.pairs = 0;
     this.reads = 0;
     for (let j = 0; j < pieces.length; j++) {
       if (mass[j]) continue;
-      const q = pieces[j]!;
+      const posed = growing?.get(j);
+      if (posed === null) continue;
+      const q = posed ?? pieces[j]!;
       const sh = Math.max(1, Math.trunc(q.h * l.sq));
       const run = Math.trunc(sh * l.sl * 1.9);
       const py = q.fy - sh + 1 + Math.trunc(q.h * 0.03);
