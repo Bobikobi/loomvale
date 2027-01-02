@@ -1515,6 +1515,15 @@
       "pts": [[764, 1505], [781, 1500], [806, 1490], [822, 1484], [822, 1466], [822, 1484], [1136, 1484], [1136, 1448]]
     },
     {
+      "id": "trial-sealed-terrace",
+      "kind": "heap",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "TRIAL FAULT: a wall that seals a piece of ledge.",
+      "pts": [[2232, 416], [2350, 416], [2350, 472], [2232, 472], [2232, 416]]
+    },
+    {
       "id": "water-1",
       "kind": "water",
       "height": 0,
