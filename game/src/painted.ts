@@ -7076,8 +7076,9 @@ export class PaintedMount {
   /**
    * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * At night the scene also calls it just before the night pool reads the bodies: an edge that came only after the update made the pool lay a lit figure twice at every breath.
    */
-  private stepEdge(): void {
+  stepEdge(): void {
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
