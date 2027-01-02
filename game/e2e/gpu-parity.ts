@@ -2,7 +2,8 @@
  * Proves the GPU body light (game/src/gpu-body-light.ts) lights a body as the CPU fill does (pool-casters.ts bodyTexels), in a real browser on its own GL (software GL
  * on CI): made-up bodies (a figure under a held torch and a lamp, her shade kept, the 22:30 and 05:45 grades; a lamp's post with its own light, flame and glass; a
  * painted house with its window and rim) lit both ways by `window.__gpuParity()` (game/src/gpu-parity.ts). Bar per case: max diff at most 1 level, none over 2,
- * no texel only one side lit; the lights' boxes and her shadow's patch (pool-box-gl.ts) at 0 (DECISIONS 2026-12-18, the GPU body light).
+ * no texel only one side lit; the same bodies by the card's run in one context (pool-body-gl.ts) at the same bar; the lights' boxes and her shadow's patch (pool-box-gl.ts) at 0
+ * (DECISIONS 2026-12-18, the GPU body light).
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,9 +26,9 @@ try {
   }
   // every part of the fill is read by some case: a case that stops reaching its part would pass without proving it
   const used = new Set(cases.flatMap((c) => c.uses));
-  const missing = ['own', 'window', 'glass', 'glow', 'rim', 'keep', 'grade', 'twin', 'rows', 'facing', 'pane', 'water', 'share', 'patch'].filter((u) => !used.has(u));
+  const missing = ['own', 'window', 'glass', 'glow', 'rim', 'keep', 'grade', 'twin', 'rows', 'facing', 'pane', 'water', 'share', 'patch', 'card'].filter((u) => !used.has(u));
   if (missing.length) throw new Error(`gpu parity: no case reads ${missing.join(', ')}`);
-  if (cases.length < 12) throw new Error(`gpu parity: ${cases.length} cases, 12 expected`);
+  if (cases.length < 28) throw new Error(`gpu parity: ${cases.length} cases, 28 expected`);
 } finally {
   await browser.close();
   server.close();

@@ -1,8 +1,9 @@
 /**
  * The GPU body light's parity check (gpu-body-light.ts against the CPU fill, pool-casters.ts bodyTexels): made-up bodies lit both ways, texel by texel. A figure under a held
  * torch and a lamp, with her shade's keep, without and with the evening's grade; a lamp's post with its own light, a flame's pixels and its lit glass; a painted house with
- * a window's own light and its rim. The lights' boxes and her shadow's patch drawn on the card (box-parity.ts), at bar 0. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
+ * a window's own light and its rim. The same bodies lit by the card's run in one context with nothing read back between them (pool-body-gl.ts, body-parity.ts), at the same bar. The lights' boxes and her shadow's patch drawn on the card (box-parity.ts), at bar 0. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
  */
+import { type CardCase, runBodyParity } from './body-parity';
 import { runBoxParity } from './box-parity';
 import { type GradeRow, gradeAt, gradeTopOf } from './grade-shader';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
@@ -96,8 +97,8 @@ function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?:
   return maps;
 }
 
-/** One body lit on the CPU (rasterCaster, readyLights, lightBody, bodyTexels) and on the GPU, compared. */
-function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean; twin?: number; built?: boolean; covered?: boolean }): ParityCase {
+/** One body lit on the CPU (rasterCaster, readyLights, lightBody, bodyTexels) and on the GPU, compared; what the card's run is asked for the same body goes into `card`. */
+function one(gpu: GpuBodyLight, card: CardCase[], name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean; twin?: number; built?: boolean; covered?: boolean }): ParityCase {
   const r = rasterCaster(v, maps, ART, 0, 0);
   const ready = readyLights(r, lights, o.post === true, o.piece);
   const body = lightBody(r, ready, undefined, o.twin, o.built);
@@ -158,6 +159,13 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     ...(rowsShow ? ['rows'] : []),
     ...(twinShows ? ['twin'] : []),
   ];
+  card.push({
+    name,
+    ask: { v, maps, r, ready, luts, base: kneeBase, passes: PAINTED_POOL.passes, art: ART, landOx: 0, landOy: 0, covered: o.covered === true, more: { rim: rim !== undefined, glass: lit, poolBase: base, flameBase: flame, keep, twin: o.twin, built: o.built } },
+    grade: top && o.grade ? { row: o.grade, top } : undefined,
+    cpu: out,
+    uses,
+  });
   return { name, ...compareTexels(px, r.w, r.h, out, r.w), uses };
 }
 
@@ -176,32 +184,35 @@ export function runParity(): ParityCase[] {
     const held: CasterLight = { ...hand, x: hand.x * ART, y: hand.y * ART, R: 160 };
     const lamp: CasterLight = { x: 118 * ART, y: 116 * ART, R: 220, held: false, high: 60 };
     const out: ParityCase[] = [];
-    out.push(one(gpu, 'figure, torch and lamp', fig, fv, [held, lamp], {}));
-    out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
-    out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
-    out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
+    const card: CardCase[] = [];
+    out.push(one(gpu, card, 'figure, torch and lamp', fig, fv, [held, lamp], {}));
+    out.push(one(gpu, card, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
+    out.push(one(gpu, card, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
+    out.push(one(gpu, card, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
     // the water's band at its fullest: both sides carry its maths
-    out.push(one(gpu, 'the water colours, the 07:30 grade', sheet(48, 64, 4, { water: true }), fv, [held, lamp], { grade: morning }));
+    out.push(one(gpu, card, 'the water colours, the 07:30 grade', sheet(48, 64, 4, { water: true }), fv, [held, lamp], { grade: morning }));
     // a person with a night lift by its twin (BODY_NIGHT, light.ts twinLift): the pool's mean over the lift, the knee from the lifted base
-    out.push(one(gpu, 'figure, a twin at 1.3, the 22:30 grade', fig, fv, [held, lamp], { grade: night, twin: 1.3 }));
+    out.push(one(gpu, card, 'figure, a twin at 1.3, the 22:30 grade', fig, fv, [held, lamp], { grade: night, twin: 1.3 }));
     // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit
     const post = sheet(32, 96, 2, { glow: true, glass: true });
     const pv: CasterView = { bx: 200, by: 72, bw: 8, bh: 24, cutX: 0, cutY: 0, cutW: 32, cutH: 96, flipX: false, footY: 96 };
     const own: CasterLight = { x: 204 * ART, y: 96 * ART, R: 220, held: false, high: 70 };
-    out.push(one(gpu, 'lamp post, own light, glow and glass', post, pv, [own, held], { post: true, lit: true, drawn: true }));
-    out.push(one(gpu, 'lamp post, the 22:30 grade', post, pv, [own], { post: true, lit: true, grade: night }));
+    out.push(one(gpu, card, 'lamp post, own light, glow and glass', post, pv, [own, held], { post: true, lit: true, drawn: true }));
+    out.push(one(gpu, card, 'lamp post, the 22:30 grade', post, pv, [own], { post: true, lit: true, grade: night }));
     // a painted house (full-size maps, its rim) lit by its own window and a lamp
     const house = sheet(96, 80, 3, { full: true });
     const hv: CasterView = { bx: 300, by: 60, bw: 24, bh: 20, cutX: 0, cutY: 0, cutW: 96, cutH: 80, flipX: false, footY: 80 };
     const win: CasterLight = { x: 312 * ART, y: 84 * ART, R: 120, held: false, high: 40, of: 5, glass: [4, 5, 2, 0] };
-    out.push(one(gpu, 'house, its window and a lamp, rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { piece: 5, built: true }));
+    out.push(one(gpu, card, 'house, its window and a lamp, rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { piece: 5, built: true }));
     // a named piece (painted-stand.ts lightRows): its wall on a line of its own, a thing in its yard, baked ground; a lamp in the yard between them
     const yard: SheetMaps = { ...house, rows: lightRows({ base: [[0, 40], [95, 52]], parts: [{ box: [10, 50, 40, 66], ground: 66 }], flat: [[[42, 54], [94, 58], [94, 78], [42, 78]]] }, 79, 96, 80) };
-    out.push(one(gpu, 'a piece on rows of its own, a lamp in its yard', yard, hv, [{ ...lamp, x: 312 * ART, y: 74 * ART, R: 125 }], { built: true }));
+    out.push(one(gpu, card, 'a piece on rows of its own, a lamp in its yard', yard, hv, [{ ...lamp, x: 312 * ART, y: 74 * ART, R: 125 }], { built: true }));
     // a tree of the painting: no rim, lit to its last texel, in the open and with another piece before it
-    out.push(one(gpu, 'a painted tree, no rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], {}));
-    out.push(one(gpu, 'a painted tree, no rim, part of it covered', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { covered: true }));
-    out.push(one(gpu, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn, built: true }));
+    out.push(one(gpu, card, 'a painted tree, no rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], {}));
+    out.push(one(gpu, card, 'a painted tree, no rim, part of it covered', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { covered: true }));
+    out.push(one(gpu, card, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn, built: true }));
+    // the same bodies by the card's run, every body of one grade asked together
+    out.push(...runBodyParity(card, PAINTED_POOL.passes, LUT_MAX));
     out.push(...runBoxParity());
     return out;
   } finally {

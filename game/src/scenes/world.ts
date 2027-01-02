@@ -7093,6 +7093,7 @@ export class WorldScene extends Phaser.Scene {
     pool.noRim = hold.has('norim');
     pool.noGlass = hold.has('noglass');
     pool.gpuBodyOn = hold.has('gpubody');
+    pool.bodyOnCard = hold.has('bodycard');
     pool.gpuCheckAll = hold.has('gpucheck');
     pool.glDraws = hold.has('poolgl');
     pool.boxOnCard = !hold.has('noboxgl') && !hold.has('oldbox');

@@ -1,0 +1,171 @@
+/**
+ * The bodies lit by the card's run of pool-body-gl.ts in a bare WebGL2 context against the processor's fill (pool-casters.ts bodyTexels), texel by texel: the very cases gpu-parity.ts
+ * lights, all the bodies under one grade asked together and drawn in one run, as the pool draws a drawing's bodies, each into a target a little larger than itself. Run with gpu-parity.ts
+ * by the browser test `game/e2e/gpu-parity.ts`; no scene, no Phaser.
+ */
+import { compareTexels } from './gpu-body-light';
+import type { ParityCase } from './gpu-parity';
+import type { GradeRow, GradeTop } from './grade-shader';
+import { type BodyDevice, BodyGl, SHARED, bodyPrograms } from './pool-body-gl';
+import type { BodyAsk } from './pool-body-page';
+
+/** One body of a case: what the card is asked, the grade it is lit under, the processor's texels (`ask.r.w` a row) and what the case reads. */
+export interface CardCase {
+  name: string;
+  ask: BodyAsk;
+  grade?: { row: GradeRow; top: GradeTop };
+  cpu: Uint32Array;
+  uses: string[];
+}
+
+interface Target {
+  f: WebGLFramebuffer;
+  t: WebGLTexture;
+  w: number;
+  h: number;
+}
+
+/** The room a body's target has over its raster, as the pool's (painted-pool.ts casterTexFor). */
+const ROOM = 8;
+
+/** A bare WebGL2 context as the bodies' card. */
+function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): BodyDevice<WebGLTexture, Target> & { target(w: number, h: number): Target; pixels(t: Target, w: number, h: number): Uint8Array } {
+  const programs = bodyPrograms(passes, lutMax).map((text, k) => {
+    const program = gl.createProgram()!;
+    for (const [kind, src] of [[gl.VERTEX_SHADER, text.vs], [gl.FRAGMENT_SHADER, text.fs]] as const) {
+      const s = gl.createShader(kind)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`body shader ${k}: ${gl.getShaderInfoLog(s)}`);
+      gl.attachShader(program, s);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`body shader ${k}: ${gl.getProgramInfoLog(program)}`);
+    const types = new Map<string, number>();
+    for (let i = 0; i < (gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number); i++) {
+      const u = gl.getActiveUniform(program, i)!;
+      types.set(u.name, u.type);
+    }
+    gl.useProgram(program);
+    text.units.forEach((name, i) => gl.uniform1i(gl.getUniformLocation(program, name), i));
+    return { program, types };
+  });
+  gl.bindVertexArray(gl.createVertexArray());
+  const set = (k: number, u: Readonly<Record<string, number | readonly number[]>>): void => {
+    const { program, types } = programs[k]!;
+    gl.useProgram(program);
+    for (const name in u) {
+      const type = types.get(name);
+      // a number the program does not read (the compiler took it out)
+      if (type === undefined) continue;
+      const at = gl.getUniformLocation(program, name);
+      const v = u[name]!;
+      if (typeof v === 'number') {
+        if (type === gl.FLOAT) gl.uniform1f(at, v);
+        else gl.uniform1i(at, v);
+      } else if (type === gl.INT_VEC4) gl.uniform4iv(at, v as number[]);
+      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, v as number[]);
+      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(at, v as number[]);
+      else throw new Error(`body parity: ${name} is of a kind the rig does not set (${type})`);
+    }
+  };
+  const picture = (w: number, h: number): WebGLTexture => {
+    const t = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
+  };
+  return {
+    ready: () => !gl.isContextLost(),
+    epoch: () => gl,
+    widest: () => gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
+    picture,
+    send: (t, x, y, w, h, bytes) => {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    },
+    drop: (t) => gl.deleteTexture(t),
+    read: (target) => target.t,
+    set,
+    draw: (k, target, pictures, u, n, clear) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.f);
+      gl.viewport(0, 0, target.w, target.h);
+      if (clear) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      // each texel as it is, its alpha too
+      gl.disable(gl.BLEND);
+      set(k, u);
+      pictures.forEach((t, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+      });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    },
+    destroy: () => {
+      for (const { program } of programs) gl.deleteProgram(program);
+    },
+    target: (w, h) => {
+      const t = picture(w, h);
+      const f = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`body parity: a target of ${w} x ${h} is not whole`);
+      return { f, t, w, h };
+    },
+    // the texels of the target's top left `w` x `h`, its first row first (the target's first row is the card's last)
+    pixels: (target, w, h) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.f);
+      const all = new Uint8Array(target.w * target.h * 4);
+      gl.readPixels(0, 0, target.w, target.h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+      const out = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) out.set(all.subarray(((target.h - 1 - y) * target.w) * 4, ((target.h - 1 - y) * target.w + w) * 4), y * w * 4);
+      return out;
+    },
+  };
+}
+
+/**
+ * Every case lit by the card's run against the processor's texels: the cases of one grade in one run, twice over (the second run finds the sheets' pictures sent and the targets
+ * drawn once already, as every drawing after the first does). A texel outside a body's raster must stay clear.
+ */
+export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax: number): ParityCase[] {
+  const gl = document.createElement('canvas').getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+  if (!gl) throw new Error('body parity: no WebGL2 context');
+  const d = bareCard(gl, passes, lutMax);
+  try {
+    const card = new BodyGl(d, { p1: d.target(...SHARED.p1), s1: d.target(...SHARED.s1), s2: d.target(...SHARED.s2) });
+    const targets = cases.map((c) => d.target(c.ask.r.w + ROOM, c.ask.r.h + ROOM));
+    const grades = [...new Set(cases.map((c) => c.grade?.row))];
+    const out: ParityCase[] = [];
+    for (let run = 0; run < 2; run++) {
+      for (const row of grades) {
+        const group = cases.map((c, k) => ({ c, t: targets[k]! })).filter((e) => e.c.grade?.row === row);
+        card.begin();
+        for (const { c, t } of group) if (!card.add(c.ask, t, t.w, t.h)) throw new Error(`body parity: ${c.name} does not fit the card`);
+        card.flush(group[0]!.c.grade);
+        if (run === 0) continue;
+        for (const { c, t } of group) {
+          const { w, h } = c.ask.r;
+          const tally = compareTexels(d.pixels(t, w, h), w, h, c.cpu, w);
+          // nothing of the body outside its raster: the target's room stays clear
+          const whole = d.pixels(t, t.w, t.h);
+          let spilt = 0;
+          for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((x >= w || y >= h) && whole[(y * t.w + x) * 4 + 3]) spilt++;
+          out.push({ name: `${c.name}, on the card`, ...tally, gpuOnly: tally.gpuOnly + spilt, uses: [...c.uses, 'card'] });
+        }
+      }
+    }
+    const err = gl.getError();
+    if (err !== gl.NO_ERROR) throw new Error(`body parity: gl error ${err}`);
+    if (card.sent.draws !== 2 * (2 * cases.length + 2 * grades.length)) throw new Error(`body parity: ${card.sent.draws} draws for ${cases.length} bodies in ${grades.length} runs, twice`);
+    return out;
+  } finally {
+    d.destroy();
+    (gl.getExtension('WEBGL_lose_context') as { loseContext(): void } | null)?.loseContext();
+  }
+}
