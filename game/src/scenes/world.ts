@@ -228,7 +228,7 @@ import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { STUMP_FACE, breakWindows, rowsOverCut } from '../painted-fall';
 import { FALL_BRANCH, FALL_BRANCH_ENDS, FALL_FADE, FALL_HIT, FALL_LEAVES, FALL_LIES, FALL_PIECE_MS, FALL_REST, fallPiecePose, fallPieces, fallPose } from '../tree-fall';
-import { baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, takesHour, unitOf } from '../kitart';
+import { baseOf, baseScale, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, standingRows, standingTall, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, trunkRef, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
@@ -239,6 +239,9 @@ import { FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
+import { GainFloats } from '../gain-float';
+import { opaqueBoxOf } from '../opaque-box';
+import { alphaOfRgba, frameRgba } from '../sheet-alpha';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
 import { doorOpensFor, doorTileOf, nearDoor } from '../room-doors';
 import { Townspeople, type Homebody, type TownspeopleWorld } from './townspeople';
@@ -663,6 +666,9 @@ export class WorldScene extends Phaser.Scene {
   /** the town's chimney tops in world px, and the one column of single puffs that stands for the town's smoke (NEXT 16 d) */
   private chimneys: { x: number; y: number }[] = [];
   private smokeMark: Phaser.GameObjects.Image[] = [];
+  /** the gained items that hang over her head (gain-float.ts), and her head as it was read when the last one came */
+  private readonly gains = new GainFloats();
+  private gainHead = { over: 0, tall: 0 };
   /** the halos of things on the ground (ground-halo.ts) */
   private readonly halos = new GroundHalos(this);
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -1263,6 +1269,7 @@ export class WorldScene extends Phaser.Scene {
       this.cutPlayer();
       // every move and pose of the update is done, and the display list is not yet sorted: a flash is laid on its body again
       this.effects.settle(this.time.now);
+      if (this.gains.any) this.stepGains();
     });
     const syncTwins = (): void => {
       if (!this.built) return;
@@ -1275,6 +1282,7 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
+      this.gains.clear();
       this.figureMask?.destroy();
       this.figureMask = undefined;
       this.frameAlpha?.stopAhead();
@@ -8626,10 +8634,34 @@ export class WorldScene extends Phaser.Scene {
       const ref = this.b.items[e.item]?.sprite;
       if (!ref || !this.b.sprites[ref]) continue;
       // at the size it lies and is carried at: a felled log rose larger than the one who cut it
-      const img = layOnGround(kitImage(this, this.player.x, this.player.y - 24, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref)).setDepth(DEPTH.fx);
-      this.tweens.add({ targets: img, y: img.y - 14, alpha: 0, delay: i * 120, duration: 900, onComplete: () => img.destroy() });
+      const img = layOnGround(kitImage(this, this.player.x, this.player.y, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref)).setDepth(DEPTH.fx);
+      if (i === 0) this.gainHead = this.headNow();
+      this.gains.add(img, this.drawnExtent(img), this.time.now, i);
       i++;
     }
+  }
+
+  /** How high her head stands, world units, on the sheet of her race that stands facing the viewer: a swing's raised tool is no part of her height. */
+  private headNow(): { over: number; tall: number } {
+    const { key: k } = this.playerFrame('down');
+    const tex = this.textures.get(k);
+    const tall = standingTall(k, tex);
+    // a sheet that names no ground point (the pixel ground) stands on the bottom of its frame
+    if (!tall) return { over: this.player.displayHeight, tall: this.player.displayHeight };
+    return { over: tall - feetBelowSheet(k, tex), tall };
+  }
+
+  /** The drawn part of a picture, world units: how wide it is, and how far its lowest row lies under the picture's middle. */
+  private drawnExtent(img: Phaser.GameObjects.Image): { width: number; below: number } {
+    const f = img.frame;
+    const rgba = frameRgba(f.source.image as CanvasImageSource, f);
+    const [x0, , x1, y1] = rgba ? opaqueBoxOf(alphaOfRgba(rgba, f.cutWidth * f.cutHeight), f.cutWidth, 0, 0, f.cutWidth, f.cutHeight) : [0, 0, f.cutWidth, f.cutHeight];
+    return { width: (x1 - x0) * img.scaleX, below: (y1 - f.cutHeight / 2) * img.scaleY };
+  }
+
+  private stepGains(): void {
+    const { over, tall } = this.gainHead;
+    this.gains.step(this.time.now, { x: this.player.x, crown: this.player.y - over, tall }, RICH.motion);
   }
 
   // ------------------------------------------------------------ interaction
