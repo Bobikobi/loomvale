@@ -7815,10 +7815,11 @@ export class PaintedMount {
    * Where the pool of a light she holds lies, world units: drawnSole across, and down the sheet's standing sole (standSole, one per facing), held while she walks so the
    * pool does not bob with her steps (heldPoolAt).
    */
-  standingSole(p: Phaser.GameObjects.Sprite): [number, number] {
-    const [sx] = this.soleOf(p);
+  standingSole(p: Phaser.GameObjects.Sprite, out: [number, number] = [0, 0]): [number, number] {
     const feet = this.feetOf(p);
-    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), worldRow(p, p.frame.cutHeight, feet.stand)];
+    out[0] = p.x + (0.5 - p.originX) * p.displayWidth + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
+    out[1] = worldRow(p, p.frame.cutHeight, feet.stand);
+    return out;
   }
 
   /**

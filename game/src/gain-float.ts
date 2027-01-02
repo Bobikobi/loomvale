@@ -39,8 +39,14 @@ export interface GainPicture {
   destroy(): unknown;
 }
 
-interface Hung<Picture> {
-  picture: Picture;
+interface GainLight<Picture> {
+  image: Picture;
+  groundX: number;
+  ground: number;
+  before: true;
+}
+
+interface Hung<Picture> extends GainLight<Picture> {
   from: number;
   /** from the figure's middle, world units: set when it comes and kept, so a picture never jumps sideways for another's coming or going */
   dx: number;
@@ -52,14 +58,19 @@ interface Hung<Picture> {
 export class GainFloats<Picture extends GainPicture = GainPicture> {
   private hung: Hung<Picture>[] = [];
 
-  forEachPicture(visit: (picture: Picture) => void): void {
-    for (const { picture } of this.hung) visit(picture);
+  appendLightBodies(out: { push(body: GainLight<Picture>): unknown }, groundX: number, ground: number): void {
+    for (let i = 0; i < this.hung.length; i++) {
+      const hung = this.hung[i]!;
+      hung.groundX = groundX;
+      hung.ground = ground;
+      out.push(hung);
+    }
   }
 
   /** `turn`: the picture's number among those of the same moment. `tall`: the figure's standing height, world units. */
   add(picture: Picture, drawn: { width: number; below: number }, now: number, turn: number, tall: number): void {
     picture.setAlpha(0);
-    this.hung.push({ picture, from: now + turn * GAIN.staggerMs, dx: this.room(drawn.width, GAIN.apart * tall), ...drawn });
+    this.hung.push({ image: picture, groundX: 0, ground: 0, before: true, from: now + turn * GAIN.staggerMs, dx: this.room(drawn.width, GAIN.apart * tall), ...drawn });
   }
 
   /** The place nearest over the head where a picture this wide meets none that hangs: over it, then beside one of them, the right one of two as near. */
@@ -87,11 +98,11 @@ export class GainFloats<Picture extends GainPicture = GainPicture> {
     for (const h of this.hung) {
       const age = now - h.from;
       if (age >= GAIN_MS) {
-        h.picture.destroy();
+        h.image.destroy();
         continue;
       }
-      h.picture.setPosition(x + h.dx, crown - (GAIN.gap + GAIN.rise * gainRisen(age, motion)) * tall - h.below);
-      h.picture.setAlpha(gainAlpha(age));
+      h.image.setPosition(x + h.dx, crown - (GAIN.gap + GAIN.rise * gainRisen(age, motion)) * tall - h.below);
+      h.image.setAlpha(gainAlpha(age));
       this.hung[kept++] = h;
     }
     this.hung.length = kept;

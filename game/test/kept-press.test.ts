@@ -8,6 +8,9 @@ import { type Action, type Bundle, type State, makeWalkable, newState, step } fr
 
 import { app } from '../src/app';
 import { T } from '../src/config';
+import { GainFloats } from '../src/gain-float';
+import { StoneLayer } from '../src/scenes/stones';
+import { PackLayer } from '../src/scenes/packs';
 import { Piles } from '../src/scenes/piles';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
@@ -375,7 +378,7 @@ describe('taking a lying thing with a pointer', () => {
       downX: image.x, downY: image.y, worldX: image.x, worldY: image.y,
       leftButtonDown: () => true, leftButtonReleased: () => true,
     };
-    return { ...r, world, pointer, dig, spot };
+    return { ...r, world, pointer, dig, spot, image };
   }
 
   beforeEach(() => { vi.stubGlobal('MouseEvent', class {}); });
@@ -428,17 +431,96 @@ describe('taking a lying thing with a pointer', () => {
     expect(played.b).toBe(0);
   });
 
-  test('a kept tap does not take a replacement picture', async () => {
+  test('a small find can be hit outside its drawn frame', async () => {
+    const { world, pointer, dig, spot } = await withFind(1);
+    pointer.x += T * 0.28;
+    pointer.downX = pointer.x;
+    world.mousePress(pointer);
+    world.pointerRelease(pointer);
+    expect(dig).toHaveBeenCalledExactlyOnceWith(spot);
+
+    const image = (world as unknown as { digs: Map<string, { x: number; depth: number }> }).digs.get(spot)!;
+    Object.assign(world, { piles: {
+      itemAt: () => 'core/axe', pictureAt: () => ({ ...image, x: image.x + T * 0.28, depth: 10 }),
+    } });
+    // This time the find's box wins even though the other item's padding also covers the point.
+    pointer.x = image.x;
+    pointer.downX = pointer.x;
+    world.mousePress(pointer);
+    world.pointerRelease(pointer);
+    expect(dig).toHaveBeenCalledTimes(2);
+  });
+
+  test('a walking click keeps the pressed find when the camera moves', async () => {
+    const { world, pointer, dig, spot } = await withFind(1);
+    world.mousePress(pointer);
+    Object.assign(world, { cameras: { main: { getWorldPoint: () => ({ x: pointer.x + T, y: pointer.y }) } } });
+    world.pointerRelease(pointer);
+    expect(dig).toHaveBeenCalledExactlyOnceWith(spot);
+
+    const { world: other, pointer: next, dig: missed, session } = await withFind(1);
+    other.mousePress(next);
+    other.pointerRelease({ ...next, x: next.x + 13 });
+    other.mousePress(next);
+    session.pos = [11, 12];
+    other.pointerRelease(next);
+    expect(missed).not.toHaveBeenCalled();
+  });
+
+  test('a kept click takes the stone from its rebuilt pile picture', async () => {
     const r = await withFind(1);
     hold(r as unknown as Rig, 200);
-    const tap = { ...r.pointer, event: {} };
+    const kind = 'core/stone';
+    const x = 12.5 * T;
+    const picture = { ...r.image, x };
+    const shown = new Map([['12,12', { kinds: [kind], images: [picture] }]]);
+    const stones = Object.assign(Object.create(StoneLayer.prototype) as object, { shown });
+    const liftStone = vi.fn();
+    Object.assign(r.world, { stones, liftStone });
+    const tap = { ...r.pointer, event: {}, x, downX: x };
     r.world.mousePress(tap);
     r.world.pointerRelease(tap);
-    const digs = (r.world as unknown as { digs: Map<string, object> }).digs;
-    digs.set(r.spot, { ...digs.get(r.spot) });
+    const replacement = { ...picture };
+    shown.set('12,12', { kinds: [kind], images: [replacement] });
     for (let i = 0; i < 20; i++) await r.frame();
-    expect(r.dig).not.toHaveBeenCalled();
-    expect(r.played.a).toBe(0);
+    expect(liftStone.mock.calls[0]?.[0]).toBe(kind);
+    expect(liftStone.mock.calls[0]?.[1].image).toBe(replacement);
+  });
+
+  test('a mouse click over a find still lays the log in hand', async () => {
+    const { world, pointer, dig } = await withFind(1);
+    const lay = vi.fn();
+    Object.assign(world, { layingFire: { item: 'core/log', turns: 0 }, target: () => ({ placingLog: true, run: lay }) });
+    world.mousePress(pointer);
+    world.pointerRelease(pointer);
+    expect(lay).toHaveBeenCalledOnce();
+    expect(dig).not.toHaveBeenCalled();
+
+    const { world: byPack, pointer: overPack, image } = await withFind(1);
+    const drop = { pack: 4, index: 0, size: 0.25, x: image.x / T, y: image.y / T };
+    const shown = new Map([[4, { at: [12, 12], until: Infinity, drops: new Map([[0, { image, drop }]]) }]]);
+    const packs = Object.assign(Object.create(PackLayer.prototype) as object, { shown });
+    const takeFromPack = vi.fn();
+    Object.assign(byPack, { packs, layingFire: { item: 'core/log', turns: 0 }, takeFromPack });
+    byPack.mousePress(overPack);
+    byPack.pointerRelease(overPack);
+    expect(takeFromPack).toHaveBeenCalledExactlyOnceWith({ t: 'takepackitem', pack: 4, index: 0, at: [12, 12] });
+  });
+
+  test('at equal depth the later display-list picture wins', async () => {
+    const { world, pointer, dig, image } = await withFind(1);
+    const stone = { ...image };
+    const displayList = { list: [image, stone], getIndex: (entry: unknown) => displayList.list.indexOf(entry as typeof image) };
+    Object.assign(image, { displayList });
+    Object.assign(stone, { displayList });
+    const shown = new Map([['12,12', { kinds: ['core/stone'], images: [stone] }]]);
+    const stones = Object.assign(Object.create(StoneLayer.prototype) as object, { shown });
+    const liftStone = vi.fn();
+    Object.assign(world, { stones, liftStone });
+    world.mousePress(pointer);
+    world.pointerRelease(pointer);
+    expect(liftStone).toHaveBeenCalledOnce();
+    expect(dig).not.toHaveBeenCalled();
   });
 
   test('clicking a find out of reach still throws', async () => {
@@ -458,6 +540,25 @@ describe('taking a lying thing with a pointer', () => {
     expect(dig).not.toHaveBeenCalled();
     expect(session.state.nodes).toEqual(woke.nodes);
   });
+});
+
+test('successive pickup-light frames reuse the gains and the list', () => {
+  const { world } = rig();
+  const gains = new GainFloats();
+  const picture = { setPosition: vi.fn(), setAlpha: vi.fn(), destroy: vi.fn() };
+  gains.add(picture, { width: 8, below: 4 }, 0, 0, 16);
+  const scene = Object.assign(world, { gains, groundLit: new Map(), pickupAir: [], appendGroundLight: vi.fn() }) as unknown as {
+    litPickupPictures(painted: { standingSole(): number[] }): { image: unknown; ground: number; groundX: number }[];
+  };
+  let x = 3;
+  const painted = { standingSole: () => [x, 8] };
+  const first = scene.litPickupPictures(painted);
+  const body = first[0];
+  x = 4;
+  const second = scene.litPickupPictures(painted);
+  expect(second).toBe(first);
+  expect(second[0]).toBe(body);
+  expect(body).toMatchObject({ image: picture, groundX: 4, ground: 8 });
 });
 
 test('only eligible gear from put-down piles enters the ground halo list', () => {

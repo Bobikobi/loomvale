@@ -210,13 +210,16 @@ export class StoneLayer {
     return image && { image, heap: v!.images.length === 1 && i > 0 };
   }
 
-  hitAt(key: string, hits: (image: Phaser.GameObjects.Image) => boolean): { kind: string; image: Phaser.GameObjects.Image; heap: boolean } | undefined {
+  hitAt(key: string, offer: (image: Phaser.GameObjects.Image, kind: string) => boolean): { kind: string; image: Phaser.GameObjects.Image; heap: boolean } | undefined {
     const v = this.shown.get(key);
     if (!v) return;
-    for (let i = v.images.length - 1; i >= 0; i--) {
+    let hit;
+    for (let i = 0; i < v.images.length; i++) {
       const image = v.images[i]!;
-      if (hits(image)) return { image, kind: v.kinds[i % v.kinds.length]!, heap: v.images.length === 1 && v.kinds.length > 1 };
+      const kind = v.kinds[i % v.kinds.length]!;
+      if (offer(image, kind)) hit = { image, kind, heap: v.images.length === 1 && v.kinds.length > 1 };
     }
+    return hit;
   }
 
   /**

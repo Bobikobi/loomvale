@@ -7,6 +7,7 @@ import type { HaloThing } from '../ground-halo';
 import { baseScale, kitImage } from '../kitart';
 import { frameBoxShare, groundFit } from '../painted-scale';
 import { dropMotion, scatterPack, type ScatterSpot } from '../pack-scatter';
+import { PickupHit } from '../pickup-hit';
 import type { Motion } from '../stone-art';
 
 type Pickup = Extract<Action, { t: 'takepackitem' }>;
@@ -113,20 +114,18 @@ export class PackLayer {
   }
 
   /** One tap selects a settled picture whose pack is in reach. */
-  tap(x: number, y: number, tick: number, at: Tile, hits?: (image: Phaser.GameObjects.Image) => boolean): Pickup | undefined {
+  tap(x: number, y: number, tick: number, at: Tile): Pickup | undefined {
+    const hit = new PickupHit(x * T, y * T);
+    return this.pick(tick, at, (image, drop) => hit.accepts(image, drop.size * T * 0.7));
+  }
+
+  /** Offers each settled picture in reach, for a new tap or an already pressed id. */
+  pick(tick: number, at: Tile, offer: (image: Phaser.GameObjects.Image, drop: Drop) => boolean): Pickup | undefined {
     let hit: Drop | undefined;
-    let nearest = Infinity;
-    let front = -Infinity;
     for (const pack of this.shown.values()) {
       if (tick >= pack.until || !near(at, { x: pack.at[0], y: pack.at[1], w: 1, h: 1 })) continue;
-      for (const view of pack.drops.values()) {
-        if (view.motion || !view.image) continue;
-        const drop = view.drop;
-        const distance = (x - drop.x) ** 2 + (y - drop.y) ** 2;
-        if (hits ? (!hits(view.image) || view.image.depth < front) : (distance > Math.max(0.3, drop.size * 0.7) ** 2 || distance >= nearest)) continue;
-        front = view.image.depth;
-        hit = drop;
-        nearest = distance;
+      for (const { motion, image, drop } of pack.drops.values()) {
+        if (!motion && image && offer(image, drop)) hit = drop;
       }
     }
     return hit && pickup(hit, at);

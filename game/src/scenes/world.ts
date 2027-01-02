@@ -114,7 +114,7 @@ import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { unseatedKey } from '../painted-seat';
 import { firstRow } from '../map-shift';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
-import { POOL_ART, PaintedPool, type AirBody, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
+import { POOL_ART, PaintedPool, groundAirBody, type AirBody, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { prepareFlameSheet } from '../flame-sheets';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
@@ -228,6 +228,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, setSheetsOn, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
+import { PickupHit, pickupVisible } from '../pickup-hit';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
@@ -323,7 +324,6 @@ export interface Target {
 
 interface PickupTarget {
   id: string;
-  image: Phaser.GameObjects.Image;
   run: () => void;
 }
 
@@ -700,6 +700,7 @@ export class WorldScene extends Phaser.Scene {
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the gained items that hang over her head (gain-float.ts), and her head as it was read when the last one came */
   private readonly gains = new GainFloats<Phaser.GameObjects.Image>();
+  private readonly gainSole: [number, number] = [0, 0];
   private gainHead = { over: 0, tall: 0 };
   /** the drawn box of each item's frame, read once */
   private readonly gainBoxes = new WeakMap<Phaser.Textures.Frame, OpaqueBox>();
@@ -754,7 +755,7 @@ export class WorldScene extends Phaser.Scene {
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private readonly groundLit = new Map<Phaser.GameObjects.Image, AirBody>();
   private readonly pickupAir: AirBody[] = [];
-  private pickupPress?: { pointer: number; target: PickupTarget };
+  private pickupPress?: { pointer: number; id: string };
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
   private campCycles = new Map<string, Cycle>();
@@ -7415,22 +7416,24 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     if (this.groundLit.has(image)) return;
-    this.groundLit.set(image, { image, ground: image.y + (1 - image.originY) * image.displayHeight, before: false, grounded: true });
+    this.groundLit.set(image, groundAirBody(image));
     if (image.getData('lightAtFootTracked')) return;
     image.setData('lightAtFootTracked', true);
     image.once(Phaser.GameObjects.Events.DESTROY, () => this.groundLit.delete(image));
   };
 
+  private readonly appendGroundLight = (body: AirBody): void => { this.pickupAir.push(body); };
+
   private litPickupPictures(painted: NonNullable<typeof app.painted>): readonly AirBody[] | undefined {
     const flight = this.stones?.takenLit();
-    if (!this.groundLit.size && !this.gains.any) return flight;
     const air = this.pickupAir;
     air.length = 0;
-    for (const body of this.groundLit.values()) air.push(body);
+    if (!this.groundLit.size && !this.gains.any) return flight;
+    this.groundLit.forEach(this.appendGroundLight);
     if (flight?.length) air.push(...flight);
     if (this.gains.any) {
-      const [groundX, ground] = painted.standingSole(this.player);
-      this.gains.forEachPicture((image) => air.push({ image, groundX, ground, before: true }));
+      const sole = painted.standingSole(this.player, this.gainSole);
+      this.gains.appendLightBodies(air, sole[0], sole[1]);
     }
     return air;
   }
@@ -8664,47 +8667,39 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private pointerPickup(s: GameSession, x: number, y: number): PickupTarget | undefined {
+    const hit = new PickupHit(x, y);
+    return this.pickupTarget(s, (_id, image, reach) => hit.accepts(image, reach));
+  }
+
+  private pickupTarget(s: GameSession, accepts: (id: string, image: Phaser.GameObjects.Image, reach?: number) => boolean): PickupTarget | undefined {
     if (this.hands(s) === 'away' || carriedKind(this.b, s.state) !== undefined) return;
-    const hits = (image: Phaser.GameObjects.Image): boolean => {
-      if (!image.visible || image.alpha <= 0.2) return false;
-      const dx = x - image.x;
-      const dy = y - image.y;
-      const cos = Math.cos(image.rotation);
-      const sin = Math.sin(image.rotation);
-      const across = dx * cos + dy * sin + image.originX * image.displayWidth;
-      const down = dy * cos - dx * sin + image.originY * image.displayHeight;
-      if (across < 0 || across > image.displayWidth || down < 0 || down > image.displayHeight) return false;
-      if (!image.isCropped) return true;
-      const crop = (image as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
-      const px = (image.flipX ? image.displayWidth - across : across) / Math.abs(image.scaleX);
-      const py = (image.flipY ? image.displayHeight - down : down) / Math.abs(image.scaleY);
-      return px >= crop.x && px <= crop.x + crop.width && py >= crop.y && py <= crop.y + crop.height;
-    };
     let target: PickupTarget | undefined;
     const offer = (id: string, image: Phaser.GameObjects.Image | undefined, run: () => void): void => {
-      if (image && (!target || target.image.depth <= image.depth) && hits(image)) target = { id, image, run };
+      if (image && accepts(id, image)) target = { id, run };
     };
-    const [sx, sy] = s.pos;
-    const underfoot = key(sx, sy);
-    const pile = this.piles?.itemAt(underfoot);
-    const picture = this.piles?.pictureAt(underfoot);
-    if (pile) offer(`pile:${underfoot}:${pile}`, picture, () => this.takePile(s, pile, picture));
-    const stone = this.stones?.hitAt(underfoot, hits);
-    if (stone) offer(`stone:${underfoot}:${stone.kind}`, stone.image, () => this.liftStone(stone.kind, stone));
-    for (let ty = sy - 1; ty <= sy + 1; ty++) {
-      for (let tx = sx - 1; tx <= sx + 1; tx++) {
-        const id = this.nodeAt.get(key(tx, ty));
-        const inst = id && this.b.instances[id];
-        const find = inst && this.b.treasures[inst.source];
-        if (id && find && !find.tool && spotOpen(this.b, s.state, id)) offer(`find:${id}`, this.digs.get(id), () => app.ui.dig(id));
+    if (!this.layingFire) {
+      const [sx, sy] = s.pos;
+      const underfoot = key(sx, sy);
+      const pile = this.piles?.itemAt(underfoot);
+      const picture = this.piles?.pictureAt(underfoot);
+      if (pile) offer(`pile:${underfoot}:${pile}`, picture, () => this.takePile(s, pile, picture));
+      const stone = this.stones?.hitAt(underfoot, (image, kind) => accepts(`stone:${underfoot}:${kind}`, image));
+      if (stone) target = { id: `stone:${underfoot}:${stone.kind}`, run: () => this.liftStone(stone.kind, stone) };
+      for (let ty = sy - 1; ty <= sy + 1; ty++) {
+        for (let tx = sx - 1; tx <= sx + 1; tx++) {
+          const id = this.nodeAt.get(key(tx, ty));
+          const inst = id && this.b.instances[id];
+          const find = inst && this.b.treasures[inst.source];
+          if (id && find && !find.tool && spotOpen(this.b, s.state, id)) offer(`find:${id}`, this.digs.get(id), () => app.ui.dig(id));
+        }
+      }
+      if (this.lyingTorches?.any) for (const torch of torchesInReach(s.state, s.pos, s.tick)) {
+        const t = torchTargetAt(this.b, s.state, s.tick, s.pos, torch.at, torch.id);
+        if (t) offer(`torch:${torch.id}`, this.lyingTorches.pictureOf(torch.id), () => this.takeTorch(t.action));
       }
     }
-    if (this.lyingTorches?.any) for (const torch of torchesInReach(s.state, s.pos, s.tick)) {
-      const t = torchTargetAt(this.b, s.state, s.tick, s.pos, torch.at, torch.id);
-      if (t) offer(`torch:${torch.id}`, this.lyingTorches.pictureOf(torch.id), () => this.takeTorch(t.action));
-    }
-    const drop = this.packs?.tap(x / T, y / T, s.tick, s.pos, hits);
-    if (drop) offer(`pack:${drop.pack}:${drop.index}`, this.packs?.lyingAt(drop.pack, drop.index)?.image, () => this.takeFromPack(drop));
+    const drop = this.packs?.pick(s.tick, s.pos, (image, d) => accepts(`pack:${d.pack}:${d.index}`, image, d.size * T * 0.7));
+    if (drop) target = { id: `pack:${drop.pack}:${drop.index}`, run: () => this.takeFromPack(drop) };
     return target;
   }
 
@@ -8721,11 +8716,9 @@ export class WorldScene extends Phaser.Scene {
     if (!press || press.pointer !== pointer.id) return;
     this.pickupPress = undefined;
     if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
-    const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const stillThere = (): PickupTarget | undefined => {
       const s = this.session;
-      const target = s && this.pointerPickup(s, x, y);
-      return target?.id === press.target.id && target.image === press.target.image ? target : undefined;
+      return s && this.pickupTarget(s, (id, image) => id === press.id && pickupVisible(image));
     };
     const target = stillThere();
     if (!target) return;
@@ -9210,7 +9203,7 @@ export class WorldScene extends Phaser.Scene {
       const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const target = this.pointerPickup(s, x, y);
       if (target) {
-        this.pickupPress = { pointer: pointer.id, target };
+        this.pickupPress = { pointer: pointer.id, id: target.id };
         return;
       }
     }
