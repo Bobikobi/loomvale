@@ -22,7 +22,7 @@ import { type Stands, groundAt } from '../../game/src/painted-stand';
 import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
-import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers } from './node-crowns';
+import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers, standingPieces } from './node-crowns';
 import { openPaintedScene } from './painted-store';
 import { CELL, SCENE } from './valley-overlap';
 
@@ -185,10 +185,10 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const kept = read<ShelterFile>(repo, SHELTER);
   const shapes = read<CrownsFile>(repo, CROWNS);
   if (JSON.stringify(kept.from) !== JSON.stringify(shapes.from)) return [{ file: SHELTER, where: 'from', level: 'error', message: `the trees were read from another drawing than ${CROWNS}: ${again}` }];
-  const covers = [...shapes.pieces.map(pieceCover), ...setCovers(b, repo)];
+  const covers = [...standingPieces(shapes.pieces, repo).map(pieceCover), ...setCovers(b, repo)];
   let seats: RoofSeat[];
   try {
-    seats = roofSeats(shapes.pieces.map(pieceCover), repo);
+    seats = roofSeats(standingPieces(shapes.pieces, repo).map(pieceCover), repo);
   } catch (e) {
     return [{ file: SHELTER, where: 'roofs', level: 'error', message: (e as Error).message }];
   }
@@ -216,7 +216,7 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('the content does not assemble: run "pnpm check"');
   const shapes = read<CrownsFile>(repo, CROWNS);
-  const pieces = shapes.pieces.map(pieceCover);
+  const pieces = standingPieces(shapes.pieces, repo).map(pieceCover);
   const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
   const head = { format: 1, scene: SCENE, from: shapes.from };
   writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ],\n "roofs": [\n${roofSeats(pieces, repo).map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`);

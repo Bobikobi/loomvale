@@ -35,9 +35,9 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
 };
 
 describe('which piece is which tree', () => {
-  test('every node of the painted oaks has one line, and every line is a node', () => {
+  test('every node of the painted oaks has one line or is drawn again, and every line is a node', () => {
     expect(nodes).toHaveLength(12);
-    expect(file.trees.map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
+    expect([...file.trees, ...file.redrawn!].map((t) => tileKey(t.x, t.y)).sort()).toEqual(nodes.map(([, i]) => tileKey(i.x, i.y)).sort());
   });
 
   test('adding the valley trees preserves the placement of every earlier node', () => {
@@ -83,6 +83,7 @@ describe('which piece is which tree', () => {
     expect(parseTrees({ ...file, trees: [{ x: 1.5, y: 2, piece: '567fb58e3447' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: 'oak' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: '567fb58e3447', parts: ['leaf'] }] }, 'valley-v1')).toBeUndefined();
+    expect(parseTrees({ ...file, redrawn: [{ x: 1.5, y: 2 }] }, 'valley-v1')).toBeUndefined();
     const o = { i: 3, kind: 'oak', x0: 0, y0: 0, w: 1, h: 1, fx: 0, fy: 0 };
     const [trunk, rock] = ['36e38ba732ae', '304c68072d4b'];
     const one = { ...file, trees: [{ x: 16, y: 17, piece: trunk }] };

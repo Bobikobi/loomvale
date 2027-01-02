@@ -83,7 +83,9 @@ describe('painted trees for felling', () => {
       expect(row.reason, row.piece).toBeTruthy();
     }
     const published = read('game/painted/valley-v1.trees.json').trees;
-    expect(rows.filter((row) => row.verdict === 'whole').map(({ x, y, piece, parts }) => [x, y, piece, parts]).sort())
+    // the audit reads the plate's drawing, where the trees taken out still are
+    const gone = new Set<string>(read('game/painted/valley-v1.blocks.json').gone.pieces);
+    expect(rows.filter((row) => row.verdict === 'whole' && !gone.has(row.piece)).map(({ x, y, piece, parts }) => [x, y, piece, parts]).sort())
       .toEqual(published.map((row: { x: number; y: number; piece: string; parts?: string[] }) => [row.x, row.y, row.piece, row.parts ?? []]).sort());
   }, 20_000);
 });

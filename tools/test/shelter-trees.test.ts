@@ -8,9 +8,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ShelterFile, WildGround } from '../../game/src/painted-wild';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { type Cover, pieceCover, setCovers } from '../src/node-crowns';
+import { type Cover, pieceCover, setCovers, standingPieces } from '../src/node-crowns';
 import { openPaintedScene } from '../src/painted-store';
 import { HIDDEN, SHELTER, crownOf, hiddenAt, offRoof, roofSeats, shelterIssues, shelterTrees } from '../src/shelter-trees';
+import { goneNumbers } from '../src/valley-overlap';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 
 /** The trunk of a tree whose animal stands on the point of land tile (4, 4), scene (288, 320), without a step aside. */
@@ -83,7 +84,7 @@ describe('the valley', () => {
   const json = <T>(file: string): T => JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8')) as T;
   const kept = json<ShelterFile>(SHELTER);
   const { pieces } = json<{ pieces: Parameters<typeof pieceCover>[0][] }>('game/painted/valley-v1.crowns.json');
-  const shapes = pieces.map(pieceCover);
+  const shapes = standingPieces(pieces).map(pieceCover);
   const roots: string[] = [];
   afterAll(() => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
   /** a repository of the files the check reads, with the shelter file changed */
@@ -113,6 +114,12 @@ describe('the valley', () => {
     expect(await offRoof(plate)).toEqual([]);
     // where a bird stood in the air beside the roof (27.12), and the chimney of the same cottage
     for (const [x, y] of [[80, 28], [64, 20]] as const) expect(await offRoof(plate, [['house #359', x, y]])).toHaveLength(1);
+  });
+
+  it('never sends an animal under a tree that was taken out', () => {
+    const gone = goneNumbers(REPO_ROOT);
+    expect(gone.size).toBeGreaterThan(0);
+    expect(kept.trees.filter((t) => gone.has(Number(t.piece.split('#')[1])))).toEqual([]);
   });
 
   it('passes as it stands', () => expect(shelterIssues(bundle)).toEqual([]));

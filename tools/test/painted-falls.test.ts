@@ -34,6 +34,13 @@ describe("the painting's trees that fall", () => {
     expect(said([{ ...first, parts: ['000000000000'] }, ...file.trees.slice(1)])).toEqual([expect.stringContaining('trees.0: the land has no piece 000000000000')]);
   });
 
+  it('takes a node drawn again in place of its line, and refuses one that is no node or has a line too', () => {
+    const again = (redrawn: { x: number; y: number }[]): string[] => fallIssues(b, { ...file, redrawn }, pieces).map((i) => i.message);
+    expect(again(file.redrawn!)).toEqual([]);
+    expect(again(file.redrawn!.slice(1))).toEqual([expect.stringContaining('has no line here')]);
+    for (const t of [{ x: 1, y: 1 }, file.trees[0]!]) expect(again([...file.redrawn!, { x: t.x, y: t.y }])).toEqual([expect.stringContaining(`no painted node stands on ${t.x},${t.y}`)]);
+  });
+
   it('asks nothing of a world without such trees', () => {
     expect(fallIssues({ instances: {}, resources: {} }, undefined, pieces)).toEqual([]);
   });

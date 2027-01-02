@@ -31,7 +31,7 @@ import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowM
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, standingBlocks } from './painted-blocks';
+import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, plateFeet, standingBlocks } from './painted-blocks';
 import type { Hearth } from './kit-feet';
 import { growthStep } from './growth';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
@@ -1341,7 +1341,7 @@ export class PaintedMount {
     if (!this.discs) {
       this.feetKept ??= landDiscs(this.x0, this.y0);
       const woods = this.woodsLoad?.data;
-      this.discs = this.feetKept(this.blocksFile, [this.scene, () => this.scene.feet ?? []], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
+      this.discs = this.feetKept(this.blocksFile, [this.blocksFile?.gone ?? this.scene, () => plateFeet(this.blocksFile, this.scene.feet ?? [])], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
     }
     if (!this.alteredTrees.size) return this.discs;
     return this.growthDiscs ??= this.discs.flatMap((disc) => {

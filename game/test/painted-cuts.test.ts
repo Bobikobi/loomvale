@@ -72,6 +72,24 @@ describe('the valley\'s cuts', () => {
     for (const [i, p] of data.pieces.entries()) if (p.kind === OAK_CUT) for (const [x, y] of p.at ?? []) expect(oakDrawingAt(picks, x, y)?.cut, `${p.id} ${x},${y}`).toBe(i);
   });
 
+  test('every dead tree of the map has a drawing that names its place, and every named place has its tree', () => {
+    const spots = cutSpots(b, data);
+    const picks = cutPicks(data, spots, X0, Y0, 64, firstRow(b.map));
+    const here = spots.filter((s) => s.kind === 'props/dead_tree');
+    expect(here).toHaveLength(7);
+    for (const s of here) expect(data.pieces[picks.get(`props/dead_tree@${s.x},${s.y}`)!]!.at, `${s.x},${s.y}`).toContainEqual([s.x, s.y]);
+    for (const p of data.pieces) for (const [x, y] of p.at ?? []) expect(spots.some((s) => s.kind === p.kind && s.x === x && s.y === y), `${p.id} ${x},${y}`).toBe(true);
+  });
+
+  test('a painted oak drawn again is a cut\'s and not the painting\'s, and a standing painted oak is no cut\'s', () => {
+    const { trees, redrawn } = JSON.parse(readFileSync(join(dir, 'valley-v1.trees.json'), 'utf8')) as { trees: { x: number; y: number }[]; redrawn: { x: number; y: number }[] };
+    const oaks = cutSpots(b, data).filter((s) => s.kind === OAK_CUT);
+    const has = (t: { x: number; y: number }): boolean => oaks.some((s) => s.x === t.x && s.y === t.y);
+    expect(redrawn.length).toBeGreaterThan(0);
+    expect(redrawn.filter((t) => !has(t))).toEqual([]);
+    expect(trees.filter(has)).toEqual([]);
+  });
+
   test('the stage pins its cut and ground edge to the foot and fits both sides of the roots', () => {
     const trees = JSON.parse(readFileSync(join(dir, 'valley-v1.trees.json'), 'utf8')) as { trees: { piece: string }[] };
     const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data, sheet: {} as HTMLCanvasElement }, X0, Y0);
@@ -151,10 +169,10 @@ describe('which drawing a thing wears', () => {
     }
   });
 
-  test('the seven oak drawings keep apart from each other and their sources', () => {
+  test('the nine oak drawings keep apart from each other and their sources', () => {
     const drawings = oakDrawings(data, placed, X0, Y0, 64);
     const oaks = placed.filter((s) => s.kind === OAK_CUT).map((s) => ({ ...s, ...oakDrawingAt(drawings, s.x, s.y)! }));
-    expect(new Set(oaks.map((s) => s.cut)).size).toBe(7);
+    expect(new Set(oaks.map((s) => s.cut)).size).toBe(9);
     for (const [i, a] of oaks.entries()) {
       const distance2 = (b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
       expect(cutSources(data.pieces[a.cut]!, X0, Y0, 64).every((b) => distance2(b) > (a.flip ? 4 : TWIN_TILES2))).toBe(true);
@@ -263,8 +281,8 @@ describe('the frame and the key', () => {
   test('only the game\'s own kit gives way: a creator\'s bush keeps its own hand', () => {
     expect(cutKindOf(data, BUSH)).toBe('props/bush_berry');
     expect(cutKindOf(data, 'someone/kit:props/bush_berry')).toBeUndefined();
-    // the dead tree keeps the kit's dark wood, the owner's pick of 06.12
-    expect(cutKindOf(data, TREE)).toBeUndefined();
+    expect(cutKindOf(data, TREE)).toBe('props/dead_tree');
+    expect(cutKindOf(data, 'someone/kit:props/dead_tree')).toBeUndefined();
     expect(cutKindOf(data, 'core/base-kit:props/constructor')).toBeUndefined();
   });
 

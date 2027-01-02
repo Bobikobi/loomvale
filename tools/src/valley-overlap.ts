@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { BlocksFile } from '../../game/src/painted-blocks';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import type { Issue } from './load';
 
@@ -160,12 +161,23 @@ function readSceneText(repo: string): string | null {
   }
 }
 
+/** The numbers of the plate's pieces that were taken out of the land for good (blocks.json `gone`): nothing is hidden by them, nobody shelters at them. */
+export function goneNumbers(repo: string): Set<number> {
+  const at = (name: string): string => join(repo, 'game', 'painted', `${SCENE}.${name}.json`);
+  if (!existsSync(at('blocks')) || !existsSync(at('pieces'))) return new Set();
+  const gone = new Set((JSON.parse(readFileSync(at('blocks'), 'utf8')) as BlocksFile).gone?.pieces);
+  const { pieces } = JSON.parse(readFileSync(at('pieces'), 'utf8')) as { pieces: Record<string, string> };
+  return new Set(Object.entries(pieces).flatMap(([i, id]) => (gone.has(id) ? [Number(i)] : [])));
+}
+
 /** The check's own entry: reads the files, or says nothing when the scene is not on this machine. */
 export function valleyOverlapIssues(repo: string): Issue[] {
   const text = readSceneText(repo);
   if (text === null) return [];
   try {
-    const scene = JSON.parse(text) as SceneData;
+    const gone = goneNumbers(repo);
+    const whole = JSON.parse(text) as SceneData;
+    const scene = { ...whole, objects: whole.objects.filter((o) => !gone.has(o.i)) };
     const woods = JSON.parse(readFileSync(join(repo, 'game', 'painted', `${SCENE}.woods.json`), 'utf8')) as WoodsData;
     const map = JSON.parse(readFileSync(join(repo, 'content', 'core', 'map.json'), 'utf8')) as { map: { props: MapProp[]; slots: MapSlot[] } };
     return overlapIssues(scene, woods, map.map.props, map.map.slots);

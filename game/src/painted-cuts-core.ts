@@ -84,7 +84,8 @@ export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, dat
   };
   for (const p of b.map.props) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
   for (const [id, i] of Object.entries(b.instances)) {
-    if (i.kind === 'resource' && b.resources[i.source]?.painted) continue;
+    // a tree of the painting is its own drawing, until a cut names its tile: the painted one was taken out then
+    if (i.kind === 'resource' && b.resources[i.source]?.painted && !data.pieces.some((p) => p.at?.some(([x, y]) => x === i.x && y === i.y))) continue;
     add(drawingAt(b, id), i.x, i.y);
   }
   return out;

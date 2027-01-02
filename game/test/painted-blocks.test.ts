@@ -18,7 +18,7 @@ import { appearSlots, makeWalkable, newState, step, stepRuleFor } from '@game/ke
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import bodyGround from '../src/body-ground.json';
-import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, landDiscs, plateFeet, standingBlocks } from '../src/painted-blocks';
 import { behindTrunk } from '../src/contact';
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -967,17 +967,31 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
         for (const id of l.pieces ?? []) expect(drawn, `${l.id}: piece ${id}`).toContain(id);
       }
     }
-    expect(clearedPieces(blocks, [])).toEqual([]);
-    expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
+    // the restores alone: the trees taken out for good are another matter (below)
+    const lines = { ...blocks, gone: undefined };
+    expect(clearedPieces(lines, [])).toEqual([]);
+    expect(clearedPieces(lines, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
     // broken out of a way still shut, each thing goes alone, its drawing and its line
     for (const [stage, line] of [['old-heap', 'ruin-heap-nw'], ['north', 'ruin-arch-fall-north'], ['west', 'ruin-arch-fall-west'], ['east', 'ruin-arch-fall-east']] as const) {
       const gone = [`${ARCH}#${stage}`];
-      expect(clearedPieces(blocks, gone)).toEqual(blocks.lines.find((l) => l.id === line)!.pieces);
+      expect(clearedPieces(lines, gone)).toEqual(blocks.lines.find((l) => l.id === line)!.pieces);
       expect(blocks.lines.filter((l) => !standingBlocks(blocks, gone)!.lines.includes(l)).map((l) => l.id)).toEqual([line]);
     }
-    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-east', 'arch-fall-seam', 'arch-loose-corner', 'arch-fall-west', 'arch-fall-north', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east']);
+    expect(clearedPieces(lines, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-east', 'arch-fall-seam', 'arch-loose-corner', 'arch-fall-west', 'arch-fall-north', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
     expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
+  });
+
+  test('a tree taken out for good is never drawn and stops nobody, whatever is restored, and every other trunk still does', () => {
+    const { pieces } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> };
+    const gone = blocks.gone!;
+    expect(new Set(gone.pieces).size).toBe(gone.pieces.length);
+    for (const id of gone.pieces) expect(Object.values(pieces), id).toContain(id);
+    for (const restored of [[], ['core/old-bridge'], [ARCH]]) expect(clearedPieces(blocks, restored).slice(0, gone.pieces.length)).toEqual(gone.pieces);
+    const feet: [number, number, number][] = [[10, 20, 4], [30, 40, 9], ...gone.feet.map(([x, y]): [number, number, number] => [x, y, 6])];
+    expect(plateFeet(blocks, feet)).toEqual(feet.slice(0, 2));
+    expect(plateFeet({ ...blocks, gone: undefined }, feet)).toEqual(feet);
+    expect(plateFeet(undefined, feet)).toEqual(feet);
   });
 });

@@ -24,7 +24,7 @@ import { mirroredAt } from '../src/plantlook';
 import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf, trunkRef } from '../src/kit-feet';
-import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { type BlocksFile, blockFeet, landDiscs, plateFeet, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
@@ -119,11 +119,14 @@ async function paintedThings(): Promise<Thing[]> {
   const rests = side<{ lying: string[]; embedded: string[] }>('rests');
   const lies = new Set([...rests.lying, ...rests.embedded]);
   const sheets = await Promise.all(scene.tiles.units.map((u) => readLayer(async (file) => readFileSync(join(LAND, file)), u.layers.find((l) => l.name === 'objects')!, true)));
+  // the trees taken out of the land are not drawn
+  const out = new Set(side<BlocksFile>('blocks').gone?.pieces);
   return scene.objects.flatMap((o, i): Thing[] => {
     const [u, sx, sy] = scene.tiles.pieces[i]!;
     const sheet = sheets[u];
     if (!sheet || o.masspart) return [];
     const id = pieces.pieces[String(i)]!;
+    if (out.has(id)) return [];
     const stand = stands.pieces[id];
     const line = heightOf(heights, pieces, i);
     const rows = stand && groundMap(stand, o.fy - o.y0, o.w, o.h);
@@ -215,7 +218,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
   const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
   const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
   const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
-  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed, paintedOakAt(b))({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => plateFeet(side<BlocksFile>('blocks'), scene.feet)], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -354,7 +357,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   const under = (x: number, y: number) => feet(x, y, state.player);
   const s = { pos: [0, 0] as [number, number], tick: 0, state };
   const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
-  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED, paintedOakAt(bundle))({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => plateFeet(side<BlocksFile>('blocks'), scene.feet)], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const FAR = 3 * ART_PX;
   const out = { flights: 0, back: [] as string[], twice: [] as string[], crossed: 0 };
   for (const t of [...painted, ...kitThings(bundle)].filter((q) => ids.includes(q.id))) {
@@ -453,7 +456,7 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
-    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed, paintedOakAt(bundle))({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
+    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed, paintedOakAt(bundle))({ tick: 0, state: start.state } as never, trunkDiscsOf([...plateFeet(side<BlocksFile>('blocks'), scene.feet), ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
     return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 720 && d.y < 1420) };
   };
 

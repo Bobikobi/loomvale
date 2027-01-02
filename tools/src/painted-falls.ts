@@ -1,6 +1,6 @@
 /**
  * The trees of the painting that can be felled (a resource with `painted`): every node has its line in the land's trees file, every line its node, and every line's pieces are ones the land
- * holds. A node with no line would stand as the kit's oak on top of a painted one; a line with no node is a tree that never falls; a piece's id can change when the land is cut again.
+ * holds. A node whose painted tree was taken out stands in `redrawn` in place of a line. A node with no line would stand as the kit's oak on top of a painted one; a line with no node is a tree that never falls; a piece's id can change when the land is cut again.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +30,7 @@ export function fallIssues(b: Pick<Bundle, 'instances' | 'resources'>, file: Tre
       seen.add(id);
     }
   });
+  for (const t of file.redrawn ?? []) if (!open.delete(tileKey(t.x, t.y))) issues.push(err('redrawn', `no painted node stands on ${t.x},${t.y}, or a line of the trees has it`));
   for (const [at, id] of open) issues.push(err('trees', `node ${id} on ${at} is a tree of the painting and has no line here: the kit's oak would stand on the painted one`));
   return issues;
 }
