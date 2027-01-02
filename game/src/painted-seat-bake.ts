@@ -538,7 +538,10 @@ export class SeatBake {
       const green = data[p + 1]!;
       return data[p + 3]! >= 128 && green >= 75 && leafGreen(data[p]!, green, data[p + 2]!);
     });
-    return makeSeat(source, feet, planted);
+    return makeSeat(source, feet, planted, (column, row) => {
+      const p = pixelAt(column, row);
+      return [data[p] ?? 0, data[p + 1] ?? 0, data[p + 2] ?? 0];
+    });
   }
 
   private seat(source: SeatSource): Promise<Seat | undefined> {
