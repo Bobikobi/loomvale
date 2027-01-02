@@ -273,6 +273,7 @@ export class NaturePlayer {
     if (heard) this.strikeMetres = heard.distanceMetres;
     const room = cellar ? 'cellar' : sheltered ? 'house' : 'open';
     if (room !== this.thunderRoom || (heard && room !== 'open')) {
+      if (room === 'cellar') this.thunderTakes.endRoll();
       this.thunderRoom = room;
       const { share, cutoff } = room === 'open' ? { share: 1, cutoff: this.context.sampleRate / 2 }
         : room === 'house' ? throughWalls(this.strikeMetres)
@@ -280,7 +281,7 @@ export class NaturePlayer {
       this.glide(this.thunder.gain, share);
       this.glide(this.thunderWalls.frequency, cutoff);
     }
-    if (heard) this.thunderTakes.strike(heard);
+    if (heard) this.thunderTakes.strike(heard, undefined, cellar);
   }
 
   sleepRoll(strike: ThunderStrike, destination: AudioNode, signal: AbortSignal): void {

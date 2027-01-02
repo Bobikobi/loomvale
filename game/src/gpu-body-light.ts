@@ -23,39 +23,8 @@ const VS = `#version 300 es
 in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
-/** One texel of the body: its mask, relief normal and palest colour from the sheet (rasterCaster), then its share of the lights (lightCaster), coloured (casterTexel) and held under white (kneeTexel). */
-const FS = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp usampler2D;
-precision highp isampler2D;
-uniform usampler2D uAlpha;  // aw x ah, the sheet's alpha
-uniform usampler2D uNormal; // nw x nh RGBA
-uniform usampler2D uColour; // aw x ah RGB, the sheet's colours as coloursOf lists them
-uniform isampler2D uCol;    // w x 3: the sheet column under texel column i at tap t, -1 off the body
-uniform isampler2D uRow;    // h x 3
-uniform sampler2D uTable;   // per light (row), its smooth level at every quarter art px
-uniform usampler2D uLut;    // per light (row), its colour per 1/255 of a share
-uniform sampler2D uSum;     // 1 x 1: the body's sum of top and of share (pass 2)
-uniform int uPass;          // 1: share and top; 2: the texel
-uniform ivec2 uOrigin;      // the raster's corner, art px of the land
-uniform ivec2 uSize;
-uniform int uFoot;
-uniform bool uLying;
-uniform bool uFlip;
-uniform bool uFull;
-uniform ivec2 uA;           // aw, ah
-uniform ivec2 uN;           // nw, nh
-uniform bool uHasColour;
-uniform int uLights;
-uniform vec4 uL[${MAX_LIGHTS}];   // x, y, gx, gy
-uniform vec4 uL2[${MAX_LIGHTS}];  // gh, dc, mean, table length
-uniform float uLutMax;
-uniform vec3 uBase;
-uniform float uPasses;
-uniform vec4 uT;            // relief, gain, low, high
-uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
-uniform vec2 uFo;           // foLow, foHigh
+/** The evening's grade as the knee reads it (grade-shader.ts gradeTopOf at the figure, pool 1): its uniforms and `gtop`, the brightest channel a colour shows after it. Shared with pool-body-gl.ts. */
+export const GRADE_GLSL = `
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
 uniform vec3 uGM1;
@@ -70,26 +39,6 @@ uniform vec3 uGHue;
 uniform vec3 uGChroma;
 uniform vec3 uGWater;       // the water's band: its share, the turn's cosine and sine times the gain
 uniform vec3 uGWaterDir;    // its middle's direction, and the low sun on the water
-uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
-uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
-uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
-uniform bool uRim;
-uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart)
-uniform bool uHasFlags;
-uniform isampler2D uFeet;   // aw x ah: each pixel's ground row from the body's foot, and the part it belongs to (SheetMaps.rows)
-uniform bool uHasFeet;
-uniform highp sampler2D uParts;   // parts x (lights + 1): each part's centre distance and mean shade a light; the last row the columns it spans (r.bodies)
-uniform bool uGlassOn;
-uniform vec3 uTint;
-uniform float uBurn;
-uniform vec3 uBaseNight;    // the night's light the glass is lit over (the pool's base, not the drawn body's white)
-uniform vec3 uGlow;         // glowTexel's bytes
-uniform sampler2D uKeep;    // (w x n) x h: the share each light keeps under her shade
-uniform bool uHasKeep;
-out vec4 o;
-
-float jsRound(float x) { return floor(x + 0.5); }
-
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
 float c01(float x) { return min(1.0, max(0.0, x)); }
 float smoothJ(float e0, float e1, float x) { float t = c01((x - e0) / (e1 - e0)); return t * t * (3.0 - 2.0 * t); }
@@ -156,6 +105,62 @@ float gtop(vec3 p) {
   vec3 mm = p + (u - p) * uGC.w;
   return max(mm.r, max(mm.g, mm.b));
 }
+`;
+
+/** One texel of the body: its mask, relief normal and palest colour from the sheet (rasterCaster), then its share of the lights (lightCaster), coloured (casterTexel) and held under white (kneeTexel). */
+const FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+precision highp isampler2D;
+uniform usampler2D uAlpha;  // aw x ah, the sheet's alpha
+uniform usampler2D uNormal; // nw x nh RGBA
+uniform usampler2D uColour; // aw x ah RGB, the sheet's colours as coloursOf lists them
+uniform isampler2D uCol;    // w x 3: the sheet column under texel column i at tap t, -1 off the body
+uniform isampler2D uRow;    // h x 3
+uniform sampler2D uTable;   // per light (row), its smooth level at every quarter art px
+uniform usampler2D uLut;    // per light (row), its colour per 1/255 of a share
+uniform sampler2D uSum;     // 1 x 1: the body's sum of top and of share (pass 2)
+uniform int uPass;          // 1: share and top; 2: the texel
+uniform ivec2 uOrigin;      // the raster's corner, art px of the land
+uniform ivec2 uSize;
+uniform int uFoot;
+uniform bool uLying;
+uniform bool uFlip;
+uniform bool uFull;
+uniform ivec2 uA;           // aw, ah
+uniform ivec2 uN;           // nw, nh
+uniform bool uHasColour;
+uniform int uLights;
+uniform vec4 uL[${MAX_LIGHTS}];   // x, y, gx, gy
+uniform vec4 uL2[${MAX_LIGHTS}];  // gh, dc, mean, table length
+uniform float uLutMax;
+uniform vec3 uBase;
+uniform float uPasses;
+uniform vec4 uT;            // relief, gain, low, high
+uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
+uniform vec2 uFo;           // foLow, foHigh
+uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
+uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
+uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
+uniform bool uRim;
+uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart)
+uniform bool uHasFlags;
+uniform isampler2D uFeet;   // aw x ah: each pixel's ground row from the body's foot, and the part it belongs to (SheetMaps.rows)
+uniform bool uHasFeet;
+uniform highp sampler2D uParts;   // parts x (lights + 1): each part's centre distance and mean shade a light; the last row the columns it spans (r.bodies)
+uniform bool uGlassOn;
+uniform vec3 uTint;
+uniform float uBurn;
+uniform vec3 uBaseNight;    // the night's light the glass is lit over (the pool's base, not the drawn body's white)
+uniform vec3 uGlow;         // glowTexel's bytes
+uniform sampler2D uKeep;    // (w x n) x h: the share each light keeps under her shade
+uniform bool uHasKeep;
+out vec4 o;
+
+float jsRound(float x) { return floor(x + 0.5); }
+
+${GRADE_GLSL}
 
 
 int under(int i, int j, int a, int b) {

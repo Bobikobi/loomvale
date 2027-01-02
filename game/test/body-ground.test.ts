@@ -113,11 +113,10 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(steps).toBeGreaterThan(200);
   });
 
-  test('a walk held any way over it tells the kernel open tiles alone, each within the reach of one report and paid for by the time walked', () => {
+  test.each([7, 3 * 7919, 9 * 7919, 19 * 7919])('a walk (seed %i) tells reachable tiles and pays for them by the time walked', (seed) => {
     const rule = stepRuleFor(b);
     const land: Open = (x, y, from) => walkable(x, y, down.player) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || rule(from[0], from[1], x, y));
     const open: Open = (x, y, from) => ground.open(land, x, y, from);
-    let seed = 7;
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
     // a tile that lies behind another named one is the inside of a house or a wall: what is drawn there holds her as in a cut one
@@ -136,33 +135,77 @@ describe('the ground her body walks on that the map calls shut', () => {
       let pos = first;
       // the server's own count of a walk's time, from a full purse as after a stand
       let [tick, movedAt] = [0, 0];
+      const frameMs = 1000 / 60;
       let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs: b.params.move_reach_max * LIGHT_STEP_MS, leg: null };
       for (let leg = 0; leg < 60; leg++) {
         const [dx, dy] = AROUND[roll(AROUND.length)]!;
         for (let f = 0; f < 24; f++) {
           const was = w.tile();
-          tick += 1000 / 60;
-          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, way, held);
+          // Both sessions round each frame before stamping a report.
+          tick += Math.round(frameMs);
+          const entered = w.frame([dx, dy], frameMs, LIGHT_STEP_MS, way, held);
           const on = w.tile();
           // the scene's own rule (world.ts): off this ground each tile entered is told as it is
           const tiles = [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
           for (const to of tiles) {
             expect(walkDistance(b, down, [...pos], [...to], 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
-            const at = Math.round(tick);
-            const paid = spendWalk(b, { ...down, player: { ...down.player, at: [...pos], movedAt } }, [...pos], [...to], at, purse.at, purse.creditMs, purse.leg);
+            const paid = spendWalk(b, { ...down, player: { ...down.player, at: [...pos], movedAt } }, [...pos], [...to], tick, purse.at, purse.creditMs, purse.leg);
             expect(paid, `told ${pos} then ${to}: more way than the time walked pays for`).toBeDefined();
             purse = paid!;
-            movedAt = at;
+            movedAt = tick;
             pos = to;
             told++;
           }
           // else the scene sets her down on the told tile's middle (world.ts besideTold)
-          expect(ground.holds(on[0], on[1], pos) || (on[0] === pos[0] && on[1] === pos[1]), `body on ${on}, told on ${pos}`).toBe(true);
+          if (on[0] !== pos[0] || on[1] !== pos[1]) {
+            if (!ground.holds(on[0], on[1], pos)) throw new Error(`body on ${on}, told on ${pos}`);
+          }
         }
       }
     }
     expect(told).toBeGreaterThan(500);
   }, 120_000);
+
+  test.each([
+    [165, 768, [2, 10], [2, 12]],
+    [176, 770, [2, 10], [2, 12]],
+    [143, 769, [2, 10], [2, 12]],
+    [166, 770, [2, 10], [2, 12]],
+    [1314, 705, [19, 9], [20, 11]],
+    [1259, 705, [20, 9], [19, 11]],
+    [512.4, 705.9, [7, 11], [8, 11]],
+  ] as const)('a report at body %i,%i follows the land from %j to %j', (x, y, from, tile) => {
+    const reports = ground.told(x, y, from);
+    let at = from as readonly [number, number];
+    for (const to of reports) {
+      expect(walkDistance(b, down, [...at], [...to], 2), `told ${at} then ${to}`).toBeDefined();
+      at = to;
+    }
+    expect(at).toEqual(tile);
+  });
+
+  test.each([
+    [[29, 17], [32, 17], [28, 17], 2547, []],
+    [[29, 17], [32, 17], [28, 17], 2630, []],
+    [[29, 17], [32, 17], [28, 17], 2689, []],
+    [[29, 17], [32, 17], [28, 17], 2747, []],
+    // The next ordinary step still draws on the credit left by the crossing.
+    [[19, 14], [21, 14], [19, 14], 2518, [{ tick: 150, to: [19, 15] }]],
+  ] as const)('the crossing at %j from %j to %j pays for its reports with %i ms', (body, from, target, creditMs, next) => {
+    let at: [number, number] = [...from];
+    let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs, leg: null };
+    const reports = ground.told(body[0] * 64 + 32, body[1] * 64 + 32, at);
+    expect(reports.at(-1)).toEqual(target);
+    expect((body[0] === target[0] && body[1] === target[1]) || ground.holds(body[0], body[1], target)).toBe(true);
+    for (const { tick, to } of [...reports.map((to) => ({ tick: 0, to })), ...next]) {
+      expect(walkDistance(b, down, at, [...to], 2), `told ${at} then ${to}`).toBeDefined();
+      const view = { ...down, player: { ...down.player, at, movedAt: purse.at } };
+      const paid = spendWalk(b, view, at, [...to], tick, purse.at, purse.creditMs, purse.leg);
+      expect(paid, `told ${at} then ${to} with ${purse.creditMs} ms`).toBeDefined();
+      purse = paid!;
+      at = [...to];
+    }
+  });
 
   test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow what is drawn stops her there', () => {
     expect(ground.beside(3, 21)).toEqual([[2, 22]]);

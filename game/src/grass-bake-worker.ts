@@ -187,11 +187,11 @@ async function shadeOf(job: Job): Promise<void> {
   if (shade) layGrassShade(image, shade, ask.w, 0, 0);
   await withSeats(async () => {
     const unit = seatUnit(ask.unit);
-    await seats?.shade(ask, image, unit);
-    if (unit) seatedUnits.set(ask.unit, { unit, grass: shade });
+    if (unit) await seats?.shade(ask, image, unit);
     const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
+    if (unit && !skippedUnits.has(unit.key)) seatedUnits.set(ask.unit, { unit, grass: shade });
     answer({ unit: ask.unit, chunks: [], done: true, bitmap, ms: job.ms + performance.now() - from });
-    if (unit) await seatVariants(unit);
+    if (unit) await finishGround(unit);
   });
 }
 
@@ -217,6 +217,7 @@ async function run(): Promise<void> {
     } catch (err) {
       console.warn(`painted: the grass of ${job.ask.unit} was not made off the main thread (${String(err)})`);
       jobs.splice(jobs.indexOf(job), 1);
+      if (!job.ask.real) skipGround(job.ask.unit);
       answer({ unit: job.ask.unit, chunks: [], done: true, ms: -1 });
     }
     // what was sent meanwhile (another unit, a step of hers) is heard before the next few
@@ -242,7 +243,9 @@ function layGrassShade(image: ImageData, shade: Uint8Array, stride: number, x: n
 let seats: SeatBake | undefined;
 const seatedSkins = new Set<string>();
 const seatedUnits = new Map<string, { unit: SeatUnit; grass?: Uint8Array }>();
-const seatUnit = (key: string): SeatUnit | undefined => seats?.land.units.find((u) => u.key === key);
+const skippedUnits = new Set<string>();
+const unitDrops = new Map<string, number>();
+const seatUnit = (key: string): SeatUnit | undefined => skippedUnits.has(key) ? undefined : seats?.land.units.find((u) => u.key === key);
 let seatJobs: Promise<void> = Promise.resolve();
 let seatWaiting = 0;
 
@@ -255,56 +258,118 @@ function withSeats(step: () => Promise<void>): Promise<void> {
   return next;
 }
 
-function seatReply(message: SeatReply): void {
-  const pictures = 'seatPicture' in message ? message.seatPicture.pair ?? [] : 'seatPatch' in message ? [message.seatPatch.bitmap] : message.seatVariant.pair;
-  self.postMessage(message, { transfer: pictures });
+/** A failed or late unit keeps its plain ground for this scene. */
+function skipGround(key: string): void {
+  if (skippedUnits.has(key)) return;
+  skippedUnits.add(key);
+  seatedUnits.delete(key);
+  void withSeats(async () => {
+    seats?.drop(key);
+  }).catch(() => undefined);
 }
 
-async function patchSeat(id: string, box: SeatBox): Promise<void> {
-  if (!seats) return;
-  for (const [key, { unit, grass }] of seatedUnits) {
-    const rect = seatOverlap(unit, box);
-    if (!rect) continue;
-    const { x, y } = rect;
-    let image = seats.kept(unit, id);
-    if (!image) {
-      image = await seats.bare(unit, rect);
-      if (grass) layGrassShade(image, grass, unit.w, x - unit.x, y - unit.y);
-      seats.keep(unit, id, new ImageData(new Uint8ClampedArray(image.data), image.width, image.height));
-    }
-    await seats.shade(rect, image);
-    const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
-    seatReply({ seatPatch: { unit: key, x: x - unit.x, y: unit.h - (y - unit.y) - rect.h, bitmap } });
+async function finishGround(unit: SeatUnit, came: readonly SeatSource[] = []): Promise<void> {
+  for (const source of came) {
+    const box = await boxOf(source);
+    if (box) await patchSeat(source.id, box, unit.key);
+  }
+  try {
+    if (!skippedUnits.has(unit.key)) await seatVariants(unit);
+  } catch (error) {
+    console.warn(`painted: the seat variants of ${unit.key} did not load (${String(error)})`);
   }
 }
 
-async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['seatChange']): Promise<void> {
+function seatReply(message: SeatReply): void {
+  const pictures = 'seatPicture' in message ? message.seatPicture.pair ?? [] : 'seatPatch' in message ? [message.seatPatch.bitmap]
+    : 'seatVariant' in message ? message.seatVariant.pair : [];
+  self.postMessage(message, { transfer: pictures });
+}
+
+/** One more try with fresh reads: a picture that did not come, or memory that was short for a moment. */
+async function twice<V>(step: () => Promise<V>): Promise<V> {
+  try {
+    return await step();
+  } catch {
+    seats?.forgetReads();
+    return step();
+  }
+}
+
+/** Where a seat lies; where its feet cannot be read, all it could reach. */
+function boxOf(source: SeatSource): Promise<SeatBox | undefined> {
+  return twice(async () => seats?.bounds(source)).catch(() => ({
+    x: source.x - SEAT_REACH, y: source.y - SEAT_REACH, w: source.w + 2 * SEAT_REACH, h: source.h + 2 * SEAT_REACH,
+  }));
+}
+
+/** Lays a changed seat's place again on every laid unit, or on one. A unit it cannot be laid on, tried twice, goes to its plain ground: the worker already counts the change as done. */
+async function patchSeat(id: string, box: SeatBox, only?: string): Promise<void> {
+  for (const [key, laid] of [...seatedUnits]) {
+    const rect = only !== undefined && only !== key ? undefined : seatOverlap(laid.unit, box);
+    if (!rect) continue;
+    try {
+      await twice(() => layPatch(id, key, laid, rect));
+    } catch (error) {
+      console.warn(`painted: a seat of ${key} could not be laid, its ground goes plain (${String(error)})`);
+      skipGround(key);
+      seatReply({ seatFailed: key });
+    }
+  }
+}
+
+async function layPatch(id: string, key: string, { unit, grass }: { unit: SeatUnit; grass?: Uint8Array }, rect: SeatBox): Promise<void> {
   if (!seats) return;
+  const { x, y } = rect;
+  let image = grass ? undefined : await seats.patch(id, rect);
+  const ready = !!image;
+  image ??= seats.kept(unit, id);
+  if (!image) {
+    image = await seats.bare(unit, rect);
+    if (grass) layGrassShade(image, grass, unit.w, x - unit.x, y - unit.y);
+    seats.keep(unit, id, new ImageData(new Uint8ClampedArray(image.data), image.width, image.height));
+  }
+  if (!ready) await seats.shade(rect, image);
+  const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
+  seatReply({ seatPatch: { unit: key, drop: unitDrops.get(key) ?? 0, x: x - unit.x, y: unit.h - (y - unit.y) - rect.h, bitmap } });
+}
+
+async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['seatChange']): Promise<void> {
+  if (!seats?.hasChange(change)) return;
   const { id } = change;
   const old = seats.sources.get(id);
   const touched = (source: SeatSource): boolean => [...seatedUnits.values()].some(({ unit }) => meetsSeat(unit, source, SEAT_REACH));
-  const was = old && !old.off && touched(old) ? await seats.bounds(old) : undefined;
+  const was = old && !old.off && touched(old)
+    ? seats.isBuilt(old) ? seats.land.built?.[id] : await boxOf(old) : undefined;
   seats.change(change);
   const current = seats.sources.get(id);
-  const now = current && !current.off && touched(current) ? await seats.bounds(current) : undefined;
+  const now = current && !current.off && touched(current) ? await boxOf(current) : undefined;
   if (was) await patchSeat(id, was);
   const moved = now && (!was || now.x !== was.x || now.y !== was.y || now.w !== was.w || now.h !== was.h);
   if (change.forget || change.source && (moved || !now)) seats.release(id);
   if (moved) await patchSeat(id, now);
   if (change.source || change.forget) seatedSkins.delete(id);
-  if (current && now) await seatVariant(current);
+  if (current && now) {
+    const ground = [...seatedUnits.values()].find(({ unit }) => meetsSeat(unit, current, SEAT_REACH));
+    if (ground) await seatVariant(current, ground.unit);
+  }
 }
 
-async function seatVariant(source: SeatSource): Promise<void> {
-  if (!seats || !source.kitTint || source.off || seatedSkins.has(source.id)) return;
+async function seatVariant(source: SeatSource, unit: SeatUnit): Promise<void> {
+  if (!seats || !source.kitTint || seats.isBuilt(source) || source.keepFrame || source.off || seatedSkins.has(source.id) || skippedUnits.has(unit.key)) return;
   const variant = await seats.variant(source);
+  if (skippedUnits.has(unit.key)) {
+    variant?.pair.forEach((bitmap) => bitmap.close());
+    return;
+  }
   seatedSkins.add(source.id);
-  if (variant) seatReply({ seatVariant: { id: source.id, placement: source.kitTint, ...variant } });
+  if (variant) seatReply({ seatVariant: { id: source.id, placement: source.kitTint, unit: unit.key, ...variant } });
 }
 
 async function seatVariants(unit: SeatUnit): Promise<void> {
-  for (const source of seats?.sources.values() ?? []) {
-    if (source.kitTint && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source);
+  if (!seats) return;
+  for (const source of seats.sources.values()) {
+    if (source.kitTint && !seats.isBuilt(source) && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source, unit);
   }
 }
 
@@ -312,13 +377,21 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
   const data = e.data;
   if ('seatLand' in data) {
     seats = new SeatBake(data.seatLand);
+    void seats.openSheet();
     seatedUnits.clear();
     seatedSkins.clear();
+    skippedUnits.clear();
+    unitDrops.clear();
+    return;
+  }
+  if ('seatSkip' in data) {
+    skipGround(data.seatSkip);
     return;
   }
   if ('seatDrop' in data) {
     void withSeats(async () => {
       seatedUnits.delete(data.seatDrop);
+      unitDrops.set(data.seatDrop, (unitDrops.get(data.seatDrop) ?? 0) + 1);
       seats?.drop(data.seatDrop);
     }).catch(() => undefined);
     return;
@@ -332,6 +405,7 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     return;
   }
   if ('seatChange' in data) {
+    if (!seatWaiting && !seats?.hasChange(data.seatChange)) return;
     void withSeats(() => changeSeat(data.seatChange)).catch(() => undefined);
     return;
   }
@@ -346,29 +420,40 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     return;
   }
   if ('groundPicture' in data) {
-    const input = data.groundPicture;
-    const unit = input.seatUnit && seatUnit(input.seatUnit);
+    const { request, groundPicture: input } = data;
     const paint = async (): Promise<void> => {
-      const picture = await prepareGrassGround(input, true, undefined, unit ? async (source) => {
+      const unit = input.seatUnit ? seatUnit(input.seatUnit) : undefined;
+      // on the build's own ground a thing that only came is laid after it stands: the first look waits for no repair
+      const built = !!seats?.land.built && !!input.seated;
+      const mend = !built || !!unit && !!seats?.needsRepair(unit);
+      const picture = await prepareGrassGround(input, true, undefined, unit && mend ? async (source) => {
         const bitmap = await createImageBitmap(source);
         const image = await seatImage(bitmap, input.w, input.h);
-        if (seats) await seats.shade(unit, image, unit);
+        if (built) await seats?.repair(unit, image);
+        else await seats?.shade(unit, image, unit);
         const ctx = new OffscreenCanvas(input.w, input.h).getContext('2d');
         if (!ctx) throw new Error('no 2d context for seated ground');
         ctx.putImageData(image, 0, 0);
         return ctx.canvas;
       } : undefined);
       try {
+        if (unit && skippedUnits.has(unit.key)) {
+          discardGrassGround(picture);
+          return;
+        }
         if (unit) seatedUnits.set(unit.key, { unit });
         const transfer = [...picture, ...(picture.cuts ?? []), ...(picture.mask ? [picture.mask.data.buffer] : [])];
-        self.postMessage({ picture } satisfies GrassGroundReply, { transfer });
+        self.postMessage({ request, picture } satisfies GrassGroundReply, { transfer });
       } catch (error) {
         discardGrassGround(picture);
         throw error;
       }
+      if (unit) await finishGround(unit, mend ? [] : seats?.cameTo(unit));
     };
-    void (unit ? withSeats(paint) : paint()).catch(() => self.postMessage({ picture: null } satisfies GrassGroundReply));
-    if (unit) void withSeats(() => seatVariants(unit)).catch(() => undefined);
+    void (input.seatUnit ? withSeats(paint) : paint()).catch(() => {
+      if (input.seatUnit) skipGround(input.seatUnit);
+      self.postMessage({ request, picture: null } satisfies GrassGroundReply);
+    });
     return;
   }
   her = data.her;

@@ -20,7 +20,7 @@ function drawnAt(kind: 'pit' | 'trap', hour: number): number {
   expect(isNight(b, tick), `${hour}:00`).toBe(hour >= 20 || hour < 5);
   let alpha = NaN;
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, { b, hazards: [{ kind, spr: { setAlpha: (a: number) => { alpha = a; } } }] });
-  (scene as unknown as { showHazards(s: { tick: number }): void }).showHazards({ tick });
+  (scene as unknown as { wolves: { showHazards(s: { tick: number }): void } }).wolves.showHazards({ tick });
   return alpha;
 }
 

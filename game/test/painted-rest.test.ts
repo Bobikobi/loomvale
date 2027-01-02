@@ -107,7 +107,7 @@ function harness({ omitAltSide = false } = {}) {
     houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
-    'animate', 'placeLabels', 'placeHalos', 'placeSmoke', 'placePredators',
+    'animate', 'placeLabels', 'placeHalos', 'placeSmoke',
     'releaseStones', 'chargeFrame', 'dimInCover', 'playSong',
     'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
@@ -116,6 +116,7 @@ function harness({ omitAltSide = false } = {}) {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
+    hazards: [],
     kept: new KeptPress(),
     hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
@@ -134,6 +135,7 @@ function harness({ omitAltSide = false } = {}) {
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
     renderer: {}, campArt: new Map(), bowls: [], digs: new Map(),
   });
+  Object.assign((world as unknown as { wolves: object }).wolves, { placePredators: nothing });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {
     input = dir;
@@ -379,14 +381,14 @@ describe("a wolf's bite plays the hit clip on the player's body", () => {
     }
     (b.params as unknown as { hazard: unknown }).hazard = { predator: { telegraph: { hit_ms: 450 } } };
     app.ui = { blocking: false, meterHit: nothing } as unknown as typeof app.ui;
-    Object.assign(world, { bites: new Bites(b), hazards: [] });
     const scene = world as unknown as {
-      biteDrawn(events: readonly unknown[]): void;
+      wolves: { bites: Bites; biteDrawn(events: readonly unknown[]): void };
       endWork(w: unknown): void;
       figure: ClipPlayer;
       auto: unknown;
     };
-    const tell = (e: object): void => scene.biteDrawn([{ e: 'hurt', hp: 90, ...e }]);
+    scene.wolves.bites = new Bites(b);
+    const tell = (e: object): void => scene.wolves.biteDrawn([{ e: 'hurt', hp: 90, ...e }]);
     return { ...h, scene, tell, bite: () => tell({ by: 'predator', id: 'test/wolf' }) };
   }
 
