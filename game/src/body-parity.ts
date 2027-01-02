@@ -139,7 +139,8 @@ function bareCard(gl: WebGL2RenderingContext, passes: number, lutMax: number): B
 
 /**
  * Every case lit by the card's run against the processor's texels: the cases of one grade in one run, twice over (the second run finds the sheets' pictures sent and the targets
- * drawn once already, as every drawing after the first does). A texel outside a body's raster must stay clear.
+ * drawn once already, as every drawing after the first does), then each alone into one roomy target a larger body was drawn into before it. A texel outside a body's raster must
+ * stay clear.
  */
 export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax: number): ParityCase[] {
   const gl = document.createElement('canvas').getContext('webgl2', { antialias: false, premultipliedAlpha: false });
@@ -151,34 +152,44 @@ export function runBodyParity(cases: readonly CardCase[], passes: number, lutMax
     const grades = [...new Set(cases.map((c) => c.grade?.row))];
     const out: ParityCase[] = [];
     while (card.warm());
-    // a drawing sends one new sheet: each case's sheet in a drawing of its own first, as a walk meets them
+    // a sheet goes one picture a drawing and one sheet at a time: each case's sheet over drawings of its own first, as a walk meets them
     for (const c of cases) {
-      card.begin();
+      for (let k = 0; k < 4 && !card.holds(c.ask.maps); k++) card.begin();
       if (!card.holds(c.ask.maps)) throw new Error(`body parity: the sheet of ${c.name} did not go to the card`);
     }
+    /** A case's texels in target `t` against the processor's; a texel outside its raster must be clear. */
+    const read = (c: CardCase, t: (typeof targets)[number], how: string): void => {
+      const { w, h } = c.ask.r;
+      const whole = d.pixels(t);
+      const own = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) own.set(whole.subarray(y * t.w * 4, (y * t.w + w) * 4), y * w * 4);
+      const tally = compareTexels(own, w, h, c.cpu, w);
+      let spilt = 0;
+      for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((x >= w || y >= h) && whole[(y * t.w + x) * 4 + 3]) spilt++;
+      out.push({ name: `${c.name}, ${how}`, ...tally, gpuOnly: tally.gpuOnly + spilt, uses: [...c.uses, 'card'] });
+    };
     for (let run = 0; run < 2; run++) {
       for (const row of grades) {
         const group = cases.map((c, k) => ({ c, t: targets[k]! })).filter((e) => e.c.grade?.row === row);
         card.begin();
         for (const { c, t } of group) if (!card.add(c.ask, t, t.w, t.h)) throw new Error(`body parity: ${c.name} does not fit the card`);
         card.flush(group[0]!.c.grade);
-        if (run === 0) continue;
-        for (const { c, t } of group) {
-          const { w, h } = c.ask.r;
-          const whole = d.pixels(t);
-          const own = new Uint8Array(w * h * 4);
-          for (let y = 0; y < h; y++) own.set(whole.subarray(y * t.w * 4, (y * t.w + w) * 4), y * w * 4);
-          const tally = compareTexels(own, w, h, c.cpu, w);
-          // nothing of the body outside its raster: the target's room stays clear
-          let spilt = 0;
-          for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((x >= w || y >= h) && whole[(y * t.w + x) * 4 + 3]) spilt++;
-          out.push({ name: `${c.name}, on the card`, ...tally, gpuOnly: tally.gpuOnly + spilt, uses: [...c.uses, 'card'] });
-        }
+        // nothing of the body outside its raster: the target's room stays clear
+        if (run) for (const { c, t } of group) read(c, t, 'on the card');
       }
+    }
+    // a place in the list changes hands as she walks: every case once more into one roomy target, the largest first, so each finds a larger body's texels there. Its own texels
+    // must be the same, and nothing of the last body may be left around them
+    const roomy = d.target(Math.max(...cases.map((c) => c.ask.r.w)) + ROOM, Math.max(...cases.map((c) => c.ask.r.h)) + ROOM);
+    for (const c of [...cases].sort((p, q) => q.ask.r.w * q.ask.r.h - p.ask.r.w * p.ask.r.h)) {
+      card.begin();
+      if (!card.add(c.ask, roomy, roomy.w, roomy.h)) throw new Error(`body parity: ${c.name} does not fit the card`);
+      card.flush(c.grade);
+      read(c, roomy, 'in a place a larger body had');
     }
     const err = gl.getError();
     if (err !== gl.NO_ERROR) throw new Error(`body parity: gl error ${err}`);
-    if (card.sent.draws !== 2 * (2 * cases.length + 2 * grades.length)) throw new Error(`body parity: ${card.sent.draws} draws for ${cases.length} bodies in ${grades.length} runs, twice`);
+    if (card.sent.draws !== 2 * (2 * cases.length + 2 * grades.length) + 4 * cases.length) throw new Error(`body parity: ${card.sent.draws} draws for ${cases.length} bodies in ${grades.length} runs, twice`);
     return out;
   } finally {
     d.destroy();
