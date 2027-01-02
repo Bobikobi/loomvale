@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FlameCardField, sampleFlameCard } from '../src/flame-card-field';
-import { fireNoise, FLAME_COLOURS, FLAME_NOISE_SIDE, FlameOutline, LIVE_FLAME, type FlameFieldStep } from '../src/flame-outline';
+import { fireNoise, FLAME_COLOURS, FlameOutline, LIVE_FLAME, type FlameFieldStep } from '../src/flame-outline';
 import { sheetWood } from './helpers/flame-sheet';
 
 const seed = 329;
@@ -12,15 +12,14 @@ const smooth = (x: number) => x * x * (3 - 2 * x);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const palette = FLAME_COLOURS.map(c => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0);
 
-/** `y` is the coordinate that time moves, and it comes round on the card's table. */
 function grain(s: number, x: number, y: number): number {
   const i = Math.floor(x), j = Math.floor(y);
   const u = smooth(x - i), v = smooth(y - j);
-  const at = (dx: number, dy: number) => fireNoise(s, i + dx, (j + dy) & (FLAME_NOISE_SIDE - 1));
-  return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v);
+  return mix(mix(fireNoise(s, i, j), fireNoise(s, i + 1, j), u),
+    mix(fireNoise(s, i, j + 1), fireNoise(s, i + 1, j + 1), u), v);
 }
 
-/** The approved draft's fine block, sampled directly on its 6 × 6 grid with the small picture's own noise and unrounded rows. */
+/** The approved draft's fine block, sampled directly on its 6 × 6 grid with the exact hash and unrounded rows. */
 function draft(field: FlameFieldStep, X: number, U: number): number {
   const { middle, half, t, climb, top, tall, low, cool, wind, eaten, windblown, coreTaper } = field;
   const x = (X + 0.5) / scale - 0.5;
@@ -48,7 +47,7 @@ function draft(field: FlameFieldStep, X: number, U: number): number {
     core = 0.66 - coreTaper * edge / halfWidth - 2.4 * Math.max(0, up / tall - 0.73);
   }
   if (body + rough * 0.171 <= 0 && core <= 0) return 0;
-  const warp = 0.5 * grain(seed + 6, off / 6, up / 9 - t * 1.5);
+  const warp = 0.5 * grain(seed + 6, up / 9 - t * 1.5, off / 6);
   const broad = grain(seed, off / thick + 11 + warp, (up - climb) / 15);
   const fine = grain(seed + 1, off / 1.9 + 3, (up - climb) / 6.5);
   const heat = Math.max(core, body - rough * (0.82 * clamp(0.5 + 1.15 * (broad - 0.5)) + 0.18 * fine - 0.12) * 1.42);
@@ -68,6 +67,7 @@ describe('the open flame card', () => {
   it.each([['calm', 0, 0], ['storm', 2.5, 1]] as const)('matches the 6× draft over twenty %s steps', (name, wind, rain) => {
     const outline = new FlameOutline(seed);
     const card = new FlameCardField(seed, sheetWood);
+    card.warm(2000);
     let total = 0, active = 0, n = 0;
     for (let t = 2000; n < 20 && t < 8000; t += 1000 / 60) {
       const weather = { ...air, wind, rain, burnt: n / 50, strength: 1 - n / 95 };

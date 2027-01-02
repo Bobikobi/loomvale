@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { EFFECTS } from './effects';
-import { FLAME_ROW_BYTES, FlameCardField } from './flame-card-field';
+import { FLAME_NOISE_SIDE, FLAME_ROW_BYTES, FlameCardField } from './flame-card-field';
 import { FLAME_CARD_FS, FLAME_DATA_HEIGHT, FLAME_DATA_WIDTH } from './flame-card-shader';
-import { FLAME_NOISE_SIDE, LIVE_FLAME, type FlameFieldStep, type FlameWood } from './flame-outline';
+import { LIVE_FLAME, type FlameFieldStep, type FlameWood } from './flame-outline';
 
 type Renderer = Phaser.Renderer.WebGL.WebGLRenderer;
 type Texture = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
@@ -107,6 +107,7 @@ export class FlameCard {
   private readonly bytes = new Uint8Array(dataStride * FLAME_DATA_HEIGHT);
   private readonly rows = this.bytes.subarray(0, FLAME_ROW_BYTES);
   private readonly stage: readonly [CanvasRenderingContext2D, CanvasRenderingContext2D];
+  private baked = 0;
   private cover = this.bytes.subarray(dataStride * 2, dataStride * 2);
 
   /** Makes the flame's program while the land loads. */
@@ -115,15 +116,15 @@ export class FlameCard {
     if (able(renderer)) install(renderer);
   }
 
-  static make(scene: Phaser.Scene, texture: Phaser.Textures.CanvasTexture, seed: number, wood: FlameWood): FlameCard | undefined {
+  static make(scene: Phaser.Scene, texture: Phaser.Textures.CanvasTexture, seed: number, wood: FlameWood, time: number): FlameCard | undefined {
     const renderer = scene.sys.renderer as Renderer;
     const picture = texture.source[0]?.glTexture;
     if (!able(renderer) || !picture) return undefined;
     install(renderer);
-    return new FlameCard(renderer, picture, seed, wood);
+    return new FlameCard(renderer, picture, seed, wood, time);
   }
 
-  private constructor(private readonly renderer: Renderer, private readonly picture: Texture, seed: number, wood: FlameWood) {
+  private constructor(private readonly renderer: Renderer, private readonly picture: Texture, seed: number, wood: FlameWood, time: number) {
     this.field = new FlameCardField(seed, wood);
     const existing = stages.get(renderer);
     this.stage = existing ?? [stage(LIVE_FLAME.width, upperRows), stage(woodWidth, lowerRows)];
@@ -133,7 +134,8 @@ export class FlameCard {
     this.data = renderer.createTexture2D(0, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE,
       gl.RGBA, this.bytes, FLAME_DATA_WIDTH, FLAME_DATA_HEIGHT, false, true, false);
     this.noise = renderer.createTexture2D(0, gl.LINEAR, gl.LINEAR, gl.REPEAT, gl.REPEAT,
-      gl.RGBA, this.field.noise, FLAME_NOISE_SIDE, FLAME_NOISE_SIDE, false, true, false);
+      gl.RGBA, this.field.warm(time), FLAME_NOISE_SIDE, FLAME_NOISE_SIDE, false, true, false);
+    this.baked = this.field.bakes;
     cards.set(picture, this);
   }
 
@@ -163,6 +165,11 @@ export class FlameCard {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, lowerRows, gl.RGBA, gl.UNSIGNED_BYTE, upper.canvas);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, LIVE_FLAME.left, 0, gl.RGBA, gl.UNSIGNED_BYTE, lower.canvas);
     this.send(0, this.rows);
+    if (this.baked === this.field.bakes) return;
+    this.baked = this.field.bakes;
+    this.bind(this.noise);
+    renderer.glWrapper.updateTexturing(raw);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FLAME_NOISE_SIDE, FLAME_NOISE_SIDE, gl.RGBA, gl.UNSIGNED_BYTE, this.field.noise!);
   }
 
   /** The old cover raster's bits are independent of the flame beat. They cut the field and the wood at that same grid. */

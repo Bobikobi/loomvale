@@ -173,7 +173,7 @@ export class EffectLayer {
     })));
   }
 
-  liveFlame(seed: number) {
+  liveFlame(seed: number, time: number) {
     const { width: w, height: h } = LIVE_FLAME;
     // under the sheet's own key, so what leaves a camp fire's frames alone leaves this one alone too (world.ts readNear)
     const key = `${EFFECTS.campfire.texture}-live-${this.scene.sys.settings.key}-${this.nextFlame++}`;
@@ -184,7 +184,7 @@ export class EffectLayer {
     const image = ctx.createImageData(w, h);
     const outline = new FlameOutline(seed);
     const wood = this.campfireWood();
-    const card = FlameCard.make(this.scene, tex, seed, wood);
+    const card = FlameCard.make(this.scene, tex, seed, wood, time);
     this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       card?.destroy();
       this.scene.textures.remove(key);
