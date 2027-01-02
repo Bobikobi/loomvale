@@ -236,7 +236,8 @@ describe('her standing loop in a frozen run', () => {
     const src = readFileSync(new URL('../src/pixel-compare.ts', import.meta.url), 'utf8');
     const cap = src.slice(src.indexOf('export async function captureScene'), src.indexOf('export function gridOf'));
     const start = cap.indexOf('w.restLoop.from = w.time.now');
-    const settle = cap.indexOf('i < REST_SETTLE_STEPS', start);
+    // the whole line: a loop that steps the game, not its header alone
+    const settle = cap.indexOf('for (let i = 0; i < REST_SETTLE_STEPS; i++) await page.eval(`window.__step(${dt})`);', start);
     const first = cap.indexOf("holdsHer('before the first picture')", start);
     expect(start).toBeGreaterThan(0);
     expect(settle).toBeGreaterThan(start);
