@@ -26,6 +26,7 @@ export interface WorldView {
   /** Put a log in hand for the placement prompt. */
   startLayingFire?(item: string): void;
   cancelLayingFire?(): boolean;
+  turnLog?(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
   /** act, jump or throw pressed while the player's hands are busy: kept for a moment and played when they are free (kept-press.ts); true when it was kept */

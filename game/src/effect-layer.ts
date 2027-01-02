@@ -11,7 +11,7 @@
 import * as Phaser from 'phaser';
 import { prepareFlameSheet } from './flame-sheets';
 import {
-  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, COLD_LOGS_FRAME, EFFECTS, EFFECT_IDS, LAY, MOMENTS, cellOf, charCampfireLogs, frameAt, laidCampfireLogs, originOf, sheetSize,
+  ART_PER_TILE, BURST_FLIGHT, CAMPFIRE_SPLIT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, campfireLogCut, cellOf, charLaidLog, frameAt, laidCampfireLogs, originOf, sheetSize,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
 import { mirrorFlame, shapeColdFlame } from './flame-bend';
@@ -192,7 +192,7 @@ export class EffectLayer {
 
   /**
    * The sheet a camp fire's flame burns from, baked once: the pack's twelve drawings, then the same twelve with the flame mirrored on its unmirrored wood (flame-life.ts `drawing`). Cold: the flame cut back over
-   * its ash, and the burnt logs beside it. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
+   * its ash. The frame numbers and crops are the same in both, so a stage change only swaps the picture.
    */
   campfireSheet(cold: boolean): string {
     const def = EFFECTS.campfire;
@@ -208,13 +208,6 @@ export class EffectLayer {
     const ctx = tex.getContext();
     ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0);
     const [fw, fh] = def.frame;
-    if (cold) {
-      const logs = ctx.getImageData(0, 0, fw, fh);
-      charCampfireLogs(logs.data);
-      const [logsCol, logsRow] = cellOf(def, def.frames);
-      ctx.putImageData(logs, logsCol * fw, logsRow * fh);
-      tex.add(COLD_LOGS_FRAME, 0, logsCol * fw, logsRow * fh, fw, fh);
-    }
     for (let i = 0; i < def.frames; i++) {
       const [col, row] = cellOf(def, i);
       const x = col * fw;
@@ -234,11 +227,12 @@ export class EffectLayer {
     return key;
   }
 
-  /** The logs of a fire laid by hand and not lit yet, one or two of them, on the spot and at the size they will burn at. Its owner destroys it. */
-  laidLogs(n: number, x: number, y: number, depth: number, fit: number): Phaser.GameObjects.Image | undefined {
+  /** The logs of a fire laid by hand, one or two of them, on the spot and at the size they burn at, or one of them burnt black. Its owner destroys it. */
+  laidLogs(n: number, x: number, y: number, depth: number, fit: number, turn?: number, burnt = false): Phaser.GameObjects.Image | undefined {
     const def = EFFECTS.campfire;
     if (!this.has('campfire')) return undefined;
-    const key = `${def.texture}-laid-${n}`;
+    const cut = turn === undefined ? undefined : campfireLogCut(turn);
+    const key = cut ? `${def.texture}-log-${cut.index}${burnt ? '-burnt' : ''}` : `${def.texture}-laid-${n}`;
     const textures = this.scene.textures;
     if (!textures.exists(key)) {
       const [w, h] = def.frame;
@@ -246,11 +240,13 @@ export class EffectLayer {
       if (!tex) return undefined;
       const ctx = tex.getContext();
       ctx.drawImage(textures.get(def.texture).getSourceImage() as CanvasImageSource, 0, 0, w, h, 0, 0, w, h);
-      ctx.putImageData(new ImageData(laidCampfireLogs(ctx.getImageData(0, 0, w, h).data, n), w, h), 0, 0);
+      const logs = laidCampfireLogs(ctx.getImageData(0, 0, w, h).data, n, cut?.index);
+      if (burnt) charLaidLog(logs, w);
+      ctx.putImageData(new ImageData(logs, w, h), 0, 0);
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       tex.refresh();
     }
-    const [ox, oy] = originOf(def);
+    const [ox, oy] = cut ? [cut.centre[0] / def.frame[0], cut.centre[1] / def.frame[1]] : originOf(def);
     const img = this.scene.add.image(x, y, key).setOrigin(ox, oy).setScale(this.scale * fit).setDepth(depth);
     keptInPainted.add(img);
     // wood that does not burn is as dark as the ground it lies on
