@@ -132,6 +132,10 @@ export interface SoundApi {
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
+  /** The night's bell keeps the hours from here on: no stroke by chance, only `nightBell` (the 2D world; night-bell.ts names the hours). */
+  bellOnTheHours(): void;
+  /** One stroke of the night bell. */
+  nightBell(): void;
   /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1; `highs` (Hz) is what the way has left of a fire's. */
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
   sleepAudio(night: SleptNight): { morning(): void; close(): void } | undefined;
@@ -190,6 +194,8 @@ let appliedSource: MusicSource | null = null;
 let filesAllowed = false;
 let requestedAmbience: AmbienceKind | null = null;
 let appliedAmbience: AmbienceKind | null = null;
+/** whether the night bell keeps the hours (`bellOnTheHours`), asked before or after the graph is made */
+let bellByHours = false;
 let playedCount = 0;
 const asked: Record<string, number> = {};
 const played: Record<string, number> = {};
@@ -303,6 +309,7 @@ function ensureGraph(): AudioGraph {
     nature,
     analyser,
   };
+  graph.ambiencePlayer.atRandom = !bellByHours;
   prepareSignCreaks(signCreakCount);
   installVisibility();
   return graph;
@@ -723,6 +730,16 @@ function ambience(kind: AmbienceKind | null): void {
   syncRequests();
 }
 
+function bellOnTheHours(): void {
+  bellByHours = true;
+  if (graph) graph.ambiencePlayer.atRandom = false;
+}
+
+function nightBell(): void {
+  loadPreference();
+  if (graph && context?.state === 'running' && !globalThis.document?.hidden) graph.ambiencePlayer.bell();
+}
+
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
@@ -840,6 +857,8 @@ export const sound: SoundApi = {
   townStep,
   boards,
   ambience,
+  bellOnTheHours,
+  nightBell,
   bed,
   sleepAudio,
   weather,

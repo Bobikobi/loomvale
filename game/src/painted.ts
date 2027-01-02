@@ -137,7 +137,7 @@ import { layReopened, reopenedIn, type Reopened } from './water-overhang';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { bleedOf, CLUMP_LEAN, clumpCells, clumpCountOf, clumpLeanNow, clumpMasks, clumpRippleNow, CROWN, crownHold, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, pieceLean, windLayout, type LeanBox } from './painted-wind';
@@ -412,6 +412,8 @@ interface WorldShape extends Phaser.Scene {
   rainLights(): readonly import('./painted-rain').RainLight[];
   /** the room a door opened on, while one is open */
   readonly room: unknown;
+  /** whether a room hides the valley, so its shadows and night pool stand still (world.ts) */
+  readonly valleyRests?: boolean;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castless?: readonly import('./cast').CastBox[] };
@@ -475,6 +477,11 @@ const LOW_REACH = 16;
 const STACK_UNDER = 0.65;
 /** world px of room round the camera's view for a window to count as seen (the view is last frame's; a run moves the camera a few px a frame) */
 const VIEW_MARGIN = 16;
+/** how long the grass catches up without its usual waits after the valley was hidden behind a room, ms */
+const BACK_MS = 1500;
+/** slots of the view the grass tints again a frame then: while the room still covers the valley, and once it shows (a frame otherwise takes one; some 200 lie in a view of 1920 x 1080) */
+const HURRY_COVERED = 12;
+const HURRY_SHOWN = 4;
 const FRONT_BOX = { w: 48, pad: 6, slack: 14 } as const;
 /** the spacing (art px) of the points on her drawn silhouette that decide whether a piece in front covers her, and how many of them it must lie on (the old fifteen
  * points on a 3 x 5 grid left a piece over her chest at 2 points, and the window shut: old wood 12,6 on bar V). */
@@ -800,7 +807,7 @@ interface Leaner {
   lean: number;
   shown: number;
   /** a leafy bush drawn in clumps (painted-clumps.ts): how many, and the mesh that draws them (painted-clump-mesh.ts) while the see-through does not need the sprite */
-  clump?: { n: number };
+  clump?: { n: number; lean: number };
   mesh?: BushMesh;
   /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
   part?: { clumps: PartClump[]; push: number[] };
@@ -1280,6 +1287,7 @@ export class PaintedMount {
   private windDone = new Set<string>();
   /** the leans of the bush being stepped (kept so the step makes none a frame) */
   private clumpLeans: number[] = [];
+  private clumpRipples: number[] = [];
   private partAt: number | undefined;
   /** the bushes drawn as meshes, by their sprite: where the sprite's own setters (tint, alpha, visibility, depth) and the see-through reach the mesh */
   private meshes = new Map<Phaser.GameObjects.Sprite, BushMesh>();
@@ -1418,6 +1426,10 @@ export class PaintedMount {
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
   private shadeArrived = 0;
   private shadeNew = false;
+  /** the shadows' drawing the grass in the view was told of ahead of the rest, just after a room */
+  private shadeTold = -1;
+  /** when the valley last stood hidden behind a room (world.ts valleyRests) */
+  private restedAt = -1e9;
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1939,6 +1951,7 @@ export class PaintedMount {
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
       wet: (sx, sy) => this.bladeWetOf(sx, sy),
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
+      hurry: () => (this.justBack() ? (this.world.room ? HURRY_COVERED : HURRY_SHOWN) : 0),
       wetVersion: () => this.wetGrass,
       wind: () => this.windTexture,
       wave: this.grassWave,
@@ -2011,11 +2024,33 @@ export class PaintedMount {
     this.litMinute = -1;
   }
 
-  /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
+  /** Whether the valley came back a moment ago from behind a room: its grass is then a whole visit behind, and catches up without its usual waits. */
+  private justBack(): boolean {
+    return !this.world.valleyRests && performance.now() - this.restedAt < BACK_MS;
+  }
+
+  /** Whether a map unit's sheet lies in the view; the grass's copies ask it only of a unit that is behind (ShadeCopies), just after a room. */
+  private readonly unitSeen = (key: string): boolean => {
+    const u = this.waterUnits.get(key)?.unit;
+    if (!u) return false;
+    const v = this.world.cameras.main.worldView;
+    const x = this.x0 * T + u.x / ART;
+    const y = this.y0 * T + u.y / ART;
+    return x < v.right && x + u.w / ART > v.x && y < v.bottom && y + u.h / ART > v.y;
+  };
+
+  /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due); just after a room those in the view come first. */
   private askShade(): void {
     const reader = this.shadeReader;
     if (!reader) return;
-    const unit = this.bladeShade.due(this.waterShadeAt, performance.now());
+    const back = this.justBack();
+    const unit = this.bladeShade.due(this.waterShadeAt, performance.now(), back ? this.unitSeen : undefined, back ? 0 : 1000);
+    // just after a room the grass is told once the view's units are in, and once more when the rest are
+    if (back && this.shadeNew && this.shadeTold !== this.waterShadeAt && !this.bladeShade.owed(this.waterShadeAt, this.unitSeen)) {
+      this.shadeTold = this.waterShadeAt;
+      this.shadeNew = false;
+      this.shadeArrived++;
+    }
     if (unit === undefined) {
       if (this.shadeNew && !this.bladeShade.waiting()) {
         this.shadeNew = false;
@@ -4672,7 +4707,7 @@ export class PaintedMount {
   }
 
   /**
-   * A unit's leafy bushes as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
+   * A unit's leafy bushes and small oaks as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
    * a unit, and each bush gets a mesh whose rows lean by its clumps' own lean (painted-clump-mesh.ts). The sprite stays as it is, on the wind sheet at its drawn frame, for everything that
    * reads it; it is kept off the camera while the mesh shows. Nothing is made under the canvas renderer (Mesh2D has no canvas draw): there the bush leans as one sprite, as with `hold=noclumps`.
    */
@@ -4682,7 +4717,7 @@ export class PaintedMount {
     const tiles = this.tiles!;
     const textures = this.world.textures;
     // Pieces joined to a tree keep the sprite that grows and falls with its trunk.
-    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && !this.treeByPiece.has(l.o.i) &&
+    const want = this.leaners.filter((l) => !l.cover && (l.o.kind === 'bush' || l.o.kind === 'oak') && !l.mesh && !this.treeByPiece.has(l.o.i) &&
       tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
     if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
     const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
@@ -4696,34 +4731,41 @@ export class PaintedMount {
     };
     const bushes: ClumpBush[] = [];
     const owner: Leaner[] = [];
+    const holds: (number | undefined)[] = [];
     for (const l of want) {
       yield;
       if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
       const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
       const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
-      if (!isLeafy(colour, l.o.w, l.o.h)) continue;
+      const hold = l.o.kind === 'oak' ? crownHold(colour, l.o.w, l.o.h) : undefined;
+      if (l.o.kind === 'oak' ? hold === undefined : !isLeafy(colour, l.o.w, l.o.h)) continue;
+      // a crown is larger than a bush: its cut is a step of its own
+      if (hold !== undefined) yield;
       const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
       if (cut.n < 2) continue;
-      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
+      if (hold !== undefined) yield;
+      if (!this.windDone.has(wk) || !textures.exists(nk)) return;
+      const masks = clumpMasks(cut, l.o.w, l.o.h, bleedOf(hold === undefined ? CLUMP_LEAN : CROWN.lean));
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks, cells: clumpCells(masks, l.o.w, l.o.h) });
       owner.push(l);
+      holds.push(hold);
     }
     if (!bushes.length) return;
-    const WIDE = 2048;
-    const { at, high } = layoutMesh(bushes, WIDE);
+    const { at, wide, high } = layoutMesh(bushes);
     if (high > MESH_SHEET_MAX) return;
-    const outC = new Uint8ClampedArray(WIDE * high * 4);
-    const outN = blankRelief(WIDE, high);
+    const outC = new Uint8ClampedArray(wide * high * 4);
+    const outN = blankRelief(wide, high);
     for (const [b, bush] of bushes.entries()) {
-      paintMesh(bush, at[b]!, outC, outN, WIDE);
+      paintMesh(bush, at[b]!, outC, outN, wide);
       if (b % 6 === 5) yield;
     }
     yield;
     if (!this.windDone.has(wk)) return;
     const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
       const c = document.createElement('canvas');
-      c.width = WIDE;
+      c.width = wide;
       c.height = high;
-      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, WIDE, high), 0, 0);
+      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, wide, high), 0, 0);
       return c;
     };
     const key = `painted:clumpmesh@${wk}`;
@@ -4741,7 +4783,7 @@ export class PaintedMount {
     const cam = w.cameras.main;
     for (const [b, bush] of bushes.entries()) {
       const l = owner[b]!;
-      const g = meshGeometry(bush, at[b]!, WIDE, high);
+      const g = meshGeometry(bush, at[b]!, wide, high, holds[b]);
       const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
       mesh.indicesOrdered = g.indices;
       mesh.useOrderedIndices = true;
@@ -4750,14 +4792,14 @@ export class PaintedMount {
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
-      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, this.seeMasks.has(l.spr));
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
-      l.clump = { n: bush.masks.length };
-      if (enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
+      l.clump = { n: bush.masks.length, lean: holds[b] === undefined ? CLUMP_LEAN : CROWN.lean };
+      if (l.o.kind === 'bush' && enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
       l.spr.setFrame(`${l.o.i}:0`);
@@ -6841,8 +6883,11 @@ export class PaintedMount {
       this.fogDrift[1] = this.windDrift[1] / ART;
     }
     if (!this.hold.has('water')) this.still?.drift(this.windDrift);
-    this.copyShade();
-    this.copyShadeUnits();
+    // a room hides the valley: its shadows stand still (world.ts valleyRests), and their copies are made again on the way out
+    if (!this.world.valleyRests) {
+      this.copyShade();
+      this.copyShadeUnits();
+    } else this.restedAt = performance.now();
     this.askShade();
     this.stepWind(time);
     this.stepCover(delta);
@@ -7401,13 +7446,17 @@ export class PaintedMount {
     }
   }
 
-  /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
+  /** a bush in clumps: each clump's lean now (the gust at its place) and its ripple, set on the mesh's bands */
   private stepClumps(l: Leaner, t: number, dt: number): void {
     const ks = this.clumpLeans;
-    ks.length = l.clump!.n;
-    for (let j = 0; j < ks.length; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind);
+    const qs = this.clumpRipples;
+    ks.length = qs.length = l.clump!.n;
+    for (let j = 0; j < ks.length; j++) {
+      ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, this.windTime, this.wind, l.clump!.lean);
+      qs[j] = clumpRippleNow(l.o.i, j, this.windTime);
+    }
     if (l.part) this.stepPart(l, ks, dt);
-    l.mesh!.lean(ks);
+    l.mesh!.lean(ks, qs);
   }
 
   /**

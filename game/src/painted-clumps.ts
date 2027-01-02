@@ -1,20 +1,24 @@
 /**
- * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the one gust front (wind.ts) with a lag of its own.
+ * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the gust at its own place (wind.ts) with a little sway of its own.
  * Pure (no Phaser). The bush stays ONE sprite for everything that reads it (shadow, shine, tint, depth, the see-through masks); what is drawn is a mesh (painted-clump-mesh.ts) whose
- * clumps are strips of rows, each row shifted by the clump's lean by the rule of painted-wind.ts' leanCopy (`shiftWeight`), so no lean gives the drawn bush pixel for pixel.
+ * clumps bend in a few bands, each row shifted by the clump's lean by `shiftWeight`, less toward the foot, so no lean gives the drawn bush pixel for pixel.
  *
  * The cut: the bush's connected pieces first (a piece under 15% of the opaque pixels joins the nearest), then the largest piece is split by a ragged top-to-bottom seam through
  * its darkest and emptiest columns until the count is reached. Each clump also carries `CLUMP_BLEED` px of its neighbours' opaque pixels past the seam, so two clumps
  * leaning apart leave no gap pixel; the pixels are the same colour at rest and alpha is 0 or 255, so no pixel is blended twice.
  */
-import { HOLD_SHARE } from './painted-wind';
-import { leanSignalAt } from './wind';
-import type { WindReader } from './wind-field';
+import { sidewaysLean } from './wind';
+import { windSample, type WindReader } from './wind-field';
 
-/** the clumps' widest lean in art px, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
-export const CLUMP_LEAN = 1;
-/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps can open is 2 x CLUMP_LEAN */
-export const CLUMP_BLEED = 2 * CLUMP_LEAN;
+/** the clumps' widest lean at the top, art px: 5 screen px, so a crown's rows step at several heights and not at one (a lean of 1 left the lower half under half a screen px, still, with a level cut above it) */
+export const CLUMP_LEAN = 1.6;
+/** the widest ripple up a clump, art px: a slow wave along its rows, so no leaf mass slides as one block */
+export const CLUMP_RIPPLE = 0.3;
+/** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps of this lean can open */
+export const bleedOf = (lean: number): number => Math.ceil(2 * (lean + CLUMP_RIPPLE));
+export const CLUMP_BLEED = bleedOf(CLUMP_LEAN);
+/** the share of a bush's height, from its foot, that stands: its leaves come down to the ground, so little of it does */
+export const BUSH_HOLD = 0.08;
 /** a bush narrower than this stays whole; from this up it has two clumps, from CLUMPS3 up three */
 export const CLUMPS2 = 26;
 export const CLUMPS3 = 44;
@@ -22,11 +26,60 @@ export const CLUMPS3 = 44;
 export const CLUMP_MIN_SHARE = 0.15;
 /** a seam must leave at least this many opaque pixels on each side, or the clump is not made */
 export const CLUMP_MIN_PIXELS = 12;
-/** the extra lag of a clump behind the gust front at its place, seconds (neighbour phase correlation 0.30 to 0.85, measured in .scratch of the lane: 0.35 to 0.63 quantised) */
-export const CLUMP_LAG: readonly [number, number] = [0.25, 0.6];
 
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
+
+/** a small tree's crown sways in clumps too: pieces of these sides (art px), leaves for `leaf` of the whole and of the top quarter, over a trunk of at least `hold` and at most `bare` of the height; a crown is taller than a bush and its top goes further (`lean`, art px) */
+export const CROWN = { from: 40, to: 110, leaf: 0.7, hold: 0.25, bare: 0.5, lean: 2.1 } as const;
+
+/** whether a pixel is leaf green */
+function isGreen(rgba: Uint8ClampedArray, p: number): boolean {
+  const r = rgba[p]!;
+  const g = rgba[p + 1]!;
+  const b = rgba[p + 2]!;
+  return g > b && g >= r && (r > b || (b - r) * 6 <= (g - r) * 5);
+}
+
+/**
+ * The share of a small tree's height that stands, its trunk and what lies beside it: up to the lowest rows where the leaves are about half as wide as the crown. Leaves down to the
+ * ground still hold `CROWN.hold`. Undefined where the piece is no crown (a stump, a barrel or stones in its top) or too much of it is bare: it keeps its baked lean.
+ */
+export function crownHold(rgba: Uint8ClampedArray, w: number, h: number): number | undefined {
+  if (w < CLUMPS2 || h < CROWN.from || w > CROWN.to || h > CROWN.to) return undefined;
+  const { top, foot } = rowsOf(rgba, w, h);
+  if (foot <= top) return undefined;
+  const leaves = new Int32Array(h);
+  const high = top + Math.floor((foot - top + 1) / 4);
+  let all = 0;
+  let green = 0;
+  let allHigh = 0;
+  let greenHigh = 0;
+  for (let r = top; r <= foot; r++) {
+    let n = 0;
+    for (let c = 0; c < w; c++) {
+      const p = (r * w + c) * 4;
+      if (rgba[p + 3]! < 128) continue;
+      n++;
+      if (isGreen(rgba, p)) leaves[r]!++;
+    }
+    all += n;
+    green += leaves[r]!;
+    if (r < high) {
+      allHigh += n;
+      greenHigh += leaves[r]!;
+    }
+  }
+  if (green < CROWN.leaf * all || greenHigh < CROWN.leaf * allHigh) return undefined;
+  // three rows together, so one thin row is no gap
+  const wide = (r: number): number => (leaves[r - 1] ?? 0) + leaves[r]! + (leaves[r + 1] ?? 0);
+  let most = 0;
+  for (let r = top; r <= foot; r++) most = Math.max(most, wide(r));
+  let low = foot;
+  while (low > top && wide(low) < 0.45 * most) low--;
+  const hold = (foot - low) / (foot - top);
+  return hold > CROWN.bare ? undefined : Math.max(CROWN.hold, hold);
+}
 
 /** whether a piece is leaves (green) or heather (pink): the kinds of bush that get clumps; roots, stumps and brown heather stay whole */
 export function isLeafy(rgba: Uint8ClampedArray, w: number, h: number): boolean {
@@ -251,6 +304,26 @@ export function cutClumps(rgba: Uint8ClampedArray, w: number, h: number, n: numb
   return { n: count, own };
 }
 
+/** A clump's place in its bush's strip of the sheet: the cell's x there, the bush's column it begins at, and its width. */
+export interface ClumpCell {
+  x: number;
+  from: number;
+  w: number;
+}
+
+/** Each clump's cell: from its first to its last column, bleed included, one after the other with a px of nothing between. */
+export function clumpCells(masks: readonly Uint8Array[], w: number, h: number): ClumpCell[] {
+  let x = 0;
+  return masks.map((m) => {
+    let lo = w;
+    let hi = -1;
+    for (let p = 0; p < w * h; p++) if (m[p]) { lo = Math.min(lo, p % w); hi = Math.max(hi, p % w); }
+    const cell = hi < 0 ? { x, from: 0, w: 0 } : { x, from: lo, w: hi + 1 - lo };
+    x += cell.w + 1;
+    return cell;
+  });
+}
+
 /** Each clump's pixels, bleed included: a mask per clump (1 = drawn in that clump's frames). A clump carries the opaque pixels of the others within `bleed` px of its own in the row. */
 export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = CLUMP_BLEED): Uint8Array[] {
   const out: Uint8Array[] = [];
@@ -277,35 +350,38 @@ export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = 
   return out;
 }
 
-/** a row's share of a lean: painted-wind.ts' leanCopy rule, over the whole bush's rows (0 at the foot and in the held share, 1 at the top); a lean k moves row r by k times this */
-export function shiftWeight(r: number, top: number, foot: number): number {
-  const span = Math.max(1, foot - top);
-  const up = Math.max(0, Math.min(1, (foot - r) / span));
-  const weight = Math.max(0, (up - HOLD_SHARE) / (1 - HOLD_SHARE));
-  return weight ** 1.3;
+/** A row's share of a lean: 0 at the foot and in the held share, 1 at the top, in even steps all the way up, so no two rows far apart move as one and the middle of a crown is seen to move; a lean k moves row r by k times this. */
+export function shiftWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
+  const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
+  return Math.max(0, (up - hold) / (1 - hold));
+}
+
+/** A row's share of the ripple: one wave up the rows, held where the lean is. */
+export function rippleWeight(r: number, top: number, foot: number, hold: number = BUSH_HOLD): number {
+  const up = Math.max(0, Math.min(1, (foot - r) / Math.max(1, foot - top)));
+  return Math.sin(up * 2 * Math.PI) * shiftWeight(r, top, foot, hold);
 }
 
 /** a clump's id for the sway's own hash: unique per bush and clump */
 export const clumpId = (i: number, j: number): number => i * 8 + j + 1;
 
-const hashOf = (n: number): number => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-/** a clump's extra lag behind the front at its place, seconds, between CLUMP_LAG's ends */
-export const clumpLag = (i: number, j: number): number => CLUMP_LAG[0] + (CLUMP_LAG[1] - CLUMP_LAG[0]) * hashOf(clumpId(i, j) * 3.7 + 0.5);
+const sample = windSample();
 
 /**
- * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): wind.ts' gust at the clump's own place, a lag of its own behind it, and a
- * little sway of its own on top, as leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
+ * A clump's lean now (art px, -`lean` to `lean`, not rounded: the mesh moves by the screen pixel): the gust at the clump's own place and a little sway of its own on top, as
+ * wind.ts leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
  */
-export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader): number {
-  const k = leanSignalAt(fx, fy, t, wind, clumpId(i, j));
-  return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, CLUMP_LEAN * k));
+export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: WindReader, lean = CLUMP_LEAN): number {
+  const k = sidewaysLean(wind.at(fx, fy, sample), t * 3.1 + clumpId(i, j) * 2.39996);
+  return lean * Math.max(-1, Math.min(1, k));
 }
 
-/** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
+/** A clump's ripple now (art px), as strong as the wind last read by `clumpLeanNow`: none in a calm. */
+export function clumpRippleNow(i: number, j: number, t: number): number {
+  return CLUMP_RIPPLE * Math.min(1, Math.hypot(sample.x, sample.y)) * Math.sin(t * 4.3 + clumpId(i, j) * 1.7);
+}
+
+/** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba), its cut and its cells. */
 export interface ClumpBush {
   i: number;
   w: number;
@@ -313,4 +389,6 @@ export interface ClumpBush {
   colour: Uint8ClampedArray;
   normal: Uint8ClampedArray;
   masks: Uint8Array[];
+  /** each clump's place in the sheet's strip (`clumpCells`) */
+  cells: ClumpCell[];
 }

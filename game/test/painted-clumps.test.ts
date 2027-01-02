@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_LEAN, clumpCountOf, clumpLag, clumpLeanNow, cutClumps, isLeafy, shiftWeight, CLUMP_LAG } from '../src/painted-clumps.js';
+import { CLUMP_LEAN, clumpCountOf, clumpLeanNow, clumpRippleNow, CLUMP_RIPPLE, CROWN, crownHold, cutClumps, isLeafy, rippleWeight, shiftWeight } from '../src/painted-clumps.js';
 import { WindField } from '../src/wind-field';
 
 /** Issue #1310: a leafy bush is cut into clumps that sway apart, with no gap and no change at rest. */
@@ -54,6 +54,35 @@ describe('the cut', () => {
   });
 });
 
+describe("a small oak's trunk stands", () => {
+  /** a round crown over a trunk, `trunk` of the height; `top` paints the crown's upper third instead of leaves */
+  const tree = (w: number, h: number, trunk: number, top?: readonly number[]): Uint8ClampedArray => {
+    const c = new Uint8ClampedArray(w * h * 4);
+    const crown = Math.round(h * (1 - trunk));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const leaf = ((x - w / 2) / (w / 2)) ** 2 + ((y - crown / 2) / (crown / 2)) ** 2 < 1;
+      if (leaf) c.set(top && y < h / 3 ? [...top, 255] : [70, 140, 40, 255], (y * w + x) * 4);
+      else if (y >= crown * 0.8 && Math.abs(x - w / 2) < w * 0.08) c.set([110, 70, 30, 255], (y * w + x) * 4);
+    }
+    return c;
+  };
+  test('a longer trunk holds more, never under a quarter of the height', () => {
+    const short = crownHold(tree(70, 80, 0.1), 70, 80)!;
+    const long = crownHold(tree(70, 80, 0.35), 70, 80)!;
+    expect(short).toBe(CROWN.hold);
+    expect(long).toBeGreaterThan(0.33);
+    expect(long).toBeLessThanOrEqual(CROWN.bare);
+  });
+  test('a stump, a thing among the leaves, a tree too small or too large keep their baked lean', () => {
+    const brown = tree(70, 80, 0.3).map((v, p) => (p % 4 === 3 ? v : [110, 70, 30][p % 4]!));
+    expect(crownHold(new Uint8ClampedArray(brown), 70, 80)).toBeUndefined();
+    expect(crownHold(tree(70, 80, 0.2, [130, 90, 60]), 70, 80)).toBeUndefined();
+    expect(crownHold(tree(30, 30, 0.2), 30, 30)).toBeUndefined();
+    expect(crownHold(tree(100, 130, 0.2), 100, 130)).toBeUndefined();
+    expect(crownHold(new Uint8ClampedArray(70 * 80 * 4), 70, 80)).toBeUndefined();
+  });
+});
+
 describe('the sway', () => {
   const wind = new WindField();
   const sample = (t: number) => wind.set(t, { strength: 1, direction: .3, gustiness: .5 }, 0, 0);
@@ -64,13 +93,6 @@ describe('the sway', () => {
       const a = clumpLeanNow(0, 0, 2400, 970, t, wind);
       const b = clumpLeanNow(1, 3, 2400, 970, t, wind);
       expect(Math.abs(a - b)).toBeLessThanOrEqual(2 * .22 * CLUMP_LEAN);
-    }
-  });
-  test('the lag is inside its band and the same each time', () => {
-    for (let i = 0; i < 200; i++) for (let j = 0; j < 3; j++) {
-      expect(clumpLag(i, j)).toBeGreaterThanOrEqual(CLUMP_LAG[0]);
-      expect(clumpLag(i, j)).toBeLessThanOrEqual(CLUMP_LAG[1]);
-      expect(clumpLag(i, j)).toBe(clumpLag(i, j));
     }
   });
   test('the lean is continuous, inside the widest lean, and moves by a fraction of a pixel a frame at 60 Hz', () => {
@@ -88,7 +110,7 @@ describe('the sway', () => {
       }
     }
     expect(top).toBeLessThanOrEqual(CLUMP_LEAN);
-    expect(top).toBeGreaterThan(0.5);
+    expect(top).toBeGreaterThan(0.5 * CLUMP_LEAN);
     // a baked lean moved by a whole art pixel (3 screen px) at a change; the mesh by under a third of a screen pixel a frame
     expect(worst).toBeLessThan(0.34);
   });
@@ -96,6 +118,36 @@ describe('the sway', () => {
     expect(shiftWeight(29, 2, 29)).toBe(0);
     expect(shiftWeight(2, 2, 29)).toBeCloseTo(1, 6);
     for (let r = 2; r < 29; r++) expect(shiftWeight(r, 2, 29)).toBeGreaterThanOrEqual(shiftWeight(r + 1, 2, 29));
+  });
+  test('a crown moves below its middle too, and no third of it slides as one block', () => {
+    const ART_PX = 3; // screen px to an art px
+    const read = (h: number, by: (r: number) => number) => {
+      const px = Array.from({ length: h }, (_, r) => Math.round(by(r) * ART_PX));
+      let run = 0;
+      let longest = 0;
+      for (let r = 0; r < h; r++) {
+        run = r > 0 && px[r] === px[r - 1] ? run + 1 : 1;
+        if (px[r]) longest = Math.max(longest, run);
+      }
+      return { moving: px.filter((v) => v !== 0).length / h, block: longest / h };
+    };
+    for (const h of [30, 47, 90]) for (const q of [-CLUMP_RIPPLE, 0, CLUMP_RIPPLE]) {
+      const now = read(h, (r) => CLUMP_LEAN * shiftWeight(r, 0, h - 1) + q * rippleWeight(r, 0, h - 1));
+      expect(now.moving, `${h} px`).toBeGreaterThan(0.7);
+      expect(now.block, `${h} px`).toBeLessThan(0.33);
+    }
+    // the bad case it replaces: one art px at the most, a third of the height held, the power of 1.3
+    const was = read(47, (r) => Math.max(0, ((46 - r) / 46 - 0.32) / 0.68) ** 1.3);
+    expect(was.moving).toBeLessThan(0.55);
+  });
+  test('the ripple is none in a calm and never past its width', () => {
+    clumpLeanNow(5, 1, 900, 400, 1, new WindField());
+    expect(Math.abs(clumpRippleNow(5, 1, 1))).toBe(0);
+    for (let t = 0; t < 30; t += 0.2) {
+      sample(t);
+      clumpLeanNow(5, 1, 900, 400, t, wind);
+      expect(Math.abs(clumpRippleNow(5, 1, t))).toBeLessThanOrEqual(CLUMP_RIPPLE);
+    }
   });
   test('in a calm every clump stands at rest', () => {
     for (let t = 0; t < 60; t += 0.37) expect(clumpLeanNow(5, 1, 900, 400, t, new WindField())).toBe(0);

@@ -542,6 +542,15 @@ export class PaintedPool {
   private drawn = '';
   /** the steady pieces that waited for their turn in the last drawing, by texture (casterSlots): how many drawings they have waited, and whether they have no light of their own meanwhile */
   private steadyOwed = new Map<number, { waited: number; dark: boolean }>();
+  /** whether a steady piece still waits for its first light: the pool does not show all it was given */
+  get darkOwed(): boolean {
+    for (const o of this.steadyOwed.values()) if (o.dark) return true;
+    return false;
+  }
+  /** whether its map stands drawn: without it (a night's first frame, a piece still waiting its turn) the next update fills what it lacks */
+  get mapStands(): boolean {
+    return this.drawn !== '';
+  }
   /** the last `update` had a light to lay */
   private live = false;
   /** a proof rig's tally per body (its sheet): [fills, fill ms, contact calls, contact ms] */
@@ -953,6 +962,7 @@ export class PaintedPool {
       // every light has left: the land may change before they come back, all in one frame
       for (const b of this.boxes) b.away = true;
       this.drawn = '';
+      this.steadyOwed.clear();
       this.herContact = false;
       this.herShadow = false;
       this.laid.clear();
@@ -1054,6 +1064,8 @@ export class PaintedPool {
     this.herShadow = false;
     this.laid.clear();
     const t0 = performance.now();
+    // with no still piece in this drawing none waits for its light
+    if (!casters.length) this.steadyOwed.clear();
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
