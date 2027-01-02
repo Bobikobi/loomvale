@@ -29,6 +29,8 @@ const GLOW_SWAY = 0.35;
 const CANDLE = { w: 18, h: 22, x: 9, y: 17, tall: 10, half: 1.8, wick: [6.6, 4] } as const;
 /** The specks that hang in the light, and the sparks that leave an open fire: how many, how large one is drawn (art px) and its colours. */
 const SPECKS = { count: 34, size: 2.6, night: 0xffc98a, day: 0xfff0d2 } as const;
+/** How near the picture's edge a speck fades, art px: gone at once this far in, whole at twice it. */
+const RIM = 8;
 const SPARKS = { count: 6, every: 2_900, life: 620, size: 1.15, tints: [0xffe2a0, 0xffb050, 0xe0602a] } as const;
 
 /** The pictures no lit room is drawn without. */
@@ -318,6 +320,8 @@ export class RoomLit {
         y = at[1] + glass[3] / 2 + (this.uLow[1]! - at[1] - glass[3] / 2) * s0 + 3 * Math.sin(t / 1900 + i);
         a = fade * Math.min(1, ray * 4) * 0.17 * (1 - 0.4 * s0);
       }
+      // none of them leaves the room: a fire by a wall would send half of its own out on the dark round the picture
+      a *= Math.min(1, Math.max(0, (Math.min(x, y, this.d.size[0] - x, this.d.size[1] - y) - RIM) / RIM));
       if (a > 0.01) {
         s.x = (x - this.d.inside[0]) / this.d.px;
         s.y = (y - this.d.inside[1]) / this.d.px;
