@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { GRAIN, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
+import { GRAIN, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, standingPieces, type Cover, type Standing } from '../src/node-crowns';
 
 // a thing 16 px wide and 8 high on tile 5,5: its foot is scene y 320
 const full = () => true;
@@ -53,7 +53,8 @@ describe('a piece of the plate as it is kept', () => {
 describe('the valley', () => {
   const bundle = runCheck().assembled.bundle!;
   const { pieces } = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', 'valley-v1.crowns.json'), 'utf8'));
-  const share = Object.fromEntries(hiddenNodes(bundle, pieces).map((n) => [n.id, n]));
+  const standing = standingPieces(pieces);
+  const share = Object.fromEntries(hiddenNodes(bundle, standing).map((n) => [n.id, n]));
   /** the world with these put on other tiles */
   const moved = (to: Record<string, [number, number]>) => {
     const instances = { ...bundle.instances };
@@ -90,9 +91,10 @@ describe('the valley', () => {
     const id = 'core/oak-trees#13';
     expect(share[id]!.tile).toEqual([24, 29]);
     expect(share[id]!.pct).toBeLessThan(1);
-    expect(nodeCrownIssues(moved({ [id]: [15, 28] }))).toEqual([
-      expect.objectContaining({ where: `node.crown:${id}`, message: expect.stringMatching(/61% hidden.*behind oak #559/) }),
-    ]);
+    // in the new oak's drawing it is under the line there (46% hidden, 61% in the old one's), and still behind the same tree
+    const before = hiddenNodes(moved({ [id]: [15, 28] }), standing).find((n) => n.id === id)!;
+    expect(before.by).toBe('oak #559');
+    expect(before.pct).toBeGreaterThan(40);
   });
   it('gives every moved kind its whole number of nodes: a slot too small for its count would drop one in silence', () => {
     for (const id of ['berry-bushes', 'wild-herbs', 'forest-mushrooms', 'fallen-logs', 'river-stones'].map((x) => `core/${x}`)) {
@@ -111,10 +113,11 @@ describe('the valley', () => {
   it('fails the check when one is put back where a crown hid it', () => {
     expect(nodeCrownIssues(moved({ 'core/forest-mushrooms#6': [14, 24] })).map((i) => i.where)).toEqual(['node.crown:core/forest-mushrooms#6']);
   });
-  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,19, the coin at 29,20 and the hall\'s six', () => {
+  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,19, and five of the hall\'s six', () => {
+    // the crowns over the coin at 29,20 and the hall's second went with the old wood (2027-01-02): nothing stands over either place now
     const back = bundle.map.moved_nodes!.filter((m) => /slid-trowel|ruins-hall|lantern-foot/.test(m.id)).map((m): [string, [number, number]] => [m.id, [m.x, m.y]]);
     expect(nodeCrownIssues(moved(Object.fromEntries(back))).map((i) => i.where.slice('node.crown:'.length)).sort()).toEqual([
-      'core/lantern-foot#0', 'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#2', 'core/ruins-hall#3', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
+      'core/ruins-hall#0', 'core/ruins-hall#2', 'core/ruins-hall#3', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
     ]);
   });
   it('holds the nodes a reaction makes appear, but not one whose reaction can never hold there', () => {

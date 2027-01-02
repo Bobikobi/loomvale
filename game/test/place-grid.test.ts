@@ -44,7 +44,11 @@ describe('things that stand still, listed by the square they lie in', () => {
 describe("the valley's own pieces and trees: the grid gives a point what the walk over all of them gave it", () => {
   const ART = 4;
   const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-  const { objects } = read('../public/painted/valley-v1/scene.json') as { objects: PaintedObject[] };
+  const all = (read('../public/painted/valley-v1/scene.json') as { objects: PaintedObject[] }).objects;
+  // the trees taken out for good are not in the grid (painted.ts piecesNear)
+  const ids = (read('../painted/valley-v1.pieces.json') as { pieces: Record<string, string> }).pieces;
+  const gone = new Set((read('../painted/valley-v1.blocks.json') as { gone: { pieces: string[] } }).gone.pieces);
+  const objects = all.filter((o) => !gone.has(ids[o.i]!));
   const { trees } = read('../painted/valley-v1.woods.json') as { trees: { x: number; y: number; w: number; h: number; fx: number; fy: number }[] };
   // as painted.ts piecesNear lists them (a piece by its widest frame), and the box each one's own picture fills, which is all a pixel can lie in
   const grid = new PlaceGrid();
@@ -67,7 +71,8 @@ describe("the valley's own pieces and trees: the grid gives a point what the wal
   const asked = (x: number, y: number): number[] => grid.at(x, y).filter((k) => holds(k, x, y));
 
   test('all of them are there, and one is wider than a square', () => {
-    expect(objects.length).toBe(663);
+    expect(all.length).toBe(663);
+    expect(objects.length).toBe(663 - gone.size);
     expect(grid.size).toBe(objects.length + trees.length);
     expect(Math.max(...own.map(([l, , r]) => r - l))).toBeGreaterThan(64);
   });

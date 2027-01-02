@@ -7163,16 +7163,19 @@ export class PaintedMount {
     else w.hearRain(-1);
   }
 
-  /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */
+  /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. The trees taken out for good are left out. */
   private nearPieces?: PlaceGrid;
+  private nearOf = -1;
 
   private piecesNear(x: number, y: number): readonly number[] {
     const pieces = this.sprites.length;
     const woods = this.woods?.sprites;
     let grid = this.nearPieces;
-    if (!grid || grid.size !== pieces + (woods?.length ?? 0)) {
+    if (!grid || this.nearOf !== pieces + (woods?.length ?? 0)) {
       grid = this.nearPieces = new PlaceGrid();
-      for (let k = 0; k < pieces; k++) grid.add(k, paintedPieceBounds(this.sprites[k]!, this.spriteObj[k]!, ART));
+      this.nearOf = pieces + (woods?.length ?? 0);
+      const gone = new Set(this.blocksFile?.gone?.pieces);
+      for (let k = 0; k < pieces; k++) if (!gone.has(pieceOf(this.pictureIds, this.spriteObj[k]!.i) ?? '')) grid.add(k, paintedPieceBounds(this.sprites[k]!, this.spriteObj[k]!, ART));
       woods?.forEach((s, k) => {
         const left = s.x - s.displayWidth * s.originX;
         const top = s.y - s.displayHeight * s.originY;

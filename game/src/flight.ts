@@ -4,7 +4,7 @@
  * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing
  * aims at the tile `jumpTarget` names (walking.ts) and `hopLanding` finds her place on it.
  */
-import { type Tile, type flightRule } from '@game/kernel';
+import { type Bundle, type Tile, type flightRule } from '@game/kernel';
 
 import { ART_PX, FOOT_RADIUS, type Disc, type Open, boxFree, segmentFree } from './walking';
 
@@ -115,6 +115,10 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   }
   return undefined;
 }
+
+/** Whether the node `id` is one of the painting's trees to fell, drawn by the plate or again as a cut: its trunk stops a body by its foot alone, its tile is open to the walk. */
+export const paintedTree = (b: Pick<Bundle, 'instances' | 'resources'>, id: string | undefined): boolean =>
+  id !== undefined && b.resources[b.instances[id]?.source ?? '']?.painted === true;
 
 /**
  * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place

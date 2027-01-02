@@ -10,7 +10,7 @@ import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { type Cover, pieceCover, setCovers, standingPieces } from '../src/node-crowns';
 import { openPaintedScene } from '../src/painted-store';
-import { HIDDEN, SHELTER, crownOf, hiddenAt, offRoof, roofSeats, shelterIssues, shelterTrees } from '../src/shelter-trees';
+import { HIDDEN, SHELTER, crownOf, hiddenAt, offRoof, roofSeats, shelterIssues, shelterTrees, valleyShelter } from '../src/shelter-trees';
 import { goneNumbers } from '../src/valley-overlap';
 import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 
@@ -101,7 +101,7 @@ describe('the valley', () => {
 
   it('keeps the file the tool makes from the drawing of today', async () => {
     const scene = JSON.parse(Buffer.from(await openPaintedScene('valley-v1')('scene.json')).toString()) as WildGround;
-    expect(shelterTrees(scene, shapes, [...shapes, ...setCovers(bundle)])).toEqual(kept.trees);
+    expect(valleyShelter(scene, pieces, bundle)).toEqual(kept.trees);
     expect(kept.trees.length).toBeGreaterThan(30);
     expect(roofSeats(shapes)).toEqual(kept.roofs);
     // a roof drawn at a row lower than its house's one foot does not lie over the bird's feet (28.12)
