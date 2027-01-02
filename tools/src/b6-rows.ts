@@ -30,7 +30,7 @@ export interface Row {
 
 /** The rows the page's clocks can measure, with the charter's budgets. */
 export const B6_ROWS: readonly Row[] = [
-  { id: 'B6.1', name: 'Simulation', budget_ms: 2.0, clocks: [{ obj: 'W.session', fn: 'advance' }, { obj: 'W.wild', fn: 'update' }, { obj: 'W', fn: 'walk' }, { obj: 'W', fn: 'placePredators' }] },
+  { id: 'B6.1', name: 'Simulation', budget_ms: 2.0, clocks: [{ obj: 'W.session', fn: 'advance' }, { obj: 'W.wild', fn: 'update' }, { obj: 'W', fn: 'walk' }, { obj: 'W.wolves', fn: 'placePredators' }] },
   { id: 'B6.2', name: 'Ground (its script: the pages and the stream)', budget_ms: 3.0, clocks: [{ obj: 'W.chunks', fn: 'update' }, { obj: 'W.stream', fn: 'update' }] },
   { id: 'B6.3', name: 'Light (its script: the hour\'s shade, the pools, the cast shadows)', budget_ms: 2.0, clocks: [{ obj: 'W.light', fn: 'update' }, { obj: 'W.cast', fn: 'update' }, { obj: 'P', fn: 'copyShade' }, { obj: 'P', fn: 'copyShadeUnits' }, { obj: 'P', fn: 'stepCover' }] },
   { id: 'B6.4', name: 'Wind', budget_ms: 1.0, clocks: [{ obj: 'P', fn: 'stepWind' }, { obj: 'P', fn: 'stepGrass' }] },
@@ -78,7 +78,8 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'ste
     o[name] = function (...a) { const t = performance.now(); try { return orig.apply(this, a); } finally { cur[row] = (cur[row] || 0) + performance.now() - t; } };
   };
   const resolve = (path) => { const [root, ...rest] = path.split('.'); let o = root === 'W' ? W : root === 'P' ? P : undefined; for (const k of rest) o = o ? o[k] : undefined; return o; };
-  for (const r of ${JSON.stringify(rows.map((r) => ({ id: r.id, clocks: r.clocks })))}) for (const c of r.clocks) wrap(resolve(c.obj), c.fn, r.id);
+  // Earlier builds kept placePredators directly on the scene.
+  for (const r of ${JSON.stringify(rows.map((r) => ({ id: r.id, clocks: r.clocks })))}) for (const c of r.clocks) wrap(c.obj === 'W.wolves' ? W.wolves || W : resolve(c.obj), c.fn, r.id);
   // the particles' own update, on the first emitter's prototype (every emitter shares it)
   const emitter = W.children.list.find((o) => o && Array.isArray(o.alive));
   if (emitter) wrap(Object.getPrototypeOf(emitter), 'preUpdate', 'B6.5'); else S.missing.push('B6.5 particles');
