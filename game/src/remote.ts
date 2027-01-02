@@ -26,6 +26,7 @@ import type { WeatherName } from '@game/schema';
 
 import { SEEN_CONTENT_KEY } from './config';
 import { LONGEST_FRAME_MS } from './session';
+import { takenInPassing } from './take-flight';
 import { type ActResult, type Facing, type GameSession, type LogEntry, type SessionEvents, burnEnded } from './session-surface';
 import { builtOf } from './work-sounds';
 
@@ -218,6 +219,11 @@ export class RemoteSession implements GameSession {
   private pauses = 0;
   private deferred: GameEvent[] = [];
   private moves: { kind: 'move'; at: Tile; tick: number; gait?: Gait }[] = [];
+  /**
+   * The steps made since a thing was taken in passing, until the server has answered it: they come after it, as they did here. None while no such act
+   * is under way. The act goes out with the tick and the tile of its own press, and the server hears it before the steps that followed.
+   */
+  private after: { kind: 'move'; at: Tile; tick: number; gait?: Gait }[] | undefined;
   /** A removed batch is still owed until its reply arrives. */
   private sendingMoves = false;
   /** Inputs queued before a server correction must not act at the corrected location. */
@@ -259,6 +265,10 @@ export class RemoteSession implements GameSession {
   /** true while an action waits for its reply: input is held, so nothing is sent twice */
   get waiting(): boolean {
     return this.acting > 0;
+  }
+
+  get taking(): boolean {
+    return this.after !== undefined && this.acting === 1;
   }
 
   get started(): boolean {
@@ -380,9 +390,9 @@ export class RemoteSession implements GameSession {
   report(at: readonly [number, number], again = false, gait: Gait = 'walk', immediate = false): void {
     if (!this.started || !this.open) return;
     const p = this.state.player;
-    if (!again && !this.sendingMoves && this.moves.length === 0 && p.at[0] === at[0] && p.at[1] === at[1]) return;
+    if (!again && !this.sendingMoves && this.moves.length === 0 && !this.after?.length && p.at[0] === at[0] && p.at[1] === at[1]) return;
     const tile: Tile = [at[0], at[1]];
-    this.moves.push(gait === 'walk' ? { kind: 'move', at: tile, tick: this.tick } : { kind: 'move', at: tile, tick: this.tick, gait });
+    (this.after ?? this.moves).push(gait === 'walk' ? { kind: 'move', at: tile, tick: this.tick } : { kind: 'move', at: tile, tick: this.tick, gait });
     if (immediate || this.moves.length >= MOVE_BATCH) void this.flushMoves().catch(() => undefined);
   }
 
@@ -440,20 +450,38 @@ export class RemoteSession implements GameSession {
    */
   async act(action: Action): Promise<ActResult> {
     const positionRevision = this.positionRevision;
+    const passing = this.acting === 0 && takenInPassing(this.bundle, action);
+    // her tile may change before the act is sent, and it is taken from the tile of the press
+    const asked: Action = passing && 'at' in action ? { ...action, at: [action.at[0], action.at[1]] } : action;
+    const tick = passing ? this.tick : undefined;
+    if (passing) this.after = [];
     this.acting += 1;
     try {
-      return await this.enqueue(() => this.sendAction(action, positionRevision));
+      return await this.enqueue(async () => {
+        try {
+          return await this.sendAction(asked, positionRevision, tick);
+        } finally {
+          if (passing) this.letStepsGo();
+        }
+      });
     } finally {
       this.acting -= 1;
     }
   }
 
-  private async sendAction(action: Action, positionRevision: number): Promise<ActResult> {
+  /** The act in passing is answered: the steps made meanwhile are owed like any other. */
+  private letStepsGo(): void {
+    const { after } = this;
+    this.after = undefined;
+    if (after) this.moves.push(...after);
+  }
+
+  private async sendAction(action: Action, positionRevision: number, pressed?: number): Promise<ActResult> {
     if (positionRevision !== this.positionRevision) return { ok: false, error: RECHECK_ACTION };
     await this.sendMoves();
     if (!this.open) return { ok: false, error: 'Waiting for the connection' };
     if (positionRevision !== this.positionRevision) return { ok: false, error: RECHECK_ACTION };
-    const tick = this.tick;
+    const tick = pressed ?? this.tick;
     let reply: ChangeReply | undefined;
     try {
       reply = await this.call('/action', { version: this.version, tick, action });
@@ -522,6 +550,7 @@ export class RemoteSession implements GameSession {
     // the walk that was owed is dropped, so the player stands where the server last heard them
     this.pos = [this.state.player.at[0], this.state.player.at[1]];
     this.moves = [];
+    if (this.after) this.after = [];
     this.deferred = [];
     this.positionRevision++;
     // a burn that ran out since the server's last step is asked about again, once: a report lost to a refusal

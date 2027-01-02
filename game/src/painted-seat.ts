@@ -28,6 +28,8 @@ interface SeatColumn {
   depth: number;
   reach: number;
   ground: RGB[];
+  /** a built step: the ground does not colour it */
+  laid?: boolean;
 }
 
 export interface Seat extends SeatBox {
@@ -104,11 +106,48 @@ const SOIL = soilKernel(14, 5, 9);
 const ROOT_SOIL = soilKernel(16, 7, 12);
 const STONE_SOIL = soilKernel(14, 7, 12);
 const HEAVY = /rock|stone|rubble|ruin|pillar|fence|post|statue|snag|stump|log|branch/;
+/** The kinds whose pictures hold built steps, stairs and thresholds. */
+const BUILT = new Set(['house', 'hut']);
+/** A step is at least this wide; stone seen between two tufts is narrower. */
+const STEP_WIDE = 10;
+
+/** Whether the drawing shows stone from the foot of a column up. Its dark edge line and a warm rim are looked past: grey is stone, a rich colour is grass or timber. */
+function stoneAtFoot(drawn: (column: number, row: number) => RGB, column: number, row: number): boolean {
+  for (let d = 0; d < 6 && d <= row; d++) {
+    const [r, g, b] = drawn(column, row - d);
+    const lit = Math.max(r, g, b);
+    if (lit < 100) continue;
+    const colour = (lit - Math.min(r, g, b)) * 100;
+    if (colour <= lit * 45) return true;
+    if (colour > lit * 55) return false;
+  }
+  return false;
+}
+
+/**
+ * Marks the columns of a built step: a broad run of stone at the foot, inside the sides of the picture. The ground colours none of it.
+ * A narrower run is a wall's footing, and stone that runs off a side is a boulder at the corner: both sit like the rest.
+ */
+function laySteps(columns: readonly SeatColumn[], width: number, drawn: (column: number, row: number) => RGB): void {
+  let run: SeatColumn[] = [];
+  const end = (): void => {
+    if (run.length >= STEP_WIDE && run[0]!.column > 0 && run.at(-1)!.column < width - 1) for (const c of run) c.laid = true;
+    run = [];
+  };
+  for (const c of columns) {
+    const stone = stoneAtFoot(drawn, c.column, c.row);
+    // one column with no foot does not part a step
+    if (!stone || (run.length && c.column > run.at(-1)!.column + 2)) end();
+    if (stone) run.push(c);
+  }
+  end();
+}
+
 const clampByte = (n: number): number => Math.min(255, Math.max(0, n));
 /** How much brighter than its own ink soil may make a root or a rock, on the mean: more reads as an outline. */
 const SOIL_MEAN_RISE = 12;
 
-export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: SeatGround): Seat | undefined {
+export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: SeatGround, drawn?: (column: number, row: number) => RGB): Seat | undefined {
   if (!feet.length) return undefined;
   const x = pose.x + feet[0]![0] - SEAT_REACH;
   const y = pose.y + Math.min(...feet.map(([, row]) => row)) - SEAT_REACH;
@@ -200,6 +239,7 @@ export function makeSeat(pose: SeatPose, feet: readonly ContactPoint[], ground: 
     shade[q] = Math.max(shade[q]!, soil[q]!);
   }
   if (!columns.length) return undefined;
+  if (drawn && BUILT.has(pose.kind)) laySteps(columns, pose.w, drawn);
   return { x, y, w, h, shade, soil, columns, blendsInk, heap, keepsInk: rooted || pose.kind === 'rock' || pose.kind === 'stone' };
 }
 
@@ -217,7 +257,7 @@ export function tintSeat(rgba: Uint8ClampedArray, stride: number, x: number, y: 
 
 /** Tint one source pixel using the seat row it covers in the drawn pose. */
 export function tintSeatPixel(rgba: Uint8ClampedArray, q: number, seat: Seat, c: SeatColumn, d: number): void {
-  if (c.material === 'grass' || d < 0 || d >= c.depth + c.reach || rgba[q + 3]! < 128) return;
+  if (c.laid || c.material === 'grass' || d < 0 || d >= c.depth + c.reach || rgba[q + 3]! < 128) return;
   if (d >= c.depth) {
     const local = c.ground[2]!;
     const mean = Math.floor((local[0] + local[1] + local[2]) / 3);
