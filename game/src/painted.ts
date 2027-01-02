@@ -1198,7 +1198,7 @@ export class PaintedMount {
   /** the land's pictures fetched from the moment the scene was read (early-fetch.ts); the boot scene adds them as textures */
   readonly early = new EarlyImages<Blob, Blob | HTMLImageElement>({
     ...BROWSER_EARLY,
-    decode: async (blob, key) => this.realGrass && key.startsWith('painted:ground@') ? blob : BROWSER_EARLY.decode(blob),
+    decode: async (blob, key) => key.startsWith('painted:ground@') ? blob : BROWSER_EARLY.decode(blob),
   });
   /** the land's units, when it streams (scene.json's `tiles`); undefined for a land laid whole */
   readonly tiles?: PaintedTiles;
@@ -2554,9 +2554,11 @@ export class PaintedMount {
       this.base,
       {
         fetch: (url) => {
-          const key = this.earlyKeyOf(url);
           const file = url.slice(this.base.length + 1);
-          return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(`${this.base}/${this.seatFile(file)}`);
+          const selected = this.seatFile(file);
+          const layer = this.earlyKeyOf(url);
+          const key = layer && earlyUnitKey(layer, file, selected);
+          return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(`${this.base}/${selected}`);
         },
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
         // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeLayer): the flipped one is what the texture is uploaded from, the
@@ -9008,7 +9010,11 @@ export { PREVIEW_QUERY, presenceOf, zoomOf };
  * The first layers of the units round the player's start, nearest first, for the early fetch: the start is the map's spawn, the view the window's size at one scene px a CSS px
  * (the phone's camera, zoom 4), padded as the stream pads it. The stream takes them over at build (its port's fetch reads the early ones first).
  */
-function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string): { key: string; url: string }[] {
+function earlyUnitKey(key: string, bare: string, selected: string): string {
+  return selected === bare ? key : `${key}:${selected}`;
+}
+
+function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string, seats?: BuiltSeats): { key: string; url: string }[] {
   const spawn = (mount.bundle.map as { spawn?: { x: number; y: number } }).spawn ?? { x: mount.x0, y: mount.y0 };
   const px = (spawn.x - mount.x0 + 0.5) * 64;
   const py = (spawn.y - mount.y0 + 0.5) * 64;
@@ -9023,7 +9029,10 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string): { k
   const out: { key: string; url: string }[] = [];
   for (const name of ['ground', 'walls', 'objects']) for (const u of near) {
     const l = u.layers.find((x) => x.name === name);
-    if (l) out.push({ key: layerKey(u, name), url: `${base}/${mount.seatFile(l.file)}` });
+    if (l) {
+      const selected = seats?.files[l.file] ?? l.file;
+      out.push({ key: earlyUnitKey(layerKey(u, name), l.file, selected), url: `${base}/${selected}` });
+    }
   }
   return out;
 }
@@ -9080,28 +9089,51 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const openings = lampFile('openings.json');
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const hold = new Set((q.get('hold') ?? '').split(',').filter(Boolean));
+  let earlySeats: BuiltSeats | undefined;
   let kitSheet: HTMLCanvasElement | undefined;
-  const builtSeats = import.meta.env.PROD && id === 'valley-v1' && presenceOf(search).base && realGrassIn(search) && !q.has('noblades') && !q.has('nowoods') && !q.has('nocuts')
+  const useBuiltSeats = import.meta.env.PROD && id === 'valley-v1' && presenceOf(search).base && realGrassIn(search) && !q.has('noblades') && !q.has('nowoods') && !q.has('nocuts')
     && !['noseat', 'noshadeworker', 'noblades', 'nothreads', 'nobark', 'barkflat'].some((key) => hold.has(key))
-    && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined'
-    ? sideFile<BuiltSeats>('seats/index.json', 'seats are made in the ground worker').then(async (index) => {
-      if (!index?.kitSheet) return index;
-      try {
-        const response = await fetch(`${base}/${index.kitSheet}`);
-        if (!response.ok) throw new Error(`seat sheet returned ${response.status}`);
-        kitSheet = await woodsCanvas(await response.blob());
-        return index;
-      } catch (error) {
-        console.warn('painted: kit seat sheet unavailable, seats are made in the ground worker', error);
-        return undefined;
-      }
-    }) : Promise.resolve(undefined);
-  const woods = Promise.all([builtSeats, blades]).then(([seats, sown]) =>
-    readWoods(base, q.has('nowoods'), sown ? seats?.files['woods.png'] : undefined));
+    && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
+  const seatIndex = useBuiltSeats
+    ? sideFile<BuiltSeats>('seats/index.json', 'seats are made in the ground worker').then((index) => earlySeats = index)
+    : Promise.resolve(undefined);
+  const builtSeats = seatIndex.then(async (index) => {
+    if (!index?.kitSheet) return index;
+    try {
+      const response = await fetch(`${base}/${index.kitSheet}`);
+      if (!response.ok) throw new Error(`seat sheet returned ${response.status}`);
+      kitSheet = await woodsCanvas(await response.blob());
+      return index;
+    } catch (error) {
+      console.warn('painted: kit seat sheet unavailable, seats are made in the ground worker', error);
+      return undefined;
+    }
+  });
+  const sceneFile = read<PaintedScene>('scene.json');
+  const woods = readWoods(base, q.has('nowoods'), useBuiltSeats ? async (read) => {
+    let bare: Promise<HTMLCanvasElement> | undefined;
+    const plain = () => bare ??= read('woods.png');
+    const seated = seatIndex.then((index) => {
+      const file = index?.files['woods.png'];
+      return file ? read(file) : plain();
+    });
+    // The speculative picture may fail before we know which version the land can use.
+    void seated.catch(() => undefined);
+    return await blades && (await sceneFile).tiles?.format === 1 && await builtSeats ? seated : plain();
+  } : undefined);
   const cuts = readCuts(base, q.has('nocuts'));
-  const [scene, means] = await Promise.all([read<PaintedScene>('scene.json'), read<[number, number, number]>('water.json')]);
+  const [scene, means] = await Promise.all([sceneFile, read<[number, number, number]>('water.json')]);
   const tiles = scene.tiles?.format === 1 ? scene.tiles : undefined;
   const mount = new PaintedMount(raw, scene, base, hold, means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles, await pieces, await trees);
+  // Start the land's pictures alongside the side files. A slow seat index leaves the bare pictures a head start.
+  if (!q.has('late')) {
+    if (tiles) {
+      mount.early.want(earlyUnits(mount, tiles, base, earlySeats));
+      if (!earlySeats && useBuiltSeats) void seatIndex.then((index) => {
+        if (index) mount.early.want(earlyUnits(mount, tiles, base, index));
+      });
+    } else mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
+  }
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
@@ -9126,11 +9158,9 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setBlades(sown);
   mount.builtSeats = mount.realGrass ? await builtSeats : undefined;
   mount.builtKitSheet = mount.builtSeats ? kitSheet : undefined;
+  if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base, mount.builtSeats));
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
-  if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
-  // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
-  if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
   const zoom = zoomOf(search);
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;

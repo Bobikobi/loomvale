@@ -1,13 +1,85 @@
 import { expect, test, vi } from 'vitest';
 
 import { app } from '../src/app';
-import { PaintedMount } from '../src/painted';
+import { mountPainted, PaintedMount } from '../src/painted';
 import { PaintedBlades } from '../src/painted-blades';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import type { SeatRequest } from '../src/painted-seat-bake';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : stub), apply: () => stub });
   return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? stub)), has: () => true });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+test.each([true, false])('starts woods and land pictures while blades are pending (blades load: %s)', async (bladesLoad) => {
+  const reply = (data: unknown) => ({ ok: true, json: async () => data, blob: async () => new Blob() });
+  const blades = deferred<ReturnType<typeof reply> | { ok: false; status: number }>();
+  const kit = deferred<ReturnType<typeof reply>>();
+  const index = deferred<ReturnType<typeof reply>>();
+  const files = { 'woods.png': 'seats/woods.png', 'ground.webp': 'seats/ground.webp' };
+  const indexReply = reply({ files, bounds: {}, kitSheet: 'seats/kit.png' });
+  const scene = {
+    id: 'valley-v1', width: 64, height: 64, cols: 1, rows: 1, objects: [], river: { sLength: 0 },
+    tiles: { format: 1, units: [{ ux: 0, uy: 0, x: 0, y: 0, w: 64, h: 64, layers: [
+      { name: 'ground', file: 'ground.webp' }, { name: 'walls', file: 'walls.webp' },
+    ] }] },
+  };
+  const fetch = vi.fn(async (url: string) => {
+    const file = url.replace('painted/valley-v1/', '');
+    switch (file) {
+      case 'grass.png': return blades.promise;
+      case 'seats/kit.png': return kit.promise;
+      case 'seats/index.json': return index.promise;
+      case 'scene.json': return reply(scene);
+      case 'water.json': return reply([0, 0, 0]);
+      case 'woods.json': return reply({ sheet: { w: 1, h: 1 } });
+      case 'grass.json': return reply({});
+      default: return file.endsWith('.json') ? { ok: false, status: 404 } : reply({});
+    }
+  });
+  const raw = { map: { width: 3, ground: Array(PAINTED_TOP_ROWS + 3).fill('...') }, sprites: {}, params: {} };
+  vi.stubEnv('PROD', true);
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('window', { innerWidth: 800, innerHeight: 600 });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => undefined }) });
+  vi.stubGlobal('Worker', class {});
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('Image', class { async decode() {} });
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }));
+  const ready = mountPainted(raw as Parameters<typeof mountPainted>[0], '?painted=valley-v1&base=1');
+  const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  try {
+    if (bladesLoad) {
+      await nextTurn();
+      expect(fetch).toHaveBeenCalledWith('painted/valley-v1/ground.webp', expect.anything());
+      expect(fetch).not.toHaveBeenCalledWith('painted/valley-v1/seats/woods.png');
+    }
+    index.resolve(indexReply);
+    await nextTurn();
+    expect(fetch).toHaveBeenCalledWith('painted/valley-v1/seats/woods.png');
+    expect(fetch).toHaveBeenCalledWith('painted/valley-v1/walls.webp', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('painted/valley-v1/seats/ground.webp', expect.anything());
+    expect(fetch).not.toHaveBeenCalledWith('painted/valley-v1/woods.png');
+  } finally {
+    index.resolve(indexReply);
+    blades.resolve(bladesLoad ? reply({}) : { ok: false, status: 404 });
+    kit.resolve(reply({}));
+    try {
+      const mount = await ready;
+      expect(mount.builtSeats?.files).toEqual(bladesLoad ? files : undefined);
+      const bareWoods = fetch.mock.calls.filter(([url]) => url === 'painted/valley-v1/woods.png');
+      expect(bareWoods).toHaveLength(bladesLoad ? 0 : 1);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  }
 });
 
 test('a stump takes its cached contact shade on the turn frame and bakes a missing shade after the pause', () => {
@@ -133,6 +205,15 @@ test('caster seat queries reuse the availability checked at setup', () => {
   }
 });
 
+test('a land without seats answers no seat and ignores placement and removal', () => {
+  const mount = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, world: {}, seatsEnabled: false }) as PaintedMount;
+  const image = { name: 'woods-tree' } as Parameters<PaintedMount['spriteHasSeat']>[0];
+  expect(mount.spriteHasSeat(image)).toBe(false);
+  expect(mount.pieceHasSeat(1)).toBe(false);
+  mount.seatSprite(image);
+  mount.seatSprite(image, false);
+});
+
 test('stationary sprite refreshes skip reading the source and building placement strings', async () => {
   const { mount, sprite, image, getData, postMessage } = spriteSeatRig();
   const key = vi.spyOn(String.prototype, 'replace');
@@ -145,12 +226,13 @@ test('stationary sprite refreshes skip reading the source and building placement
     await Promise.resolve();
     await Promise.resolve();
     const calls = textureKeyReads();
-    const dataReads = getData.mock.calls.length;
+    const dataReads = [['seatId'], ['lain'], ['seatKeepFrame'], ['seatGroundOnly']];
+    expect(getData.mock.calls).toEqual(dataReads);
     expect(calls).toBe(1);
     mount.seatSprite(image);
     mount.seatSprite(image);
     expect(textureKeyReads()).toBe(calls);
-    expect(getData).toHaveBeenCalledTimes(dataReads);
+    expect(getData.mock.calls).toEqual(dataReads);
     const outside = { ...sprite, x: 300 } as unknown as typeof image;
     mount.seatSprite(outside);
     expect(textureKeyReads()).toBe(calls);

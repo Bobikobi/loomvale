@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { growthPose } from '../src/growth';
 import { drawingAt } from '../src/nodedrawing';
 import { valleyKitSeats } from '../src/painted-kit-seats';
-import { meetsSeat, type SeatBox } from '../src/painted-seat';
+import { meetsSeat, SEAT_REACH, type SeatBox } from '../src/painted-seat';
 import { SeatBake, type SeatSource, type SeatUnit } from '../src/painted-seat-bake';
 
 const unit: SeatUnit = { key: 'ground', ground: 'bare', x: 0, y: 0, w: 80, h: 60 };
@@ -116,6 +116,8 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     send({ seatLand: baseline });
     for (const source of registrations) send({ seatChange: { id: source.id, source, off: false } });
     await flush();
+    const freshBake = hasChange.mock.instances[0] as SeatBake;
+    expect(units.map((unit) => freshBake.needsRepair(unit))).toEqual([false, false, false, false]);
     expect(change.mock.calls.map(([{ id }]) => id)).toEqual([]);
     expect(bounds).not.toHaveBeenCalled();
     expect(footprint).not.toHaveBeenCalled();
@@ -130,7 +132,6 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     for (const { source } of live) send({ seatChange: { id: source.id, source, off: false } });
     await flush();
     expect(change.mock.calls.map(([{ id }]) => id)).toEqual(live.map(({ source }) => source.id));
-    const freshBake = hasChange.mock.instances[0] as SeatBake;
     Object.assign(freshBake, { pictures: repairPictures });
     for (const [key, picture] of await readKitSeatArt(land, scene.id, live)) freshBake.art(key, picture);
     const liveRepairs: number[] = [];
@@ -147,12 +148,12 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
       return { near, radius: distance(near[7]![1], centre) };
     }).sort((a, b) => a.radius - b.radius)[0]!.near;
     const tick = 1000;
-    const nodeLooks = new Map(cluster.map(([id, inst]) => {
+    const felledLooks = (trees: typeof oaks) => new Map(trees.map(([id, inst]) => {
       const r = raw.resources[inst.source]!;
       const node = { draws: 1, regrowFrom: tick, readyAt: tick + r.growth_days! * raw.params.day_length_ms };
       return [id, growthPose(r, node, tick, drawingAt(raw, id)!, false)!.sprite];
     }));
-    const saved = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks });
+    const saved = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks: felledLooks(cluster) });
     const felled = new Set(cluster.map(([id]) => `sprite:resource:${id}`));
     const stumps = saved.built.filter(({ source }) => felled.has(source.id));
     expect(stumps).toHaveLength(8);
@@ -203,16 +204,81 @@ it.runIf(valleyAvailable)('uses the built valley for a fresh load and repairs on
     // The closest cluster crosses stream seams. Each repair stays inside its unit.
     expect(repairCounts.map(Boolean)).toEqual(units.map((u) => affected.some((box) => meetsSeat(u, box))));
     expect(neighbours).toBeGreaterThan(0);
+
+    send({ seatLand: baseline });
+    change.mockClear();
+    hasChange.mockClear();
+    footprint.mockClear();
+    const savedLive = saved.live.flatMap(({ first }) => first ? [first] : []);
+    for (const { source } of [...saved.built, ...savedLive]) send({ seatChange: { id: source.id, source, off: false } });
+    await flush();
+    expect(savedLive).toHaveLength(21);
+    expect(change.mock.calls.map(([{ id }]) => id).sort()).toEqual([...felled, ...savedLive.map(({ source }) => source.id)].sort());
+    const combined = hasChange.mock.instances[0] as SeatBake;
+    Object.assign(combined, { pictures: repairPictures });
+    for (const [key, picture] of [...art, ...await readKitSeatArt(land, scene.id, savedLive)]) combined.art(key, picture);
+    const combinedRepairs = [];
+    for (const unit of units) combinedRepairs.push(await combined.repair(unit, builtUnit(unit).after));
+    console.info('Saved valley with live seats', { jobs: change.mock.calls.length, footprints: await madeSeats(), rectangles: combinedRepairs });
+
+    if (process.env.SEAT_REPAIR_TIMING === '1') {
+      const ids = new Set(oaks.map(([id]) => `sprite:resource:${id}`));
+      const allFelled = valleyKitSeats(raw, scene, cuts, rests, trees, { tick, nodeLooks: felledLooks(oaks) });
+      const byUnit = new Map(units.map((part) => [part, allFelled.built.filter(({ source }) => {
+        const before = manifest.bounds[source.id];
+        if (!ids.has(source.id) || !before) return false;
+        const affectedParts = units.filter((unit) => meetsSeat(unit, before) || meetsSeat(unit, source, SEAT_REACH));
+        return affectedParts.length === 1 && affectedParts[0] === part;
+      })]));
+      const samePart = [...byUnit].find(([, candidates]) => candidates.length >= 8);
+      expect(samePart, 'a valley part with eight oaks whose repairs stay inside it').toBeDefined();
+      const [part, candidates] = samePart!;
+      const changes = candidates.slice(0, 8);
+      const stumpArt = await readKitSeatArt(land, scene.id, changes);
+      expect(changes).toHaveLength(8);
+      const readings = new Map(await Promise.all(units.filter((unit) => unit.mask).map(async ({ mask }) => [mask!, await pictures.read(mask!)] as const)));
+      const plates = new Map(await Promise.all(units.filter((unit) => unit !== part).map(async (unit) => [unit.key, await pictures.plate(unit)] as const)));
+      const reads: number[] = [];
+      const repairs: number[] = [];
+      for (let run = 0; run < 5; run++) {
+        const readStart = performance.now();
+        plates.set(part.key, await pictures.plate(part));
+        reads.push(performance.now() - readStart);
+        const sample = new SeatBake(baseline, {
+          plate: async (unit) => plates.get(unit.key)!,
+          read: async (file) => readings.get(file) ?? repairPictures.read(file),
+        });
+        for (const [key, picture] of stumpArt) sample.art(key, picture);
+        for (const { source } of changes) sample.change({ id: source.id, source, off: false });
+        expect(units.filter((unit) => sample.needsRepair(unit))).toEqual([part]);
+        const { after } = builtUnit(part);
+        const start = performance.now();
+        const rects = await sample.repair(part, after);
+        repairs.push(performance.now() - start);
+        expect(rects).toBeGreaterThan(0);
+      }
+      const median = (times: number[]) => [...times].sort((a, b) => a - b)[2]!;
+      console.info('Saved part timing in ms', { part: part.key, reads, repairs, readMedian: median(reads), repairMedian: median(repairs) });
+    }
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-}, 60_000);
+}, 120_000);
 
 it.runIf(valleyAvailable)('preserves every valley ground and colour sheet byte for byte', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'valley-seats-'));
   try {
-    const built = await valleySeatPictures(land, grass, (file, picture) => writeSeatPixels(join(folder, file), picture));
+    const written: string[] = [];
+    const built = await valleySeatPictures(land, grass, async (file, expected) => {
+      const path = join(folder, file);
+      await writeSeatPixels(path, expected);
+      const actual = await readSeatPixels(path);
+      expect(actual.width).toBe(expected.width);
+      expect(actual.height).toBe(expected.height);
+      expect(Buffer.from(actual.data).equals(Buffer.from(expected.data))).toBe(true);
+      written.push(file);
+    });
     expect(Object.keys(built.kit ?? {})).not.toHaveLength(0);
     expect(Object.keys(built.files).sort()).toEqual([
       'tiles/ground-0-0.webp', 'tiles/ground-0-1.webp', 'tiles/ground-1-0.webp', 'tiles/ground-1-1.webp',
@@ -220,12 +286,7 @@ it.runIf(valleyAvailable)('preserves every valley ground and colour sheet byte f
       'tiles/w-0-0-tall-c.webp', 'tiles/w-0-1-tall-c.webp', 'tiles/w-1-0-tall-c.webp', 'tiles/w-1-1-tall-c.webp',
       'woods.png',
     ]);
-    await valleySeatPictures(land, grass, async (file, expected) => {
-      const actual = await readSeatPixels(join(folder, file));
-      expect(actual.width).toBe(expected.width);
-      expect(actual.height).toBe(expected.height);
-      expect(Buffer.from(actual.data).equals(Buffer.from(expected.data))).toBe(true);
-    });
+    expect(written.sort()).toEqual([...Object.values(built.files), built.kitSheet].sort());
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

@@ -18,6 +18,11 @@ beforeEach(() => {
   for (const file of [index, ...kept]) writeFileSync(join(root, file), file);
   const wrapper = new URL('../src/game-build.mjs', import.meta.url);
   if (existsSync(wrapper)) copyFileSync(wrapper, join(root, 'tools/src/game-build.mjs'));
+  // the seats' step of the build (tools/src/seat-build.ts), here one that lays nothing; node reads it without the real tsx
+  writeFileSync(join(root, 'tools/src/seat-build.ts'), '');
+  mkdirSync(join(root, 'node_modules/tsx'), { recursive: true });
+  writeFileSync(join(root, 'node_modules/tsx/package.json'), '{"type":"module","exports":"./index.js"}');
+  writeFileSync(join(root, 'node_modules/tsx/index.js'), '');
   // Keep the package scripts and real Node module loading, with tiny build inputs.
   writeFileSync(join(root, 'package.json'), '{"type":"module"}');
   writeFileSync(join(root, 'bin/tsx'), '#!/bin/sh\nexec node "$@"\n', { mode: 0o755 });
@@ -65,6 +70,14 @@ test('a successful bundle keeps the other files and a successful build gives a n
 test('a game build that fails after writing an index leaves no index', () => {
   writeFileSync(join(root, 'game/vite-fixture.mjs'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('dist/index.html', 'unfinished build');\nprocess.exit(7);\n");
   expect(run(gamePackage.scripts.build, join(root, 'game')).status).toBe(7);
+  expect(existsSync(join(root, index))).toBe(false);
+  expectKept();
+});
+
+test('a seat step that fails stops the build with its own code and leaves no index', () => {
+  writeFileSync(join(root, 'tools/src/seat-build.ts'), 'process.exit(5);\n');
+  writeFileSync(join(root, 'game/vite-fixture.mjs'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('dist/index.html', 'new build');\n");
+  expect(run(gamePackage.scripts.build, join(root, 'game')).status).toBe(5);
   expect(existsSync(join(root, index))).toBe(false);
   expectKept();
 });
