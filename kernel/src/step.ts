@@ -43,7 +43,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { LYING_TORCHES, branchFire, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoTorchOn } from './torches';
+import { LYING_TORCHES, branchFire, enteringTorchHoop, hasRoomForBranch, heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, torchHoopAt, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -88,6 +88,7 @@ import {
   BURNING_BRANCH,
   TAKEN_AT_ONCE_KERNEL,
   TOWN_TORCH_KERNEL,
+  TORCH_HOOP_KERNEL,
   kernelBefore,
   gradeShift,
   hourOf,
@@ -221,6 +222,8 @@ export type GameEvent =
   | { e: 'torch_lit'; item: string }
   /** it went out: it left the hand unthrown, its bearer fell, or the throw ended in water */
   | { e: 'torch_out'; item: string }
+  | { e: 'torch_hung'; hoop: string; item: string }
+  | { e: 'torch_taken'; hoop: string }
   | { e: 'setdown'; kind: string; at: Tile; count: number }
   | { e: 'push'; kind: string; from: Tile; at: Tile }
   /** First touch and rest of a throw. A null rest means it sank. */
@@ -1264,9 +1267,11 @@ function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   if (itemId === BURNING_BRANCH && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTorch(b, itemId)) {
     const fire = branchFire(b, s, fireId, tick);
     if (!fire) refuse('There is no fire there to take a branch from.');
-    checkAt(ctx, at, fire.rect);
+    checkTorchSource(ctx, fireId, fire, at);
     if (!fire.burns) refuse('The fire is out.');
-    return takeBurningBranch(ctx, tick + 50_000);
+    takeBurningBranch(ctx, tick + 50_000);
+    if (fire.hoop) ctx.events.push({ e: 'torch_taken', hoop: fireId });
+    return;
   }
   if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
@@ -1420,12 +1425,18 @@ function light(ctx: Ctx, at: Tile): void {
 
 // ------------------------------------------------------------------ the torch
 
+/** A wall hoop is only reached from its own steps, or from their foot. */
+function checkTorchSource(ctx: Ctx, id: string, fire: { rect: Rect; hoop?: true }, at: Tile): void {
+  checkAt(ctx, at, fire.rect);
+  if (fire.hoop && torchHoopAt(ctx.b, at) !== id) refuse('That is too far away.');
+}
+
 /** The torch in the hand held to a burning fire: the fire gives its flame and loses nothing. */
 function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s } = ctx;
   const fire = lightingFire(b, s, fireId, ctx.tick, ctx.replay === true);
   if (!fire) refuse('There is no fire there.');
-  checkAt(ctx, at, fire.rect);
+  checkTorchSource(ctx, fireId, fire, at);
   const held = heldTorch(b, s);
   if (!kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, at)) refuse('Torches go out in town.');
   if (held?.item !== itemId) refuse('Take the torch in your hand first.');
@@ -1539,9 +1550,13 @@ function putTorchOut(ctx: Ctx): void {
   ctx.events.push({ e: 'torch_out', item });
 }
 
-function douseInTown(ctx: Ctx): void {
+function douseInTown(ctx: Ctx, from?: Tile): void {
   const { b, s } = ctx;
-  if (s.player.torchLit !== undefined && !kernelBefore(s.kernel, TOWN_TORCH_KERNEL) && isTownTile(b, s.player.at)) putTorchOut(ctx);
+  const item = s.player.torchLit;
+  if (item === undefined || kernelBefore(s.kernel, TOWN_TORCH_KERNEL) || !isTownTile(b, s.player.at)) return;
+  const hoop = from && !kernelBefore(s.kernel, TORCH_HOOP_KERNEL) ? enteringTorchHoop(b, from, s.player.at) : undefined;
+  putTorchOut(ctx);
+  if (hoop) ctx.events.push({ e: 'torch_hung', hoop, item });
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -2401,7 +2416,7 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   if (fallIfDown(ctx)) return true;
   p.at = [at[0], at[1]];
   p.movedAt = tick;
-  douseInTown(ctx);
+  douseInTown(ctx, before);
   gradeEvents(ctx, before);
   if (isSafe(b, s, at)) {
     if (ctx.walkOut === undefined) reachSafety(ctx);

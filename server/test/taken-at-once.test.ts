@@ -1,5 +1,5 @@
 /**
- * Logs on both sides of kernel 0.79.0 (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md): an account of 0.78 waited over each small stone.
+ * Logs on both sides of kernel 0.81.0 (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md): an account of 0.78 waited over each small stone.
  * Its log plays with that wait and lands on the state it stored; a log of today goes on at once. The first write under today's kernel is a crossing row.
  */
 import { beforeAll, describe, expect, test } from 'vitest';

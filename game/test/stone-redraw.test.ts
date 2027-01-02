@@ -5,7 +5,7 @@
  * real StoneLayer draws; only Phaser's images are stand-ins. No renderer.
  */
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { type Action, type Bundle, type PublicState, type State, type Tile, newState, step, stoneSpots } from '@game/kernel';
+import { type Action, type Bundle, type PublicState, type State, type Tile, newState, step, stoneSpots, torchFireId } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../src/stone-art';
 import { app } from '../src/app';
@@ -188,6 +188,30 @@ describe('the stone layer follows an accepted act at once', () => {
     expect(ahead.mock.calls[0]![3]).toBe((session.state as State).player.race.split('/')[1]);
     answer({ ok: false, error: 'No.' });
     await settle();
+  });
+
+  test('on the town stair a torch that burns on the ground beside her is offered before the hoop\'s branch, and is taken at once', async () => {
+    const foot: Tile = [17, 12];
+    const { world, session, settle } = scene(foot);
+    (app as { ui: unknown }).ui = { toast: (t: string) => { throw new Error(t); } };
+    const empty = new Map();
+    Object.assign(world, {
+      doors: empty, npcAt: empty, nodeAt: empty, digs: empty, signs: empty, notes: empty, searches: empty, fireAt: empty, litBy: empty, empty: [], named: [],
+      creditAt: () => undefined, torchDress: () => undefined, normals: {}, textures: {}, lyingTorches: { pictureOf: () => undefined, take: () => undefined },
+    });
+    const offered = () => (world as unknown as { target(s: unknown): { label: string; run(): void } | undefined }).target(session);
+    expect(offered()?.label).toBe('Take a burning branch');
+    const s = session.state as State;
+    const torch = { id: torchFireId([16, 12], 0), item: 'core/torch', at: [16, 12] as Tile, lit: 0, until: 60_000 };
+    session.state = { ...s, player: { ...s.player, torches: [torch] } } as State;
+    for (const facing of ['left', 'up', 'down']) {
+      session.facing = facing;
+      expect(offered()?.label, `facing ${facing}`).toBe('Pick up the torch');
+    }
+    offered()!.run();
+    await settle();
+    const { player, tick } = session.state as State;
+    expect([player.torchLit, player.worn.hand, player.torches ?? [], player.busyUntil <= tick]).toEqual(['core/torch', 'core/torch', [], true]);
   });
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {

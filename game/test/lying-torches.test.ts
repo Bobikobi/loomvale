@@ -4,13 +4,13 @@
  */
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, type Tile, newState, step } from '@game/kernel';
-import { loadPixelBundle } from '../../tools/test/helpers/world';
+import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world';
 import type { Light, LightLayer } from '../src/light-layer';
 import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } from '../src/scenes/lying-torches';
 import { StoneLayer } from '../src/scenes/stones';
 import { handAt, handHiddenAt, kitClipFor } from '../src/clips';
 import { stoneMotion } from '../src/stone-art';
-import { torchTargetAt } from '../src/torch-target';
+import { hoopOfferAt, torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
 interface Piece { alive: boolean; x: number; y: number; depth?: number; visible: boolean }
@@ -35,7 +35,10 @@ const HEARTH: Tile = [1, 2];
 const START: Tile = [2, 2];
 let b: Bundle;
 
+/** the real valley, loaded once before the tests: on a busy machine it alone takes seconds */
+let valley: ReturnType<typeof loadBundle>;
 beforeAll(() => {
+  valley = loadBundle();
   const base = loadPixelBundle();
   b = {
     ...base,
@@ -46,7 +49,7 @@ beforeAll(() => {
     instances: {}, npcs: {}, quests: {}, restores: {},
     pockets: Object.fromEntries(Object.entries(base.pockets).map(([id, pocket]) => [id, { ...pocket, wake: { x: 2, y: 2 } }])),
   };
-});
+}, 60_000);
 
 function act(s: State, a: Action, tick = Math.max(s.tick, s.player.busyUntil)): State {
   const r = step(b, s, a, tick);
@@ -91,6 +94,23 @@ describe('what A offers for a torch', () => {
     expect(offer(near, near.player.at)).toBeUndefined();
     expect(act(near, offer(near, torch.at)!.action).player.torchLit).toBe(TORCH);
     expect(offer(near, torch.at, torch.until)).toBeUndefined();
+  });
+
+  test('the hoop offers the fire actions on the stairs and stays quiet in town', () => {
+    const s = holding();
+    const at: Tile = [17, 12];
+    const hoop = 'core/torch-hoop-south';
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Light the torch', action: { t: 'feed', fire: hoop, item: TORCH, at },
+    });
+    expect(hoopOfferAt(valley, s, s.tick, [17, 9])).toBeUndefined();
+    s.player.torchLit = TORCH;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toBeUndefined();
+    delete s.player.torchLit;
+    delete s.player.worn.hand;
+    expect(hoopOfferAt(valley, s, s.tick, at)).toEqual({
+      label: 'Take a burning branch', action: { t: 'feed', fire: hoop, item: 'core/burning-branch', at },
+    });
   });
 
   test('its lighting and its going out are said', () => {

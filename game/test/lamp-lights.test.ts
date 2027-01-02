@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GATES, PAINTED_POOL, PAINTED_LIGHTS, POOL_RADIUS, lampLights, lightNow, paintedLamps, windowLights } from '../src/light.js';
+import { GATES, PAINTED_POOL, PAINTED_LIGHTS, POOL_RADIUS, lampLights, lightDepth, lightNow, noonBound, paintedLamps, windowLights } from '../src/light.js';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import manifest from '../painted/valley-v1.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
@@ -55,6 +55,18 @@ describe('the painted lamps light the night pool (#1204)', () => {
     expect(lampLights(lamps, 13 * 60, everywhere)).toEqual([]);
     expect(lampLights(lamps, GATES.lamp.on, everywhere).every((l) => l.share === GATES.lamp.from)).toBe(true);
     expect(lampLights(lamps, GATES.lamp.full, everywhere).every((l) => l.share === 1)).toBe(true);
+  });
+
+  test('the torch hoop uses lamp hours and bounds with a steady orange pool', () => {
+    const hoop = [{ x: 100, y: 100, head: 8, kind: 'hoop' as const }];
+    expect(lampLights(hoop, 12 * 60, everywhere)).toEqual([]);
+    const [light] = lampLights(hoop, 23 * 60, everywhere);
+    expect(light).toMatchObject({ kind: 'hoop', share: 1, high: 8 });
+    expect(lightDepth(light!, 0.5)).toBe(1);
+    expect(noonBound(light!.kind)).toBe(true);
+    expect(PAINTED_LIGHTS.hoop).toMatchObject({
+      lamp: PAINTED_LIGHTS.torch.lamp, reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 },
+    });
   });
 
   test('a lamp whose pool cannot reach the view is left out, one at its edge stays', () => {

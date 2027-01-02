@@ -19,6 +19,8 @@ import type { Box } from './signature';
 export interface WorldView {
   /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
   readonly room?: { readonly sleeping: boolean } | undefined;
+  /** her torch is on its way to the town's hoop: a window waits for it */
+  readonly hangsTorch?: boolean;
   bind(session: GameSession): void;
   /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
   askFigure?(race: string, look: number): void;

@@ -1,5 +1,5 @@
 /**
- * A lying thing is taken at once (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md; kernel 0.79.0): a hand-size stone and a find picked up
+ * A lying thing is taken at once (decisions/2027-01-02-a-lying-thing-is-taken-at-once.md; kernel 0.81.0): a hand-size stone and a find picked up
  * by hand keep nobody busy, so the next act may follow in the same moment. The large stone, a dig and a gather keep their time, and a state of an older
  * kernel keeps the wait it was played with.
  */
