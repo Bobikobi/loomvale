@@ -601,16 +601,18 @@ export class BodyGl<T, Target> {
   }
 
   private forget(): void {
-    for (const s of this.sheets.values()) this.dropSheet(s);
+    for (const m of [...this.sheets.keys()]) this.dropSheet(m);
     if (this.pagePicture) this.d.drop(this.pagePicture);
     this.pagePicture = undefined;
-    this.sheets = new Map();
     this.gradeRow = undefined;
     this.warmed = 0;
     this.begin();
   }
 
-  private dropSheet(s: SheetCard<T>): void {
+  /** Deletes the pictures of a sheet the card holds, and its place in the store. */
+  private dropSheet(maps: SheetMaps): void {
+    const s = this.sheets.get(maps)!;
+    this.sheets.delete(maps);
     this.d.drop(s.sheet);
     this.d.drop(s.normal);
     if (s.colour) this.d.drop(s.colour);
@@ -704,10 +706,7 @@ export class BodyGl<T, Target> {
       return undefined;
     }
     // its pictures as they were sent before go first: the sheet's marks or colours came later, and a picture never changes its size
-    if (had) {
-      this.dropSheet(had);
-      this.sheets.delete(maps);
-    }
+    if (had) this.dropSheet(maps);
     while (sent.held + bytes > limits.held) {
       let oldest: SheetMaps | undefined;
       let at = this.drawing;
@@ -722,8 +721,7 @@ export class BodyGl<T, Target> {
         refused.full++;
         return undefined;
       }
-      this.dropSheet(this.sheets.get(oldest)!);
-      this.sheets.delete(oldest);
+      this.dropSheet(oldest);
       sent.dropped++;
     }
     const sheet = this.d.picture(maps.aw, maps.ah);
