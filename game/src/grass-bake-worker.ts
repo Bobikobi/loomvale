@@ -187,11 +187,11 @@ async function shadeOf(job: Job): Promise<void> {
   if (shade) layGrassShade(image, shade, ask.w, 0, 0);
   await withSeats(async () => {
     const unit = seatUnit(ask.unit);
-    await seats?.shade(ask, image, unit);
-    if (unit) seatedUnits.set(ask.unit, { unit, grass: shade });
+    if (unit) await seats?.shade(ask, image, unit);
     const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
+    if (unit && !skippedUnits.has(unit.key)) seatedUnits.set(ask.unit, { unit, grass: shade });
     answer({ unit: ask.unit, chunks: [], done: true, bitmap, ms: job.ms + performance.now() - from });
-    if (unit) await seatVariants(unit);
+    if (unit) await finishGround(unit);
   });
 }
 
@@ -217,6 +217,7 @@ async function run(): Promise<void> {
     } catch (err) {
       console.warn(`painted: the grass of ${job.ask.unit} was not made off the main thread (${String(err)})`);
       jobs.splice(jobs.indexOf(job), 1);
+      if (!job.ask.real) skipGround(job.ask.unit);
       answer({ unit: job.ask.unit, chunks: [], done: true, ms: -1 });
     }
     // what was sent meanwhile (another unit, a step of hers) is heard before the next few
@@ -242,7 +243,8 @@ function layGrassShade(image: ImageData, shade: Uint8Array, stride: number, x: n
 let seats: SeatBake | undefined;
 const seatedSkins = new Set<string>();
 const seatedUnits = new Map<string, { unit: SeatUnit; grass?: Uint8Array }>();
-const seatUnit = (key: string): SeatUnit | undefined => seats?.land.units.find((u) => u.key === key);
+const skippedUnits = new Set<string>();
+const seatUnit = (key: string): SeatUnit | undefined => skippedUnits.has(key) ? undefined : seats?.land.units.find((u) => u.key === key);
 let seatJobs: Promise<void> = Promise.resolve();
 let seatWaiting = 0;
 
@@ -253,6 +255,27 @@ function withSeats(step: () => Promise<void>): Promise<void> {
   });
   seatJobs = next.catch((error: unknown) => console.warn(`painted: the seat worker could not finish a job (${String(error)})`));
   return next;
+}
+
+/** A failed or late unit keeps its plain ground for this scene. */
+function skipGround(key: string): void {
+  if (skippedUnits.has(key)) return;
+  skippedUnits.add(key);
+  seatedUnits.delete(key);
+  void withSeats(async () => {
+    seats?.drop(key);
+    seats?.finishUnit(key);
+  }).catch(() => undefined);
+}
+
+async function finishGround(unit: SeatUnit): Promise<void> {
+  try {
+    if (!skippedUnits.has(unit.key)) await seatVariants(unit);
+  } catch (error) {
+    console.warn(`painted: the seat variants of ${unit.key} did not load (${String(error)})`);
+  } finally {
+    seats?.finishUnit(unit.key);
+  }
 }
 
 function seatReply(message: SeatReply): void {
@@ -292,19 +315,26 @@ async function changeSeat(change: Extract<SeatRequest, { seatChange: object }>['
   if (change.forget || change.source && (moved || !now)) seats.release(id);
   if (moved) await patchSeat(id, now);
   if (change.source || change.forget) seatedSkins.delete(id);
-  if (current && now) await seatVariant(current);
+  if (current && now) {
+    const ground = [...seatedUnits.values()].find(({ unit }) => meetsSeat(unit, current, SEAT_REACH));
+    if (ground) await seatVariant(current, ground.unit);
+  }
 }
 
-async function seatVariant(source: SeatSource): Promise<void> {
-  if (!seats || !source.kitTint || source.off || seatedSkins.has(source.id)) return;
+async function seatVariant(source: SeatSource, unit: SeatUnit): Promise<void> {
+  if (!seats || !source.kitTint || source.keepFrame || source.off || seatedSkins.has(source.id) || skippedUnits.has(unit.key)) return;
   const variant = await seats.variant(source);
+  if (skippedUnits.has(unit.key)) {
+    variant?.pair.forEach((bitmap) => bitmap.close());
+    return;
+  }
   seatedSkins.add(source.id);
-  if (variant) seatReply({ seatVariant: { id: source.id, placement: source.kitTint, ...variant } });
+  if (variant) seatReply({ seatVariant: { id: source.id, placement: source.kitTint, unit: unit.key, ...variant } });
 }
 
 async function seatVariants(unit: SeatUnit): Promise<void> {
   for (const source of seats?.sources.values() ?? []) {
-    if (source.kitTint && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source);
+    if (source.kitTint && meetsSeat(unit, source, SEAT_REACH)) await seatVariant(source, unit);
   }
 }
 
@@ -314,6 +344,11 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     seats = new SeatBake(data.seatLand);
     seatedUnits.clear();
     seatedSkins.clear();
+    skippedUnits.clear();
+    return;
+  }
+  if ('seatSkip' in data) {
+    skipGround(data.seatSkip);
     return;
   }
   if ('seatDrop' in data) {
@@ -346,9 +381,10 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
     return;
   }
   if ('groundPicture' in data) {
-    const input = data.groundPicture;
-    const unit = input.seatUnit && seatUnit(input.seatUnit);
+    const { request, groundPicture: input } = data;
     const paint = async (): Promise<void> => {
+      const unit = input.seatUnit ? seatUnit(input.seatUnit) : undefined;
+      self.postMessage({ request, started: performance.timeOrigin + performance.now() } satisfies GrassGroundReply);
       const picture = await prepareGrassGround(input, true, undefined, unit ? async (source) => {
         const bitmap = await createImageBitmap(source);
         const image = await seatImage(bitmap, input.w, input.h);
@@ -359,16 +395,23 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer | GrassGroundRequest
         return ctx.canvas;
       } : undefined);
       try {
+        if (unit && skippedUnits.has(unit.key)) {
+          discardGrassGround(picture);
+          return;
+        }
         if (unit) seatedUnits.set(unit.key, { unit });
         const transfer = [...picture, ...(picture.cuts ?? []), ...(picture.mask ? [picture.mask.data.buffer] : [])];
-        self.postMessage({ picture } satisfies GrassGroundReply, { transfer });
+        self.postMessage({ request, picture } satisfies GrassGroundReply, { transfer });
       } catch (error) {
         discardGrassGround(picture);
         throw error;
       }
+      if (unit) await finishGround(unit);
     };
-    void (unit ? withSeats(paint) : paint()).catch(() => self.postMessage({ picture: null } satisfies GrassGroundReply));
-    if (unit) void withSeats(() => seatVariants(unit)).catch(() => undefined);
+    void (input.seatUnit ? withSeats(paint) : paint()).catch(() => {
+      if (input.seatUnit) skipGround(input.seatUnit);
+      self.postMessage({ request, picture: null } satisfies GrassGroundReply);
+    });
     return;
   }
   her = data.her;

@@ -24,6 +24,8 @@ export interface SeatSource extends SeatPose {
   off?: boolean;
   movable?: boolean;
   kitTint?: string;
+  /** The live sprite swaps frames and needs its original texture. */
+  keepFrame?: boolean;
 }
 
 export interface SeatLand {
@@ -46,7 +48,8 @@ export type SeatRequest =
   | { seatPicture: { request: number; source: string; layer: Blob | ImageBitmap; w: number; h: number; wind?: readonly SeatWindFrame[] } }
   | { seatArt: { art: string; bitmap: ImageBitmap } }
   | { seatChange: { id: string; off: boolean; source?: SeatSource; forget?: boolean } }
-  | { seatDrop: string };
+  | { seatDrop: string }
+  | { seatSkip: string };
 
 interface SeatSkin {
   skin: string;
@@ -56,7 +59,7 @@ interface SeatSkin {
 export type SeatReply =
   | { seatPicture: { request: number; pair?: [ImageBitmap, ImageBitmap] } }
   | { seatPatch: { unit: string; x: number; y: number; bitmap: ImageBitmap } }
-  | { seatVariant: SeatSkin & { id: string; placement: string } };
+  | { seatVariant: SeatSkin & { id: string; placement: string; unit: string } };
 
 export function seatBitmaps(image: ImageData): Promise<[ImageBitmap, ImageBitmap]> {
   return Promise.all([createImageBitmap(image, { imageOrientation: 'flipY' }), createImageBitmap(image)]);
@@ -219,17 +222,24 @@ export class SeatBake {
   private readonly silhouettes = new Map<string, ImageData>();
   private readonly bareBoxes = new Map<string, Map<string, ImageData>>();
   private readonly seats = new Map<string, Promise<Seat | undefined>>();
-  /** Only retained while a burst of seat jobs is running. */
+  /** Neighbouring ground jobs share their reads until the land's first bakes are out. */
+  private readonly firstGround: Set<string>;
   private readonly reads = new Map<string, Promise<UnitRead>>();
   private readonly atlases = new Map<string, Promise<ImageData>>();
   private readonly heather: (x: number, y: number) => boolean;
 
   constructor(readonly land: SeatLand) {
+    this.firstGround = new Set(land.units.map(({ key }) => key));
     for (const source of land.sources) this.sources.set(source.id, source);
     this.heather = plantsOf(land.heather);
   }
 
+  finishUnit(key: string): void {
+    this.firstGround.delete(key);
+  }
+
   idle(): void {
+    if (this.firstGround.size) return;
     this.reads.clear();
     this.atlases.clear();
   }

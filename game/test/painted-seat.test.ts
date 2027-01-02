@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { SeatBake, type SeatSource } from '../src/painted-seat-bake';
 import pieces from '../painted/valley-v1.pieces.json';
@@ -186,5 +187,72 @@ it.each(['bandage', 'stone-blade'])('softens the %s soil ring only on sand and k
   for (const [x, y] of feet) {
     const at = (pose.y + y + 1 - sand.y) * sand.w + pose.x + x - sand.x;
     expect(sand.shade[at]).toBe(earth.shade[at]);
+  }
+});
+
+
+const painted = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+
+it('keeps the bowl post on its own texture for both motion settings and still seats its foot', () => {
+  const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+  const post = world.slice(world.indexOf('const bowl = burnBowl'), world.indexOf('// the buildings the player uses light'));
+  expect(post).toMatch(/if \(bowl\) \{[^}]*img\.setData\('seatKeepFrame', true\)/s);
+  expect(post).toContain('if (!pivot && !look) app.painted?.seatSprite(img)');
+  expect(painted).toContain("keepFrame: sprite.getData('seatKeepFrame')");
+  const worker = readFileSync(new URL('../src/grass-bake-worker.ts', import.meta.url), 'utf8');
+  expect(worker).toMatch(/if \(!seats \|\| !source\.kitTint \|\| source\.keepFrame/);
+});
+
+it('reads the dressed bark again when an already seated prop changes texture', () => {
+  const kit = painted.slice(painted.indexOf('private lightKit()'), painted.indexOf('private lineUpTrees()'));
+  expect(kit).toMatch(/if \(!this\.wearCut\(o\) && !trees\.has\(o\)\) \{\s+const was = unseatedKey\(o\.texture\.key\);\s+this\.bark\?\.dress\(o\);\s+if \(unseatedKey\(o\.texture\.key\) !== was && this\.seatsOfSprite\.get\(o\)\?\.at !== undefined\) this\.seatSprite\(o\);/);
+});
+
+it('releases old tinted textures on a placement change or destroy, after their last wearer', () => {
+  const seat = painted.slice(painted.indexOf('  seatSprite('), painted.indexOf('  private seatVariant('));
+  expect(seat).toContain('this.seatSprite(sprite, false, true)');
+  expect(seat.match(/this\.releaseSeatSkin\(entry\);/g)).toHaveLength(2);
+  const release = painted.slice(painted.indexOf('  private releaseSeatSkin('), painted.indexOf('  private readonly seatWaiting'));
+  expect(release).toMatch(/if \(users > 1\) \{[^}]*this\.seatSkins\.set\(name, users - 1\);[^}]*return;/s);
+  expect(release).toContain('this.dropSeatSkin(name)');
+});
+
+it('reuses ground reads and atlases until the last unit is out, then reads afresh', async () => {
+  const units = ['first', 'failed', 'last'].map((key, x) => ({ key, x, y: 0, w: 1, h: 1, ground: key }));
+  const bake = new SeatBake({ units, sources: [], heather: [] });
+  const source: SeatSource = { ...rock, art: 'sheet', sx: 0, sy: 0 };
+  const { reads, atlases } = bake as unknown as { reads: Map<string, unknown>; atlases: Map<string, unknown> };
+  const access = bake as unknown as { read: (unit: typeof units[number]) => Promise<unknown>; atlas: (source: SeatSource) => Promise<ImageData> };
+  const fetchImage = vi.fn(async () => ({ ok: true, blob: async () => new Blob() }));
+  vi.stubGlobal('fetch', fetchImage);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close: () => undefined }));
+  vi.stubGlobal('OffscreenCanvas', class {
+    getContext() {
+      return { drawImage: () => undefined, getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }) };
+    }
+  });
+  const pictures = () => Promise.all([access.read(units[0]!), access.atlas(source)]);
+  try {
+    const [read, atlas] = await pictures();
+    bake.finishUnit('first');
+    bake.idle();
+    bake.finishUnit('failed');
+    bake.idle();
+    const [keptRead, keptAtlas] = await pictures();
+    expect(keptRead).toBe(read);
+    expect(keptAtlas).toBe(atlas);
+    expect(fetchImage).toHaveBeenCalledTimes(2);
+    bake.finishUnit('last');
+    bake.idle();
+    expect(reads.size + atlases.size).toBe(0);
+    const [freshRead, freshAtlas] = await pictures();
+    expect(freshRead).not.toBe(read);
+    expect(freshAtlas).not.toBe(atlas);
+    expect(fetchImage).toHaveBeenCalledTimes(4);
+    bake.finishUnit('first');
+    bake.idle();
+    expect(reads.size + atlases.size).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
   }
 });

@@ -86,7 +86,7 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_NOISE, fogNoise, sparkleOf, w
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 import { GrassSilence } from './grass-silence';
-import { discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
+import { awaitGrassGround, discardGrassGround, GRASS_BAND_ROWS, grassBandHeight, prepareGrassGround, type GrassGroundInput, type GrassGroundPair, type GrassGroundReply, type GrassGroundRequest, type GrassStage } from './grass-ground';
 import type { SeatLand, SeatReply, SeatRequest, SeatSource, SeatUnit, SeatWindFrame } from './painted-seat-bake';
 import { meetsSeat, seatEligible, unseatedKey, type SeatPose } from './painted-seat';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
@@ -1443,7 +1443,8 @@ export class PaintedMount {
 
   /** Grass chunks and streamed ground pictures share this worker. */
   private bakeWorker?: Worker;
-  private groundReply?: (picture: GrassGroundPair | null) => void;
+  private groundReply?: ReturnType<typeof awaitGrassGround>;
+  private readonly grassFallback = new Set<string>();
   private bakeFailed = false;
   private readonly baking = new Set<string>();
   /** the worker has been silent for GRASS_SILENCE_S with a bake out: the blades are made on the main thread until it speaks. It goes on with its work, and the ground's shade is laid when it comes. */
@@ -1459,12 +1460,13 @@ export class PaintedMount {
   private groundBaked: { unit: string; bitmap: ImageBitmap; x?: number; y?: number }[] = [];
   private seatLand?: SeatLand;
   private readonly seatGroundPending = new Set<string>();
+  private readonly seatGroundFallback = new Set<string>();
   private readonly seatsOfPiece = new Map<number, SeatSource>();
   private readonly seatsSuppressed = new Set<number>();
-  private readonly seatsOfSprite = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { id: string; at?: string; pose?: SpriteSeatPlacement }>();
+  private readonly seatsOfSprite = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { id: string; at?: string; pose?: SpriteSeatPlacement; skin?: string }>();
   private readonly seatArt = new Map<string, Promise<void>>();
   private readonly seatSprites = new Map<string, { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; key: string; frame: string | number; placement: string }>();
-  private readonly seatSkins = new Set<string>();
+  private readonly seatSkins = new Map<string, number>();
   private readonly seatPictures = new Map<number, (pair?: [ImageBitmap, ImageBitmap]) => void>();
   private seatSequence = 0;
 
@@ -1589,7 +1591,6 @@ export class PaintedMount {
 
   /** Placement and removal come from the world state transitions, including picking up a loose thing. */
   seatSprite(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, on = true, forget = false): void {
-    if (!this.baseMode || (this.world && !this.seatsEnabled)) return;
     let entry = this.seatsOfSprite.get(sprite);
     if (!on) {
       this.seatWaiting.delete(sprite);
@@ -1601,10 +1602,12 @@ export class PaintedMount {
           const key = unseatedKey(sprite.texture.key);
           if (key !== sprite.texture.key) wear(sprite, key, sprite.frame.name);
         }
+        this.releaseSeatSkin(entry);
         this.bakeWorker?.postMessage({ seatChange: { id: entry.id, off: true, forget } } satisfies SeatRequest);
       }
       return;
     }
+    if (!this.baseMode || (this.world && !this.seatsEnabled)) return;
     if (!this.bakeWorker || !this.world) {
       this.seatWaiting.set(sprite, on);
       return;
@@ -1632,7 +1635,10 @@ export class PaintedMount {
       const y = Math.floor(top + Math.min(0, ex) + Math.min(0, ey));
       pose = { x, y, w: Math.ceil(left + Math.max(0, dx) + Math.max(0, dy)) - x, h: Math.ceil(top + Math.max(0, ex) + Math.max(0, ey)) - y };
     }
-    if (!meetsSeat(pose, { x: 0, y: 0, w: this.scene.width, h: this.scene.height })) return;
+    if (!meetsSeat(pose, { x: 0, y: 0, w: this.scene.width, h: this.scene.height })) {
+      if (entry?.at !== undefined) this.seatSprite(sprite, false);
+      return;
+    }
     const key = unseatedKey(texture);
     const frame = key !== texture ? this.world.textures.get(key).get(frameName) : sprite.frame;
     const picture = frame.source.image as CanvasImageSource;
@@ -1653,6 +1659,7 @@ export class PaintedMount {
       this.seatsOfSprite.set(sprite, entry);
       sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.seatSprite(sprite, false, true));
     }
+    this.releaseSeatSkin(entry);
     entry.at = at;
     entry.pose = placement;
     const { id } = entry;
@@ -1660,7 +1667,7 @@ export class PaintedMount {
     const worker = this.bakeWorker;
     const source: SeatSource = {
       ...pose, id, art, kind, sx: 0, sy: 0, sw: frame.cutWidth, sh: frame.cutHeight,
-      flip: flipX, rest: rest ?? seatRest(kind), movable: true, turn,
+      flip: flipX, rest: rest ?? seatRest(kind), movable: true, turn, keepFrame: sprite.getData('seatKeepFrame'),
       kitTint: rest || sprite.getData('seatGroundOnly') || ('anims' in sprite && sprite.anims.isPlaying)
         || (this.bundle.sprites[key]?.normal && (frame.cutWidth !== frame.source.width || frame.cutHeight !== frame.source.height)) ? undefined : at,
     };
@@ -1675,7 +1682,7 @@ export class PaintedMount {
     }
     void loaded.then(() => {
       if (entry.at !== at || worker !== this.bakeWorker) return;
-      if (source.kitTint) this.seatSprites.set(id, { sprite, key, frame: frame.name, placement: at });
+      if (source.kitTint && !source.keepFrame) this.seatSprites.set(id, { sprite, key, frame: frame.name, placement: at });
       worker.postMessage({ seatChange: { id, off: false, source } } satisfies SeatRequest);
     }).catch((error: unknown) => {
       if (entry.at === at) entry.at = undefined;
@@ -1691,13 +1698,13 @@ export class PaintedMount {
       return;
     }
     const { sprite, key, frame } = entry;
+    const placementEntry = this.seatsOfSprite.get(sprite)!;
     const name = `seat${skin}:${key}`;
     const { textures } = this.world;
     if (!textures.exists(name)) {
       const { width, height } = pair[1];
       const texture = this.bitmapTex(name, pair);
       if (frame !== '__BASE') texture.add(frame, 0, 0, 0, width, height);
-      this.seatSkins.add(name);
       this.world.treeNormal?.(name, false, 2000);
       const sprites = this.bundle.sprites as Record<string, unknown>;
       if (sprites[key]) sprites[name] = sprites[key];
@@ -1707,8 +1714,33 @@ export class PaintedMount {
       if (frame !== '__BASE' && !texture.has(String(frame))) texture.add(frame, 0, 0, 0, texture.source[0]!.width, texture.source[0]!.height);
     }
     wear(sprite, name, frame);
-    const pose = this.seatsOfSprite.get(sprite)?.pose;
-    if (pose) pose.texture = sprite.texture.key;
+    if (placementEntry.skin !== name) {
+      this.releaseSeatSkin(placementEntry);
+      this.seatSkins.set(name, (this.seatSkins.get(name) ?? 0) + 1);
+      placementEntry.skin = name;
+    }
+    if (placementEntry.pose) placementEntry.pose.texture = sprite.texture.key;
+  }
+
+  private releaseSeatSkin(entry: { skin?: string }): void {
+    const name = entry.skin;
+    if (!name) return;
+    entry.skin = undefined;
+    const users = this.seatSkins.get(name) ?? 0;
+    if (users > 1) {
+      this.seatSkins.set(name, users - 1);
+      return;
+    }
+    if (users === 1) this.dropSeatSkin(name);
+  }
+
+  private dropSeatSkin(name: string): void {
+    this.seatSkins.delete(name);
+    const { textures } = this.world;
+    const image = textures.get(name).getSourceImage();
+    textures.remove(name);
+    if (image instanceof ImageBitmap) image.close();
+    delete (this.bundle.sprites as Record<string, unknown>)[name];
   }
 
   private readonly seatWaiting = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, boolean>();
@@ -1745,14 +1777,21 @@ export class PaintedMount {
     // a chunk no unit reaches has no meadow: there is nothing to wait for
     const x = i * THREAD_CHUNK.w;
     const y = j * THREAD_CHUNK.h;
-    return this.tiles!.units.some((u) => u.x < x + THREAD_CHUNK.w && u.x + u.w > x && u.y < y + THREAD_CHUNK.h && u.y + u.h > y) ? 'wait' : 'own';
+    let overlaps = false;
+    for (const u of this.tiles!.units) {
+      if (u.x >= x + THREAD_CHUNK.w || u.x + u.w <= x || u.y >= y + THREAD_CHUNK.h || u.y + u.h <= y) continue;
+      if (!this.grassFallback.size) return 'wait';
+      if (this.grassFallback.has(layerKey(u, 'ground'))) return 'own';
+      overlaps = true;
+    }
+    return overlaps ? 'wait' : 'own';
   }
 
   private bakeEnded(failed: unknown): void {
     if (failed !== undefined) {
       this.bakeFailed = true;
       this.seatsEnabled = false;
-      this.groundReply?.(null);
+      this.groundReply?.stop();
       for (const done of this.seatPictures.values()) done();
       this.seatPictures.clear();
       console.warn(`painted: the grass is made here, without its ground shade (${String(failed)})`);
@@ -1814,7 +1853,9 @@ export class PaintedMount {
       const worker = new Worker(new URL('./grass-bake-worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (e: MessageEvent<GrassGroundBaked | GrassGroundReply | SeatReply>): void => {
         if ('seatVariant' in e.data) {
-          this.seatVariant(e.data.seatVariant);
+          const variant = e.data.seatVariant;
+          if (this.seatGroundFallback.has(variant.unit)) variant.pair.forEach((bitmap) => bitmap.close());
+          else this.seatVariant(variant);
           return;
         }
         if ('seatPicture' in e.data) {
@@ -1827,13 +1868,13 @@ export class PaintedMount {
         }
         if ('seatPatch' in e.data) {
           const patch = e.data.seatPatch;
-          if (this.unitImgs.has(patch.unit) || this.seatGroundPending.has(patch.unit)) this.groundBaked.push(patch);
+          if (!this.seatGroundFallback.has(patch.unit) && (this.unitImgs.has(patch.unit) || this.seatGroundPending.has(patch.unit))) this.groundBaked.push(patch);
           else patch.bitmap.close();
           return;
         }
-        if ('picture' in e.data) {
-          if (this.groundReply) this.groundReply(e.data.picture);
-          else if (e.data.picture) discardGrassGround(e.data.picture);
+        if ('request' in e.data) {
+          if (this.groundReply?.request === e.data.request) this.groundReply.receive(e.data);
+          else if ('picture' in e.data && e.data.picture) discardGrassGround(e.data.picture);
           return;
         }
         const { unit: from, chunks, done, bitmap, ms } = e.data;
@@ -1845,8 +1886,15 @@ export class PaintedMount {
           this.baking.delete(from);
           this.groundBakes.push({ unit: from, ms });
         }
-        if (bitmap) this.groundBaked.push({ unit: from, bitmap });
-        this.bakeEnded(ms < 0 ? `the bake of ${from} failed` : undefined);
+        if (bitmap) {
+          if (this.seatGroundFallback.has(from)) bitmap.close();
+          else this.groundBaked.push({ unit: from, bitmap });
+        }
+        if (ms < 0) {
+          this.grassFallback.add(from);
+          if (!this.realGrass) this.skipGroundSeats(from);
+        }
+        this.bakeEnded(undefined);
       };
       // a script that does not load gives a plain event with no message, and `undefined` would read as a bake that ended well
       worker.onerror = (e) => this.bakeEnded(e.message || 'its worker did not load');
@@ -2475,22 +2523,16 @@ export class PaintedMount {
       this.seatsEnabled = false;
       this.bakeWorker?.terminate();
       this.bakeWorker = undefined;
-      this.groundReply?.(null);
+      this.groundReply?.stop();
       this.groundReply = undefined;
       this.seatLand = undefined;
       this.seatGroundPending.clear();
+      this.seatGroundFallback.clear();
+      this.grassFallback.clear();
       this.seatedWoods = undefined;
       this.seatArt.clear();
       this.seatSprites.clear();
-      const definitions = this.bundle.sprites as Record<string, unknown>;
-      for (const key of this.seatSkins) {
-        const texture = w.textures.get(key);
-        const image = texture.getSourceImage();
-        w.textures.remove(key);
-        if (image instanceof ImageBitmap) image.close();
-        delete definitions[key];
-      }
-      this.seatSkins.clear();
+      for (const key of this.seatSkins.keys()) this.dropSeatSkin(key);
       this.seatWaiting.clear();
       for (const done of this.seatPictures.values()) done();
       this.seatPictures.clear();
@@ -2518,7 +2560,10 @@ export class PaintedMount {
         band: (key) => this.bandUnit(key),
         ...(this.realGrass ? { discard: discardGrassGround } : {}),
         drop: (key, layer, unit, was) => this.dropUnit(key, layer, unit, was),
-        failed: (key, e) => console.warn(`painted: ${key} did not load (${String(e)})`),
+        failed: (key, e) => {
+          if (key.startsWith('painted:ground@')) this.skipGroundSeats(key);
+          console.warn(`painted: ${key} did not load (${String(e)})`);
+        },
       },
       () => performance.now(),
       STREAM,
@@ -5024,8 +5069,16 @@ export class PaintedMount {
     return this.groundPicture({ base, patch, mask, w: layer.w, h: layer.h, normal, readMask: !normal, bands: !this.hold.has('nobands'), seatUnit }, unit);
   }
 
+  private skipGroundSeats(key: string): void {
+    if (!this.seatLand || this.seatGroundFallback.has(key)) return;
+    this.seatGroundFallback.add(key);
+    this.seatGroundPending.delete(key);
+    this.bakeWorker?.postMessage({ seatSkip: key } satisfies SeatRequest);
+  }
+
   private async groundPicture(input: GrassGroundInput, unit: StreamUnitMeta): Promise<GrassGroundPair> {
-    const { base, seatUnit } = input;
+    const { base } = input;
+    const seatUnit = input.seatUnit && !this.seatGroundFallback.has(input.seatUnit) ? input.seatUnit : undefined;
     if (seatUnit) this.seatGroundPending.add(seatUnit);
     const slice: GrassStage = (work) => new Promise((resolve, reject) => requestAnimationFrame(() => {
       try { void Promise.resolve(timed('ground.fallback', work)).then(resolve, reject); } catch (error) { reject(error); }
@@ -5034,19 +5087,26 @@ export class PaintedMount {
       try {
         const worker = this.grassWorker();
         const picture = await new Promise<GrassGroundPair | null>((resolve) => {
-          const timer = setTimeout(() => this.bakeEnded('ground worker did not answer'), GRASS_SILENCE_S * 1000);
-          this.groundReply = (picture) => { clearTimeout(timer); resolve(picture); };
-          try { worker.postMessage({ groundPicture: input } satisfies GrassGroundRequest); }
-          catch (error) { this.bakeEnded(error); }
+          const request = ++this.seatSequence;
+          this.groundReply = awaitGrassGround(request, GRASS_SILENCE_S * 1000, (picture) => {
+            this.groundReply = undefined;
+            resolve(picture);
+          });
+          try { worker.postMessage({ request, groundPicture: { ...input, seatUnit } } satisfies GrassGroundRequest); }
+          catch (error) {
+            console.warn(`painted: the ground picture could not be sent (${String(error)})`);
+            this.groundReply?.stop();
+          }
         });
         if (picture) return picture;
-        if (seatUnit && !this.bakeFailed) this.bakeEnded(`the seat of ${seatUnit} did not load`);
+        console.warn(`painted: the ground worker did not finish ${unit.ux},${unit.uy}`);
       } catch (error) {
         this.bakeEnded(error);
       } finally {
         this.groundReply = undefined;
       }
     }
+    if (seatUnit) this.skipGroundSeats(seatUnit);
     try {
       return await prepareGrassGround(input, false, slice);
     } catch (error) {
@@ -5529,7 +5589,11 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       // the painting's own thing where the land has one, else the kit's in the painting's colours
-      if (!this.wearCut(o) && !trees.has(o)) this.bark?.dress(o);
+      if (!this.wearCut(o) && !trees.has(o)) {
+        const was = unseatedKey(o.texture.key);
+        this.bark?.dress(o);
+        if (unseatedKey(o.texture.key) !== was && this.seatsOfSprite.get(o)?.at !== undefined) this.seatSprite(o);
+      }
       if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));

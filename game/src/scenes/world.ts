@@ -1983,7 +1983,11 @@ export class WorldScene extends Phaser.Scene {
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
         const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
-        if (bowl) this.bowls.push(bowl);
+        if (bowl) {
+          // The post swaps between its cropped and whole frames when motion changes.
+          img.setData('seatKeepFrame', true);
+          this.bowls.push(bowl);
+        }
         if (!pivot && !bowl) still.push(img);
         if (!pivot && !look) app.painted?.seatSprite(img);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
